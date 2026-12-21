@@ -194,13 +194,14 @@ void main() {
 uniform sampler2D uLabel;
 uniform float uBlank;
 uniform float uWide;
+uniform float uCard;     // the paper that is not printed is the black card of the classic skin
 void main() {
   float across = (vUv.x - 0.5) * uWide + 0.5;
   vec4 t = texture2D(uLabel, vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y));
   if (t.a < 0.5) discard;
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-  vec3 bare = vec3(0.86, 0.82, 0.75);
+  vec3 bare = mix(vec3(0.86, 0.82, 0.75), vec3(0.012, 0.0115, 0.011), uCard);
   bool printed = gl_FrontFacing && (uBlank < 0.5 || uBlank > 1.5);
   vec3 col = uBlank > 1.5 && gl_FrontFacing ? texture2D(uLabel, vec2(0.02, vUv.y)).rgb : printed ? t.rgb : bare;
   float light = 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
@@ -214,9 +215,16 @@ uniform sampler2D uFront;
 void main() {
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-  vec3 col = gl_FrontFacing ? texture2D(uFront, vUv).rgb : vec3(0.05, 0.048, 0.046);
+  vec3 col = gl_FrontFacing ? texture2D(uFront, vUv).rgb : vec3(0.009, 0.0088, 0.0085); // linear: 0.05 would come out a flat grey
   float light = 0.74 + 0.30 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
   gl_FragColor = vec4(col * light * mix(1.0, 0.86, uClose), 1.0);
+}`,
+  // The classic case's tray card, as it is seen from behind through the clear back.
+  card: COMMON + /* glsl */ `
+void main() {
+  vec3 n = normalize(vNormalWorld);
+  float light = 0.7 + 0.3 * max(dot(n, normalize(vec3(0.25, 0.35, -0.9))), 0.0);
+  gl_FragColor = vec4(vec3(0.014, 0.0135, 0.013) * light * mix(1.0, 0.86, uClose), 1.0);
 }`,
   // The track list: ink on the inside of the lid, drawn after the plastic it lies on.
   list: COMMON + /* glsl */ `
@@ -236,7 +244,7 @@ void main() {
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
   float light = 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
-  vec3 faded = vec3(0.60, 0.575, 0.52) * mix(1.0, 0.6, mask.b) * (1.0 + 0.55 * lit(2));
+  vec3 faded = vec3(0.80, 0.77, 0.70) * mix(1.0, 0.7, mask.b) * (1.0 + 0.55 * lit(2));
   vec3 col = mix(faded, uVivid * mix(1.0, 0.75, mask.b), sounds) * light;
   if (!gl_FrontFacing) col *= 0.35; // the back of the ink
   float cover = pow(mix(mask.g, mask.r, sounds), 1.2);

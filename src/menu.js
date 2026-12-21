@@ -131,7 +131,7 @@ export function createMenu(opener, panel, page) {
   previous.textContent = '←'
   next.textContent = '→'
   const tabButtons = SECTIONS.map((name, index) => {
-    const tab = make('button', 'section-tab')
+    const tab = make('button', 'section-tab', make('span'))
     tab.addEventListener('click', () => select(index, true))
     return tab
   })
@@ -159,7 +159,13 @@ export function createMenu(opener, panel, page) {
   github.target = '_blank'
   github.rel = 'noopener noreferrer'
   github.textContent = 'GitHub'
-  help.append(about, helpIntro, helpController, helpViews, helpKeys)
+  const credit = make('p', 'help-intro')
+  const creditLink = make('a')
+  creditLink.href = 'https://x.com/yixiang6688/status/2127591909258584370'
+  creditLink.target = '_blank'
+  creditLink.rel = 'noopener noreferrer'
+  creditLink.textContent = 'yi.xiang'
+  help.append(about, credit, helpIntro, helpController, helpViews, helpKeys)
   select(0)
   const presets = choice(['auto', ...NAMES], (key) => page.video.choose(/** @type {any} */ (key)))
   presets.dataset.setting = 'preset'
@@ -180,6 +186,16 @@ export function createMenu(opener, panel, page) {
     video.append(row)
   }
   video.prepend(presets, says)
+  // One line says what the setting under the hand or the keyboard is for, instead of seven that are always there.
+  const videoHint = make('p', 'video-hint')
+  video.append(videoHint)
+  const describe = (/** @type {Event} */ event) => {
+    const row = event.target instanceof Element ? event.target.closest('.setting') : null
+    const text = row?.querySelector('.hint')?.textContent
+    if (text && videoHint.textContent !== text) videoHint.textContent = text
+  }
+  video.addEventListener('focusin', describe)
+  video.addEventListener('mouseover', describe)
   const language = choice(['en', 'es'], page.speak)
   language.classList.add('language')
   appearance.append(make('div', 'line', button('touches', 'wide'), touchLevel))
@@ -219,7 +235,7 @@ export function createMenu(opener, panel, page) {
   function draw() {
     const now = page.now()
     const b = (/** @type {string} */ act) => /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act)).e
-    const say = (/** @type {Element} */ e, /** @type {string} */ text) => { const target = e.matches('.choice button') ? e.firstElementChild ?? e : e; if (target.textContent !== text) target.textContent = text }
+    const say = (/** @type {Element} */ e, /** @type {string} */ text) => { const target = e.matches('.choice button, .section-tab') ? e.firstElementChild ?? e : e; if (target.textContent !== text) target.textContent = text }
     const pressed = (/** @type {Element} */ e, /** @type {boolean} */ on) => { const value = String(on); if (e.getAttribute('aria-pressed') !== value) e.setAttribute('aria-pressed', value) }
     for (const act of /** @type {const} */ (['before', 'after', 'locate', 'closer', 'farther', 'normal', 'first', 'groupBefore', 'groupAfter', 'last', 'guides', 'folders', 'lyrics', 'report', 'quit'])) shape(act, act, words[/** @type {'menu_before'} */ (`menu_${act}`)])
     shape('play', now.playing ? 'pause' : 'play', now.playing ? words.pause : words.play)
@@ -270,6 +286,7 @@ export function createMenu(opener, panel, page) {
     const aboutText = `${words.menu_about} · Shelfworn${info?.version ? ` ${info.version}` : ''}${info?.build ? ` (${words.menu_test_build} ${info.build})` : ''} · `
     if (about.firstChild?.textContent !== aboutText) about.replaceChildren(aboutText, github)
     helpViews.textContent = words.help_view_descriptions
+    if (credit.firstChild?.textContent !== `${words.menu_credit} `) credit.replaceChildren(`${words.menu_credit} `, creditLink, '.')
     for (const e of presets.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       say(e, words[/** @type {'video_auto'} */ (`video_${key}`)])
@@ -288,6 +305,7 @@ export function createMenu(opener, panel, page) {
     }
     says.textContent = now.video.preset === 'custom' ? words.video_custom : now.video.preset === 'auto' ? (now.video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${now.video.picked}`)]) : words.video_waiting) : ''
     says.hidden = !says.textContent || !now.video.shape
+    says.classList.toggle('tag', now.video.preset === 'custom')
     for (const e of language.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       say(e, key === 'en' ? 'English' : 'Español')

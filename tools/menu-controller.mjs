@@ -65,11 +65,13 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
     const activeStyle = await page.$eval('#menu .section-tab[aria-current=page]', (e) => {
       const style = getComputedStyle(e)
-      return { background: style.backgroundColor, color: style.color, marker: getComputedStyle(e, '::before').content }
+      const marker = getComputedStyle(/** @type {Element} */ (e.firstElementChild), '::before')
+      return { background: style.backgroundColor, color: style.color, marker: marker.content, mark: marker.backgroundColor }
     })
-    assert.deepEqual(activeStyle, { background: 'rgb(224, 86, 143)', color: 'rgb(21, 17, 26)', marker: 'none' })
+    assert.equal(activeStyle.background, 'rgba(0, 0, 0, 0)', 'the open section has no pill, only the marker the other choices have')
+    assert.deepEqual([activeStyle.marker, activeStyle.mark], ['""', 'rgb(224, 86, 143)'])
     assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), true)
-    assert.equal(await page.$eval('.menu-help .help-intro:nth-of-type(3)', (e) => /** @type {HTMLElement} */ (e).hidden), true)
+    assert.equal(await page.$eval('.menu-help .help-intro:nth-of-type(4)', (e) => /** @type {HTMLElement} */ (e).hidden), true)
     assert.equal(await page.$eval('.section-arrow', (e) => e.textContent), '←')
     for (const [id, expected, right, menu] of [['Vendor: 045e', 'LB', 'RB', '≡'], ['Vendor: 054c', 'L1', 'R1', 'Options'], ['Unknown', 'L', 'R', 'Menu']]) {
       await setPad(id)
@@ -134,9 +136,10 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
         for (let i = 0; i < 4; i++) {
           await page.$$eval('#menu .section-tab', (tabs, n) => /** @type {HTMLElement} */ (tabs[n]).click(), i)
           await new Promise((resolve) => setTimeout(resolve, 200))
-          const selected = await page.$$eval('#menu .section-tab', (tabs) => tabs.map((e) => ({ current: e.getAttribute('aria-current'), background: getComputedStyle(e).backgroundColor })))
-          assert.equal(selected.filter((item) => item.background === 'rgb(224, 86, 143)' && item.current === 'page').length, 1)
-          assert.ok(selected.filter((item) => item.current !== 'page').every((item) => item.background === 'rgba(0, 0, 0, 0)'))
+          const selected = await page.$$eval('#menu .section-tab', (tabs) => tabs.map((e) => ({ current: e.getAttribute('aria-current'), background: getComputedStyle(e).backgroundColor, marker: getComputedStyle(/** @type {Element} */ (e.firstElementChild), '::before').backgroundColor })))
+          assert.equal(selected.filter((item) => item.marker === 'rgb(224, 86, 143)' && item.current === 'page').length, 1)
+          assert.ok(selected.every((item) => item.background === 'rgba(0, 0, 0, 0)'), 'no section is a pill')
+          assert.ok(selected.filter((item) => item.current !== 'page').every((item) => item.marker !== 'rgb(224, 86, 143)'))
           if (i === 2) {
             await page.$eval('#menu .menu-pages', (e) => { e.scrollTop = e.scrollHeight })
             const markers = await page.$$eval('#menu .video .choice button[aria-pressed=true]', (buttons) => buttons.map((e) => {

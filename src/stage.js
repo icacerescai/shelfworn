@@ -218,9 +218,9 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     }
     return scene
   }
-  const frontPaper = solid(SOLID.paper, { uBlank: { value: 0 }, uWide: { value: 1 } })
-  const sidePaper = solid(SOLID.paper, { uBlank: { value: 0 }, uWide: { value: 1 } })
-  const bare = solid(SOLID.paper, { uBlank: { value: 1 }, uWide: { value: 1 } })
+  const frontPaper = solid(SOLID.paper, { uBlank: { value: 0 }, uWide: { value: 1 }, uCard: { value: 0 } })
+  const sidePaper = solid(SOLID.paper, { uBlank: { value: 0 }, uWide: { value: 1 }, uCard: { value: 0 } })
+  const bare = solid(SOLID.paper, { uBlank: { value: 1 }, uWide: { value: 1 }, uCard: { value: 0 } })
   /** The parts whose edges, when too thin, are left to the ribbons. The tray's are inside the base's, a hair away, and have none of their own; a tray that hangs from the spine has its own. */
   const EDGED = ['base', 'lid', 'tray', 'tray_a']
   /**
@@ -310,6 +310,16 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     g.setAttribute('uv', new Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], 2))
     return group([[g, solid(SOLID.front)]], lidMatrix)
   })()
+
+  /** The classic case's tray card: what is seen from behind, over the disc, as in a jewel case that has one. It is only seen from the back. @param {number} deep how far back the case goes */
+  const trayCardOf = (deep) => {
+    const [x0, x1, y0, y1, z] = [-5.55, 6.95, -6.05, 6.05, -deep + 0.14]
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute([x0, y0, z, x1, y1, z, x1, y0, z, x0, y0, z, x0, y1, z, x1, y1, z], 3))
+    g.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 0, -1]).flat(), 3))
+    return group([[g, solid(SOLID.card, {}, FrontSide)]], caseMatrix)
+  }
+  const trayCards = { single: trayCardOf(0.625), double: trayCardOf(0.625 + DROP) }
 
   const listInk = {
     uList: { value: /** @type {Texture | null} */ (null) },
@@ -582,6 +592,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     // The double case is deeper; leave the print at the width of the single case.
     sidePaper.uniforms.uWide.value = c.double ? (0.89 + DROP) / 0.89 : 1
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
+    bare.uniforms.uCard.value = c.skin.front ? 1 : 0
     renderer.render(c.bare ? model.disc : model.solids, camera)
     if (twin && model.leafDisc) {
       shared.uPrint.value = c.skin.print
@@ -591,6 +602,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     if (c.skin.front && !c.bare) {
       shared.uFront.value = c.skin.front
       renderer.render(sheetOf, camera)
+      renderer.render(c.double && models.double ? trayCards.double : trayCards.single, camera)
     }
   }
 
