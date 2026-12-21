@@ -9,7 +9,7 @@ import { CHOICES, KEYS } from '../src/video.js'
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-audio-'))
 const path = join(dir, 'track.wav')
 const rate = 8000
-const samples = rate * 120
+const samples = rate * 900
 const wave = Buffer.alloc(44 + samples * 2)
 wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8)
 wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22)
@@ -44,7 +44,7 @@ try {
     await page.waitForFunction((previous) => {
       const w = /** @type {any} */ (window)
       return w.cds.now.playing && (w.cds.player.position()?.at ?? 0) > previous
-    }, { timeout: 15000 }, before)
+    }, { timeout: 15000 }, before).catch((error) => { throw new Error(`music stopped after ${setting} ${value}: ${error.message.split('\n')[0]}`) })
     const state = await page.evaluate(() => {
       const w = /** @type {any} */ (window)
       return { open: document.querySelector('#menu')?.hasAttribute('open'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.key, chosen: w.beforeVideo.chosen === w.cds.state.chosen, caseOpen: w.cds.state.chosen?.opening, view: w.cds.state.view === w.beforeVideo.view, values: w.cds.video, glass: w.cds.video.glass, overlay: w.cds.glass.isClear() }
@@ -85,6 +85,7 @@ try {
     await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = false }, i)
     await new Promise((resolve) => setTimeout(resolve, 150))
   }
+  await press(8)
   await press(13)
   await press(12)
   const selectedLine = await page.evaluate(() => [...document.querySelectorAll('#lyrics p')].indexOf(/** @type {HTMLParagraphElement} */ (document.activeElement)))

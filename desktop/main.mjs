@@ -30,6 +30,7 @@ if (HIDDEN) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWin
 Menu.setApplicationMenu(null)
 ipcMain.on('shelfworn:version', (event) => { event.returnValue = appVersion(app) })
 ipcMain.on('shelfworn:build', (event) => { event.returnValue = BUILD })
+ipcMain.on('shelfworn:quit', () => app.quit())
 
 /** @type {BrowserWindow | undefined} */
 let window

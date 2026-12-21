@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { freeOnCard } from './card.mjs'
 import { askDj, djCall } from './dj.mjs'
 import { createKeep, createTurns } from './limits.mjs'
+import { browseFolders } from './library/scan.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/': 'public' }
@@ -148,6 +149,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         const body = await sent(65536)
         if (!body) return send(413, { error: 'too large' })
         if (path === '/api/library/find') return send(200, await library.find())
+        if (path === '/api/library/browse') return send(200, await browseFolders(String(body.path ?? '').slice(0, 1000)).catch(() => ({ error: 'not found' })))
         if (path === '/api/library/choose') return send(200, { path: await choose(String(body.title ?? '').slice(0, 200)) })
         if (path === '/api/library/folders') await library.setFolders(body.folders)
         else if (path === '/api/library/refresh') void library.refresh()

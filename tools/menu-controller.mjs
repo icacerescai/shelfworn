@@ -71,7 +71,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), true)
     assert.equal(await page.$eval('.menu-help .help-intro:nth-of-type(3)', (e) => /** @type {HTMLElement} */ (e).hidden), true)
     assert.equal(await page.$eval('.section-arrow', (e) => e.textContent), '←')
-    for (const [id, expected, right, menu] of [['Vendor: 045e', 'LB', 'RB', 'Menu'], ['Vendor: 054c', 'L1', 'R1', 'Options'], ['Unknown', 'L', 'R', 'Menu']]) {
+    for (const [id, expected, right, menu] of [['Vendor: 045e', 'LB', 'RB', '≡'], ['Vendor: 054c', 'L1', 'R1', 'Options'], ['Unknown', 'L', 'R', 'Menu']]) {
       await setPad(id)
       assert.ok((await page.$eval('.section-arrow', (e) => e.textContent))?.includes(expected))
       assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), false)

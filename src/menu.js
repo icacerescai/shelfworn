@@ -11,15 +11,15 @@ export const SECTIONS = ['music', 'appearance', 'video', 'help']
 export const nextSection = (index, delta) => (index + delta + SECTIONS.length) % SECTIONS.length
 /** @param {string} id */
 export function controllerLabels(id) {
-  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', accept: '✕', back: '○', extra: '□ △', menu: 'Options' }
-  if (/045e/i.test(id)) return { left: 'LB', right: 'RB', accept: 'A', back: 'B', extra: 'X Y', menu: 'Menu' }
-  return { left: 'L', right: 'R', accept: '1', back: '2', extra: '3 4', menu: 'Menu' }
+  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', accept: '✕', back: '○', extra: '□ △', menu: 'Options', view: 'Create', stickLeft: 'L3', stickRight: 'R3' }
+  if (/045e/i.test(id)) return { left: 'LB', right: 'RB', accept: 'A', back: 'B', extra: 'X Y', menu: '≡', view: 'View', stickLeft: 'LS', stickRight: 'RS' }
+  return { left: 'L', right: 'R', accept: '1', back: '2', extra: '3 4', menu: 'Menu', view: '9', stickLeft: 'L3', stickRight: 'R3' }
 }
 
 /**
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report'} Act
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report' | 'quit'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
@@ -33,6 +33,7 @@ const ICONS = {
   closer: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3L20 20M7.5 10.5h6M10.5 7.5v6', farther: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3L20 20M7.5 10.5h6',
   normal: 'M5 8V5h3M16 5h3v3M19 16v3h-3M8 19H5v-3M9.5 9.5h5v5h-5z',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', small: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
+  groupBefore: 'M17 6l-6 6 6 6M10 6l-6 6 6 6', groupAfter: 'M7 6l6 6-6 6M14 6l6 6-6 6', quit: 'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
   first: 'M19 6l-7 6 7 6M12 12H20M6 5v14', last: 'M5 6l7 6-7 6M12 12H4M18 5v14',
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z', keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
@@ -187,8 +188,8 @@ export function createMenu(opener, panel, page) {
   main.append(
     make('section', '', title, seek, make('div', 'tiles', button('before'), button('play'), button('after'), button('locate')), make('div', 'line', button('mute', 'round'), level), button('lyrics', 'wide')),
     make('section', '', make('div', 'tiles', button('closer'), button('farther'), button('normal'), button('full'))),
-    make('section', '', make('div', 'tiles three', button('first'), button('guides'), button('last')), orderLabel, order),
-    make('section', 'ends', button('folders', 'wide'))
+    make('section', '', make('div', 'tiles', button('first'), button('groupBefore'), button('groupAfter'), button('last')), button('guides', 'wide'), orderLabel, order),
+    make('section', 'ends', button('folders', 'wide'), button('quit', 'wide'))
   )
   const prompts = make('p', 'menu-prompts')
   prompts.hidden = true
@@ -220,7 +221,7 @@ export function createMenu(opener, panel, page) {
     const b = (/** @type {string} */ act) => /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act)).e
     const say = (/** @type {Element} */ e, /** @type {string} */ text) => { const target = e.matches('.choice button') ? e.firstElementChild ?? e : e; if (target.textContent !== text) target.textContent = text }
     const pressed = (/** @type {Element} */ e, /** @type {boolean} */ on) => { const value = String(on); if (e.getAttribute('aria-pressed') !== value) e.setAttribute('aria-pressed', value) }
-    for (const act of /** @type {const} */ (['before', 'after', 'locate', 'closer', 'farther', 'normal', 'first', 'last', 'guides', 'folders', 'lyrics', 'report'])) shape(act, act, words[/** @type {'menu_before'} */ (`menu_${act}`)])
+    for (const act of /** @type {const} */ (['before', 'after', 'locate', 'closer', 'farther', 'normal', 'first', 'groupBefore', 'groupAfter', 'last', 'guides', 'folders', 'lyrics', 'report', 'quit'])) shape(act, act, words[/** @type {'menu_before'} */ (`menu_${act}`)])
     shape('play', now.playing ? 'pause' : 'play', now.playing ? words.pause : words.play)
     shape('mute', now.muted || !now.level ? 'mute' : 'loud', now.muted ? words.menu_unmute : words.menu_mute)
     shape('full', now.full ? 'small' : 'full', now.full ? words.menu_small : words.menu_full)
@@ -229,6 +230,7 @@ export function createMenu(opener, panel, page) {
     for (const act of ['farther', 'normal']) b(act).toggleAttribute('disabled', !now.zoomed)
     b('full').hidden = !now.canFill
     b('folders').hidden = !now.folders
+    b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     b('report').hidden = !now.reports
     b('lyrics').hidden = now.lyrics === null
     pressed(b('lyrics'), Boolean(now.lyrics))
@@ -293,6 +295,11 @@ export function createMenu(opener, panel, page) {
     }
   }
 
+  /** Open, with the section that was left in front. */
+  function open() {
+    opener.click()
+    tabButtons[section].focus()
+  }
   opener.addEventListener('click', () => {
     draw()
     panel.showModal()
@@ -359,7 +366,7 @@ export function createMenu(opener, panel, page) {
       const next = labels.right === 'R1' ? 'R2' : labels.right === 'RB' ? 'RT' : 'R trigger'
       const discHint = document.querySelector('#disc-pad-hint')
       if (discHint) discHint.textContent = words.menu_pad_disc.replace('{previous}', previous).replace('{next}', next)
-      helpController.textContent = words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replaceAll('{accept}', labels.accept).replace('{back}', labels.back).replace('{play}', play).replace('{lyrics}', lyrics).replace('{previous}', previous).replace('{next}', next)
+      helpController.textContent = words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replaceAll('{accept}', labels.accept).replace('{back}', labels.back).replace('{view}', labels.view).replace('{stickLeft}', labels.stickLeft).replace('{stickRight}', labels.stickRight).replace('{play}', play).replace('{lyrics}', lyrics).replace('{previous}', previous).replace('{next}', next)
     }
   }
   addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; controllerHints() })
@@ -378,7 +385,7 @@ export function createMenu(opener, panel, page) {
     const moved = directions.read(pressed, pad?.axes ?? [], time)
     const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : pressed[i] && !held[i]
     if (hit(9) && panel.open) panel.close()
-    else if (hit(9) && !document.querySelector('dialog[open]')) { opener.click(); tabButtons[section].focus() }
+    else if (hit(9) && !document.querySelector('dialog[open]')) open()
     else if (panel.open) {
       if (hit(1)) panel.close()
       else if (hit(4) || hit(5)) select(nextSection(section, hit(4) ? -1 : 1), true)
@@ -387,11 +394,16 @@ export function createMenu(opener, panel, page) {
       else if (hit(0) && document.activeElement instanceof HTMLElement && !(document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range')) document.activeElement.click()
     } else {
       const dialog = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog[open]'))
-      if (!dialog && (hit(4) || hit(5))) page.changeView(hit(4) ? -1 : 1)
-      else if (!dialog && (hit(12) || hit(13))) { if (!page.lyricsFocus(hit(12) ? -1 : 1)) page.gamepad(hit(12) ? 'up' : 'down') }
+      // On a line of the lyrics, the D-pad, Cross and Circle are for the lines until it is let go; View picks one.
+      const line = document.activeElement instanceof HTMLElement && document.activeElement.classList.contains('seek-line') ? document.activeElement : null
+      if (!dialog && hit(8)) { if (line) line.blur(); else page.lyricsFocus(0) }
+      else if (!dialog && hit(10)) page.act.farther()
+      else if (!dialog && hit(11)) page.act.closer()
+      else if (!dialog && (hit(4) || hit(5))) page.changeView(hit(4) ? -1 : 1)
+      else if (!dialog && (hit(12) || hit(13))) { if (line) page.lyricsFocus(hit(12) ? -1 : 1); else page.gamepad(hit(12) ? 'up' : 'down') }
       else if (!dialog && (hit(14) || hit(15))) page.gamepad(hit(14) ? 'left' : 'right')
-      else if (!dialog && hit(0)) { if (!page.lyricsChoose()) page.gamepad('choose') }
-      else if (!dialog && hit(1)) page.gamepad('back')
+      else if (!dialog && hit(0)) { if (line) page.lyricsChoose(); else page.gamepad('choose') }
+      else if (!dialog && hit(1)) { if (line) line.blur(); else page.gamepad('back') }
       else if (!dialog && hit(2)) page.gamepad('play')
       else if (!dialog && hit(3)) page.gamepad('lyrics')
       else if (!dialog && hit(6)) page.gamepad('previous')
@@ -427,6 +439,7 @@ export function createMenu(opener, panel, page) {
     if (!opener.matches(':focus-visible')) opener.blur() // the next Space is for the disc
   })
   return {
+    open,
     close: () => panel.close(),
     /** @param {Words} to */
     speak(to) {

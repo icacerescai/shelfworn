@@ -25,6 +25,26 @@ try {
     await page.evaluate(() => { /** @type {any} */ (window).fakePad.buttons[13].pressed = false })
     await new Promise((resolve) => setTimeout(resolve, 150))
     assert.notEqual(await page.evaluate(() => document.activeElement?.id), 'choose', 'D-pad reaches the first-run dialog controls')
-    console.log('first-run dialog moves focus with the controller')
+    // The folder list is in the page, so a pad needs no window of Windows.
+    const press = async (/** @type {number} */ n) => {
+      await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = true }, n)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = false }, n)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    }
+    assert.equal(await page.$eval('#quit', (e) => !(/** @type {HTMLElement} */ (e)).hidden), true, 'the program can be left from here')
+    await page.evaluate(() => document.getElementById('browse')?.focus())
+    await press(0)
+    await page.waitForFunction(() => document.querySelectorAll('#browse-list button').length > 0, { timeout: 10000 })
+    assert.equal(await page.$eval('#browser', (e) => !(/** @type {HTMLElement} */ (e)).hidden), true, 'the pad opens the list of folders, with the drives')
+    const drive = await page.$eval('#browse-list button', (e) => e.textContent)
+    await press(0)
+    await page.waitForFunction((d) => document.getElementById('browse-path')?.textContent === d, {}, drive)
+    assert.equal(await page.$eval('#browse-add', (e) => (/** @type {HTMLButtonElement} */ (e)).disabled), false)
+    await page.evaluate(() => document.getElementById('browse-add')?.focus())
+    await press(0)
+    assert.ok(await page.$$eval('#folders li span', (names, d) => names.some((n) => n.textContent === d), drive), 'and a folder is added with the pad alone')
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'done')
+    console.log('first-run dialog moves focus with the controller, lists folders, and can be left')
   } finally { await app.close() }
 } finally { await rm(dir, { recursive: true, force: true }) }

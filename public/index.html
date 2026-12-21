@@ -36,8 +36,9 @@
   <p id="music-says" role="status"></p>
   <progress id="reading" hidden></progress>
   <ul id="folders"></ul>
-  <form id="add"><button type="button" class="solid" id="choose" data-word="choose_folder"></button><input id="path" type="text" spellcheck="false" autocomplete="off" /></form>
-  <p class="row"><button class="solid" id="again" data-word="read_again"></button><button class="solid" id="look" data-word="see_ready" hidden></button><button class="solid main" id="done" data-word="show_collection"></button></p>
+  <form id="add"><button type="button" class="solid" id="choose" data-word="choose_folder"></button><button type="button" class="solid" id="browse" data-word="browse_folders"></button><input id="path" type="text" spellcheck="false" autocomplete="off" /></form>
+  <section id="browser" hidden><p id="browse-path" class="small"></p><ul id="browse-list"></ul><p class="row"><button type="button" class="solid main" id="browse-add" data-word="browse_add"></button><button type="button" class="solid" id="browse-close" data-word="browse_close"></button></p></section>
+  <p class="row"><button class="solid" id="again" data-word="read_again"></button><button class="solid" id="look" data-word="see_ready" hidden></button><button class="solid main" id="done" data-word="show_collection"></button><button class="solid" id="quit" data-word="quit" hidden></button></p>
   <label id="look-up"><input type="checkbox" id="online" /><span><span data-word="look_up"></span><small data-word="look_up_says"></small><small id="asking"></small></span></label>
   <p class="small" data-word="only_reads"></p>
 </dialog>

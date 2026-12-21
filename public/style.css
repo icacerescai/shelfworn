@@ -84,6 +84,12 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 #look-up small { display: block; margin-top: 0.25em; font-size: 0.9em; color: var(--ash); }
 #add { display: flex; gap: 0.7em; margin: 1em 0 1.3em; }
 #path { flex: 1; min-width: 0; padding: 0.6em 0.9em; border: 0; border-radius: 99px; font: inherit; color: var(--cream); background: rgb(255 255 255 / 0.07); }
+#browser { margin: 0 0 1.2em; }
+#browse-path { overflow-wrap: anywhere; margin: 0 0 0.4em; }
+#browse-list { list-style: none; max-height: 30vh; overflow-y: auto; margin: 0 0 0.8em; padding: 0; }
+#browse-list button { width: 100%; text-align: left; padding: 0.45em 0.8em; border: 0; border-radius: 0.6em; font: inherit; color: var(--cream); background: transparent; cursor: pointer; overflow-wrap: anywhere; }
+#browse-list button:hover, #browse-list button:focus-visible { background: rgb(255 255 255 / 0.1); outline: 2px solid var(--cream); outline-offset: -2px; }
+#add { flex-wrap: wrap; }
 #path:focus-visible, #folders input:focus-visible, #look-up input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7em; margin: 1.2em 0 0; }
 .small { margin: 1.3em 0 0; text-align: center; font-size: 0.9em; color: var(--ash); }

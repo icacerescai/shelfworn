@@ -228,3 +228,25 @@ $d = New-Object Windows.Forms.FolderBrowserDialog -Property @{ Description = $t;
 if ($d.ShowDialog($top) -eq 'OK') { $d.SelectedPath }`, { input: `${title}\n`, ms: 10 * 60000, sta: true })
   return text.trim() || null
 }
+
+/**
+ * The folders inside one, for a window that has no keyboard to write a place: nothing says the drives.
+ * @param {string} where an absolute place, or '' for the drives @returns {Promise<{ path: string, parent: string | null, folders: { name: string, path: string }[] }>}
+ */
+export async function browseFolders(where) {
+  const folder = where.trim()
+  if (!folder) {
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => `${l}:\\`)
+    const here = await Promise.all(letters.map((path) => Promise.race([access(path).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 600))])))
+    return { path: '', parent: null, folders: letters.filter((_, i) => here[i]).map((path) => ({ name: path, path })) }
+  }
+  if (!/^([a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(folder)) throw new Error('not a whole place')
+  const path = resolve(folder)
+  const inside = await readdir(path, { withFileTypes: true })
+  const up = dirname(path)
+  const folders = inside.filter((e) => (e.isDirectory() || (e.isSymbolicLink() && !extname(e.name))) && !SKIP.test(e.name))
+    .map((e) => ({ name: e.name, path: join(path, e.name) }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+    .slice(0, 500)
+  return { path, parent: up === path ? '' : up, folders }
+}

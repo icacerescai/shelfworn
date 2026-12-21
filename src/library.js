@@ -165,14 +165,50 @@ export async function openMusic(to, version) {
   }
   say(found.some((f) => f.discs) ? words.found_some : words.found_none)
   draw()
-  // Somebody may be writing one by now.
-  if (!busy && document.activeElement !== path) $(found.some((f) => f.discs) ? 'done' : 'choose').focus()
+  // Somebody may be writing one by now, or be in the list of folders: only what nobody chose yet is moved.
+  if (!busy && [document.body, dialog, $('choose')].includes(/** @type {HTMLElement} */ (document.activeElement))) $(found.some((f) => f.discs) ? 'done' : 'choose').focus()
 }
 
 /** The discs on screen when the panel was opened. @type {number | null} */
 let onScreen = null
 export const forVersion = (/** @type {number | null} */ version) => (onScreen = version)
 
+/** The folders of this PC, in the page: a controller cannot drive the window Windows opens. */
+const browser = $('browser')
+/** @param {string} where */
+async function browse(where) {
+  const got = /** @type {{ path: string, parent: string | null, folders: { name: string, path: string }[], error?: string }} */ (await ask('/browse', { path: where }).catch(() => ({ error: 'x' })))
+  if (got.error) return say(words.browse_wrong)
+  browser.hidden = false
+  browser.dataset.path = got.path
+  $('browse-path').textContent = got.path || words.browse_drives
+  $('browse-add').toggleAttribute('disabled', !got.path)
+  const entry = (/** @type {string} */ label, /** @type {string} */ to) => {
+    const item = document.createElement('li')
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label })
+    button.addEventListener('click', () => void browse(to))
+    item.append(button)
+    return item
+  }
+  $('browse-list').replaceChildren(...(got.parent === null ? [] : [entry('← ' + words.browse_up, got.parent)]), ...got.folders.map((f) => entry(f.name, f.path)))
+  ;($('browse-list').querySelector('button') ?? $('browse-close')).focus()
+}
+$('browse').addEventListener('click', () => void browse(''))
+$('browse-add').addEventListener('click', () => {
+  if (browser.dataset.path) add(browser.dataset.path)
+  browser.hidden = true
+  $('done').focus()
+})
+$('browse-close').addEventListener('click', () => {
+  browser.hidden = true
+  $('browse').focus()
+})
+// A program that is a window of its own can be left from here, also with no keyboard.
+const leave = /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit
+if (leave) {
+  $('quit').hidden = false
+  $('quit').addEventListener('click', () => leave())
+}
 $('choose').addEventListener('click', async () => {
   $('choose').toggleAttribute('disabled', true)
   const got = await ask('/choose', { title: words.where_music }).catch(() => ({ path: null }))

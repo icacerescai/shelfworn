@@ -1719,6 +1719,8 @@ const KEY = {
   PageDown: { act: () => void (readOn(1) || goToGroup(1)), held: true },
   n: { act: goToSounding },
   l: { act: toggleLyrics },
+  g: { act: () => void verses.focus(0) },
+  o: { act: () => menu.open() },
   s: { act: nextOrder },
   h: {
     act() {
@@ -1779,7 +1781,8 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     wake()
   },
   camera(x, y, dt) {
-    if (!state.chosen) return
+    // A picture that is close has no case to turn: the stick moves it, as Ctrl and the arrows do.
+    if (!state.chosen) return void (zoom.toZ > 1 && moveZoom(-x * dt * 1.4, y * dt * 1.4, true))
     pinHere()
     state.chosen.yaw += x * dt * 2.2
     state.chosen.pitch = Math.max(-1.35, Math.min(1.35, state.chosen.pitch + y * dt * 1.6))
@@ -1788,7 +1791,8 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: goToSounding, mute: KEY.m.act,
     closer: KEY['+'].act, farther: KEY['-'].act, normal: () => zoomOut(), full: KEY.f.act,
-    first: KEY.Home.act, last: KEY.End.act, guides: KEY.h.act, lyrics: toggleLyrics,
+    quit: () => /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit?.(),
+    first: KEY.Home.act, last: KEY.End.act, groupBefore: () => goToGroup(-1), groupAfter: () => goToGroup(1), guides: KEY.h.act, lyrics: toggleLyrics,
     folders() {
       menu.close()
       $('to-music').click()
@@ -1862,6 +1866,15 @@ addEventListener('keydown', (e) => {
   }
   // AltGr says Ctrl and Alt too, and some keyboards need it to write these signs.
   if ((e.ctrlKey || e.altKey || e.metaKey) && !e.getModifierState('AltGraph')) return
+  // A line of the lyrics holds the arrows, Enter and Escape for as long as it is the one that is chosen.
+  if (e.target instanceof HTMLElement && e.target.classList.contains('seek-line') && !e.shiftKey && ['ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'g', 'G'].includes(e.key)) {
+    e.preventDefault()
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') void verses.focus(e.key === 'ArrowUp' ? -1 : 1)
+    else if (e.key === 'Enter') void verses.activate()
+    else e.target.blur()
+    wake()
+    return
+  }
   const onButton = e.target instanceof HTMLButtonElement
   if (onButton && (e.key === 'Enter' || e.key === ' ')) return
   const arrow = e.key.startsWith('Arrow')
