@@ -47,7 +47,7 @@ export function createTouches({ sound, now, on, open, music = () => null, vibrat
   function prepare() {
     if (!on()) return
     opening ??= open().then(({ context, files }) => {
-      const play = soundIn(context, files, (action) => loudnessOf(action, sound, now.playing, now.playing ? music() : null) * Math.max(0, Math.min(1, level())))
+      const play = soundIn(context, files, (action) => Math.min(1 / (files[action.sound]?.gain || 1), loudnessOf(action, sound, now.playing, now.playing ? music() : null) * Math.max(0, Math.min(2, level()))))
       ears = { context, feel: createFeedback({ play, vibrate, still }) }
       void context.suspend()
     }).catch((error) => console.warn('No sounds for what the hand does:', error))

@@ -60,10 +60,15 @@ test('movement sound volume scales only the effects, and zero silences them', as
   touches.did('open')
   assert.equal(heard[1].loud, heard[0].loud / 2)
   assert.equal(sound.level, 1)
+  effects.level = 2
+  later()
+  touches.did('button')
+  assert.ok(heard[2].loud > heard[0].loud * 0.3)
+  assert.ok(heard[2].loud <= 1)
   effects.level = 0
   later()
   touches.did('open')
-  assert.equal(heard.length, 2)
+  assert.equal(heard.length, 3)
 })
 
 test('taking a case, opening it, closing it and coming to another are heard; a picture with nothing new is not', async () => {

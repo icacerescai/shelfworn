@@ -219,5 +219,4 @@ body:has(#menu[open]) #views .view-pad-hint { display: none; }
 #menu .menu-keys dd { margin: 0; }
 #menu .menu-keys kbd + kbd { margin-left: 0.35em; }
 #menu button:focus, #menu input:focus { outline: 2px solid var(--cream); outline-offset: 1px; }
-#menu .section-tab[aria-current="page"]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: none; } }

@@ -49,7 +49,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     const setPad = async (/** @type {string | null} */ id) => {
       await page.evaluate((id) => {
         const w = /** @type {any} */ (window)
-        w.testPad = id === null ? null : { id, connected: true, buttons: w.testButtons }
+        w.testPad = id === null ? null : { id, connected: true, buttons: w.testButtons, axes: [0, 0, 0, 0] }
         const event = new Event(id === null ? 'gamepaddisconnected' : 'gamepadconnected')
         Object.defineProperty(event, 'gamepad', { value: w.testPad })
         window.dispatchEvent(event)
@@ -103,7 +103,13 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await pad(4)
     assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Music')
     await pad(13)
-    assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu')))
+    assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu .main')), 'D-pad down from a section enters its options')
+    const firstFocus = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+    await page.evaluate(() => { /** @type {any} */ (window).testPad.axes[1] = 0.9 })
+    await new Promise((resolve) => setTimeout(resolve, 170))
+    await page.evaluate(() => { /** @type {any} */ (window).testPad.axes[1] = 0 })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), firstFocus, 'left stick moves among options')
     await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
     const effectSlider = '#menu .appearance input[type=range]'
     await page.$eval(effectSlider, (e) => /** @type {HTMLInputElement} */ (e).focus())

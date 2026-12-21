@@ -1253,7 +1253,7 @@ function goToGroup(by) {
 /** The small sounds of what the hand does, and the touch that goes with each on a telephone that can. */
 const touches = createTouches({
   sound, now,
-  level: () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)),
+  level: () => Math.max(0, Math.min(2, Number(remember('touch-volume') ?? 1) || 0)),
   on: () => remember('touches') !== 'off',
   async open() {
     const context = new AudioContext({ latencyHint: 'interactive' })
@@ -1752,6 +1752,38 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   changeView: (direction) => show(VIEWS[(VIEWS.findIndex(({ id }) => id === state.view) + direction + VIEWS.length) % VIEWS.length].id),
   lyricsFocus: (direction) => verses.focus(direction),
   lyricsChoose: () => verses.activate(),
+  gamepad(action) {
+    keyboard.used = true
+    if (action === 'choose') enter()
+    else if (action === 'back') KEY.Escape.act()
+    else if (action === 'left' || action === 'right') browse(action === 'left' ? -1 : 1)
+    else if (action === 'up' || action === 'down') {
+      if (state.chosen?.opening) nextTrack(action === 'up' ? -1 : 1)
+      else setVolume(sound.level + (action === 'up' ? 0.05 : -0.05))
+    } else if (action === 'play') playOrPause()
+    else if (action === 'lyrics') toggleLyrics()
+    else if (action === 'previous' || action === 'next') {
+      const c = state.chosen
+      const discs = c?.opening && c.list ? discsOf(c.list.tracks) : []
+      if (c?.list && discs.length === 2) {
+        const current = now.albumId === c.album.id ? playingDisc() : 0
+        const next = Math.max(0, Math.min(1, current + (action === 'previous' ? -1 : 1)))
+        if (next !== current) {
+          const row = discs[next].from
+          reachFor(row)
+          playTrack(c.album.id, c.list.tracks[row].id)
+        }
+      } else skip(action === 'previous' ? -1 : 1)
+    }
+    wake()
+  },
+  camera(x, y, dt) {
+    if (!state.chosen) return
+    pinHere()
+    state.chosen.yaw += x * dt * 2.2
+    state.chosen.pitch = Math.max(-1.35, Math.min(1.35, state.chosen.pitch + y * dt * 1.6))
+    wake()
+  },
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: goToSounding, mute: KEY.m.act,
     closer: KEY['+'].act, farther: KEY['-'].act, normal: () => zoomOut(), full: KEY.f.act,
@@ -1769,7 +1801,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   },
   seek: (at) => void player.seek(at).then(wake),
   volume: setVolume,
-  touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
+  touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(2, level)))),
   order: (by) => orderBy(/** @type {typeof ORDERS[number]} */ (by)),
   speak(to) {
     remember('language', to)
@@ -1781,7 +1813,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
+      zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(2, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
     }
   }
 })
@@ -2019,7 +2051,7 @@ function applyVideo() {
   quality.screen(Math.max(screenMs, gap))
   if (!away) {
     levels = ladder(values)
-    quality = createQuality(levels.length, startAt(), modest)
+    quality = createQuality(levels.length, video.preset === 'auto' ? startAt() : 0, modest)
     quality.screen(Math.max(screenMs, gap))
     void askRoom()
   }

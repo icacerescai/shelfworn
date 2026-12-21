@@ -41,7 +41,7 @@ const DISC_BOX_DOUBLE = new Box3(new Vector3(DISC.x - 5.7, -5.7, -1.0), new Vect
 /** How far below the first disc the second one lies in a double case (blender/case.py). */
 const DROP = 0.92
 /** The booklet's sheet, a hair in front of the track list, against the lid's inner face. Seen from inside, the list is nearer. */
-const BOOKLET_Z = 0.47
+const BOOKLET_Z = 0.497
 const OPEN_LID = new Box3(new Vector3(-19.8, -6.25, -0.63), new Vector3(-7.1, 6.25, 0))
 /** The track list, a hair in front of the lid's inner face. With the lid shut its left is the case's right. */
 const LIST = { left: 6.98, top: PRINT.height / 2, z: 0.49 }
@@ -628,6 +628,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
       if (piece === sounding && fromFront && showDiscGauge(Boolean(c.skin.front), c.open) && c.gauge && c.gauge.trackShows + c.gauge.volumeShows > 0) {
         uRoll.value = c.tall ? (Math.PI / 2) * c.open : 0
         uGauge.value.set(c.gauge.track, c.gauge.trackShows, c.gauge.volume, c.gauge.volumeShows)
+        gaugeInk.depthTest = Boolean(pieces.leaf && sounding === pieces.body)
         renderer.render(pieces.leaf ? (sounding === pieces.leaf ? gaugeHung : gaugeLow) : gaugePrint, camera)
       }
     }
@@ -909,6 +910,10 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   function roundDisc(c, x, y, which = 0) {
     const at = fromDisc(c, x, y, which)
     if (ray.direction.z >= 0) return null
+    if (c.double && models.double) {
+      const other = fromDisc(c, x, y, which === 0 ? 1 : 0)
+      if (other.far > 0 && other.far < at.far && Math.hypot(other.x, other.y) < DISC_RADIUS) return null
+    }
     const far = Math.hypot(at.x, at.y)
     const up = c.tall ? (Math.PI / 2) * c.open : 0
     return { turn: (((Math.atan2(at.x, at.y) - up) / (2 * Math.PI)) % 1 + 1) % 1, near: far > RING - 0.6 && far < RING + 0.6 }

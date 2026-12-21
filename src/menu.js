@@ -4,6 +4,7 @@ import { CHOICES, KEYS, NAMES } from './video.js'
 import { KEYS as HELP_KEYS } from './words.js'
 import { keyGroups } from './keys.js'
 import { SKINS, getSkin, setSkin, onSkinChange } from './skin.js'
+import { createDirectionRepeater } from './controller-input.js'
 
 export const SECTIONS = ['music', 'appearance', 'video', 'help']
 /** @param {number} index @param {number} delta */
@@ -19,7 +20,7 @@ export function controllerLabels(id) {
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -87,7 +88,7 @@ export function createMenu(opener, panel, page) {
   const [at, of] = [make('span', 'time'), make('span', 'time')]
   const place = slider(1, 0.001)
   const level = slider(1, 0.01)
-  const touchLevel = slider(1, 0.01)
+  const touchLevel = slider(2, 0.02)
   touchLevel.addEventListener('input', () => { page.touchVolume(Number(touchLevel.value)); draw() })
   place.addEventListener('input', () => {
     seeking = true
@@ -243,7 +244,7 @@ export function createMenu(opener, panel, page) {
     if (document.activeElement !== level || !level.matches(':active')) level.value = String(now.muted ? 0 : now.level)
     level.style.setProperty('--part', `${Number(level.value) * 100}%`)
     if (document.activeElement !== touchLevel || !touchLevel.matches(':active')) touchLevel.value = String(now.touchLevel)
-    touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 100}%`)
+    touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 50}%`)
     for (const e of order.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       e.textContent = words[/** @type {'artist'} */ (key)]
@@ -261,8 +262,9 @@ export function createMenu(opener, panel, page) {
       e.setAttribute('aria-pressed', String(key === getSkin()))
     }
     helpIntro.textContent = words.help_how
-    const version = /** @type {{shelfworn?: {version?: string}}} */ (window).shelfworn?.version
-    about.replaceChildren(`${words.menu_about} · Shelfworn${version ? ` ${version}` : ''} · `, github)
+    const info = /** @type {{shelfworn?: {version?: string, build?: string | null}}} */ (window).shelfworn
+    const aboutText = `${words.menu_about} · Shelfworn${info?.version ? ` ${info.version}` : ''}${info?.build ? ` (${words.menu_test_build} ${info.build})` : ''} · `
+    if (about.firstChild?.textContent !== aboutText) about.replaceChildren(aboutText, github)
     helpViews.textContent = words.help_view_descriptions
     for (const e of presets.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
@@ -305,7 +307,39 @@ export function createMenu(opener, panel, page) {
   })
   // Standard gamepad mapping: shoulders switch sections, D-pad moves focus, Cross activates, Circle goes back.
   let held = /** @type {boolean[]} */ ([])
+  const directions = createDirectionRepeater()
   let padId = /** @type {string | null} */ (null)
+  let lastPoll = 0
+  /** @param {HTMLElement} root @param {'up' | 'down' | 'left' | 'right'} direction */
+  function focusNext(root, direction) {
+    const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], select:not([disabled])')]
+      .filter((e) => e instanceof HTMLElement && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
+    if (!items.length) return
+    const current = document.activeElement
+    if (!(current instanceof HTMLElement) || !items.includes(current)) return void /** @type {HTMLElement} */ (items[0]).focus()
+    const box = current.getBoundingClientRect()
+    const [cx, cy] = [box.left + box.width / 2, box.top + box.height / 2]
+    const vertical = direction === 'up' || direction === 'down'
+    const sign = direction === 'up' || direction === 'left' ? -1 : 1
+    const candidates = items.filter((e) => e !== current).map((e) => {
+      const r = e.getBoundingClientRect()
+      const dx = r.left + r.width / 2 - cx
+      const dy = r.top + r.height / 2 - cy
+      const along = (vertical ? dy : dx) * sign
+      const overlap = vertical ? Math.max(0, Math.max(box.left - r.right, r.left - box.right)) : Math.max(0, Math.max(box.top - r.bottom, r.top - box.bottom))
+      const across = Math.abs(vertical ? dx : dy)
+      return { e, along, across, overlap }
+    }).filter(({ along }) => along > 3)
+    candidates.sort((a, b) => (a.overlap - b.overlap) || (a.along + a.across * 0.2) - (b.along + b.across * 0.2))
+    const next = /** @type {HTMLElement | undefined} */ (candidates[0]?.e)
+    next?.focus()
+  }
+  /** @param {HTMLInputElement} input @param {number} direction */
+  function adjust(input, direction) {
+    input.stepUp(direction)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
   function controllerHints() {
     const labels = padId === null ? null : controllerLabels(padId)
     document.body.classList.toggle('controller-connected', Boolean(labels))
@@ -318,47 +352,60 @@ export function createMenu(opener, panel, page) {
       viewRight.textContent = labels.right
       menuHint.textContent = `${labels.menu}: ${words.menu}`
       prompts.textContent = words.menu_pad_hint.replace('{accept}', labels.accept).replace('{back}', labels.back)
-      helpController.textContent = words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replaceAll('{accept}', labels.accept).replace('{back}', labels.back) + ` · ${labels.extra}`
+      const [play, lyrics] = labels.extra.split(' ')
+      const previous = labels.left === 'L1' ? 'L2' : labels.left === 'LB' ? 'LT' : 'L trigger'
+      const next = labels.right === 'R1' ? 'R2' : labels.right === 'RB' ? 'RT' : 'R trigger'
+      helpController.textContent = words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replaceAll('{accept}', labels.accept).replace('{back}', labels.back).replace('{play}', play).replace('{lyrics}', lyrics).replace('{previous}', previous).replace('{next}', next)
     }
   }
   addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; controllerHints() })
   addEventListener('gamepaddisconnected', () => {
     padId = navigator.getGamepads?.().find((p) => p?.connected)?.id ?? null
     held = []
+    directions.reset()
     controllerHints()
   })
-  function pollGamepad() {
+  function pollGamepad(/** @type {number} */ time) {
+    const dt = Math.min(0.05, Math.max(0, (time - (lastPoll || time)) / 1000))
+    lastPoll = time
     const pad = navigator.getGamepads?.().find((p) => p?.connected)
-    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; controllerHints() }
+    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; held = []; directions.reset(); controllerHints() }
     const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
-    const hit = (/** @type {number} */ i) => pressed[i] && !held[i]
+    const moved = directions.read(pressed, pad?.axes ?? [], time)
+    const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : pressed[i] && !held[i]
     if (hit(9) && panel.open) panel.close()
-    else if (hit(9) && !document.querySelector('dialog[open]')) opener.click()
+    else if (hit(9) && !document.querySelector('dialog[open]')) { opener.click(); tabButtons[section].focus() }
     else if (panel.open) {
       if (hit(1)) panel.close()
       else if (hit(4) || hit(5)) select(nextSection(section, hit(4) ? -1 : 1), true)
-      else if (hit(12) || hit(13) || ((hit(14) || hit(15)) && !(document.activeElement instanceof HTMLInputElement))) {
-        const controls = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null)
-        const current = controls.indexOf(/** @type {Element} */ (document.activeElement));
-        /** @type {HTMLElement | undefined} */ (controls[(current + (hit(12) || hit(14) ? -1 : 1) + controls.length) % controls.length])?.focus()
-      } else if (hit(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
-      else if ((hit(14) || hit(15)) && document.activeElement instanceof HTMLInputElement) {
-        document.activeElement.stepUp(hit(15) ? 1 : -1)
-        document.activeElement.dispatchEvent(new Event('input', { bubbles: true }))
-        document.activeElement.dispatchEvent(new Event('change', { bubbles: true }))
-      }
+      else if ((hit(14) || hit(15)) && document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range') adjust(document.activeElement, hit(15) ? 1 : -1)
+      else if (hit(12) || hit(13) || hit(14) || hit(15)) focusNext(pages[section], hit(12) ? 'up' : hit(13) ? 'down' : hit(14) ? 'left' : 'right')
+      else if (hit(0) && document.activeElement instanceof HTMLElement && !(document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range')) document.activeElement.click()
     } else {
       const dialog = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog[open]'))
       if (!dialog && (hit(4) || hit(5))) page.changeView(hit(4) ? -1 : 1)
-      else if (!dialog && (hit(12) || hit(13))) page.lyricsFocus(hit(12) ? -1 : 1)
-      else if (!dialog && hit(0)) page.lyricsChoose()
+      else if (!dialog && (hit(12) || hit(13))) { if (!page.lyricsFocus(hit(12) ? -1 : 1)) page.gamepad(hit(12) ? 'up' : 'down') }
+      else if (!dialog && (hit(14) || hit(15))) page.gamepad(hit(14) ? 'left' : 'right')
+      else if (!dialog && hit(0)) { if (!page.lyricsChoose()) page.gamepad('choose') }
+      else if (!dialog && hit(1)) page.gamepad('back')
+      else if (!dialog && hit(2)) page.gamepad('play')
+      else if (!dialog && hit(3)) page.gamepad('lyrics')
+      else if (!dialog && hit(6)) page.gamepad('previous')
+      else if (!dialog && hit(7)) page.gamepad('next')
       else if (dialog && hit(1)) {
         if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
-      } else if (dialog && (hit(12) || hit(13))) {
-        const controls = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null)
-        const current = controls.indexOf(/** @type {Element} */ (document.activeElement));
-        /** @type {HTMLElement | undefined} */ (controls[(current + (hit(12) ? -1 : 1) + controls.length) % controls.length])?.focus()
+      } else if (dialog && (hit(14) || hit(15)) && document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range') {
+        adjust(document.activeElement, hit(15) ? 1 : -1)
+      } else if (dialog && (hit(12) || hit(13) || hit(14) || hit(15))) {
+        focusNext(dialog, hit(12) ? 'up' : hit(13) ? 'down' : hit(14) ? 'left' : 'right')
       } else if (dialog && hit(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
+      if (!dialog && pad && dt) {
+        const x = pad.axes?.[2] ?? 0
+        const y = pad.axes?.[3] ?? 0
+        const dead = (/** @type {number} */ v) => Math.abs(v) < 0.22 ? 0 : Math.sign(v) * (Math.abs(v) - 0.22) / 0.78
+        const dx = dead(x), dy = dead(y)
+        if (dx || dy) page.camera(dx, dy, dt)
+      }
     }
     held = pressed
     requestAnimationFrame(pollGamepad)

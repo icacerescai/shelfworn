@@ -2,13 +2,14 @@
 // The page is like any web page: it has no Node, runs in its sandbox, and can go nowhere else.
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, KEY } from '../server/app.mjs'
 import { dataFolder, openLibrary } from '../server/library/library.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { ISSUES } from '../src/report.js'
-import { appVersion } from './version.mjs'
+import { appVersion, buildIdentity } from './version.mjs'
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
 const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
@@ -25,6 +26,10 @@ app.disableDomainBlockingFor3DAPIs()
 if (HIDDEN) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 Menu.setApplicationMenu(null)
 ipcMain.on('shelfworn:version', (event) => { event.returnValue = appVersion(app) })
+ipcMain.on('shelfworn:build', (event) => {
+  try { event.returnValue = buildIdentity(JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).shelfwornBuild) }
+  catch { event.returnValue = null }
+})
 
 /** @type {BrowserWindow | undefined} */
 let window
