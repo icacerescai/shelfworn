@@ -372,7 +372,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     const [target, copy, shown] = [0, 1, 2].map(() => new WebGLRenderTarget(1, 1, how))
     const own = () => ({ many: gl.createFramebuffer(), colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() })
     const made = {
-      target, copy, shown, ...own(),
+      target, copy, shown, samples: 0, ...own(),
       /** After the card was taken away. */
       again: () => void Object.assign(made, own()),
       /** @param {number} w @param {number} h @param {number} samples @param {boolean} asks whether the card has to say if there was room @returns {boolean} false when it says there was not */
@@ -384,6 +384,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
         for (const [buffer, format, at] of /** @type {const} */ ([[made.colour, lighter ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.COLOR_ATTACHMENT0], [made.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]])) {
           gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
           gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h)
+          if (at === gl.COLOR_ATTACHMENT0) made.samples = gl.getRenderbufferParameter(gl.RENDERBUFFER, gl.RENDERBUFFER_SAMPLES)
           gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, buffer)
         }
         gl.bindRenderbuffer(gl.RENDERBUFFER, null)
@@ -1007,5 +1008,5 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)]
   }
 
-  return { modest: light, card: name, look, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
+  return { modest: light, card: name, look, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, samples: fine.samples, maxSamples: most }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
 }

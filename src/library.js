@@ -1,6 +1,8 @@
 // Where the music is: the first time, and whenever it changes. A panel with the folders there are,
 // how the reading goes, and what is wrong with any of them.
 
+import { createDirectionRepeater } from './controller-input.js'
+
 /** @typedef {import('../server/library/library.mjs').Status} Status */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 /** @typedef {{ path: string, on: boolean, says: string, wrong: boolean }} Line */
@@ -30,6 +32,46 @@ let lines = []
 /** Each opening leaves the one before behind. */
 let turn = 0
 let busy = false
+
+// On a first run the menu is not built until a collection exists. Give the folder dialog its own
+// controller input until the main menu takes over; the native Windows folder picker is outside this page.
+const firstDirections = createDirectionRepeater()
+const firstHint = document.createElement('p')
+firstHint.className = 'small'
+firstHint.hidden = true
+dialog.append(firstHint)
+let firstHeld = /** @type {boolean[]} */ ([])
+let firstPad = ''
+/** @param {number} time */
+function firstController(time) {
+  if (document.querySelector('#menu .sections')) return
+  const pad = navigator.getGamepads?.().find((p) => p?.connected)
+  const identity = pad ? `${pad.index}:${pad.id}` : ''
+  if (identity !== firstPad) { firstPad = identity; firstHeld = []; firstDirections.reset() }
+  document.body.classList.toggle('controller-connected', Boolean(pad))
+  firstHint.hidden = !pad || !words
+  if (pad && words) {
+    const sony = /054c/i.test(pad.id), xbox = /045e/i.test(pad.id)
+    firstHint.textContent = words.menu_pad_hint.replace('{accept}', sony ? '✕' : xbox ? 'A' : '1').replace('{back}', sony ? '○' : xbox ? 'B' : '2')
+  }
+  const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
+  const directions = firstDirections.read(pressed, pad?.axes ?? [], time)
+  const hit = (/** @type {number} */ i) => pressed[i] && !firstHeld[i]
+  if (dialog.open) {
+    if (hit(1)) {
+      if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
+    } else if (directions.length) {
+      const items = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled])')].filter((e) => e instanceof HTMLElement && e.getClientRects().length > 0)
+      const index = items.indexOf(/** @type {Element} */ (document.activeElement))
+      const step = directions.some((i) => i === 12 || i === 14) ? -1 : 1
+      const next = items[(index < 0 ? 0 : index + step + items.length) % items.length]
+      if (next instanceof HTMLElement) next.focus()
+    } else if (hit(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
+  }
+  firstHeld = pressed
+  requestAnimationFrame(firstController)
+}
+requestAnimationFrame(firstController)
 
 function draw() {
   $('folders').replaceChildren(...lines.map((line) => {
