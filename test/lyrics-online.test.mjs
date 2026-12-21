@@ -197,3 +197,49 @@ test('LRCLIB: questions go one after another, each at least 700 ms after the las
   assert.equal(most, 1)
   assert.ok(times[1] - times[0] >= 690 && times[2] - times[1] >= 690, `${times}`)
 })
+
+test('turning lookups off aborts in-flight LRCLIB lookup and drops queued ones', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'shelfworn-lyrics-cancel-'))
+  try {
+    const music = join(root, 'music', 'Ana', 'Hours')
+    await mkdir(music, { recursive: true })
+    await writeFile(join(music, '01 Dawn.flac'), flacFile({ artist: 'Ana', album: 'Hours', title: 'Dawn', number: 1 }, { seconds: 200 }))
+    await writeFile(join(music, '02 Noon.flac'), flacFile({ artist: 'Ana', album: 'Hours', title: 'Noon', number: 2 }, { seconds: 210 }))
+    let inFlight = () => {}
+    const arrived = new Promise((resolve) => { inFlight = () => resolve(undefined) })
+    /** @type {string[]} */
+    const fetched = []
+    let firstAborted = false
+    const lrclib = createLrclib({
+      wait: async () => {},
+      get: async (url, init) => {
+        fetched.push(String(url))
+        inFlight()
+        await new Promise((resolve) => {
+          if (init?.signal?.aborted) return resolve(undefined)
+          init?.signal?.addEventListener('abort', () => { firstAborted = true; resolve(undefined) }, { once: true })
+          setTimeout(resolve, 200)
+        })
+        if (init?.signal?.aborted) throw new Error('aborted')
+        return Response.json({ plainLyrics: 'should not be used' })
+      }
+    })
+    const library = await openLibrary({ data: join(root, 'data') })
+    await library.setFolders([join(root, 'music')])
+    await library.setOnline(true)
+    library.useLyrics(lrclib)
+    while (library.status().phase !== 'ready') await pause()
+    const [t1, t2] = library.tracks(library.albums[0].id)
+    const p1 = library.lyrics(t1.id)
+    const p2 = library.lyrics(t2.id)
+    await arrived
+    await library.setOnline(false)
+    const [r1, r2] = await Promise.all([p1, p2])
+    assert.equal(r1, null)
+    assert.equal(r2, null)
+    assert.equal(firstAborted, true, 'in-flight LRCLIB fetch was aborted')
+    assert.equal(fetched.length, 1, 'queued second track must never fire after setOnline(false)')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

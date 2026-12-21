@@ -103,8 +103,11 @@ function installDom() {
   return byId
 }
 
+const byId = installDom()
+let reloads = 0
+;/** @type {any} */ (globalThis).location = { reload() { reloads++ } }
+
 test('folder dialog disables #browse and hides #browser while busy, and recovers cleanly on request errors', async (t) => {
-  const byId = installDom()
   /** @type {unknown[]} */
   const unhandled = []
   const onRejection = (/** @type {unknown} */ err) => unhandled.push(err)
@@ -161,4 +164,81 @@ test('folder dialog disables #browse and hides #browser while busy, and recovers
   assert.equal(byId.get('music-says').textContent, WORDS.en.failed)
 
   assert.deepEqual(unhandled, [], `unhandled rejections: ${unhandled.join(', ')}`)
+})
+
+test('Music folders -> Show my collection does not reload or stop playback when nothing changed', async () => {
+  reloads = 0
+  byId.get('music').close()
+  /** @type {string[]} */
+  const calls = []
+  let serverVersion = 1
+  let serverPhase = 'ready'
+  let serverDiscs = 3
+  let serverFolders = [{ path: 'D:\\Music' }]
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ init) => {
+    calls.push(url)
+    if (url === '/api/library/find') return new Response(JSON.stringify([]))
+    if (url === '/api/library/folders') {
+      const { folders } = JSON.parse(init.body)
+      serverFolders = folders.map((/** @type {string} */ p) => ({ path: p }))
+      if (serverPhase === 'new') {
+        serverPhase = 'ready'
+        serverDiscs = 1
+        serverVersion++
+      } else if (folders.some((/** @type {string} */ p) => p.includes('NewMusic'))) serverVersion++
+      return new Response(JSON.stringify({ ok: true }))
+    }
+    return new Response(JSON.stringify({
+      phase: serverPhase,
+      folders: serverFolders,
+      discs: serverDiscs,
+      files: 30,
+      read: 30,
+      total: 30,
+      version: serverVersion,
+      online: false,
+      asking: 0
+    }))
+  })
+
+  const { openMusic } = await import('../src/library.js')
+
+  // 1. Open Music folders while a collection (version 1) is on screen, change nothing, click Show my collection.
+  await openMusic(WORDS.en, 1)
+  assert.equal(byId.get('music').open, true)
+  calls.length = 0
+  byId.get('done').click()
+  await new Promise((r) => setTimeout(r, 30))
+  assert.equal(reloads, 0, 'Show my collection must not reload when folders and version did not change')
+  assert.equal(byId.get('music').open, false, 'dialog closes to return to the playing collection')
+  assert.ok(!calls.includes('/api/library/folders'), 'unchanged folders should not trigger a rescan')
+
+  // 2. Add a folder that adds no new discs (version stays 1): must close without reloading.
+  await openMusic(WORDS.en, 1)
+  byId.get('path').value = 'D:\\Empty'
+  byId.get('path').dispatchEvent({ type: 'change' })
+  byId.get('done').click()
+  await new Promise((r) => setTimeout(r, 40))
+  assert.equal(reloads, 0, 'adding an empty folder with unchanged version must not reload')
+  assert.equal(byId.get('music').open, false)
+
+  // 3. Add a folder with new discs (version becomes 2): must reload to show them.
+  await openMusic(WORDS.en, 1)
+  byId.get('path').value = 'D:\\NewMusic'
+  byId.get('path').dispatchEvent({ type: 'change' })
+  byId.get('done').click()
+  await new Promise((r) => setTimeout(r, 40))
+  assert.equal(reloads, 1, 'real collection changes still reload')
+
+  // 4. First run (version === null) with discs found after choosing a folder: must reload to enter the collection.
+  reloads = 0
+  serverPhase = 'new'
+  serverDiscs = 0
+  serverFolders = []
+  await openMusic(WORDS.en, null)
+  byId.get('path').value = 'D:\\Music'
+  byId.get('path').dispatchEvent({ type: 'change' })
+  byId.get('done').click()
+  await new Promise((r) => setTimeout(r, 40))
+  assert.equal(reloads, 1, 'first run reloads once discs are ready')
 })

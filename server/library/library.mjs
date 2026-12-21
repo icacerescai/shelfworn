@@ -267,6 +267,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     return text && lyricsIn(textOf(text))
   }
 
+  /** Aborts any in-flight or queued online lookup the moment lookups are switched off or stopped. */
+  let onlineAbort = new AbortController()
   /** Where the internet is asked for the words of a track, once it is told where; and until when it is not asked, after it did not answer. @type {import('./lrclib.mjs').Source | null} */
   let source = null
   let quiet = 0
@@ -278,6 +280,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
    * @param {import('./model.mjs').Track} track @returns {Promise<import('./lyrics.mjs').Lyrics | null>}
    */
   async function fromAway(track) {
+    const signal = onlineAbort.signal
+    if (!online || signal.aborted) return null
     const disc = [...discs.values()].find((d) => d.tracks.includes(track))
     const tags = track.file.tags
     // Names that came only from file or folder names never leave this PC.
@@ -290,17 +294,20 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     if (!source || !askable(ask)) return null
     const file = join(SUNG, `${createHash('sha1').update(JSON.stringify([ask.artist, ask.title, ask.album, Math.round(ask.seconds)].map((x) => String(x).toLowerCase()))).digest('hex')}.json`)
     const was = await loadOr(file)
+    if (!online || signal.aborted) return null
     const kept = was?.found
     if (Array.isArray(kept?.lines) && kept.lines.every((/** @type {unknown} */ l) => typeof l === 'string') && (kept.times === null || (Array.isArray(kept.times) && kept.times.length === kept.lines.length && kept.times.every(Number.isFinite)))) return { lines: kept.lines, times: kept.times }
     if (was && Date.now() - Number(was.asked) < AGAIN) return null
     if (Date.now() < quiet) return null
     try {
-      const got = await source(ask)
+      const got = await source(ask, signal)
+      if (!online || signal.aborted) return null
       const found = got && bestOf([...(got.synced ? [{ text: got.synced }] : []), ...(got.plain ? [{ text: got.plain }] : [])])
       await mkdir(SUNG, { recursive: true })
       await save(file, { asked: Date.now(), found })
       return found
     } catch (error) {
+      if (!online || signal.aborted) return null
       if (!(error instanceof Away)) console.error(error)
       quiet = Date.now() + 30000 // without internet nobody is asked for a while
       return null
@@ -379,7 +386,9 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           await save(FOUND, { discs: Object.fromEntries(answers) })
         }
         for (const disc of list) {
-          if (!on || !online || phase !== 'ready') break
+          const signal = onlineAbort.signal
+          const halted = () => !on || !online || phase !== 'ready' || signal.aborted
+          if (halted()) break
           try {
             const was = answers.get(disc.id)
             const needMeta = wants(disc)
@@ -389,13 +398,20 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
               return id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ? [id.toLowerCase()] : []
             }))]
             const tagged = ids.length === 1 ? ids[0] : undefined
+            const ask = (/** @type {string} */ path) => {
+              if (halted()) throw new Away('cancelled')
+              return out.ask(path, signal)
+            }
             const found = needMeta || (needArt && !tagged && !was?.found?.release)
-              ? await identify(disc, out.ask, Boolean(needArt && !tagged))
+              ? await identify(disc, ask, Boolean(needArt && !tagged))
               : (was?.found ?? null)
-            const bytes = needMeta && found && lacks(disc).cover ? await out.picture(found.art) : null
+            if (halted()) break
+            const bytes = needMeta && found && lacks(disc).cover ? await out.picture(found.art, signal) : null
+            if (halted()) break
             const release = tagged ?? found?.release
             // A case of two discs shows each its own image, when the archive has one for each.
-            const [medium = null, second = null] = needArt && release && out.medium ? (out.media ? await out.media(release, new Set(disc.tracks.map((t) => t.disc)).size === 2 ? 2 : 1) : [await out.medium(release)].flatMap((m) => (m ? [m] : []))) : []
+            const [medium = null, second = null] = needArt && release && out.medium ? (out.media ? await out.media(release, new Set(disc.tracks.map((t) => t.disc)).size === 2 ? 2 : 1, signal) : [await out.medium(release, signal)].flatMap((m) => (m ? [m] : []))) : []
+            if (halted()) break
             if (medium) {
               await mkdir(MEDIA, { recursive: true })
               await writeFile(join(MEDIA, disc.id), medium)
@@ -416,6 +432,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
             news ||= Boolean(found || medium)
             rest = REST
           } catch (error) {
+            if (halted()) break
             if (!(error instanceof Away)) console.error(error)
             // Without internet the collection is the same as ever; it is tried again later.
             await show()
@@ -431,6 +448,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     })().catch(console.error)
     return () => {
       on = false
+      onlineAbort.abort()
+      onlineAbort = new AbortController()
       wakeComplete()
     }
   }
@@ -505,8 +524,11 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     async setOnline(on) {
       if (on === online) return
       online = on
-      if (!on) wantedMedia.clear()
-      else wakeComplete()
+      if (!on) {
+        wantedMedia.clear()
+        onlineAbort.abort()
+        onlineAbort = new AbortController()
+      } else wakeComplete()
       await keepSettings()
       build()
       art++

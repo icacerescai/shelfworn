@@ -327,3 +327,68 @@ test('names that come only from folder names are not sent to MusicBrainz', async
   assert.equal(found?.artist, 'Ana')
   assert.ok(asked.length > 0 && asked.every((q) => !/PrivateArtistFolder/i.test(q)), `folder artist leaked: ${asked.join(' | ')}`)
 })
+
+test('turning lookups off aborts in-flight requests and stops queued cover/redirect downloads', async (t) => {
+  // 1. Direct online.mjs cancellation: aborting during a redirect hop or retry wait prevents any further fetch.
+  const controller = new AbortController()
+  /** @type {string[]} */
+  const fetched = []
+  /** @type {AbortSignal[]} */
+  const signals = []
+  const onlineClient = createOnline({
+    wait: async () => {},
+    get: /** @type {any} */ (async (/** @type {string} */ url, /** @type {RequestInit} */ init) => {
+      fetched.push(url)
+      if (init.signal) signals.push(init.signal)
+      controller.abort()
+      return new Response(null, { status: 307, headers: { location: 'https://dn710405.ca.archive.org/0/cover.jpg' } })
+    })
+  })
+  await assert.rejects(
+    /** @type {any} */ (onlineClient.picture)(['https://coverartarchive.org/release/abc/front-1200', 'https://coverartarchive.org/release/def/front-1200'], controller.signal),
+    Away
+  )
+  assert.deepEqual(fetched, ['https://coverartarchive.org/release/abc/front-1200'], 'redirect hop and fallback URL must not fire once aborted')
+  assert.equal(signals[0]?.aborted, true, 'in-flight fetch signal is aborted')
+
+  // 2. End-to-end library.setOnline(false): if lookups are turned off while identify() is in-flight,
+  // no Cover Art Archive picture download may start afterwards.
+  const dir = await mkdtemp(join(tmpdir(), 'shelfworn-cancel-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await mkdir(join(dir, 'music/Ana/Hours'), { recursive: true })
+  for (const [i, seconds] of LENGTHS.entries()) {
+    await writeFile(join(dir, `music/Ana/Hours/Track 0${i + 1}.flac`), flacFile({ artist: 'Ana', album: 'Hours' }, { seconds }))
+  }
+  const mb = pretend([edition('a')])
+  let releaseAsk = () => {}
+  let askStarted = () => {}
+  const started = new Promise((resolve) => { askStarted = () => resolve(undefined) })
+  const gate = new Promise((resolve) => { releaseAsk = () => resolve(undefined) })
+  /** @type {string[]} */
+  const pictureCalls = []
+  /** @type {boolean[]} */
+  const askAborted = []
+  const out = {
+    ask: async (/** @type {string} */ path, /** @type {AbortSignal | undefined} */ signal) => {
+      askStarted()
+      await gate
+      askAborted.push(Boolean(signal?.aborted))
+      return mb.ask(path)
+    },
+    picture: async (/** @type {string[]} */ urls) => (pictureCalls.push(...urls), JPEG)
+  }
+  const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const library = await openLibrary({ data: join(dir, 'data') })
+  await library.setFolders([join(dir, 'music')])
+  await library.setOnline(true)
+  while (library.status().phase !== 'ready') await wait(5)
+  const stop = library.complete(out, { wait: () => wait(5) })
+  t.after(stop)
+  await started
+  await library.setOnline(false)
+  releaseAsk()
+  await wait(80)
+  assert.deepEqual(pictureCalls, [], 'Cover Art Archive picture download must never start after setOnline(false)')
+  assert.equal(askAborted[0], true, 'in-flight ask receives an aborted signal when setOnline(false) runs')
+  assert.deepEqual(await readdir(join(dir, 'data/covers')).catch(() => []), [], 'no cover cached after turning lookups off')
+})
