@@ -206,6 +206,16 @@ void main() {
   if (!gl_FrontFacing) light *= 0.3; // the inside of the folded strip
   gl_FragColor = vec4(col * light * mix(1.0, 0.80, uClose), 1.0);
 }`,
+  // The classic skin's booklet: the cover in front, and behind it black card, where the track list is printed.
+  front: COMMON + /* glsl */ `
+uniform sampler2D uFront;
+void main() {
+  vec3 n = normalize(vNormalWorld);
+  if (!gl_FrontFacing) n = -n;
+  vec3 col = gl_FrontFacing ? texture2D(uFront, vUv).rgb : vec3(0.05, 0.048, 0.046);
+  float light = 0.74 + 0.30 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
+  gl_FragColor = vec4(col * light * mix(1.0, 0.86, uClose), 1.0);
+}`,
   // The track list: ink on the inside of the lid, drawn after the plastic it lies on.
   list: COMMON + /* glsl */ `
 uniform sampler2D uList;

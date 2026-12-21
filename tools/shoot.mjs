@@ -1,12 +1,14 @@
 // Takes still pictures of the page in named moments, in a browser nobody sees.
 //
 //   node tools/shoot.mjs [--gpu] [--size 1302x882] [--n 20] moment...
+//   --pretend: with the made-up collection (nobody's covers) and, every 4th album from the third on, a case of two discs; --skin classic|translucent; --dir: where the pictures go
 //
 // Without --gpu the pictures are drawn by the processor (slow, and the same), so it can run while
 // the graphics card is busy. They go to shots/, which git ignores: they show the owner's covers.
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
+import { pretendCollection } from './pretend.mjs'
 
 /** Seconds after the view starts coming in; `open`, `yaw` and `pitch` are for the case close up. */
 /** @type {Record<string, { view?: string, t?: number, scroll?: number, open?: number, yaw?: number, pitch?: number }>} */
@@ -18,10 +20,10 @@ const MOMENTS = {
   close: { open: 0 }, opening: { open: 0.42 }, open: { open: 1 }, turned: { open: 1, yaw: -0.72, pitch: 0.62 }, edge: { open: 1, yaw: 1.5 }, back: { open: 1, yaw: 3.72, pitch: 0.12 }, 'back-flat': { open: 1, yaw: 2.9, pitch: 0.05 }
 }
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { gpu: { type: 'boolean' }, size: { type: 'string', default: '1302x882' }, n: { type: 'string', default: '20' }, order: { type: 'string', default: 'artist' }, guides: { type: 'boolean' }, sharp: { type: 'string', default: '1.25' }, album: { type: 'string', default: '0' }, scale: { type: 'string', default: '2' }, playing: { type: 'string' }, track: { type: 'string', default: '1' }, as: { type: 'string' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { gpu: { type: 'boolean' }, size: { type: 'string', default: '1302x882' }, n: { type: 'string', default: '20' }, order: { type: 'string', default: 'artist' }, guides: { type: 'boolean' }, sharp: { type: 'string', default: '1.25' }, album: { type: 'string', default: '0' }, scale: { type: 'string', default: '2' }, playing: { type: 'string' }, track: { type: 'string', default: '1' }, as: { type: 'string' }, pretend: { type: 'boolean' }, skin: { type: 'string' }, dir: { type: 'string', default: 'shots' } } })
 const [width, height] = values.size.split('x').map(Number)
-await mkdir('shots', { recursive: true })
-const { page, close } = await openPage({ width, height, gpu: Boolean(values.gpu), scale: Number(values.scale), query: `n=${values.n}&sharp=${values.sharp}` })
+await mkdir(values.dir, { recursive: true })
+const { page, close } = await openPage({ width, height, gpu: Boolean(values.gpu), scale: Number(values.scale), query: `n=${values.n}&sharp=${values.sharp}${values.skin ? `&skin=${values.skin}` : ''}`, ...(values.pretend ? { collection: pretendCollection(Number(values.n), { doubleEvery: 4, art: true }) } : {}) })
 try {
   await page.evaluate((order, guides) => {
     const { cds } = /** @type {any} */ (window)
@@ -51,8 +53,8 @@ try {
     }, Number(values.playing), Number(values.track))
     await page.evaluate(() => (document.body.classList.remove('quiet'), /** @type {any} */ (window).cds.still({})))
     await page.waitForFunction(() => document.getAnimations().length === 0) // the fade of the buttons and the texts
-    await page.screenshot({ path: `shots/${values.as ?? name}.png` })
-    console.log(`shots/${values.as ?? name}.png`)
+    await page.screenshot({ path: `${values.dir}/${values.as ?? name}.png` })
+    console.log(`${values.dir}/${values.as ?? name}.png`)
   }
 } finally {
   await close()
