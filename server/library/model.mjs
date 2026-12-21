@@ -131,6 +131,17 @@ function rank(path) {
 }
 const OWN = 40 // below it, the name says it is the cover
 
+/**
+ * How many CDs a case holds, and how many tracks each has: one case is one album however many discs it has.
+ * @param {{ disc: number }[]} tracks @returns {{ discs: number, discTracks?: number[] }}
+ */
+export function discsOf(tracks) {
+  const counts = new Map()
+  for (const { disc } of tracks) counts.set(disc, (counts.get(disc) ?? 0) + 1)
+  const discTracks = [...counts].sort((a, b) => a[0] - b[0]).map(([, n]) => n)
+  return discTracks.length > 1 ? { discs: discTracks.length, discTracks } : { discs: 1 }
+}
+
 // --- The collection -------------------------------------------------------------------------------------
 
 /** @typedef {{ dir: string, disc: number, number: number | null, artist: string, albumArtist: string, fallback: string, compilation: boolean, album: string, year: number | null, name: string, track: Track }} Loose a track before its disc is known */

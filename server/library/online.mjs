@@ -38,7 +38,7 @@ async function upTo(res, most = MOST) {
 
 /**
  * @param {{ get?: typeof fetch, wait?: (ms: number) => Promise<void> }} [how]
- * @returns {{ ask: import('./identify.mjs').Ask, picture: (urls: string[]) => Promise<Buffer | null>, medium: (release: string) => Promise<Buffer | null> }}
+ * @returns {{ ask: import('./identify.mjs').Ask, picture: (urls: string[]) => Promise<Buffer | null>, medium: (release: string) => Promise<Buffer | null>, media: (release: string, most?: number) => Promise<Buffer[]> }}
  */
 export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
   let last = -Infinity
@@ -81,13 +81,20 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
       }
     },
     async medium(release) {
-      if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(release)) return null
+      return (await this.media(release, 1))[0] ?? null
+    },
+    /** The images of the discs themselves, as many as there are up to `most`, in the order the archive lists them: a case of two discs shows each its own. */
+    async media(release, most = 2) {
+      if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(release)) return []
       const res = await polite(`https://coverartarchive.org/release/${release}`, 'application/json')
       const bytes = await upTo(res)
-      if (!res.ok || !bytes) return null
+      if (!res.ok || !bytes) return []
       let images
-      try { images = JSON.parse(String(bytes)).images } catch { return null }
+      try { images = JSON.parse(String(bytes)).images } catch { return [] }
+      /** @type {Buffer[]} */
+      const found = []
       for (const image of Array.isArray(images) ? images : []) {
+        if (found.length >= most) break
         if (!Array.isArray(image.types) || !image.types.includes('Medium')) continue
         const url = URL.parse(image.image ?? '')
         if (!url) continue
@@ -95,9 +102,9 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
         if (!isTheirs(url)) continue
         const result = await polite(url.href, 'image/*')
         const data = await upTo(result)
-        if (result.ok && data && imageType(data)) return data
+        if (result.ok && data && imageType(data)) found.push(data)
       }
-      return null
+      return found
     },
     /** The first of them that is a picture. */
     async picture(urls) {

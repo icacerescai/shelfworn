@@ -189,8 +189,10 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         if (!done) return send(503, { error: 'busy' })
         if (res.destroyed) return done()
         const taken = new Promise((resolve) => res.on('close', resolve).setTimeout(SLOW, () => void res.destroy()))
-        const read = () => medium ? collection.discArt?.(id) ?? Promise.resolve(null) : collection.cover(id)
-        const reading = size && shrink ? once(`${medium ? 'medium ' : ''}${size} ${id}`, async () => {
+        // The second disc of a case of two has its own: `?disc=2`.
+        const disc = url.searchParams.get('disc') === '2' ? 2 : 1
+        const read = () => medium ? collection.discArt?.(id, disc) ?? Promise.resolve(null) : collection.cover(id)
+        const reading = size && shrink ? once(`${medium ? `medium ${disc} ` : ''}${size} ${id}`, async () => {
           const whole = await read()
           return whole && shrink(whole.bytes, Number(size))
         }) : read()
