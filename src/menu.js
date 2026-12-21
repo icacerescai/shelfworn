@@ -188,10 +188,12 @@ export function createMenu(opener, panel, page) {
   video.prepend(presets, says)
   // One line says what the setting under the hand or the keyboard is for, instead of seven that are always there.
   const videoHint = make('p', 'video-hint')
+  let described = ''
   video.append(videoHint)
   const describe = (/** @type {Event} */ event) => {
     const row = event.target instanceof Element ? event.target.closest('.setting') : null
     const text = row?.querySelector('.hint')?.textContent
+    if (row instanceof HTMLElement) described = row.dataset.setting ?? ''
     if (text && videoHint.textContent !== text) videoHint.textContent = text
   }
   video.addEventListener('focusin', describe)
@@ -314,6 +316,7 @@ export function createMenu(opener, panel, page) {
         pressed(o, String(/** @type {Record<string, unknown>} */ (now.video.values)[key]) === value)
       }
     }
+    videoHint.textContent = described ? settings.get(described)?.querySelector('.hint')?.textContent ?? '' : ''
     says.textContent = now.video.preset === 'custom' ? words.video_custom : now.video.preset === 'auto' ? (now.video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${now.video.picked}`)]) : words.video_waiting) : ''
     says.hidden = !says.textContent || !now.video.shape
     says.classList.toggle('tag', now.video.preset === 'custom')

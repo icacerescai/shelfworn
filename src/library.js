@@ -2,6 +2,7 @@
 // how the reading goes, and what is wrong with any of them.
 
 import { createDirectionRepeater } from './controller-input.js'
+import { LANGUAGES, WORDS } from './words.js'
 
 /** @typedef {import('../server/library/library.mjs').Status} Status */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
@@ -32,6 +33,28 @@ let lines = []
 /** Each opening leaves the one before behind. */
 let turn = 0
 let busy = false
+const firstLanguages = $('first-languages')
+firstLanguages.append(...Object.entries(LANGUAGES).map(([lang, name]) => Object.assign(document.createElement('button'), { type: 'button', lang, textContent: name })))
+firstLanguages.addEventListener('click', (event) => {
+  const lang = event.target instanceof HTMLButtonElement ? event.target.lang : ''
+  if (!(lang in WORDS)) return
+  const before = words
+  words = WORDS[/** @type {keyof typeof WORDS} */ (lang)]
+  document.documentElement.lang = lang
+  try { localStorage.setItem('language', lang) } catch { /* the choice works for this visit */ }
+  const current = $('music-says').textContent
+  const key = Object.keys(before).find((k) => before[/** @type {keyof Words} */ (k)] === current)
+  if (key) say(words[/** @type {keyof Words} */ (key)])
+  translateMusic()
+})
+
+function translateMusic() {
+  for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
+  path.placeholder = words.or_write
+  path.setAttribute('aria-label', words.or_write)
+  firstLanguages.setAttribute('aria-label', words.language)
+  for (const b of firstLanguages.children) b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).lang === document.documentElement.lang))
+}
 
 // On a first run the menu is not built until a collection exists. Give the folder dialog its own
 // controller input until the main menu takes over; the native Windows folder picker is outside this page.
@@ -138,9 +161,8 @@ async function follow(mine, version) {
 export async function openMusic(to, version) {
   words = to
   const mine = ++turn
-  for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
-  path.placeholder = words.or_write
-  path.setAttribute('aria-label', words.or_write)
+  firstLanguages.hidden = version !== null
+  translateMusic()
   $('again').hidden = version === null
   $('look').hidden = true
   $('reading').hidden = true

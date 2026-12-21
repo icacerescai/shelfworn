@@ -58,6 +58,7 @@ if (!albums.length) {
   $('note').classList.toggle('on', !atFirst)
   await new Promise(() => {})
 }
+const missingNames = new Map(albums.map((album) => [album.id, { title: !album.title, artist: !album.artist }]))
 for (const album of albums) Object.assign(album, { title: album.title || words.loose, artist: album.artist || words.unknown_artist })
 /** What is remembered from one day to the next: the volume and the language. @param {string} key @param {string} [value] */
 function remember(key, value) {
@@ -1132,8 +1133,28 @@ $('views').append(...VIEWS.map(({ id }) => {
 
 /** Puts every text of the page in a language. @param {import('./words.js').Language} to */
 function speak(to) {
+  const changed = language !== to
   language = to
   words = WORDS[to]
+  if (changed) {
+    for (const album of albums) {
+      const missing = missingNames.get(album.id)
+      if (!missing?.title && !missing?.artist) continue
+      if (missing.title) album.title = words.loose
+      if (missing.artist) album.artist = words.unknown_artist
+      const skin = skins.get(album.id)?.skin
+      if (skin) skin.blind = true
+      dropNear((id) => id !== album.id)
+      if (state.chosen?.album === album) void printClose(state.chosen)
+    }
+    if (albums.some((album) => missingNames.get(album.id)?.title || missingNames.get(album.id)?.artist)) {
+      const moved = rows.change(rows.by(), Math.round(state.goal))
+      rows.settle()
+      state.scroll += moved
+      state.goal += moved
+      void drawAgain()
+    }
+  }
   document.documentElement.lang = to
   const text = (/** @type {string | undefined} */ key) => words[/** @type {keyof typeof words} */ (key)]
   for (const e of document.querySelectorAll('[data-word]')) e.textContent = text(/** @type {HTMLElement} */ (e).dataset.word)
@@ -1150,6 +1171,10 @@ function speak(to) {
 }
 
 const help = /** @type {HTMLDialogElement} */ ($('help'))
+function showHelp() {
+  help.showModal()
+  ;/** @type {HTMLElement | null} */ (help.querySelector('#languages button[aria-pressed="true"]'))?.focus()
+}
 $('languages').append(...Object.entries(LANGUAGES).map(([lang, name]) => Object.assign(document.createElement('button'), { lang, textContent: name })))
 $('languages').addEventListener('click', (e) => {
   const lang = e.target instanceof HTMLButtonElement ? e.target.lang : ''
@@ -1783,7 +1808,7 @@ const KEY = {
   '?': {
     act() {
       touches.did('button')
-      help.showModal()
+      showHelp()
     }
   },
   ...Object.fromEntries(VIEWS.map(({ id }, i) => [String(i + 1), { act: () => show(id) }]))
@@ -1854,7 +1879,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     },
     keys() {
       menu.close()
-      help.showModal()
+      showHelp()
     },
     touches: () => void turnTouches(),
     report: () => void report()
