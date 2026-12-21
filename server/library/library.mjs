@@ -96,7 +96,9 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   const answers = new Map(Object.entries((await loadOr(FOUND))?.discs ?? {}))
   const wanted = () => new Set(folders.map(pathKey))
   /** @type {FileRecord[]} */
-  let files = kept?.reader === READER && Array.isArray(kept.files) ? kept.files.filter((/** @type {FileRecord} */ f) => wanted().has(pathKey(f.root))) : []
+  let files = (kept?.reader === READER || kept?.reader === 2) && Array.isArray(kept.files)
+    ? kept.files.filter((/** @type {FileRecord} */ f) => wanted().has(pathKey(f.root))).map((/** @type {FileRecord} */ f) => kept.reader === 2 && f.kind === 'audio' && !f.cloud ? { ...f, unread: true } : f)
+    : []
   /** By folder, what is wrong with it. @type {Map<string, { trouble: Status['folders'][number]['trouble'], closed: number }>} */
   let troubles = new Map()
   /** @type {Status['phase']} */
@@ -303,7 +305,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           if (!on || !online || phase !== 'ready') break
           try {
             const was = answers.get(disc.id)
-            const ids = [...new Set(disc.tracks.map((t) => t.file.tags?.releaseId).filter((id) => id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)))]
+            const ids = [...new Set(disc.tracks.flatMap((t) => {
+              const id = t.file.tags?.releaseId
+              return id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ? [id.toLowerCase()] : []
+            }))]
             const tagged = ids.length === 1 ? ids[0] : undefined
             const found = wants(disc) || (!tagged && out.medium) ? await identify(disc, out.ask, Boolean(out.medium && !tagged)) : null
             const bytes = found && lacks(disc).cover ? await out.picture(found.art) : null

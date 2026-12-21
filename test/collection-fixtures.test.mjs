@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { openLibrary } from '../server/library/library.mjs'
 import { buildModel } from '../server/library/model.mjs'
 import { createOnline } from '../server/library/online.mjs'
+import { countDiscs } from '../server/library/scan.mjs'
 import { readTags } from '../server/library/tags.mjs'
 import { flacFile, JPEG } from '../tools/made.mjs'
 
@@ -65,6 +66,53 @@ test('a large boxed set remains one album', () => {
   assert.deepEqual([albums[0].tracks[0].disc, albums[0].tracks[119].disc], [1, 2])
 })
 
+test('disc folders with different names, including when the album itself is selected', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'shelfworn-parts-'))
+  try {
+    const album = join(root, 'Box')
+    for (const [folder, title, disc] of /** @type {[string, string, number][]} */ ([['Disc 1', 'First', 1], ['Disco 2', 'Second', 2], ['Part 3', 'Third', 3]])) {
+      await mkdir(join(album, folder), { recursive: true })
+      await writeFile(join(album, folder, '01.flac'), flacFile({ title, more: { DISCNUMBER: `${disc}/3` } }))
+    }
+    assert.equal((await countDiscs(root)).discs, 1)
+    const library = await openLibrary({ data: join(root, 'data') })
+    await library.setFolders([album])
+    while (library.status().phase !== 'ready') await pause()
+    assert.equal(library.albums.length, 1)
+    assert.equal(library.albums[0].title, 'Box')
+    assert.deepEqual(library.tracks(library.albums[0].id).map(({ disc, title }) => [disc, title]), [[1, 'First'], [2, 'Second'], [3, 'Third']])
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('upgrading the tag reader keeps an absent drive indexed and rereads it when it returns', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'shelfworn-migration-'))
+  try {
+    const music = join(root, 'music')
+    const album = join(music, 'Artist', 'Album')
+    const data = join(root, 'data')
+    await mkdir(album, { recursive: true })
+    await writeFile(join(album, '1.flac'), flacFile({ artist: 'Artist', album: 'Album', title: 'Song' }))
+    const before = await openLibrary({ data })
+    await before.setFolders([music])
+    while (before.status().phase !== 'ready') await pause()
+    const indexPath = join(data, 'library.json')
+    const index = JSON.parse(await readFile(indexPath, 'utf8'))
+    index.reader = 2
+    await writeFile(indexPath, JSON.stringify(index))
+    await rename(music, join(root, 'away'))
+    const after = await openLibrary({ data })
+    assert.equal(after.albums.length, 1)
+    await after.refresh()
+    assert.equal(after.status().folders[0].trouble, 'away')
+    assert.equal(after.albums.length, 1)
+    await rename(join(root, 'away'), music)
+    await after.refresh()
+    assert.equal(after.albums.length, 1)
+    assert.equal(after.tracks(after.albums[0].id)[0].title, 'Song')
+    assert.equal(JSON.parse(await readFile(indexPath, 'utf8')).reader, 3)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
 test('MusicBrainz release identifiers in ID3 and MP4 tags', async () => {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-ids-'))
   try {
@@ -80,6 +128,15 @@ test('MusicBrainz release identifiers in ID3 and MP4 tags', async () => {
       const path = join(root, name)
       await writeFile(path, bytes)
       assert.equal((await readTags(path)).releaseId, release, name)
+    }
+    for (const valueBom of [false, true]) {
+      const bom = Buffer.from([0xff, 0xfe])
+      const body = Buffer.concat([Buffer.from([1]), bom, Buffer.from('MusicBrainz Album Id', 'utf16le'), Buffer.alloc(2), ...(valueBom ? [bom] : []), Buffer.from(release, 'utf16le')])
+      const tagFrame = Buffer.concat([Buffer.from('TXXX'), be(body.length), Buffer.alloc(2), body])
+      const len = tagFrame.length
+      const path = join(root, `wide-${valueBom}.mp3`)
+      await writeFile(path, Buffer.concat([Buffer.from('ID3\x03\0\0'), Buffer.from([len >> 21 & 127, len >> 14 & 127, len >> 7 & 127, len & 127]), tagFrame, Buffer.alloc(32)]))
+      assert.equal((await readTags(path)).releaseId, release)
     }
   } finally { await rm(root, { recursive: true, force: true }) }
 })

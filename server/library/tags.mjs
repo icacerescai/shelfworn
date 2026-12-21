@@ -228,7 +228,8 @@ async function id3(read, at, out) {
         at += 2
       } else at = plain.indexOf(0, 1) + 1
       if (/^MusicBrainz (?:Album|Release) Id$/i.test(description) && at > 1 && at < plain.length) {
-        const bom = wide && plain[0] === 1 ? plain.subarray(1, 3) : Buffer.alloc(0)
+        const hasBom = (plain[at] === 0xff && plain[at + 1] === 0xfe) || (plain[at] === 0xfe && plain[at + 1] === 0xff)
+        const bom = wide && plain[0] === 1 && !hasBom ? plain.subarray(1, 3) : Buffer.alloc(0)
         out.releaseId = id3Text(Buffer.concat([plain.subarray(0, 1), bom, plain.subarray(at)]))
       }
     } else if (out.words && (id === 'USLT' || id === 'SYLT') && !packed && length <= MOST.bytes) {

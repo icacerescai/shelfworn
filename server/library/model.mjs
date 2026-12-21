@@ -59,8 +59,8 @@ export function unnamed(title, number) {
   return word || !digits || number === null || n === number ? { number: n } : null
 }
 
-const DISC_FOLDER = /^(?:cd|dis[ck]|disco)[\s._-]*(\d{1,2})(?!\d)/i
-const DISC_AT_END = /^(.*\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco)[\s._-]*(\d{1,2})[)\]]?$/i
+const DISC_FOLDER = /^(?:cd|dis[ck]|disco|part)[\s._-]*(\d{1,2})(?!\d)/i
+const DISC_AT_END = /^(.*\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco|part)[\s._-]*(\d{1,2})[)\]]?$/i
 const FORMAT = /\s*[[({][^[\](){}]*(?:flac|dsd|dsf|sacd|alac|mp3|kbps|khz|hz|\d\s*-?bit|hi-?res|24[-_ ]\d{2,3}|lossless|web|vinyl|remaster)[^[\](){}]*[\])}]\s*$/i
 
 /** A folder's name without what it says of the format. @param {string} name */
@@ -150,9 +150,9 @@ function loose(file, sheet) {
   const rel = win32.relative(file.root, dir)
   const steps = rel && !rel.startsWith('..') ? rel.split('\\') : []
   const above = steps.at(-2) ?? ''
-  const folder = fromFolder(steps.at(-1) ?? '', above)
+  const folder = fromFolder(steps.at(-1) ?? (disc && pathKey(dir) === top ? win32.basename(dir) : ''), above)
   const said = fromFileName(name)
-  const album = disc ? known(t.album).replace(/(?<=\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco)[\s._-]*\d{1,2}[)\]]?$/i, '') : known(t.album)
+  const album = disc ? known(t.album).replace(/(?<=\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco|part)[\s._-]*\d{1,2}[)\]]?$/i, '') : known(t.album)
   const codec = t.codec || codecOf(file.path)
   const seconds = (t.durationMs ?? 0) / 1000
   const common = {
