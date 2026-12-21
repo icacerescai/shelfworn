@@ -1,0 +1,53 @@
+# Guía de Shelfworn
+
+## Cómo conseguirlo
+
+Necesitás Windows 10 u 11, de 64 bits. Nada más: ni cuenta ni administrador.
+
+1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
+2. **El instalador no tiene firma**, porque cuesta dinero todos los años. Por eso Windows dice *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas**.
+3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
+4. Muestra las carpetas donde encontró música. Marcá las tuyas, o elegí otra. También sirve un disco externo o una carpeta de red.
+
+**El código está escrito con IA.** Está todo acá, por si preferís leerlo antes.
+
+Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también querés borrar lo que sabe de tus discos. Tu música queda como está en los dos casos.
+
+## Tus archivos siguen siendo tuyos
+
+- Nunca cambia, mueve ni renombra tu música.
+- No le informa nada a nadie.
+- Lo que sabe de tus discos se guarda en `%LOCALAPPDATA%\Shelfworn`. La próxima vez abre enseguida, y lee solo lo que cambió.
+
+**Qué busca en internet, si querés.** Viene apagado hasta que lo actives en *Carpetas de música*. Entonces, si a un disco le faltan los nombres de los temas, el año o la tapa, le pregunta a [MusicBrainz](https://musicbrainz.org) y a [Cover Art Archive](https://coverartarchive.org). Pregunta por un disco a la vez, y solo dice el artista, el título y cuántos temas tiene. Usa la respuesta solo cuando está seguro de qué disco es. Nunca reemplaza lo que tenés, y no lo escribe en tus archivos. Podés apagarlo ahí mismo. [Privacidad](privacy.md).
+
+## Qué reproduce
+
+| Tus archivos | En el estante | Sonido |
+| --- | :-: | --- |
+| FLAC (hasta 24 bits y 192 kHz), WAV, AIFF | ✓ | ✓ sin pausa entre temas |
+| MP3, M4A/AAC, Ogg Vorbis, Opus | ✓ | ✓ sin pausa, si el archivo dice cuánto agregó su codificador |
+| Apple Lossless (ALAC, en .m4a) | ✓ | ✓ sin pérdida |
+| Un disco entero en un archivo, con su CUE | ✓ con sus temas | ✓ si el formato se reproduce |
+| DSD (DSF, DFF), APE, WavPack, TAK, TTA, WMA, Musepack | ✓ | todavía no |
+| Un archivo dañado, vacío o protegido | ✓ por su nombre | no |
+
+El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
+
+<details>
+<summary><b>Cómo sabe qué disco es cada uno</b></summary>
+
+<br>
+
+Lo dicen las etiquetas de cada archivo. Donde faltan, lo dicen las carpetas: `Artista/Álbum`, `Artista/1999 - Álbum`, `Artista - Álbum`, y `CD1` y `CD2` como un solo disco.
+
+La tapa es la imagen que se llama `cover`, `folder`, `front` o `album`; si no está, la que viene dentro de la música; y si tampoco, otra imagen de la carpeta.
+
+</details>
+
+## Si algo sale mal
+
+- **Un disco externo o de red no está conectado.** Sus CD siguen en el estante y dicen por qué no suenan.
+- **La música está solo en la nube.** Esos archivos nunca se abren, porque eso los descargaría.
+- **La notebook no tiene placa de video propia.** Recibe un plástico más simple, para que se mueva bien.
+- **Cualquier otra cosa:** elegí *Informar un problema* en el menú. Tu navegador abre una página de GitHub con la versión, tu Windows, tu placa de video y cuántos discos tenés ya escritos, para que los leas y los cambies. Si un tema falló, también dice su formato y el motivo. No se manda nada hasta que lo mandes vos.

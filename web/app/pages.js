@@ -46,7 +46,8 @@ export function write(language, support, artists) {
   $('giving').replaceChildren(give, make('p', {}, support.sponsors ? says.hands : says.not_open))
   const got = main(support.links.windows, says.get_windows, says.soon)
   if (support.links.windows) for (const [k, v] of [['target', '_blank'], ['rel', 'noopener']]) got.setAttribute(k, v) // what plays goes on
-  $('get').replaceChildren(...(support.links.windows ? [got, make('p', {}, says.unsigned_note)] : [got]))
+  const policy = make('p', {}, says.signing, ' ', link('https://github.com/icacerescai/shelfworn/blob/main/docs/code-signing-policy.md', 'Code signing policy'))
+  $('get').replaceChildren(...(support.links.windows ? [got, make('p', {}, says.unsigned_note), policy] : [got]))
   const ways = /** @type {const} */ ([['android', says.on_the_way, says.get], ['source', says.closed, says.read]])
   $('ways').replaceChildren(...ways.map(([id, not, act]) => {
     const to = support.links[id]

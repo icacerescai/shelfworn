@@ -27,6 +27,7 @@ test('nested selections, tagged discs, symbols, lyrics, and cached medium art', 
     await writeFile(join(album, '1-1.lrc'), 'sidecar wins')
     const library = await openLibrary({ data: join(root, 'data') })
     await library.setFolders([join(music, 'FLAC'), music])
+    await library.setOnline(true)
     while (library.status().phase !== 'ready') await pause()
     assert.equal(library.status().folders.length, 1)
     assert.equal(library.albums.length, 1)

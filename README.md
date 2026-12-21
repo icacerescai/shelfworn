@@ -34,108 +34,19 @@ Keys `1` to `6`, or the buttons below. Put them in order by artist, album or yea
 
 ## Get it
 
-You need Windows 10 or 11, 64 bits. Nothing else: no account, no administrator.
-
-1. [Download the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) and open it.
-2. **The installer is not signed**, because that costs money every year. So Windows says *“Windows protected your PC”*. Choose **More info**, and then **Run anyway**.
-3. It installs by itself, leaves an icon on the desktop and in the Start menu, and opens.
-4. It shows the folders where it found music. Tick yours, or choose another one. An external disk or a network folder works too.
-
-**The code is written with AI.** All of it is here, if you prefer to read it first.
-
-To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs as well. Your music stays as it is either way.
+[Download Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) for 64-bit Windows 10 or 11. The installer is not signed yet, so Windows warns; free code signing by SignPath Foundation is pending: [Code signing policy](docs/code-signing-policy.md). [Installation details](docs/guide.md#get-it).
 
 ## Your files stay yours
 
-- It never changes, moves or renames your music.
-- It reports nothing to anybody.
-- What it knows of your discs is kept in `%LOCALAPPDATA%\Shelfworn`. The next time it opens at once, and reads only what changed.
-
-**What it looks for on the internet.** If a disc has no track names, year or front cover, it asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). It asks about one disc at a time, and only says the artist, the title and how many tracks there are. It uses the answer only when it is sure which disc it is. It never replaces what you have, and does not write it in your files. You can switch it off in *Music folders*.
+Your music files are never changed or uploaded; optional online lookups use disc details. [Privacy details](docs/guide.md#your-files-stay-yours).
 
 ## What it plays
 
-| Your files | On the shelf | Sound |
-| --- | :-: | --- |
-| FLAC (up to 24 bits and 192 kHz), WAV, AIFF | ✓ | ✓ no gap between tracks |
-| MP3, M4A/AAC, Ogg Vorbis, Opus | ✓ | ✓ no gap, if the file says how much its encoder added |
-| Apple Lossless (ALAC, in .m4a) | ✓ | ✓ without loss |
-| A whole disc in one file, with its CUE | ✓ with its tracks | ✓ if the format is played |
-| DSD (DSF, DFF), APE, WavPack, TAK, TTA, WMA, Musepack | ✓ | not yet |
-| A damaged, empty or protected file | ✓ by its name | no |
-
-A track that cannot play is crossed out, and the open case says why.
-
-<details>
-<summary><b>How it knows which disc is which</b></summary>
-
-<br>
-
-The tags of each file say it. Where they are missing, the folders do: `Artist/Album`, `Artist/1999 - Album`, `Artist - Album`, and `CD1` and `CD2` as one disc.
-
-The cover is the picture called `cover`, `folder`, `front` or `album`; or else the one inside the music; or else another picture in the folder.
-
-</details>
-
-## Controls
-
-The buttons come when you move the mouse, click on the background or press a key, and leave by themselves. The button with three lines, at the top right, opens the menu. Everything can be done with the mouse or with the keyboard.
-
-| To | Mouse | Keyboard |
-| --- | --- | --- |
-| Browse the discs | drag, or the wheel | `←` `→` |
-| Take one out, then open it | click | `Enter` |
-| Turn the case | drag | `Shift` and the arrows |
-| Play or pause | click on the disc, with the lid open | `Space` |
-| Show or hide the lyrics, beside the closed case | menu | `L` |
-| Back | button | `Esc` |
-| See all the keys | menu | `?` |
-
-<details>
-<summary><b>All the others</b></summary>
-
-<br>
-
-**Music**
-
-| To | Mouse | Keyboard |
-| --- | --- | --- |
-| Choose a track | click on its name, inside the lid | `Tab` and `Enter`, with the lid open |
-| Next or previous track | menu | `.` and `,` or the media keys |
-| Move inside the track | drag the bead on the ring round the disc, or the menu’s bar | `←` `→`, with the lid open: 5 s at a time |
-| Volume | menu, or the wheel with the lid open | `↑` `↓` |
-| Mute | menu | `M` |
-| Move through lyrics without times | wheel | `PgUp` `PgDn` |
-
-**Discs and views**
-
-| To | Mouse | Keyboard |
-| --- | --- | --- |
-| Change the view | buttons below | `1` to `6` |
-| Order by artist, album or year | menu, or click on the view you are in | `S` |
-| First or last disc | menu | `Home` `End` |
-| Another letter, or other years | click on the letter or the year | `PgUp` `PgDn` |
-| Show or hide letters and years | menu | `H` |
-| Go to the disc that is playing | menu, or double click on the background | `N` |
-
-**Window**
-
-| To | Mouse | Keyboard |
-| --- | --- | --- |
-| Zoom | menu, `Ctrl` and the wheel, or pinch | `+` `-` |
-| Normal size | menu | `0` or `Esc` |
-| Move the picture, zoomed in | `Ctrl` and drag, the middle button or two fingers; in the views, drag too | `Ctrl` and the arrows |
-| Full screen | menu | `F` |
-| Language: English or Spanish | menu | `?` |
-
-</details>
+FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the formats it plays. [All formats and disc details](docs/guide.md#what-it-plays).
 
 ## If something goes wrong
 
-- **A disk is not connected.** Its discs stay on the shelf and say why they do not play.
-- **The music is only in the cloud.** Those files are never opened, because that would download them.
-- **The laptop has no graphics card of its own.** It gets a simpler plastic, so that it moves well.
-- **Anything else:** choose *Report a problem* in the menu. Your browser opens a page on GitHub with the version, your Windows, your graphics card and how many discs you have already written, for you to read and change. If a track failed, it also says its format and the reason. Nothing is sent until you send it.
+[Find help with playback and reporting a problem](docs/guide.md#if-something-goes-wrong).
 
 ## Where it is going
 

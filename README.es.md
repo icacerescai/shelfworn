@@ -34,108 +34,19 @@ Teclas `1` a `6`, o los botones de abajo. Ordenalos por artista, álbum o año.
 
 ## Cómo conseguirlo
 
-Necesitás Windows 10 u 11, de 64 bits. Nada más: ni cuenta ni administrador.
-
-1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
-2. **El instalador no tiene firma**, porque cuesta dinero todos los años. Por eso Windows dice *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas**.
-3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
-4. Muestra las carpetas donde encontró música. Marcá las tuyas, o elegí otra. También sirve un disco externo o una carpeta de red.
-
-**El código está escrito con IA.** Está todo acá, por si preferís leerlo antes.
-
-Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también querés borrar lo que sabe de tus discos. Tu música queda como está en los dos casos.
+[Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits. El instalador todavía no tiene firma, así que Windows avisa; la firma gratuita de SignPath Foundation está en trámite: [Code signing policy](docs/code-signing-policy.md). [Detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
 
 ## Tus archivos siguen siendo tuyos
 
-- Nunca cambia, mueve ni renombra tu música.
-- No le informa nada a nadie.
-- Lo que sabe de tus discos se guarda en `%LOCALAPPDATA%\Shelfworn`. La próxima vez abre enseguida, y lee solo lo que cambió.
-
-**Qué busca en internet.** Si a un disco le faltan los nombres de los temas, el año o la tapa, le pregunta a [MusicBrainz](https://musicbrainz.org) y a [Cover Art Archive](https://coverartarchive.org). Pregunta por un disco a la vez, y solo dice el artista, el título y cuántos temas tiene. Usa la respuesta solo cuando está seguro de qué disco es. Nunca reemplaza lo que tenés, y no lo escribe en tus archivos. Podés apagarlo en *Carpetas de música*.
+Tus archivos de música nunca se modifican ni se suben; las búsquedas opcionales usan datos del disco. [Detalles de privacidad](docs/guide.es.md#tus-archivos-siguen-siendo-tuyos).
 
 ## Qué reproduce
 
-| Tus archivos | En el estante | Sonido |
-| --- | :-: | --- |
-| FLAC (hasta 24 bits y 192 kHz), WAV, AIFF | ✓ | ✓ sin pausa entre temas |
-| MP3, M4A/AAC, Ogg Vorbis, Opus | ✓ | ✓ sin pausa, si el archivo dice cuánto agregó su codificador |
-| Apple Lossless (ALAC, en .m4a) | ✓ | ✓ sin pérdida |
-| Un disco entero en un archivo, con su CUE | ✓ con sus temas | ✓ si el formato se reproduce |
-| DSD (DSF, DFF), APE, WavPack, TAK, TTA, WMA, Musepack | ✓ | todavía no |
-| Un archivo dañado, vacío o protegido | ✓ por su nombre | no |
-
-El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
-
-<details>
-<summary><b>Cómo sabe qué disco es cada uno</b></summary>
-
-<br>
-
-Lo dicen las etiquetas de cada archivo. Donde faltan, lo dicen las carpetas: `Artista/Álbum`, `Artista/1999 - Álbum`, `Artista - Álbum`, y `CD1` y `CD2` como un solo disco.
-
-La tapa es la imagen que se llama `cover`, `folder`, `front` o `album`; si no está, la que viene dentro de la música; y si tampoco, otra imagen de la carpeta.
-
-</details>
-
-## Controles
-
-Los botones aparecen cuando movés el mouse, hacés clic en el fondo o presionás una tecla, y se van solos. El botón de tres líneas, arriba a la derecha, abre el menú. Todo se puede hacer con el mouse o con el teclado.
-
-| Para | Mouse | Teclado |
-| --- | --- | --- |
-| Recorrer los discos | arrastrar, o la rueda | `←` `→` |
-| Sacar uno, y después abrirlo | clic | `Enter` |
-| Girar la caja | arrastrar | `Shift` y las flechas |
-| Reproducir o pausar | clic en el disco, con la tapa abierta | `Espacio` |
-| Mostrar u ocultar la letra, junto a la caja cerrada | menú | `L` |
-| Volver | botón | `Esc` |
-| Ver todas las teclas | menú | `?` |
-
-<details>
-<summary><b>Todos los demás</b></summary>
-
-<br>
-
-**Música**
-
-| Para | Mouse | Teclado |
-| --- | --- | --- |
-| Elegir un tema | clic en su nombre, dentro de la tapa | `Tab` y `Enter`, con la tapa abierta |
-| Tema siguiente o anterior | menú | `.` y `,` o las teclas multimedia |
-| Moverse dentro del tema | arrastrar la cuenta del anillo del disco, o la barra del menú | `←` `→`, con la tapa abierta: de a 5 s |
-| Volumen | menú, o la rueda con la tapa abierta | `↑` `↓` |
-| Silenciar | menú | `M` |
-| Recorrer una letra sin tiempos | rueda | `RePág` `AvPág` |
-
-**Discos y vistas**
-
-| Para | Mouse | Teclado |
-| --- | --- | --- |
-| Cambiar la vista | botones de abajo | `1` a `6` |
-| Ordenar por artista, álbum o año | menú, o clic en la vista donde estás | `S` |
-| Primer disco o último | menú | `Inicio` `Fin` |
-| Otra letra, u otros años | clic en la letra o el año | `RePág` `AvPág` |
-| Mostrar u ocultar letras y años | menú | `H` |
-| Ir al disco que suena | menú, o doble clic en el fondo | `N` |
-
-**Ventana**
-
-| Para | Mouse | Teclado |
-| --- | --- | --- |
-| Acercar o alejar | menú, `Ctrl` y la rueda, o pellizcar | `+` `-` |
-| Tamaño normal | menú | `0` o `Esc` |
-| Mover la imagen, de cerca | `Ctrl` y arrastrar, el botón del medio o dos dedos; en las vistas, también arrastrar | `Ctrl` y las flechas |
-| Pantalla completa | menú | `F` |
-| Idioma: español o inglés | menú | `?` |
-
-</details>
+Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. [Todos los formatos y detalles de los discos](docs/guide.es.md#qué-reproduce).
 
 ## Si algo sale mal
 
-- **Un disco externo o de red no está conectado.** Sus CD siguen en el estante y dicen por qué no suenan.
-- **La música está solo en la nube.** Esos archivos nunca se abren, porque eso los descargaría.
-- **La notebook no tiene placa de video propia.** Recibe un plástico más simple, para que se mueva bien.
-- **Cualquier otra cosa:** elegí *Informar un problema* en el menú. Tu navegador abre una página de GitHub con la versión, tu Windows, tu placa de video y cuántos discos tenés ya escritos, para que los leas y los cambies. Si un tema falló, también dice su formato y el motivo. No se manda nada hasta que lo mandes vos.
+[Encontrá ayuda con la reproducción y cómo informar un problema](docs/guide.es.md#si-algo-sale-mal).
 
 ## Hacia dónde va
 
