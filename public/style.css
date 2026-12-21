@@ -154,7 +154,7 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #menu [hidden] { display: none !important; }
 #menu .tile { display: flex; flex-direction: column; align-items: center; gap: 0.35em; min-height: 4.5em; padding: 0.6em 0.1em; text-align: center; }
 #menu .tile svg { flex: none; width: 1.9em; height: 1.9em; }
-#menu .tile span { font-size: 0.8em; overflow-wrap: anywhere; }
+#menu .tile span { font-size: 0.8em; }
 #menu .line { display: flex; align-items: center; gap: 0.6em; padding: 0.2em 0.4em; }
 #menu .round { flex: none; width: 2.9em; height: 2.9em; padding: 0; display: grid; place-items: center; margin-left: -0.4em; }
 #menu .round svg { width: 1.7em; height: 1.7em; }
@@ -170,7 +170,7 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #menu .setting { margin-top: 0.5em; }
 #menu .setting .name { display: block; margin: 0 0.4em; font-size: 0.8em; opacity: 0.75; }
 #menu .setting .choice { margin-top: 0.15em; }
-#menu .setting .choice button, #menu .video > .choice button { padding-inline: 0.1em; font-size: 0.82em; min-height: 2.4rem; overflow-wrap: anywhere; }
+#menu .setting .choice button, #menu .video > .choice button { padding-inline: 0.1em; font-size: 0.82em; min-height: 2.4rem; }
 #menu .wide { display: flex; align-items: center; gap: 0.5em; padding: 0.6em 0.5em; text-align: left; }
 #menu .wide svg { flex: none; width: 1.6em; height: 1.6em; }
 #menu .wide span { font-size: 0.88em; }
@@ -181,11 +181,22 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 
 /* Menu sections: all presentation for the section bar and its pages stays here. */
 #menu { overscroll-behavior: contain; }
-#menu .sections { display: flex; align-items: center; gap: 0.1em; margin-bottom: 0.8em; }
-#menu .sections button { min-width: 0; padding: 0.65em 0.15em; font-size: 0.75em; overflow-wrap: anywhere; }
+#menu[open] { display: flex; flex-direction: column; overflow: hidden; }
+#menu .menu-pages { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 1em; scrollbar-width: thin; }
+#menu { background: rgb(17 14 21 / 0.97); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+#menu button[disabled] { opacity: 1; color: #aaa5a7; }
+#menu button[disabled] span { color: #aaa5a7; }
+#menu :is(button, span, p, dt, dd, h2) { overflow-wrap: normal; word-break: normal; hyphens: none; }
+#menu .choice { flex-wrap: wrap; }
+#menu .choice button { flex: 1 0 auto; }
+#menu .help-actions { margin-bottom: 1em; }
+#menu .video .setting { margin-top: 0.25em; }
+#menu .video .setting .choice button, #menu .video > .choice button { min-height: 2.15rem; }
+#menu .sections { display: flex; align-items: center; flex: none; gap: 0.1em; margin-bottom: 0.8em; }
+#menu .sections button { min-width: 0; padding: 0.65em 0.15em; font-size: 0.75em; }
 #menu .sections .section-tab { flex: 1; border-radius: 0.4em; }
 #menu .sections .section-arrow { flex: 0 0 3em; font-size: 0.7em; white-space: nowrap; }
-#menu .menu-prompts { margin: 1em 0 0; text-align: center; font-size: 0.7em; opacity: 0.75; }
+#menu .menu-prompts { flex: none; margin: 1em 0 0; padding: 0.3em 0; text-align: center; font-size: 0.7em; color: #c9c1b7; }
 #menu .section-tab[aria-current="page"] { color: white; box-shadow: inset 0 -3px var(--pink); }
 #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: section-in 0.16s ease-out; }
 @keyframes section-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }

@@ -21,6 +21,10 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     })
     await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
     assert.deepEqual(await page.$$eval('#menu .section-tab', (tabs) => tabs.map((e) => e.textContent)), ['Music', 'Appearance', 'Video', 'Help'])
+    assert.equal(await page.$$('#menu .main [data-key="skewed"]').then((items) => items.length), 0)
+    assert.equal(await page.$$('#menu .main .language, #menu .main .wide[aria-label="Report a problem"], #menu .main .wide[aria-label="Sounds as you move"]').then((items) => items.length), 0)
+    assert.equal(await page.$$('#menu .appearance .wide[aria-label="Sounds as you move"]').then((items) => items.length), 1)
+    assert.equal(await page.$$('#menu .menu-help .language, #menu .menu-help .wide[aria-label="Report a problem"]').then((items) => items.length), 2)
     await page.keyboard.press('ArrowLeft')
     assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Help')
     await page.keyboard.press('e')
@@ -42,11 +46,43 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await pad(9)
     assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
     for (const lang of ['en', 'es']) {
-      await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[0]).click())
-      await page.click(`#menu .ends [data-key=${lang}]`)
+      await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[3]).click())
+      await page.click(`#menu .menu-help .language [data-key=${lang}]`)
       for (let i = 0; i < 4; i++) {
         await page.$$eval('#menu .section-tab', (tabs, n) => /** @type {HTMLElement} */ (tabs[n]).click(), i)
         await new Promise((resolve) => setTimeout(resolve, 250))
+        const errors = await page.$eval('#menu', (menu) => {
+          const problems = []
+          const box = menu.getBoundingClientRect()
+          const prompts = menu.querySelector('.menu-prompts')?.getBoundingClientRect()
+          if (!prompts || prompts.bottom > box.bottom || prompts.bottom > innerHeight) problems.push('Controller prompts are outside the panel')
+          const bg = getComputedStyle(menu).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? []
+          const rgb = bg.slice(0, 3).map((n) => n * bg[3] + 255 * (1 - bg[3]))
+          const luminance = (/** @type {number[]} */ colors) => colors.map((c) => c / 255).map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((sum, c, n) => sum + c * [0.2126, 0.7152, 0.0722][n], 0)
+          const walker = document.createTreeWalker(menu, NodeFilter.SHOW_TEXT)
+          while (walker.nextNode()) {
+            const node = /** @type {Text} */ (walker.currentNode)
+            const parent = node.parentElement
+            if (!parent || !node.textContent?.trim() || !parent.getClientRects().length) continue
+            const range = document.createRange()
+            for (const match of node.textContent.matchAll(/\S+/g)) {
+              range.setStart(node, match.index)
+              range.setEnd(node, match.index + match[0].length)
+              const rects = [...range.getClientRects()].filter((rect) => rect.width > 0)
+              if (rects.length > 1) problems.push(`Split word: ${match[0]}`)
+              if (rects.some((rect) => rect.left < box.left - 1 || rect.right > box.right + 1)) problems.push(`Outside panel: ${match[0]}`)
+            }
+            const color = getComputedStyle(parent).color.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? []
+            let opacity = 1
+            for (let e = /** @type {HTMLElement | null} */ (parent); e && e !== menu; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity)
+            const foreground = color.map((c, n) => c * opacity + rgb[n] * (1 - opacity))
+            const contrast = (luminance(foreground) + 0.05) / (luminance(rgb) + 0.05)
+            if (contrast < 4.5) problems.push(`Contrast ${contrast.toFixed(2)}: ${node.textContent.trim()}`)
+          }
+          return problems
+        })
+        assert.deepEqual(errors, [], `${lang} ${width} ${i}`)
+        await page.evaluate(() => /** @type {any} */ (window).cds.render())
         await page.screenshot({ path: `shots/menu/${lang}-${width}x${height}-${['music', 'appearance', 'video', 'help'][i]}.png` })
       }
     }

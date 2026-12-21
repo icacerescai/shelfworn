@@ -58,7 +58,7 @@ body:not(.outside, .arriving):is(.quiet, .coming) #more { opacity: 1; pointer-ev
 #menu button, #menu .sounds { color: var(--cream); font-family: inherit; }
 #menu [hidden] { display: none !important; }
 /* The page has its own button for the language, and a telephone has no keys. */
-#menu .ends .choice { display: none; }
+#menu .menu-help .language { display: none; }
 @media (pointer: coarse) { #menu section.ends { display: none; } }
 body:has(#help[open]) :is(#tabs, .page) { opacity: 0; }
 /* The graphics card was taken away: nothing, and not the white a browser leaves. */

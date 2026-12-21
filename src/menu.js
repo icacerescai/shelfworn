@@ -3,7 +3,6 @@
 import { CHOICES, KEYS, NAMES } from './video.js'
 import { KEYS as HELP_KEYS } from './words.js'
 import { keyGroups } from './keys.js'
-import { VIEWS } from './views/index.js'
 import { getSkin, setSkin, onSkinChange } from './skin.js'
 
 export const SECTIONS = ['music', 'appearance', 'video', 'help']
@@ -14,7 +13,7 @@ export const nextSection = (index, delta) => (index + delta + SECTIONS.length) %
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, view: (id: string) => void, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -112,6 +111,7 @@ export function createMenu(opener, panel, page) {
   const order = choice(['artist', 'album', 'year'], page.order)
   const [main, appearance, video, help] = ['main', 'appearance', 'video', 'menu-help'].map((name) => make('div', name))
   const pages = [main, appearance, video, help]
+  const content = make('div', 'menu-pages', ...pages)
   let section = 0
   const tabs = make('nav', 'sections')
   const previous = make('button', 'section-arrow')
@@ -130,7 +130,7 @@ export function createMenu(opener, panel, page) {
     pages.forEach((p, i) => { p.hidden = i !== section })
     tabButtons.forEach((tab, i) => tab.setAttribute('aria-current', i === section ? 'page' : 'false'))
     if (focus) tabButtons[section].focus()
-    panel.scrollTop = 0
+    content.scrollTop = 0
   }
   previous.addEventListener('click', () => select(nextSection(section, -1), true))
   next.addEventListener('click', () => select(nextSection(section, 1), true))
@@ -162,16 +162,18 @@ export function createMenu(opener, panel, page) {
   video.prepend(presets, says)
   video.append(restarts)
   const language = choice(['en', 'es'], page.speak)
-  const views = choice(VIEWS.map(({ id }) => id), page.view)
+  language.classList.add('language')
+  appearance.append(button('touches', 'wide'))
+  help.prepend(make('section', 'help-actions', button('report', 'wide'), language))
   const seek = make('div', 'line', at, place, of)
   main.append(
     make('section', '', title, seek, make('div', 'tiles', button('before'), button('play'), button('after'), button('locate')), make('div', 'line', button('mute', 'round'), level), button('lyrics', 'wide')),
     make('section', '', make('div', 'tiles', button('closer'), button('farther'), button('normal'), button('full'))),
-    make('section', '', views, make('div', 'tiles three', button('first'), button('guides'), button('last')), order),
-    make('section', 'ends', button('folders', 'wide'), button('touches', 'wide'), button('report', 'wide'), language)
+    make('section', '', make('div', 'tiles three', button('first'), button('guides'), button('last')), order),
+    make('section', 'ends', button('folders', 'wide'))
   )
   const prompts = make('p', 'menu-prompts')
-  panel.append(tabs, ...pages, prompts)
+  panel.append(tabs, content, prompts)
   opener.append(icon('menu'))
 
   const shape = (/** @type {string} */ act, /** @type {string} */ name, /** @type {string} */ says) => {
@@ -231,10 +233,6 @@ export function createMenu(opener, panel, page) {
     helpIntro.textContent = words.help_how
     helpController.textContent = words.help_controller
     helpViews.textContent = words.help_view_descriptions
-    for (const e of views.children) {
-      const key = /** @type {HTMLElement} */ (e).dataset.key
-      e.textContent = words[/** @type {'skewed'} */ (key)]
-    }
     for (const e of presets.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       e.textContent = words[/** @type {'video_auto'} */ (`video_${key}`)]
