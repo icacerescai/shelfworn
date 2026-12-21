@@ -34,7 +34,7 @@ Keys `1` to `6`, or the buttons below. Put them in order by artist, album or yea
 
 ## Get it
 
-[Download Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) for 64-bit Windows 10 or 11. The unsigned installer prompts a Windows warning; [installation details](docs/guide.md#get-it).
+[Download Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) for 64-bit Windows 10 or 11. The installer is not signed yet, so Windows warns; free code signing by SignPath Foundation is pending: [Code signing policy](docs/code-signing-policy.md). [Installation details](docs/guide.md#get-it).
 
 ## Your files stay yours
 

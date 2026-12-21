@@ -1,8 +1,12 @@
 # Makes the installer and does with it what a person would, in a Windows where it never was.
 # A version's tag, like v0.1.0, leaves it besides in a draft release: somebody reads it and publishes it by hand.
 name: installer
-# Only for a tag or by hand while the repository is private, where minutes are few. When it is public,
-# bring back every push and pull request: `branches: [main]` under `push`, and `pull_request:`.
+# Only for a tag or by hand: a build takes minutes, and a signed one waits for somebody to approve it.
+#
+# Signing, by SignPath Foundation (docs/code-signing-policy.md): when the secret SIGNPATH_API_TOKEN exists,
+# Shelfworn.exe is signed and then Shelfworn-Setup.exe, one request each, and the SHA-256 is of the signed
+# installer. Without the secret nothing changes and nothing is signed. It also needs the variable
+# SIGNPATH_ORGANIZATION_ID. Only what is ours is signed: never the DLLs of Electron and Chromium.
 on:
   push:
     tags: ['v*']
@@ -16,11 +20,22 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    # SignPath reads the run to know where the file comes from.
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+    outputs:
+      signed: ${{ steps.flag.outputs.signed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 24, cache: npm }
+      - id: flag
+        shell: bash
+        run: echo "signed=$SIGNPATH" >> "$GITHUB_OUTPUT"
       - name: The tag is the version of the program
         if: github.ref_type == 'tag'
         shell: bash
@@ -28,12 +43,69 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm run check
-      - run: npm run installer
+      - name: The installer
+        if: env.SIGNPATH != 'true'
+        run: npm run installer
+      # With SignPath: the program first, so that what is installed is signed too, and then the installer.
+      - name: The program, unpacked
+        if: env.SIGNPATH == 'true'
+        run: npx electron-builder --win --dir --publish never
+      - id: unsigned-program
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-exe-unsigned
+          path: dist/win-unpacked/Shelfworn.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - name: Sign Shelfworn.exe
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: shelfworn
+          signing-policy-slug: ${{ github.ref_type == 'tag' && 'release-signing' || 'test-signing' }}
+          github-artifact-id: ${{ steps.unsigned-program.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed/program
+      - name: The signed program, into the installer
+        if: env.SIGNPATH == 'true'
+        shell: bash
+        run: |
+          cp signed/program/Shelfworn.exe dist/win-unpacked/Shelfworn.exe
+          npx electron-builder --win --prepackaged dist/win-unpacked --publish never
+      - id: unsigned-installer
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-Setup-unsigned
+          path: dist/Shelfworn-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - name: Sign Shelfworn-Setup.exe
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: shelfworn
+          signing-policy-slug: ${{ github.ref_type == 'tag' && 'release-signing' || 'test-signing' }}
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed/installer
+      - name: The signed installer
+        if: env.SIGNPATH == 'true'
+        shell: bash
+        run: cp signed/installer/Shelfworn-Setup.exe dist/Shelfworn-Setup.exe
       - name: Install it, use it, take it away
         shell: powershell
         run: |
           [Environment]::CurrentDirectory = $PWD
           & tools\install.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path
+      # After the signing: a signature changes the file, and so its hash.
       - name: Its SHA-256
         shell: bash
         working-directory: dist
@@ -77,16 +149,24 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      SIGNED: ${{ needs.windows.outputs.signed }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: Shelfworn-Setup }
       - run: |
           sha256sum -c Shelfworn-Setup.exe.sha256
           sum=$(cut -c1-64 Shelfworn-Setup.exe.sha256)
+          if test "$SIGNED" = true; then
+            says="Free code signing provided by SignPath.io, certificate by SignPath Foundation. A new program can still get a warning from Windows at first: choose **More info**, and then **Run anyway**."
+          else
+            says="It is not signed yet, so Windows says “Windows protected your PC”: choose **More info**, and then **Run anyway**."
+          fi
           cat > notes.md <<END
           Download **Shelfworn-Setup.exe** and open it. It needs Windows 10 or 11, 64 bits, and no administrator.
 
-          It is not signed, so Windows says “Windows protected your PC”: choose **More info**, and then **Run anyway**.
+          $says
+
+          [Code signing policy](https://github.com/$GH_REPO/blob/main/docs/code-signing-policy.md) · [Privacy](https://github.com/$GH_REPO/blob/main/docs/privacy.md)
 
           SHA-256: \`$sum\`
           END

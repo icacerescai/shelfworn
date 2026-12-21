@@ -34,7 +34,7 @@ Teclas `1` a `6`, o los botones de abajo. Ordenalos por artista, álbum o año.
 
 ## Cómo conseguirlo
 
-[Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits. El instalador sin firma provoca un aviso de Windows; [detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
+[Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits. El instalador todavía no tiene firma, así que Windows avisa; la firma gratuita de SignPath Foundation está en trámite: [Code signing policy](docs/code-signing-policy.md). [Detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
 
 ## Tus archivos siguen siendo tuyos
 

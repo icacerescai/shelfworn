@@ -85,7 +85,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   await mkdir(data, { recursive: true })
   const settings = await loadOr(SETTINGS)
   let folders = cleanFolders(settings?.folders)
-  let online = settings?.online !== false
+  let online = settings?.online === true
   const keepSettings = () => save(SETTINGS, { folders, online })
   if (!settings && before) {
     folders = cleanFolders((await loadOr(before))?.folders?.map?.((/** @type {any} */ f) => f?.path ?? f))

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, open, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -197,6 +197,28 @@ test('an answer that is too long, or that never ends, is left half way', async (
   await assert.rejects(ask('slow/x'), Away)
 })
 
+test('nothing is looked for on the internet until the person turns it on', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'shelfworn-default-'))
+  after(() => rm(dir, { recursive: true, force: true }))
+  await mkdir(join(dir, 'music/Ana/Hours'), { recursive: true })
+  await writeFile(join(dir, 'music/Ana/Hours/Track 01.flac'), flacFile({}, { seconds: 90 }))
+  const asked = /** @type {string[]} */ ([])
+  const out = { ask: async (/** @type {string} */ path) => (asked.push(path), {}), picture: async (/** @type {string[]} */ urls) => (asked.push(...urls), null) }
+  const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const library = await openLibrary({ data: join(dir, 'data') })
+  assert.equal(library.status().online, false, 'new, it is off')
+  await library.setFolders([join(dir, 'music')])
+  while (library.status().phase !== 'ready') await wait(5)
+  const stop = library.complete(out, { wait: () => wait(5) })
+  await wait(60)
+  assert.deepEqual(asked, [], 'and nothing leaves')
+  assert.equal(JSON.parse(await readFile(join(dir, 'data/settings.json'), 'utf8')).online, false)
+  assert.equal((await openLibrary({ data: join(dir, 'data') })).status().online, false, 'it stays off the next time')
+  await library.setOnline(true)
+  assert.equal((await openLibrary({ data: join(dir, 'data') })).status().online, true, 'and what the person chose, stays')
+  stop()
+})
+
 test('the collection is filled in on its own, its files untouched, and it can be switched off', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-online-'))
   after(() => rm(dir, { recursive: true, force: true }))
@@ -221,6 +243,7 @@ test('the collection is filled in on its own, its files untouched, and it can be
   const quick = { wait: () => wait(5) }
   const library = await openLibrary({ data: join(dir, 'data') })
   await library.setFolders([join(dir, 'music')])
+  await library.setOnline(true)
   while (library.status().phase !== 'ready') await wait(5)
   const of = (/** @type {string} */ title, from = library) => {
     const album = from.albums.find((a) => a.title === title)

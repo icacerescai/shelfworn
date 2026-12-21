@@ -19,7 +19,7 @@ To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether t
 - It reports nothing to anybody.
 - What it knows of your discs is kept in `%LOCALAPPDATA%\Shelfworn`. The next time it opens at once, and reads only what changed.
 
-**What it looks for on the internet.** If a disc has no track names, year or front cover, it asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). It asks about one disc at a time, and only says the artist, the title and how many tracks there are. It uses the answer only when it is sure which disc it is. It never replaces what you have, and does not write it in your files. You can switch it off in *Music folders*.
+**What it looks for on the internet, if you want.** It is off until you turn it on in *Music folders*. Then, if a disc has no track names, year or front cover, it asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). It asks about one disc at a time, and only says the artist, the title and how many tracks there are. It uses the answer only when it is sure which disc it is. It never replaces what you have, and does not write it in your files. You can switch it off again there. [Privacy](privacy.md).
 
 ## What it plays
 
