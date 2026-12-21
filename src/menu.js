@@ -8,12 +8,18 @@ import { SKINS, getSkin, setSkin, onSkinChange } from './skin.js'
 export const SECTIONS = ['music', 'appearance', 'video', 'help']
 /** @param {number} index @param {number} delta */
 export const nextSection = (index, delta) => (index + delta + SECTIONS.length) % SECTIONS.length
+/** @param {string} id */
+export function controllerLabels(id) {
+  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', accept: '✕', back: '○', extra: '□ △', menu: 'Options' }
+  if (/045e/i.test(id)) return { left: 'LB', right: 'RB', accept: 'A', back: 'B', extra: 'X Y', menu: 'Menu' }
+  return { left: 'L', right: 'R', accept: '1', back: '2', extra: '3 4', menu: 'Menu' }
+}
 
 /**
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -117,8 +123,8 @@ export function createMenu(opener, panel, page) {
   const tabs = make('nav', 'sections')
   const previous = make('button', 'section-arrow')
   const next = make('button', 'section-arrow')
-  previous.textContent = 'L1 ←'
-  next.textContent = '→ R1'
+  previous.textContent = '←'
+  next.textContent = '→'
   const tabButtons = SECTIONS.map((name, index) => {
     const tab = make('button', 'section-tab')
     tab.addEventListener('click', () => select(index, true))
@@ -142,7 +148,13 @@ export function createMenu(opener, panel, page) {
   const helpController = make('p', 'help-intro')
   const helpViews = make('p', 'help-intro')
   const helpKeys = make('div', 'menu-keys')
-  help.append(helpIntro, helpController, helpViews, helpKeys)
+  const about = make('p', 'help-intro')
+  const github = make('a')
+  github.href = 'https://github.com/icacerescai/shelfworn'
+  github.target = '_blank'
+  github.rel = 'noopener noreferrer'
+  github.textContent = 'GitHub'
+  help.append(about, helpIntro, helpController, helpViews, helpKeys)
   select(0)
   const presets = choice(['auto', ...NAMES], (key) => page.video.choose(/** @type {any} */ (key)))
   /** @type {Map<string, HTMLElement>} */
@@ -174,6 +186,8 @@ export function createMenu(opener, panel, page) {
     make('section', 'ends', button('folders', 'wide'))
   )
   const prompts = make('p', 'menu-prompts')
+  prompts.hidden = true
+  helpController.hidden = true
   panel.append(tabs, content, prompts)
   opener.append(icon('menu'))
 
@@ -225,7 +239,7 @@ export function createMenu(opener, panel, page) {
     tabs.setAttribute('aria-label', words.menu_sections)
     previous.setAttribute('aria-label', words.menu_previous_section)
     next.setAttribute('aria-label', words.menu_next_section)
-    prompts.textContent = words.menu_prompts
+    controllerHints()
     tabButtons.forEach((tab, i) => { tab.textContent = words[/** @type {'section_music'} */ (`section_${SECTIONS[i]}`)] })
     for (const e of skins.children) {
       const key = /** @type {HTMLElement} */ (e).dataset.key
@@ -233,7 +247,8 @@ export function createMenu(opener, panel, page) {
       e.setAttribute('aria-pressed', String(key === getSkin()))
     }
     helpIntro.textContent = words.help_how
-    helpController.textContent = words.help_controller
+    const version = /** @type {{shelfworn?: {version?: string}}} */ (window).shelfworn?.version
+    about.replaceChildren(`${words.menu_about} · Shelfworn${version ? ` ${version}` : ''} · `, github)
     helpViews.textContent = words.help_view_descriptions
     for (const e of presets.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
@@ -277,18 +292,37 @@ export function createMenu(opener, panel, page) {
   })
   // Standard gamepad mapping: shoulders switch sections, D-pad moves focus, Cross activates, Circle goes back.
   let held = /** @type {boolean[]} */ ([])
+  let padId = /** @type {string | null} */ (null)
+  function controllerHints() {
+    const labels = padId === null ? null : controllerLabels(padId)
+    previous.textContent = labels ? `${labels.left} ←` : '←'
+    next.textContent = labels ? `→ ${labels.right}` : '→'
+    prompts.hidden = helpController.hidden = !labels
+    if (labels && words) {
+      prompts.textContent = words.menu_pad_hint.replace('{accept}', labels.accept).replace('{back}', labels.back)
+      helpController.textContent = words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replace('{accept}', labels.accept).replace('{back}', labels.back) + ` · ${labels.extra}`
+    }
+  }
+  addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; controllerHints() })
+  addEventListener('gamepaddisconnected', () => {
+    padId = navigator.getGamepads?.().find((p) => p?.connected)?.id ?? null
+    held = []
+    controllerHints()
+  })
   function pollGamepad() {
     const pad = navigator.getGamepads?.().find((p) => p?.connected)
+    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; controllerHints() }
     const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
     const hit = (/** @type {number} */ i) => pressed[i] && !held[i]
-    if (hit(9) && !panel.open && !document.querySelector('dialog[open]')) opener.click()
+    if (hit(9) && panel.open) panel.close()
+    else if (hit(9) && !document.querySelector('dialog[open]')) opener.click()
     else if (panel.open) {
       if (hit(1)) panel.close()
       else if (hit(4) || hit(5)) select(nextSection(section, hit(4) ? -1 : 1), true)
-      else if (hit(12) || hit(13)) {
-        const controls = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled])')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null)
+      else if (hit(12) || hit(13) || ((hit(14) || hit(15)) && !(document.activeElement instanceof HTMLInputElement))) {
+        const controls = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null)
         const current = controls.indexOf(/** @type {Element} */ (document.activeElement));
-        /** @type {HTMLElement | undefined} */ (controls[(current + (hit(12) ? -1 : 1) + controls.length) % controls.length])?.focus()
+        /** @type {HTMLElement | undefined} */ (controls[(current + (hit(12) || hit(14) ? -1 : 1) + controls.length) % controls.length])?.focus()
       } else if (hit(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
       else if ((hit(14) || hit(15)) && document.activeElement instanceof HTMLInputElement) {
         document.activeElement.stepUp(hit(15) ? 1 : -1)
@@ -297,7 +331,8 @@ export function createMenu(opener, panel, page) {
       }
     } else {
       const dialog = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog[open]'))
-      if (dialog && hit(1)) {
+      if (!dialog && (hit(4) || hit(5))) page.changeView(hit(4) ? -1 : 1)
+      else if (dialog && hit(1)) {
         if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
       } else if (dialog && (hit(12) || hit(13))) {
         const controls = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null)

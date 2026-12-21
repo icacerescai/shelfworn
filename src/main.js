@@ -1747,6 +1747,7 @@ const videoPage = {
   }
 }
 const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')), {
+  changeView: (direction) => show(VIEWS[(VIEWS.findIndex(({ id }) => id === state.view) + direction + VIEWS.length) % VIEWS.length].id),
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: goToSounding, mute: KEY.m.act,
     closer: KEY['+'].act, farther: KEY['-'].act, normal: () => zoomOut(), full: KEY.f.act,

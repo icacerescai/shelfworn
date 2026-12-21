@@ -5,6 +5,8 @@ directories: { output: dist, buildResources: desktop }
 # The page and the server as they are. What only the telephone's page or the tools need stays out.
 files:
   - desktop/main.mjs
+  - desktop/preload.cjs
+  - desktop/version.mjs
   - server/**
   - src/**
   - public/**

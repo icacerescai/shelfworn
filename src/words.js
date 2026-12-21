@@ -23,9 +23,12 @@ const en = {
   pause: 'Pause',
 
   menu_sections: 'Menu sections',
+  menu_about: 'About',
   menu_previous_section: 'Previous section',
   menu_next_section: 'Next section',
   menu_prompts: 'D-pad: move · Cross: select · Circle: back',
+  menu_pad_hint: 'D-pad: move · {accept}: select · {back}: back',
+  help_pad_hint: 'Controller: {menu} opens or closes the menu; {left} and {right} change sections; D-pad moves; {accept} selects; {back} goes back.',
   section_music: 'Music',
   section_appearance: 'Appearance',
   section_video: 'Video',
@@ -173,9 +176,12 @@ const en = {
 /** @type {Record<keyof typeof en, string>} */
 const es = {
   menu_sections: 'Secciones del menú',
+  menu_about: 'Acerca de',
   menu_previous_section: 'Sección anterior',
   menu_next_section: 'Sección siguiente',
   menu_prompts: 'Cruceta: mover · X: elegir · Círculo: volver',
+  menu_pad_hint: 'Cruceta: mover · {accept}: elegir · {back}: volver',
+  help_pad_hint: 'Control: {menu} abre o cierra el menú; {left} y {right} cambian de sección; la cruceta mueve; {accept} elige; {back} vuelve.',
   section_music: 'Música',
   section_appearance: 'Apariencia',
   section_video: 'Video',

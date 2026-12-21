@@ -198,7 +198,7 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #menu .sections .section-tab { flex: 1; border-radius: 0.4em; }
 #menu .sections .section-arrow { flex: 0 0 3em; font-size: 0.7em; white-space: nowrap; }
 #menu .menu-prompts { flex: none; margin: 1em 0 0; padding: 0.3em 0; text-align: center; font-size: 0.7em; color: #c9c1b7; }
-#menu .section-tab[aria-current="page"] { color: white; box-shadow: inset 0 -3px var(--pink); }
+#menu .section-tab[aria-current="page"]::before { content: ""; position: absolute; width: 0.99em; height: 0.25em; margin: -0.42em 0 0 0.05em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
 #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: section-in 0.16s ease-out; }
 @keyframes section-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 #menu .setting .hint { display: block; margin: 0.15em 0.45em; font-size: 0.72em; opacity: 0.75; }
@@ -209,4 +209,5 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #menu .menu-keys dd { margin: 0; }
 #menu .menu-keys kbd + kbd { margin-left: 0.35em; }
 #menu button:focus, #menu input:focus { outline: 2px solid var(--cream); outline-offset: 1px; }
+#menu .section-tab[aria-current="page"]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: none; } }
