@@ -126,6 +126,7 @@ void main() {
 uniform vec2 uDisc;
 uniform float uRadius;
 uniform float uSpin;
+uniform float uShine;   // 1 all the colours of the track, 0.5 one lamp's, 0 none
 // Colour of one wavelength, in micrometres.
 vec3 spectrum(float w) {
   vec3 x = vec3((w - 0.610) / 0.052, (w - 0.545) / 0.045, (w - 0.455) / 0.036);
@@ -167,8 +168,9 @@ void main() {
   base += mix(0.02, 0.10, uClose) * pow(abs(dot(radial, normalize(vec3(0.75, 0.2, 0.4)))), 6.0);
   vec3 col = base * (0.6 + 0.4 * facing);
   float shine = mix(0.25, 1.0, uClose);
-  col += shine * grating(normalize(vec3(0.35, -0.75, 0.75)), far, radial, around, n, 0.62);
-  col += shine * grating(normalize(vec3(-0.62, 0.62, 0.65)), far, radial, around, n, 0.34);
+  // The video settings: none of the colours, or the nearer lamp's only, or both. A whole setting at once, so the card skips them.
+  if (uShine > 0.0) col += shine * grating(normalize(vec3(0.35, -0.75, 0.75)), far, radial, around, n, 0.62);
+  if (uShine > 0.75) col += shine * grating(normalize(vec3(-0.62, 0.62, 0.65)), far, radial, around, n, 0.34);
   // Data starts after the mirror band, where the pressing plant writes a code in bars.
   float inner = 1.0 - smoothstep(0.342, 0.346, r);
   vec3 ring = vec3(mix(0.02, 0.055, uClose));

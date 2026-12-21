@@ -23,6 +23,8 @@ const DISC_RADIUS = 5.65
 const RING = 5.745
 /** Cases less tall than this, in picture heights, are drawn the cheap way. */
 const SMALL = 0.2
+/** Cases less tall than this, in picture heights, are drawn without the rings in their corners. */
+const FAR = 0.1
 /** Copies of the picture that wake the card: about as much work as half a light picture. */
 const CALLS = 6
 /** The lid turns about the middle of the spine column, so its edge ends against the spine. */
@@ -165,7 +167,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     uBehind: { value: /** @type {Texture | null} */ (null) },
     uHairlines: { value: hair },
     uSize: { value: size },
-    uBend: { value: 0.006 }
+    uBend: { value: 0.006 },
+    uShine: { value: 1 }
   }
   const solid = (/** @type {string} */ fragmentShader, extra = {}, side = /** @type {import('three').Side} */ (DoubleSide)) =>
     new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader, uniforms: { ...shared, ...extra }, blending: NoBlending, side })
@@ -244,9 +247,16 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
       plain: group([[rest, plain(tint)], [flat, plain(tint, true)]], matrix)
     }
   }
+  const baseEdges = ribbons('base')
+  const lidEdges = ribbons('lid')
   const pieces = {
-    body: { ...looks(body, 0.1, caseMatrix, ribbons('base')), few: group([[facesOf(simple, false), glass(0, { lines: true })], ribbons('base')], caseMatrix) },
-    lid: looks(lid, 0.045, lidMatrix, ribbons('lid'))
+    body: {
+      ...looks(body, 0.1, caseMatrix, baseEdges),
+      few: group([[facesOf(simple, false), glass(0, { lines: true })], baseEdges], caseMatrix),
+      /** Without the rings in the corners, which have half of all its triangles: for a case too far to show them. */
+      far: looks(simple, 0.1, caseMatrix, baseEdges)
+    },
+    lid: { ...looks(lid, 0.045, lidMatrix, lidEdges), few: group([lidEdges], lidMatrix) }
   }
 
   const listInk = {
@@ -368,6 +378,17 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   let lost = false
   /** Whether the rings in the corners go without their lines. */
   let fewer = false
+  /** The video settings that are drawn, and not made. */
+  const looked = { haze: true, detail: 0 }
+  /**
+   * The settings of the video menu that are drawn and not made: they hold from the next picture, with nothing to wait for.
+   * @param {{ shine?: 'off' | 'soft' | 'full', shadows?: 'off' | 'on', detail?: number }} how `detail`: the nearest cases drawn at their best, 0 for all
+   */
+  function look({ shine, shadows, detail }) {
+    if (shine) shared.uShine.value = shine === 'full' ? 1 : shine === 'soft' ? 0.5 : 0
+    if (shadows) looked.haze = shadows === 'on'
+    if (detail !== undefined) looked.detail = detail
+  }
 
   /** The shape of the window, at once. The buffers stay: while a window is being stretched the page stretches the picture, drawn for its new shape. */
   function reshape() {
@@ -496,12 +517,12 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     renderer.render(c.bare ? disc : solids, camera)
   }
 
-  /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean }} Seen */
+  /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean, lean: boolean, far: boolean }} Seen `lean`: not one of the nearest, drawn without the plastic's own lines; `far`: too small for the rings in its corners to be seen: it is drawn without them */
   /**
    * Draws a case, the matrices set for it. It stops where its plastic bends what is behind: the picture so
    * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst
    */
-  function* drawCase({ c, rect, fade, small }, close, clear, printedFirst) {
+  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst) {
     // `shown` is free until the end: the picture without this case waits there.
     if (fade < 1) keepBehind(rect, on.shown)
     if (!printedFirst) printed(c)
@@ -510,14 +531,15 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     // Seen from inside, the ink lies on the plastic; from outside, the plastic covers it.
     const inside = eye.set(0, 0, 0).applyMatrix4(inverse.copy(lidMatrix).invert()).z < LIST.z
     for (const piece of fromFront ? [pieces.body, pieces.lid] : [pieces.lid, pieces.body]) {
-      renderer.render(fewer && !close && piece === pieces.body ? pieces.body.few : piece.lines, camera)
+      renderer.render(!close && (lean || (fewer && piece === pieces.body)) ? piece.few : piece.lines, camera)
       const list = piece === pieces.lid && c.open > 0.55 ? c.list : null
       if (list) inkList(list, c.open)
       const print = c.tall ? listOnItsSide : listPrint
       if (list && !inside) renderer.render(print, camera)
       if (small || (piece === pieces.lid && !close)) {
-        renderer.render(piece.hollow, camera)
-        renderer.render(piece.plain, camera)
+        const drawn = far && piece === pieces.body ? pieces.body.far : piece
+        renderer.render(drawn.hollow, camera)
+        renderer.render(drawn.plain, camera)
       } else {
         yield
         renderer.render(piece.surface, camera)
@@ -592,9 +614,12 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
       c.seen = Boolean(rect)
       const fade = c.fade ?? 1
       if (!rect || fade < 0.004 || (part && !touch(rect, part))) continue
-      seen.push({ c, rect, own: coverage(box) ?? rect, fade, alone: fade < 1, small: clear || (rect[3] < SMALL * size.y && c.open === 0) })
+      seen.push({ c, rect, own: coverage(box) ?? rect, fade, alone: fade < 1, small: clear || (rect[3] < SMALL * size.y && c.open === 0), lean: false, far: false })
     }
     drawn = seen.length
+    // The cases are in order, the farthest first: the last few are the nearest.
+    if (looked.detail > 0) for (let i = 0; i < seen.length - looked.detail; i++) seen[i].lean = true
+    for (const s of seen) s.far = !view.close && (s.lean || (s.c.open === 0 && s.rect[3] < FAR * size.y))
     // With nothing to bend, discs and papers can go first, the nearest before: the card skips what they cover.
     const first = clear && seen.every((s) => !s.alone) // what goes away has to show what is behind it
     if (first) for (const { c } of [...seen].reverse()) {
@@ -617,7 +642,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     // With time to spare but not yet awake: work for nothing, or the card stays as it is, too slow for a whole picture.
     if (lightness === 2) for (let i = 0; i < CALLS; i++) keepBehind([0, 0, size.x, size.y])
     keepBehind(changed ?? [0, 0, size.x, size.y], on.shown)
-    if (!view.close) {
+    const haze = !view.close && looked.haze
+    if (haze) {
       const { uFrom, uStep } = blur.uniforms
       const run = (/** @type {WebGLRenderTarget} */ from, /** @type {WebGLRenderTarget} */ to, /** @type {number} */ x, /** @type {number} */ y) => {
         uFrom.value = from.texture
@@ -629,7 +655,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
       run(half, softB, 1, 0)
       run(softB, softA, 0, 1)
     }
-    finish.uniforms.uMist.value = view.close ? 0 : 1
+    finish.uniforms.uMist.value = haze ? 1 : 0
     finish.uniforms.uFade.value = view.fade
     show()
     if (lightness) watch(lightness)
@@ -673,7 +699,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     renderer.render(stretch.scene, flat)
   }
 
-  const groups = [solids, disc, pieces.body.lines, pieces.body.few, pieces.body.surface, pieces.body.plain, pieces.body.hollow, pieces.lid.lines, pieces.lid.surface, pieces.lid.plain, pieces.lid.hollow, listPrint, gaugePrint]
+  const groups = [solids, disc, pieces.body.lines, pieces.body.few, pieces.body.far.hollow, pieces.body.far.plain, pieces.lid.few, pieces.body.surface, pieces.body.plain, pieces.body.hollow, pieces.lid.lines, pieces.lid.surface, pieces.lid.plain, pieces.lid.hollow, listPrint, gaugePrint]
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
   function compile() {
     renderer.setRenderTarget(on.target)
@@ -876,5 +902,5 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)]
   }
 
-  return { modest: light, card: name, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
+  return { modest: light, card: name, look, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
 }

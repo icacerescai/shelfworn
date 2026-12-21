@@ -1,17 +1,19 @@
 // How fluid it is, in numbers: pictures a second, the slowest one in a hundred, and the card's
 // memory, on a 1080p screen and on a 4K television. Fails when any falls below its limit.
 //
-//   node tools/perf.mjs [--only 1080p|4K|4K100] [--n 20] [--pretend 1000] [--fixed] [--paced] [--hz 60] [--scene crate]
+//   node tools/perf.mjs [--only 1080p|4K|4K100] [--n 20] [--pretend 1000] [--fixed] [--paced] [--hz 60] [--scene crate] [--preset high]
 //
 // `--pretend`: a made-up collection of that many albums. `--paced`: at a screen's own pace, which is what
 // a person sees: without it there is no pace but the card's, to know how much is left, and Windows
-// itself holds the pictures back now and then. `--hz`: paced as a screen of that many, whatever this one is.
+// itself holds the pictures back now and then. `--hz`: paced as a screen of that many, whatever this one is. `--preset`: the video
+// settings' preset (low, medium, high, ultra) instead of what the page would choose.
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
+import { MORE, playScene, viewsOf } from './scenes.mjs'
 import { browserMemory, cardMemory, driverErrors, processMemory, watchCard } from './card.mjs'
 import { pretendCollection } from './pretend.mjs'
 
-const { values } = parseArgs({ options: { only: { type: 'string' }, n: { type: 'string', default: 'all' }, pretend: { type: 'string' }, fixed: { type: 'boolean' }, paced: { type: 'boolean' }, hz: { type: 'string' }, scene: { type: 'string' } } })
+const { values } = parseArgs({ options: { only: { type: 'string' }, n: { type: 'string', default: 'all' }, pretend: { type: 'string' }, fixed: { type: 'boolean' }, paced: { type: 'boolean' }, hz: { type: 'string' }, scene: { type: 'string' }, preset: { type: 'string' } } })
 const SCREENS = {
   '1080p': { view: { width: 1536, height: 864, scale: 1.25 }, mean: 60, slow: 40, memory: 900 },
   '4K': { view: { width: 1280, height: 720, scale: 3 }, mean: 50, slow: 30, memory: 1100 }, // a television as Windows sets it, at 300%
@@ -28,6 +30,7 @@ for (const [name, { view, ...limit }] of Object.entries(SCREENS)) {
   const { page, close, pid } = await openPage({ ...view, gpu: true, collection, query: `n=${values.n}${values.fixed ? '&sharp=1.25' : ''}`, hz: values.hz ? Number(values.hz) : undefined, more: values.paced || values.hz ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit'] })
   const watch = watchCard(pid)
   try {
+    if (values.preset) await page.evaluate((preset) => /** @type {any} */ (window).cds.videoPage.choose(preset), values.preset)
     await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
     const opening = await page.evaluate(async () => {
       const { cds } = /** @type {any} */ (window)
@@ -38,54 +41,10 @@ for (const [name, { view, ...limit }] of Object.entries(SCREENS)) {
       return { shown: await until(cds.shown), all: await until(cds.ready), albums: cds.albums.length }
     })
     console.log(`    ${name.padEnd(5)} ${opening.albums} albums: the first picture is whole after ${opening.shown.toFixed(0)} ms, and all there is room for after ${opening.all.toFixed(0)} ms`)
-    const views = await page.$$eval('#views button', (all) => all.map((b) => /** @type {HTMLElement} */ (b).dataset.view ?? ''))
-    for (const scene of [...views, 'open', 'changing', 'across', 'serpent']) {
+    const views = await viewsOf(page)
+    for (const scene of [...views, ...MORE]) {
       if (values.scene && values.scene !== scene) continue
-      const f = await page.evaluate(async (scene, views) => {
-        const { cds } = /** @type {any} */ (window)
-        const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
-        const from = performance.now()
-        if (scene === 'open') {
-          await cds.bringClose(cds.albums[0], { open: 1, opening: true })
-          cds.wake()
-          await wait(900)
-        } else if (scene !== 'changing') {
-          cds.still({ view: ['across', 'serpent'].includes(scene) ? 'skewed' : scene, since: 99, scroll: 0, goal: 0 })
-          cds.wake()
-          await wait(400)
-        }
-        if (scene === 'serpent') {
-          // As if a drum sounded, without any sound.
-          Object.assign(cds.now, { playing: true, albumId: cds.rows.album(0).id })
-          cds.player.ear = (/** @type {number} */ n) => ({ n, hear: () => Float32Array.from({ length: n }, (_, i) => -8 - i - 30 * ((performance.now() / 500 + i * 0.13) % 1)), over: () => false, stop() {} })
-          cds.wakeSnake()
-          while (cds.serpent.settled() < 1) await wait(50)
-        }
-        cds.frames.length = 0
-        const end = performance.now() + 2500
-        for (let i = 0; performance.now() < end; i++) {
-          if (scene === 'open') cds.state.chosen.dyaw = 0.8
-          else if (scene === 'across') {
-            // From one end to the farthest: how long until what is there can be seen.
-            if (i === 0) {
-              const start = performance.now()
-              cds.state.goal += Math.floor(cds.albums.length / 2)
-              cds.across = 0
-              const look = () => (Math.abs(cds.state.scroll - cds.state.goal) < 0.5 && cds.shown() ? (cds.across = performance.now() - start) : setTimeout(look, 10))
-              look()
-            }
-          } else if (scene === 'changing') cds.show(views[(i >> 2) % views.length])
-          else if (scene !== 'serpent') cds.state.goal += 0.12
-          cds.wake()
-          await wait(80)
-        }
-        const all = [...cds.frames]
-        const arrived = scene === 'across' ? cds.across : 0
-        if (scene === 'open') cds.leave()
-        if (scene === 'serpent') cds.calmSnake()
-        await wait(500)
-        return { all, level: cds.quality.level(), arrived, took: performance.now() - from }
-      }, scene, views)
+      const f = await playScene(page, scene, views)
       const sorted = [...f.all].sort((a, b) => b - a)
       const worst = sorted.slice(0, Math.max(1, Math.round(sorted.length / 100)))
       const per = (/** @type {number[]} */ list) => 1000 / (list.reduce((a, b) => a + b, 0) / list.length)

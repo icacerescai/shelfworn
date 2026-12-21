@@ -19,6 +19,9 @@
     "lint": "eslint .",
     "test": "node --test",
     "check": "npm run typecheck && npm run lint && npm test",
+    "bench:weak": "node tools/weak.mjs",
+    "bench:video": "node tools/video.mjs",
+    "settings": "node tools/settings.mjs",
     "app": "electron .",
     "installer": "electron-builder --win --publish never"
   },

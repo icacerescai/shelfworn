@@ -1,11 +1,12 @@
 // Everything the keys do, for a hand on a mouse or a finger: a panel in the corner, in few groups.
 // It knows what there is and how it looks; what each thing does, and how it is now, is the page's.
+import { CHOICES, KEYS, NAMES } from './video.js'
 
 /**
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report'} Act
- * @typedef {{ act: Record<Act, () => void>, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -23,7 +24,8 @@ const ICONS = {
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z', keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
   touches: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M7.2 9.5a4.8 4.8 0 1 1 8.6 0', still: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M16 4l4 4M20 4l-4 4',
   lyrics: 'M4 6h16M4 10.7h11M4 15.4h14M4 20h7',
-  report: 'M4 5.5h16v11h-9l-4 3.5v-3.5H4zM12 8.5v3M12 13.8h.01'
+  report: 'M4 5.5h16v11h-9l-4 3.5v-3.5H4zM12 8.5v3M12 13.8h.01',
+  video: 'M3.5 5h17v11h-17zM8.5 20h7M12 16v4', back: 'M15 5l-7 7 7 7'
 }
 const SOLID = ['play', 'before', 'after']
 /** @param {string} name */
@@ -100,14 +102,46 @@ export function createMenu(opener, panel, page) {
     return row
   }
   const order = choice(['artist', 'album', 'year'], page.order)
+  const [main, video] = [make('div', 'main'), make('div', 'video')]
+  video.hidden = true
+  /** The video settings are a page of their own, so that the panel does not grow: a button leads there, another comes back. */
+  const goTo = (/** @type {boolean} */ toVideo) => {
+    video.hidden = !toVideo
+    main.hidden = toVideo
+    draw()
+  }
+  const [toVideo, back] = [make('button', 'wide'), make('button', 'wide back')]
+  toVideo.append(icon('video'), make('span'))
+  back.append(icon('back'), make('span'))
+  toVideo.addEventListener('click', () => goTo(true))
+  back.addEventListener('click', () => goTo(false))
+  const presets = choice(['auto', ...NAMES], (key) => page.video.choose(/** @type {any} */ (key)))
+  /** @type {Map<string, HTMLElement>} */
+  const settings = new Map()
+  const pretty = {
+    scale: (/** @type {string | number} */ v) => `${Math.round(Number(v) * 100)}%`,
+    aa: (/** @type {string | number} */ v) => (Number(v) ? `${v}×` : words.video_off),
+    detail: (/** @type {string | number} */ v) => (Number(v) ? String(v) : words.video_all),
+    cap: (/** @type {string | number} */ v) => (Number(v) ? String(v) : words.video_screen)
+  }
+  const saying = (/** @type {string} */ key, /** @type {string | number} */ v) => /** @type {(v: string | number) => string} */ (pretty[/** @type {'scale'} */ (key)] ?? ((x) => words[/** @type {'video_off'} */ (`video_${x}`)]))(v)
+  const [says, restarts] = [make('p', 'sounds says'), make('p', 'sounds says')]
+  for (const key of KEYS) {
+    const row = make('div', 'setting', make('span', 'name'), choice(CHOICES[key].map(String), (value) => page.video.set(key, typeof CHOICES[key][0] === 'number' ? Number(value) : /** @type {any} */ (value))))
+    settings.set(key, row)
+    video.append(row)
+  }
+  video.prepend(back, presets, says)
+  video.append(restarts)
   const language = choice(['en', 'es'], page.speak)
   const seek = make('div', 'line', at, place, of)
-  panel.append(
+  main.append(
     make('section', '', title, seek, make('div', 'tiles', button('before'), button('play'), button('after'), button('locate')), make('div', 'line', button('mute', 'round'), level), button('lyrics', 'wide')),
     make('section', '', make('div', 'tiles', button('closer'), button('farther'), button('normal'), button('full'))),
     make('section', '', make('div', 'tiles three', button('first'), button('guides'), button('last')), order),
-    make('section', 'ends', button('folders', 'wide'), button('keys', 'wide'), button('touches', 'wide'), button('report', 'wide'), language)
+    make('section', 'ends', button('folders', 'wide'), button('keys', 'wide'), button('touches', 'wide'), button('report', 'wide'), toVideo, language)
   )
+  panel.append(main, video)
   opener.append(icon('menu'))
 
   const shape = (/** @type {string} */ act, /** @type {string} */ name, /** @type {string} */ says) => {
@@ -154,6 +188,25 @@ export function createMenu(opener, panel, page) {
       e.textContent = words[/** @type {'artist'} */ (key)]
       e.setAttribute('aria-pressed', String(key === now.order))
     }
+    for (const b of [toVideo, back]) /** @type {Element} */ (b.lastElementChild).textContent = words.menu_video
+    for (const e of presets.children) {
+      const { key } = /** @type {HTMLElement} */ (e).dataset
+      e.textContent = words[/** @type {'video_auto'} */ (`video_${key}`)]
+      e.setAttribute('aria-pressed', String(key === now.video.preset))
+    }
+    for (const [key, row] of settings) {
+      const [name, options] = /** @type {[HTMLElement, HTMLElement]} */ ([...row.children])
+      name.textContent = words[/** @type {'video_scale'} */ (`video_${key}`)]
+      row.hidden = !now.video.shape && ['scale', 'aa', 'glass'].includes(key)
+      for (const o of options.children) {
+        const { key: value } = /** @type {HTMLElement} */ (o).dataset
+        o.textContent = saying(key, /** @type {string} */ (value))
+        o.setAttribute('aria-pressed', String(String(/** @type {Record<string, unknown>} */ (now.video.values)[key]) === value))
+      }
+    }
+    says.textContent = now.video.preset === 'auto' ? (now.video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${now.video.picked}`)]) : words.video_waiting) : ''
+    says.hidden = !says.textContent || !now.video.shape
+    restarts.textContent = words.video_restarts
     for (const e of language.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       e.textContent = key === 'en' ? 'English' : 'Español'
@@ -174,6 +227,7 @@ export function createMenu(opener, panel, page) {
   panel.addEventListener('close', () => {
     clearInterval(timer)
     seeking = false
+    goTo(false)
     if (!opener.matches(':focus-visible')) opener.blur() // the next Space is for the disc
   })
   return {

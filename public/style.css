@@ -164,6 +164,13 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #menu .choice button { flex: 1; min-height: 2.7rem; padding: 0.4em 0.3em; border-radius: 0.9em; font-size: 0.9em; }
 #menu .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3em; }
 #menu .ends .choice { grid-column: 1 / -1; margin-top: 0.2em; }
+#menu .video { display: flex; flex-direction: column; gap: 0.2em; }
+#menu .video .back { padding-left: 0.2em; font-weight: 600; }
+#menu .video .says { margin: 0.3em 0.4em; font-size: 0.8em; white-space: normal; opacity: 0.75; }
+#menu .setting { margin-top: 0.5em; }
+#menu .setting .name { display: block; margin: 0 0.4em; font-size: 0.8em; opacity: 0.75; }
+#menu .setting .choice { margin-top: 0.15em; }
+#menu .setting .choice button, #menu .video > .choice button { padding-inline: 0.1em; font-size: 0.82em; min-height: 2.4rem; overflow-wrap: anywhere; }
 #menu .wide { display: flex; align-items: center; gap: 0.5em; padding: 0.6em 0.5em; text-align: left; }
 #menu .wide svg { flex: none; width: 1.6em; height: 1.6em; }
 #menu .wide span { font-size: 0.88em; }

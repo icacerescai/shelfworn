@@ -137,7 +137,10 @@ test('a telephone starts low, goes up with good pictures and down with slow ones
   assert.ok(q.level() < 2)
   const slow = createQuality(LIGHT.length, 2)
   for (let i = 0; i < 60; i++) slow.frame(slow.level() === 2 ? 40 : 18, i * 40)
-  assert.equal(slow.level(), LIGHT.length - 1)
+  assert.equal(slow.level(), 3, 'one step is enough when it keeps up there')
+  const slower = createQuality(LIGHT.length, 2)
+  for (let i = 0; i < 60; i++) slower.frame([18, 18, 40, 40, 18][slower.level()], i * 40)
+  assert.equal(slower.level(), LIGHT.length - 1, 'and the last one is for a card that does not keep up with the one before')
 })
 
 test('a laptop with no card of its own is told from one that has it', () => {

@@ -10,7 +10,8 @@ import { groups, orderFor, ORDERS } from './order.js'
 import { fill, forVersion, libraryNow, openMusic } from './library.js'
 import { headset } from './players/headset.js'
 import { createPlayer } from './players/player.js'
-import { createQuality, finest, isModest, LEVELS, LIGHT, needs } from './quality.js'
+import { createQuality, finest, isModest, LIGHT, needs } from './quality.js'
+import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
 import { createBeams, colourOf } from './beams.js'
@@ -68,6 +69,10 @@ function remember(key, value) {
 const folders = { away: /** @type {Set<string>} */ (new Set()) }
 const KEEP = 72 // skins kept on the graphics card; the ones not seen for longest go first
 
+/** The video settings: what was said, and for this card what they come to. */
+let video = readVideo(remember('video'))
+/** Whether a card is the processor's own, which starts with the light drawing. The web page has its own way of finding out. @param {string} card */
+const weak = (card) => !away && isModest(card)
 const rows = createRows(albums, orderFor(remember('order')))
 /** Without the card there is nothing but black: it is said, and stays said. */
 function noCard() {
@@ -80,7 +85,7 @@ let unanswered = 0
 let calm = 0
 const stage = await createStage(canvas, {
   // `?light` and `?full` say it whatever the card is.
-  light: (card) => away || query.has('light') || (!query.has('full') && isModest(card)),
+  light: (card) => away || query.has('light') || (!query.has('full') && valuesOf(video, card, weak).glass === 'simple'),
   taken() {
     clearTimeout(unanswered)
     unanswered = window.setTimeout(noCard, 8000)
@@ -103,12 +108,21 @@ const stage = await createStage(canvas, {
 const light = away || stage.modest
 /** The pixels of a print in a row, and of one close up. A telephone's screen is small, and graphics without a card of their own take the PC's memory. */
 const [LIST_PRINT, CLOSE_PRINT] = light ? [512, 1024] : [768, 1400]
-const levels = light ? LIGHT : LEVELS
+/** What is drawn with now. */
+let values = valuesOf(video, stage.card, weak)
+/** The levels of quality it moves along. Away from the PC the page has its own. @type {import('./quality.js').Level[]} */
+let levels = away ? LIGHT : ladder(values)
 /** For the tools: `?sharp=1.25` draws always the same. */
 const fixed = query.has('sharp') ? { ...levels[0], sharp: Number(query.get('sharp')) } : null
 /** A PC that draws with the processor's own graphics, and not a telephone. */
 const modest = light && !away
-const quality = createQuality(levels.length, modest ? 3 : light ? 2 : 0, modest) // light drawing starts low, and goes up when it can
+/** Light drawing starts low, and goes up when it can. */
+const startAt = () => Math.min(levels.length - 1, modest ? 3 : light ? 2 : 0)
+let quality = createQuality(levels.length, startAt(), modest)
+/** Milliseconds between two pictures at most, 0 for as many as the screen has. */
+let gap = every(values.cap)
+let capped = cadence(values.cap)
+stage.look(values)
 const beams = createBeams(stage.renderer)
 const glass = createGlass(stage.renderer, () => again(), { clear: light })
 /** Makes the picture's buffers for the window and the quality of now, or for less when the card has no room. */
@@ -123,7 +137,7 @@ let owed = 0
 const FINER_WAITS = 3000
 /** Megabytes of the card the buffers take. */
 let taken = 0
-const need = () => needs(canvas.clientWidth, canvas.clientHeight, devicePixelRatio)
+const need = () => needs(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, levels)
 /**
  * Asks how much of the card is free, and keeps the quality within it. An answer that takes longer than
  * `patience` milliseconds is not waited for: it counts when it comes.
@@ -955,6 +969,11 @@ let lastWhole = 0
 const frames = []
 
 function frame(/** @type {number} */ t) {
+  // Fewer pictures than the screen has: this one is left for the next turn.
+  if (capped(t)) {
+    next = requestAnimationFrame(frame)
+    return
+  }
   if (before) frames.push(t - before)
   if (frames.length > 2000) frames.shift()
   const dt = before ? Math.min(0.05, (t - before) / 1000) : 1 / 60
@@ -1650,6 +1669,18 @@ const KEY = {
 }
 
 keepUnderBar()
+/** What the menu can ask of the video settings. @type {import('./menu.js').Page['video']} */
+const videoPage = {
+  choose(preset) {
+    video = chooseVideo(video, preset)
+    applyVideo()
+    if (preset === 'auto') void measure()
+  },
+  set(key, value) {
+    video = change(video, values, key, /** @type {never} */ (value))
+    applyVideo()
+  }
+}
 const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')), {
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: goToSounding, mute: KEY.m.act,
@@ -1673,9 +1704,11 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     remember('language', to)
     speak(/** @type {import('./words.js').Language} */ (to))
   },
+  video: videoPage,
   now() {
     const album = albums.find((a) => a.id === now.albumId)
     return {
+      video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
       zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', lyrics: lyrics.now() && showsWords(), reports: !away, language
     }
@@ -1782,6 +1815,8 @@ function otherScreen() {
 }
 ratio.addEventListener('change', otherScreen)
 
+/** How long a picture of this screen takes, milliseconds. */
+let screenMs = 1000 / 60
 /** How long a frame of this screen takes, with nothing being drawn. */
 async function askPace() {
   const next = () => /** @type {Promise<number>} */ (new Promise(requestAnimationFrame))
@@ -1789,7 +1824,8 @@ async function askPace() {
   const times = [await next()]
   while (times.length < 13) times.push(await next())
   if (running) return // it would be our own pace
-  quality.screen(times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)[6])
+  screenMs = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)[6]
+  quality.screen(Math.max(screenMs, gap))
 }
 document.addEventListener('visibilitychange', wake)
 /** The sounds of the hand, once nothing moves, or soon if something does not stop: a disc that sounds turns all the time. */
@@ -1892,7 +1928,7 @@ Object.assign(window, {
       turnDiscs(dt)
       render()
     },
-    placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), rows, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, quality, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
+    placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), rows, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
     shown: () => wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin),
     /** And so does every other there is room for. */
@@ -1900,10 +1936,71 @@ Object.assign(window, {
   }
 })
 
+/** Takes what the video settings say now: written down, and drawn from the next picture. */
+function applyVideo() {
+  remember('video', writeVideo(video))
+  values = valuesOf(video, stage.card, weak)
+  stage.look(values)
+  gap = every(values.cap)
+  capped = cadence(values.cap)
+  quality.screen(Math.max(screenMs, gap))
+  // What the card draws in light drawing is made once, with the stage: the page begins again.
+  // `?light` and `?full` say it whatever the settings are, as for the tools.
+  if (!away && !fixed && !query.has('light') && !query.has('full') && (values.glass === 'simple') !== light && remember('video') === writeVideo(video)) return location.reload()
+  if (!away) {
+    levels = ladder(values)
+    quality = createQuality(levels.length, startAt(), modest)
+    quality.screen(Math.max(screenMs, gap))
+    void askRoom()
+  }
+  fit()
+  wake()
+}
+
+/**
+ * The first time on this card: draws what is there as High does and times it until the card has done, then
+ * keeps the finest preset that would be in time. Nobody sees it: it is under the signature.
+ */
+async function measure() {
+  if (away || fixed || query.has('light') || query.has('full') || video.preset !== 'auto' || (video.picked && video.card === stage.card)) return
+  if (weak(stage.card)) return void Object.assign(video, { picked: 'low', card: stage.card }), applyVideo()
+  const from = performance.now()
+  while (!(wanted.length && wanted.every((a) => skins.get(a.id)?.skin)) && performance.now() - from < 8000) await new Promise((resolve) => setTimeout(resolve, 60))
+  frozen = true
+  rest()
+  const gl = /** @type {WebGL2RenderingContext} */ (stage.renderer.getContext())
+  const paper = new Uint8Array(4)
+  levels = ladder(PRESETS.high)
+  quality = createQuality(levels.length, 0)
+  stage.look(PRESETS.high)
+  fit()
+  /** @type {number[]} */
+  const took = []
+  try {
+    for (let i = 0; i < 16; i++) {
+      await new Promise(requestAnimationFrame)
+      const began = performance.now()
+      render()
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, paper) // waits until the card is done
+      if (i >= 4) took.push(performance.now() - began)
+    }
+  } finally {
+    frozen = false
+  }
+  const ms = took.sort((a, b) => a - b)[took.length >> 1]
+  video = { ...video, picked: pick({ ms, screen: Math.min(screenMs, 1000 / 30), modest: false }), card: stage.card }
+  lastMeasure = { ms, picked: video.picked }
+  applyVideo()
+}
+/** For the tools. @type {{ ms: number, picked: string | null } | null} */
+let lastMeasure = null
+
 speak(language)
 await Promise.all([askRoom(), stage.compile()])
 fit()
 stage.warm()
+void askPace()
+void measure()
 // Under the signature they are in their places, with nothing to draw; they come in as it leaves.
 state.since = 60
 wake()

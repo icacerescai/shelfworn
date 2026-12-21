@@ -16,10 +16,11 @@ export const LEVELS = [
 ]
 /**
  * For a telephone, or a computer without a card of its own. `clear`: without the
- * lines of the rings in the corners, which have half of all the triangles.
+ * lines of the rings in the corners, which have half of all the triangles. The last is for a card that cannot keep up
+ * with the one before it: no samples at all costs a fourth less, and the bevels turn to dots rather than the page to a slide show.
  * @type {Level[]}
  */
-export const LIGHT = [1, 0.8, 0.62, 0.5].map((sharp) => ({ sharp, samples: 2, clear: true }))
+export const LIGHT = [...[1, 0.8, 0.62, 0.5].map((sharp) => ({ sharp, samples: 2, clear: true })), { sharp: 0.5, samples: 0, clear: true }]
 
 /**
  * Whether what draws is the processor's own graphics, or the processor itself, and not a card: they
@@ -40,8 +41,8 @@ export const fineness = (own, sharp) => Math.min(sharp, Math.min(1, sharp) * Mat
 /** And how many the canvas has: the screen's, up to a 4K one's. @param {number} own */
 export const shownOf = (own) => Math.min(1, 2 * Math.sqrt(FULL / own))
 
-/** About how many megabytes of the card each level takes in a window, measured. @param {number} width @param {number} height its own pixels @param {number} ratio the screen's for each of them */
-export const needs = (width, height, ratio) => LEVELS.map((level) => {
+/** About how many megabytes of the card each level takes in a window, measured. @param {number} width @param {number} height its own pixels @param {number} ratio the screen's for each of them @param {Level[]} [levels] */
+export const needs = (width, height, ratio, levels = LEVELS) => levels.map((level) => {
   const own = (width * height * ratio * ratio) / 1e6
   return own * (fineness(own, level.sharp) ** 2 * (level.samples * 12 + 20 + 24) + shownOf(own) ** 2 * 26)
 })
