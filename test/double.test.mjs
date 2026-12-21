@@ -28,6 +28,7 @@ test('an album with CD 1 and CD 2 is one case with two discs, and each disc play
     await mkdir(join(root, 'music', 'Artist', 'Once'), { recursive: true })
     await writeFile(join(root, 'music', 'Artist', 'Once', '1.flac'), flacFile({ artist: 'Artist', album: 'Once', title: 'Only', number: 1 }))
     const library = await openLibrary({ data: join(root, 'data') })
+    await library.setOnline(true) // looking up is off until somebody turns it on
     await library.setFolders([join(root, 'music')])
     while (library.status().phase !== 'ready') await pause()
 
