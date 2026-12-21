@@ -52,6 +52,21 @@ try {
     assert.deepEqual([state.open, state.focus, state.chosen, state.caseOpen, state.view], [true, value, true, true, true], `${setting} ${value}`)
     if (setting !== 'preset') assert.equal(String(state.values[setting]), value, `${setting} is applied`)
     assert.equal(state.overlay, state.glass === 'simple')
+    // The cases are drawn, and the report says they are, as they would be after starting again.
+    const drawing = await page.evaluate(async () => {
+      const w = /** @type {any} */ (window)
+      const open = window.open
+      window.open = () => null
+      try {
+        const address = await w.cds.report()
+        return { light: w.cds.stage.videoState().light, modest: w.cds.stage.modest, said: /Drawing: (\w+)/.exec(new URL(address).searchParams.get('body') ?? '')?.[1] }
+      } finally {
+        window.open = open
+      }
+    })
+    const simple = state.glass === 'simple'
+    assert.deepEqual([drawing.said, drawing.modest], [simple ? 'light' : 'full', simple], `${setting} ${value}: reported and drawn as glass ${state.glass}`)
+    assert.equal(drawing.light, simple, `${setting} ${value}: buffers made for glass ${state.glass}`)
   }
   await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
   for (const skin of ['classic', 'translucent', 'classic']) {

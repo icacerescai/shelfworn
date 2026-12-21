@@ -6,7 +6,7 @@
 | --- | --- |
 | Resolution | Pixels drawn for each of the screen's, 50% to 150%. The page stretches them. |
 | Antialiasing | Samples for each pixel of the plastic's thin edges: off, 2×, 4×, 8×. |
-| Glass and reflections | Full: the rings in the corners of each case have their lines and the glass over the controls bends what is behind. Simple: neither does; both switch live without restarting, while the lighter startup buffers and cover print sizes apply the next time the app opens. |
+| Glass and reflections | Full: the rings in the corners of each case have their lines and the glass over the controls bends what is behind. Simple: neither does, and the picture is drawn light: lighter buffers and smaller cover prints. All of it switches live, the same as after restarting. |
 | Disc shine | The colours the track sends back: off, one lamp's, or both. |
 | Shadows and haze | The soft shade and mist at the edges of the picture. |
 | Cases in full detail | The nearest cases drawn at their best; the others without the rings in their corners, which have half of a case's triangles. |

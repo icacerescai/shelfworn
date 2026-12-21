@@ -9,11 +9,8 @@ import { createApp, KEY } from '../server/app.mjs'
 import { dataFolder, openLibrary } from '../server/library/library.mjs'
 import { createLrclib } from '../server/library/lrclib.mjs'
 import { createOnline } from '../server/library/online.mjs'
-import { ISSUES } from '../src/report.js'
+import { opensOutside } from '../src/links.js'
 import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
-
-/** The video the idea and the composition follow. */
-const CREDIT = 'https://x.com/yixiang6688/status/2127591909258584370'
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
 const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
@@ -88,7 +85,7 @@ async function start() {
   else window.once('ready-to-show', () => window?.show())
   // Nothing opens in here. The one address the person's own browser is asked to open is a new report.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if ((url.startsWith(`${ISSUES}?`) || url === 'https://github.com/icacerescai/shelfworn' || url === CREDIT) && !HIDDEN) void shell.openExternal(url)
+    if (opensOutside(url) && !HIDDEN) void shell.openExternal(url)
     return { action: 'deny' }
   })
   window.webContents.on('will-navigate', (event, url) => !sameOrigin(url, address) && event.preventDefault())

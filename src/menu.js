@@ -5,6 +5,7 @@ import { KEYS as HELP_KEYS } from './words.js'
 import { keyGroups } from './keys.js'
 import { SKINS, getSkin, setSkin, onSkinChange } from './skin.js'
 import { createDirectionRepeater } from './controller-input.js'
+import { CREDIT, GITHUB, PRIVACY } from './links.js'
 
 export const SECTIONS = ['music', 'appearance', 'video', 'help']
 /** @param {number} index @param {number} delta */
@@ -154,17 +155,12 @@ export function createMenu(opener, panel, page) {
   const helpViews = make('p', 'help-intro')
   const helpKeys = make('div', 'menu-keys')
   const about = make('p', 'help-intro')
-  const github = make('a')
-  github.href = 'https://github.com/icacerescai/shelfworn'
-  github.target = '_blank'
-  github.rel = 'noopener noreferrer'
-  github.textContent = 'GitHub'
+  /** A page outside, in the browser. @param {string} href @param {string} text */
+  const outside = (href, text = '') => Object.assign(make('a'), { href, target: '_blank', rel: 'noopener noreferrer', textContent: text })
+  const github = outside(GITHUB, 'GitHub')
+  const privacy = outside(PRIVACY)
   const credit = make('p', 'help-intro')
-  const creditLink = make('a')
-  creditLink.href = 'https://x.com/yixiang6688/status/2127591909258584370'
-  creditLink.target = '_blank'
-  creditLink.rel = 'noopener noreferrer'
-  creditLink.textContent = 'yi.xiang'
+  const creditLink = outside(CREDIT, 'yi.xiang')
   help.append(about, credit, helpIntro, helpController, helpViews, helpKeys)
   select(0)
   const presets = choice(['auto', ...NAMES], (key) => page.video.choose(/** @type {any} */ (key)))
@@ -297,7 +293,7 @@ export function createMenu(opener, panel, page) {
     helpIntro.textContent = words.help_how
     const info = /** @type {{shelfworn?: {version?: string, build?: string | null}}} */ (window).shelfworn
     const aboutText = `${words.menu_about} · Shelfworn${info?.version ? ` ${info.version}` : ''}${info?.build ? ` (${words.menu_test_build} ${info.build})` : ''} · `
-    if (about.firstChild?.textContent !== aboutText) about.replaceChildren(aboutText, github)
+    if (about.firstChild?.textContent !== aboutText || privacy.textContent !== words.menu_privacy) about.replaceChildren(aboutText, github, ' · ', Object.assign(privacy, { textContent: words.menu_privacy }))
     helpViews.textContent = words.help_view_descriptions
     if (credit.firstChild?.textContent !== `${words.menu_credit} `) credit.replaceChildren(`${words.menu_credit} `, creditLink, '.')
     for (const e of presets.children) {

@@ -115,7 +115,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   const gl = /** @type {WebGL2RenderingContext} */ (renderer.getContext())
   const card = gl.getExtension('WEBGL_debug_renderer_info')
   const name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
-  const light = modest(name)
+  /** Whether it draws for the levels of LIGHT. It follows the video settings: `setLight` makes the buffers again. */
+  let light = modest(name)
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 
   const load = async (/** @type {string} */ file) => {
@@ -371,20 +372,27 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
 
   /** Half the weight, for light drawing: its dark tones are coarser, and the last pass's noise hides it. */
   const LIGHTER = { type: UnsignedInt101111Type, format: RGBFormat }
-  const picture = { ...(light ? LIGHTER : { type: HalfFloatType }), minFilter: LinearFilter, magFilter: LinearFilter }
+  const picture = () => ({ ...(light ? LIGHTER : { type: HalfFloatType }), minFilter: LinearFilter, magFilter: LinearFilter })
   /**
    * Where the cases are drawn, with several samples a pixel: their bevels are thinner than one. `copy` is
    * that picture with the samples averaged, for the plastic to bend; `shown`, for the last pass, is apart
    * from it because `copy` is in use while only part of the picture is drawn.
    */
   function createCanvas(lighter = light) {
-    const how = { ...picture, ...(lighter ? LIGHTER : {}), depthBuffer: false }
+    const how = { ...picture(), ...(lighter ? LIGHTER : {}), depthBuffer: false }
     const [target, copy, shown] = [0, 1, 2].map(() => new WebGLRenderTarget(1, 1, how))
     const own = () => ({ many: gl.createFramebuffer(), colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() })
     const made = {
       target, copy, shown, samples: 0, ...own(),
       /** After the card was taken away. */
       again: () => void Object.assign(made, own()),
+      /** Gives back all it took of the card. */
+      dispose() {
+        for (const t of [target, copy, shown]) t.dispose()
+        gl.deleteFramebuffer(made.many)
+        gl.deleteRenderbuffer(made.colour)
+        gl.deleteRenderbuffer(made.depth)
+      },
       /** @param {number} w @param {number} h @param {number} samples @param {boolean} asks whether the card has to say if there was room @returns {boolean} false when it says there was not */
       resize(w, h, samples, asks) {
         for (const t of [target, copy, shown]) t.setSize(w, h)
@@ -406,14 +414,13 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     }
     return made
   }
-  const fine = createCanvas()
+  let fine = createCanvas()
   /** For the first pictures of a movement, while the card wakes. */
-  const quick = light ? null : createCanvas(true)
+  let quick = light ? null : createCanvas(true)
   /** The one being drawn on. */
   let on = fine
-  const softA = new WebGLRenderTarget(1, 1, { ...picture, depthBuffer: false })
-  const half = new WebGLRenderTarget(1, 1, { ...picture, depthBuffer: false })
-  const softB = new WebGLRenderTarget(1, 1, { ...picture, depthBuffer: false })
+  const blurred = () => new WebGLRenderTarget(1, 1, { ...picture(), depthBuffer: false })
+  let [softA, half, softB] = [blurred(), blurred(), blurred()]
 
   const pass = (/** @type {{ vertexShader: string, fragmentShader: string }} */ shader, /** @type {Record<string, { value: any }>} */ uniforms) => {
     const mesh = new Mesh(full, new ShaderMaterial({ ...shader, uniforms, depthTest: false, depthWrite: false, blending: NoBlending }))
@@ -435,7 +442,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   const camera = new PerspectiveCamera(42.7, 1, 1, 400)
 
   /** The most samples a pixel can have on this card. */
-  const most = /** @type {Int32Array} */ (gl.getInternalformatParameter(gl.RENDERBUFFER, light ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.SAMPLES))[0]
+  const mostOf = () => /** @type {Int32Array} */ (gl.getInternalformatParameter(gl.RENDERBUFFER, light ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.SAMPLES))[0]
+  let most = mostOf()
   /** What the buffers were made for. */
   let made = ''
   /** The most samples the card has said there was room for. */
@@ -453,6 +461,28 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     if (shine) shared.uShine.value = shine === 'full' ? 1 : shine === 'soft' ? 0.5 : 0
     if (shadows) looked.haze = shadows === 'on'
     if (detail !== undefined) looked.detail = detail
+  }
+
+  /**
+   * Draws light or not from now on, as it would have from the start: the buffers are made again, of the other
+   * kind, at the next `resize`. @param {boolean} next @returns {boolean} whether it changed
+   */
+  function setLight(next) {
+    if (next === light) return false
+    light = next
+    for (const c of quick ? [fine, quick] : [fine]) c.dispose()
+    for (const t of [softA, half, softB]) t.dispose()
+    fine = createCanvas()
+    quick = light ? null : createCanvas(true)
+    on = fine
+    ;[softA, half, softB] = [blurred(), blurred(), blurred()]
+    finish.uniforms.uSharp.value = before.uniforms.uBefore.value = fine.shown.texture
+    finish.uniforms.uSoft.value = softA.texture
+    shared.uBehind.value = fine.copy.texture
+    most = mostOf()
+    made = ''
+    room = 0
+    return true
   }
 
   /** The shape of the window, at once. The buffers stay: while a window is being stretched the page stretches the picture, drawn for its new shape. */
@@ -1020,5 +1050,5 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)]
   }
 
-  return { modest: light, card: name, look, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, samples: fine.samples, maxSamples: most }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
+  return { get modest() { return light }, setLight, card: name, look, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
 }

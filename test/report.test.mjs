@@ -31,3 +31,10 @@ test('the card is told by its name', () => {
     ['Adreno (TM) 660', 'Adreno (TM) 660'], ['', '?']
   ]) assert.equal(cardIn(said), name)
 })
+
+test('a test build says which one it is, as About does', () => {
+  const body = (/** @type {object} */ more) => new URL(reportAddress({ ...now, ...more }, WORDS.en)).searchParams.get('body') ?? ''
+  assert.ok(body({ build: '0f432001d5a0' }).includes('- Shelfworn 0.1.0 (test build 0f432001d5a0)\n'))
+  assert.ok(body({ build: null }).includes('- Shelfworn 0.1.0\n'))
+  assert.ok(!body({ build: 'not a commit <b>' }).includes('test build'))
+})

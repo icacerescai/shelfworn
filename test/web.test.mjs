@@ -131,3 +131,10 @@ test('the volume goes from nothing to all there is, and never asks for more', ()
     assert.ok(volumeFor(0.5, gain) < volumeFor(0.7, gain) && volumeFor(1, gain) <= 1, String(gain))
   }
 })
+
+test('the page of a lost address is in the letters of the site', async () => {
+  const [lost, site] = await Promise.all([read('404.css'), read('app/site.css')])
+  const face = /@font-face \{[^}]*\}/.exec(site)?.[0] ?? ''
+  assert.ok(face.includes("'Schibsted Grotesk'") && lost.includes(face), 'the same face, from the same file')
+  assert.match(/body \{[^}]*\}/.exec(lost)?.[0] ?? '', /font: [^;]*'Schibsted Grotesk'/)
+})

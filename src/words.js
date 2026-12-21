@@ -25,6 +25,7 @@ const en = {
   menu_sections: 'Menu sections',
   menu_about: 'About',
   menu_test_build: 'test build',
+  menu_privacy: 'Privacy',
   menu_credit: 'The idea and the composition follow a video by',
   menu_previous_section: 'Previous section',
   menu_next_section: 'Next section',
@@ -98,6 +99,7 @@ const en = {
   video_picked: 'Automatic chose {preset} for this PC.',
   video_waiting: 'Automatic measures this PC the first time.',
   report_title: 'Problem: ',
+  report_opened: 'The report is open in your browser. If you do not see it, look on your other screens.',
   report_what: 'What happened, and what were you doing?',
   report_read: 'Shelfworn wrote this. Delete whatever you do not want to send. This page is public: anyone can read it.',
 
@@ -193,6 +195,7 @@ const es = {
   menu_sections: 'Secciones del menú',
   menu_about: 'Acerca de',
   menu_test_build: 'compilación de prueba',
+  menu_privacy: 'Privacidad',
   menu_credit: 'La idea y la composición siguen un video de',
   menu_previous_section: 'Sección anterior',
   menu_next_section: 'Sección siguiente',
@@ -283,6 +286,7 @@ const es = {
   video_picked: 'Automático eligió {preset} para esta PC.',
   video_waiting: 'Automático mide esta PC la primera vez.',
   report_title: 'Problema: ',
+  report_opened: 'El informe está abierto en tu navegador. Si no lo ves, mirá en tus otras pantallas.',
   report_what: '¿Qué pasó, y qué estabas haciendo?',
   report_read: 'Esto lo escribió Shelfworn. Borrá lo que no quieras mandar. Esta página es pública: la puede leer cualquiera.',
 

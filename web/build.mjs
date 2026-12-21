@@ -77,11 +77,13 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/players/listen.js', listen.contents],
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
-  ['/404.css', await readFile(join(WEB, '404.css'))],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))],
   ['/static/font/schibsted-grotesk.woff2', await readFile(join(WEB, 'static/font/schibsted-grotesk.woff2'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
+// The page of a lost address asks for the font by the name it has now.
+const lostStyle = Buffer.from(readdress(await readFile(join(WEB, '404.css'), 'utf8')))
+assets.set('/404.css', { bytes: lostStyle, to: signed('/404.css', lostStyle), used: false })
 
 await rm(DIST, { recursive: true, force: true })
 await mkdir(join(DIST, 'api/tracks'), { recursive: true })

@@ -77,6 +77,8 @@ const KEEP = 72 // skins kept on the graphics card; the ones not seen for longes
 let video = readVideo(remember('video'))
 /** Whether a card is the processor's own, which starts with the light drawing. The web page has its own way of finding out. @param {string} card */
 const weak = (card) => !away && isModest(card)
+/** Whether it draws light with these values: away from the PC, or with simple glass. `?light` and `?full` say it whatever the card is. @param {import('./video.js').Values} values */
+const lightWith = (values) => away || query.has('light') || (!query.has('full') && values.glass === 'simple')
 const rows = createRows(albums, orderFor(remember('order')))
 /** Without the card there is nothing but black: it is said, and stays said. */
 function noCard() {
@@ -93,8 +95,7 @@ const isDouble = (album) => album.discs === 2
 if (query.has('skin')) setSkin(query.get('skin') ?? '')
 const stage = await createStage(canvas, {
   doubles: albums.some(isDouble),
-  // `?light` and `?full` say it whatever the card is.
-  light: (card) => away || query.has('light') || (!query.has('full') && valuesOf(video, card, weak).glass === 'simple'),
+  light: (card) => lightWith(valuesOf(video, card, weak)),
   taken() {
     clearTimeout(unanswered)
     unanswered = window.setTimeout(noCard, 8000)
@@ -114,9 +115,11 @@ const stage = await createStage(canvas, {
   noCard()
   return new Promise(() => {})
 })
-const light = away || stage.modest
+/** Whether it draws light now. In the app it follows the video settings, as the stage does; away, the page decides once. */
+let light = away || stage.modest
 /** The pixels of a print in a row, and of one close up. A telephone's screen is small, and graphics without a card of their own take the PC's memory. */
-const [LIST_PRINT, CLOSE_PRINT] = light ? [512, 1024] : [768, 1400]
+const printsFor = (/** @type {boolean} */ light) => light ? [512, 1024] : [768, 1400]
+let [LIST_PRINT, CLOSE_PRINT] = printsFor(light)
 /** What is drawn with now. */
 let values = valuesOf(video, stage.card, weak)
 /** The levels of quality it moves along. Away from the PC the page has its own. @type {import('./quality.js').Level[]} */
@@ -167,7 +170,7 @@ async function askRoom(patience = 700) {
 
 // --- Skins: each album's textures, made when its case comes near -----------------------------------
 
-/** `style`: the look it was made for; `busy`: another is being made to take its place. @type {Map<string, { skin: Skin | null, used: number, style: import('./skin.js').Skin, busy?: boolean }>} */
+/** `style`: the look it was made for; `size`: its print's pixels; `busy`: another is being made to take its place. @type {Map<string, { skin: Skin | null, used: number, style: import('./skin.js').Skin, size: number, busy?: boolean }>} */
 const skins = new Map()
 /** @type {Album[]} */
 let wanted = []
@@ -196,7 +199,7 @@ const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trou
 /** Whether an album has no skin yet, or has one made for another look of the case, and is not being made now. @param {Album} album */
 const isStale = (album) => {
   const entry = skins.get(album.id)
-  return !entry || (entry.style !== getSkin() && !entry.busy)
+  return !entry || ((entry.style !== getSkin() || entry.size !== LIST_PRINT) && !entry.busy)
 }
 
 /** The next album to paint: one on screen, or else one that soon could be, while there is room. */
@@ -242,14 +245,14 @@ async function makeNext() {
   const album = nextToPaint()
   if (!album) return
   making++
-  const style = getSkin()
-  const entry = skins.get(album.id) ?? { skin: /** @type {Skin | null} */ (null), used: performance.now(), style }
+  const [style, size] = [getSkin(), LIST_PRINT]
+  const entry = skins.get(album.id) ?? { skin: /** @type {Skin | null} */ (null), used: performance.now(), style, size }
   entry.busy = true
   skins.set(album.id, entry)
   // What was there stays on the case until its new look is ready.
-  const made = await makeSkin(album, LIST_PRINT, 128, style)
+  const made = await makeSkin(album, size, 128, style)
   if (entry.skin) freeSkin(entry.skin)
-  Object.assign(entry, { skin: made, style, busy: false })
+  Object.assign(entry, { skin: made, style, size, busy: false })
   making--
   for (const [id, old] of [...skins].sort((a, b) => a[1].used - b[1].used)) {
     if (skins.size <= KEEP) break
@@ -261,8 +264,8 @@ async function makeNext() {
   void makeNext()
 }
 
-// The person's choice of skin, for every view: what is on the screen is made again, one case after another.
-onSkinChange(() => {
+// The person's choice of skin, for every view, or of the prints' size: what is on the screen is made again, one case after another.
+function paintAgain() {
   dropNear(() => false)
   const c = state.chosen
   if (c) {
@@ -271,7 +274,8 @@ onSkinChange(() => {
     void printClose(c)
   }
   wake()
-})
+}
+onSkinChange(paintAgain)
 
 // Zoomed in, the few cases looked at get finer textures, and lose them when the picture goes back.
 const NEAR = { most: 4, print: away ? CLOSE_PRINT : 2048, spine: 384, list: 2816 }
@@ -1404,10 +1408,15 @@ function say(text, ms = 4200) {
 
 /** Of the last track that did not sound: no name, only what kind of file it is. @type {{ reason: string, codec: string } | null} */
 let lastTrouble = null
-/** A new issue, already written, in the person's browser: what is sent, and whether it is, they decide there. */
+/**
+ * A new issue, already written, in the person's browser: what is sent, and whether it is, they decide there. The
+ * browser puts it in whichever of its windows was used last, perhaps on another screen: Windows does not let the app choose.
+ */
 async function report() {
-  const address = reportAddress({ ...(await config).about, card: stage.card, light, discs: albums.length, track: lastTrouble }, words)
+  const build = /** @type {{ shelfworn?: { build?: string | null } }} */ (window).shelfworn?.build
+  const address = reportAddress({ ...(await config).about, build, card: stage.card, light, discs: albums.length, track: lastTrouble }, words)
   window.open(address, '_blank', 'noopener')
+  say(() => words.report_opened, 6000)
   return address
 }
 
@@ -2133,7 +2142,7 @@ Object.assign(window, {
     /** Every case in reach has its picture. */
     shown: () => wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin),
     /** And so does every other there is room for. */
-    ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && skins.get(a.id)?.style === getSkin()),
+    ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
     /** The skin of the cases, and a way to change it, for the tools. */
     skin: { get: getSkin, set: setSkin }
   }
@@ -2145,6 +2154,12 @@ function applyVideo() {
   values = valuesOf(video, stage.card, weak)
   stage.look(values)
   glass.setClear(values.glass === 'simple')
+  // As it would be drawn after starting again: the buffers of the other kind, and the prints of their size.
+  if (!away && stage.setLight(lightWith(values))) {
+    light = stage.modest
+    ;[LIST_PRINT, CLOSE_PRINT] = printsFor(light)
+    paintAgain()
+  }
   gap = every(values.cap)
   capped = cadence(values.cap)
   quality.screen(Math.max(screenMs, gap))
