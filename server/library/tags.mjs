@@ -12,7 +12,7 @@ import { bestOf, MOST, syltOf, usltOf } from './lyrics.mjs'
  *   codec: string, title: string, artist: string, albumArtist: string, album: string,
  *   number: number | null, disc: number | null, year: number | null, compilation: boolean,
  *   sampleRate: number | null, channels: number | null, bits: number | null, durationMs: number | null,
- *   picture: Picture | null, cue: string, broken?: true, words?: (import('./lyrics.mjs').Said | { sylt: Buffer })[]
+ *   picture: Picture | null, cue: string, releaseId?: string, broken?: true, words?: (import('./lyrics.mjs').Said | { sylt: Buffer })[]
  * }} Tags `broken`: nothing in it says there is sound; `words`: only where they are asked for, what it brings of the song's; `cue`: a whole disc in one file can say where its tracks begin
  * @typedef {(pos: number, len: number) => Promise<Buffer>} Read
  */
@@ -81,7 +81,7 @@ function named(tags) {
     albumArtist: first('ALBUMARTIST', 'ALBUM ARTIST', 'ALBUM_ARTIST'),
     number: numberIn(first('TRACKNUMBER', 'TRACK')), disc: numberIn(first('DISCNUMBER', 'DISC')),
     year: yearIn(first('DATE', 'YEAR', 'ORIGINALDATE')), compilation: first('COMPILATION') === '1',
-    cue: (tags.CUESHEET?.[0] ?? '').slice(0, 1 << 16)
+    cue: (tags.CUESHEET?.[0] ?? '').slice(0, 1 << 16), releaseId: first('MUSICBRAINZ_ALBUMID', 'MUSICBRAINZ_RELEASEID')
   }
 }
 
@@ -217,6 +217,20 @@ async function id3(read, at, out) {
     if (/^T[A-Z0-9]{3}$/.test(id) && id !== 'TXXX' && !packed && length < 4 * TEXT) {
       const body = (await part(p, length)).subarray(extra)
       text[id] ??= id3Text(major === 4 && (shifted || f[9] & 2) ? deunsync(body) : body)
+    } else if (id === 'TXXX' && !packed && length < 4 * TEXT) {
+      const body = (await part(p, length)).subarray(extra)
+      const plain = major === 4 && (shifted || f[9] & 2) ? deunsync(body) : body
+      const description = id3Text(plain)
+      const wide = plain[0] === 1 || plain[0] === 2
+      let at = 1
+      if (wide) {
+        while (at + 1 < plain.length && (plain[at] || plain[at + 1])) at += 2
+        at += 2
+      } else at = plain.indexOf(0, 1) + 1
+      if (/^MusicBrainz (?:Album|Release) Id$/i.test(description) && at > 1 && at < plain.length) {
+        const bom = wide && plain[0] === 1 ? plain.subarray(1, 3) : Buffer.alloc(0)
+        out.releaseId = id3Text(Buffer.concat([plain.subarray(0, 1), bom, plain.subarray(at)]))
+      }
     } else if (out.words && (id === 'USLT' || id === 'SYLT') && !packed && length <= MOST.bytes) {
       const body = (await part(p, length)).subarray(extra)
       const plain = major === 4 && (shifted || f[9] & 2) ? deunsync(body) : body
@@ -348,6 +362,12 @@ async function mp4(read, size, out) {
   const tags = {}
   for (const item of list ? boxes(b, list.start, list.end) : []) {
     const data = inside(b, item, 'data')
+    if (item.type === '----' && data && data.end - data.start >= 8) {
+      const mean = inside(b, item, 'mean')
+      const name = inside(b, item, 'name')
+      const text = (/** @type {{ start: number, end: number } | undefined} */ part) => part && part.end - part.start >= 4 ? b.toString('utf8', part.start + 4, Math.min(part.end, part.start + 4 + TEXT)) : ''
+      if (text(mean) === 'com.apple.iTunes' && /^MusicBrainz (?:Album|Release) Id$/i.test(text(name))) out.releaseId = clip(b.toString('utf8', data.start + 8, Math.min(data.end, data.start + 8 + TEXT)))
+    }
     if (data && data.end - data.start >= 8) tags[item.type] = { start: data.start + 8, end: data.end }
   }
   const t = (/** @type {string} */ k) => (tags[k] ? clip(b.toString('utf8', tags[k].start, Math.min(tags[k].end, tags[k].start + TEXT))) : '')

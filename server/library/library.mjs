@@ -17,15 +17,15 @@ import { readLyrics, readPicture, readTags } from './tags.mjs'
  * @typedef {import('./model.mjs').FileRecord} FileRecord
  * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, hasCover: boolean }} Album
  * @typedef {'cloud_only' | 'away' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
- * @typedef {{ id: string, title: string, seconds: number, codec: string, trouble: Trouble, from?: number, to?: number }} Track
+ * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, asking: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number }[] }} Status
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
  *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about
- * @typedef {{ asked: number, about: string, found: import('./identify.mjs').Found | null, cover: boolean }} Answer about one disc: when, what was known of it then, and whether its cover was saved
+ * @typedef {{ asked: number, about: string, found: import('./identify.mjs').Found | null, cover: boolean, mediumChecked?: boolean, medium?: boolean }} Answer about one disc
  */
 
-const READER = 2 // what the reader finds in a file; another number reads all again
+const READER = 3 // what the reader finds in a file; another number reads all again
 const AT_ONCE = 6 // files read at the same time
 /** @type {Record<string, string>} */
 const TYPES = { FLAC: 'audio/flac', MP3: 'audio/mpeg', AAC: 'audio/mp4', ALAC: 'audio/mp4', Vorbis: 'audio/ogg', Opus: 'audio/ogg', WAV: 'audio/wav', AIFF: 'audio/aiff' }
@@ -81,7 +81,7 @@ export function cleanFolders(said) {
  *   `before`: an index of B-Side's, whose folders are taken when none were ever chosen
  */
 export async function openLibrary({ data = dataFolder(), before, scan = scanFolder, find = findFolders, read = readTags } = {}) {
-  const [SETTINGS, INDEX, FOUND, COVERS] = ['settings.json', 'library.json', 'found.json', 'covers'].map((name) => join(data, name))
+  const [SETTINGS, INDEX, FOUND, COVERS, MEDIA] = ['settings.json', 'library.json', 'found.json', 'covers', 'media'].map((name) => join(data, name))
   await mkdir(data, { recursive: true })
   const settings = await loadOr(SETTINGS)
   let folders = cleanFolders(settings?.folders)
@@ -261,28 +261,28 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   }
 
   /** What a disc is asked about by: when it changes, the answer is another. @param {import('./model.mjs').Disc} d */
-  const aboutOf = (d) => `${d.artist}|${d.title}|${d.tracks.map((t) => Math.round(t.seconds)).join(' ')}|${Object.values(lacks(d)).map(Number).join('')}`
+  const aboutOf = (d) => `${d.artist}|${d.title}|${d.tracks.map((t) => `${Math.round(t.seconds)}:${t.file.tags?.releaseId ?? ''}`).join(' ')}|${Object.values(lacks(d)).map(Number).join('')}`
   /** The discs to ask about, those without names first. */
-  function toAsk() {
+  function toAsk(medium = false) {
     const now = Date.now()
     const some = [...own.values()].filter((d) => {
       const was = answers.get(d.id)
-      if (!wants(d) || d.tracks.some((t) => t.file.unread)) return false
-      return !was || was.about !== aboutOf(d) || (now - was.asked > AGAIN && (!was.found || (!was.cover && lacks(d).cover)))
+      if ((!wants(d) && !medium) || d.tracks.some((t) => t.file.unread)) return false
+      return !was || was.about !== aboutOf(d) || (medium && !was.mediumChecked) || (now - was.asked > AGAIN && (!was.found || (!was.cover && lacks(d).cover) || (medium && !was.medium)))
     })
     return some.sort((a, b) => Number(lacks(b).names) - Number(lacks(a).names))
   }
 
   /**
    * Looks for what the files do not say, one disc after another, for as long as the program is open.
-   * @param {ReturnType<typeof import('./online.mjs').createOnline>} out @param {{ wait?: (ms: number) => Promise<void> }} [how] @returns {() => void} to stop
+   * @param {Omit<ReturnType<typeof import('./online.mjs').createOnline>, 'medium'> & Partial<Pick<ReturnType<typeof import('./online.mjs').createOnline>, 'medium'>>} out @param {{ wait?: (ms: number) => Promise<void> }} [how] @returns {() => void} to stop
    */
   function complete(out, { wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
     let on = true
     void (async () => {
       let rest = REST
       while (on) {
-        const list = online && phase === 'ready' ? toAsk() : []
+        const list = online && phase === 'ready' ? toAsk(Boolean(out.medium)) : []
         asking = list.length
         if (!list.length) {
           await wait(3000)
@@ -303,14 +303,22 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           if (!on || !online || phase !== 'ready') break
           try {
             const was = answers.get(disc.id)
-            const found = await identify(disc, out.ask)
+            const ids = [...new Set(disc.tracks.map((t) => t.file.tags?.releaseId).filter((id) => id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)))]
+            const tagged = ids.length === 1 ? ids[0] : undefined
+            const found = wants(disc) || (!tagged && out.medium) ? await identify(disc, out.ask, Boolean(out.medium && !tagged)) : null
             const bytes = found && lacks(disc).cover ? await out.picture(found.art) : null
+            const release = tagged ?? found?.release
+            const medium = release && out.medium ? await out.medium(release) : null
+            if (medium) {
+              await mkdir(MEDIA, { recursive: true })
+              await writeFile(join(MEDIA, disc.id), medium)
+            }
             if (bytes) {
               await mkdir(COVERS, { recursive: true })
               await writeFile(join(COVERS, disc.id), bytes)
             }
-            answers.set(disc.id, { asked: Date.now(), about: aboutOf(disc), found, cover: Boolean(bytes) || Boolean(was?.cover && found && found.group === was.found?.group) })
-            news ||= Boolean(found)
+            answers.set(disc.id, { asked: Date.now(), about: aboutOf(disc), found, cover: Boolean(bytes) || Boolean(was?.cover && found && found.group === was.found?.group), ...(out.medium ? { mediumChecked: true, medium: Boolean(medium) } : {}) })
+            news ||= Boolean(found || medium)
             rest = REST
           } catch (error) {
             if (!(error instanceof Away)) console.error(error)
@@ -346,8 +354,15 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const type = bytes && imageType(bytes)
       return type ? { bytes, type } : null
     },
+    /** Cached disc artwork, fetched in the background when online lookup is enabled. @param {string} id */
+    async discArt(id) {
+      if (!discs.has(id) || !online || !answers.get(id)?.medium) return null
+      const bytes = await picture(join(MEDIA, id)).catch(() => null)
+      const type = bytes && imageType(bytes)
+      return type ? { bytes, type } : null
+    },
     /** An album's tracks, in the disc's order. @param {string} id @returns {Track[]} */
-    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => ({ id: t.id, title: t.title, seconds: t.seconds, codec: t.codec, trouble: troubleOf(t), ...(t.from === undefined ? {} : { from: t.from, to: t.to }) })),
+    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => ({ id: t.id, title: t.title, seconds: t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...(t.from === undefined ? {} : { from: t.from, to: t.to }) })),
     /** Where a track is, its size and its kind, or why it cannot sound. Only ids of the collection have a place. @param {string} id */
     async audio(id) {
       const track = tracks.get(id)
@@ -364,9 +379,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       if (!track || track.from !== undefined || (await place(track.file)).missing) return null // of a whole disc in one file, nobody knows whose they are
       const { path } = track.file
       const beside = await besides(path.replace(/\.[^.\\/]+$/, '.lrc')).catch(() => null)
-      if (beside?.times) return beside
-      const inside = await readLyrics(path).catch(() => null)
-      return inside?.times ? inside : (beside ?? inside)
+      return beside ?? await readLyrics(path).catch(() => null)
     },
     /** @returns {Status} */
     status: () => ({ phase, ...count, discs: albums.length, version, art, online, asking: online ? asking : 0, folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),

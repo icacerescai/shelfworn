@@ -98,7 +98,7 @@ const yearOf = (group) => Number(/^\d{4}/.exec(group?.['first-release-date'] ?? 
 /**
  * @param {Disc} disc @param {Ask} ask @returns {Promise<Found | null>}
  */
-export async function identify(disc, ask) {
+export async function identify(disc, ask, needRelease = false) {
   const missing = lacks(disc)
   const [title, count] = [plain(disc.title), disc.tracks.length]
   const artist = disc.artist === VARIOUS ? VARIOUS : disc.artist
@@ -111,7 +111,7 @@ export async function identify(disc, ask) {
     const same = groups.filter((/** @type {any} */ g) => isId(g.id) && sameTitle(g.title, disc.title) && sameArtist(artist, g['artist-credit']))
     // «Greatest Hits» is the name of many, even of one artist's.
     if (same.length === 1 && artist !== VARIOUS) only = same[0]
-    if (only && !missing.names && !missing.order) return foundIn(null, only, {})
+    if (only && !needRelease && !missing.names && !missing.order) return foundIn(null, only, {})
   }
 
   /** @type {any[]} */
