@@ -5,7 +5,7 @@ import { isPage } from './frame.js'
 import { SAYS } from './words.js'
 
 /** What works today, what comes next and what is further on, by name: moving one is moving its name. @typedef {Record<'today' | 'next' | 'further', string[]>} Goals */
-/** @typedef {{ sponsors: string | null, goals: Goals, links: Record<'windows' | 'android' | 'source', string | null> }} Support */
+/** @typedef {{ sponsors: string | null, goals: Goals, links: Record<'windows' | 'releases' | 'android' | 'source', string | null> }} Support */
 /** @typedef {import('./words.js').Language} Language */
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
@@ -43,12 +43,17 @@ export function write(language, support, artists) {
   $('further').replaceChildren(...support.goals.further.map((id) => make('li', {}, drawing(id, '0 0 64 68'), make('span', {}, text(`goal_${id}`)))))
   const give = main(support.sponsors, says.donate, says.soon)
   if (support.sponsors) for (const [k, v] of [['target', '_blank'], ['rel', 'noopener']]) give.setAttribute(k, v) // what plays goes on
-  $('giving').replaceChildren(give, make('p', {}, support.sponsors ? says.hands : says.not_open))
+  const repo = support.links.source ? make('a', { href: support.links.source, class: 'main side', target: '_blank', rel: 'noopener' }, says.github) : null
+  $('giving').replaceChildren(
+    make('div', { class: 'actions' }, ...(repo ? [give, repo] : [give])),
+    make('p', {}, support.sponsors ? says.hands : says.not_open),
+    ...(repo ? [make('p', {}, says.github_note)] : [])
+  )
   const got = main(support.links.windows, says.get_windows, says.soon)
   if (support.links.windows) for (const [k, v] of [['target', '_blank'], ['rel', 'noopener']]) got.setAttribute(k, v) // what plays goes on
   const policy = make('p', {}, says.signing, ' ', link('https://github.com/icacerescai/shelfworn/blob/main/docs/code-signing-policy.md', 'Code signing policy'))
   $('get').replaceChildren(...(support.links.windows ? [got, make('p', {}, says.unsigned_note), policy] : [got]))
-  const ways = /** @type {const} */ ([['android', says.on_the_way, says.get], ['source', says.closed, says.read]])
+  const ways = /** @type {const} */ ([['releases', says.on_the_way, says.see_releases], ['source', says.closed, says.read], ['android', says.on_the_way, says.get]])
   $('ways').replaceChildren(...ways.map(([id, not, act]) => {
     const to = support.links[id]
     return make('li', {}, make('span', {}, says[id]), to ? link(to, act) : make('span', { class: 'how' }, not))
