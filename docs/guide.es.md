@@ -7,11 +7,95 @@ Necesitás Windows 10 u 11, de 64 bits. Nada más: ni cuenta ni administrador.
 1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
 2. **El instalador no tiene firma**, porque cuesta dinero todos los años. Por eso Windows dice *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas**.
 3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
-4. Muestra las carpetas donde encontró música. Marcá las tuyas, o elegí otra. También sirve un disco externo o una carpeta de red.
+4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Explorar…* y elegí otra de la lista de unidades y carpetas, con el mouse, el teclado o un gamepad. También sirve un disco externo o una carpeta de red. Buscar cosas en internet viene apagado, y sigue así salvo que lo marqués ahí.
 
 **El código está escrito con IA.** Está todo acá, por si preferís leerlo antes.
 
 Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también querés borrar lo que sabe de tus discos. Tu música queda como está en los dos casos.
+
+## El menú
+
+Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantalla). El menú tiene cuatro secciones; pasás de una a otra con `←` `→`, `Q` `E`, L1/R1 o LB/RB.
+
+| Sección | Qué tiene |
+| --- | --- |
+| **Música** | Anterior, reproducir, siguiente e ir al disco que suena. Volumen. Acercar, alejar, tamaño normal y pantalla completa. Primer disco, último disco, el grupo anterior y el siguiente. Letras y años. *Ordenar por* artista, álbum o año. *Carpetas de música*, con el interruptor de internet. *Salir de Shelfworn*, en la app de escritorio. |
+| **Apariencia** | La caja: *Translúcida* o *Clásica*. *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
+| **Video** | Cinco preajustes y siete ajustes, abajo. |
+| **Ayuda** | *Informar un problema*. El idioma, English o Español. *Acerca de*: la versión (un instalador de prueba dice además *compilación de prueba* y su código). La lista de teclas. El crédito a [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
+
+### Video
+
+Elegí *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambiás cualquier ajuste, el preajuste dice *Personalizado*. *Automático* mide tu PC la primera vez y dice qué eligió. Una línea bajo cada ajuste explica qué hace.
+
+| Ajuste | Valores |
+| --- | --- |
+| Resolución | de 50% a 150% |
+| Bordes suaves | no, 2×, 4×, 8× |
+| Vidrio y reflejos | simple, completo |
+| Brillo del disco | no, suave, completo |
+| Sombras y bruma | no, sí |
+| Cajas con todo el detalle | 3, 6, 12, todas |
+| Límite de cuadros | 30, 60, 120, pantalla |
+
+## Las cajas
+
+**Dos aspectos**, en *Apariencia*. *Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es el librillo del frente y sus temas están impresos adentro; el disco lleva su propio arte si Cover Art Archive lo tiene, y si no es plateado liso. [Más sobre los aspectos](skins.md) (en inglés).
+
+**Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Tocá un disco o un tema de cualquiera, o cambiá de disco con L2/R2 (LT/RT) en un gamepad.
+
+## Controles
+
+Todo se puede hacer con el teclado, el mouse o un gamepad. La misma lista está en el menú, en *Ayuda*, y `?` la muestra.
+
+### Teclado
+
+| Tecla | Qué hace |
+| --- | --- |
+| `←` `→` | Recorrer los discos; con la tapa abierta, 5 segundos atrás o adelante |
+| `Home` `End` | Primer disco o último |
+| `PgUp` `PgDn` | Otra letra, u otros años |
+| `Enter` | Sacar el disco, después abrirlo, y después reproducir el tema en que está el teclado |
+| `Tab` | Con la tapa abierta, elegir un tema |
+| `Esc` | Volver |
+| `Espacio` | Reproducir o pausar |
+| `,` `.` | Tema anterior o siguiente |
+| `↑` `↓` | Volumen |
+| `M` | Silenciar |
+| `L` | Mostrar u ocultar la letra |
+| `G` | Elegir un verso: `↑` `↓` mueven, `Enter` salta ahí, `Esc` suelta |
+| `N` | Ir al disco que suena |
+| `Shift` + flechas | Girar la caja |
+| `1` a `6` | Cambiar la vista |
+| `S` | Orden: artista, álbum, año |
+| `H` | Mostrar letras y años |
+| `+` `−` `0` | Acercar, alejar, tamaño normal |
+| `Ctrl` + flechas | Mover la imagen |
+| `F` | Pantalla completa |
+| `O` | Abrir el menú |
+| `?` | Mostrar estas teclas |
+
+### Mouse
+
+Hacé clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Hacé clic en un tema, o en el disco, para reproducirlo. Arrastrá una caja para girarla; arrastrá el punto del anillo que rodea al disco para ir a otro momento. La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
+
+### Gamepad
+
+Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o Xbox (A B X Y, LB RB LT RT).
+
+| Botón | Qué hace |
+| --- | --- |
+| Cruceta o palanca izquierda | Recorrer los discos, elegir temas, o moverse en la letra y el menú |
+| ✕ / A | Elegir |
+| ○ / B | Volver |
+| □ / X | Reproducir o pausar |
+| △ / Y | Mostrar u ocultar la letra |
+| L1 R1 / LB RB | Cambiar la vista, o la sección en el menú |
+| L2 R2 / LT RT | Tema anterior o siguiente; con una caja de dos discos abierta, cambiar de CD |
+| Options / ≡ | Abrir el menú |
+| Create / View | Elegir un verso |
+| L3 R3 / botones de las palancas | Alejar, acercar |
+| Palanca derecha | Girar la caja; con zoom, mover la imagen |
 
 ## Tus archivos siguen siendo tuyos
 

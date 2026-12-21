@@ -151,6 +151,9 @@ jobs:
       GH_REPO: ${{ github.repository }}
       SIGNED: ${{ needs.windows.outputs.signed }}
     steps:
+      # The notes of the release are docs/releases/<version>.md, as it is at the tag.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, sparse-checkout: docs/releases }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: Shelfworn-Setup }
       - run: |
@@ -170,6 +173,13 @@ jobs:
 
           SHA-256: \`$sum\`
           END
+          file="docs/releases/${GITHUB_REF_NAME#v}.md"
+          if test -f "$file"; then
+            printf '\n---\n\n' >> notes.md
+            cat "$file" >> notes.md
+          else
+            echo "::warning::$file does not exist: the release has only the download notes"
+          fi
           # A second run puts its files in the draft of the first, and never touches what is published.
           if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
             test "$draft" = true

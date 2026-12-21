@@ -7,11 +7,95 @@ You need Windows 10 or 11, 64 bits. Nothing else: no account, no administrator.
 1. [Download the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) and open it.
 2. **The installer is not signed**, because that costs money every year. So Windows says *“Windows protected your PC”*. Choose **More info**, and then **Run anyway**.
 3. It installs by itself, leaves an icon on the desktop and in the Start menu, and opens.
-4. It shows the folders where it found music. Tick yours, or choose another one. An external disk or a network folder works too.
+4. It shows the folders where it found music. Tick yours, or press *Browse…* and choose another one from the list of drives and folders, with the mouse, the keyboard or a gamepad. An external disk or a network folder works too. Looking things up on the internet is off, and stays off unless you tick it there.
 
 **The code is written with AI.** All of it is here, if you prefer to read it first.
 
 To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs as well. Your music stays as it is either way.
+
+## The menu
+
+Press `O`, or Options on a gamepad (or press the menu button on the screen). The menu has four sections; change between them with `←` `→`, `Q` `E`, L1/R1 or LB/RB.
+
+| Section | What is in it |
+| --- | --- |
+| **Music** | Previous, play, next and find the disc that plays. Volume. Closer, farther, normal size and full screen. First disc, last disc, the group before and the next group. Letters and years. *Sort by* artist, album or year. *Music folders*, with the switch for the internet. *Quit Shelfworn*, in the desktop app. |
+| **Appearance** | The case: *Translucent* or *Classic*. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). |
+| **Video** | Five presets and seven settings, below. |
+| **Help** | *Report a problem*. The language, English or Español. *About*: the version (a test installer also says *test build* and its code). The list of keys. The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
+
+### Video
+
+Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any setting and the preset says *Custom*. *Automatic* measures your PC the first time and says what it chose. A line under each setting says what it does.
+
+| Setting | Values |
+| --- | --- |
+| Resolution | 50% to 150% |
+| Smooth edges | off, 2×, 4×, 8× |
+| Glass and reflections | simple, full |
+| Disc shine | off, soft, full |
+| Shadows and haze | off, on |
+| Cases in full detail | 3, 6, 12, all |
+| Frame limit | 30, 60, 120, screen |
+
+## The cases
+
+**Two skins**, in *Appearance*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own art when the Cover Art Archive has it, and is plain silver otherwise. [More about skins](skins.md).
+
+**Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or change disc with L2/R2 (LT/RT) on a gamepad.
+
+## Controls
+
+Everything can be done with the keyboard, the mouse or a gamepad. The same list is in the menu, under *Help*, and `?` shows it.
+
+### Keyboard
+
+| Key | What it does |
+| --- | --- |
+| `←` `→` | Go along the discs; with the lid open, 5 seconds back or forward |
+| `Home` `End` | First or last disc |
+| `PgUp` `PgDn` | Another letter, or other years |
+| `Enter` | Take the disc out, then open it, then play the track the keyboard is on |
+| `Tab` | With the lid open, choose a track |
+| `Esc` | Back |
+| `Space` | Play or pause |
+| `,` `.` | Previous or next track |
+| `↑` `↓` | Volume |
+| `M` | Mute |
+| `L` | Show or hide the lyrics |
+| `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
+| `N` | Find the disc that is playing |
+| `Shift` + arrows | Turn the case |
+| `1` to `6` | Change the view |
+| `S` | Order: artist, album, year |
+| `H` | Show letters and years |
+| `+` `−` `0` | Zoom in, zoom out, normal size |
+| `Ctrl` + arrows | Move the picture |
+| `F` | Full screen |
+| `O` | Open the menu |
+| `?` | Show these keys |
+
+### Mouse
+
+Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it; drag the bead on the ring round the disc to go to another moment. The wheel goes along the shelf, turns a chosen case, and with the lid open changes the volume. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
+
+### Gamepad
+
+The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbox (A B X Y, LB RB LT RT).
+
+| Button | What it does |
+| --- | --- |
+| D-pad or left stick | Go along the discs, choose tracks, or move in the lyrics and the menu |
+| ✕ / A | Choose |
+| ○ / B | Back |
+| □ / X | Play or pause |
+| △ / Y | Show or hide the lyrics |
+| L1 R1 / LB RB | Change the view, or the section in the menu |
+| L2 R2 / LT RT | Previous or next track; with a two-disc case open, change CD |
+| Options / ≡ | Open the menu |
+| Create / View | Pick a lyric line |
+| L3 R3 / left and right stick buttons | Zoom out, zoom in |
+| Right stick | Turn the case; when zoomed, move the picture |
 
 ## Your files stay yours
 
