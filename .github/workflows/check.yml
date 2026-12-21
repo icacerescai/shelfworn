@@ -9,7 +9,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
@@ -19,3 +19,14 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # What a person does with a keyboard and with a pad, in a browser and in the program itself, with made-up discs and no graphics card.
+      - run: node node_modules/electron/install.js
+      - run: node tools/keyboard-flow.mjs
+      - run: node tools/controller-flow.mjs
+      - run: node tools/menu-controller.mjs
+      - run: node tools/menu-live-video.mjs
+      - run: node tools/clearance.mjs
+      - run: node tools/double-motion.mjs
+      - run: node tools/controller-first.mjs
+      - run: node tools/controller-electron.mjs
+      - run: node tools/video-electron-all.mjs --software

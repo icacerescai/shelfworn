@@ -57,7 +57,7 @@ try {
       await press(0)
       assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).getAttribute('aria-pressed')), 'true')
       const mutations = await page.evaluate(async () => {
-        const targets = [...document.querySelectorAll('#menu .appearance .choice button, #menu .main .choice button, #menu .tile[aria-pressed]')]
+        const targets = [...document.querySelectorAll('#menu .appearance .choice button, #menu .main .choice button, #menu .tile[aria-pressed], #menu .video .choice button, #menu .section-tab')]
         let changed = 0
         const observer = new MutationObserver((records) => { changed += records.filter((r) => r.type === 'childList' || r.attributeName === 'aria-pressed').length })
         targets.forEach((target) => observer.observe(target, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] }))

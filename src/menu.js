@@ -198,7 +198,8 @@ export function createMenu(opener, panel, page) {
   video.addEventListener('mouseover', describe)
   const language = choice(['en', 'es'], page.speak)
   language.classList.add('language')
-  appearance.append(make('div', 'line', button('touches', 'wide'), touchLevel))
+  const touchSays = make('span', 'time')
+  appearance.append(make('div', 'line', button('touches', 'wide'), touchLevel, touchSays))
   help.prepend(make('section', 'help-actions', button('report', 'wide'), language))
   const seek = make('div', 'line', at, place, of)
   main.append(
@@ -265,6 +266,10 @@ export function createMenu(opener, panel, page) {
     level.style.setProperty('--part', `${Number(level.value) * 100}%`)
     if (document.activeElement !== touchLevel || !touchLevel.matches(':active')) touchLevel.value = String(now.touchLevel)
     touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 50}%`)
+    // From silence to twice the usual: the middle is the usual one.
+    const touchText = `${Math.round(Number(touchLevel.value) * 100)}%`
+    if (touchSays.textContent !== touchText) touchSays.textContent = touchText
+    touchLevel.setAttribute('aria-valuetext', touchText)
     for (const e of order.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       say(e, words[/** @type {'artist'} */ (key)])
