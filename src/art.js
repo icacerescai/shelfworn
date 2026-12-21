@@ -49,7 +49,7 @@ export function spineColours(data) {
   const plain = /** @type {Rgb} */ (dark ? [214, 210, 200] : [52, 50, 48])
   const total = data.length / 4
   const vivid = tones
-    .filter((x) => x.n > total * 0.004 && Math.max(...x.c) - Math.min(...x.c) > 90 && Math.abs(luma(x.c) - luma(paper)) > 0.17)
+    .filter((x) => x.n > total * 0.004 && Math.max(...x.c) - Math.min(...x.c) > 90 && Math.abs(luma(mix(x.c, plain, 0.2)) - luma(paper)) >= 0.3)
     .sort((a, b) => (Math.max(...b.c) - Math.min(...b.c)) * Math.log(b.n) - (Math.max(...a.c) - Math.min(...a.c)) * Math.log(a.n))[0]
   const ink = vivid ? mix(vivid.c, plain, 0.2) : plain
   return { paper, ink, second: plain }
@@ -308,6 +308,19 @@ export function spineLabel(cover, album, w = 128) {
   let px = w * 0.56
   const width = () => text.reduce((sum, t, i) => ((g.font = face.replace('{s}', String(px * (i ? 0.84 : 1)))), sum + g.measureText(t).width), px * 0.6)
   while (width() > room && px > w * 0.2) px *= 0.94
+  if (width() > room) {
+    const available = Math.max(0, room - px * 0.6)
+    const widths = text.map((t, i) => { g.font = face.replace('{s}', String(px * (i ? 0.84 : 1))); return g.measureText(t).width })
+    const first = Math.min(widths[0], Math.max(available / 2, available - widths[1]))
+    const budgets = [first, available - first]
+    text.forEach((t, i) => {
+      g.font = face.replace('{s}', String(px * (i ? 0.84 : 1)))
+      text[i] = fitted(t, (s) => g.measureText(s).width <= budgets[i])
+    })
+  }
+  g.beginPath()
+  g.rect(from, -w / 2, room, w)
+  g.clip()
   const start = from + Math.max(0, room - width()) * (random() < 0.5 ? 0.12 : 0.4)
   let x = start
   text.forEach((t, i) => {
@@ -358,13 +371,19 @@ export function spineLabel(cover, album, w = 128) {
 }
 
 /** A title cut to fit. What closes it, «(… remix)», is what tells two versions apart, so it stays. @param {string} title @param {(text: string) => boolean} fits */
-function fitted(title, fits) {
+export function fitted(title, fits) {
   if (fits(title)) return title
   const end = title.lastIndexOf(' (')
   const tail = end > 0 && fits(`${title.slice(0, 5)}…${title.slice(end)}`) ? title.slice(end) : ''
-  let head = title.slice(0, tail ? end : undefined)
-  while (head && !fits(`${head}…${tail}`)) head = head.slice(0, -1).trimEnd()
-  return `${head}…${tail}`
+  if (!fits(`…${tail}`)) return ''
+  const chars = Array.from(title.slice(0, tail ? end : undefined))
+  let lo = 0, hi = chars.length
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (fits(`${chars.slice(0, mid).join('').trimEnd()}…${tail}`)) lo = mid
+    else hi = mid - 1
+  }
+  return `${chars.slice(0, lo).join('').trimEnd()}…${tail}`
 }
 
 /**
