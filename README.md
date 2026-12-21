@@ -18,8 +18,6 @@ Each album is a case: the cover is printed on the disc, and the spine says the a
 
 Click on the case to open it, and on the lid to close it. Choose a track, or click on the disc. While it plays, move the mouse and a ring shows round the disc: drag its bead to go to another moment of the track.
 
-An album with two CDs is one case: when it opens, the second tray swings out beside the first.
-
 ## 3. Read along
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/3-lyrics-en-dark.svg"><img src="docs/readme/3-lyrics-en-light.svg" width="100%" alt="A closed case with the words of the song floating at its left, with nothing behind them. The line that is sung is lit. The case and the words turn together, as one thing."></picture>
@@ -37,6 +35,26 @@ Keys `1` to `6`, or the buttons below. Put them in order by artist, album or yea
 ## Make it yours
 
 Press `O` (or Options on a gamepad) for the menu, with four sections: *Music*, *Appearance*, *Video* and *Help*. Choose the *Translucent* or the *Classic* case, tune the picture to your PC in *Video* (*Automatic* does it for you), and change the language. Everything works with the keyboard, the mouse or a gamepad. [The menu, the keys and the gamepad](docs/guide.md#the-menu).
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-en-dark.svg"><img src="docs/readme/7-en-light.svg" width="100%" alt="The O key opens the menu, a panel over the shelf with four sections: Music, Appearance, Video and Help. Each is shown in turn."></picture>
+
+## Two looks for your cases
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/8-en-dark.svg"><img src="docs/readme/8-en-light.svg" width="100%" alt="Two cases of the same album, turning: the Translucent one, with the cover printed on the disc, and the Classic one, a jewel case with its booklet in front and its card behind."></picture>
+
+*Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is a booklet at the front, and behind the tray there is a printed card. Change it in *Appearance*. [More about the skins](docs/skins.md).
+
+## Two discs, one case
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/9-en-dark.svg"><img src="docs/readme/9-en-light.svg" width="100%" alt="A case of two discs. It opens like any other, with one list of tracks for each disc. The first tray swings out, and both discs are seen at once. A click on the second disc plays it, and the L2 key of the pad changes to the first."></picture>
+
+An album with a `CD1` and a `CD2` is one case, with a list of tracks for each disc. Open it and the second tray swings out, so both discs are seen at once. Click the one you want, or change with L2 and R2 on a gamepad.
+
+## Play it from the sofa
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-en-dark.svg"><img src="docs/readme/10-en-light.svg" width="100%" alt="A gamepad and what its buttons do: Options opens the menu, L1 and R1 change the view or the section, L2 and R2 change the track or the CD, the D-pad browses, the face buttons choose, go back, play or pause, and show the lyrics, and the sticks turn the case and zoom."></picture>
+
+Plug in a gamepad and it works: no setting to change. Options opens the menu, and the buttons are named as on your pad (Sony or Xbox). [All the buttons and keys](docs/guide.md#controls).
 
 ## Get it
 

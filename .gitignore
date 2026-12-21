@@ -8,3 +8,4 @@ stages/
 config.json
 web/dist/
 web/discs/audio/
+__pycache__/
