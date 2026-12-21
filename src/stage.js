@@ -15,6 +15,7 @@ import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, RIBBON, SOLID, STRETCH } from './shaders.js'
 import { onItsSide, PRINT } from './tracklist.js'
 import { createWaking, SOON } from './waking.js'
+import { showDiscGauge, showFrontSpineLabel, showSideSpineLabel } from './case-display.js'
 
 /** Where the disc lies in the model, in centimetres (blender/case.py). */
 const DISC = new Vector2(0.73, 0)
@@ -40,7 +41,7 @@ const DISC_BOX_DOUBLE = new Box3(new Vector3(DISC.x - 5.7, -5.7, -1.0), new Vect
 /** How far below the first disc the second one lies in a double case (blender/case.py). */
 const DROP = 0.92
 /** The booklet's sheet, a hair in front of the track list, against the lid's inner face. Seen from inside, the list is nearer. */
-const BOOKLET_Z = 0.497
+const BOOKLET_Z = 0.47
 const OPEN_LID = new Box3(new Vector3(-19.8, -6.25, -0.63), new Vector3(-7.1, 6.25, 0))
 /** The track list, a hair in front of the lid's inner face. With the lid shut its left is the case's right. */
 const LIST = { left: 6.98, top: PRINT.height / 2, z: 0.49 }
@@ -169,6 +170,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     uLabel: { value: /** @type {Texture | null} */ (null) },
     uFront: { value: /** @type {Texture | null} */ (null) },
     uBehind: { value: /** @type {Texture | null} */ (null) },
+    uBooklet: { value: 0 },
     uHairlines: { value: hair },
     uSize: { value: size },
     uBend: { value: 0.006 },
@@ -216,7 +218,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     }
     return scene
   }
-  const paper = solid(SOLID.paper, { uBlank: { value: 0 } })
+  const frontPaper = solid(SOLID.paper, { uBlank: { value: 0 } })
+  const sidePaper = solid(SOLID.paper, { uBlank: { value: 0 } })
   const bare = solid(SOLID.paper, { uBlank: { value: 1 } })
   /** The parts whose edges, when too thin, are left to the ribbons. The tray's are inside the base's, a hair away, and have none of their own; a tray that hangs from the spine has its own. */
   const EDGED = ['base', 'lid', 'tray', 'tray_a']
@@ -260,8 +263,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
         [parts.print, solid(SOLID.print, {}, FrontSide)], // only one side of the disc is ever seen
         [parts.mirror, solid(SOLID.mirror, {}, FrontSide)],
         [parts.edge, solid(SOLID.edge)],
-        [parts.label_front, paper],
-        [parts.label_side, paper],
+        [parts.label_front, frontPaper],
+        [parts.label_side, sidePaper],
         [parts.paper_right, bare],
         [parts.paper_back, bare]
       ],
@@ -299,7 +302,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   const models = { single: modelOf(single, false), double: twin ? modelOf(twin, true) : null }
   /** The booklet of the classic skin, a sheet of paper against the inside of the lid, turning with it: the cover in front, black card behind. */
   const sheetOf = (() => {
-    const half = 6
+    const half = 5.82
     const [x0, x1, y0, y1] = [DISC.x - half, DISC.x + half, -half, half]
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute([x0, y0, BOOKLET_Z, x1, y0, BOOKLET_Z, x1, y1, BOOKLET_Z, x0, y0, BOOKLET_Z, x1, y1, BOOKLET_Z, x0, y1, BOOKLET_Z], 3))
@@ -571,6 +574,10 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     const twin = !c.bare && model.leafDisc !== null
     shared.uPrint.value = twin ? c.skin.print2 ?? c.skin.print : c.skin.print
     shared.uLabel.value = c.skin.label
+    const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
+    const sideFacing = Math.abs(localEye.x) > Math.abs(localEye.z)
+    frontPaper.uniforms.uBlank.value = showFrontSpineLabel(Boolean(c.skin.front), Boolean(c.double), sideFacing) ? 0 : 2
+    sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), Boolean(c.double), sideFacing) ? 0 : 2
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
     renderer.render(c.bare ? model.disc : model.solids, camera)
     if (twin && model.leafDisc) {
@@ -601,6 +608,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     // Far to near: the lid is in front of the tray that hangs from the spine, and that of the one that does not.
     const order = pieces.leaf ? [pieces.body, pieces.leaf, pieces.lid] : [pieces.body, pieces.lid]
     for (const piece of fromFront ? order : order.reverse()) {
+      shared.uBooklet.value = piece === pieces.lid && c.skin.front ? 1 : 0
       renderer.render(!close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
       const list = piece === pieces.lid && c.open > 0.55 ? c.list : null
       if (list) inkList(list, c.open)
@@ -617,7 +625,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
       if (list && inside) renderer.render(print, camera)
       // The marks go on the disc that sounds, after the plastic that lies over it.
       const sounding = pieces.leaf && (c.playing ?? 0) === 0 ? pieces.leaf : pieces.body
-      if (piece === sounding && fromFront && c.gauge && c.gauge.trackShows + c.gauge.volumeShows > 0) {
+      if (piece === sounding && fromFront && showDiscGauge(Boolean(c.skin.front), c.open) && c.gauge && c.gauge.trackShows + c.gauge.volumeShows > 0) {
         uRoll.value = c.tall ? (Math.PI / 2) * c.open : 0
         uGauge.value.set(c.gauge.track, c.gauge.trackShows, c.gauge.volume, c.gauge.volumeShows)
         renderer.render(pieces.leaf ? (sounding === pieces.leaf ? gaugeHung : gaugeLow) : gaugePrint, camera)

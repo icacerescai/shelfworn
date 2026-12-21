@@ -1,6 +1,7 @@
 // The words of a song, beside its case and in the case's own plane: what is sung is bright, and goes by the middle.
 // They come from the person's files, and those from anywhere: they are only ever text.
 import { laidOn } from './standing.js'
+import { lineTime } from './lyrics.js'
 
 /** Where they are on the plane, in centimetres from the middle of the case, and how tall their letters are. */
 export const ROOM = { left: -27.6, top: 9.1, width: 18.4, height: 17.4, letters: 0.98 }
@@ -47,8 +48,8 @@ export function seenIn(rows, room, up, lit) {
   return all
 }
 
-/** @param {HTMLElement} beside what they go after in the page */
-export function createVerses(beside) {
+/** @param {HTMLElement} beside what they go after in the page @param {(at: number) => void} seek @param {() => boolean} canSeek */
+export function createVerses(beside, seek, canSeek) {
   const box = document.createElement('div')
   box.id = 'lyrics'
   beside.after(box)
@@ -81,8 +82,11 @@ export function createVerses(beside) {
     }
     roll.style.translate = `0 ${Math.round(-up)}px`
     const now = new Map(seenIn(rows, room, up, shown.times ? lit : -2).map((r) => [r.line, r.seen]))
-    for (const line of seen.keys()) if (!now.has(line)) lines()[line].style.opacity = ''
-    for (const [line, much] of now) if (seen.get(line) !== much) lines()[line].style.opacity = much.toFixed(2)
+    for (const line of seen.keys()) if (!now.has(line)) { lines()[line].style.opacity = ''; lines()[line].style.pointerEvents = '' }
+    for (const [line, much] of now) if (seen.get(line) !== much) {
+      lines()[line].style.opacity = much.toFixed(2)
+      lines()[line].style.pointerEvents = shown.times && canSeek() && much > 0.1 ? 'auto' : ''
+    }
     seen = now
   }
   /** Their letters are made for a size, and the plane makes them larger or smaller. @param {number} to */
@@ -101,10 +105,37 @@ export function createVerses(beside) {
     /** @param {import('./lyrics.js').Lyrics} lyrics */
     bring(lyrics) {
       if (lyrics === shown) return
-      roll.replaceChildren(...lyrics.lines.map((text) => Object.assign(document.createElement('p'), { textContent: text })))
+      roll.replaceChildren(...lyrics.lines.map((text, index) => {
+        const line = Object.assign(document.createElement('p'), { textContent: text })
+        if (lyrics.times && canSeek()) {
+          line.classList.add('seek-line')
+          line.tabIndex = -1
+          line.addEventListener('click', () => {
+            const at = lineTime(lyrics, index)
+            if (shown === lyrics && box.classList.contains('on') && canSeek() && at !== null) seek(at)
+          })
+        }
+        return line
+      }))
       ;[shown, lit, moved] = [lyrics, -1, 0]
       seen = new Map()
       measure()
+    },
+    /** Move controller focus among visible, synced lines. @param {number} by */
+    focus(by) {
+      if (!shown?.times || !canSeek() || !box.classList.contains('on')) return false
+      const visible = [...seen.keys()].filter((i) => lines()[i].style.pointerEvents === 'auto')
+      if (!visible.length) return false
+      const current = visible.findIndex((i) => lines()[i] === document.activeElement)
+      const at = current < 0 ? Math.max(0, visible.indexOf(lit)) : (current + by + visible.length) % visible.length
+      lines()[visible[at]].focus({ preventScroll: true })
+      return true
+    },
+    activate() {
+      const active = document.activeElement
+      if (!(active instanceof HTMLElement) || !box.contains(active) || !active.classList.contains('seek-line') || !box.classList.contains('on') || !canSeek()) return false
+      active.click()
+      return true
     },
     /** @param {number} line */
     light(line) {

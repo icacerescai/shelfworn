@@ -17,9 +17,9 @@ export function controllerLabels(id) {
 
 /**
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -87,6 +87,8 @@ export function createMenu(opener, panel, page) {
   const [at, of] = [make('span', 'time'), make('span', 'time')]
   const place = slider(1, 0.001)
   const level = slider(1, 0.01)
+  const touchLevel = slider(1, 0.01)
+  touchLevel.addEventListener('input', () => { page.touchVolume(Number(touchLevel.value)); draw() })
   place.addEventListener('input', () => {
     seeking = true
     at.textContent = clock(Number(place.value) * (page.now().place?.of ?? 0))
@@ -106,6 +108,7 @@ export function createMenu(opener, panel, page) {
       const e = make('button')
       e.dataset.key = key
       e.addEventListener('click', () => {
+        e.focus({ preventScroll: true })
         act(key)
         draw()
       })
@@ -157,6 +160,7 @@ export function createMenu(opener, panel, page) {
   help.append(about, helpIntro, helpController, helpViews, helpKeys)
   select(0)
   const presets = choice(['auto', ...NAMES], (key) => page.video.choose(/** @type {any} */ (key)))
+  presets.dataset.setting = 'preset'
   /** @type {Map<string, HTMLElement>} */
   const settings = new Map()
   const pretty = {
@@ -166,17 +170,17 @@ export function createMenu(opener, panel, page) {
     cap: (/** @type {string | number} */ v) => (Number(v) ? String(v) : words.video_screen)
   }
   const saying = (/** @type {string} */ key, /** @type {string | number} */ v) => /** @type {(v: string | number) => string} */ (pretty[/** @type {'scale'} */ (key)] ?? ((x) => words[/** @type {'video_off'} */ (`video_${x}`)]))(v)
-  const [says, restarts] = [make('p', 'sounds says'), make('p', 'sounds says')]
+  const says = make('p', 'sounds says')
   for (const key of KEYS) {
     const row = make('div', 'setting', make('span', 'name'), make('span', 'hint'), choice(CHOICES[key].map(String), (value) => page.video.set(key, typeof CHOICES[key][0] === 'number' ? Number(value) : /** @type {any} */ (value))))
+    row.dataset.setting = key
     settings.set(key, row)
     video.append(row)
   }
   video.prepend(presets, says)
-  video.append(restarts)
   const language = choice(['en', 'es'], page.speak)
   language.classList.add('language')
-  appearance.append(button('touches', 'wide'))
+  appearance.append(make('div', 'line', button('touches', 'wide'), touchLevel))
   help.prepend(make('section', 'help-actions', button('report', 'wide'), language))
   const seek = make('div', 'line', at, place, of)
   main.append(
@@ -190,6 +194,14 @@ export function createMenu(opener, panel, page) {
   helpController.hidden = true
   panel.append(tabs, content, prompts)
   opener.append(icon('menu'))
+  const viewBar = document.querySelector('#views')
+  const viewLeft = make('span', 'view-pad-hint view-pad-left')
+  const viewRight = make('span', 'view-pad-hint view-pad-right')
+  const menuHint = make('span', 'menu-pad-hint')
+  for (const hint of [viewLeft, viewRight, menuHint]) { hint.hidden = true; hint.setAttribute('aria-hidden', 'true') }
+  viewBar?.prepend(viewLeft)
+  viewBar?.append(viewRight)
+  opener.append(menuHint)
 
   const shape = (/** @type {string} */ act, /** @type {string} */ name, /** @type {string} */ says) => {
     const b = /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act))
@@ -230,6 +242,8 @@ export function createMenu(opener, panel, page) {
     if (now.place) place.style.setProperty('--part', `${Number(place.value) * 100}%`)
     if (document.activeElement !== level || !level.matches(':active')) level.value = String(now.muted ? 0 : now.level)
     level.style.setProperty('--part', `${Number(level.value) * 100}%`)
+    if (document.activeElement !== touchLevel || !touchLevel.matches(':active')) touchLevel.value = String(now.touchLevel)
+    touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 100}%`)
     for (const e of order.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       e.textContent = words[/** @type {'artist'} */ (key)]
@@ -268,7 +282,6 @@ export function createMenu(opener, panel, page) {
     }
     says.textContent = now.video.preset === 'custom' ? words.video_custom : now.video.preset === 'auto' ? (now.video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${now.video.picked}`)]) : words.video_waiting) : ''
     says.hidden = !says.textContent || !now.video.shape
-    restarts.textContent = words.video_restarts
     for (const e of language.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       e.textContent = key === 'en' ? 'English' : 'Español'
@@ -295,12 +308,17 @@ export function createMenu(opener, panel, page) {
   let padId = /** @type {string | null} */ (null)
   function controllerHints() {
     const labels = padId === null ? null : controllerLabels(padId)
+    document.body.classList.toggle('controller-connected', Boolean(labels))
     previous.textContent = labels ? `${labels.left} ←` : '←'
     next.textContent = labels ? `→ ${labels.right}` : '→'
     prompts.hidden = helpController.hidden = !labels
+    viewLeft.hidden = viewRight.hidden = menuHint.hidden = !labels
     if (labels && words) {
+      viewLeft.textContent = labels.left
+      viewRight.textContent = labels.right
+      menuHint.textContent = `${labels.menu}: ${words.menu}`
       prompts.textContent = words.menu_pad_hint.replace('{accept}', labels.accept).replace('{back}', labels.back)
-      helpController.textContent = words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replace('{accept}', labels.accept).replace('{back}', labels.back) + ` · ${labels.extra}`
+      helpController.textContent = words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replaceAll('{accept}', labels.accept).replace('{back}', labels.back) + ` · ${labels.extra}`
     }
   }
   addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; controllerHints() })
@@ -332,6 +350,8 @@ export function createMenu(opener, panel, page) {
     } else {
       const dialog = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog[open]'))
       if (!dialog && (hit(4) || hit(5))) page.changeView(hit(4) ? -1 : 1)
+      else if (!dialog && (hit(12) || hit(13))) page.lyricsFocus(hit(12) ? -1 : 1)
+      else if (!dialog && hit(0)) page.lyricsChoose()
       else if (dialog && hit(1)) {
         if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
       } else if (dialog && (hit(12) || hit(13))) {
@@ -363,6 +383,7 @@ export function createMenu(opener, panel, page) {
       helpKeys.replaceChildren(...keyGroups(HELP_KEYS, words))
       place.setAttribute('aria-label', to.menu_place)
       level.setAttribute('aria-label', to.menu_volume)
+      touchLevel.setAttribute('aria-label', to.menu_touch_volume)
       order.setAttribute('aria-label', to.menu_order)
       language.setAttribute('aria-label', to.language)
       draw()

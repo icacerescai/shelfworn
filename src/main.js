@@ -262,8 +262,8 @@ async function makeNext() {
 onSkinChange(() => {
   dropNear(() => false)
   const c = state.chosen
-  if (c?.finer) {
-    freeSkin(c.finer)
+  if (c) {
+    if (c.finer) freeSkin(c.finer)
     c.finer = null
     void printClose(c)
   }
@@ -525,7 +525,7 @@ const lyrics = createLyrics({
 })
 /** Whether the person wants them, also for the next song and tomorrow. */
 let reads = remember('lyrics') === 'on'
-const verses = createVerses($('guides'))
+const verses = createVerses($('guides'), (at) => { if (showsWords()) void player.seek(at).then(wake) }, () => output !== 'aimp')
 /** Whether the case close up is the one that sounds, shut: the words go where its lid would open. */
 const sounds = (/** @type {Chosen | null} */ c) => c !== null && !c.opening && c.album.id === now.albumId
 const showsWords = () => reads && lyrics.now() !== null && sounds(state.chosen)
@@ -855,7 +855,7 @@ function arrange() {
     placed.push(withWords({
       position: new Vector3(REST.shut.x, y * o, REST.shut.z + (REST.open.z - REST.shut.z) * o - 9 * (1 - come)),
       quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55) - 0.16 * (1 - come), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
-      skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer },
+      skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer, ...(c.finer ? { front: c.finer.front, print2: c.finer.print2 } : {}) },
       open: o,
       ...discsFor(c.album, discOf(c.album.id).spin + roll * o, o), // what is on the disc stays upright
       tall,
@@ -1169,11 +1169,12 @@ function bringClose(album, pose) {
 
 /** Close up, the print deserves every pixel the cover has. @param {Chosen} c */
 async function printClose(c) {
-  const { print, print2, front } = await paint(c.album, { least: LIST_PRINT, most: CLOSE_PRINT, label: 0, skin: getSkin() })
+  const style = getSkin()
+  const { print, print2, front } = await paint(c.album, { least: LIST_PRINT, most: CLOSE_PRINT, label: 0, skin: style })
   const texture = (/** @type {Pixels} */ pixels) => skinTexture(pixels, stage.anisotropy)
   const finer = { print: texture(print), ...(print2 ? { print2: texture(print2) } : {}), ...(front ? { front: texture(front) } : {}) }
   if (state.chosen === c) await Promise.all(Object.values(finer).map(send))
-  if (state.chosen !== c) return freeSkin(finer)
+  if (state.chosen !== c || style !== getSkin()) return freeSkin(finer)
   if (c.finer) freeSkin(c.finer)
   c.finer = finer
   wake()
@@ -1252,6 +1253,7 @@ function goToGroup(by) {
 /** The small sounds of what the hand does, and the touch that goes with each on a telephone that can. */
 const touches = createTouches({
   sound, now,
+  level: () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)),
   on: () => remember('touches') !== 'off',
   async open() {
     const context = new AudioContext({ latencyHint: 'interactive' })
@@ -1748,6 +1750,8 @@ const videoPage = {
 }
 const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')), {
   changeView: (direction) => show(VIEWS[(VIEWS.findIndex(({ id }) => id === state.view) + direction + VIEWS.length) % VIEWS.length].id),
+  lyricsFocus: (direction) => verses.focus(direction),
+  lyricsChoose: () => verses.activate(),
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: goToSounding, mute: KEY.m.act,
     closer: KEY['+'].act, farther: KEY['-'].act, normal: () => zoomOut(), full: KEY.f.act,
@@ -1765,6 +1769,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   },
   seek: (at) => void player.seek(at).then(wake),
   volume: setVolume,
+  touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
   order: (by) => orderBy(/** @type {typeof ORDERS[number]} */ (by)),
   speak(to) {
     remember('language', to)
@@ -1776,7 +1781,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', lyrics: lyrics.now() && showsWords(), reports: !away, language
+      zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
     }
   }
 })
@@ -2008,12 +2013,10 @@ function applyVideo() {
   remember('video', writeVideo(video))
   values = valuesOf(video, stage.card, weak)
   stage.look(values)
+  glass.setClear(values.glass === 'simple')
   gap = every(values.cap)
   capped = cadence(values.cap)
   quality.screen(Math.max(screenMs, gap))
-  // What the card draws in light drawing is made once, with the stage: the page begins again.
-  // `?light` and `?full` say it whatever the settings are, as for the tools.
-  if (!away && !fixed && !query.has('light') && !query.has('full') && (values.glass === 'simple') !== light && remember('video') === writeVideo(video)) return location.reload()
   if (!away) {
     levels = ladder(values)
     quality = createQuality(levels.length, startAt(), modest)

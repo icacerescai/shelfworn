@@ -40,12 +40,31 @@ function app({ state = 'running', wakes = 0 } = {}) {
   const sound = { level: 1, muted: false }
   const now = { playing: false }
   const music = { loudness: /** @type {number | null} */ (null) }
+  const effects = { level: 1 }
   let on = true
-  const touches = createTouches({ sound, now, music: () => music.loudness, on: () => on, rest: 50, clock: () => time, open: async () => /** @type {any} */ ({ context, files }) })
+  const touches = createTouches({ sound, now, music: () => music.loudness, level: () => effects.level, on: () => on, rest: 50, clock: () => time, open: async () => /** @type {any} */ ({ context, files }) })
   const is = { id: /** @type {string | null} */ (null), opened: false, goal: 0, busy: false }
-  return { heard, sound, now, music, context, touches, later: (ms = 1000) => void (time += ms), turn: (/** @type {boolean} */ to) => (on = to), see: (change = {}) => touches.look(Object.assign(is, change)) }
+  return { heard, sound, now, music, effects, context, touches, later: (ms = 1000) => void (time += ms), turn: (/** @type {boolean} */ to) => (on = to), see: (change = {}) => touches.look(Object.assign(is, change)) }
 }
 const soon = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
+
+test('movement sound volume scales only the effects, and zero silences them', async () => {
+  const { heard, sound, effects, touches, later } = app()
+  touches.prepare()
+  await soon()
+  touches.wake()
+  await soon()
+  touches.did('open')
+  effects.level = 0.5
+  later()
+  touches.did('open')
+  assert.equal(heard[1].loud, heard[0].loud / 2)
+  assert.equal(sound.level, 1)
+  effects.level = 0
+  later()
+  touches.did('open')
+  assert.equal(heard.length, 2)
+})
 
 test('taking a case, opening it, closing it and coming to another are heard; a picture with nothing new is not', async () => {
   const { heard, touches, see: look, later } = app()

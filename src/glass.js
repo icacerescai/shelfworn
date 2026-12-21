@@ -206,5 +206,17 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     return pieces.length
   }
   const turning = () => Math.abs(lean.toX - lean.x) + Math.abs(lean.toY - lean.y) > 0.002
-  return { draw, changing: () => coming() || (turning() && !hidden()) }
+  /** Switch the overlay's shader in place, keeping the renderer and the page alive. @param {boolean} next */
+  function setClear(next) {
+    if (clear === next) return
+    clear = next
+    if (made) {
+      if (made.near) { gl.deleteFramebuffer(made.near.frame); gl.deleteTexture(made.near.texture) }
+      gl.deleteProgram(made.program)
+      gl.deleteVertexArray(made.none)
+      made = null
+    }
+    stir()
+  }
+  return { draw, setClear, isClear: () => clear, changing: () => coming() || (turning() && !hidden()) }
 }

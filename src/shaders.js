@@ -199,8 +199,8 @@ void main() {
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
   vec3 bare = vec3(0.86, 0.82, 0.75);
-  bool printed = gl_FrontFacing && uBlank < 0.5;
-  vec3 col = printed ? t.rgb : bare;
+  bool printed = gl_FrontFacing && (uBlank < 0.5 || uBlank > 1.5);
+  vec3 col = uBlank > 1.5 && gl_FrontFacing ? texture2D(uLabel, vec2(0.02, vUv.y)).rgb : printed ? t.rgb : bare;
   float light = 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
   if (!printed) light *= smoothstep(-0.1, 0.75, dot(n, toEye()));
   if (!gl_FrontFacing) light *= 0.3; // the inside of the folded strip
@@ -285,6 +285,7 @@ uniform float uBend;    // how far the picture behind shifts, in picture heights
 uniform float uTint;
 uniform float uDim;     // how much the top and bottom walls hold back: a row of them seen from above would burn out
 uniform float uFocus;   // the case a hand on the keyboard is on
+uniform float uBooklet; // a printed booklet under this lid
 void main() {
   vec3 n = normalize(vNormalWorld);
   vec3 local = normalize(vNormalLocal);
@@ -365,6 +366,8 @@ void main() {
   float across0 = smoothstep(-9.0, 9.0, vLocal.x * 0.7 + vLocal.y * 0.7);
   float veil = mix(0.032, 0.0085, uClose) * (0.7 + 0.9 * (1.0 - facing)) * mix(0.75, 1.75, across0);
   col += plate * vec3(1.0, 0.95, 0.88) * veil;
+  // The clear lid catches a soft reflection over a booklet without tinting its ink.
+  col += plate * uBooklet * vec3(0.96, 0.98, 1.0) * room(refl, 0.35) * 0.025;
   // Hairlines only light up when the light runs across them.
   vec3 hair = texture2D(uHairlines, vLocal.xy / 9.0 + 0.31).rgb;
   if (plate * hair.b > 0.0) {

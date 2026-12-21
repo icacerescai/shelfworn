@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Euler, Vector3 } from 'three'
-import { createLyrics, lineAt } from '../src/lyrics.js'
+import { createLyrics, lineAt, lineTime } from '../src/lyrics.js'
+
+test('only timed lines have a seek position', () => {
+  assert.equal(lineTime({ lines: ['one', 'two'], times: [0, 12.5] }, 1), 12.5)
+  assert.equal(lineTime({ lines: ['one'], times: [0] }, 0), 0)
+  assert.equal(lineTime({ lines: ['one'], times: null }, 0), null)
+  assert.equal(lineTime(null, 0), null)
+  assert.equal(lineTime({ lines: ['one'], times: [0] }, -1), null)
+  assert.equal(lineTime({ lines: ['one'], times: [0] }, 1), null)
+})
 import { seenAt, seenIn } from '../src/verses.js'
 
 test('the line of a moment is the last that began', () => {

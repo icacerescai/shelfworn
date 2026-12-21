@@ -28,11 +28,11 @@ export function loudnessOf({ loud, over }, { level, muted }, playing, music = nu
  * @param {{
  *   sound: { level: number, muted: boolean }, now: { playing: boolean }, on: () => boolean,
  *   open: () => Promise<{ context: AudioContext, files: Parameters<typeof soundIn>[1] }>, music?: () => number | null,
- *   vibrate?: ((ms: number) => unknown) | null, still?: () => boolean, rest?: number, clock?: () => number
+ *   vibrate?: ((ms: number) => unknown) | null, still?: () => boolean, rest?: number, clock?: () => number, level?: () => number
  * }} app `open`: the audio and the recordings; `music`: how loud the disc is now, as `loudnessOf` wants it;
  *   `rest`: milliseconds without one after which the audio sleeps
  */
-export function createTouches({ sound, now, on, open, music = () => null, vibrate, still, rest = 15000, clock = () => performance.now() }) {
+export function createTouches({ sound, now, on, open, music = () => null, vibrate, still, rest = 15000, clock = () => performance.now(), level = () => 1 }) {
   /** @type {{ context: AudioContext, feel: ReturnType<typeof createFeedback> } | null} */
   let ears = null
   /** @type {Promise<void> | null} */
@@ -47,7 +47,7 @@ export function createTouches({ sound, now, on, open, music = () => null, vibrat
   function prepare() {
     if (!on()) return
     opening ??= open().then(({ context, files }) => {
-      const play = soundIn(context, files, (action) => loudnessOf(action, sound, now.playing, now.playing ? music() : null))
+      const play = soundIn(context, files, (action) => loudnessOf(action, sound, now.playing, now.playing ? music() : null) * Math.max(0, Math.min(1, level())))
       ears = { context, feel: createFeedback({ play, vibrate, still }) }
       void context.suspend()
     }).catch((error) => console.warn('No sounds for what the hand does:', error))

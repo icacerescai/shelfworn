@@ -5,6 +5,9 @@
 /** Seconds a line is lit before it is sung: the eye needs them. */
 const EARLY = 0.2
 
+/** The seekable moment for a line, or null for untimed words. @param {Lyrics | null} lyrics @param {number} index */
+export const lineTime = (lyrics, index) => Number.isInteger(index) && index >= 0 && Number.isFinite(lyrics?.times?.[index]) ? /** @type {number} */ (lyrics?.times?.[index]) : null
+
 /** The line of a moment, or -1 before the first. @param {number[]} times from first to last @param {number} at seconds */
 export function lineAt(times, at) {
   let [from, to] = [0, times.length]
