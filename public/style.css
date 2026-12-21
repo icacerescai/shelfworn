@@ -233,4 +233,5 @@ body:has(#menu[open]) #views .view-pad-hint { display: none; }
 #menu .menu-keys kbd + kbd { margin-left: 0.35em; }
 #menu button:focus, #menu input:focus { outline: 2px solid var(--cream); outline-offset: 1px; }
 body.controller-connected dialog :is(button, input, select, a):focus { outline: 2px solid var(--cream); outline-offset: 2px; }
+body.controller-connected #choose { display: none; }
 @media (prefers-reduced-motion: reduce) { #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: none; } }

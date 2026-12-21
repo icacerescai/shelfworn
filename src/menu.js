@@ -202,11 +202,13 @@ export function createMenu(opener, panel, page) {
   appearance.append(make('div', 'line', button('touches', 'wide'), touchLevel, touchSays))
   help.prepend(make('section', 'help-actions', button('report', 'wide'), language))
   const seek = make('div', 'line', at, place, of)
+  const refresh = make('button', 'wide')
+  refresh.addEventListener('click', () => /** @type {HTMLElement} */ (document.getElementById('fresh')).click())
   main.append(
     make('section', '', title, seek, make('div', 'tiles', button('before'), button('play'), button('after'), button('locate')), make('div', 'line', button('mute', 'round'), level), button('lyrics', 'wide')),
     make('section', '', make('div', 'tiles', button('closer'), button('farther'), button('normal'), button('full'))),
     make('section', '', make('div', 'tiles', button('first'), button('groupBefore'), button('groupAfter'), button('last')), button('guides', 'wide'), orderLabel, order),
-    make('section', 'ends', button('folders', 'wide'), button('quit', 'wide'))
+    make('section', 'ends', refresh, button('folders', 'wide'), button('quit', 'wide'))
   )
   const prompts = make('p', 'menu-prompts')
   prompts.hidden = true
@@ -235,6 +237,10 @@ export function createMenu(opener, panel, page) {
   /** Shows how things are now. */
   function draw() {
     const now = page.now()
+    const fresh = /** @type {HTMLButtonElement} */ (document.getElementById('fresh'))
+    refresh.hidden = fresh.hidden
+    refresh.disabled = fresh.disabled
+    refresh.textContent = fresh.textContent
     const b = (/** @type {string} */ act) => /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act)).e
     const say = (/** @type {Element} */ e, /** @type {string} */ text) => { const target = e.matches('.choice button, .section-tab') ? e.firstElementChild ?? e : e; if (target.textContent !== text) target.textContent = text }
     const pressed = (/** @type {Element} */ e, /** @type {boolean} */ on) => { const value = String(on); if (e.getAttribute('aria-pressed') !== value) e.setAttribute('aria-pressed', value) }
@@ -368,13 +374,18 @@ export function createMenu(opener, panel, page) {
   }
   /** @param {HTMLInputElement} input @param {number} direction */
   function adjust(input, direction) {
-    input.stepUp(direction)
+    if (input === place) {
+      const duration = page.now().place?.of ?? 0
+      const amount = duration > 0 ? Math.max(0.001, Math.round(5000 / duration) / 1000) : 0.02
+      input.value = String(Math.max(0, Math.min(1, Number(input.value) + direction * amount)))
+    } else input.stepUp(direction)
     input.dispatchEvent(new Event('input', { bubbles: true }))
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   function controllerHints() {
     const labels = padId === null ? null : controllerLabels(padId)
     document.body.classList.toggle('controller-connected', Boolean(labels))
+    if (labels && document.activeElement?.id === 'choose') /** @type {HTMLElement} */ (document.getElementById('browse')).focus()
     previous.textContent = labels ? `${labels.left} ←` : '←'
     next.textContent = labels ? `→ ${labels.right}` : '→'
     prompts.hidden = helpController.hidden = !labels
@@ -410,6 +421,8 @@ export function createMenu(opener, panel, page) {
     if (hit(9) && panel.open) panel.close()
     else if (hit(9) && !document.querySelector('dialog[open]')) open()
     else if (panel.open) {
+      const y = pad?.axes?.[3] ?? 0
+      if (Math.abs(y) > 0.22) content.scrollTop += Math.sign(y) * (Math.abs(y) - 0.22) / 0.78 * 600 * dt
       if (hit(1)) panel.close()
       else if (hit(4) || hit(5)) select(nextSection(section, hit(4) ? -1 : 1), true)
       else if ((hit(14) || hit(15)) && document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range') adjust(document.activeElement, hit(15) ? 1 : -1)

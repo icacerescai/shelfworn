@@ -49,6 +49,7 @@ function firstController(time) {
   const identity = pad ? `${pad.index}:${pad.id}` : ''
   if (identity !== firstPad) { firstPad = identity; firstHeld = []; firstDirections.reset() }
   document.body.classList.toggle('controller-connected', Boolean(pad))
+  if (pad && document.activeElement === $('choose')) $('browse').focus()
   firstHint.hidden = !pad || !words
   if (pad && words) {
     const sony = /054c/i.test(pad.id), xbox = /045e/i.test(pad.id)

@@ -1809,10 +1809,14 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   gamepad(action) {
     keyboard.used = true
     if (action === 'choose') enter()
-    else if (action === 'back') KEY.Escape.act()
+    else if (action === 'back') {
+      if (state.chosen?.opening && zoom.toZ <= 1) toggleLid()
+      else KEY.Escape.act()
+    }
     else if (action === 'left' || action === 'right') browse(action === 'left' ? -1 : 1)
     else if (action === 'up' || action === 'down') {
-      if (state.chosen?.opening) nextTrack(action === 'up' ? -1 : 1)
+      if (readOn(action === 'up' ? -1 : 1)) { /* the words take the direction */ }
+      else if (state.chosen?.opening) nextTrack(action === 'up' ? -1 : 1)
       else setVolume(sound.level + (action === 'up' ? 0.05 : -0.05))
     } else if (action === 'play') playOrPause()
     else if (action === 'lyrics') toggleLyrics()

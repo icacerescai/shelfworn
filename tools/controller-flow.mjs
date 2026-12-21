@@ -87,6 +87,8 @@ try {
       await press(2)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 10000 })
       await press(1)
+      await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen?.opening, { timeout: 15000 })
+      await press(1)
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
       await page.evaluate(() => {
         const w = /** @type {any} */ (window)
