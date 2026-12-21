@@ -381,3 +381,16 @@ test('the small covers kept take no more memory than they may', async () => {
     assert.equal(made, 101, 'the first ones made room')
   })
 })
+
+test('malformed headers, percent-encoding and JSON primitives return 400 or 403, never 500', async () => {
+  const key = 'k'.repeat(43)
+  const library = /** @type {any} */ ({ status: () => ({}), setOnline: async () => {}, setFolders: async () => {} })
+  await withServer([nothing, { key, library }], async () => {
+    const auth = { origin: `http://127.0.0.1:${port}`, 'sec-fetch-site': 'same-origin', [KEY]: key }
+    assert.equal((await get('/api/albums', { headers: { [KEY]: 'é'.repeat(43) } })).status, 403)
+    assert.equal((await get('/%ZZ', { headers: { [KEY]: key } })).status, 400)
+    for (const primitive of ['null', 'false', '0', '"text"', '[]']) {
+      assert.equal((await get('/api/library/online', { method: 'POST', headers: auth, body: primitive })).status, 400, primitive)
+    }
+  })
+})

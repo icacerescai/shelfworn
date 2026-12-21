@@ -76,3 +76,13 @@ export const onSkinChange = (listener) => here().on(listener)
  * @param {Skin} skin @param {boolean} hasArt whether the disc's own picture was found @returns {'cover' | 'art' | 'silver'}
  */
 export const discLook = (skin, hasArt) => (skin === 'classic' ? (hasArt ? 'art' : 'silver') : 'cover')
+
+/**
+ * Whether a cached skin needs to be repainted after the server updates art availability.
+ * Front cover changes affect every skin; disc art (`hasDiscArt`) affects only the classic skin.
+ * @param {{ hasCover: boolean, hasDiscArt?: boolean }} before
+ * @param {{ hasCover: boolean, hasDiscArt?: boolean }} after
+ * @param {Skin} skin
+ */
+export const needsRedraw = (before, after, skin) =>
+  before.hasCover !== after.hasCover || (skin === 'classic' && Boolean(before.hasDiscArt) !== Boolean(after.hasDiscArt))

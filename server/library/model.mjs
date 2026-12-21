@@ -11,9 +11,9 @@ import { codecOf } from './tags.mjs'
  * @typedef {{ path: string, root: string, size: number, mtime: number, kind: 'audio' | 'image' | 'cue', cloud?: true, sure?: true,
  *   unread?: true, tags?: Partial<import('./tags.mjs').Tags>, sheet?: import('./cue.mjs').Sheet }} FileRecord
  *   `cloud`: only in the cloud, never to be opened; `sure`: it takes no room on its disk and yet it is here; `unread`: it was not opened yet, or could not be
- * @typedef {{ id: string, title: string, seconds: number, codec: string, file: FileRecord, number: number | null, disc: number, named: boolean, from?: number, to?: number }} Track
- *   `named`: its title is one, and not “Track 1”; `from`, `to`: its part of a file with a whole disc, in seconds
- * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null }} Disc
+ * @typedef {{ id: string, title: string, seconds: number, codec: string, file: FileRecord, number: number | null, disc: number, named: boolean, taggedTitle?: boolean, from?: number, to?: number }} Track
+ *   `named`: its title is one, and not “Track 1”; `taggedTitle`: its title came from tags (or CUE), not the file name; `from`, `to`: its part of a file with a whole disc, in seconds
+ * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null, tagged?: { artist: boolean, title: boolean } }} Disc
  */
 
 export const VARIOUS = 'Various Artists'
@@ -144,7 +144,7 @@ export function discsOf(tracks) {
 
 // --- The collection -------------------------------------------------------------------------------------
 
-/** @typedef {{ dir: string, disc: number, number: number | null, artist: string, albumArtist: string, fallback: string, compilation: boolean, album: string, year: number | null, name: string, track: Track }} Loose a track before its disc is known */
+/** @typedef {{ dir: string, disc: number, number: number | null, artist: string, albumArtist: string, fallback: string, compilation: boolean, album: string, taggedAlbum: boolean, year: number | null, name: string, track: Track }} Loose a track before its disc is known */
 
 /** @param {FileRecord} file @param {import('./cue.mjs').Sheet | undefined} sheet what the cue next to it says @returns {Loose[]} */
 function loose(file, sheet) {
@@ -168,7 +168,7 @@ function loose(file, sheet) {
   const seconds = (t.durationMs ?? 0) / 1000
   const common = {
     dir, artist: known(t.artist), albumArtist: known(t.albumArtist), fallback: folder.artist, compilation: Boolean(t.compilation),
-    album: album || sheet?.title || folder.album, year: t.year || sheet?.year || folder.year, name, disc: t.disc || disc || said.disc || 1
+    album: album || sheet?.title || folder.album, taggedAlbum: Boolean(album || sheet?.title), year: t.year || sheet?.year || folder.year, name, disc: t.disc || disc || said.disc || 1
   }
   const id = shortId('t', pathKey(file.path))
   if (!sheet) {
@@ -176,31 +176,32 @@ function loose(file, sheet) {
     const title = own || (unnamed(said.title, said.number) ? t.title : '') || said.title
     const blank = unnamed(title, t.number || said.number)
     const number = t.number || said.number || blank?.number || unnamed(said.title, null)?.number || null
-    return [{ ...common, number, track: { id, title, seconds, codec, file, number, disc: common.disc, named: !blank } }]
+    return [{ ...common, number, track: { id, title, seconds, codec, file, number, disc: common.disc, named: !blank, taggedTitle: Boolean(own) } }]
   }
   const { tracks } = sheet.files[0]
   return tracks.map(({ number, title, performer, start }, i) => {
     const to = tracks[i + 1]?.start
     return {
       ...common, number, artist: performer || sheet.performer || common.artist, albumArtist: common.albumArtist || sheet.performer,
-      track: { id: shortId('t', `${pathKey(file.path)}#${number}`), title: title || `${number}`, seconds: Math.max(0, (to ?? seconds) - start), codec, file, number, disc: common.disc, named: Boolean(title), from: start, ...(to ? { to } : {}) }
+      track: { id: shortId('t', `${pathKey(file.path)}#${number}`), title: title || `${number}`, seconds: Math.max(0, (to ?? seconds) - start), codec, file, number, disc: common.disc, named: Boolean(title), taggedTitle: Boolean(title), from: start, ...(to ? { to } : {}) }
     }
   })
 }
 
-/** A disc's artist: the album's, or the one all its tracks share, or the folder's; and if not, several. @param {Loose[]} list */
+/** A disc's artist: the album's, or the one all its tracks share, or the folder's; and if not, several. @param {Loose[]} list @returns {{ name: string, tagged: boolean }} */
 function artistOf(list) {
   const said = list.map((t) => t.albumArtist).filter(Boolean)
-  if (said.length) return mostOf(said)
+  if (said.length) return { name: mostOf(said), tagged: true }
   const own = list.map((t) => t.artist).filter(Boolean)
-  if (!own.length) return list[0].fallback
-  if (new Set(own.map(written)).size === 1) return own[0]
+  if (!own.length) return { name: list[0].fallback, tagged: false }
+  if (new Set(own.map(written)).size === 1) return { name: own[0], tagged: true }
   const leads = own.map(lead)
-  if (new Set(leads.map(written)).size === 1) return leads[0]
+  if (new Set(leads.map(written)).size === 1) return { name: leads[0], tagged: true }
   // Guests on somebody's disc are still that somebody's disc.
   const { fallback } = list[0]
-  if (fallback && leads.some((name) => written(name) === written(fallback))) return fallback
-  return VARIOUS
+  const matched = fallback ? leads.find((name) => written(name) === written(fallback)) : undefined
+  if (matched) return { name: fallback, tagged: true }
+  return { name: VARIOUS, tagged: true }
 }
 
 /** The files with a whole disc, and the sheet of each. @param {FileRecord[]} files */
@@ -250,7 +251,7 @@ export function buildModel(files) {
   const discs = [...groups.values()].map((all) => {
     const list = onceEach(all.sort((a, b) => a.disc - b.disc || (a.number ?? 1e9) - (b.number ?? 1e9) || compare(a.name, b.name)))
     const [{ album, dir }] = list
-    const artist = artistOf(list)
+    const { name: artist, tagged: taggedArtist } = artistOf(list)
     const around = [...new Set([dir, ...list.map((t) => win32.dirname(t.track.file.path))])].flatMap(picturesIn)
     const inside = list.find((t) => t.track.file.tags?.picture && !t.track.file.cloud)?.track.file
     const named = around.find((p) => p.rank < OWN)
@@ -262,6 +263,7 @@ export function buildModel(files) {
     const disc = {
       id: shortId('l', `${written(artist)}|${written(album)}|${pathKey(dir)}`),
       title: album, artist, year: years.length ? mostOf(years) : null, cover,
+      tagged: { artist: taggedArtist, title: list.some((t) => t.taggedAlbum) },
       // On a disc by several, each track says whose it is.
       tracks: list.map(({ track, artist: by }) => (written(artist) === written(VARIOUS) && by && written(by) !== written(artist) ? { ...track, title: `${by} – ${track.title}` } : track))
     }

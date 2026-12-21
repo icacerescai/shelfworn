@@ -19,7 +19,7 @@ import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.j
 import { pull } from './spring.js'
 import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
-import { getSkin, onSkinChange, setSkin } from './skin.js'
+import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
 import { createGlass } from './glass.js'
 import { createHud, FIRST, LONGER } from './hud.js'
 import { createMenu } from './menu.js'
@@ -2014,19 +2014,23 @@ async function drawAgain() {
       void fineList()
     }
   }
-  for (const { id, hasCover } of /** @type {Album[]} */ (await answer('/api/albums').catch(() => []))) {
-    const album = albums.find((a) => a.id === id)
-    if (!album || album.hasCover === hasCover) continue
-    album.hasCover = hasCover
-    const skin = skins.get(id)?.skin
+  const currentSkin = getSkin()
+  for (const fresh of /** @type {Album[]} */ (await answer('/api/albums').catch(() => []))) {
+    const album = albums.find((a) => a.id === fresh.id)
+    if (!album) continue
+    const redraw = needsRedraw(album, fresh, currentSkin)
+    album.hasCover = fresh.hasCover
+    album.hasDiscArt = fresh.hasDiscArt
+    if (!redraw) continue
+    const skin = skins.get(fresh.id)?.skin
     if (skin) skin.blind = true
-    dropNear((other) => other !== id)
-    if (c && c === state.chosen && c.album.id === id) void printClose(c)
+    dropNear((other) => other !== fresh.id)
+    if (c && c === state.chosen && c.album.id === fresh.id) void printClose(c)
   }
   if (folders.away.size) return
   for (const [id, entry] of skins) {
     const [old, album] = [entry.skin, albums.find((a) => a.id === id)]
-    if (!old?.blind || !album) continue
+    if (!old?.blind || entry.busy || !album) continue
     const skin = await makeSkin(album, LIST_PRINT, 128)
     const leaves = skins.get(id) === entry ? old : skin
     if (leaves === old) entry.skin = skin

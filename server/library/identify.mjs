@@ -82,13 +82,18 @@ export function placesIn(tracks, list, few) {
   return !found.includes(-1) && new Set(found).size === found.length && agree(ours, theirs(found), Math.max(few, 3)) ? found : null
 }
 
+/** Names that came only from folder names are never sent online. @param {Disc} disc */
+const askTitle = (disc) => (disc.tagged?.title === false ? '' : disc.title)
+/** @param {Disc} disc */
+const askArtist = (disc) => (disc.tagged?.artist === false ? '' : disc.artist)
+
 /** What a disc does not say by itself. @param {Disc} disc */
 export const lacks = (disc) => ({
   names: disc.tracks.some((t) => !t.named), order: disc.tracks.length > 1 && disc.tracks.some((t) => t.number === null),
   artist: !disc.artist, year: !disc.year, cover: !disc.cover
 })
-/** Whether it is worth asking about: it has a name to ask by, and something is missing. @param {Disc} disc */
-export const wants = (disc) => Boolean(keyOf(disc.title)) && disc.tracks.length > 0 && Object.values(lacks(disc)).some(Boolean)
+/** Whether it is worth asking about: it has a tagged name to ask by, and something is missing. @param {Disc} disc */
+export const wants = (disc) => Boolean(keyOf(askTitle(disc))) && disc.tracks.length > 0 && Object.values(lacks(disc)).some(Boolean)
 
 /** Their ids go into addresses: only what looks like one does. @param {unknown} id */
 const isId = (id) => typeof id === 'string' && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)
@@ -99,16 +104,19 @@ const yearOf = (group) => Number(/^\d{4}/.exec(group?.['first-release-date'] ?? 
  * @param {Disc} disc @param {Ask} ask @returns {Promise<Found | null>}
  */
 export async function identify(disc, ask, needRelease = false) {
+  const rawTitle = askTitle(disc)
+  if (!keyOf(rawTitle)) return null
   const missing = lacks(disc)
-  const [title, count] = [plain(disc.title), disc.tracks.length]
-  const artist = disc.artist === VARIOUS ? VARIOUS : disc.artist
+  const [title, count] = [plain(rawTitle), disc.tracks.length]
+  const rawArtist = askArtist(disc)
+  const artist = rawArtist === VARIOUS ? VARIOUS : rawArtist
   const by = artist ? [`artist:${quoted(artist)}`] : []
 
   /** @type {any | null} */
   let only = null
   if (artist) {
     const { 'release-groups': groups = [] } = await ask(search('release-group', [`releasegroup:${quoted(title)}`, ...by]))
-    const same = groups.filter((/** @type {any} */ g) => isId(g.id) && sameTitle(g.title, disc.title) && sameArtist(artist, g['artist-credit']))
+    const same = groups.filter((/** @type {any} */ g) => isId(g.id) && sameTitle(g.title, rawTitle) && sameArtist(artist, g['artist-credit']))
     // «Greatest Hits» is the name of many, even of one artist's.
     if (same.length === 1 && artist !== VARIOUS) only = same[0]
     if (only && !needRelease && !missing.names && !missing.order) return foundIn(null, only, {})
@@ -120,7 +128,7 @@ export async function identify(disc, ask, needRelease = false) {
   for (const terms of [[`release:${quoted(title)}`, ...by, here], ...(artist ? [[`release:${quoted(title)}`, ...by]] : [])]) {
     const { releases = [] } = await ask(search('release', terms))
     for (const r of releases) {
-      if (!isId(r.id) || !sameTitle(r.title, disc.title) || (artist && !sameArtist(artist, r['artist-credit'])) || (r['track-count'] ?? 0) < count || editions.some((e) => e.id === r.id)) continue
+      if (!isId(r.id) || !sameTitle(r.title, rawTitle) || (artist && !sameArtist(artist, r['artist-credit'])) || (r['track-count'] ?? 0) < count || editions.some((e) => e.id === r.id)) continue
       editions.push(r)
     }
     if (editions.length) break
@@ -157,7 +165,8 @@ const foundIn = (release, group, tracks) => ({
 export function completed(disc, found) {
   if (!found) return disc
   const missing = lacks(disc)
-  let tracks = disc.tracks.map((t) => (t.named || !found.tracks[t.id] ? t : { ...t, title: found.tracks[t.id].title }))
+  let tracks = disc.tracks.map((t) => (t.named || !found.tracks[t.id] ? t : { ...t, title: found.tracks[t.id].title, taggedTitle: true }))
   if (missing.order && tracks.every((t) => found.tracks[t.id])) tracks = tracks.sort((a, b) => found.tracks[a.id].place - found.tracks[b.id].place)
-  return { ...disc, artist: disc.artist || found.artist, year: disc.year ?? found.year, tracks }
+  const tagged = { artist: Boolean(disc.tagged?.artist || (!disc.artist && found.artist)), title: Boolean(disc.tagged?.title) }
+  return { ...disc, artist: disc.artist || found.artist, year: disc.year ?? found.year, tagged, tracks }
 }

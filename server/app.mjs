@@ -36,7 +36,11 @@ const RULES = createHash('sha1').update(POLICY).digest('hex').slice(0, 8)
 const OURS = /^\/api\/(library|dj)(\/|$)/
 /** Where the program's window shows the key that the server gave it. */
 export const KEY = 'x-shelfworn-key'
-const same = (/** @type {string} */ a, /** @type {string} */ b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+const same = (/** @type {string} */ a, /** @type {string} */ b) => {
+  const [x, y] = [Buffer.from(a), Buffer.from(b)]
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+const TOO_LARGE = Symbol('too_large')
 /** What a proxy says of whom it brings. `tailscale serve` always does, and nobody who comes through it can take it away. */
 const BROUGHT = ['forwarded', 'x-forwarded-for', 'x-forwarded-host']
 /** The sides a cover is made smaller to for the page outside, in pixels. */
@@ -119,9 +123,9 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
       const port = req.socket.localPort
       const here = [`127.0.0.1:${port}`, `localhost:${port}`].includes(host) && !BROUGHT.some((name) => name in req.headers)
       if (!(away ? host === outside : here) || (origin !== undefined && origin !== `${away ? 'https' : 'http'}://${host}`)) return send(403, { error: 'forbidden' })
+      if (key && !same(String(req.headers[KEY] ?? ''), key)) return send(403, { error: 'forbidden' })
       const url = new URL(req.url ?? '/', `http://${host}`)
       const path = decodeURIComponent(url.pathname)
-      if (key && !same(String(req.headers[KEY] ?? ''), key)) return send(403, { error: 'forbidden' })
       // The browser itself says when it is another site that asks, also where there is no origin. A link to the page is let in.
       const from = req.headers['sec-fetch-site'] ?? 'same-origin'
       if (!['same-origin', 'none'].includes(String(from)) && !(path === '/' && req.headers['sec-fetch-mode'] === 'navigate')) return send(403, { error: 'forbidden' })
@@ -137,17 +141,27 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         res.end(bytes)
       }
 
-      /** What was sent with it, or null when it is too much. @param {number} most */
+      /** What was sent with it, or `TOO_LARGE` when it is too much. @param {number} most */
       const sent = async (most) => {
-        let text = ''
-        for await (const chunk of req) if ((text += chunk).length > most) return null
-        return text ? JSON.parse(text) : {}
+        /** @type {Buffer[]} */
+        const chunks = []
+        let total = 0
+        for await (const chunk of req) {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+          if ((total += buf.length) > most) return TOO_LARGE
+          chunks.push(buf)
+        }
+        const text = Buffer.concat(chunks).toString('utf8')
+        if (!text) return {}
+        const parsed = JSON.parse(text)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new SyntaxError('object expected')
+        return parsed
       }
       if (/^\/api\/library(\/|$)/.test(path)) {
         if (!library) return send(404, { error: 'not found' })
         if (req.method !== 'POST') return send(405, { error: 'POST only' })
         const body = await sent(65536)
-        if (!body) return send(413, { error: 'too large' })
+        if (body === TOO_LARGE) return send(413, { error: 'too large' })
         if (path === '/api/library/find') return send(200, await library.find())
         if (path === '/api/library/browse') return send(200, await browseFolders(String(body.path ?? '').slice(0, 1000)).catch(() => ({ error: 'not found' })))
         if (path === '/api/library/choose') return send(200, { path: await choose(String(body.title ?? '').slice(0, 200)) })
@@ -160,7 +174,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
       if (path.startsWith('/api/dj/')) {
         if (req.method !== 'POST') return send(405, { error: 'POST only' })
         const body = await sent(4096)
-        if (!body) return send(413, { error: 'too large' })
+        if (body === TOO_LARGE) return send(413, { error: 'too large' })
         const call = djCall(path.slice('/api/dj/'.length), body)
         if (!call) return send(400, { error: { code: 'not_allowed' } })
         const out = await ask(call)
@@ -230,8 +244,8 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
       if (req.headers['if-none-match']?.includes(`"${tag}"`)) return res.writeHead(304, { 'cache-control': 'no-cache', etag: `"${tag}"` }).end()
       return await squeezed(await readFile(file), TYPES[extname(file)] ?? 'application/octet-stream', tag, { 'content-security-policy': POLICY })
     } catch (error) {
-      console.error(error)
-      if (!res.headersSent) send(error instanceof SyntaxError ? 400 : 500, { error: 'failed' })
+      if (!(error instanceof SyntaxError || error instanceof URIError)) console.error(error)
+      if (!res.headersSent) send(error instanceof SyntaxError || error instanceof URIError ? 400 : 500, { error: 'failed' })
     }
   })
 }

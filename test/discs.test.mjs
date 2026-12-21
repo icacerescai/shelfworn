@@ -44,3 +44,23 @@ test('a list of one disc is as it always was, and one whose discs do not add up 
   // a boxed set of more than two discs has a column for each
   assert.equal(listLayout(30, [10, 10, 10]).heads.length, 3)
 })
+
+test('large multi-disc boxed sets keep positive legible column widths with no overlaps', () => {
+  for (const discs of [Array(10).fill(10), Array(30).fill(10), [60, 60], [4, 4, 4, 4, 4, 4]]) {
+    const total = discs.reduce((a, b) => a + b, 0)
+    const { rows, heads, size } = listLayout(total, discs)
+    assert.equal(rows.length, total)
+    assert.equal(heads.length, discs.length)
+    assert.ok(size > 0, `size ${size}`)
+    for (const r of [...rows, ...heads]) {
+      assert.ok(r.width >= 1.5, `box of ${discs.length} discs had narrow column ${r.width}`)
+      assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= PRINT.width + 1e-9 && r.y + r.height <= PRINT.height + 1e-9, `box of ${discs.length} discs left the lid`)
+    }
+    const all = [...rows, ...heads]
+    for (const [i, a] of all.entries()) {
+      for (const b of all.slice(i + 1)) {
+        assert.ok(a.x + a.width <= b.x + 1e-9 || b.x + b.width <= a.x + 1e-9 || a.y + a.height <= b.y + 1e-9 || b.y + b.height <= a.y + 1e-9, `box of ${discs.length} discs overlapped`)
+      }
+    }
+  }
+})

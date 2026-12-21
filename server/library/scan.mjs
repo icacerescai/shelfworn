@@ -77,16 +77,12 @@ export async function farEnd(path, read = readlink, links = 40) {
 /** Where the folders chosen really are. @param {string[]} folders */
 const homesOf = (folders) => Promise.all(folders.map(async (path) => pathKey((await farEnd(path)) ?? (await real(path)))))
 
-/** Whether a link inside the folders chosen leads to another PC that is not one of them. @param {string} path @param {string[]} folders */
-async function leadsFar(path, folders) {
-  const far = await farEnd(path)
-  return far !== null && !(await homesOf(folders)).some((home) => isIn(pathKey(far), home))
-}
-/** Whether a file is a link to one that is not in the folders chosen: somebody else put it there. @param {string} path @param {string[]} folders */
+/** Whether a path (or any folder along it) resolves via links outside the folders chosen: somebody else put it there. @param {string} path @param {string[]} folders */
 export async function isStray(path, folders) {
-  if ((await readlink(path).catch(() => null)) === null) return false
-  const is = pathKey((await farEnd(path)) ?? (await real(path)))
-  return !(await homesOf(folders)).some((home) => isIn(is, home))
+  const far = await farEnd(path)
+  const target = far ?? (await realpath(path).catch(() => null))
+  if (target === null) return false
+  return !(await homesOf(folders)).some((home) => isIn(pathKey(target), home))
 }
 
 export const isThere = (/** @type {string} */ path) => access(path).then(() => true, () => false)
@@ -155,10 +151,10 @@ export async function scanFolder(root, { onFolder = () => {}, stopped = () => fa
       if (entry.isDirectory()) return void (SKIP.test(entry.name) || dirs.push(path))
       // OneDrive's files and folders look like links: only what they are says it.
       if (!kind && !entry.isSymbolicLink()) return
-      if (entry.isSymbolicLink() && (await leadsFar(path, folders))) return
+      if (entry.isSymbolicLink() && (await isStray(path, folders))) return
       const info = await stat(path).catch(() => null)
       if (info?.isDirectory()) return void (SKIP.test(entry.name) || links.push(path))
-      if (!info?.isFile() || !kind || (entry.isSymbolicLink() && (await isStray(path, folders)))) return
+      if (!info?.isFile() || !kind) return
       /** @type {FileRecord} */
       const file = { path, root, size: info.size, mtime: Math.round(info.mtimeMs), kind }
       // On this PC's own disks a file without room of its own is in the cloud; small ones and some network drives say so too.
@@ -195,9 +191,9 @@ foreach ($d in [IO.DriveInfo]::GetDrives()) { if ($d.IsReady -and $d.DriveType -
 
 /**
  * About how many discs a folder has: the folders with music, where CD1 and CD2 are one. Only names are read.
- * @param {string} root @param {number} [ms] after which it says what it has @returns {Promise<{ discs: number, more: boolean }>}
+ * @param {string} root @param {number} [ms] after which it says what it has @param {string[]} [folders] @returns {Promise<{ discs: number, more: boolean }>}
  */
-export async function countDiscs(root, ms = 4000) {
+export async function countDiscs(root, ms = 4000, folders = [root]) {
   const until = performance.now() + ms
   const discs = new Set()
   const more = await walk(root, async (dir) => {
@@ -207,8 +203,8 @@ export async function countDiscs(root, ms = 4000) {
     const of = (/** @type {typeof all} */ some) => some.map((e) => join(dir, e.name))
     // A link to a folder, or one of OneDrive's, has no kind of file in its name.
     const links = of(all.filter((e) => e.isSymbolicLink() && !extname(e.name)))
-    const far = await Promise.all(links.map((path) => leadsFar(path, [root])))
-    return { dirs: of(all.filter((e) => e.isDirectory())), links: links.filter((_, i) => !far[i]) }
+    const stray = await Promise.all(links.map((path) => isStray(path, folders)))
+    return { dirs: of(all.filter((e) => e.isDirectory())), links: links.filter((_, i) => !stray[i]) }
   }, () => performance.now() > until || discs.size > 20000)
   return { discs: discs.size, more }
 }

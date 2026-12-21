@@ -295,10 +295,11 @@ test('music behind a link is found, and each folder is gone through once whereve
   await link('far/Round', 'music')
   await link('music/Two too', 'music/Ana/Two')
   await link('music/Nowhere', 'not there')
-  const { files, closed } = await scanFolder(music, { marks: async (paths) => paths.map(() => 0) })
+  const chosen = [music, join(dir, 'far')]
+  const { files, closed } = await scanFolder(music, { folders: chosen, marks: async (paths) => paths.map(() => 0) })
   assert.deepEqual(files.map((f) => f.path.slice(music.length + 1)), ['A friend\\Beto\\Four\\1.flac', 'A friend\\Beto\\Three\\1.flac', 'Ana\\One\\1.flac', 'Ana\\Two\\1.flac'])
   assert.deepEqual(closed, [])
-  assert.deepEqual(await countDiscs(music), { discs: 4, more: false })
+  assert.deepEqual(await countDiscs(music, 4000, chosen), { discs: 4, more: false })
 })
 
 test('where links lead is found by what they say, without going there', async () => {
@@ -489,4 +490,46 @@ test('a file made to be read for ever is left after a while', async () => {
     const dir = await folder(all)
     for (const file of Object.keys(all)) assert.equal((await readTags(join(dir, file))).title, title, `${file} with ${n} empty parts`)
   }
+})
+
+test('directory junctions outside the chosen folders are confined at scan and read time', async () => {
+  const dir = await folder({
+    'music/Ana/One/1.flac': flacFile({ artist: 'Ana', album: 'One', title: 'Own', number: 1 }),
+    'music/Ana/One/1.lrc': '[00:01.00]Own line',
+    'private/1.flac': flacFile({ artist: 'Secret', album: 'Private', title: 'Secret', number: 1 }),
+    'private/1.lrc': '[00:01.00]Secret line',
+    'private/cover.jpg': JPEG
+  })
+  const [music, secret, data] = ['music', 'private', 'data'].map((name) => join(dir, name))
+  await symlink(secret, join(music, 'Ana', 'Escape'), 'junction')
+  const { files } = await scanFolder(music, { folders: [music], marks: async (paths) => paths.map(() => 0) })
+  assert.ok(!files.some((f) => f.path.includes('Escape')), 'junction pointing outside folders must not be scanned')
+  assert.equal((await countDiscs(music)).discs, 1)
+
+  // Post-scan TOCTOU: replacing an indexed album folder with a junction outside folders.
+  const library = await openLibrary({ data })
+  await library.setFolders([music])
+  await until(library)
+  const [disc] = library.albums
+  const [track] = library.tracks(disc.id)
+  assert.equal((await library.audio(track.id))?.missing, null)
+  await rm(join(music, 'Ana', 'One'), { recursive: true })
+  await symlink(secret, join(music, 'Ana', 'One'), 'junction')
+  assert.equal((await library.audio(track.id))?.missing, 'file_gone')
+  assert.equal(await library.lyrics(track.id), null)
+})
+
+test('concurrent saves of settings and index do not race on temporary files', async () => {
+  const dir = await folder({ 'music/Ana/One/1.flac': flacFile({ artist: 'Ana', album: 'One', title: 'One', number: 1 }) })
+  const [music, data] = [join(dir, 'music'), join(dir, 'data')]
+  const library = await openLibrary({ data })
+  await library.setFolders([music])
+  await until(library)
+  for (let i = 0; i < 15; i++) {
+    await Promise.all([library.setOnline(i % 2 === 0), library.setFolders([music])])
+  }
+  await until(library)
+  const saved = JSON.parse(await readFile(join(data, 'settings.json'), 'utf8'))
+  assert.deepEqual(saved.folders, [music])
+  assert.equal(typeof saved.online, 'boolean')
 })

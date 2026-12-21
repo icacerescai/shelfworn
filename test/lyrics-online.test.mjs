@@ -129,6 +129,30 @@ test('a track with no name of its own is not asked about', async () => {
   }
 })
 
+test('folder and file names without tags are never sent to LRCLIB', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'shelfworn-lyrics-untagged-'))
+  try {
+    const music = join(root, 'music')
+    await mkdir(join(music, 'PrivateFolder', 'VoiceMemo'), { recursive: true })
+    await writeFile(join(music, 'PrivateFolder', 'VoiceMemo', '01 DoctorNote.flac'), flacFile({}, { seconds: 120 }))
+    await mkdir(join(music, 'SecretFolder', 'SecretAlbum'), { recursive: true })
+    await writeFile(join(music, 'SecretFolder', 'SecretAlbum', '01 Tagged.flac'), flacFile({ artist: 'Ana', title: 'Dawn' }, { seconds: 200 }))
+    /** @type {import('../server/library/lrclib.mjs').Track[]} */
+    const asked = []
+    const library = await openLibrary({ data: join(root, 'data') })
+    await library.setFolders([music])
+    await library.setOnline(true)
+    library.useLyrics(async (track) => (asked.push(track), null))
+    while (library.status().phase !== 'ready') await pause()
+    for (const album of library.albums) for (const track of library.tracks(album.id)) await library.lyrics(track.id)
+    // Only the tagged track is asked, and without the folder-only album name.
+    assert.equal(asked.length, 1)
+    assert.deepEqual({ title: asked[0].title, artist: asked[0].artist, album: asked[0].album }, { title: 'Dawn', artist: 'Ana', album: '' })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 // --- The way out itself ------------------------------------------------------------------------------------
 
 const TRACK = { title: 'Dawn', artist: 'Ana', album: 'Hours (Deluxe)', seconds: 200.4 }

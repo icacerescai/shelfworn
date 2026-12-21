@@ -1,8 +1,8 @@
 // The person's own collection: which folders it is in, what was read of them, and keeping it from one
 // day to the next. The music is only read. What is written goes to the app's own folder: the folders
 // chosen, and the index, so the next time it opens at once and only what changed is read.
-import { createHash } from 'node:crypto'
-import { mkdir, open, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { createHash, randomBytes } from 'node:crypto'
+import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, normalize } from 'node:path'
 import { imageType } from '../images.mjs'
 import { parseCue, textOf } from './cue.mjs'
@@ -17,7 +17,7 @@ import { readLyrics, readPicture, readTags } from './tags.mjs'
 
 /**
  * @typedef {import('./model.mjs').FileRecord} FileRecord
- * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean }} Album
+ * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album
  *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
  * @typedef {'cloud_only' | 'away' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
@@ -41,17 +41,33 @@ const LONGEST = 30 * 60000
 
 export const dataFolder = (env = process.env) => env.SHELFWORN_DATA || join(env.LOCALAPPDATA || env.HOME || '.', 'Shelfworn')
 
-/** Writes it whole or not at all. @param {string} path @param {unknown} what */
-async function save(path, what) {
-  await writeFile(`${path}.new`, JSON.stringify(what))
-  for (let tries = 0; ; tries++) {
+/** @type {Map<string, Promise<void>>} */
+const saving = new Map()
+/** Writes it whole or not at all, one write at a time per file. @param {string} path @param {unknown} what */
+function save(path, what) {
+  const key = pathKey(path)
+  const payload = JSON.stringify(what)
+  const next = (saving.get(key) ?? Promise.resolve()).then(async () => {
+    const temp = `${path}.${randomBytes(6).toString('hex')}.new`
     try {
-      return await rename(`${path}.new`, path)
+      await writeFile(temp, payload)
+      for (let tries = 0; ; tries++) {
+        try {
+          return await rename(temp, path)
+        } catch (error) {
+          if (tries > 4) throw error // an antivirus can hold it for a moment
+          await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** tries))
+        }
+      }
     } catch (error) {
-      if (tries > 4) throw error // an antivirus can hold it for a moment
-      await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** tries))
+      await rm(temp, { force: true }).catch(() => {})
+      throw error
     }
-  }
+  })
+  const tail = next.catch(() => {})
+  saving.set(key, tail)
+  void tail.then(() => { if (saving.get(key) === tail) saving.delete(key) })
+  return next
 }
 const load = async (/** @type {string} */ path) => JSON.parse(await readFile(path, 'utf8').catch(() => 'null')) // a damaged one says so
 /** A whole file, or null when it is larger than it may be: what is measured is what is read. @param {string} path @param {number} most bytes */
@@ -129,8 +145,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     discs = new Map(all.map((d) => [d.id, d]))
     for (const id of own.keys()) if (!discs.has(id)) own.delete(id)
     tracks = new Map(all.flatMap((d) => d.tracks.map((t) => /** @type {const} */ ([t.id, t]))))
-    albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, ...discsOf(d.tracks), hasCover: d.cover !== null || Boolean(online && answers.get(d.id)?.cover) }))
-    const now = JSON.stringify(albums.map((a) => ({ ...a, hasCover: true }))) // a cover that arrives is shown without starting again
+    albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, ...discsOf(d.tracks), hasCover: d.cover !== null || Boolean(online && answers.get(d.id)?.cover), hasDiscArt: Boolean(online && answers.get(d.id)?.medium) }))
+    const now = JSON.stringify(albums.map((a) => ({ ...a, hasCover: true, hasDiscArt: true }))) // a cover or disc art that arrives is shown without starting again
     if (now !== seen) version++
     seen = now
   }
@@ -264,7 +280,13 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   async function fromAway(track) {
     const disc = [...discs.values()].find((d) => d.tracks.includes(track))
     const tags = track.file.tags
-    const ask = { title: track.named ? track.title : '', artist: tags?.artist || disc?.artist || '', album: tags?.album || disc?.title || '', seconds: track.seconds }
+    // Names that came only from file or folder names never leave this PC.
+    const ask = {
+      title: track.taggedTitle ? track.title : '',
+      artist: tags?.artist || tags?.albumArtist || (disc?.tagged?.artist ? disc.artist : ''),
+      album: tags?.album || (disc?.tagged?.title ? disc.title : ''),
+      seconds: track.seconds
+    }
     if (!source || !askable(ask)) return null
     const file = join(SUNG, `${createHash('sha1').update(JSON.stringify([ask.artist, ask.title, ask.album, Math.round(ask.seconds)].map((x) => String(x).toLowerCase()))).digest('hex')}.json`)
     const was = await loadOr(file)
@@ -299,15 +321,25 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
   }
 
+  /** Discs whose disc art the classic skin has asked for. @type {Set<string>} */
+  const wantedMedia = new Set()
+  /** Wakes the background lookup loop when the classic skin asks for a disc's art. */
+  let wakeComplete = () => {}
+
   /** What a disc is asked about by: when it changes, the answer is another. @param {import('./model.mjs').Disc} d */
   const aboutOf = (d) => `${d.artist}|${d.title}|${d.tracks.map((t) => `${Math.round(t.seconds)}:${t.file.tags?.releaseId ?? ''}`).join(' ')}|${Object.values(lacks(d)).map(Number).join('')}`
-  /** The discs to ask about, those without names first. */
-  function toAsk(medium = false) {
+  /** The discs to ask about, those without names first. Complete discs are only asked about when the classic skin needs their disc art. */
+  function toAsk(hasMedia = false) {
     const now = Date.now()
     const some = [...own.values()].filter((d) => {
+      if (d.tracks.some((t) => t.file.unread)) return false
       const was = answers.get(d.id)
-      if ((!wants(d) && !medium) || d.tracks.some((t) => t.file.unread)) return false
-      return !was || was.about !== aboutOf(d) || (medium && !was.mediumChecked) || (now - was.asked > AGAIN && (!was.found || (!was.cover && lacks(d).cover) || (medium && !was.medium)))
+      const needMeta = wants(d)
+      const needArt = hasMedia && wantedMedia.has(d.id)
+      if (!needMeta && !needArt) return false
+      const metaDue = needMeta && (!was || was.about !== aboutOf(d) || (now - was.asked > AGAIN && (!was.found || (!was.cover && lacks(d).cover))))
+      const artDue = needArt && (!was || !was.mediumChecked || (now - was.asked > AGAIN && !was.medium))
+      return metaDue || artDue
     })
     return some.sort((a, b) => Number(lacks(b).names) - Number(lacks(a).names))
   }
@@ -318,13 +350,21 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
    */
   function complete(out, { wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
     let on = true
+    const restUntil = (/** @type {number} */ ms) => new Promise((resolve) => {
+      const done = () => {
+        if (wakeComplete === done) wakeComplete = () => {}
+        resolve(undefined)
+      }
+      wakeComplete = done
+      void wait(ms).then(done)
+    })
     void (async () => {
       let rest = REST
       while (on) {
         const list = online && phase === 'ready' ? toAsk(Boolean(out.medium)) : []
         asking = list.length
         if (!list.length) {
-          await wait(3000)
+          await restUntil(3000)
           continue
         }
         let built = performance.now()
@@ -342,16 +382,20 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           if (!on || !online || phase !== 'ready') break
           try {
             const was = answers.get(disc.id)
+            const needMeta = wants(disc)
+            const needArt = Boolean(out.medium) && wantedMedia.has(disc.id)
             const ids = [...new Set(disc.tracks.flatMap((t) => {
               const id = t.file.tags?.releaseId
               return id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ? [id.toLowerCase()] : []
             }))]
             const tagged = ids.length === 1 ? ids[0] : undefined
-            const found = wants(disc) || (!tagged && out.medium) ? await identify(disc, out.ask, Boolean(out.medium && !tagged)) : null
-            const bytes = found && lacks(disc).cover ? await out.picture(found.art) : null
+            const found = needMeta || (needArt && !tagged && !was?.found?.release)
+              ? await identify(disc, out.ask, Boolean(needArt && !tagged))
+              : (was?.found ?? null)
+            const bytes = needMeta && found && lacks(disc).cover ? await out.picture(found.art) : null
             const release = tagged ?? found?.release
             // A case of two discs shows each its own image, when the archive has one for each.
-            const [medium = null, second = null] = release && out.medium ? (out.media ? await out.media(release, new Set(disc.tracks.map((t) => t.disc)).size === 2 ? 2 : 1) : [await out.medium(release)].flatMap((m) => (m ? [m] : []))) : []
+            const [medium = null, second = null] = needArt && release && out.medium ? (out.media ? await out.media(release, new Set(disc.tracks.map((t) => t.disc)).size === 2 ? 2 : 1) : [await out.medium(release)].flatMap((m) => (m ? [m] : []))) : []
             if (medium) {
               await mkdir(MEDIA, { recursive: true })
               await writeFile(join(MEDIA, disc.id), medium)
@@ -361,7 +405,14 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
               await mkdir(COVERS, { recursive: true })
               await writeFile(join(COVERS, disc.id), bytes)
             }
-            answers.set(disc.id, { asked: Date.now(), about: aboutOf(disc), found, cover: Boolean(bytes) || Boolean(was?.cover && found && found.group === was.found?.group), ...(out.medium ? { mediumChecked: true, medium: Boolean(medium) } : {}) })
+            if (needArt) wantedMedia.delete(disc.id)
+            answers.set(disc.id, {
+              asked: Date.now(),
+              about: aboutOf(disc),
+              found,
+              cover: Boolean(bytes) || Boolean(was?.cover && found && found.group === was.found?.group),
+              ...(needArt ? { mediumChecked: true, medium: Boolean(medium) } : was?.mediumChecked ? { mediumChecked: true, medium: Boolean(was.medium) } : {})
+            })
             news ||= Boolean(found || medium)
             rest = REST
           } catch (error) {
@@ -378,7 +429,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         await show()
       }
     })().catch(console.error)
-    return () => void (on = false)
+    return () => {
+      on = false
+      wakeComplete()
+    }
   }
 
   return {
@@ -398,9 +452,16 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const type = bytes && imageType(bytes)
       return type ? { bytes, type } : null
     },
-    /** Cached disc artwork, fetched in the background when online lookup is enabled. The second disc's, when the case has two and the archive has its image, else none. @param {string} id @param {number} [disc] 1 or 2 */
+    /** Cached disc artwork, fetched on demand when the classic skin asks for it and online lookup is enabled. The second disc's, when the case has two and the archive has its image, else none. @param {string} id @param {number} [disc] 1 or 2 */
     async discArt(id, disc = 1) {
-      if (!discs.has(id) || !online || !answers.get(id)?.medium) return null
+      if (!discs.has(id) || !online) return null
+      const was = answers.get(id)
+      if (!was?.mediumChecked || (!was.medium && Date.now() - was.asked > AGAIN)) {
+        wantedMedia.add(id)
+        wakeComplete()
+        return null
+      }
+      if (!was.medium) return null
       const bytes = await picture(join(MEDIA, disc === 2 ? `${id}.2` : id)).catch(() => null)
       const type = bytes && imageType(bytes)
       return type ? { bytes, type } : null
@@ -444,6 +505,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     async setOnline(on) {
       if (on === online) return
       online = on
+      if (!on) wantedMedia.clear()
+      else wakeComplete()
       await keepSettings()
       build()
       art++
@@ -462,6 +525,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     /** @param {unknown} said */
     async setFolders(said) {
       folders = cleanFolders(said)
+      wantedMedia.clear()
       await keepSettings()
       const keeps = wanted()
       files = files.filter((f) => keeps.has(pathKey(f.root)))

@@ -3,7 +3,7 @@
 import { drawing } from './frame.js'
 import { listLayout, numbersOn, PRINT } from './tracklist.js'
 
-/** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
+/** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
 /** @typedef {[number, number, number]} Rgb */
 
 /** Repeatable noise for one album, so its scuffs are always the same. @param {string} text */
