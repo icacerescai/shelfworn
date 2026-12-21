@@ -140,13 +140,13 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #help, #music { font-size: min(var(--big), 3.6vw); border-radius: 1.5em; scrollbar-width: none; }
 @media (min-width: 60rem) {
   #help { width: min(54em, 94vw); padding-block: 1em; }
-  #keys { display: grid; grid-template: "music discs" auto "music views" 1fr "window views" auto "last last" auto / 1fr 1fr; gap: 1.4em 3em; }
+  #keys { display: grid; grid-template: "music discs" auto "music views" 1fr "window views" auto "last last" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 1.4em 3em; }
   #keys section + section { margin: 0; }
   #keys section:nth-child(1) { grid-area: music; }
   #keys section:nth-child(2) { grid-area: discs; }
   #keys section:nth-child(3) { grid-area: views; align-self: end; }
   #keys section:nth-child(4) { grid-area: window; }
-  #keys dl { grid-template-columns: 7.2em max-content; }
+  #keys dl { grid-template-columns: minmax(7.2em, max-content) minmax(0, 1fr); }
   #keys section:last-child { grid-area: last; justify-self: center; }
   #keys section:last-child dl { display: flex; align-items: baseline; gap: 0.5em; }
   #keys section:last-child dd:not(:last-child) { margin-right: 2em; }

@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+
+const read = (/** @type {string} */ file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8')
+
+test('npm test runs only the files of test/, so that no tool is run, and the installer test has its own script', async () => {
+  const { scripts } = JSON.parse(await read('package.json'))
+  assert.match(scripts.test, /^node --test "test\/\*\.test\.mjs"$/)
+  assert.equal(scripts['test:installer'], 'node tools/test-installer.mjs')
+  assert.match(scripts.check, /\bnpm test\b/)
+  // What the pattern runs is what is in test/: nothing else is, and each file has the name the pattern asks for.
+  const files = (await readdir(new URL('../test/', import.meta.url))).filter((f) => f.endsWith('.mjs'))
+  assert.ok(files.length > 0)
+  assert.deepEqual(files.filter((f) => !f.endsWith('.test.mjs')), [])
+})
+
+test('every action of the workflows is fixed to the full commit of a version, which a tag cannot move', async () => {
+  const folder = new URL('../.github/workflows/', import.meta.url)
+  for (const name of (await readdir(folder)).filter((f) => /\.ya?ml$/.test(f))) {
+    for (const [, line] of (await readFile(new URL(name, folder), 'utf8')).matchAll(/^\s*-?\s*uses:\s*(.+)$/gm)) {
+      if (line.startsWith('./')) continue
+      assert.match(line, /^[\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*\s*$/, `${name}: ${line}`)
+    }
+  }
+})
+
+test('the installer leaves out sharp and everything sharp needs, none of which the program uses', async () => {
+  const lock = JSON.parse(await read('package-lock.json')).packages
+  const needed = new Set()
+  /** @param {string} name */
+  const walk = (name) => {
+    const entry = lock[`node_modules/${name}`]
+    if (!entry || needed.has(name)) return
+    needed.add(name)
+    for (const next of Object.keys({ ...entry.dependencies, ...entry.optionalDependencies })) walk(next)
+  }
+  walk('sharp')
+  assert.ok(needed.has('tslib') && needed.has('@emnapi/runtime'), 'the lock no longer shows what sharp needs')
+  const [, listed] = /'!node_modules\/\{([^}]+)\}\/\*\*'/.exec(await read('electron-builder.yml')) ?? []
+  assert.ok(listed, 'electron-builder.yml has no list of what stays out')
+  const out = new Set(listed.split(','))
+  for (const name of needed) assert.ok(out.has(name) || out.has(name.split('/')[0]), `${name} would go in the installer`)
+  // And what the program does use is not in that list.
+  const { dependencies } = JSON.parse(await read('package.json'))
+  for (const name of Object.keys(dependencies)) if (name !== 'sharp') assert.ok(!out.has(name), name)
+})
+
+test('the licences name what is built with, and esbuild is one of them', async () => {
+  const licences = await read('docs/licences.md')
+  const { devDependencies } = JSON.parse(await read('package.json'))
+  assert.ok('esbuild' in devDependencies)
+  for (const name of ['esbuild', 'emnapi', 'tslib', 'detect-libc', 'semver']) assert.match(licences, new RegExp(name, 'i'), name)
+})

@@ -12,7 +12,7 @@ files:
   - public/**
   - LICENSE
   - licenses/**
-  - '!node_modules/{sharp,@img,detect-libc,semver}/**'
+  - '!node_modules/{sharp,@img,@emnapi,detect-libc,semver,tslib}/**'
   - '!node_modules/three/{src,README.md}/**'
   - '!node_modules/three/build/!(three.module.js|three.core.js)'
   - '!**/*.d.ts'
