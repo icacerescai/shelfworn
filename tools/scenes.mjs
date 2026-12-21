@@ -6,6 +6,8 @@ export const viewsOf = (page) => page.$$eval('#views button', (all) => all.map((
 
 /** The scenes: each view, and these. */
 export const MORE = ['open', 'changing', 'across', 'serpent']
+/** And, in a collection that has a case of two discs, the lid of that one opened. */
+export const DOUBLE = 'open-double'
 
 /**
  * Plays a scene for two and a half seconds. @param {import('puppeteer-core').Page} page @param {string} scene @param {string[]} views
@@ -16,8 +18,9 @@ export function playScene(page, scene, views) {
     const { cds } = /** @type {any} */ (window)
     const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
     const from = performance.now()
-    if (scene === 'open') {
-      await cds.bringClose(cds.albums[0], { open: 1, opening: true })
+    const opens = scene === 'open' || scene === 'open-double'
+    if (opens) {
+      await cds.bringClose(cds.albums[scene === 'open' ? 0 : Math.max(0, cds.albums.findIndex((/** @type {{ discs?: number }} */ a) => a.discs === 2))], { open: 1, opening: true })
       cds.wake()
       await wait(900)
     } else if (scene !== 'changing') {
@@ -35,7 +38,7 @@ export function playScene(page, scene, views) {
     cds.frames.length = 0
     const end = performance.now() + 2500
     for (let i = 0; performance.now() < end; i++) {
-      if (scene === 'open') cds.state.chosen.dyaw = 0.8
+      if (opens) cds.state.chosen.dyaw = 0.8
       else if (scene === 'across') {
         // From one end to the farthest: how long until what is there can be seen.
         if (i === 0) {
@@ -52,7 +55,7 @@ export function playScene(page, scene, views) {
     }
     const all = [...cds.frames]
     const arrived = scene === 'across' ? cds.across : 0
-    if (scene === 'open') cds.leave()
+    if (opens) cds.leave()
     if (scene === 'serpent') cds.calmSnake()
     await wait(500)
     return { all, level: cds.quality.level(), arrived, took: performance.now() - from }

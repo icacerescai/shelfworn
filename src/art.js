@@ -154,9 +154,10 @@ export function discPrint(cover, album, size, times = 1, part) {
 
 /**
  * Tiny print round a disc's rim, whole however long the line is: `times` runs of it, each in the middle of its share of the way round.
- * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {string} line @param {number} r @param {number} times @param {number} [from] where its middle is, in radians
+ * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {string} line @param {number} r @param {number} times
+ * @param {{ from?: number, scale?: number, flip?: boolean, most?: number }} [how] `from`: where its middle is, in radians; `scale`: the size of the letters, against the print on a cover's disc; `most`: the share of its run it may take
  */
-function printAround(g, size, line, r, times, from = -Math.PI / 2) {
+function printAround(g, size, line, r, times, { from = -Math.PI / 2, scale = 1, flip = false, most = 0.94 } = {}) {
   g.textAlign = 'center'
   const spread = (/** @type {number} */ px) => {
     g.font = `600 ${px}px "Segoe UI", sans-serif`
@@ -164,20 +165,22 @@ function printAround(g, size, line, r, times, from = -Math.PI / 2) {
   }
   // Whole, however long the names are: `times` runs, each in the middle of its share of the rim.
   const share = (Math.PI * 2) / times
-  const natural = size * 0.0118
+  const natural = size * 0.0118 * scale
   const turns = spread(natural).reduce((a, b) => a + b, 0)
-  const steps = spread(natural * Math.min(1, (share * 0.94) / turns))
+  const steps = spread(natural * Math.min(1, (share * most) / turns))
   const arc = steps.reduce((a, b) => a + b, 0)
+  // `flip`: along the bottom, where upright letters run the other way round.
+  const way = flip ? -1 : 1
   for (let k = 0; k < times; k++) {
-    let a = from + k * share - arc / 2
+    let a = from + k * share - way * (arc / 2)
     ;[...line].forEach((ch, i) => {
-      a += steps[i] / 2
+      a += (way * steps[i]) / 2
       g.save()
       g.translate(size / 2 + r * Math.cos(a), size / 2 + r * Math.sin(a))
-      g.rotate(a + Math.PI / 2)
+      g.rotate(a + (flip ? -Math.PI / 2 : Math.PI / 2))
       g.fillText(ch, 0, 0)
       g.restore()
-      a += steps[i] / 2
+      a += (way * steps[i]) / 2
     })
   }
 }
@@ -260,11 +263,10 @@ export function silverDisc(album, size, number = 0) {
     g.fillRect(0, 0, size, size)
   }
   g.fillStyle = 'rgba(28,30,34,.82)'
-  const text = (/** @type {string} */ words, /** @type {number} */ r, /** @type {number} */ at) => printAround(g, size, words.toUpperCase(), r, 1, at)
-  text(album.title, size * 0.385, -Math.PI / 2)
-  text(`${album.artist}${number ? ` · CD ${number}` : ''}`, size * 0.385, Math.PI / 2 + 0.0)
+  printAround(g, size, album.title.toUpperCase(), size * 0.375, 1, { scale: 3.4, most: 0.55 })
+  printAround(g, size, `${album.artist}${number ? ` · CD ${number}` : ''}`.toUpperCase(), size * 0.375, 1, { from: Math.PI / 2, scale: 2.2, flip: true, most: 0.55 })
   g.fillStyle = 'rgba(28,30,34,.5)'
-  printAround(g, size, 'COMPACT DISC DIGITAL AUDIO', size * 0.474, 1, 0)
+  printAround(g, size, 'COMPACT DISC DIGITAL AUDIO', size * 0.474, 1, { from: 0 })
   return c
 }
 
