@@ -38,7 +38,7 @@ Teclas `1` a `6`, o los botones de abajo. Ordenalos por artista, álbum o año.
 
 ## Tus archivos siguen siendo tuyos
 
-Tus archivos de música nunca se modifican ni se suben; las búsquedas opcionales usan datos del disco. [Detalles de privacidad](docs/guide.es.md#tus-archivos-siguen-siendo-tuyos).
+Tus archivos de música nunca se modifican ni se suben; las búsquedas opcionales (apagadas hasta que las actives) solo mandan artista, título, álbum y duración. [Detalles de privacidad](docs/guide.es.md#tus-archivos-siguen-siendo-tuyos).
 
 ## Qué reproduce
 

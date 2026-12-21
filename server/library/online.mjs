@@ -17,7 +17,7 @@ const BUSY = 6 // times it is asked again when they say they are busy
 export class Away extends Error {}
 
 /** All of an answer, or null when it is too long: it is measured as it arrives, whatever it says of itself. @param {Response} res */
-async function upTo(res, most = MOST) {
+export async function upTo(res, most = MOST) {
   /** @type {Uint8Array[]} */
   const parts = []
   let size = 0

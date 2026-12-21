@@ -1,12 +1,14 @@
 // The person's own collection: which folders it is in, what was read of them, and keeping it from one
 // day to the next. The music is only read. What is written goes to the app's own folder: the folders
 // chosen, and the index, so the next time it opens at once and only what changed is read.
+import { createHash } from 'node:crypto'
 import { mkdir, open, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, normalize } from 'node:path'
 import { imageType } from '../images.mjs'
 import { parseCue, textOf } from './cue.mjs'
 import { completed, identify, lacks, wants } from './identify.mjs'
-import { lyricsIn, MOST } from './lyrics.mjs'
+import { askable } from './lrclib.mjs'
+import { bestOf, lyricsIn, MOST } from './lyrics.mjs'
 import { buildModel, discsOf, isIn, pathKey } from './model.mjs'
 import { Away } from './online.mjs'
 import { PLAYS } from './same.mjs'
@@ -82,7 +84,7 @@ export function cleanFolders(said) {
  *   `before`: an index of B-Side's, whose folders are taken when none were ever chosen
  */
 export async function openLibrary({ data = dataFolder(), before, scan = scanFolder, find = findFolders, read = readTags } = {}) {
-  const [SETTINGS, INDEX, FOUND, COVERS, MEDIA] = ['settings.json', 'library.json', 'found.json', 'covers', 'media'].map((name) => join(data, name))
+  const [SETTINGS, INDEX, FOUND, COVERS, MEDIA, SUNG] = ['settings.json', 'library.json', 'found.json', 'covers', 'media', 'lyrics'].map((name) => join(data, name))
   await mkdir(data, { recursive: true })
   const settings = await loadOr(SETTINGS)
   let folders = cleanFolders(settings?.folders)
@@ -249,6 +251,40 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     return text && lyricsIn(textOf(text))
   }
 
+  /** Where the internet is asked for the words of a track, once it is told where; and until when it is not asked, after it did not answer. @type {import('./lrclib.mjs').Source | null} */
+  let source = null
+  let quiet = 0
+  /** @type {Map<string, Promise<import('./lyrics.mjs').Lyrics | null>>} */
+  const singing = new Map()
+  /**
+   * The words of a track that its own files do not have, from the internet when that is turned on: kept in the app's own folder,
+   * so each track is asked about once (what was not found, again after a month). Nothing is written next to the music.
+   * @param {import('./model.mjs').Track} track @returns {Promise<import('./lyrics.mjs').Lyrics | null>}
+   */
+  async function fromAway(track) {
+    const disc = [...discs.values()].find((d) => d.tracks.includes(track))
+    const tags = track.file.tags
+    const ask = { title: track.named ? track.title : '', artist: tags?.artist || disc?.artist || '', album: tags?.album || disc?.title || '', seconds: track.seconds }
+    if (!source || !askable(ask)) return null
+    const file = join(SUNG, `${createHash('sha1').update(JSON.stringify([ask.artist, ask.title, ask.album, Math.round(ask.seconds)].map((x) => String(x).toLowerCase()))).digest('hex')}.json`)
+    const was = await loadOr(file)
+    const kept = was?.found
+    if (Array.isArray(kept?.lines) && kept.lines.every((/** @type {unknown} */ l) => typeof l === 'string') && (kept.times === null || (Array.isArray(kept.times) && kept.times.length === kept.lines.length && kept.times.every(Number.isFinite)))) return { lines: kept.lines, times: kept.times }
+    if (was && Date.now() - Number(was.asked) < AGAIN) return null
+    if (Date.now() < quiet) return null
+    try {
+      const got = await source(ask)
+      const found = got && bestOf([...(got.synced ? [{ text: got.synced }] : []), ...(got.plain ? [{ text: got.plain }] : [])])
+      await mkdir(SUNG, { recursive: true })
+      await save(file, { asked: Date.now(), found })
+      return found
+    } catch (error) {
+      if (!(error instanceof Away)) console.error(error)
+      quiet = Date.now() + 30000 // without internet nobody is asked for a while
+      return null
+    }
+  }
+
   /** Looks whether each folder is still there: one that went says so at once, and one that is back is gone through again. */
   async function look() {
     for (const root of folders) {
@@ -387,7 +423,15 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       if (!track || track.from !== undefined || (await place(track.file)).missing) return null // of a whole disc in one file, nobody knows whose they are
       const { path } = track.file
       const beside = await besides(path.replace(/\.[^.\\/]+$/, '.lrc')).catch(() => null)
-      return beside ?? await readLyrics(path).catch(() => null)
+      const own = beside ?? await readLyrics(path).catch(() => null)
+      if (own || !online || !source) return own // what the files have always wins
+      const asking = singing.get(id) ?? fromAway(track).finally(() => singing.delete(id))
+      singing.set(id, asking)
+      return asking
+    },
+    /** Where the words are asked for when a track has none, as long as the internet option is on. @param {import('./lrclib.mjs').Source} from */
+    useLyrics(from) {
+      source = from
     },
     /** @returns {Status} */
     status: () => ({ phase, ...count, discs: albums.length, version, art, online, asking: online ? asking : 0, folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),

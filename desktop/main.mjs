@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, KEY } from '../server/app.mjs'
 import { dataFolder, openLibrary } from '../server/library/library.mjs'
+import { createLrclib } from '../server/library/lrclib.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { ISSUES } from '../src/report.js'
 import { appVersion, buildIdentity, testDataName } from './version.mjs'
@@ -66,6 +67,7 @@ async function start() {
   void library.refresh().catch(console.error)
   library.watch()
   library.complete(createOnline())
+  library.useLyrics(createLrclib())
 
   const pages = session.defaultSession
   pages.setPermissionRequestHandler((_, what, answer) => answer(what === 'fullscreen'))

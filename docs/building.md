@@ -24,7 +24,7 @@ npm run installer  # dist/Shelfworn-Setup.exe
 - `src/art.js` paints the disc and the worn spine out of the cover.
 - `src/words.js` has all the texts, in English and in Spanish.
 - `src/players/` has the two ways for the sound to come out. `src/sounds/` can open each format.
-- `server/library/` reads the folders, works out the discs and keeps the index. `online.mjs` is the only file that goes out to the internet.
+- `server/library/` reads the folders, works out the discs and keeps the index. `online.mjs` (MusicBrainz and the Cover Art Archive) and `lrclib.mjs` (lyrics) are the only files that go out to the internet.
 - `server/` serves the page and the music on 127.0.0.1.
 - `desktop/` is the program: a window with no access to the PC but through the server.
 - `src/layers.js` is the copy of what is behind, shared by the cases that do not touch. `src/waking.js` makes the first pictures of a movement lighter, while the card wakes up.

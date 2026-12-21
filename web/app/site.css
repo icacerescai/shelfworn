@@ -118,9 +118,12 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 #further li::before { content: ''; position: absolute; left: 0; right: 0; top: 3.86em; height: 2px; background: var(--line); }
 
 /* The one button of a page. While there is nowhere to go it is only drawn, and says when. */
-.page .main { display: inline-flex; align-items: center; gap: 0.75em; margin: 0.3em 0 1em; padding: 0.72em 1.15em; border-radius: 0.5em; color: #241a30; background: var(--cream); font-weight: 600; line-height: 1.2; text-decoration: none; transition: opacity 0.16s; }
+.page .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; margin: 0.3em 0 1em; }
+.page .actions .main { margin: 0; }
+.page .main { display: inline-flex; align-items: center; gap: 0.75em; margin: 0.3em 0 1em; padding: 0.72em 1.15em; border-radius: 0.5em; color: #241a30; background: var(--cream); font-weight: 600; line-height: 1.2; text-decoration: none; transition: opacity 0.16s, box-shadow 0.2s; }
 .page a.main:active { opacity: 0.8; }
-.page .main.soon { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px #6a6072; }
+.page .main.soon, .page .main.side { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px #6a6072; }
+.page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 .page .main b { padding: 0.22em 0.5em; border-radius: 0.2em; color: #241a30; background: var(--pink); font-size: 0.82em; font-weight: 700; transform: rotate(-3deg); }
 
 /* In a wide window what does not fit on the lid fades at its foot. */

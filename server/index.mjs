@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { createApp } from './app.mjs'
 import { freeOnCard } from './card.mjs'
 import { openLibrary } from './library/library.mjs'
+import { createLrclib } from './library/lrclib.mjs'
 import { createOnline } from './library/online.mjs'
 import { chooseFolder } from './library/scan.mjs'
 import { closeBrowser, closeLeftover, openWindow } from './window.mjs'
@@ -46,6 +47,7 @@ if (outside) {
 void library.refresh().catch(console.error)
 library.watch()
 library.complete(createOnline())
+library.useLyrics(createLrclib())
 app.on('error', (/** @type {NodeJS.ErrnoException} */ error) => {
   if (error.code !== 'EADDRINUSE') throw error
   console.log(`Already open at ${address}`)

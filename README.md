@@ -38,7 +38,7 @@ Keys `1` to `6`, or the buttons below. Put them in order by artist, album or yea
 
 ## Your files stay yours
 
-Your music files are never changed or uploaded; optional online lookups use disc details. [Privacy details](docs/guide.md#your-files-stay-yours).
+Your music files are never changed or uploaded; optional online lookups (off until you turn them on) send only artist, title, album and length. [Privacy details](docs/guide.md#your-files-stay-yours).
 
 ## What it plays
 

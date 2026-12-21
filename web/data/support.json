@@ -7,6 +7,7 @@
   },
   "links": {
     "windows": "https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe",
+    "releases": "https://github.com/icacerescai/shelfworn/releases",
     "android": null,
     "source": "https://github.com/icacerescai/shelfworn"
   }
