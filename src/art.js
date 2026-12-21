@@ -1,9 +1,9 @@
 // What a cover does not bring is made from it: the disc's print and the worn paper of the spine.
 // Everything is drawn in memory and sent to the graphics card; nothing is saved.
 import { drawing } from './frame.js'
-import { listLayout, PRINT } from './tracklist.js'
+import { listLayout, numbersOn, PRINT } from './tracklist.js'
 
-/** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, hasCover: boolean }} Album */
+/** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
 /** @typedef {[number, number, number]} Rgb */
 
 /** Repeatable noise for one album, so its scuffs are always the same. @param {string} text */
@@ -134,18 +134,30 @@ const LOOKED_AT = 400
  * The disc's printed side: the cover, cut to a circle by the mesh, plus the line of tiny print
  * every disc carries round its edge.
  * @param {CanvasImageSource & { width: number, height: number }} cover @param {Album} album @param {number} size
+ * @param {{ number: number, tracks: number }} [part] which CD of a double case it is, and how many tracks it has
  */
-export function discPrint(cover, album, size, times = 1) {
+export function discPrint(cover, album, size, times = 1, part) {
   const { c, g } = canvas(size, size)
   const { x, y, side } = onDisc(cover)
   g.imageSmoothingQuality = 'high'
   g.drawImage(cover, x, y, side, side, 0, 0, size, size)
-  const line = `${album.artist} · ${album.title}${album.year ? ` · ${album.year}` : ''} · ${album.tracks} ${album.tracks === 1 ? 'track' : 'tracks'} · Compact Disc Digital Audio`.toUpperCase()
+  const tracks = part?.tracks ?? album.tracks
+  const line = `${album.artist} · ${album.title}${part ? ` · CD ${part.number}` : ''}${album.year ? ` · ${album.year}` : ''} · ${tracks} ${tracks === 1 ? 'track' : 'tracks'} · Compact Disc Digital Audio`.toUpperCase()
   const r = size * 0.474
   const d = g.getImageData(Math.floor(size * 0.03), Math.floor(size * 0.35), Math.floor(size * 0.05), Math.floor(size * 0.3)).data
   let sum = 0
   for (let i = 0; i < d.length; i += 4) sum += luma([d[i], d[i + 1], d[i + 2]])
   g.fillStyle = sum / (d.length / 4) > 0.5 ? 'rgba(20,20,20,.5)' : 'rgba(255,255,255,.5)'
+  printAround(g, size, line, r, times)
+  return c
+}
+
+/**
+ * Tiny print round a disc's rim, whole however long the line is: `times` runs of it, each in the middle of its share of the way round.
+ * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {string} line @param {number} r @param {number} times
+ * @param {{ from?: number, scale?: number, flip?: boolean, most?: number }} [how] `from`: where its middle is, in radians; `scale`: the size of the letters, against the print on a cover's disc; `most`: the share of its run it may take
+ */
+function printAround(g, size, line, r, times, { from = -Math.PI / 2, scale = 1, flip = false, most = 0.94 } = {}) {
   g.textAlign = 'center'
   const spread = (/** @type {number} */ px) => {
     g.font = `600 ${px}px "Segoe UI", sans-serif`
@@ -153,22 +165,108 @@ export function discPrint(cover, album, size, times = 1) {
   }
   // Whole, however long the names are: `times` runs, each in the middle of its share of the rim.
   const share = (Math.PI * 2) / times
-  const natural = size * 0.0118
+  const natural = size * 0.0118 * scale
   const turns = spread(natural).reduce((a, b) => a + b, 0)
-  const steps = spread(natural * Math.min(1, (share * 0.94) / turns))
+  const steps = spread(natural * Math.min(1, (share * most) / turns))
   const arc = steps.reduce((a, b) => a + b, 0)
+  // `flip`: along the bottom, where upright letters run the other way round.
+  const way = flip ? -1 : 1
   for (let k = 0; k < times; k++) {
-    let a = -Math.PI / 2 + k * share - arc / 2
+    let a = from + k * share - way * (arc / 2)
     ;[...line].forEach((ch, i) => {
-      a += steps[i] / 2
+      a += (way * steps[i]) / 2
       g.save()
       g.translate(size / 2 + r * Math.cos(a), size / 2 + r * Math.sin(a))
-      g.rotate(a + Math.PI / 2)
+      g.rotate(a + (flip ? -Math.PI / 2 : Math.PI / 2))
       g.fillText(ch, 0, 0)
       g.restore()
-      a += steps[i] / 2
+      a += (way * steps[i]) / 2
     })
   }
+}
+
+/** The booklet's front: the cover, the largest square of it that there is, in the middle. @param {CanvasImageSource & { width: number, height: number }} cover @param {number} size */
+export function frontPrint(cover, size) {
+  const { c, g } = canvas(size, size)
+  const side = Math.min(cover.width, cover.height)
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(cover, (cover.width - side) / 2, (cover.height - side) / 2, side, side, 0, 0, size, size)
+  return c
+}
+
+/**
+ * Where a picture of a disc has the disc: a scan has the paper round it, and the paper is the colour of its corners.
+ * The square that holds what is not paper, from 0 to 1 of the picture. Pure, so node --test can check it.
+ * @param {{ data: ArrayLike<number>, width: number, height: number }} picture @returns {{ x: number, y: number, side: number }}
+ */
+export function discIn({ data, width, height }) {
+  const reach = Math.max(2, Math.round(Math.min(width, height) * 0.03))
+  const at = (/** @type {number} */ x, /** @type {number} */ y) => (y * width + x) * 4
+  const corners = [[0, 0], [width - reach, 0], [0, height - reach], [width - reach, height - reach]]
+  const paper = [0, 1, 2, 3].map((k) => {
+    let sum = 0
+    for (const [cx, cy] of corners) for (let y = cy; y < cy + reach; y++) for (let x = cx; x < cx + reach; x++) sum += data[at(x, y) + k]
+    return sum / (corners.length * reach * reach)
+  })
+  let [x0, y0, x1, y1] = [width, height, -1, -1]
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = at(x, y)
+      const off = Math.abs(data[i + 3] - paper[3]) > 40 || Math.max(Math.abs(data[i] - paper[0]), Math.abs(data[i + 1] - paper[1]), Math.abs(data[i + 2] - paper[2])) > 36
+      if (!off) continue
+      x0 = Math.min(x0, x)
+      x1 = Math.max(x1, x)
+      y0 = Math.min(y0, y)
+      y1 = Math.max(y1, y)
+    }
+  }
+  const side = Math.max(x1 - x0, y1 - y0) + 1
+  // Nothing but paper, or hardly a disc: the whole picture.
+  if (x1 < 0 || side < Math.min(width, height) * 0.4) return { x: 0, y: 0, side: Math.min(width, height) }
+  return { x: Math.max(0, Math.min(width - side, (x0 + x1 + 1 - side) / 2)), y: Math.max(0, Math.min(height - side, (y0 + y1 + 1 - side) / 2)), side: Math.min(side, width, height) }
+}
+
+/** The real disc art, cut to the disc: what the mesh turns into the print. @param {CanvasImageSource & { width: number, height: number }} art @param {number} size */
+export function discArtPrint(art, size) {
+  const { c, g } = canvas(size, size)
+  const whole = Math.min(art.width, art.height)
+  const [left, top] = [(art.width - whole) / 2, (art.height - whole) / 2]
+  const look = Math.min(LOOKED_AT, whole)
+  const seen = canvas(look, look)
+  seen.g.drawImage(art, left, top, whole, whole, 0, 0, look, look)
+  const part = discIn(seen.g.getImageData(0, 0, look, look))
+  const k = whole / look
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(art, left + part.x * k, top + part.y * k, part.side * k, part.side * k, 0, 0, size, size)
+  return c
+}
+
+/**
+ * A disc with no art of its own: plain silver, and only its title printed on it, round the top, and the artist under.
+ * Never the cover, which is on the case.
+ * @param {Album} album @param {number} size @param {number} [number] which CD of a double case it is
+ */
+export function silverDisc(album, size, number = 0) {
+  const { c, g } = canvas(size, size)
+  const half = size / 2
+  const base = g.createRadialGradient(half, half, size * 0.1, half, half, half)
+  base.addColorStop(0, '#eceef1')
+  base.addColorStop(0.7, '#d3d6db')
+  base.addColorStop(1, '#bfc3ca')
+  g.fillStyle = base
+  g.fillRect(0, 0, size, size)
+  // The soft wedges of light a brushed silver face holds.
+  if (typeof g.createConicGradient === 'function') {
+    const sheen = g.createConicGradient(0.5, half, half)
+    for (let i = 0; i <= 8; i++) sheen.addColorStop(i / 8, i % 2 ? 'rgba(255,255,255,.16)' : 'rgba(110,116,128,.12)')
+    g.fillStyle = sheen
+    g.fillRect(0, 0, size, size)
+  }
+  g.fillStyle = 'rgba(28,30,34,.82)'
+  printAround(g, size, album.title.toUpperCase(), size * 0.375, 1, { scale: 3.4, most: 0.55 })
+  printAround(g, size, `${album.artist}${number ? ` · CD ${number}` : ''}`.toUpperCase(), size * 0.375, 1, { from: Math.PI / 2, scale: 2.2, flip: true, most: 0.55 })
+  g.fillStyle = 'rgba(28,30,34,.5)'
+  printAround(g, size, 'COMPACT DISC DIGITAL AUDIO', size * 0.474, 1, { from: 0 })
   return c
 }
 
@@ -273,10 +371,12 @@ function fitted(title, fits) {
  * The track list, as ink on the inside of the lid, in the spine's own lettering. Not a picture but
  * three masks: the ink as new in red, the ink that is left in green, the numbers in blue.
  * @param {CanvasImageSource} cover @param {Album} album @param {string[]} titles @param {number} [w] @param {number[]} [quiet] the ones that cannot sound: paler, and struck out
+ * @param {number[]} [discs] how many tracks each CD of a double case has: each gets its own columns, under its name, and its tracks are numbered from 1
  * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb }} how far each line reaches, and the ink of the one that sounds
  */
-export function trackList(cover, album, titles, w = 1408, quiet = []) {
-  const { rows, size } = listLayout(titles.length)
+export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length]) {
+  const { rows, size, heads } = listLayout(titles.length, discs)
+  const numbers = numbersOn(titles.length, discs)
   const cm = w / PRINT.width
   const { c, g } = canvas(w, Math.round(PRINT.height * cm))
   g.fillStyle = '#000'
@@ -284,14 +384,14 @@ export function trackList(cover, album, titles, w = 1408, quiet = []) {
   g.textBaseline = 'middle'
   const { random, face } = chances(album.id)
   const fontAt = (/** @type {number} */ cmHigh) => (g.font = face.replace('{s}', (cmHigh * cm).toFixed(1)))
-  const digits = String(titles.length).length
+  const digits = String(Math.max(...numbers, 1)).length
   const lengths = rows.map((row, i) => {
     const y = (row.y + row.height * 0.5) * cm
     fontAt(size * 0.8)
     const margin = rows.length > 1 ? g.measureText('0'.repeat(digits)).width + size * 0.62 * cm : 0
     g.fillStyle = '#f0f'
     g.textAlign = 'right'
-    if (margin) g.fillText(String(i + 1), row.x * cm + margin - size * 0.62 * cm, y)
+    if (margin) g.fillText(String(numbers[i] ?? i + 1), row.x * cm + margin - size * 0.62 * cm, y)
     g.textAlign = 'left'
     g.fillStyle = quiet.includes(i) ? '#800' : '#f00'
     const room = row.width * cm - margin
@@ -314,6 +414,12 @@ export function trackList(cover, album, titles, w = 1408, quiet = []) {
     g.restore()
     return (margin + wide(text) * squeeze) / cm
   })
+
+  // The name of each CD over its columns, in the ink of the numbers.
+  g.fillStyle = '#f0f'
+  g.textAlign = 'left'
+  fontAt(size * 1.05)
+  heads.forEach((head, d) => g.fillText(`CD ${d + 1}`, head.x * cm, (head.y + head.height * 0.55) * cm))
 
   const cloud = clouds(random)
   const wear = size < 0.42 ? 0.5 : 1 // small letters have little to lose

@@ -15,8 +15,12 @@ import sys
 import bmesh
 import bpy
 
+DOUBLE = '--double' in sys.argv
 W, H, D = 14.2, 12.4, 1.25
 X0, X1, Y1, Z1 = -W / 2, W / 2, H / 2, D / 2
+HINGE = -6.35  # the middle of the spine column: what the lid, and the leaf of a double case, turn about
+DROP = 0.92  # how far below the front tray the second disc's lies, in a double case
+ZB = Z1 + DROP if DOUBLE else Z1  # how far back the case goes
 COL = X0 + 1.5  # where the tray starts, right of the spine column
 DISC = (COL + (X1 - COL) / 2 - 0.02, 0.0)
 R_WELL, R_DISC, R_PRINT, R_HOLE = 5.8, 5.65, 1.57, 0.76
@@ -146,94 +150,108 @@ add('lid', bm)
 
 # --- Base ------------------------------------------------------------------------------------------
 bm = bmesh.new()
-cup(bm, (COL - 0.04, -Y1, X1, Y1, (0.1, 0.45, 0.45, 0.1)), 0.12, -0.03, -Z1 + 0.12, -Z1)
+cup(bm, (COL - 0.04, -Y1, X1, Y1, (0.1, 0.45, 0.45, 0.1)), 0.12, -0.03, -ZB + 0.12, -ZB)
 # The spine column is one clear box as deep as the case: a single pane over the whole spine.
-cup(bm, (X0, -Y1, COL - 0.05, Y1, (0.3, 0.06, 0.06, 0.3)), 0.07, -Z1 + 0.02, Z1 - 0.09, Z1 - 0.02, fillet=0.07)
+cup(bm, (X0, -Y1, COL - 0.05, Y1, (0.3, 0.06, 0.06, 0.3)), 0.07, -ZB + 0.02, Z1 - 0.09, Z1 - 0.02, fillet=0.07)
 box(bm, X1 - 0.05, X1 + 0.02, -0.5, 0.5, -0.3, -0.06)
 add('base', bm)
 
-# The tray: a plate with a round well, so the disc sits in a thin ring of light.
-bm = bmesh.new()
-outline = rounded(COL + 0.06, -Y1 + 0.16, X1 - 0.16, Y1 - 0.16, (0.06, 0.4, 0.4, 0.06))
-N = 96
-hole = [(DISC[0] + R_WELL * math.cos(2 * math.pi * i / N), DISC[1] + R_WELL * math.sin(2 * math.pi * i / N)) for i in range(N)]
-ov = [bm.verts.new(to_blender((x, y, Z_TRAY))) for x, y in outline]
-hv = [bm.verts.new(to_blender((x, y, Z_TRAY))) for x, y in hole]
-edges = [bm.edges.new((v[i], v[(i + 1) % len(v)])) for v in (ov, hv) for i in range(len(v))]
-bmesh.ops.triangle_fill(bm, use_beauty=True, edges=edges)
-for f in bm.faces:
-    f.normal_update()
-    if f.normal.y > 0:
-        f.normal_flip()
-# Well: a rolled lip, the wall and the floor.
-lathe(bm, DISC, [(R_WELL + 0.07, Z_TRAY + 0.002), (R_WELL + 0.04, Z_TRAY + 0.035), (R_WELL, Z_TRAY + 0.04), (R_WELL - 0.04, Z_TRAY + 0.02), (R_WELL - 0.07, Z_TRAY - 0.06), (R_WELL - 0.09, Z_TRAY - 0.12)], 128)
-lathe(bm, DISC, [(R_WELL - 0.09, Z_TRAY - 0.12), (1.75, Z_TRAY - 0.12)], 96)
-lathe(bm, DISC, [(1.75, Z_TRAY - 0.12), (1.72, Z_TRAY - 0.03), (1.66, Z_TRAY), (0.8, Z_TRAY)], 96)
-add('tray', bm, angle=28, closed=False)
+def tray_set(sfx, dz, arms=False):
+    """A tray with its hub, corner rings and disc, `dz` lower than the single case's. `arms`: it hangs from the spine, as a leaf."""
+    zt, zd = Z_TRAY + dz, Z_DISC + dz
+    # The tray: a plate with a round well, so the disc sits in a thin ring of light.
+    bm = bmesh.new()
+    outline = rounded(COL + 0.06, -Y1 + 0.16, X1 - 0.16, Y1 - 0.16, (0.06, 0.4, 0.4, 0.06))
+    N = 96
+    hole = [(DISC[0] + R_WELL * math.cos(2 * math.pi * i / N), DISC[1] + R_WELL * math.sin(2 * math.pi * i / N)) for i in range(N)]
+    ov = [bm.verts.new(to_blender((x, y, zt))) for x, y in outline]
+    hv = [bm.verts.new(to_blender((x, y, zt))) for x, y in hole]
+    edges = [bm.edges.new((v[i], v[(i + 1) % len(v)])) for v in (ov, hv) for i in range(len(v))]
+    bmesh.ops.triangle_fill(bm, use_beauty=True, edges=edges)
+    for f in bm.faces:
+        f.normal_update()
+        if f.normal.y > 0:
+            f.normal_flip()
+    if arms:  # two small arms reach from the plate to the hinge, past the ends of the folded paper
+        for s in (-1, 1):
+            y0, y1 = sorted((s * (Y1 - 0.25), s * (Y1 - 0.1)))
+            box(bm, HINGE - 0.2, COL + 0.2, y0, y1, zt - 0.1, zt)
+    # Well: a rolled lip, the wall and the floor.
+    lathe(bm, DISC, [(R_WELL + 0.07, zt + 0.002), (R_WELL + 0.04, zt + 0.035), (R_WELL, zt + 0.04), (R_WELL - 0.04, zt + 0.02), (R_WELL - 0.07, zt - 0.06), (R_WELL - 0.09, zt - 0.12)], 128)
+    lathe(bm, DISC, [(R_WELL - 0.09, zt - 0.12), (1.75, zt - 0.12)], 96)
+    lathe(bm, DISC, [(1.75, zt - 0.12), (1.72, zt - 0.03), (1.66, zt), (0.8, zt)], 96)
+    add('tray' + sfx, bm, angle=28, closed=False)
 
-# Corner rings: what is left of a torus outside the well.
-bm = bmesh.new()
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        cx, cy = DISC[0] + sx * 4.12, DISC[1] + sy * 4.1
-        tube, major, nu, nv = 0.2, 1.1, 72, 28
-        keep = [i for i in range(nu) if math.hypot(cx + major * math.cos(2 * math.pi * i / nu) - DISC[0], cy + major * math.sin(2 * math.pi * i / nu) - DISC[1]) > R_WELL - 0.02]
-        start = next(i for i in keep if (i - 1) % nu not in keep)
-        rows = []
-        for k in range(len(keep)):
-            a = 2 * math.pi * ((start + k) % nu) / nu
-            taper = min(1, 0.55 + 0.25 * min(k, len(keep) - 1 - k))
-            row = []
-            for j in range(nv):
-                b = 2 * math.pi * j / nv
-                # Nearly square: flat faces stay clear and the four edges draw thin lines of light.
-                cu, cv = (math.copysign(abs(f(b)) ** 0.42, f(b)) for f in (math.cos, math.sin))
-                r = major + tube * taper * cu
-                row.append(bm.verts.new(to_blender((cx + r * math.cos(a), cy + r * math.sin(a), Z_TRAY + 0.02 + tube * taper * cv))))
-            rows.append(row)
-        for a, b in zip(rows, rows[1:]):
-            for j in range(nv):
-                bm.faces.new((a[j], b[j], b[(j + 1) % nv], a[(j + 1) % nv]))
-        bm.faces.new(rows[0])
-        bm.faces.new(rows[-1][::-1])
-add('rings', bm, angle=60, closed=False)
+    # Corner rings: what is left of a torus outside the well.
+    bm = bmesh.new()
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cx, cy = DISC[0] + sx * 4.12, DISC[1] + sy * 4.1
+            tube, major, nu, nv = 0.2, 1.1, 72, 28
+            keep = [i for i in range(nu) if math.hypot(cx + major * math.cos(2 * math.pi * i / nu) - DISC[0], cy + major * math.sin(2 * math.pi * i / nu) - DISC[1]) > R_WELL - 0.02]
+            start = next(i for i in keep if (i - 1) % nu not in keep)
+            rows = []
+            for k in range(len(keep)):
+                a = 2 * math.pi * ((start + k) % nu) / nu
+                taper = min(1, 0.55 + 0.25 * min(k, len(keep) - 1 - k))
+                row = []
+                for j in range(nv):
+                    b = 2 * math.pi * j / nv
+                    # Nearly square: flat faces stay clear and the four edges draw thin lines of light.
+                    cu, cv = (math.copysign(abs(f(b)) ** 0.42, f(b)) for f in (math.cos, math.sin))
+                    r = major + tube * taper * cu
+                    row.append(bm.verts.new(to_blender((cx + r * math.cos(a), cy + r * math.sin(a), zt + 0.02 + tube * taper * cv))))
+                rows.append(row)
+            for a, b in zip(rows, rows[1:]):
+                for j in range(nv):
+                    bm.faces.new((a[j], b[j], b[(j + 1) % nv], a[(j + 1) % nv]))
+            bm.faces.new(rows[0])
+            bm.faces.new(rows[-1][::-1])
+    add('rings' + sfx, bm, angle=60, closed=False)
 
-# Hub: twelve sprung fingers inside a collar.
-bm = bmesh.new()
-lathe(bm, DISC, [(0.82, Z_TRAY), (0.8, Z_DISC + 0.1), (0.76, Z_DISC + 0.14), (0.71, Z_DISC + 0.13), (0.69, Z_DISC + 0.04)], 72)
-for k in range(12):
-    a = 2 * math.pi * k / 12
-    prof = [(0.68, 0.17, 0.145), (0.6, 0.2, 0.125), (0.48, 0.17, 0.1), (0.36, 0.1, 0.07), (0.27, 0.0, 0.035)]
-    top, bot = [], []
-    for r, z, w in prof:
-        for lst, dz in ((top, 0), (bot, -0.07)):
-            lst.append([bm.verts.new(to_blender((DISC[0] + r * math.cos(a) - t * w * math.sin(a), DISC[1] + r * math.sin(a) + t * w * math.cos(a), Z_DISC + z + dz - 0.05 * t * t))) for t in (-1, 0, 1)])
-    for i in range(len(prof) - 1):
-        for j in range(2):
-            bm.faces.new((top[i][j], top[i + 1][j], top[i + 1][j + 1], top[i][j + 1]))
-            bm.faces.new((bot[i][j], bot[i][j + 1], bot[i + 1][j + 1], bot[i + 1][j]))
-        bm.faces.new((top[i][0], bot[i][0], bot[i + 1][0], top[i + 1][0]))
-        bm.faces.new((top[i][2], top[i + 1][2], bot[i + 1][2], bot[i][2]))
-    bm.faces.new((top[-1][0], bot[-1][0], bot[-1][1], bot[-1][2], top[-1][2], top[-1][1]))
-add('hub', bm, angle=40, closed=False)
+    # Hub: twelve sprung fingers inside a collar.
+    bm = bmesh.new()
+    lathe(bm, DISC, [(0.82, zt), (0.8, zd + 0.1), (0.76, zd + 0.14), (0.71, zd + 0.13), (0.69, zd + 0.04)], 72)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        prof = [(0.68, 0.17, 0.145), (0.6, 0.2, 0.125), (0.48, 0.17, 0.1), (0.36, 0.1, 0.07), (0.27, 0.0, 0.035)]
+        top, bot = [], []
+        for r, z, w in prof:
+            for lst, dz in ((top, 0), (bot, -0.07)):
+                lst.append([bm.verts.new(to_blender((DISC[0] + r * math.cos(a) - t * w * math.sin(a), DISC[1] + r * math.sin(a) + t * w * math.cos(a), zd + z + dz - 0.05 * t * t))) for t in (-1, 0, 1)])
+        for i in range(len(prof) - 1):
+            for j in range(2):
+                bm.faces.new((top[i][j], top[i + 1][j], top[i + 1][j + 1], top[i][j + 1]))
+                bm.faces.new((bot[i][j], bot[i][j + 1], bot[i + 1][j + 1], bot[i + 1][j]))
+            bm.faces.new((top[i][0], bot[i][0], bot[i + 1][0], top[i + 1][0]))
+            bm.faces.new((top[i][2], top[i + 1][2], bot[i + 1][2], bot[i][2]))
+        bm.faces.new((top[-1][0], bot[-1][0], bot[-1][1], bot[-1][2], top[-1][2], top[-1][1]))
+    add('hub' + sfx, bm, angle=40, closed=False)
 
-# --- Disc ------------------------------------------------------------------------------------------
-T = 0.12  # thickness
-bm = bmesh.new()
-lathe(bm, DISC, [(R_DISC - 0.03, Z_DISC + T), (R_PRINT, Z_DISC + T)], 160)
-add('print', bm, closed=False)
-bm = bmesh.new()
-lathe(bm, DISC, [(R_PRINT, Z_DISC), (R_DISC - 0.03, Z_DISC)], 160)
-add('mirror', bm, closed=False)
-bm = bmesh.new()
-lathe(bm, DISC, [(R_DISC - 0.03, Z_DISC), (R_DISC, Z_DISC + 0.03), (R_DISC, Z_DISC + T - 0.03), (R_DISC - 0.03, Z_DISC + T)], 160)
-add('edge', bm, angle=80, closed=False)
-bm = bmesh.new()
-lathe(bm, DISC, [(R_PRINT + 0.005, Z_DISC + T), (R_PRINT - 0.02, Z_DISC + T + 0.02), (R_PRINT - 0.06, Z_DISC + T), (R_HOLE + 0.03, Z_DISC + T), (R_HOLE, Z_DISC + T - 0.03), (R_HOLE, Z_DISC + 0.03), (R_HOLE + 0.03, Z_DISC), (R_PRINT, Z_DISC)], 128)
-add('inner', bm, angle=50)
+    # The disc
+    bm = bmesh.new()
+    lathe(bm, DISC, [(R_DISC - 0.03, zd + T), (R_PRINT, zd + T)], 160)
+    add('print' + sfx, bm, closed=False)
+    bm = bmesh.new()
+    lathe(bm, DISC, [(R_PRINT, zd), (R_DISC - 0.03, zd)], 160)
+    add('mirror' + sfx, bm, closed=False)
+    bm = bmesh.new()
+    lathe(bm, DISC, [(R_DISC - 0.03, zd), (R_DISC, zd + 0.03), (R_DISC, zd + T - 0.03), (R_DISC - 0.03, zd + T)], 160)
+    add('edge' + sfx, bm, angle=80, closed=False)
+    bm = bmesh.new()
+    lathe(bm, DISC, [(R_PRINT + 0.005, zd + T), (R_PRINT - 0.02, zd + T + 0.02), (R_PRINT - 0.06, zd + T), (R_HOLE + 0.03, zd + T), (R_HOLE, zd + T - 0.03), (R_HOLE, zd + 0.03), (R_HOLE + 0.03, zd), (R_PRINT, zd)], 128)
+    add('inner' + sfx, bm, angle=50)
+
+
+T = 0.12  # a disc's thickness
+if DOUBLE:
+    tray_set('', -DROP)
+    tray_set('_a', 0, arms=True)
+else:
+    tray_set('', 0)
 
 # --- Inlay: a strip folded into a square tube inside the spine column --------------------------------
-PX0, PX1, PY, PZ0, PZ1 = X0 + 0.2, COL - 0.22, Y1 - 0.28, -Z1 + 0.16, Z1 - 0.2
+PX0, PX1, PY, PZ0, PZ1 = X0 + 0.2, COL - 0.22, Y1 - 0.28, -ZB + 0.16, Z1 - 0.2
 
 
 def quad(name, corners):

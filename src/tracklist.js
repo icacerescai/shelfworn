@@ -16,11 +16,25 @@ const GAP = 0.4 // between columns
 
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} Row
- * @typedef {{ rows: Row[], size: number }} Layout `size` is the height of the letters' box
+ * @typedef {{ rows: Row[], size: number, heads: Row[] }} Layout `size` is the height of the letters' box; `heads`: where each disc's name goes, when there is more than one disc
  */
 
-/** @param {number} count @returns {Layout} */
-export function listLayout(count) {
+const HEAD = 0.85 // the height of a disc's name over its columns
+
+/** Whether `discs` really divides `count` tracks among several CDs. @param {number} count @param {number[]} discs */
+const isSplit = (count, discs) => discs.length > 1 && discs.every((n) => n > 0) && discs.reduce((a, b) => a + b, 0) === count
+
+/** Each track's number on its own CD, from 1: one count for a case with one disc. @param {number} count @param {number[]} [discs] */
+export const numbersOn = (count, discs = [count]) => (isSplit(count, discs) ? discs.flatMap((n) => Array.from({ length: n }, (_, i) => i + 1)) : Array.from({ length: count }, (_, i) => i + 1))
+
+/**
+ * Where the lines of a list go. A case with two discs gives each its own columns under its own name, one line for each track
+ * in the disc's order, so a track's place in the list is its place in the album.
+ * @param {number} count @param {number[]} [discs] how many tracks each disc has, when there are several
+ * @returns {Layout}
+ */
+export function listLayout(count, discs = [count]) {
+  if (isSplit(count, discs)) return layoutOfDiscs(discs)
   const columns = count <= 16 ? 1 : Math.max(2, Math.ceil(count / 24))
   const lines = Math.ceil(count / columns)
   // A single column has the lid to itself, and takes it.
@@ -34,7 +48,30 @@ export function listLayout(count) {
     width,
     height: pitch
   }))
-  return { rows, size: Math.min(sizeMost, pitch * 0.8) }
+  return { rows, size: Math.min(sizeMost, pitch * 0.8), heads: [] }
+}
+
+/** @param {number[]} discs @returns {Layout} */
+function layoutOfDiscs(discs) {
+  const each = discs.map((n) => (n <= 16 ? 1 : Math.max(2, Math.ceil(n / 24))))
+  const columns = each.reduce((a, b) => a + b, 0)
+  const lines = discs.map((n, d) => Math.ceil(n / each[d]))
+  const most = Math.max(...lines)
+  const pitch = Math.min(0.76, (PRINT.height - 2 * TOP - HEAD) / most)
+  const width = (PRINT.width - SIDE - RIGHT - GAP * (columns - 1)) / columns
+  const top = (PRINT.height - HEAD - pitch * most) / 2
+  /** @type {Row[]} */
+  const rows = []
+  /** @type {Row[]} */
+  const heads = []
+  let column = 0
+  discs.forEach((n, d) => {
+    const x = (/** @type {number} */ c) => SIDE + c * (width + GAP)
+    heads.push({ x: x(column), y: top, width: width * each[d] + GAP * (each[d] - 1), height: HEAD })
+    for (let j = 0; j < n; j++) rows.push({ x: x(column + Math.floor(j / lines[d])), y: top + HEAD + (j % lines[d]) * pitch, width, height: pitch })
+    column += each[d]
+  })
+  return { rows, size: Math.min(0.42, pitch * 0.8), heads }
 }
 
 /**

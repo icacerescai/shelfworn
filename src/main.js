@@ -18,6 +18,8 @@ import { createBeams, colourOf } from './beams.js'
 import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.js'
 import { pull } from './spring.js'
 import { createStage, maskTexture, skinTexture } from './stage.js'
+import { discsOf, firstOfDisc } from './discs.js'
+import { getSkin, onSkinChange, setSkin } from './skin.js'
 import { createGlass } from './glass.js'
 import { createHud, FIRST, LONGER } from './hud.js'
 import { createMenu } from './menu.js'
@@ -83,7 +85,12 @@ function noCard() {
 let unanswered = 0
 /** Pictures since anything but a steady disc moved. */
 let calm = 0
+/** Whether a case in this collection holds exactly two discs: a boxed set of more is one disc and a longer list.  @param {Album} album */
+const isDouble = (album) => album.discs === 2
+// `?skin=classic` says it whatever was kept, for the tools.
+if (query.has('skin')) setSkin(query.get('skin') ?? '')
 const stage = await createStage(canvas, {
+  doubles: albums.some(isDouble),
   // `?light` and `?full` say it whatever the card is.
   light: (card) => away || query.has('light') || (!query.has('full') && valuesOf(video, card, weak).glass === 'simple'),
   taken() {
@@ -157,7 +164,7 @@ async function askRoom(patience = 700) {
 
 // --- Skins: each album's textures, made when its case comes near -----------------------------------
 
-/** @type {Map<string, { skin: Skin | null, used: number }>} */
+/** `style`: the look it was made for; `busy`: another is being made to take its place. @type {Map<string, { skin: Skin | null, used: number, style: import('./skin.js').Skin, busy?: boolean }>} */
 const skins = new Map()
 /** @type {Album[]} */
 let wanted = []
@@ -176,22 +183,28 @@ const order = (/** @type {Album} */ album, /** @type {object} */ how) =>
     jobs.set(++lastJob, resolve)
     painter.postMessage({ job: lastJob, album, small: away, ...how })
   })
-/** @type {(album: Album, how: { least: number, most: number, label: number }) => Promise<{ print: Pixels, spine: Pixels | null, native: number, blind: boolean }>} */
+/** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin }) => Promise<{ print: Pixels, print2: Pixels | null, front: Pixels | null, spine: Pixels | null, native: number, blind: boolean }>} */
 const paint = order
 /** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number] }>} */
-const paintList = (album, tracks, wide) => order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide })
+const paintList = (album, tracks, wide) => order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count) })
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
 
+/** Whether an album has no skin yet, or has one made for another look of the case, and is not being made now. @param {Album} album */
+const isStale = (album) => {
+  const entry = skins.get(album.id)
+  return !entry || (entry.style !== getSkin() && !entry.busy)
+}
+
 /** The next album to paint: one on screen, or else one that soon could be, while there is room. */
 function nextToPaint() {
-  const seen = wanted.find((a) => !skins.has(a.id))
+  const seen = wanted.find(isStale)
   if (seen || skins.size >= Math.min(KEEP, albums.length)) return seen
   const centre = Math.round(state.goal)
   for (let k = 0; k <= albums.length; k++) {
     for (const slot of [centre + k, centre - k]) {
       const album = rows.album(slot)
-      if (!skins.has(album.id)) return album
+      if (isStale(album)) return album
     }
   }
 }
@@ -210,11 +223,14 @@ function send(texture) {
   return sent
 }
 
-/** @param {Album} album @param {number} size the print's pixels @param {number} spineWide @returns {Promise<Skin>} */
-async function makeSkin(album, size, spineWide) {
-  const { print, spine, native, blind } = await paint(album, { least: size, most: size, label: spineWide })
-  const skin = { print: skinTexture(print, stage.anisotropy), label: skinTexture(/** @type {Pixels} */ (spine), stage.anisotropy), native, blind }
-  await Promise.all([send(skin.print), send(skin.label)])
+/** Gives back what a skin took of the card. @param {Partial<Skin>} skin */
+const freeSkin = (skin) => void [skin.print, skin.print2, skin.front, skin.label].forEach((t) => t?.dispose())
+/** @param {Album} album @param {number} size the print's pixels @param {number} spineWide @param {import('./skin.js').Skin} [style] @returns {Promise<Skin>} */
+async function makeSkin(album, size, spineWide, style = getSkin()) {
+  const { print, print2, front, spine, native, blind } = await paint(album, { least: size, most: size, label: spineWide, skin: style })
+  const texture = (/** @type {Pixels} */ pixels) => skinTexture(pixels, stage.anisotropy)
+  const skin = { print: texture(print), label: texture(/** @type {Pixels} */ (spine)), native, blind, ...(print2 ? { print2: texture(print2) } : {}), ...(front ? { front: texture(front) } : {}) }
+  await Promise.all([skin.print, skin.print2, skin.front, skin.label].flatMap((t) => (t ? [send(t)] : [])))
   return skin
 }
 
@@ -223,20 +239,36 @@ async function makeNext() {
   const album = nextToPaint()
   if (!album) return
   making++
-  const entry = { skin: /** @type {Skin | null} */ (null), used: performance.now() }
+  const style = getSkin()
+  const entry = skins.get(album.id) ?? { skin: /** @type {Skin | null} */ (null), used: performance.now(), style }
+  entry.busy = true
   skins.set(album.id, entry)
-  entry.skin = await makeSkin(album, LIST_PRINT, 128)
+  // What was there stays on the case until its new look is ready.
+  const made = await makeSkin(album, LIST_PRINT, 128, style)
+  if (entry.skin) freeSkin(entry.skin)
+  Object.assign(entry, { skin: made, style, busy: false })
   making--
   for (const [id, old] of [...skins].sort((a, b) => a[1].used - b[1].used)) {
     if (skins.size <= KEEP) break
-    if (!old.skin || wanted.some((a) => a.id === id)) continue
-    old.skin.print.dispose()
-    old.skin.label.dispose()
+    if (!old.skin || old.busy || wanted.some((a) => a.id === id)) continue
+    freeSkin(old.skin)
     skins.delete(id)
   }
   if (wanted.includes(album)) wake()
   void makeNext()
 }
+
+// The person's choice of skin, for every view: what is on the screen is made again, one case after another.
+onSkinChange(() => {
+  dropNear(() => false)
+  const c = state.chosen
+  if (c?.finer) {
+    freeSkin(c.finer)
+    c.finer = null
+    void printClose(c)
+  }
+  wake()
+})
 
 // Zoomed in, the few cases looked at get finer textures, and lose them when the picture goes back.
 const NEAR = { most: 4, print: away ? CLOSE_PRINT : 2048, spine: 384, list: 2816 }
@@ -246,8 +278,7 @@ const near = new Map()
 function dropNear(/** @type {(id: string) => boolean} */ keep) {
   for (const [id, { skin }] of near) {
     if (keep(id)) continue
-    skin?.print.dispose()
-    skin?.label.dispose()
+    if (skin) freeSkin(skin)
     near.delete(id)
   }
 }
@@ -268,10 +299,7 @@ async function lookNear() {
   if (near.get(album.id) === entry) {
     entry.skin = skin
     wake()
-  } else {
-    skin.print.dispose()
-    skin.label.dispose()
-  }
+  } else freeSkin(skin)
   void lookNear()
 }
 
@@ -294,7 +322,7 @@ const chances = new Map(albums.map(({ id }) => {
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
  * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
  *   wide: number, vivid: [number, number, number], mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard
- * @typedef {{ album: Album, print: import('three').Texture | null, list: List | null, yaw: number, pitch: number, dyaw: number, dpitch: number,
+ * @typedef {{ album: Album, finer: Partial<Skin> | null, list: List | null, yaw: number, pitch: number, dyaw: number, dpitch: number,
  *   open: number, opening: boolean, reading: number, words: number }} Chosen `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
 const state = {
@@ -791,6 +819,29 @@ function rowFor(/** @type {string} */ key, /** @type {number} */ o) {
   return row
 }
 
+/** The CD each track of a case of two is on, by the track's id: 0 or 1. @type {Map<string, number>} */
+const trackDisc = new Map()
+/** Which CD of the album that sounds sounds: the first, until it is known. */
+const playingDisc = () => (now.trackId ? trackDisc.get(now.trackId) ?? 0 : 0)
+/** Learns which of the two CDs each track of a case is on. @param {string} albumId */
+async function learnDiscs(albumId) {
+  const tracks = /** @type {import('./discs.js').Tracked[]} */ (await answer(`/api/tracks/${albumId}`).catch(() => []))
+  discsOf(tracks).forEach((d, i) => tracks.slice(d.from, d.from + d.count).forEach((t) => trackDisc.set(t.id, Math.min(i, 1))))
+  wake()
+}
+/** How far the first tray of a case of two swings from the spine when the lid is open, in half turns: far enough for both discs to show. */
+const LEAF = 0.33
+/**
+ * What is placed for the discs of a case: one that turns, or for two, which of them does. The disc that sounds is the one that turns.
+ * @param {Album} album @param {number} spin where the disc that turns is @param {number} open how far the lid is open
+ */
+function discsFor(album, spin, open) {
+  if (!isDouble(album)) return { spin }
+  const on = now.albumId === album.id ? playingDisc() : 0
+  const swing = Math.max(0, (open - 0.3) / 0.7)
+  return { double: true, playing: on, leaf: LEAF * swing * swing * (3 - 2 * swing), spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
+}
+
 function arrange() {
   placed = []
   slots = []
@@ -804,9 +855,9 @@ function arrange() {
     placed.push(withWords({
       position: new Vector3(REST.shut.x, y * o, REST.shut.z + (REST.open.z - REST.shut.z) * o - 9 * (1 - come)),
       quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55) - 0.16 * (1 - come), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
-      skin: near.get(c.album.id)?.skin ?? { ...skin, print: c.print ?? skin.print },
+      skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer },
       open: o,
-      spin: discOf(c.album.id).spin + roll * o, // what is on the disc stays upright
+      ...discsFor(c.album, discOf(c.album.id).spin + roll * o, o), // what is on the disc stays upright
       tall,
       album: c.album.id,
       list: c.list,
@@ -847,7 +898,7 @@ function arrange() {
     if (out) pose.position.add(new Vector3(...[0, 1, 2].map((axis) => out * share(parts, (v) => v.out?.[axis] ?? 0))))
     // In the views the volume shows on the disc that sounds, or else on the one in front.
     const marked = now.albumId ? now.albumId === id : slot === Math.round(state.goal)
-    placed.push({ ...pose, skin, open: 0, spin, album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0, ...(marked ? { gauge: { ...gauge, trackShows: 0 } } : {}) })
+    placed.push({ ...pose, skin, open: 0, ...discsFor(album, spin, 0), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0, ...(marked ? { gauge: { ...gauge, trackShows: 0 } } : {}) })
     slots.push(slot)
   }
 }
@@ -1109,7 +1160,7 @@ function bringClose(album, pose) {
   putBack()
   zoomOut(true)
   /** @type {Chosen} */
-  const c = { album, print: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, opening: false, reading: 0, words: 0, ...pose }
+  const c = { album, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, opening: false, reading: 0, words: 0, ...pose }
   state.chosen = c
   if (showsWords()) c.reading = 1 // it comes to its place already
   controls()
@@ -1118,12 +1169,13 @@ function bringClose(album, pose) {
 
 /** Close up, the print deserves every pixel the cover has. @param {Chosen} c */
 async function printClose(c) {
-  const { print } = await paint(c.album, { least: LIST_PRINT, most: CLOSE_PRINT, label: 0 })
-  const finer = skinTexture(print, stage.anisotropy)
-  if (state.chosen === c) await send(finer)
-  if (state.chosen !== c) return finer.dispose()
-  c.print?.dispose()
-  c.print = finer
+  const { print, print2, front } = await paint(c.album, { least: LIST_PRINT, most: CLOSE_PRINT, label: 0, skin: getSkin() })
+  const texture = (/** @type {Pixels} */ pixels) => skinTexture(pixels, stage.anisotropy)
+  const finer = { print: texture(print), ...(print2 ? { print2: texture(print2) } : {}), ...(front ? { front: texture(front) } : {}) }
+  if (state.chosen === c) await Promise.all(Object.values(finer).map(send))
+  if (state.chosen !== c) return freeSkin(finer)
+  if (c.finer) freeSkin(c.finer)
+  c.finer = finer
   wake()
 }
 
@@ -1137,13 +1189,13 @@ async function printList(/** @type {Chosen} */ c) {
   if (state.chosen === c) await send(sheet)
   if (state.chosen !== c) return sheet.dispose()
   const none = () => ({ row: -1, rect: null, amount: 0 })
-  c.list = { tracks, layout: listLayout(tracks.length), lengths, ink: sheet, wide: 1408, vivid, mark: 0, lit: [none(), none(), none()], over: -1 }
+  c.list = { tracks, layout: listLayout(tracks.length, discsOf(tracks).map((d) => d.count)), lengths, ink: sheet, wide: 1408, vivid, mark: 0, lit: [none(), none(), none()], over: -1 }
   tellQuiet(c)
   wake()
 }
 
 function putBack() {
-  state.chosen?.print?.dispose()
+  if (state.chosen?.finer) freeSkin(state.chosen.finer)
   state.chosen?.list?.ink.dispose()
   state.chosen = null
 }
@@ -1293,6 +1345,8 @@ const player = createPlayer(output, {
   changed({ playing, albumId, trackId }) {
     if (now.playing === playing && now.albumId === albumId && now.trackId === trackId) return
     Object.assign(now, { playing, albumId, trackId })
+    const album = albums.find((a) => a.id === albumId)
+    if (album && isDouble(album) && trackId && !trackDisc.has(trackId)) void learnDiscs(album.id)
     if (playing && snake.awaits) {
       if (albumId === snake.awaits) wakeSnake()
       snake.awaits = null
@@ -1319,6 +1373,17 @@ function playOrPause() {
   if (albumId !== now.albumId) void player.play(albumId)
   else void (pauses ? player.pause() : player.resume())
   if (pauses) touches.did('pause') // the music is gone already: it is heard as in silence
+}
+/**
+ * A click on a disc of the open case: it sounds, or stops if it already does. Of two, the one clicked.
+ * @param {Chosen} c @param {number} disc 0 or 1
+ */
+function playDisc(c, disc) {
+  const tracks = c.list?.tracks
+  const mine = now.albumId === c.album.id
+  if (!isDouble(c.album) || !tracks || (mine && playingDisc() === disc)) return playOrPause()
+  const first = firstOfDisc(tracks, disc)
+  if (first) playTrack(c.album.id, first.id)
 }
 /** @param {1 | -1} by */
 function skip(by) {
@@ -1365,11 +1430,11 @@ function showRing() {
   wake()
 }
 /** Whether a point of the page is on that ring, while it shows. @param {number} x @param {number} y */
-const onRing = (x, y) => Boolean(gauge.trackShows > 0.3 && state.chosen?.opening && state.chosen.open > 0.9 && now.albumId === state.chosen.album.id && output !== 'aimp' && player.position() && stage.roundDisc(placed[0], x, y)?.near)
+const onRing = (x, y) => Boolean(gauge.trackShows > 0.3 && state.chosen?.opening && state.chosen.open > 0.9 && now.albumId === state.chosen.album.id && output !== 'aimp' && player.position() && stage.roundDisc(placed[0], x, y, placed[0].playing ?? 0)?.near)
 /** Takes the track to where the hand is round the disc. It stops at its ends, and does not jump from one to the other. @param {number} x @param {number} y */
 function ringTo(x, y, first = false) {
   const place = player.position()
-  const at = place && placed[0] ? stage.roundDisc(placed[0], x, y) : null
+  const at = place && placed[0] ? stage.roundDisc(placed[0], x, y, placed[0].playing ?? 0) : null
   if (!place || !at) return
   const was = (seeking ?? place.at) / place.of
   seeking = Math.min(0.995, !first && Math.abs(at.turn - was) > 0.5 ? Math.round(was) : at.turn) * place.of
@@ -1530,7 +1595,7 @@ canvas.addEventListener('pointerup', (e) => {
   const c = state.chosen
   const track = c?.list?.tracks[trackUnder(e.clientX, e.clientY)]
   if (c && track) playTrack(c.album.id, track.id)
-  else if (c?.opening && stage.onDisc(placed[0], e.clientX, e.clientY)) playOrPause()
+  else if (c?.opening && stage.onDisc(placed[0], e.clientX, e.clientY)) playDisc(c, stage.discUnder(placed[0], e.clientX, e.clientY))
   else if (c) toggleLid()
   else choose(slots[i])
   showRing() // a finger does not move before it comes down
@@ -1862,8 +1927,7 @@ async function drawAgain() {
     const skin = await makeSkin(album, LIST_PRINT, 128)
     const leaves = skins.get(id) === entry ? old : skin
     if (leaves === old) entry.skin = skin
-    leaves.print.dispose()
-    leaves.label.dispose()
+    freeSkin(leaves)
     wake()
   }
 }
@@ -1932,7 +1996,9 @@ Object.assign(window, {
     /** Every case in reach has its picture. */
     shown: () => wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin),
     /** And so does every other there is room for. */
-    ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin)
+    ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && skins.get(a.id)?.style === getSkin()),
+    /** The skin of the cases, and a way to change it, for the tools. */
+    skin: { get: getSkin, set: setSkin }
   }
 })
 

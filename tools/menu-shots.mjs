@@ -1,11 +1,12 @@
 ﻿import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import sharp from 'sharp'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
 
 await mkdir('shots/menu', { recursive: true })
 for (const [width, height] of [[1366, 768], [1920, 1080]]) {
-  const { page, close } = await openPage({ width, height, gpu: false, collection: pretendCollection(20), open: true })
+  const { page, close } = await openPage({ width, height, gpu: false, collection: pretendCollection(20, { art: true }), open: true })
   try {
     await page.evaluate(async () => {
       const cds = /** @type {any} */ (window).cds
@@ -48,9 +49,30 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     for (const lang of ['en', 'es']) {
       await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[3]).click())
       await page.click(`#menu .menu-help .language [data-key=${lang}]`)
+      assert.equal(await page.$eval('#menu .order-label', (e) => e.textContent), lang === 'es' ? 'Ordenar por' : 'Sort by')
       for (let i = 0; i < 4; i++) {
         await page.$$eval('#menu .section-tab', (tabs, n) => /** @type {HTMLElement} */ (tabs[n]).click(), i)
         await new Promise((resolve) => setTimeout(resolve, 250))
+        if (i === 1) {
+          const pictures = []
+          for (const skin of ['classic', 'translucent', 'classic']) {
+            await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
+            await page.click(`#menu .appearance [data-key=${skin}]`)
+            assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.skin.get()), skin)
+            assert.equal(await page.evaluate(() => localStorage.getItem('skin')), skin)
+            await page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
+            await page.evaluate(() => {
+              const cds = /** @type {any} */ (window).cds
+              cds.freeze(true)
+              cds.render()
+            })
+            assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.placed().some((/** @type {any} */ c) => Boolean(c.skin.front))), skin === 'classic', 'the scene receives the selected skin')
+            assert.equal(await page.$eval(`#menu .appearance [data-key=${skin}]`, (e) => e.getAttribute('aria-pressed')), 'true')
+            const capture = await page.screenshot({ path: `shots/menu/${lang}-${width}x${height}-appearance-${skin}.png` })
+            pictures.push(await sharp(capture).extract({ left: 0, top: 0, width: width - 500, height }).raw().toBuffer())
+          }
+          assert.notDeepEqual(pictures[0], pictures[1], 'the scene changes when a skin is selected')
+        }
         const errors = await page.$eval('#menu', (menu) => {
           const problems = []
           const box = menu.getBoundingClientRect()
@@ -92,5 +114,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('video') ?? '{}').preset), 'custom')
     await page.reload()
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('video') ?? '{}').values.cap), 30)
+    await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds))
+    assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.skin.get()), 'classic', 'skin survives a reload')
   } finally { await close() }
 }

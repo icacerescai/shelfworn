@@ -31,6 +31,16 @@ const CALLS = 6
 const HINGE_X = -6.35
 const DISC_BOX = new Box3(new Vector3(DISC.x - 5.7, -5.7, -0.1), new Vector3(DISC.x + 5.7, 5.7, 0.35))
 const BOX = new Box3(new Vector3(-7.1, -6.25, -0.63), new Vector3(7.1, 6.25, 0.63))
+/** The case of two discs goes further back: the second tray lies lower (blender/case.py). */
+const BOX_DOUBLE = new Box3(new Vector3(-7.1, -6.25, -1.5), new Vector3(7.1, 6.25, 0.63))
+/** What the first tray of a double case sweeps as it swings out from the spine. */
+const FAN = new Box3(new Vector3(-7.1, -6.25, -1.5), new Vector3(7.1, 6.25, 9.5))
+/** And its discs, with the second tray still: where a double case's discs are. */
+const DISC_BOX_DOUBLE = new Box3(new Vector3(DISC.x - 5.7, -5.7, -1.0), new Vector3(DISC.x + 5.7, 5.7, 0.35))
+/** How far below the first disc the second one lies in a double case (blender/case.py). */
+const DROP = 0.92
+/** The booklet's sheet, a hair in front of the track list, against the lid's inner face. Seen from inside, the list is nearer. */
+const BOOKLET_Z = 0.497
 const OPEN_LID = new Box3(new Vector3(-19.8, -6.25, -0.63), new Vector3(-7.1, 6.25, 0))
 /** The track list, a hair in front of the lid's inner face. With the lid shut its left is the case's right. */
 const LIST = { left: 6.98, top: PRINT.height / 2, z: 0.49 }
@@ -38,16 +48,19 @@ const LIST = { left: 6.98, top: PRINT.height / 2, z: 0.49 }
 const WORDS = new Box3(new Vector3(-27.6, -8.3, 0), new Vector3(-9.2, 9.1, 0))
 /** Everything the lid sweeps while it turns. */
 const SWEEP = new Box3(new Vector3(-21.4, -6.3, -0.7), new Vector3(7.2, 6.3, 14.5))
+const SWEEP_DOUBLE = new Box3(new Vector3(-21.4, -6.3, -1.55), new Vector3(7.2, 6.3, 14.5))
+/** The box of a case's body, and its disc's. @param {Placed} c */
+const boxOf = (c) => (c.double ? BOX_DOUBLE : BOX)
 
 /**
  * @typedef {import('three').Texture} Texture
- * @typedef {{ print: Texture, label: Texture, native: number, blind?: boolean }} Skin `native`: the pixels the cover really has; `blind`: it has one that could not be seen when this was made
+ * @typedef {{ print: Texture, print2?: Texture, front?: Texture, label: Texture, native: number, blind?: boolean }} Skin `print`: the disc's, or the first disc's; `print2`: the second disc's, in a case of two; `front`: the cover as the booklet's front, in the classic skin; `native`: the pixels the cover really has; `blind`: it has one that could not be seen when this was made
  * @typedef {{ x: number, y: number, width: number, height: number }} Row
  * @typedef {import('./layers.js').Rect} Rect
  * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number }} List its lines that stand out: `lit`, three at most; `mark` underlines the third
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
- * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean }} Placed `bare`: the disc alone, without its case; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw
+ * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean }} Placed `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw
  */
 
 const full = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -90,9 +103,9 @@ export function maskTexture(image, anisotropy) {
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ light?: (card: string) => boolean, taken?: () => void, given?: () => void }} [how] `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back
+ * @param {{ light?: (card: string) => boolean, taken?: () => void, given?: () => void, doubles?: boolean }} [how] `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back; `doubles`: whether there are cases of two discs to draw
  */
-export async function createStage(canvas, { light: modest = () => false, taken, given } = {}) {
+export async function createStage(canvas, { light: modest = () => false, taken, given, doubles = false } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' })
   renderer.autoClear = false
   renderer.toneMapping = NoToneMapping
@@ -104,26 +117,16 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   const light = modest(name)
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 
-  const gltf = await new GLTFLoader().loadAsync('/models/case.glb')
-  /** @type {Record<string, BufferGeometry>} */
-  const parts = {}
-  gltf.scene.traverse((o) => {
-    if (o instanceof Mesh) parts[o.name] = o.geometry
-  })
-  /** The parts whose edges, when too thin, are left to the ribbons. The tray's are inside the base's, a hair away, and have none of their own. */
-  const EDGED = ['base', 'lid', 'tray']
-  const merged = (/** @type {string[]} */ ...names) =>
-    mergeGeometries(
-      names.map((name) => {
-        const g = parts[name].clone()
-        for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal') g.deleteAttribute(key)
-        // Between the rim of the lid's walls and the base's there are 0.3 millimetres.
-        const z = g.getAttribute('position')
-        g.setAttribute('slit', new Float32BufferAttribute(Array.from({ length: z.count }, (_, i) => (name === 'lid' && Math.abs(z.getZ(i)) < 1e-3 ? 0.03 : 0)), 1))
-        const edged = EDGED.includes(name) ? onEdges(z.array, g.getAttribute('normal').array, /** @type {import('three').BufferAttribute} */ (g.getIndex()).array) : new Float32Array(z.count)
-        return g.setAttribute('edged', new Float32BufferAttribute(edged, 1))
-      })
-    )
+  const load = async (/** @type {string} */ file) => {
+    /** @type {Record<string, BufferGeometry>} */
+    const parts = {}
+    ;(await new GLTFLoader().loadAsync(file)).scene.traverse((o) => {
+      if (o instanceof Mesh) parts[o.name] = o.geometry
+    })
+    return parts
+  }
+  // The case of two discs is another model, and only a collection that has one pays for it.
+  const [single, twin] = await Promise.all([load('/models/case.glb'), doubles ? load('/models/double.glb') : null])
 
   const hair = new CanvasTexture(hairlines())
   hair.wrapS = hair.wrapT = RepeatWrapping
@@ -164,6 +167,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     uRoom: { value: roomMap.texture },
     uPrint: { value: /** @type {Texture | null} */ (null) },
     uLabel: { value: /** @type {Texture | null} */ (null) },
+    uFront: { value: /** @type {Texture | null} */ (null) },
     uBehind: { value: /** @type {Texture | null} */ (null) },
     uHairlines: { value: hair },
     uSize: { value: size },
@@ -197,6 +201,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
 
   const caseMatrix = new Matrix4()
   const lidMatrix = new Matrix4()
+  /** The first tray of a case of two discs, which swings from the spine as the lid does. */
+  const leafMatrix = new Matrix4()
   /** @param {[BufferGeometry, ShaderMaterial][]} items @param {Matrix4} matrix */
   const group = (items, matrix) => {
     const scene = new Scene()
@@ -212,52 +218,95 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   }
   const paper = solid(SOLID.paper, { uBlank: { value: 0 } })
   const bare = solid(SOLID.paper, { uBlank: { value: 1 } })
-  const solids = group(
-    [
-      [parts.print, solid(SOLID.print, {}, FrontSide)], // only one side of the disc is ever seen
-      [parts.mirror, solid(SOLID.mirror, {}, FrontSide)],
-      [parts.edge, solid(SOLID.edge)],
-      [parts.label_front, paper],
-      [parts.label_side, paper],
-      [parts.paper_right, bare],
-      [parts.paper_back, bare]
-    ],
-    caseMatrix
-  )
-  const disc = group([[parts.print, solid(SOLID.print, {}, FrontSide)], [parts.mirror, solid(SOLID.mirror, {}, FrontSide)], [parts.edge, solid(SOLID.edge)]], caseMatrix)
-  /** The edges of a part. @param {string} name */
-  const ribbons = (name) => {
-    const from = merged(name)
-    const made = bevelsOf(from.getAttribute('position').array, from.getAttribute('normal').array, /** @type {import('three').BufferAttribute} */ (from.getIndex()).array)
-    const g = new BufferGeometry().setIndex(made.index)
-    for (const [key, list, each] of /** @type {const} */ ([['position', made.position, 3], ['normal', made.normal, 3], ['along', made.along, 3], ['reach', made.reach, 1]])) g.setAttribute(key, new Float32BufferAttribute(list, each))
-    return /** @type {[BufferGeometry, ShaderMaterial]} */ ([g, ribbon])
-  }
-  const body = merged('base', 'tray', 'rings', 'hub', 'inner')
-  const lid = merged('lid')
-  /** Without the rings in its corners, which have half of all its triangles. */
-  const simple = merged('base', 'tray', 'hub')
-  /** What a piece of plastic is drawn with. @param {BufferGeometry} whole @param {number} tint @param {Matrix4} matrix @param {[BufferGeometry, ShaderMaterial]} edges */
-  const looks = (whole, tint, matrix, edges) => {
-    const [flat, rest] = [facesOf(whole, true), facesOf(whole, false)]
-    return {
-      lines: group([[rest, glass(0, { lines: true })], edges], matrix),
-      surface: group([[rest, glass(tint)], [flat, glass(tint, { face: true })]], matrix),
-      hollow: group([[whole, hollow]], matrix),
-      plain: group([[rest, plain(tint)], [flat, plain(tint, true)]], matrix)
+  /** The parts whose edges, when too thin, are left to the ribbons. The tray's are inside the base's, a hair away, and have none of their own; a tray that hangs from the spine has its own. */
+  const EDGED = ['base', 'lid', 'tray', 'tray_a']
+  /**
+   * Everything a case is drawn with, from the parts of its model: the discs and papers, and the plastic in pieces.
+   * @param {Record<string, BufferGeometry>} parts @param {boolean} leaf whether it has a second tray, hung from the spine, with the first disc
+   */
+  function modelOf(parts, leaf) {
+    const merged = (/** @type {string[]} */ ...names) =>
+      mergeGeometries(
+        names.map((name) => {
+          const g = parts[name].clone()
+          for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal') g.deleteAttribute(key)
+          // Between the rim of the lid's walls and the base's there are 0.3 millimetres.
+          const z = g.getAttribute('position')
+          g.setAttribute('slit', new Float32BufferAttribute(Array.from({ length: z.count }, (_, i) => (name === 'lid' && Math.abs(z.getZ(i)) < 1e-3 ? 0.03 : 0)), 1))
+          const edged = EDGED.includes(name) ? onEdges(z.array, g.getAttribute('normal').array, /** @type {import('three').BufferAttribute} */ (g.getIndex()).array) : new Float32Array(z.count)
+          return g.setAttribute('edged', new Float32BufferAttribute(edged, 1))
+        })
+      )
+    /** The edges of a part. @param {string} name */
+    const ribbons = (name) => {
+      const from = merged(name)
+      const made = bevelsOf(from.getAttribute('position').array, from.getAttribute('normal').array, /** @type {import('three').BufferAttribute} */ (from.getIndex()).array)
+      const g = new BufferGeometry().setIndex(made.index)
+      for (const [key, list, each] of /** @type {const} */ ([['position', made.position, 3], ['normal', made.normal, 3], ['along', made.along, 3], ['reach', made.reach, 1]])) g.setAttribute(key, new Float32BufferAttribute(list, each))
+      return /** @type {[BufferGeometry, ShaderMaterial]} */ ([g, ribbon])
     }
+    /** What a piece of plastic is drawn with. @param {BufferGeometry} whole @param {number} tint @param {Matrix4} matrix @param {[BufferGeometry, ShaderMaterial]} edges */
+    const looks = (whole, tint, matrix, edges) => {
+      const [flat, rest] = [facesOf(whole, true), facesOf(whole, false)]
+      return {
+        lines: group([[rest, glass(0, { lines: true })], edges], matrix),
+        surface: group([[rest, glass(tint)], [flat, glass(tint, { face: true })]], matrix),
+        hollow: group([[whole, hollow]], matrix),
+        plain: group([[rest, plain(tint)], [flat, plain(tint, true)]], matrix)
+      }
+    }
+    const solids = group(
+      [
+        [parts.print, solid(SOLID.print, {}, FrontSide)], // only one side of the disc is ever seen
+        [parts.mirror, solid(SOLID.mirror, {}, FrontSide)],
+        [parts.edge, solid(SOLID.edge)],
+        [parts.label_front, paper],
+        [parts.label_side, paper],
+        [parts.paper_right, bare],
+        [parts.paper_back, bare]
+      ],
+      caseMatrix
+    )
+    const disc = group([[parts.print, solid(SOLID.print, {}, FrontSide)], [parts.mirror, solid(SOLID.mirror, {}, FrontSide)], [parts.edge, solid(SOLID.edge)]], caseMatrix)
+    const baseEdges = ribbons('base')
+    const lidEdges = ribbons('lid')
+    const body = merged('base', 'tray', 'rings', 'hub', 'inner')
+    /** Without the rings in its corners, which have half of all its triangles. */
+    const simple = merged('base', 'tray', 'hub')
+    const lid = merged('lid')
+    const pieces = {
+      body: {
+        ...looks(body, 0.1, caseMatrix, baseEdges),
+        few: group([[facesOf(simple, false), glass(0, { lines: true })], baseEdges], caseMatrix),
+        /** Without the rings in the corners, which have half of all its triangles: for a case too far to show them. */
+        far: looks(simple, 0.1, caseMatrix, baseEdges)
+      },
+      lid: { ...looks(lid, 0.045, lidMatrix, lidEdges), few: group([lidEdges], lidMatrix) }
+    }
+    // The second tray, hanging from the spine with the first disc: it swings out like the page of a book.
+    const hang = () => {
+      const edges = ribbons('tray_a')
+      const simpler = merged('tray_a', 'hub_a')
+      return {
+        ...looks(merged('tray_a', 'rings_a', 'hub_a', 'inner_a'), 0.1, leafMatrix, edges),
+        few: group([[facesOf(simpler, false), glass(0, { lines: true })], edges], leafMatrix),
+        far: looks(simpler, 0.1, leafMatrix, edges)
+      }
+    }
+    const leafDisc = leaf ? group([[parts.print_a, solid(SOLID.print, {}, FrontSide)], [parts.mirror_a, solid(SOLID.mirror, {}, FrontSide)], [parts.edge_a, solid(SOLID.edge)]], leafMatrix) : null
+    return { solids, disc, pieces: { ...pieces, leaf: leaf ? hang() : null }, leafDisc }
   }
-  const baseEdges = ribbons('base')
-  const lidEdges = ribbons('lid')
-  const pieces = {
-    body: {
-      ...looks(body, 0.1, caseMatrix, baseEdges),
-      few: group([[facesOf(simple, false), glass(0, { lines: true })], baseEdges], caseMatrix),
-      /** Without the rings in the corners, which have half of all its triangles: for a case too far to show them. */
-      far: looks(simple, 0.1, caseMatrix, baseEdges)
-    },
-    lid: { ...looks(lid, 0.045, lidMatrix, lidEdges), few: group([lidEdges], lidMatrix) }
-  }
+  const models = { single: modelOf(single, false), double: twin ? modelOf(twin, true) : null }
+  /** The booklet of the classic skin, a sheet of paper against the inside of the lid, turning with it: the cover in front, black card behind. */
+  const sheetOf = (() => {
+    const half = 6
+    const [x0, x1, y0, y1] = [DISC.x - half, DISC.x + half, -half, half]
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute([x0, y0, BOOKLET_Z, x1, y0, BOOKLET_Z, x1, y1, BOOKLET_Z, x0, y0, BOOKLET_Z, x1, y1, BOOKLET_Z, x0, y1, BOOKLET_Z], 3))
+    g.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 0, 1]).flat(), 3))
+    g.setAttribute('uv', new Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], 2))
+    return group([[g, solid(SOLID.front)]], lidMatrix)
+  })()
 
   const listInk = {
     uList: { value: /** @type {Texture | null} */ (null) },
@@ -300,10 +349,12 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   gaugePlate.setAttribute('position', new Float32BufferAttribute([-near, -near, near, -near, near, near, -near, -near, near, near, -near, near].flatMap((v, i, all) => (i % 2 ? [] : [v + DISC.x, all[i + 1] + DISC.y, 0.2])), 3))
   gaugePlate.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 0, 1]).flat(), 3))
   gaugePlate.setAttribute('uv', new Float32BufferAttribute(new Array(12).fill(0), 2))
-  const gaugePrint = group(
-    [[gaugePlate, new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader: SOLID.gauge, uniforms: { ...shared, uGauge, uRoll, uRing: { value: RING } }, blending: NormalBlending, transparent: true, depthWrite: false, depthTest: false })]],
-    caseMatrix
-  )
+  const gaugeInk = new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader: SOLID.gauge, uniforms: { ...shared, uGauge, uRoll, uRing: { value: RING } }, blending: NormalBlending, transparent: true, depthWrite: false, depthTest: false })
+  const gaugePrint = group([[gaugePlate, gaugeInk]], caseMatrix)
+  // In a case of two discs, the marks lie on the first, which swings out, or on the second, lower down.
+  const gaugeHung = group([[gaugePlate, gaugeInk]], leafMatrix)
+  const gaugeLower = gaugePlate.clone().translate(0, 0, -DROP)
+  const gaugeLow = group([[gaugeLower, gaugeInk]], caseMatrix)
 
   /** Half the weight, for light drawing: its dark tones are coarser, and the last pass's noise hides it. */
   const LIGHTER = { type: UnsignedInt101111Type, format: RGBFormat }
@@ -484,7 +535,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   const BENT = 0.04
   /** The pixels some discs cover, and `pad` picture heights more. @param {Placed[]} cases @param {number} pad @returns {Rect} */
   function aroundDiscs(cases, pad) {
-    const rects = cases.map((c) => (setMatrices(c), coverage(DISC_BOX, BENT * scale))).filter((rect) => rect !== null)
+    const rects = cases.map((c) => (setMatrices(c), coverage(c.double ? (c.leaf ? FAN : DISC_BOX_DOUBLE) : DISC_BOX, BENT * scale))).filter((rect) => rect !== null)
     if (!rects.length) return [0, 0, 0, 0]
     const [x, y, w, h] = around(rects)
     const more = Math.round(pad * size.y)
@@ -502,7 +553,11 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     if (p.open > 0) {
       lidMatrix.multiply(step.makeTranslation(HINGE_X, 0, 0)).multiply(step.makeRotationY(-Math.PI * p.open)).multiply(step.makeTranslation(-HINGE_X, 0, 0))
     }
+    leafMatrix.copy(caseMatrix)
+    if (p.leaf) leafMatrix.multiply(step.makeTranslation(HINGE_X, 0, 0)).multiply(step.makeRotationY(-Math.PI * p.leaf)).multiply(step.makeTranslation(-HINGE_X, 0, 0))
   }
+  /** What a case is drawn with: the model of two discs, when it is one and has been loaded. @param {Placed} c */
+  const modelFor = (c) => (c.double && models.double) || models.single
 
   const eye = new Vector3()
   const inverse = new Matrix4()
@@ -511,10 +566,22 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
 
   /** The disc and the papers of the case the matrices are set for. @param {Placed} c */
   function printed(c) {
-    shared.uPrint.value = c.skin.print
+    const model = modelFor(c)
+    // In a case of two, the one that lies on the base is the second: the first hangs from the spine.
+    const twin = !c.bare && model.leafDisc !== null
+    shared.uPrint.value = twin ? c.skin.print2 ?? c.skin.print : c.skin.print
     shared.uLabel.value = c.skin.label
-    shared.uSpin.value = c.spin
-    renderer.render(c.bare ? disc : solids, camera)
+    shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
+    renderer.render(c.bare ? model.disc : model.solids, camera)
+    if (twin && model.leafDisc) {
+      shared.uPrint.value = c.skin.print
+      shared.uSpin.value = c.spin
+      renderer.render(model.leafDisc, camera)
+    }
+    if (c.skin.front && !c.bare) {
+      shared.uFront.value = c.skin.front
+      renderer.render(sheetOf, camera)
+    }
   }
 
   /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean, lean: boolean, far: boolean }} Seen `lean`: not one of the nearest, drawn without the plastic's own lines; `far`: too small for the rings in its corners to be seen: it is drawn without them */
@@ -527,17 +594,20 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     if (fade < 1) keepBehind(rect, on.shown)
     if (!printedFirst) printed(c)
     if (c.bare) return
+    const { pieces } = modelFor(c)
     const fromFront = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).z > 0
     // Seen from inside, the ink lies on the plastic; from outside, the plastic covers it.
     const inside = eye.set(0, 0, 0).applyMatrix4(inverse.copy(lidMatrix).invert()).z < LIST.z
-    for (const piece of fromFront ? [pieces.body, pieces.lid] : [pieces.lid, pieces.body]) {
-      renderer.render(!close && (lean || (fewer && piece === pieces.body)) ? piece.few : piece.lines, camera)
+    // Far to near: the lid is in front of the tray that hangs from the spine, and that of the one that does not.
+    const order = pieces.leaf ? [pieces.body, pieces.leaf, pieces.lid] : [pieces.body, pieces.lid]
+    for (const piece of fromFront ? order : order.reverse()) {
+      renderer.render(!close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
       const list = piece === pieces.lid && c.open > 0.55 ? c.list : null
       if (list) inkList(list, c.open)
       const print = c.tall ? listOnItsSide : listPrint
       if (list && !inside) renderer.render(print, camera)
       if (small || (piece === pieces.lid && !close)) {
-        const drawn = far && piece === pieces.body ? pieces.body.far : piece
+        const drawn = /** @type {{ hollow: import('three').Scene, plain: import('three').Scene }} */ (far && piece !== pieces.lid ? /** @type {any} */ (piece).far : piece)
         renderer.render(drawn.hollow, camera)
         renderer.render(drawn.plain, camera)
       } else {
@@ -545,10 +615,12 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
         renderer.render(piece.surface, camera)
       }
       if (list && inside) renderer.render(print, camera)
-      if (piece === pieces.body && fromFront && c.gauge && c.gauge.trackShows + c.gauge.volumeShows > 0) {
+      // The marks go on the disc that sounds, after the plastic that lies over it.
+      const sounding = pieces.leaf && (c.playing ?? 0) === 0 ? pieces.leaf : pieces.body
+      if (piece === sounding && fromFront && c.gauge && c.gauge.trackShows + c.gauge.volumeShows > 0) {
         uRoll.value = c.tall ? (Math.PI / 2) * c.open : 0
         uGauge.value.set(c.gauge.track, c.gauge.trackShows, c.gauge.volume, c.gauge.volumeShows)
-        renderer.render(gaugePrint, camera)
+        renderer.render(pieces.leaf ? (sounding === pieces.leaf ? gaugeHung : gaugeLow) : gaugePrint, camera)
       }
     }
     if (fade < 1) {
@@ -609,7 +681,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     const seen = []
     for (const c of order) {
       setMatrices(c)
-      const box = c.open > 0.01 ? SWEEP : BOX
+      const box = c.open > 0.01 ? (c.double ? SWEEP_DOUBLE : SWEEP) : boxOf(c)
       const rect = coverage(box, BENT * z)
       c.seen = Boolean(rect)
       const fade = c.fade ?? 1
@@ -699,7 +771,12 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     renderer.render(stretch.scene, flat)
   }
 
-  const groups = [solids, disc, pieces.body.lines, pieces.body.few, pieces.body.far.hollow, pieces.body.far.plain, pieces.lid.few, pieces.body.surface, pieces.body.plain, pieces.body.hollow, pieces.lid.lines, pieces.lid.surface, pieces.lid.plain, pieces.lid.hollow, listPrint, gaugePrint]
+  /** @param {NonNullable<typeof models.double>} m */
+  const groupsOf = (m) => [
+    m.solids, m.disc, ...(m.leafDisc ? [m.leafDisc] : []),
+    ...Object.values(m.pieces).flatMap((p) => (p ? [p.lines, p.few, p.surface, p.plain, p.hollow, ...('far' in p ? [p.far.hollow, p.far.plain] : [])] : []))
+  ]
+  const groups = [...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, listPrint, gaugePrint, ...(models.double ? [gaugeHung, gaugeLow] : [])]
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
   function compile() {
     renderer.setRenderTarget(on.target)
@@ -783,7 +860,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     cases.forEach((c, i) => {
       setMatrices(c)
       aim(x, y, caseMatrix)
-      for (const box of c.open > 0.5 ? [BOX, OPEN_LID] : [BOX]) {
+      for (const box of c.open > 0.5 ? [boxOf(c), OPEN_LID, ...(c.double ? [FAN] : [])] : [boxOf(c)]) {
         if (!ray.intersectBox(box, hit)) continue
         const d = hit.applyMatrix4(caseMatrix).length()
         if (d < near) {
@@ -795,21 +872,34 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     return best
   }
 
-  /** A point of the page on the plane of a case's disc, from its centre. @param {Placed} c @param {number} x @param {number} y */
-  function fromDisc(c, x, y) {
+  /**
+   * A point of the page on the plane of one of a case's discs, from its centre, and how far along the ray that is. The first disc of a case of
+   * two hangs from the spine; the second lies lower. @param {Placed} c @param {number} x @param {number} y @param {number} [which] 0 or 1
+   */
+  function fromDisc(c, x, y, which = 0) {
     setMatrices(c)
-    aim(x, y, caseMatrix)
-    hit.copy(ray.origin).addScaledVector(ray.direction, (0.16 - ray.origin.z) / ray.direction.z)
-    return { x: hit.x - DISC.x, y: hit.y - DISC.y }
+    const hung = Boolean(c.double && models.double) && which === 0
+    aim(x, y, hung ? leafMatrix : caseMatrix)
+    const level = c.double && models.double && which === 1 ? 0.16 - DROP : 0.16
+    const far = (level - ray.origin.z) / ray.direction.z
+    hit.copy(ray.origin).addScaledVector(ray.direction, far)
+    return { x: hit.x - DISC.x, y: hit.y - DISC.y, far }
   }
-  /** Whether a point of the page is on a case's disc. @param {Placed} c @param {number} x @param {number} y */
-  function onDisc(c, x, y) {
-    const at = fromDisc(c, x, y)
-    return Math.hypot(at.x, at.y) < DISC_RADIUS
+  /** Which of a case's discs is under a point of the page, the nearer when two are: 0 or 1, or -1 when none is. @param {Placed} c @param {number} x @param {number} y */
+  function discUnder(c, x, y) {
+    let best = -1
+    let near = Infinity
+    for (const which of c.double && models.double ? [0, 1] : [0]) {
+      const at = fromDisc(c, x, y, which)
+      if (Math.hypot(at.x, at.y) < DISC_RADIUS && at.far > 0 && at.far < near) [best, near] = [which, at.far]
+    }
+    return best
   }
-  /** Where a point of the page is round a case's disc: `turn`, from the top and to the right, 0 to 1; `near`: whether it is by the ring that tells how far the track is. Null from behind. @param {Placed} c @param {number} x @param {number} y */
-  function roundDisc(c, x, y) {
-    const at = fromDisc(c, x, y)
+  /** Whether a point of the page is on one of a case's discs. @param {Placed} c @param {number} x @param {number} y */
+  const onDisc = (c, x, y) => discUnder(c, x, y) >= 0
+  /** Where a point of the page is round a case's disc: `turn`, from the top and to the right, 0 to 1; `near`: whether it is by the ring that tells how far the track is. Null from behind. @param {Placed} c @param {number} x @param {number} y @param {number} [which] of two discs, 0 or 1 */
+  function roundDisc(c, x, y, which = 0) {
+    const at = fromDisc(c, x, y, which)
     if (ray.direction.z >= 0) return null
     const far = Math.hypot(at.x, at.y)
     const up = c.tall ? (Math.PI / 2) * c.open : 0
@@ -820,7 +910,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
   function onList(c, x, y) {
     setMatrices(c)
     aim(x, y, caseMatrix)
-    const tray = ray.intersectBox(BOX, hit) ? hit.distanceTo(ray.origin) : Infinity
+    const tray = ray.intersectBox(boxOf(c), hit) ? hit.distanceTo(ray.origin) : Infinity
     aim(x, y, lidMatrix)
     const far = (LIST.z - ray.origin.z) / ray.direction.z
     if (ray.origin.z > LIST.z || far < 0 || far > tray) return null
@@ -889,7 +979,7 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     const [z, x, y] = finish.uniforms.uZoom.value.toArray()
     for (const c of cases) {
       setMatrices(c)
-      for (const box of c.open > 0.5 ? [BOX, OPEN_LID] : c.words ? [BOX, WORDS] : [BOX]) {
+      for (const box of c.open > 0.5 ? [boxOf(c), OPEN_LID, ...(c.double ? [FAN] : [])] : c.words ? [boxOf(c), WORDS] : [boxOf(c)]) {
         for (let i = 0; i < 8; i++) {
           corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(caseMatrix)
           if (corner.z > -camera.near) continue
@@ -902,5 +992,5 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)]
   }
 
-  return { modest: light, card: name, look, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
+  return { modest: light, card: name, look, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
 }

@@ -3,7 +3,7 @@
 import { CHOICES, KEYS, NAMES } from './video.js'
 import { KEYS as HELP_KEYS } from './words.js'
 import { keyGroups } from './keys.js'
-import { getSkin, setSkin, onSkinChange } from './skin.js'
+import { SKINS, getSkin, setSkin, onSkinChange } from './skin.js'
 
 export const SECTIONS = ['music', 'appearance', 'video', 'help']
 /** @param {number} index @param {number} delta */
@@ -109,6 +109,7 @@ export function createMenu(opener, panel, page) {
     return row
   }
   const order = choice(['artist', 'album', 'year'], page.order)
+  const orderLabel = make('p', 'order-label')
   const [main, appearance, video, help] = ['main', 'appearance', 'video', 'menu-help'].map((name) => make('div', name))
   const pages = [main, appearance, video, help]
   const content = make('div', 'menu-pages', ...pages)
@@ -134,7 +135,7 @@ export function createMenu(opener, panel, page) {
   }
   previous.addEventListener('click', () => select(nextSection(section, -1), true))
   next.addEventListener('click', () => select(nextSection(section, 1), true))
-  const skins = choice(['translucent', 'classic'], (key) => setSkin(key))
+  const skins = choice([...SKINS], (key) => setSkin(key))
   appearance.append(skins)
   onSkinChange(() => draw())
   const helpIntro = make('p', 'help-intro')
@@ -169,7 +170,7 @@ export function createMenu(opener, panel, page) {
   main.append(
     make('section', '', title, seek, make('div', 'tiles', button('before'), button('play'), button('after'), button('locate')), make('div', 'line', button('mute', 'round'), level), button('lyrics', 'wide')),
     make('section', '', make('div', 'tiles', button('closer'), button('farther'), button('normal'), button('full'))),
-    make('section', '', make('div', 'tiles three', button('first'), button('guides'), button('last')), order),
+    make('section', '', make('div', 'tiles three', button('first'), button('guides'), button('last')), orderLabel, order),
     make('section', 'ends', button('folders', 'wide'))
   )
   const prompts = make('p', 'menu-prompts')
@@ -220,6 +221,7 @@ export function createMenu(opener, panel, page) {
       e.textContent = words[/** @type {'artist'} */ (key)]
       e.setAttribute('aria-pressed', String(key === now.order))
     }
+    orderLabel.textContent = words.menu_order
     tabs.setAttribute('aria-label', words.menu_sections)
     previous.setAttribute('aria-label', words.menu_previous_section)
     next.setAttribute('aria-label', words.menu_next_section)

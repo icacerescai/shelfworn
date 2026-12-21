@@ -7,7 +7,7 @@ import { imageType } from '../images.mjs'
 import { parseCue, textOf } from './cue.mjs'
 import { completed, identify, lacks, wants } from './identify.mjs'
 import { lyricsIn, MOST } from './lyrics.mjs'
-import { buildModel, isIn, pathKey } from './model.mjs'
+import { buildModel, discsOf, isIn, pathKey } from './model.mjs'
 import { Away } from './online.mjs'
 import { PLAYS } from './same.mjs'
 import { findFolders, isStray, isThere, scanFolder } from './scan.mjs'
@@ -15,7 +15,8 @@ import { readLyrics, readPicture, readTags } from './tags.mjs'
 
 /**
  * @typedef {import('./model.mjs').FileRecord} FileRecord
- * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, hasCover: boolean }} Album
+ * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean }} Album
+ *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
  * @typedef {'cloud_only' | 'away' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, asking: number,
@@ -126,7 +127,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     discs = new Map(all.map((d) => [d.id, d]))
     for (const id of own.keys()) if (!discs.has(id)) own.delete(id)
     tracks = new Map(all.flatMap((d) => d.tracks.map((t) => /** @type {const} */ ([t.id, t]))))
-    albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, hasCover: d.cover !== null || Boolean(online && answers.get(d.id)?.cover) }))
+    albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, ...discsOf(d.tracks), hasCover: d.cover !== null || Boolean(online && answers.get(d.id)?.cover) }))
     const now = JSON.stringify(albums.map((a) => ({ ...a, hasCover: true }))) // a cover that arrives is shown without starting again
     if (now !== seen) version++
     seen = now
@@ -277,7 +278,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
 
   /**
    * Looks for what the files do not say, one disc after another, for as long as the program is open.
-   * @param {Omit<ReturnType<typeof import('./online.mjs').createOnline>, 'medium'> & Partial<Pick<ReturnType<typeof import('./online.mjs').createOnline>, 'medium'>>} out @param {{ wait?: (ms: number) => Promise<void> }} [how] @returns {() => void} to stop
+   * @param {Omit<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'> & Partial<Pick<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'>>} out @param {{ wait?: (ms: number) => Promise<void> }} [how] @returns {() => void} to stop
    */
   function complete(out, { wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
     let on = true
@@ -313,10 +314,12 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
             const found = wants(disc) || (!tagged && out.medium) ? await identify(disc, out.ask, Boolean(out.medium && !tagged)) : null
             const bytes = found && lacks(disc).cover ? await out.picture(found.art) : null
             const release = tagged ?? found?.release
-            const medium = release && out.medium ? await out.medium(release) : null
+            // A case of two discs shows each its own image, when the archive has one for each.
+            const [medium = null, second = null] = release && out.medium ? (out.media ? await out.media(release, new Set(disc.tracks.map((t) => t.disc)).size === 2 ? 2 : 1) : [await out.medium(release)].flatMap((m) => (m ? [m] : []))) : []
             if (medium) {
               await mkdir(MEDIA, { recursive: true })
               await writeFile(join(MEDIA, disc.id), medium)
+              if (second) await writeFile(join(MEDIA, `${disc.id}.2`), second)
             }
             if (bytes) {
               await mkdir(COVERS, { recursive: true })
@@ -359,10 +362,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const type = bytes && imageType(bytes)
       return type ? { bytes, type } : null
     },
-    /** Cached disc artwork, fetched in the background when online lookup is enabled. @param {string} id */
-    async discArt(id) {
+    /** Cached disc artwork, fetched in the background when online lookup is enabled. The second disc's, when the case has two and the archive has its image, else none. @param {string} id @param {number} [disc] 1 or 2 */
+    async discArt(id, disc = 1) {
       if (!discs.has(id) || !online || !answers.get(id)?.medium) return null
-      const bytes = await picture(join(MEDIA, id)).catch(() => null)
+      const bytes = await picture(join(MEDIA, disc === 2 ? `${id}.2` : id)).catch(() => null)
       const type = bytes && imageType(bytes)
       return type ? { bytes, type } : null
     },

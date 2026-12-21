@@ -161,6 +161,7 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #menu .round span { display: none; }
 #menu .time { flex: none; min-width: 2.6em; font-size: 0.8em; text-align: center; }
 #menu .choice { display: flex; gap: 0.25em; margin-top: 0.5em; }
+#menu .order-label { margin: 0.7em 0.4em 0; font-size: 0.8em; }
 #menu .choice button { flex: 1; min-height: 2.7rem; padding: 0.4em 0.3em; border-radius: 0.9em; font-size: 0.9em; }
 #menu .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3em; }
 #menu .ends .choice { grid-column: 1 / -1; margin-top: 0.2em; }
@@ -182,7 +183,7 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 /* Menu sections: all presentation for the section bar and its pages stays here. */
 #menu { overscroll-behavior: contain; }
 #menu[open] { display: flex; flex-direction: column; overflow: hidden; }
-#menu .menu-pages { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 1em; scrollbar-width: thin; }
+#menu .menu-pages { min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 1em; scrollbar-width: thin; }
 #menu { background: rgb(17 14 21 / 0.97); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 #menu button[disabled] { opacity: 1; color: #aaa5a7; }
 #menu button[disabled] span { color: #aaa5a7; }
