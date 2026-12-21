@@ -11,7 +11,7 @@ import { codecOf } from './tags.mjs'
  * @typedef {{ path: string, root: string, size: number, mtime: number, kind: 'audio' | 'image' | 'cue', cloud?: true, sure?: true,
  *   unread?: true, tags?: Partial<import('./tags.mjs').Tags>, sheet?: import('./cue.mjs').Sheet }} FileRecord
  *   `cloud`: only in the cloud, never to be opened; `sure`: it takes no room on its disk and yet it is here; `unread`: it was not opened yet, or could not be
- * @typedef {{ id: string, title: string, seconds: number, codec: string, file: FileRecord, number: number | null, named: boolean, from?: number, to?: number }} Track
+ * @typedef {{ id: string, title: string, seconds: number, codec: string, file: FileRecord, number: number | null, disc: number, named: boolean, from?: number, to?: number }} Track
  *   `named`: its title is one, and not “Track 1”; `from`, `to`: its part of a file with a whole disc, in seconds
  * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null }} Disc
  */
@@ -59,8 +59,8 @@ export function unnamed(title, number) {
   return word || !digits || number === null || n === number ? { number: n } : null
 }
 
-const DISC_FOLDER = /^(?:cd|dis[ck]|disco)[\s._-]*(\d{1,2})(?!\d)/i
-const DISC_AT_END = /^(.*\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco)[\s._-]*(\d{1,2})[)\]]?$/i
+const DISC_FOLDER = /^(?:cd|dis[ck]|disco|part)[\s._-]*(\d{1,2})(?!\d)/i
+const DISC_AT_END = /^(.*\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco|part)[\s._-]*(\d{1,2})[)\]]?$/i
 const FORMAT = /\s*[[({][^[\](){}]*(?:flac|dsd|dsf|sacd|alac|mp3|kbps|khz|hz|\d\s*-?bit|hi-?res|24[-_ ]\d{2,3}|lossless|web|vinyl|remaster)[^[\](){}]*[\])}]\s*$/i
 
 /** A folder's name without what it says of the format. @param {string} name */
@@ -129,7 +129,6 @@ function rank(path) {
   const own = NAMES.indexOf(stem)
   return (own >= 0 ? own : /\b(front|cover|folder)\b|^albumart.*large/.test(stem) ? 4 : 5) * 10 + KINDS.indexOf(kind)
 }
-const MOST = 100 // tracks in a disc, before it is split in its CDs
 const OWN = 40 // below it, the name says it is the cover
 
 // --- The collection -------------------------------------------------------------------------------------
@@ -146,14 +145,14 @@ function loose(file, sheet) {
   const top = pathKey(file.root)
   const own = DISC_FOLDER.exec(win32.basename(dir))
   const end = DISC_AT_END.exec(win32.basename(dir))
-  if (own && pathKey(dir) !== top && pathKey(win32.dirname(dir)) !== top) [disc, dir] = [Number(own[1]), win32.dirname(dir)]
+  if (own && pathKey(dir) !== top) [disc, dir] = [Number(own[1]), win32.dirname(dir)]
   else if (end && pathKey(dir) !== top) [disc, dir] = [Number(end[2]), win32.join(win32.dirname(dir), end[1])]
   const rel = win32.relative(file.root, dir)
   const steps = rel && !rel.startsWith('..') ? rel.split('\\') : []
   const above = steps.at(-2) ?? ''
-  const folder = fromFolder(steps.at(-1) ?? '', above)
+  const folder = fromFolder(steps.at(-1) ?? (disc && pathKey(dir) === top ? win32.basename(dir) : ''), above)
   const said = fromFileName(name)
-  const album = disc ? known(t.album).replace(/(?<=\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco)[\s._-]*\d{1,2}[)\]]?$/i, '') : known(t.album)
+  const album = disc ? known(t.album).replace(/(?<=\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco|part)[\s._-]*\d{1,2}[)\]]?$/i, '') : known(t.album)
   const codec = t.codec || codecOf(file.path)
   const seconds = (t.durationMs ?? 0) / 1000
   const common = {
@@ -166,14 +165,14 @@ function loose(file, sheet) {
     const title = own || (unnamed(said.title, said.number) ? t.title : '') || said.title
     const blank = unnamed(title, t.number || said.number)
     const number = t.number || said.number || blank?.number || unnamed(said.title, null)?.number || null
-    return [{ ...common, number, track: { id, title, seconds, codec, file, number, named: !blank } }]
+    return [{ ...common, number, track: { id, title, seconds, codec, file, number, disc: common.disc, named: !blank } }]
   }
   const { tracks } = sheet.files[0]
   return tracks.map(({ number, title, performer, start }, i) => {
     const to = tracks[i + 1]?.start
     return {
       ...common, number, artist: performer || sheet.performer || common.artist, albumArtist: common.albumArtist || sheet.performer,
-      track: { id: shortId('t', `${pathKey(file.path)}#${number}`), title: title || `${number}`, seconds: Math.max(0, (to ?? seconds) - start), codec, file, number, named: Boolean(title), from: start, ...(to ? { to } : {}) }
+      track: { id: shortId('t', `${pathKey(file.path)}#${number}`), title: title || `${number}`, seconds: Math.max(0, (to ?? seconds) - start), codec, file, number, disc: common.disc, named: Boolean(title), from: start, ...(to ? { to } : {}) }
     }
   })
 }
@@ -237,12 +236,7 @@ export function buildModel(files) {
     }
   }
 
-  // A box with more than a lid can list is as many discs as it says it has.
-  const boxed = [...groups.values()].flatMap((list) => {
-    const numbers = new Set(list.map((t) => t.disc))
-    return list.length <= MOST || numbers.size < 2 ? [list] : [...numbers].map((n) => list.filter((t) => t.disc === n).map((t) => ({ ...t, album: `${t.album} – CD ${n}` })))
-  })
-  const discs = boxed.map((all) => {
+  const discs = [...groups.values()].map((all) => {
     const list = onceEach(all.sort((a, b) => a.disc - b.disc || (a.number ?? 1e9) - (b.number ?? 1e9) || compare(a.name, b.name)))
     const [{ album, dir }] = list
     const artist = artistOf(list)

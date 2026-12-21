@@ -137,6 +137,6 @@ test('the index does not carry them, and they are asked for by the track’s id'
   const { port } = /** @type {import('node:net').AddressInfo} */ (server.address())
   const ask = async (/** @type {string} */ id) => (await fetch(`http://127.0.0.1:${port}/api/lyrics/${id}`)).json()
   const all = await Promise.all(library.tracks(library.albums[0].id).map(({ id }) => ask(id)))
-  assert.deepEqual(all, [{ lines: ['From beside it'], times: [1] }, TIMED, { lines: ['Añil'], times: null }, null])
+  assert.deepEqual(all, [{ lines: ['From beside it'], times: [1] }, { lines: ['Without times'], times: null }, { lines: ['Añil'], times: null }, null])
   assert.equal(await ask('nobody'), null)
 })

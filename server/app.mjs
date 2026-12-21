@@ -21,7 +21,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 /** What a report of a problem says of this PC: no name of it, nor of anybody. */
 const ABOUT = { version: JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version, windows: `${system()} ${release()}` }
 /** All there is for the page outside, besides its own files: orders to AIMP, the music's folders, this PC's card and whatever comes later are not. */
-const OUTSIDE = /^\/api\/(albums$|config$|(cover|tracks|lyrics|audio)\/)/
+const OUTSIDE = /^\/api\/(albums$|config$|(cover|disc-art|tracks|lyrics|audio)\/)/
 /** The one script written in the page itself says where three.js is: it is let in by what it says. */
 const WRITTEN = [...(await readFile(join(ROOT, 'public', 'index.html'), 'utf8')).matchAll(/<script(?![^>]*\ssrc=)[^>]*>([^]*?)<\/script>/g)].map(([, text]) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`)
 /** What the page may load, run and ask: only this server's, and what it makes itself (`blob:`). A worker goes by what comes with its own file. */
@@ -89,6 +89,7 @@ export function rangeOf(range, size) {
 /**
  * @typedef {import('./library/library.mjs').Library} Library
  * @param {Pick<Library, 'albums' | 'cover'> & { tracks: (albumId: string) => { id: string, title: string, seconds: number }[],
+ *   discArt?: Library['discArt'],
  *   lyrics?: (id: string) => Promise<import('./library/lyrics.mjs').Lyrics | null>,
  *   audio: (id: string) => Promise<{ path: string, size: number, missing: string | null, type?: string } | null> }} collection
  * @param {object} [options]
@@ -177,8 +178,9 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         const text = JSON.stringify(Number(n) > 0 ? pick(collection.albums, Number(n)) : collection.albums)
         return await squeezed(text, 'application/json; charset=utf-8', `albums-${createHash('sha1').update(text).digest('hex').slice(0, 16)}`)
       }
-      if (path.startsWith('/api/cover/')) {
-        const id = path.slice('/api/cover/'.length)
+      if (path.startsWith('/api/cover/') || path.startsWith('/api/disc-art/')) {
+        const medium = path.startsWith('/api/disc-art/')
+        const id = path.slice(medium ? '/api/disc-art/'.length : '/api/cover/'.length)
         const size = url.searchParams.get('size')
         if (size && !(shrink && SIZES.includes(size))) return send(400, { error: 'no such size' })
         // Each can be large, and stays in memory until it has been taken. Who leaves before does not stop its
@@ -187,10 +189,11 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         if (!done) return send(503, { error: 'busy' })
         if (res.destroyed) return done()
         const taken = new Promise((resolve) => res.on('close', resolve).setTimeout(SLOW, () => void res.destroy()))
-        const reading = size && shrink ? once(`${size} ${id}`, async () => {
-          const whole = await collection.cover(id)
+        const read = () => medium ? collection.discArt?.(id) ?? Promise.resolve(null) : collection.cover(id)
+        const reading = size && shrink ? once(`${medium ? 'medium ' : ''}${size} ${id}`, async () => {
+          const whole = await read()
           return whole && shrink(whole.bytes, Number(size))
-        }) : collection.cover(id)
+        }) : read()
         void Promise.allSettled([reading, taken]).then(done)
         const cover = await reading
         return cover ? send(200, cover.bytes, cover.type, size ? WEEK : 'private, max-age=3600') : send(404, { error: 'no cover' })

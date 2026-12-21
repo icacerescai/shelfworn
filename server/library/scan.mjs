@@ -202,7 +202,7 @@ export async function countDiscs(root, ms = 4000) {
   const discs = new Set()
   const more = await walk(root, async (dir) => {
     const inside = await readdir(dir, { withFileTypes: true }).catch(() => [])
-    if (inside.some((e) => !e.isDirectory() && isAudio(e.name))) discs.add(pathKey(/^(cd|dis[ck]|disco)[\s._-]*\d/i.test(basename(dir)) ? join(dir, '..') : dir))
+    if (inside.some((e) => !e.isDirectory() && isAudio(e.name))) discs.add(pathKey(/^(cd|dis[ck]|disco|part)[\s._-]*\d/i.test(basename(dir)) ? join(dir, '..') : dir))
     const all = inside.filter((e) => !SKIP.test(e.name))
     const of = (/** @type {typeof all} */ some) => some.map((e) => join(dir, e.name))
     // A link to a folder, or one of OneDrive's, has no kind of file in its name.
