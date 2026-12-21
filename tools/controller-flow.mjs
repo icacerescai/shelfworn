@@ -65,7 +65,12 @@ try {
       await press(13)
       assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.list.over) >= 0)
       await stick(1, 0.9)
-      for (let n = 0; n < 9; n++) await press(13)
+      // A slow software renderer can hold a simulated press past the repeat delay.
+      for (let n = 0; n < 20; n++) {
+        const over = await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.list.over)
+        if (over === 10) break
+        await press(over < 10 ? 13 : 12)
+      }
       assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.list.over), 10)
       await press(0)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 30000 })

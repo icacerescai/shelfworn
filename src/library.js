@@ -189,7 +189,7 @@ export async function openMusic(to, version) {
   say(found.some((f) => f.discs) ? words.found_some : words.found_none)
   draw()
   // Somebody may be writing one by now, or be in the list of folders: only what nobody chose yet is moved.
-  if (!busy && [document.body, dialog, $('choose')].includes(/** @type {HTMLElement} */ (document.activeElement))) $(found.some((f) => f.discs) ? 'done' : 'choose').focus()
+  if (!busy && [document.body, dialog, $('choose')].includes(/** @type {HTMLElement} */ (document.activeElement))) $(found.some((f) => f.discs) ? 'done' : document.body.classList.contains('controller-connected') ? 'browse' : 'choose').focus()
 }
 
 /** The discs on screen when the panel was opened. @type {number | null} */
