@@ -56,13 +56,13 @@ test('what is written down comes back, and what is not a choice is not taken', (
   assert.deepEqual([custom.values.scale, custom.values.aa, custom.values.shine, custom.values.cap], [PRESETS.high.scale, 2, 'off', 30])
 })
 
-test('a setting that is not one of the choices changes nothing; one that makes a preset is that preset', () => {
+test('a setting that is not one of the choices changes nothing; manual changes stay custom', () => {
   assert.equal(change(FIRST, PRESETS.high, 'cap', 144), FIRST)
   assert.equal(change(FIRST, PRESETS.high, 'shine', /** @type {any} */ ('loud')), FIRST)
   const medium = change(choose(FIRST, 'high'), PRESETS.high, 'aa', 4)
   assert.equal(medium.preset, 'custom')
   const back = change(medium, medium.values, 'aa', 8)
-  assert.equal(back.preset, 'high', 'back to what High is')
+  assert.equal(back.preset, 'custom', 'manual choices remain custom')
   assert.equal(presetOf({ ...PRESETS.low, cap: 30 }), null)
 })
 

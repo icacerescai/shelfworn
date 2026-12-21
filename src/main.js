@@ -1698,6 +1698,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     report: () => void report()
   },
   seek: (at) => void player.seek(at).then(wake),
+  view: show,
   volume: setVolume,
   order: (by) => orderBy(/** @type {typeof ORDERS[number]} */ (by)),
   speak(to) {

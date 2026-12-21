@@ -107,8 +107,7 @@ export function valuesOf({ preset, values, picked, card: measured }, card, modes
 export function change(settings, now, key, value) {
   if (!(/** @type {any[]} */ (CHOICES[key]).includes(value))) return settings
   const values = { ...now, [key]: value }
-  const preset = presetOf(values)
-  return { ...settings, preset: preset ?? 'custom', values }
+  return { ...settings, preset: 'custom', values }
 }
 
 /** Takes a preset, or Automatic (which measures again). @param {Settings} settings @param {Preset | 'auto'} preset @returns {Settings} */

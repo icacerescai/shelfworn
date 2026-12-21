@@ -1,12 +1,20 @@
 // Everything the keys do, for a hand on a mouse or a finger: a panel in the corner, in few groups.
 // It knows what there is and how it looks; what each thing does, and how it is now, is the page's.
 import { CHOICES, KEYS, NAMES } from './video.js'
+import { KEYS as HELP_KEYS } from './words.js'
+import { keyGroups } from './keys.js'
+import { VIEWS } from './views/index.js'
+import { getSkin, setSkin, onSkinChange } from './skin.js'
+
+export const SECTIONS = ['music', 'appearance', 'video', 'help']
+/** @param {number} index @param {number} delta */
+export const nextSection = (index, delta) => (index + delta + SECTIONS.length) % SECTIONS.length
 
 /**
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, view: (id: string) => void, seek: (at: number) => void, volume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -102,19 +110,39 @@ export function createMenu(opener, panel, page) {
     return row
   }
   const order = choice(['artist', 'album', 'year'], page.order)
-  const [main, video] = [make('div', 'main'), make('div', 'video')]
-  video.hidden = true
-  /** The video settings are a page of their own, so that the panel does not grow: a button leads there, another comes back. */
-  const goTo = (/** @type {boolean} */ toVideo) => {
-    video.hidden = !toVideo
-    main.hidden = toVideo
-    draw()
+  const [main, appearance, video, help] = ['main', 'appearance', 'video', 'menu-help'].map((name) => make('div', name))
+  const pages = [main, appearance, video, help]
+  let section = 0
+  const tabs = make('nav', 'sections')
+  const previous = make('button', 'section-arrow')
+  const next = make('button', 'section-arrow')
+  previous.textContent = 'L1 ←'
+  next.textContent = '→ R1'
+  const tabButtons = SECTIONS.map((name, index) => {
+    const tab = make('button', 'section-tab')
+    tab.addEventListener('click', () => select(index, true))
+    return tab
+  })
+  tabs.append(previous, ...tabButtons, next)
+  /** @param {number} index @param {boolean} [focus] */
+  function select(index, focus = false) {
+    section = (index + pages.length) % pages.length
+    pages.forEach((p, i) => { p.hidden = i !== section })
+    tabButtons.forEach((tab, i) => tab.setAttribute('aria-current', i === section ? 'page' : 'false'))
+    if (focus) tabButtons[section].focus()
+    panel.scrollTop = 0
   }
-  const [toVideo, back] = [make('button', 'wide'), make('button', 'wide back')]
-  toVideo.append(icon('video'), make('span'))
-  back.append(icon('back'), make('span'))
-  toVideo.addEventListener('click', () => goTo(true))
-  back.addEventListener('click', () => goTo(false))
+  previous.addEventListener('click', () => select(nextSection(section, -1), true))
+  next.addEventListener('click', () => select(nextSection(section, 1), true))
+  const skins = choice(['translucent', 'classic'], (key) => setSkin(key))
+  appearance.append(skins)
+  onSkinChange(() => draw())
+  const helpIntro = make('p', 'help-intro')
+  const helpController = make('p', 'help-intro')
+  const helpViews = make('p', 'help-intro')
+  const helpKeys = make('div', 'menu-keys')
+  help.append(helpIntro, helpController, helpViews, helpKeys)
+  select(0)
   const presets = choice(['auto', ...NAMES], (key) => page.video.choose(/** @type {any} */ (key)))
   /** @type {Map<string, HTMLElement>} */
   const settings = new Map()
@@ -127,21 +155,23 @@ export function createMenu(opener, panel, page) {
   const saying = (/** @type {string} */ key, /** @type {string | number} */ v) => /** @type {(v: string | number) => string} */ (pretty[/** @type {'scale'} */ (key)] ?? ((x) => words[/** @type {'video_off'} */ (`video_${x}`)]))(v)
   const [says, restarts] = [make('p', 'sounds says'), make('p', 'sounds says')]
   for (const key of KEYS) {
-    const row = make('div', 'setting', make('span', 'name'), choice(CHOICES[key].map(String), (value) => page.video.set(key, typeof CHOICES[key][0] === 'number' ? Number(value) : /** @type {any} */ (value))))
+    const row = make('div', 'setting', make('span', 'name'), make('span', 'hint'), choice(CHOICES[key].map(String), (value) => page.video.set(key, typeof CHOICES[key][0] === 'number' ? Number(value) : /** @type {any} */ (value))))
     settings.set(key, row)
     video.append(row)
   }
-  video.prepend(back, presets, says)
+  video.prepend(presets, says)
   video.append(restarts)
   const language = choice(['en', 'es'], page.speak)
+  const views = choice(VIEWS.map(({ id }) => id), page.view)
   const seek = make('div', 'line', at, place, of)
   main.append(
     make('section', '', title, seek, make('div', 'tiles', button('before'), button('play'), button('after'), button('locate')), make('div', 'line', button('mute', 'round'), level), button('lyrics', 'wide')),
     make('section', '', make('div', 'tiles', button('closer'), button('farther'), button('normal'), button('full'))),
-    make('section', '', make('div', 'tiles three', button('first'), button('guides'), button('last')), order),
-    make('section', 'ends', button('folders', 'wide'), button('keys', 'wide'), button('touches', 'wide'), button('report', 'wide'), toVideo, language)
+    make('section', '', views, make('div', 'tiles three', button('first'), button('guides'), button('last')), order),
+    make('section', 'ends', button('folders', 'wide'), button('touches', 'wide'), button('report', 'wide'), language)
   )
-  panel.append(main, video)
+  const prompts = make('p', 'menu-prompts')
+  panel.append(tabs, ...pages, prompts)
   opener.append(icon('menu'))
 
   const shape = (/** @type {string} */ act, /** @type {string} */ name, /** @type {string} */ says) => {
@@ -158,7 +188,7 @@ export function createMenu(opener, panel, page) {
   function draw() {
     const now = page.now()
     const b = (/** @type {string} */ act) => /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act)).e
-    for (const act of /** @type {const} */ (['before', 'after', 'locate', 'closer', 'farther', 'normal', 'first', 'last', 'guides', 'folders', 'keys', 'lyrics', 'report'])) shape(act, act, words[/** @type {'menu_before'} */ (`menu_${act}`)])
+    for (const act of /** @type {const} */ (['before', 'after', 'locate', 'closer', 'farther', 'normal', 'first', 'last', 'guides', 'folders', 'lyrics', 'report'])) shape(act, act, words[/** @type {'menu_before'} */ (`menu_${act}`)])
     shape('play', now.playing ? 'pause' : 'play', now.playing ? words.pause : words.play)
     shape('mute', now.muted || !now.level ? 'mute' : 'loud', now.muted ? words.menu_unmute : words.menu_mute)
     shape('full', now.full ? 'small' : 'full', now.full ? words.menu_small : words.menu_full)
@@ -188,15 +218,32 @@ export function createMenu(opener, panel, page) {
       e.textContent = words[/** @type {'artist'} */ (key)]
       e.setAttribute('aria-pressed', String(key === now.order))
     }
-    for (const b of [toVideo, back]) /** @type {Element} */ (b.lastElementChild).textContent = words.menu_video
+    tabs.setAttribute('aria-label', words.menu_sections)
+    previous.setAttribute('aria-label', words.menu_previous_section)
+    next.setAttribute('aria-label', words.menu_next_section)
+    prompts.textContent = words.menu_prompts
+    tabButtons.forEach((tab, i) => { tab.textContent = words[/** @type {'section_music'} */ (`section_${SECTIONS[i]}`)] })
+    for (const e of skins.children) {
+      const key = /** @type {HTMLElement} */ (e).dataset.key
+      e.textContent = words[/** @type {'skin_classic'} */ (`skin_${key}`)]
+      e.setAttribute('aria-pressed', String(key === getSkin()))
+    }
+    helpIntro.textContent = words.help_how
+    helpController.textContent = words.help_controller
+    helpViews.textContent = words.help_view_descriptions
+    for (const e of views.children) {
+      const key = /** @type {HTMLElement} */ (e).dataset.key
+      e.textContent = words[/** @type {'skewed'} */ (key)]
+    }
     for (const e of presets.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       e.textContent = words[/** @type {'video_auto'} */ (`video_${key}`)]
       e.setAttribute('aria-pressed', String(key === now.video.preset))
     }
     for (const [key, row] of settings) {
-      const [name, options] = /** @type {[HTMLElement, HTMLElement]} */ ([...row.children])
+      const [name, hint, options] = /** @type {[HTMLElement, HTMLElement, HTMLElement]} */ ([...row.children])
       name.textContent = words[/** @type {'video_scale'} */ (`video_${key}`)]
+      hint.textContent = words[/** @type {'video_scale_hint'} */ (`video_${key}_hint`)]
       row.hidden = !now.video.shape && ['scale', 'aa', 'glass'].includes(key)
       for (const o of options.children) {
         const { key: value } = /** @type {HTMLElement} */ (o).dataset
@@ -204,7 +251,7 @@ export function createMenu(opener, panel, page) {
         o.setAttribute('aria-pressed', String(String(/** @type {Record<string, unknown>} */ (now.video.values)[key]) === value))
       }
     }
-    says.textContent = now.video.preset === 'auto' ? (now.video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${now.video.picked}`)]) : words.video_waiting) : ''
+    says.textContent = now.video.preset === 'custom' ? words.video_custom : now.video.preset === 'auto' ? (now.video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${now.video.picked}`)]) : words.video_waiting) : ''
     says.hidden = !says.textContent || !now.video.shape
     restarts.textContent = words.video_restarts
     for (const e of language.children) {
@@ -219,6 +266,49 @@ export function createMenu(opener, panel, page) {
     panel.showModal()
     timer = window.setInterval(draw, 250)
   })
+  panel.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const key = event.key.toLowerCase()
+    if ((key === 'arrowleft' || key === 'arrowright') && event.target instanceof HTMLInputElement) return
+    if (['arrowleft', 'q', 'arrowright', 'e'].includes(key)) {
+      event.preventDefault()
+      select(nextSection(section, key === 'arrowleft' || key === 'q' ? -1 : 1), true)
+    }
+  })
+  // Standard gamepad mapping: shoulders switch sections, D-pad moves focus, Cross activates, Circle goes back.
+  let held = /** @type {boolean[]} */ ([])
+  function pollGamepad() {
+    const pad = navigator.getGamepads?.().find((p) => p?.connected)
+    const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
+    const hit = (/** @type {number} */ i) => pressed[i] && !held[i]
+    if (hit(9) && !panel.open && !document.querySelector('dialog[open]')) opener.click()
+    else if (panel.open) {
+      if (hit(1)) panel.close()
+      else if (hit(4) || hit(5)) select(nextSection(section, hit(4) ? -1 : 1), true)
+      else if (hit(12) || hit(13)) {
+        const controls = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled])')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null)
+        const current = controls.indexOf(/** @type {Element} */ (document.activeElement));
+        /** @type {HTMLElement | undefined} */ (controls[(current + (hit(12) ? -1 : 1) + controls.length) % controls.length])?.focus()
+      } else if (hit(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
+      else if ((hit(14) || hit(15)) && document.activeElement instanceof HTMLInputElement) {
+        document.activeElement.stepUp(hit(15) ? 1 : -1)
+        document.activeElement.dispatchEvent(new Event('input', { bubbles: true }))
+        document.activeElement.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    } else {
+      const dialog = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog[open]'))
+      if (dialog && hit(1)) {
+        if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
+      } else if (dialog && (hit(12) || hit(13))) {
+        const controls = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null)
+        const current = controls.indexOf(/** @type {Element} */ (document.activeElement));
+        /** @type {HTMLElement | undefined} */ (controls[(current + (hit(12) ? -1 : 1) + controls.length) % controls.length])?.focus()
+      } else if (dialog && hit(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
+    }
+    held = pressed
+    requestAnimationFrame(pollGamepad)
+  }
+  requestAnimationFrame(pollGamepad)
   // Outside it is its backdrop, which is the panel itself: that click closes it, and is for nothing else.
   panel.addEventListener('click', (e) => {
     const box = panel.getBoundingClientRect()
@@ -227,7 +317,7 @@ export function createMenu(opener, panel, page) {
   panel.addEventListener('close', () => {
     clearInterval(timer)
     seeking = false
-    goTo(false)
+    select(0)
     if (!opener.matches(':focus-visible')) opener.blur() // the next Space is for the disc
   })
   return {
@@ -235,6 +325,7 @@ export function createMenu(opener, panel, page) {
     /** @param {Words} to */
     speak(to) {
       words = to
+      helpKeys.replaceChildren(...keyGroups(HELP_KEYS, words))
       place.setAttribute('aria-label', to.menu_place)
       level.setAttribute('aria-label', to.menu_volume)
       order.setAttribute('aria-label', to.menu_order)

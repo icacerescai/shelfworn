@@ -178,3 +178,23 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #menu input::-webkit-slider-runnable-track { height: 0.25em; border-radius: 1em; background: linear-gradient(90deg, var(--cream) var(--part, 0%), rgb(255 255 255 / 0.22) var(--part, 0%)); }
 #menu input::-webkit-slider-thumb { appearance: none; width: 1em; height: 1em; margin-top: -0.375em; border-radius: 50%; background: var(--cream); }
 #menu :focus-visible { outline: 2px solid var(--cream); outline-offset: 1px; }
+
+/* Menu sections: all presentation for the section bar and its pages stays here. */
+#menu { overscroll-behavior: contain; }
+#menu .sections { display: flex; align-items: center; gap: 0.1em; margin-bottom: 0.8em; }
+#menu .sections button { min-width: 0; padding: 0.65em 0.15em; font-size: 0.75em; overflow-wrap: anywhere; }
+#menu .sections .section-tab { flex: 1; border-radius: 0.4em; }
+#menu .sections .section-arrow { flex: 0 0 3em; font-size: 0.7em; white-space: nowrap; }
+#menu .menu-prompts { margin: 1em 0 0; text-align: center; font-size: 0.7em; opacity: 0.75; }
+#menu .section-tab[aria-current="page"] { color: white; box-shadow: inset 0 -3px var(--pink); }
+#menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: section-in 0.16s ease-out; }
+@keyframes section-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+#menu .setting .hint { display: block; margin: 0.15em 0.45em; font-size: 0.72em; opacity: 0.75; }
+#menu .help-intro { margin: 0.7em 0; font-size: 0.85em; line-height: 1.4; }
+#menu .menu-keys section { margin-top: 0.7em; }
+#menu .menu-keys h2 { font-size: 0.95em; }
+#menu .menu-keys dl { display: grid; grid-template-columns: minmax(5em, auto) 1fr; gap: 0.4em; font-size: 0.8em; }
+#menu .menu-keys dd { margin: 0; }
+#menu .menu-keys kbd + kbd { margin-left: 0.35em; }
+#menu button:focus, #menu input:focus { outline: 2px solid var(--cream); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: none; } }
