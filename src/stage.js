@@ -587,8 +587,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     shared.uLabel.value = c.skin.label
     const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
     const sideFacing = Math.abs(localEye.x) > Math.abs(localEye.z)
-    frontPaper.uniforms.uBlank.value = showFrontSpineLabel(Boolean(c.skin.front), Boolean(c.double), sideFacing) ? 0 : 2
-    sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), Boolean(c.double), sideFacing) ? 0 : 2
+    frontPaper.uniforms.uBlank.value = showFrontSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
+    sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
     // The double case is deeper; leave the print at the width of the single case.
     sidePaper.uniforms.uWide.value = c.double ? (0.89 + DROP) / 0.89 : 1
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin

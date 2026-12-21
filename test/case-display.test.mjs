@@ -9,11 +9,12 @@ test('the closed classic booklet hides disc overlays until the lid opens', () =>
   assert.equal(showDiscGauge(false, 0), true)
 })
 
-test('single-disc classic cases show the label on one face, whichever faces the viewer', () => {
-  assert.equal(showFrontSpineLabel(true, false, false), true)
-  assert.equal(showSideSpineLabel(true, false, false), false)
-  assert.equal(showFrontSpineLabel(true, false, true), false)
-  assert.equal(showSideSpineLabel(true, false, true), true)
-  assert.equal(showSideSpineLabel(true, true, false), true)
-  assert.equal(showSideSpineLabel(false, false, false), true)
+test('classic cases show the label on one face, whichever faces the viewer, so it is never printed twice', () => {
+  for (const sideFacing of [false, true]) {
+    assert.equal(showFrontSpineLabel(true, sideFacing) !== showSideSpineLabel(true, sideFacing), true)
+    // The translucent skin keeps both, as it always did.
+    assert.equal(showFrontSpineLabel(false, sideFacing) && showSideSpineLabel(false, sideFacing), true)
+  }
+  assert.equal(showFrontSpineLabel(true, false), true)
+  assert.equal(showSideSpineLabel(true, true), true)
 })

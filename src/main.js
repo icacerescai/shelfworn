@@ -831,6 +831,19 @@ async function learnDiscs(albumId) {
 }
 /** How far the first tray of a case of two swings from the spine when the lid is open, in half turns: far enough for both discs to show. */
 const LEAF = [0.33, 0.5]
+/** Where the first tray is, case by case: it glides to the new place when the other CD begins to sound, and does not jump. @type {Map<string, { at: number, time: number }>} */
+const leafAt = new Map()
+/** @param {string} id @param {number} target */
+function leafFor(id, target) {
+  const time = performance.now()
+  const seen = leafAt.get(id) ?? { at: target, time }
+  seen.at += (target - seen.at) * (1 - Math.exp(-Math.min(0.1, (time - seen.time) / 1000) * 8))
+  seen.time = time
+  if (Math.abs(target - seen.at) > 0.002) wake()
+  else seen.at = target
+  leafAt.set(id, seen)
+  return seen.at
+}
 /**
  * What is placed for the discs of a case: one that turns, or for two, which of them does. The disc that sounds is the one that turns.
  * @param {Album} album @param {number} spin where the disc that turns is @param {number} open how far the lid is open
@@ -839,7 +852,7 @@ function discsFor(album, spin, open) {
   if (!isDouble(album)) return { spin }
   const on = now.albumId === album.id ? playingDisc() : 0
   const swing = Math.max(0, (open - 0.3) / 0.7)
-  return { double: true, playing: on, leaf: LEAF[on] * swing * swing * (3 - 2 * swing), spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
+  return { double: true, playing: on, leaf: leafFor(album.id, LEAF[on]) * swing * swing * (3 - 2 * swing), spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
 }
 
 function arrange() {
@@ -1171,9 +1184,10 @@ function bringClose(album, pose) {
 /** Close up, the print deserves every pixel the cover has. @param {Chosen} c */
 async function printClose(c) {
   const style = getSkin()
-  const { print, print2, front } = await paint(c.album, { least: LIST_PRINT, most: CLOSE_PRINT, label: 0, skin: style })
+  // The spine has the same care: the shelf's label is made for a case far off, and blurs when it is looked at.
+  const { print, print2, front, spine } = await paint(c.album, { least: LIST_PRINT, most: CLOSE_PRINT, label: NEAR.spine, skin: style })
   const texture = (/** @type {Pixels} */ pixels) => skinTexture(pixels, stage.anisotropy)
-  const finer = { print: texture(print), ...(print2 ? { print2: texture(print2) } : {}), ...(front ? { front: texture(front) } : {}) }
+  const finer = { print: texture(print), ...(spine ? { label: texture(spine) } : {}), ...(print2 ? { print2: texture(print2) } : {}), ...(front ? { front: texture(front) } : {}) }
   if (state.chosen === c) await Promise.all(Object.values(finer).map(send))
   if (state.chosen !== c || style !== getSkin()) return freeSkin(finer)
   if (c.finer) freeSkin(c.finer)

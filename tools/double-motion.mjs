@@ -1,0 +1,47 @@
+// Motion of a case of two: the first tray glides when the other CD begins to sound (it does not pop), and the
+// ring that tells the place never shows on a closed classic case.
+import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openPage } from './browser.mjs'
+import { pretendCollection } from './pretend.mjs'
+
+const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const dir = await mkdtemp(join(tmpdir(), 'shelfworn-motion-'))
+const path = join(dir, 'track.wav')
+const rate = 8000, count = rate * 300, wave = Buffer.alloc(44 + count * 2)
+wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8)
+wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22)
+wave.writeUInt32LE(rate, 24); wave.writeUInt32LE(rate * 2, 28); wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34)
+wave.write('data', 36); wave.writeUInt32LE(count * 2, 40)
+await writeFile(path, wave)
+const collection = /** @type {any} */ ({ ...pretendCollection(12, { doubleEvery: 4, art: true }), audio: async () => ({ path, size: wave.length, type: 'audio/wav', missing: null }) })
+const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection, query: 'auto', open: true })
+try {
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 90000 })
+  await page.evaluate(() => { const c = /** @type {any} */ (window).cds; c.freeze(false); c.skin.set('classic'); return c.choose(2) })
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
+  // A closed classic case shows no ring.
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.opening), false)
+  assert.equal(await page.evaluate(async () => { const m = await import(/** @type {string} */ ('/src/case-display.js')); return m.showDiscGauge(true, /** @type {any} */ (window).cds.state.chosen.open) }), false, 'the ring is hidden while the booklet covers the disc')
+  await page.evaluate(async () => { const c = /** @type {any} */ (window).cds; const t = c.state.chosen.list.tracks; await c.player.play(c.state.chosen.album.id, t[0].id) })
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf > 0.3, { timeout: 15000 })
+  await wait(800)
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    w.leafSeen = []
+    const tick = () => { w.leafSeen.push(w.cds.placed()[0]?.leaf ?? -1); w.leafTimer = requestAnimationFrame(tick) }
+    tick()
+  })
+  // The first track of the second CD begins to sound.
+  await page.evaluate(async () => { const c = /** @type {any} */ (window).cds; const t = c.state.chosen.list.tracks; await c.player.play(c.state.chosen.album.id, t[10].id) })
+  await wait(1500)
+  const seen = await page.evaluate(() => { cancelAnimationFrame(/** @type {any} */ (window).leafTimer); return /** @type {number[]} */ (/** @type {any} */ (window).leafSeen) })
+  const steps = seen.slice(1).map((v, i) => Math.abs(v - seen[i]))
+  assert.ok((seen.at(-1) ?? 0) > 0.49, `it ends where the second CD shows: ${seen.at(-1)}`)
+  assert.ok(Math.max(...steps) < 0.12, `no pop (the whole way is 0.17): the biggest step between pictures is ${Math.max(...steps).toFixed(3)}`)
+  assert.ok(seen.some((v) => v > 0.36 && v < 0.47), 'and it passes through the places between')
+  console.log(`tray glides: ${seen.length} pictures, biggest step ${Math.max(...steps).toFixed(3)}`)
+} finally { await close(); await rm(dir, { recursive: true, force: true }) }
