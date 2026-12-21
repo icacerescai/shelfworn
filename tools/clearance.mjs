@@ -19,7 +19,7 @@ try {
     await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
     await page.keyboard.press('Enter')
     await wait(2000)
-    for (const [yaw, pitch] of [[0, 0], [0.5, 0], [1, 0], [1.57, 0], [-0.8, 0], [-1.57, 0], [0.5, 0.5], [0.5, -0.5], [0.9, 0.3]]) {
+    for (const [yaw, pitch] of [[0, 0], [0.5, 0], [1, 0], [1.57, 0], [-0.8, 0], [-1.57, 0], [0.5, 0.5], [0.5, -0.5], [0.9, 0.3], [1.2, 0.4], [1.2, 0.8], [0.5, 0.8], [1.2, -0.8], [0, 1.3], [0, -1.3], [-1.2, 0.8]]) {
       await page.evaluate((y, p) => { const c = /** @type {any} */ (window).cds; Object.assign(c.state.chosen, { yaw: y, pitch: p, dyaw: 0, dpitch: 0 }); c.wake() }, yaw, pitch)
       await wait(900)
       const r = await page.evaluate(() => {

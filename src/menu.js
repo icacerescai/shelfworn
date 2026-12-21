@@ -89,7 +89,7 @@ export function createMenu(opener, panel, page) {
   const [at, of] = [make('span', 'time'), make('span', 'time')]
   const place = slider(1, 0.001)
   const level = slider(1, 0.01)
-  const touchLevel = slider(2, 0.02)
+  const touchLevel = slider(1, 0.01)
   touchLevel.addEventListener('input', () => { page.touchVolume(Number(touchLevel.value)); draw() })
   place.addEventListener('input', () => {
     seeking = true
@@ -265,8 +265,8 @@ export function createMenu(opener, panel, page) {
     if (document.activeElement !== level || !level.matches(':active')) level.value = String(now.muted ? 0 : now.level)
     level.style.setProperty('--part', `${Number(level.value) * 100}%`)
     if (document.activeElement !== touchLevel || !touchLevel.matches(':active')) touchLevel.value = String(now.touchLevel)
-    touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 50}%`)
-    // From silence to twice the usual: the middle is the usual one.
+    touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 100}%`)
+    // From silence to the sounds as loud as they go.
     const touchText = `${Math.round(Number(touchLevel.value) * 100)}%`
     if (touchSays.textContent !== touchText) touchSays.textContent = touchText
     touchLevel.setAttribute('aria-valuetext', touchText)

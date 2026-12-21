@@ -60,15 +60,37 @@ test('movement sound volume scales only the effects, and zero silences them', as
   touches.did('open')
   assert.equal(heard[1].loud, heard[0].loud / 2)
   assert.equal(sound.level, 1)
-  effects.level = 2
+  effects.level = 2 // more than the slider gives is full, not louder
   later()
-  touches.did('button')
-  assert.ok(heard[2].loud > heard[0].loud * 0.3)
-  assert.ok(heard[2].loud <= 1)
+  touches.did('open')
+  assert.equal(heard[2].loud, heard[0].loud)
   effects.level = 0
   later()
   touches.did('open')
   assert.equal(heard.length, 3)
+})
+
+test('the Sounds slider goes from silence at 0 to full at 100, and each step is heard at once and in proportion', async () => {
+  const { heard, effects, touches, later } = app()
+  touches.prepare()
+  await soon()
+  touches.wake()
+  await soon()
+  const steps = [1, 0.75, 0.5, 0.25, 0.01, 0, 1]
+  for (const level of steps) {
+    effects.level = level // the same touches, never made again
+    later()
+    touches.did('open')
+  }
+  // 0 is silence: nothing is sounded.
+  assert.equal(heard.length, steps.length - 1)
+  const full = heard[0].loud
+  assert.equal(heard[1].loud, full * 0.75)
+  assert.equal(heard[2].loud, full * 0.5)
+  assert.equal(heard[3].loud, full * 0.25)
+  assert.equal(heard[4].loud, full * 0.01)
+  assert.equal(heard[5].loud, full)
+  assert.ok(heard.every((h) => h.loud <= 1))
 })
 
 test('taking a case, opening it, closing it and coming to another are heard; a picture with nothing new is not', async () => {

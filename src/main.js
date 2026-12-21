@@ -26,6 +26,7 @@ import { createMenu } from './menu.js'
 import { stand, touch } from './standing.js'
 import { createTouches } from './touches.js'
 import { keepUnderBar } from './strip.js'
+import { mayStay } from './clear.js'
 import { listLayout, rowAt } from './tracklist.js'
 import { VIEWS } from './views/index.js'
 import { easeOut, ENTER, GUIDE } from './views/pose.js'
@@ -322,7 +323,7 @@ const chances = new Map(albums.map(({ id }) => {
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
  * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
  *   wide: number, vivid: [number, number, number], mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard
- * @typedef {{ album: Album, finer: Partial<Skin> | null, list: List | null, yaw: number, pitch: number, dyaw: number, dpitch: number,
+ * @typedef {{ album: Album, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, yaw: number, pitch: number, dyaw: number, dpitch: number,
  *   open: number, opening: boolean, reading: number, words: number }} Chosen `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
 const state = {
@@ -855,6 +856,41 @@ function discsFor(album, spin, open) {
   return { double: true, playing: on, leaf: leafFor(album.id, LEAF[on]) * swing * swing * (3 - 2 * swing), spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
 }
 
+/** Where the buttons under a case begin, in pixels from the top; far below when there are none. */
+function controlsTop() {
+  const tops = [...$('close-up').querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect().top)
+  return tops.length ? Math.min(...tops) : Infinity
+}
+let clearing = false
+/**
+ * A case turned by hand goes no lower behind the buttons than it was: what is not allowed is given up, first for one of its two
+ * turns and then for both. Close up, with the zoom, nothing is held.
+ * @param {Chosen} c
+ */
+function keepClear(c) {
+  if (zoom.toZ > 1) return void (c.kept = null)
+  const rect = canvas.getBoundingClientRect()
+  const lowest = () => rect.top + ((1 - stage.extent(placed.slice(0, 1))[1]) / 2) * rect.height
+  const top = controlsTop()
+  let low = lowest()
+  const was = c.kept ?? null
+  // Only a turn is held: a case that grows as its lid opens is not a case turned by hand.
+  if (was && (was.yaw !== c.yaw || was.pitch !== c.pitch) && !mayStay({ low, was: was.low, top })) {
+    const [yaw, pitch] = [c.yaw, c.pitch]
+    clearing = true
+    try {
+      for (const [y, p] of [[yaw, was.pitch], [was.yaw, pitch], [was.yaw, was.pitch]]) {
+        Object.assign(c, { yaw: y, pitch: p })
+        arrange()
+        low = lowest()
+        if (mayStay({ low, was: was.low, top })) break
+      }
+    } finally { clearing = false }
+    if (c.yaw !== yaw) c.dyaw = 0
+    if (c.pitch !== pitch) c.dpitch = 0
+  }
+  c.kept = { yaw: c.yaw, pitch: c.pitch, low }
+}
 function arrange() {
   placed = []
   slots = []
@@ -879,6 +915,7 @@ function arrange() {
     }, c))
     slots.push(0)
     followPin()
+    if (!clearing) keepClear(c)
     return
   }
   if (serpent.here()) return arrangeSnake()
@@ -1268,7 +1305,7 @@ function goToGroup(by) {
 /** The small sounds of what the hand does, and the touch that goes with each on a telephone that can. */
 const touches = createTouches({
   sound, now,
-  level: () => Math.max(0, Math.min(2, Number(remember('touch-volume') ?? 1) || 0)),
+  level: () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)),
   on: () => remember('touches') !== 'off',
   async open() {
     const context = new AudioContext({ latencyHint: 'interactive' })
@@ -1820,7 +1857,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   },
   seek: (at) => void player.seek(at).then(wake),
   volume: setVolume,
-  touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(2, level)))),
+  touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
   order: (by) => orderBy(/** @type {typeof ORDERS[number]} */ (by)),
   speak(to) {
     remember('language', to)
@@ -1832,7 +1869,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(2, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
+      zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
     }
   }
 })
