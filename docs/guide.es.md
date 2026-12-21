@@ -19,7 +19,7 @@ Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. 
 - No le informa nada a nadie.
 - Lo que sabe de tus discos se guarda en `%LOCALAPPDATA%\Shelfworn`. La próxima vez abre enseguida, y lee solo lo que cambió.
 
-**Qué busca en internet, si querés.** Viene apagado hasta que lo actives en *Carpetas de música*. Entonces, si a un disco le faltan los nombres de los temas, el año o la tapa, le pregunta a [MusicBrainz](https://musicbrainz.org) y a [Cover Art Archive](https://coverartarchive.org). Pregunta por un disco a la vez, y solo dice el artista, el título y cuántos temas tiene. Usa la respuesta solo cuando está seguro de qué disco es. Nunca reemplaza lo que tenés, y no lo escribe en tus archivos. Podés apagarlo ahí mismo. [Privacidad](privacy.md).
+**Qué busca en internet, si querés.** Viene apagado hasta que lo actives en *Carpetas de música*. Entonces, si a un disco le faltan los nombres de los temas, el año o la tapa, le pregunta a [MusicBrainz](https://musicbrainz.org) y a [Cover Art Archive](https://coverartarchive.org). Pregunta por un disco a la vez, y solo dice el artista, el título y cuántos temas tiene. Usa la respuesta solo cuando está seguro de qué disco es. El mismo interruptor busca también letras, en [LRCLIB](https://lrclib.net), pero solo para un tema que no las tiene en su archivo ni en un .lrc al lado, y solo cuando lo reproducís: dice el artista, el título, el álbum y la duración de ese tema. Las letras con tiempos andan como un .lrc. Nunca reemplaza lo que tenés, y no lo escribe en tus archivos. Podés apagarlo ahí mismo. [Privacidad](privacy.md).
 
 ## Qué reproduce
 
