@@ -106,7 +106,7 @@ export function createMenu(opener, panel, page) {
   /** One of a few. @param {string[]} keys @param {(key: string) => void} act */
   const choice = (keys, act) => {
     const row = make('div', 'choice', ...keys.map((key) => {
-      const e = make('button')
+      const e = make('button', '', make('span'))
       e.dataset.key = key
       e.addEventListener('click', () => {
         e.focus({ preventScroll: true })
@@ -218,6 +218,8 @@ export function createMenu(opener, panel, page) {
   function draw() {
     const now = page.now()
     const b = (/** @type {string} */ act) => /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act)).e
+    const say = (/** @type {Element} */ e, /** @type {string} */ text) => { const target = e.matches('.choice button') ? e.firstElementChild ?? e : e; if (target.textContent !== text) target.textContent = text }
+    const pressed = (/** @type {Element} */ e, /** @type {boolean} */ on) => { const value = String(on); if (e.getAttribute('aria-pressed') !== value) e.setAttribute('aria-pressed', value) }
     for (const act of /** @type {const} */ (['before', 'after', 'locate', 'closer', 'farther', 'normal', 'first', 'last', 'guides', 'folders', 'lyrics', 'report'])) shape(act, act, words[/** @type {'menu_before'} */ (`menu_${act}`)])
     shape('play', now.playing ? 'pause' : 'play', now.playing ? words.pause : words.play)
     shape('mute', now.muted || !now.level ? 'mute' : 'loud', now.muted ? words.menu_unmute : words.menu_mute)
@@ -229,9 +231,9 @@ export function createMenu(opener, panel, page) {
     b('folders').hidden = !now.folders
     b('report').hidden = !now.reports
     b('lyrics').hidden = now.lyrics === null
-    b('lyrics').setAttribute('aria-pressed', String(now.lyrics))
-    b('guides').setAttribute('aria-pressed', String(now.guides))
-    b('touches').setAttribute('aria-pressed', String(now.touches))
+    pressed(b('lyrics'), Boolean(now.lyrics))
+    pressed(b('guides'), now.guides)
+    pressed(b('touches'), now.touches)
     title.textContent = now.sounds
     title.hidden = !now.sounds
     seek.hidden = !now.place || !now.seeks
@@ -247,19 +249,19 @@ export function createMenu(opener, panel, page) {
     touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 50}%`)
     for (const e of order.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
-      e.textContent = words[/** @type {'artist'} */ (key)]
-      e.setAttribute('aria-pressed', String(key === now.order))
+      say(e, words[/** @type {'artist'} */ (key)])
+      pressed(e, key === now.order)
     }
     orderLabel.textContent = words.menu_order
     tabs.setAttribute('aria-label', words.menu_sections)
     previous.setAttribute('aria-label', words.menu_previous_section)
     next.setAttribute('aria-label', words.menu_next_section)
     controllerHints()
-    tabButtons.forEach((tab, i) => { tab.textContent = words[/** @type {'section_music'} */ (`section_${SECTIONS[i]}`)] })
+    tabButtons.forEach((tab, i) => say(tab, words[/** @type {'section_music'} */ (`section_${SECTIONS[i]}`)]))
     for (const e of skins.children) {
       const key = /** @type {HTMLElement} */ (e).dataset.key
-      e.textContent = words[/** @type {'skin_classic'} */ (`skin_${key}`)]
-      e.setAttribute('aria-pressed', String(key === getSkin()))
+      say(e, words[/** @type {'skin_classic'} */ (`skin_${key}`)])
+      pressed(e, key === getSkin())
     }
     helpIntro.textContent = words.help_how
     const info = /** @type {{shelfworn?: {version?: string, build?: string | null}}} */ (window).shelfworn
@@ -268,8 +270,8 @@ export function createMenu(opener, panel, page) {
     helpViews.textContent = words.help_view_descriptions
     for (const e of presets.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
-      e.textContent = words[/** @type {'video_auto'} */ (`video_${key}`)]
-      e.setAttribute('aria-pressed', String(key === now.video.preset))
+      say(e, words[/** @type {'video_auto'} */ (`video_${key}`)])
+      pressed(e, key === now.video.preset)
     }
     for (const [key, row] of settings) {
       const [name, hint, options] = /** @type {[HTMLElement, HTMLElement, HTMLElement]} */ ([...row.children])
@@ -278,16 +280,16 @@ export function createMenu(opener, panel, page) {
       row.hidden = !now.video.shape && ['scale', 'aa', 'glass'].includes(key)
       for (const o of options.children) {
         const { key: value } = /** @type {HTMLElement} */ (o).dataset
-        o.textContent = saying(key, /** @type {string} */ (value))
-        o.setAttribute('aria-pressed', String(String(/** @type {Record<string, unknown>} */ (now.video.values)[key]) === value))
+        say(o, saying(key, /** @type {string} */ (value)))
+        pressed(o, String(/** @type {Record<string, unknown>} */ (now.video.values)[key]) === value)
       }
     }
     says.textContent = now.video.preset === 'custom' ? words.video_custom : now.video.preset === 'auto' ? (now.video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${now.video.picked}`)]) : words.video_waiting) : ''
     says.hidden = !says.textContent || !now.video.shape
     for (const e of language.children) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
-      e.textContent = key === 'en' ? 'English' : 'Español'
-      e.setAttribute('aria-pressed', String(key === now.language))
+      say(e, key === 'en' ? 'English' : 'Español')
+      pressed(e, key === now.language)
     }
   }
 
@@ -355,6 +357,8 @@ export function createMenu(opener, panel, page) {
       const [play, lyrics] = labels.extra.split(' ')
       const previous = labels.left === 'L1' ? 'L2' : labels.left === 'LB' ? 'LT' : 'L trigger'
       const next = labels.right === 'R1' ? 'R2' : labels.right === 'RB' ? 'RT' : 'R trigger'
+      const discHint = document.querySelector('#disc-pad-hint')
+      if (discHint) discHint.textContent = words.menu_pad_disc.replace('{previous}', previous).replace('{next}', next)
       helpController.textContent = words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replaceAll('{accept}', labels.accept).replace('{back}', labels.back).replace('{play}', play).replace('{lyrics}', lyrics).replace('{previous}', previous).replace('{next}', next)
     }
   }

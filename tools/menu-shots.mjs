@@ -97,8 +97,12 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
             const color = getComputedStyle(parent).color.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? []
             let opacity = 1
             for (let e = /** @type {HTMLElement | null} */ (parent); e && e !== menu; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity)
-            const foreground = color.map((c, n) => c * opacity + rgb[n] * (1 - opacity))
-            const contrast = (luminance(foreground) + 0.05) / (luminance(rgb) + 0.05)
+            const own = getComputedStyle(parent).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? []
+            const alpha = own.length > 3 ? own[3] : 1
+            const background = own.length >= 3 ? own.slice(0, 3).map((c, n) => c * alpha + rgb[n] * (1 - alpha)) : rgb
+            const foreground = color.map((c, n) => c * opacity + background[n] * (1 - opacity))
+            const [a, b] = [luminance(foreground), luminance(background)].sort((x, y) => y - x)
+            const contrast = (a + 0.05) / (b + 0.05)
             if (contrast < 4.5) problems.push(`Contrast ${contrast.toFixed(2)}: ${node.textContent.trim()}`)
           }
           return problems

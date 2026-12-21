@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
-import { appVersion, buildIdentity } from '../desktop/version.mjs'
+import { appVersion, buildIdentity, testDataName } from '../desktop/version.mjs'
 
 test('the preload exposes the version Electron reports for the app', () => {
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
@@ -22,4 +22,7 @@ test('the preload exposes the version Electron reports for the app', () => {
   assert.equal(exposed.build, 'abcdef123456')
   assert.equal(buildIdentity('abcdef123456'), 'abcdef123456')
   assert.equal(buildIdentity('invented'), null)
+  assert.equal(testDataName({}, 'abcdef123456'), 'Shelfworn-test')
+  assert.equal(testDataName({}, null), 'Shelfworn')
+  assert.equal(testDataName({ SHELFWORN_DATA: 'isolated' }, 'abcdef123456'), 'isolated')
 })

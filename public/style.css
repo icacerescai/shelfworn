@@ -21,6 +21,8 @@ button:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 #views button { padding: 0.95em 0.8em; }
 #close-up button { display: inline-flex; align-items: center; gap: 0.55em; padding: 0.85em 1.4em; border-radius: 0.9em; }
 #close-up button[hidden] { display: none; }
+#disc-pad-hint { display: none; position: absolute; bottom: calc(100% + 0.6em); left: 50%; translate: -50% 0; white-space: nowrap; color: var(--cream); font-size: 0.75em; }
+body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up svg { width: 0.8em; height: 0.8em; fill: currentColor; }
 #note { position: fixed; left: 50%; bottom: 11.5vh; translate: -50% 0; margin: 0; padding: 0.6em 1.1em; border-radius: 99px; font: 400 var(--ui) / 1.3 var(--letters); color: var(--cream); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
 #note.on { opacity: 1; }
@@ -114,7 +116,7 @@ dialog { color: var(--cream); }
 :is(#views button, #close-up button, #fresh, #more, #menu .choice button, #menu :is(.tile, .wide) span) { color: var(--cream); transition: opacity 0.25s, color 0.2s; }
 :is(#views, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #menu .choice button):is(:hover, :focus-visible), #menu :is(.tile, .wide):is(:hover, :focus-visible, [aria-pressed="true"]) span { color: #fff; }
 /* The one that is taken out, and nothing else: the box of the logo, tilted on the first letter as there. */
-:is(#views, #menu .choice) button[aria-pressed="true"]::before, #menu .tile[aria-pressed="true"] span::before { content: ""; position: absolute; width: 0.99em; height: 0.25em; margin: -0.42em 0 0 0.05em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
+#views button[aria-pressed="true"]::before, #menu :is(.choice button, .tile)[aria-pressed="true"] span::before { content: ""; position: absolute; width: 0.99em; height: 0.25em; margin: -0.42em 0 0 0.05em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
 #note.word { background: none; box-shadow: none; }
 #close-up :is(svg, span), #more svg, #menu :is(.tile, .round, .wide) svg { transition: transform 0.14s var(--quick); }
 #close-up button:active :is(svg, span), #more:active svg, #menu :is(.tile, .round, .wide):active svg { transform: scale(0.92); }
@@ -166,7 +168,8 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #menu .choice { display: flex; gap: 0.25em; margin-top: 0.5em; }
 #menu .order-label { margin: 0.7em 0.4em 0; font-size: 0.8em; }
 #menu .choice button { position: relative; flex: 1; min-height: 2.7rem; padding: 0.4em 0.3em; border-radius: 0.9em; font-size: 0.9em; }
-#menu .choice button[aria-pressed="true"]::before { top: 0.15em; left: 50%; margin: 0; transform: translateX(-50%) rotate(-7deg); }
+#menu :is(.choice button, .tile) span { position: relative; }
+#menu .choice button[aria-pressed="true"] span::before { top: -0.22em; left: 0; margin: 0; }
 #menu .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3em; }
 #menu .ends .choice { grid-column: 1 / -1; margin-top: 0.2em; }
 #menu .video { display: flex; flex-direction: column; gap: 0.2em; }
@@ -207,7 +210,7 @@ body:has(#menu[open]) #more, body:has(:is(#help, #music)[open]) :is(#views, #clo
 #views .view-pad-left { right: calc(100% + 0.7em); }
 #views .view-pad-right { left: calc(100% + 0.7em); }
 #more .menu-pad-hint { position: absolute; right: calc(100% + 0.6em); white-space: nowrap; color: var(--cream); font: 400 0.65em var(--letters); pointer-events: none; }
-body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #more) { opacity: 1; pointer-events: auto; }
+body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #close-up, #more) { opacity: 1; pointer-events: auto; }
 body:has(#menu[open]) #views .view-pad-hint { display: none; }
 #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: section-in 0.16s ease-out; }
 @keyframes section-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
@@ -219,4 +222,5 @@ body:has(#menu[open]) #views .view-pad-hint { display: none; }
 #menu .menu-keys dd { margin: 0; }
 #menu .menu-keys kbd + kbd { margin-left: 0.35em; }
 #menu button:focus, #menu input:focus { outline: 2px solid var(--cream); outline-offset: 1px; }
+body.controller-connected dialog :is(button, input, select, a):focus { outline: 2px solid var(--cream); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: none; } }

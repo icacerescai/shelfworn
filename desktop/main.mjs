@@ -9,15 +9,18 @@ import { createApp, KEY } from '../server/app.mjs'
 import { dataFolder, openLibrary } from '../server/library/library.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { ISSUES } from '../src/report.js'
-import { appVersion, buildIdentity } from './version.mjs'
+import { appVersion, buildIdentity, testDataName } from './version.mjs'
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
 const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
-const DATA = dataFolder()
+/** @type {string | null} */
+let BUILD = null
+try { BUILD = buildIdentity(JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).shelfwornBuild) } catch { /* ordinary builds have no test id */ }
+const DATA = BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
 /** For the tools: nothing is heard, and the window is beyond every screen. One that is not shown at all draws once a second. */
 const HIDDEN = Boolean(process.env.SHELFWORN_HIDDEN)
 
-app.setAppUserModelId('dev.shelfworn.app')
+app.setAppUserModelId(BUILD ? 'dev.shelfworn.test' : 'dev.shelfworn.app')
 app.setPath('userData', join(DATA, 'window'))
 // On a laptop with two cards pages are drawn by the slow one unless they ask.
 if (!app.commandLine.hasSwitch('force_low_power_gpu')) app.commandLine.appendSwitch('force_high_performance_gpu')
@@ -26,10 +29,7 @@ app.disableDomainBlockingFor3DAPIs()
 if (HIDDEN) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 Menu.setApplicationMenu(null)
 ipcMain.on('shelfworn:version', (event) => { event.returnValue = appVersion(app) })
-ipcMain.on('shelfworn:build', (event) => {
-  try { event.returnValue = buildIdentity(JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).shelfwornBuild) }
-  catch { event.returnValue = null }
-})
+ipcMain.on('shelfworn:build', (event) => { event.returnValue = BUILD })
 
 /** @type {BrowserWindow | undefined} */
 let window
@@ -55,7 +55,7 @@ async function choose(title) {
 
 async function start() {
   // Somebody who had B-Side already said where the music is.
-  const library = await openLibrary({ data: DATA, before: join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
+  const library = await openLibrary({ data: DATA, before: BUILD ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
   // Another one each time, and only this window has it.
   const key = randomBytes(32).toString('base64url')
   const address = await listen(createApp(library, { library, choose, key }))

@@ -1,7 +1,7 @@
 // How finely to draw, decided by how the frames come out. The graphics card is shared with other
 // programs, so what was easy a minute ago can be too much now. Pure: node --test can check it.
 
-/** @typedef {{ sharp: number, samples: number, clear?: boolean }} Level */
+/** @typedef {{ sharp: number, samples: number, clear?: boolean, fullSize?: boolean }} Level */
 /**
  * From the finest down. `sharp`: pixels drawn for each of the screen's, each way, up to as many as a 1080p
  * screen has; `samples`: of each of those, for the bevels: many of
@@ -34,17 +34,17 @@ export const isModest = (name) =>
 /** Megabytes of the card left for the others, and for the covers still to come. */
 const SPARE = 500
 
-/** Millions of pixels of a 1080p screen: more are never drawn, and on a larger one the picture is stretched, as games do. Texts and buttons are the page's own, and stay sharp. */
+/** Millions of pixels in the automatic 1080p budget. Explicit supersampling scales this budget; page text remains at screen resolution. */
 const FULL = 2.0736
-/** How many pixels are drawn for each of the screen's, each way. @param {number} own the window's pixels, in millions @param {number} sharp the level's */
-export const fineness = (own, sharp) => Math.min(sharp, Math.min(1, sharp) * Math.sqrt(FULL / own))
+/** How many pixels are drawn for each of the screen's, each way. Explicit supersampling raises the automatic pixel budget in proportion to the chosen scale. @param {number} own @param {number} sharp @param {boolean} [fullSize] */
+export const fineness = (own, sharp, fullSize = false) => Math.min(sharp, (fullSize ? sharp : Math.min(1, sharp)) * Math.sqrt(FULL / own))
 /** And how many the canvas has: the screen's, up to a 4K one's. @param {number} own */
 export const shownOf = (own) => Math.min(1, 2 * Math.sqrt(FULL / own))
 
 /** About how many megabytes of the card each level takes in a window, measured. @param {number} width @param {number} height its own pixels @param {number} ratio the screen's for each of them @param {Level[]} [levels] */
 export const needs = (width, height, ratio, levels = LEVELS) => levels.map((level) => {
   const own = (width * height * ratio * ratio) / 1e6
-  return own * (fineness(own, level.sharp) ** 2 * (level.samples * 12 + 20 + 24) + shownOf(own) ** 2 * 26)
+  return own * (fineness(own, level.sharp, level.fullSize) ** 2 * (level.samples * 12 + 20 + 24) + shownOf(own) ** 2 * 26)
 })
 
 /**

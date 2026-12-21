@@ -193,8 +193,10 @@ void main() {
   paper: COMMON + /* glsl */ `
 uniform sampler2D uLabel;
 uniform float uBlank;
+uniform float uWide;
 void main() {
-  vec4 t = texture2D(uLabel, vUv);
+  float across = (vUv.x - 0.5) * uWide + 0.5;
+  vec4 t = texture2D(uLabel, vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y));
   if (t.a < 0.5) discard;
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;

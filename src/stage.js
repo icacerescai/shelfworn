@@ -218,9 +218,9 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     }
     return scene
   }
-  const frontPaper = solid(SOLID.paper, { uBlank: { value: 0 } })
-  const sidePaper = solid(SOLID.paper, { uBlank: { value: 0 } })
-  const bare = solid(SOLID.paper, { uBlank: { value: 1 } })
+  const frontPaper = solid(SOLID.paper, { uBlank: { value: 0 }, uWide: { value: 1 } })
+  const sidePaper = solid(SOLID.paper, { uBlank: { value: 0 }, uWide: { value: 1 } })
+  const bare = solid(SOLID.paper, { uBlank: { value: 1 }, uWide: { value: 1 } })
   /** The parts whose edges, when too thin, are left to the ribbons. The tray's are inside the base's, a hair away, and have none of their own; a tray that hangs from the spine has its own. */
   const EDGED = ['base', 'lid', 'tray', 'tray_a']
   /**
@@ -453,18 +453,18 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
    * Makes the buffers for the window as it is now, unless they already are. Heavy: once the window is still.
    * @param {import('./quality.js').Level} level @returns {boolean} false when the card has no room for them
    */
-  function resize({ sharp, samples: wished, clear = false }) {
+  function resize({ sharp, samples: wished, clear = false, fullSize = false }) {
     const samples = Math.min(wished, most)
     reshape()
     fewer = clear
     const ratio = light ? Math.min(2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1
     const w = canvas.clientWidth || 1
     const h = canvas.clientHeight || 1
-    const wanted = [w, h, ratio, sharp, samples].join()
+    const wanted = [w, h, ratio, sharp, samples, fullSize].join()
     if (lost || wanted === made) return true
     made = wanted
     const own = (w * h * ratio * ratio) / 1e6
-    const k = fineness(own, sharp)
+    const k = fineness(own, sharp, fullSize)
     size.set(Math.round(w * ratio * k), Math.round(h * ratio * k))
     // The canvas has the screen's pixels whatever the level. On a weak card the page itself stretches it.
     const shows = ratio * (light ? Math.min(1, k) : shownOf(own))
@@ -578,6 +578,8 @@ export async function createStage(canvas, { light: modest = () => false, taken, 
     const sideFacing = Math.abs(localEye.x) > Math.abs(localEye.z)
     frontPaper.uniforms.uBlank.value = showFrontSpineLabel(Boolean(c.skin.front), Boolean(c.double), sideFacing) ? 0 : 2
     sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), Boolean(c.double), sideFacing) ? 0 : 2
+    // The double case is deeper; leave the print at the width of the single case.
+    sidePaper.uniforms.uWide.value = c.double ? (0.89 + DROP) / 0.89 : 1
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
     renderer.render(c.bare ? model.disc : model.solids, camera)
     if (twin && model.leafDisc) {

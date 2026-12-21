@@ -130,6 +130,15 @@ test('never more pixels than a 1080p screen has are drawn, whatever the screen a
   assert.equal(shownOf(8.2944), 1)
 })
 
+test('explicit supersampling keeps its requested scale and is included in memory estimates', () => {
+  const own = 1920 * 1080 / 1e6
+  assert.equal(fineness(own, 1.25, true), 1.25)
+  assert.equal(fineness(own, 1.5, true), 1.5)
+  assert.equal(fineness(own, 1.5), 1)
+  const [high, ultra] = needs(1920, 1080, 1, [{ sharp: 1.25, samples: 8, fullSize: true }, { sharp: 1.5, samples: 8, fullSize: true }])
+  assert.ok(ultra > high)
+})
+
 test('a telephone starts low, goes up with good pictures and down with slow ones', () => {
   const q = createQuality(LIGHT.length, 2)
   assert.equal(q.level(), 2)

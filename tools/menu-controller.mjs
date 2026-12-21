@@ -140,11 +140,13 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
           if (i === 2) {
             await page.$eval('#menu .menu-pages', (e) => { e.scrollTop = e.scrollHeight })
             const markers = await page.$$eval('#menu .video .choice button[aria-pressed=true]', (buttons) => buttons.map((e) => {
-              const marker = getComputedStyle(e, '::before')
+              const label = /** @type {HTMLElement} */ (e.querySelector('span'))
+              const marker = getComputedStyle(label, '::before')
               const box = e.getBoundingClientRect()
+              const labelBox = label.getBoundingClientRect()
               const transform = new DOMMatrixReadOnly(marker.transform)
-              const x = parseFloat(marker.left) + transform.m41
-              const y = parseFloat(marker.top) + transform.m42
+              const x = labelBox.left - box.left + parseFloat(marker.left) + transform.m41
+              const y = labelBox.top - box.top + parseFloat(marker.top) + transform.m42
               return { x, y, w: parseFloat(marker.width), h: parseFloat(marker.height), width: box.width, height: box.height }
             }))
             assert.ok(markers.length > 0 && markers.every(({ x, y, w, h, width, height }) => x >= 0 && y >= 0 && x + w <= width && y + h <= height))

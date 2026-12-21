@@ -118,14 +118,14 @@ const [LIST_PRINT, CLOSE_PRINT] = light ? [512, 1024] : [768, 1400]
 /** What is drawn with now. */
 let values = valuesOf(video, stage.card, weak)
 /** The levels of quality it moves along. Away from the PC the page has its own. @type {import('./quality.js').Level[]} */
-let levels = away ? LIGHT : ladder(values)
+let levels = away ? LIGHT : ladder(values).map((level) => video.preset === 'auto' ? level : { ...level, fullSize: true })
 /** For the tools: `?sharp=1.25` draws always the same. */
 const fixed = query.has('sharp') ? { ...levels[0], sharp: Number(query.get('sharp')) } : null
 /** A PC that draws with the processor's own graphics, and not a telephone. */
 const modest = light && !away
 /** Light drawing starts low, and goes up when it can. */
 const startAt = () => Math.min(levels.length - 1, modest ? 3 : light ? 2 : 0)
-let quality = createQuality(levels.length, startAt(), modest)
+let quality = createQuality(levels.length, video.preset === 'auto' ? startAt() : 0, modest)
 /** Milliseconds between two pictures at most, 0 for as many as the screen has. */
 let gap = every(values.cap)
 let capped = cadence(values.cap)
@@ -830,7 +830,7 @@ async function learnDiscs(albumId) {
   wake()
 }
 /** How far the first tray of a case of two swings from the spine when the lid is open, in half turns: far enough for both discs to show. */
-const LEAF = 0.33
+const LEAF = [0.33, 0.5]
 /**
  * What is placed for the discs of a case: one that turns, or for two, which of them does. The disc that sounds is the one that turns.
  * @param {Album} album @param {number} spin where the disc that turns is @param {number} open how far the lid is open
@@ -839,7 +839,7 @@ function discsFor(album, spin, open) {
   if (!isDouble(album)) return { spin }
   const on = now.albumId === album.id ? playingDisc() : 0
   const swing = Math.max(0, (open - 0.3) / 0.7)
-  return { double: true, playing: on, leaf: LEAF * swing * swing * (3 - 2 * swing), spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
+  return { double: true, playing: on, leaf: LEAF[on] * swing * swing * (3 - 2 * swing), spin: on === 0 ? spin : 0, spin2: on === 1 ? spin : 0 }
 }
 
 function arrange() {
@@ -1121,6 +1121,7 @@ function controls() {
   $('views').hidden = Boolean(c)
   $('close-up').hidden = !c
   $('play').hidden = !c?.opening
+  $('disc-pad-hint').hidden = !(c?.opening && isDouble(c.album))
   for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view))
   const mine = now.playing && now.albumId === c?.album.id
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
@@ -2050,7 +2051,7 @@ function applyVideo() {
   capped = cadence(values.cap)
   quality.screen(Math.max(screenMs, gap))
   if (!away) {
-    levels = ladder(values)
+    levels = ladder(values).map((level) => video.preset === 'auto' ? level : { ...level, fullSize: true })
     quality = createQuality(levels.length, video.preset === 'auto' ? startAt() : 0, modest)
     quality.screen(Math.max(screenMs, gap))
     void askRoom()

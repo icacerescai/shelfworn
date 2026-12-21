@@ -1,5 +1,5 @@
 ﻿import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
@@ -70,6 +70,9 @@ try {
       await press(0)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 30000 })
       assert.ok((await page.evaluate(() => /** @type {any} */ (window).cds.now.trackId))?.endsWith('-10'), 'selects a track on CD2')
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf >= 0.49, { timeout: 5000 })
+      await mkdir('shots/check-double-cd2', { recursive: true })
+      await page.screenshot({ path: `shots/check-double-cd2/controller-${vendor}.png` })
       await press(6)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.now.trackId?.endsWith('-0'), { timeout: 10000 })
       await press(7)
