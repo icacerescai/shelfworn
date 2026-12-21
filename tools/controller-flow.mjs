@@ -24,16 +24,38 @@ try {
         const w = /** @type {any} */ (window)
         w.cds.freeze(false)
         w.fakePad = { id, connected: true, index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-        Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePad ? [w.fakePad] : [] })
+        w.padPolls = 0
+        Object.defineProperty(navigator, 'getGamepads', { value: () => {
+          w.padPolls++
+          if (!w.fakePad) return []
+          if (!w.padPulse) return [w.fakePad]
+          // Return one snapshot with the input, then release it for the next poll.
+          const pad = { ...w.fakePad, buttons: w.fakePad.buttons.map((/** @type {any} */ b) => ({ ...b })), axes: [...w.fakePad.axes] }
+          w.fakePad.buttons.forEach((/** @type {any} */ b) => { b.pressed = false })
+          w.fakePad.axes.fill(0)
+          w.padPulse = false
+          w.pulsePoll = w.padPolls
+          return [pad]
+        } })
         const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: w.fakePad }); window.dispatchEvent(e)
       }, `Vendor: ${vendor}`)
-      const press = async (/** @type {number} */ n) => {
-        await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = true }, n)
-        await new Promise((resolve) => setTimeout(resolve, 120))
-        await page.evaluate((i) => { /** @type {any} */ (window).fakePad.buttons[i].pressed = false }, n)
-        await new Promise((resolve) => setTimeout(resolve, 120))
+      // A short input spans exactly one poll, even when a slow renderer stalls between frames.
+      const pulse = async (/** @type {'button' | 'axis'} */ kind, /** @type {number} */ index, /** @type {number} */ value) => {
+        await page.evaluate((k, i, v) => {
+          const w = /** @type {any} */ (window)
+          w.pulsePoll = 0
+          if (k === 'button') w.fakePad.buttons[i].pressed = Boolean(v)
+          else w.fakePad.axes[i] = v
+          w.padPulse = true
+        }, kind, index, value)
+        await page.waitForFunction(() => {
+          const w = /** @type {any} */ (window)
+          return w.pulsePoll > 0 && w.padPolls > w.pulsePoll
+        }, { timeout: 30000 })
       }
+      const press = async (/** @type {number} */ n) => pulse('button', n, 1)
       const stick = async (/** @type {number} */ axis, /** @type {number} */ value, /** @type {number} */ ms = 140) => {
+        if (ms === 140) return pulse('axis', axis, value)
         await page.evaluate((i, v) => { /** @type {any} */ (window).fakePad.axes[i] = v }, axis, value)
         await new Promise((resolve) => setTimeout(resolve, ms))
         await page.evaluate((i) => { /** @type {any} */ (window).fakePad.axes[i] = 0 }, axis)
