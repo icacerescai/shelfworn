@@ -55,6 +55,17 @@ export function ladder({ scale, aa, glass }) {
   return all
 }
 
+/**
+ * Starting level and modest stepping for the current video settings, so switching between Simple and Full
+ * glass updates quality behaviour live without restarting.
+ * @param {{ values: Values, preset: Settings['preset'], away: boolean, levels: number }} what
+ */
+export function qualityMode({ values, preset, away, levels }) {
+  const modest = values.glass === 'simple' && !away
+  const start = preset === 'auto' ? Math.min(levels - 1, modest ? 3 : away ? 2 : 0) : 0
+  return { modest, start }
+}
+
 /** @param {Values} a @param {Values} b */
 export const same = (a, b) => KEYS.every((key) => a[key] === b[key])
 

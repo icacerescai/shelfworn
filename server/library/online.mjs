@@ -44,6 +44,9 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
   let last = -Infinity
   /** Goes where it is sent, as long as it is theirs; or else there is nothing. @param {string} url @param {RequestInit} how */
   async function follow(url, how) {
+    const start = URL.parse(url)
+    if (!start || !isTheirs(start)) return new Response(null, { status: 404 })
+    url = start.href
     for (let moves = 0; ; moves++) {
       const res = await get(url, { ...how, redirect: 'manual' })
       const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
@@ -109,7 +112,9 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
     /** The first of them that is a picture. */
     async picture(urls) {
       for (const url of urls) {
-        const res = await polite(url, 'image/*')
+        const parsed = URL.parse(url)
+        if (!parsed || !isTheirs(parsed)) continue
+        const res = await polite(parsed.href, 'image/*')
         const bytes = await upTo(res)
         if (res.ok && bytes && imageType(bytes)) return bytes
       }

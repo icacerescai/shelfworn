@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
-import { appVersion, buildIdentity, testDataName } from '../desktop/version.mjs'
+import { appVersion, buildIdentity, sameOrigin, testDataName } from '../desktop/version.mjs'
 
 test('the preload exposes the version Electron reports for the app', () => {
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
@@ -25,4 +25,15 @@ test('the preload exposes the version Electron reports for the app', () => {
   assert.equal(testDataName({}, 'abcdef123456'), 'Shelfworn-test')
   assert.equal(testDataName({}, null), 'Shelfworn')
   assert.equal(testDataName({ SHELFWORN_DATA: 'isolated' }, 'abcdef123456'), 'isolated')
+})
+
+test('sameOrigin accepts only the local server origin and never throws on malformed URLs', () => {
+  const address = 'http://127.0.0.1:47810'
+  assert.equal(sameOrigin(`${address}/`, address), true)
+  assert.equal(sameOrigin(`${address}/api/albums`, address), true)
+  assert.equal(sameOrigin('https://example.com/', address), false)
+  assert.equal(sameOrigin('http://127.0.0.1:47811/', address), false)
+  assert.equal(sameOrigin('about:blank', address), false)
+  assert.equal(sameOrigin('not a url', address), false)
+  assert.equal(sameOrigin('http://[bad', address), false)
 })

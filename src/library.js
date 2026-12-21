@@ -112,7 +112,8 @@ function draw() {
     item.append(label)
     return item
   }))
-  for (const id of ['choose', 'path', 'again']) $(id).toggleAttribute('disabled', busy)
+  for (const id of ['choose', 'browse', 'path', 'again']) $(id).toggleAttribute('disabled', busy)
+  if (busy) browser.hidden = true
   $('done').toggleAttribute('disabled', busy || !lines.some((l) => l.on))
 }
 /** @param {string} text */
@@ -137,7 +138,17 @@ async function follow(mine, version) {
   busy = true
   draw()
   for (;;) {
-    const s = await libraryNow()
+    /** @type {Status} */
+    let s
+    try {
+      s = await libraryNow()
+    } catch {
+      if (mine !== turn) return
+      busy = false
+      $('reading').hidden = true
+      draw()
+      return say(words.failed)
+    }
     if (mine !== turn) return
     const bar = /** @type {HTMLProgressElement} */ ($('reading'))
     bar.hidden = s.phase === 'ready'
@@ -251,17 +262,45 @@ $('add').addEventListener('submit', (e) => {
   written()
 })
 $('done').addEventListener('click', async () => {
+  if (busy) return
   const mine = ++turn
-  await ask('/folders', { folders: lines.filter((l) => l.on).map((l) => l.path) })
+  busy = true
+  draw()
+  try {
+    await ask('/folders', { folders: lines.filter((l) => l.on).map((l) => l.path) })
+  } catch {
+    if (mine !== turn) return
+    busy = false
+    draw()
+    return say(words.failed)
+  }
+  if (mine !== turn) return
   void follow(mine, null)
 })
-online.addEventListener('change', () => {
+online.addEventListener('change', async () => {
+  const next = online.checked
   $('asking').textContent = ''
-  void ask('/online', { on: online.checked })
+  try {
+    await ask('/online', { on: next })
+  } catch {
+    if (online.checked === next) online.checked = !next
+    say(words.failed)
+  }
 })
 $('again').addEventListener('click', async () => {
+  if (busy) return
   const mine = ++turn
-  await ask('/refresh', {})
+  busy = true
+  draw()
+  try {
+    await ask('/refresh', {})
+  } catch {
+    if (mine !== turn) return
+    busy = false
+    draw()
+    return say(words.failed)
+  }
+  if (mine !== turn) return
   void follow(mine, onScreen)
 })
 $('look').addEventListener('click', () => location.reload())

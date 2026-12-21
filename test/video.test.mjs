@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isModest, LEVELS, LIGHT } from '../src/quality.js'
-import { budget, cadence, change, choose, CHOICES, COST, every, FIRST, KEYS, ladder, NAMES, pick, PRESETS, presetOf, read, valuesOf, write } from '../src/video.js'
+import { budget, cadence, change, choose, CHOICES, COST, every, FIRST, KEYS, ladder, NAMES, pick, PRESETS, presetOf, qualityMode, read, valuesOf, write } from '../src/video.js'
 
 /** What a browser keeps: only text, by name. */
 const storage = () => {
@@ -128,4 +128,15 @@ test('a cap leaves out the pictures the screen has more of, and none when there 
   assert.equal(skip(5000), false)
   assert.equal(skip(5016.7), true)
   assert.equal(skip(5033.4), false)
+})
+
+test('qualityMode follows current glass setting rather than startup light mode', () => {
+  // Starting in Low and switching to Automatic (which picks Ultra/High with glass: full) starts at level 0, not modest level 3.
+  assert.deepEqual(qualityMode({ values: PRESETS.ultra, preset: 'auto', away: false, levels: ladder(PRESETS.ultra).length }), { modest: false, start: 0 })
+  assert.deepEqual(qualityMode({ values: PRESETS.high, preset: 'auto', away: false, levels: ladder(PRESETS.high).length }), { modest: false, start: 0 })
+  // Low (glass: simple) on desktop keeps modest stepping and starts conservatively under Automatic.
+  assert.deepEqual(qualityMode({ values: PRESETS.low, preset: 'auto', away: false, levels: ladder(PRESETS.low).length }), { modest: true, start: 3 })
+  assert.deepEqual(qualityMode({ values: PRESETS.low, preset: 'low', away: false, levels: ladder(PRESETS.low).length }), { modest: true, start: 0 })
+  // Phone mode stays light without desktop modest flag.
+  assert.deepEqual(qualityMode({ values: PRESETS.low, preset: 'auto', away: true, levels: LIGHT.length }), { modest: false, start: 2 })
 })

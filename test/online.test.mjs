@@ -127,12 +127,12 @@ test('it is asked at their pace, saying who asks; silence and refusals are not a
   assert.match(AGENT, /^Shelfworn\/\d+\.\d+\.\d+ \( https:\/\/shelfworn\.dev \)$/)
   assert.ok(calls.every((c) => c[1] === AGENT))
   assert.ok(waits[1] > 1000)
-  assert.deepEqual(await picture(['https://x/page', 'https://x/front-1200']), JPEG)
+  assert.deepEqual(await picture(['https://coverartarchive.org/page', 'https://coverartarchive.org/front-1200']), JPEG)
   status = 503
   await assert.rejects(ask('release/y'), Away)
   await assert.rejects(ask('broken'), Away)
   status = 404
-  assert.equal(await picture(['https://x/front']), null)
+  assert.equal(await picture(['https://coverartarchive.org/front']), null)
 })
 
 test('an answer is fetched where they send for it, and nowhere else', async () => {
@@ -154,6 +154,10 @@ test('an answer is fetched where they send for it, and nowhere else', async () =
   went.length = 0
   assert.equal(await picture(['plain', 'here', 'port', 'like', 'name', 'round'].map((name) => `https://coverartarchive.org/${name}`)), null)
   assert.ok(went.length < 15 && went.every((url) => url.startsWith('https://coverartarchive.org/')), went.join(' '))
+  // Initial picture URLs must also be validated before any fetch is attempted.
+  went.length = 0
+  assert.equal(await picture(['https://evil.example/cover.jpg', 'http://127.0.0.1:47810/api/albums', 'http://coverartarchive.org/plain', 'not a url']), null)
+  assert.deepEqual(went, [], 'untrusted initial picture URLs must never be fetched')
 })
 
 test('what is no id of theirs goes into no address, and a name has an end', async () => {
@@ -185,11 +189,11 @@ test('an answer that is too long, or that never ends, is left half way', async (
   // Counted as it is read: what the server has sent says only how much the connection holds.
   let taken = 0
   const get = async (/** @type {any} */ url, /** @type {any} */ how) => {
-    const res = await fetch(String(url).replace('https://musicbrainz.org', here), how)
+    const res = await fetch(String(url).replace(/^https:\/\/(musicbrainz|coverartarchive)\.org/, here), how)
     return new Response(res.body?.pipeThrough(new TransformStream({ transform: (part, to) => ((taken += part.length), to.enqueue(part)) })), res)
   }
   const { ask, picture } = createOnline({ wait: async () => {}, get })
-  assert.deepEqual(await picture([`${here}/huge`, `${here}/front`]), JPEG, 'the next one is tried')
+  assert.deepEqual(await picture(['https://coverartarchive.org/huge', 'https://coverartarchive.org/front']), JPEG, 'the next one is tried')
   assert.ok(taken < 14 << 20, `a cover: ${taken >> 20} MB were taken`)
   taken = 0
   assert.deepEqual(await ask('huge/x'), {})
@@ -198,7 +202,7 @@ test('an answer that is too long, or that never ends, is left half way', async (
 
   const whole = AbortSignal.timeout
   t.mock.method(AbortSignal, 'timeout', (/** @type {number} */ ms) => (assert.ok(ms <= 60000), whole.call(AbortSignal, 200)))
-  await assert.rejects(picture([`${here}/slow`]), Away)
+  await assert.rejects(picture(['https://coverartarchive.org/slow']), Away)
   await assert.rejects(ask('slow/x'), Away)
 })
 

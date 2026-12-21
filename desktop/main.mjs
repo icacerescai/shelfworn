@@ -10,7 +10,7 @@ import { dataFolder, openLibrary } from '../server/library/library.mjs'
 import { createLrclib } from '../server/library/lrclib.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { ISSUES } from '../src/report.js'
-import { appVersion, buildIdentity, testDataName } from './version.mjs'
+import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
 
 /** The video the idea and the composition follow. */
 const CREDIT = 'https://x.com/yixiang6688/status/2127591909258584370'
@@ -91,7 +91,7 @@ async function start() {
     if ((url.startsWith(`${ISSUES}?`) || url === 'https://github.com/icacerescai/shelfworn' || url === CREDIT) && !HIDDEN) void shell.openExternal(url)
     return { action: 'deny' }
   })
-  window.webContents.on('will-navigate', (event, url) => new URL(url).origin !== address && event.preventDefault())
+  window.webContents.on('will-navigate', (event, url) => !sameOrigin(url, address) && event.preventDefault())
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   let fell = 0
   window.webContents.on('render-process-gone', (_, { reason, exitCode }) => {

@@ -4,10 +4,14 @@
 
 const { compare } = new Intl.Collator('en', { sensitivity: 'base', numeric: true, ignorePunctuation: true })
 const ARTICLE = /^(?:(?:the|an?|el|l[ao]s?|un[ao]?s?|les?)\s+|l['’])(?=\S)/i
+const LIGATURES = /** @type {Record<string, string>} */ ({
+  ø: 'o', Ø: 'O', æ: 'ae', Æ: 'Ae', œ: 'oe', Œ: 'Oe',
+  ł: 'l', Ł: 'L', đ: 'd', Đ: 'D', ß: 'ss', ẞ: 'SS', þ: 'th', Þ: 'Th', ı: 'i'
+})
 
-/** A name as it is looked for: without accents, nor what comes before its first letter, nor the article. @param {string} name */
+/** A name as it is looked for: without accents, ligatures, what comes before its first letter, nor the article. @param {string} name */
 export function sought(name) {
-  const plain = name.normalize('NFD').replace(/\p{M}/gu, '').trim()
+  const plain = name.normalize('NFD').replace(/\p{M}/gu, '').replace(/[øØæÆœŒłŁđĐßẞþÞı]/g, (c) => LIGATURES[c]).trim()
   const start = plain.replace(/^[^\p{L}\p{N}]+/u, '') || plain
   return start.replace(ARTICLE, '')
 }
@@ -58,4 +62,23 @@ export function groups(row, by) {
   const keys = says.map((s) => JSON.stringify(s))
   // The row has no ends: before the first one comes the last.
   return says.map((s, i) => (keys[i] !== keys.at(i - 1) || (i === 0 && new Set(keys).size === 1) ? s : null))
+}
+
+/**
+ * Picks at most one visible slot per group-start disc when a tiny or single-album collection wraps on screen.
+ * @template {{ slot: number }} T
+ * @param {T[]} nearest slots ordered closest-to-focus first
+ * @param {readonly unknown[]} groupAt output of `groups()`
+ * @param {(item: T, index: number) => boolean} place returns whether the guide fit on screen
+ */
+export function placeOncePerGroup(nearest, groupAt, place) {
+  /** @type {Set<number>} */
+  const shown = new Set()
+  const length = groupAt.length
+  if (!length) return
+  for (const item of nearest) {
+    const index = ((item.slot % length) + length) % length
+    if (!groupAt[index] || shown.has(index)) continue
+    if (place(item, index)) shown.add(index)
+  }
 }

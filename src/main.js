@@ -6,12 +6,12 @@ import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
 import { albumAt, CLOSE_UP, lensAt, only, poseAmong, poseBetween, READ, REST, reachOf, restIn, share, viewOf } from './layouts.js'
-import { groups, orderFor, ORDERS } from './order.js'
+import { groups, orderFor, ORDERS, placeOncePerGroup } from './order.js'
 import { fill, forVersion, libraryNow, openMusic } from './library.js'
 import { headset } from './players/headset.js'
 import { createPlayer } from './players/player.js'
 import { createQuality, finest, isModest, LIGHT, needs } from './quality.js'
-import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, read as readVideo, valuesOf, write as writeVideo } from './video.js'
+import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
 import { createBeams, colourOf } from './beams.js'
@@ -123,11 +123,12 @@ let values = valuesOf(video, stage.card, weak)
 let levels = away ? LIGHT : ladder(values).map((level) => video.preset === 'auto' ? level : { ...level, fullSize: true })
 /** For the tools: `?sharp=1.25` draws always the same. */
 const fixed = query.has('sharp') ? { ...levels[0], sharp: Number(query.get('sharp')) } : null
-/** A PC that draws with the processor's own graphics, and not a telephone. */
-const modest = light && !away
-/** Light drawing starts low, and goes up when it can. */
-const startAt = () => Math.min(levels.length - 1, modest ? 3 : light ? 2 : 0)
-let quality = createQuality(levels.length, video.preset === 'auto' ? startAt() : 0, modest)
+/** Quality stepping and starting level for the current video settings. */
+const mode = () => qualityMode({ values, preset: video.preset, away, levels: levels.length })
+let quality = (() => {
+  const { start, modest } = mode()
+  return createQuality(levels.length, start, modest)
+})()
 /** Milliseconds between two pictures at most, 0 for as many as the screen has. */
 let gap = every(values.cap)
 let capped = cadence(values.cap)
@@ -1004,9 +1005,8 @@ function placeGuides() {
     /** @type {{ x: number, y: number }[][]} */
     const taken = []
     const nearest = placed.map((p, i) => ({ p, i, slot: slots[i] })).filter(({ p }) => p.seen).sort((a, b) => Math.abs(a.slot - state.scroll) - Math.abs(b.slot - state.scroll))
-    for (const { p, i, slot } of nearest) {
-      const says = groupAt[albumAt(slot, albums.length)]
-      if (!says) continue
+    placeOncePerGroup(nearest, groupAt, ({ p, i, slot }, index) => {
+      const says = /** @type {NonNullable<ReturnType<typeof groups>[number]>} */ (groupAt[index])
       const key = `${p.album} ${Math.floor(slot / albums.length)}`
       const guide = guides.shown.get(key) ?? { e: guideText(), spot: 0, slot }
       guides.shown.set(key, guide)
@@ -1051,7 +1051,8 @@ function placeGuides() {
       }
       guide.e.classList.toggle('on', Boolean(there))
       used.add(key)
-    }
+      return Boolean(there)
+    })
   }
   for (const [key, { e }] of guides.shown) {
     if (used.has(key)) continue
@@ -2149,7 +2150,8 @@ function applyVideo() {
   quality.screen(Math.max(screenMs, gap))
   if (!away) {
     levels = ladder(values).map((level) => video.preset === 'auto' ? level : { ...level, fullSize: true })
-    quality = createQuality(levels.length, video.preset === 'auto' ? startAt() : 0, modest)
+    const { start, modest } = mode()
+    quality = createQuality(levels.length, start, modest)
     quality.screen(Math.max(screenMs, gap))
     void askRoom()
   }

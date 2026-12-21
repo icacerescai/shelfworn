@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { groups, ordered, ORDERS, sought } from '../src/order.js'
+import { groups, ordered, ORDERS, placeOncePerGroup, sought } from '../src/order.js'
 import { createRows } from '../src/rows.js'
 
 const disc = (/** @type {string} */ id, artist = 'x', title = 'x', /** @type {number | null} */ year = 2000) => ({ id, artist, title, year })
@@ -24,6 +24,37 @@ test('the first disc of each group says its letter, its year or its decade', () 
   assert.deepEqual(years([1990, 1990, 1994, null]), [1990, null, 1994, null])
   assert.deepEqual(years(Array.from({ length: 14 }, (_, i) => 1985 + i)).filter(Boolean), [1980, 1990])
   assert.deepEqual(groups([disc('a', 'A'), disc('b', 'A')], 'artist'), [{ letter: 'A' }, null])
+})
+
+test('Latin ligatures sort and group with their base letters instead of splitting groups with #', () => {
+  const row = ordered([
+    disc('1', 'Abba'), disc('2', 'Ænima'), disc('3', 'Aerosmith'),
+    disc('4', 'Daft'), disc('5', 'Đorđe'), disc('6', 'Drake'),
+    disc('7', 'Lana'), disc('8', 'Łódź'), disc('9', 'Lorde'),
+    disc('10', 'Œuvre'), disc('11', 'Olsen'), disc('12', 'Øystein'), disc('13', 'Owen'),
+    disc('14', 'Þórir'), disc('15', 'ß')
+  ], 'artist')
+  const letters = groups(row, 'artist').filter((g) => g && 'letter' in g).map((g) => /** @type {{ letter: string }} */ (g).letter)
+  assert.deepEqual(letters, ['A', 'D', 'L', 'O', 'S', 'T'])
+  assert.deepEqual(['Øystein', 'Ænima', 'Œuvre', 'Łódź', 'Đorđe', 'Þórir', 'ß', 'ıstanbul'].map(sought), ['Oystein', 'Aenima', 'Oeuvre', 'Lodz', 'Dorde', 'Thorir', 'ss', 'istanbul'])
+})
+
+test('a wrapped tiny or single-album collection places at most one visible guide per group', () => {
+  const oneGroup = groups([disc('a', 'Somebody')], 'artist')
+  /** @type {number[]} */
+  const placed = []
+  placeOncePerGroup([{ slot: 0 }, { slot: 1 }, { slot: -1 }, { slot: 2 }, { slot: -2 }], oneGroup, ({ slot }) => (placed.push(slot), true))
+  assert.deepEqual(placed, [0], 'single album shows one guide on the nearest copy, not on every wrapped copy')
+
+  // If the nearest copy is blocked/off-screen, the next visible copy gets the guide instead.
+  /** @type {number[]} */
+  const fallback = []
+  placeOncePerGroup([{ slot: 0 }, { slot: 1 }, { slot: -1 }], oneGroup, ({ slot }) => {
+    if (slot === 0) return false
+    fallback.push(slot)
+    return true
+  })
+  assert.deepEqual(fallback, [1])
 })
 
 test('changing the order moves no disc at once, also half way and after scrolling', () => {
