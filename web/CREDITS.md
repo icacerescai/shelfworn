@@ -51,6 +51,7 @@ Recordings from Freesound, all of them CC0 1.0. A person opened the eight origin
 - Schibsted Grotesk, the typeface: SIL Open Font License 1.1. Its text is at /static/font/OFL.txt. What is served is a part of it, with fewer characters.
 - three.js draws the cases: MIT, its text is below in the copy the site serves.
 - On large screens the picture is enlarged in the way of AMD FidelityFX Super Resolution 1, written again for Shelfworn: MIT, its text is below in the copy the site serves.
-- The way the discs are laid out started from a video by yi.xiang.
+- The idea and composition follow a video by yi.xiang: https://x.com/yixiang6688/status/2127591909258584370.
+- Optional online lookups in the desktop app use MusicBrainz (https://musicbrainz.org/), Cover Art Archive (https://coverartarchive.org/), and LRCLIB (https://lrclib.net/).
 - The site, its covers and its texts were made with AI, and so is the promotion of Shelfworn.
 - Shelfworn is GPL-3.0-or-later.

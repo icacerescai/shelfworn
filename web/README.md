@@ -37,6 +37,11 @@ Caddy, for `web/dist`:
 ```
 root * /srv/shelfworn
 encode zstd gzip
+handle_errors {
+	@missing expression `{http.error.status_code} == 404`
+	rewrite @missing /404.html
+	file_server
+}
 file_server {
 	precompressed br gzip
 }
@@ -54,7 +59,7 @@ header @named Cache-Control "public, max-age=31536000, immutable"
 header @answers ?Content-Type application/json
 ```
 
-Cloudflare has browsers keep scripts, styles, fonts and music for hours whatever the server says. So everything the page asks for by a fixed address has its content in its name, the worker and the 3D model too, and `web:check` fails if something does not. Only the page itself, `support.json`, `credits.txt` and `/api/` keep their names: Cloudflare does not store those kinds unless told to. The model is a `.bin` because Cloudflare stores those and not `.glb`.
+Cloudflare has browsers keep scripts, styles, fonts and music for hours whatever the server says. So everything the page asks for by a fixed address has its content in its name, the worker and the 3D model too, and `web:check` fails if something does not. The page, `404.html`, `support.json`, `credits.txt` and `/api/` keep their names: Cloudflare does not store those kinds unless told to. The model is a `.bin` because Cloudflare stores those and not `.glb`.
 
 In Cloudflare, leave off what adds its own script to the page (Web Analytics, Rocket Loader, Email Obfuscation): the policy above blocks it, and the page promises nobody else is asked for anything.
 

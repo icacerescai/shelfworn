@@ -77,6 +77,7 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/players/listen.js', listen.contents],
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
+  ['/404.css', await readFile(join(WEB, '404.css'))],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))],
   ['/static/font/schibsted-grotesk.woff2', await readFile(join(WEB, 'static/font/schibsted-grotesk.woff2'))]
@@ -132,6 +133,7 @@ await Promise.all([
   }),
   mkdir(join(DIST, 'static/font'), { recursive: true }).then(() => cp(join(WEB, 'static/font/OFL.txt'), join(DIST, 'static/font/OFL.txt'))),
   cp(join(WEB, 'static/favicon.ico'), join(DIST, 'favicon.ico')),
+  readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), 'User-agent: *\nAllow: /\n'),
   cp(join(WEB, 'data/support.json'), join(DIST, 'support.json')),
   Promise.all(['web/CREDITS.md', 'node_modules/three/LICENSE', 'licenses/fsr1.txt'].map((file) => readFile(join(ROOT, file), 'utf8'))).then(([ours, three, stretch]) => writeFile(join(DIST, 'credits.txt'), `${ours}\n\nthree.js\n\n${three}\n\nFidelityFX Super Resolution 1\n\n${stretch}`))

@@ -1,0 +1,39 @@
+name: Bug report
+description: Tell us about something that is not working.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please report security vulnerabilities privately using the repository security policy. Do not include personal files or sensitive information.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Shelfworn\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Shelfworn version
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows version or browser and device
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional details
+      description: Screenshots or logs can help; remove private information first.

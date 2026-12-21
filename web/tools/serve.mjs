@@ -21,7 +21,10 @@ export const serve = (gave) => createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url ?? '/', 'http://here').pathname)
   const file = normalize(join(DIST, path.endsWith('/') ? `${path}index.html` : path))
   const info = file.startsWith(DIST + sep) ? await stat(file).catch(() => null) : null
-  if (!info?.isFile()) return void res.writeHead(404, HEADERS).end()
+  if (!info?.isFile()) {
+    res.writeHead(404, { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' })
+    return void createReadStream(join(DIST, '404.html')).on('error', () => res.end()).pipe(res)
+  }
   const small = !req.headers.range && /\bbr\b/.test(String(req.headers['accept-encoding'])) && (await stat(`${file}.br`).catch(() => null))
   const size = small ? small.size : info.size
   const range = rangeOf(req.headers.range, size)
