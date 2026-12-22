@@ -62,7 +62,7 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 ## Tus archivos siguen siendo tuyos
 
-Tus archivos de música nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas y letras (apagadas hasta que las actives) solo mandan artista, título, álbum y duración. [Detalles de privacidad](docs/guide.es.md#tus-archivos-siguen-siendo-tuyos).
+Tus archivos de música nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas y letras vienen apagadas hasta que las actives. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
 
 ## Qué reproduce
 
