@@ -36,23 +36,23 @@ Teclas `1` a `6`, o los botones de abajo. Ordenalos por artista, álbum o año.
 
 Presioná `O` (u Options en un gamepad) para abrir el menú, con cuatro secciones: *Música*, *Apariencia*, *Video* y *Ayuda*. Elegí la caja *Translúcida* o la *Clásica*, ajustá la imagen a tu PC en *Video* (*Automático* lo hace por vos) y cambiá el idioma. Todo funciona con el teclado, el mouse o un gamepad. [El menú, las teclas y el gamepad](docs/guide.es.md#el-menú).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-es-dark.svg"><img src="docs/readme/7-es-light.svg" width="100%" alt="La tecla O abre el menú, un panel sobre el estante con cuatro secciones: Música, Apariencia, Video y Ayuda. Se muestra cada una a su vez."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-menu-es-dark.svg"><img src="docs/readme/7-menu-es-light.svg" width="100%" alt="La tecla O abre el menú, un panel sobre el estante con cuatro secciones: Música, Apariencia, Video y Ayuda. Se muestra cada una a su vez."></picture>
 
 ## Dos aspectos para tus cajas
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/8-es-dark.svg"><img src="docs/readme/8-es-light.svg" width="100%" alt="Dos cajas del mismo álbum, girando: la Translúcida, con la tapa impresa en el disco, y la Clásica, una caja de CD con su librillo al frente y su tarjeta atrás."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/8-skins-es-dark.svg"><img src="docs/readme/8-skins-es-light.svg" width="100%" alt="Dos cajas del mismo álbum, girando: la Translúcida, con la tapa impresa en el disco, y la Clásica, una caja de CD con su librillo al frente y su tarjeta atrás."></picture>
 
 *Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es un librillo al frente, y detrás de la bandeja hay una tarjeta impresa. Cambiala en *Apariencia*. [Más sobre los aspectos](docs/skins.md) (en inglés).
 
 ## Dos discos, una caja
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/9-es-dark.svg"><img src="docs/readme/9-es-light.svg" width="100%" alt="Una caja de dos discos. Se abre como cualquier otra, con una lista de temas por disco. La primera bandeja se despliega, y se ven los dos discos a la vez. Un clic en el segundo disco lo reproduce, y la tecla L2 del control pasa al primero."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/9-double-es-dark.svg"><img src="docs/readme/9-double-es-light.svg" width="100%" alt="Una caja de dos discos. Se abre como cualquier otra, con una lista de temas por disco. La primera bandeja se despliega, y se ven los dos discos a la vez. Un clic en el segundo disco lo reproduce, y la tecla L2 del control pasa al primero."></picture>
 
 Un álbum con un `CD1` y un `CD2` es una sola caja, con una lista de temas por disco. Al abrirla, la segunda bandeja se despliega y se ven los dos discos a la vez. Hacé clic en el que quieras, o cambiá con L2 y R2 en un gamepad.
 
 ## Jugalo desde el sillón
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-es-dark.svg"><img src="docs/readme/10-es-light.svg" width="100%" alt="Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian el tema o el CD, la cruceta recorre, los botones de la derecha eligen, vuelven, reproducen o pausan y muestran la letra, y las palancas giran la caja y hacen zoom."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-pad-es-dark.svg"><img src="docs/readme/10-pad-es-light.svg" width="100%" alt="Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian el tema o el CD, la cruceta recorre, los botones de la derecha eligen, vuelven, reproducen o pausan y muestran la letra, y las palancas giran la caja y hacen zoom."></picture>
 
 Conectá un gamepad y funciona: no hay nada que configurar. Options abre el menú, y los botones se nombran como en tu control (Sony o Xbox). [Todos los botones y teclas](docs/guide.es.md#controles).
 
