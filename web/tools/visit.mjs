@@ -23,8 +23,8 @@ function cardIsFree() {
   if (process.platform === 'win32' && /javaw\.exe/i.test(execFileSync('tasklist', ['/fi', 'imagename eq javaw.exe'], { encoding: 'utf8', windowsHide: true }))) throw new Error('A game has the card (javaw.exe)')
 }
 
-/** @param {{ screen?: keyof typeof SCREENS, query?: string, hash?: string, language?: string, webgl?: boolean, reduced?: boolean }} [how] */
-export async function visit({ screen = 'phone', query = '', hash = '', language = 'en-US', webgl = true, reduced = false } = {}) {
+/** @param {{ screen?: keyof typeof SCREENS, path?: string, query?: string, hash?: string, language?: string, webgl?: boolean, reduced?: boolean }} [how] */
+export async function visit({ screen = 'phone', path = '/', query = '', hash = '', language = 'en-US', webgl = true, reduced = false } = {}) {
   if (webgl && !SOFT) cardIsFree()
   /** What was asked for, and its bytes. @type {[string, number][]} */
   const sent = []
@@ -48,7 +48,7 @@ export async function visit({ screen = 'phone', query = '', hash = '', language 
   page.on('pageerror', (e) => errors.push(`broke: ${e}`))
   page.on('request', (r) => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && outside.push(r.url()))
   if (reduced) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
-  await page.goto(`${origin}/?${query}${hash}`)
+  await page.goto(`${origin}${path}?${query}${hash}`)
   return {
     page, errors, outside, sent,
     wait: (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms)),

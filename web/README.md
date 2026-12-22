@@ -5,6 +5,7 @@ Opening it is using Shelfworn: the signature falls, becomes five cases and those
 ```
 node web/tools/music.mjs    # once: brings the music of the samples (84 MB) and evens it out, needs ffmpeg
 npm run web                 # makes web/dist
+SOFT=1 node web/tools/smoke.mjs # 3D entrance on / and /es/, desktop and phone, using software rendering
 npm run web:serve           # http://127.0.0.1:47900, with the headers below
 npm run web:check           # nothing from outside, no errors, no cookies, the first view's weight
 npm run web:flow            # the whole way through by touch, as a telephone, with its frame times
@@ -72,6 +73,7 @@ The site lives in container 202 on `aie-pve-01`. Use the SSH host and key in `~/
 ```sh
 node web/tools/music.mjs
 npm run web
+SOFT=1 node web/tools/smoke.mjs
 tar -C web/dist -cf shelfworn-site.tar .
 scp shelfworn-site.tar aie-pve-01:/tmp/shelfworn-site.tar
 ssh aie-pve-01 'pct push 202 /tmp/shelfworn-site.tar /tmp/shelfworn-site.tar'

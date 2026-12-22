@@ -1,0 +1,42 @@
+// Exercise the built site's real 3D entrance in both languages and screen sizes.
+// SOFT=1 uses Chrome's software renderer, including on CI without a graphics card.
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+import { visit } from './visit.mjs'
+
+let failures = 0
+// Cloudflare's injected beacon is blocked by the site's CSP; it does not run on the site.
+const relevant = (/** @type {string[]} */ errors) => errors.filter((error) => !/static\.cloudflareinsights\.com\/beacon\.min\.js.*Content Security Policy.*blocked/i.test(error))
+for (const path of ['/', '/es/']) for (const screen of /** @type {const} */ (['desk', 'phone'])) {
+  const v = await visit({ path, screen, reduced: true })
+  try {
+    await v.page.waitForFunction(() => document.body.classList.contains('flat') || document.querySelector('#enter.ready'), { timeout: 120000 })
+    assert.equal(await v.page.evaluate(() => document.body.classList.contains('flat')), false, `fell back to the flat page: ${v.errors.join('; ')}`)
+    assert.deepEqual(relevant(v.errors), [], 'browser errors before the entrance')
+    if (screen === 'phone') {
+      const viewport = /** @type {NonNullable<ReturnType<typeof v.page.viewport>>} */ (v.page.viewport())
+      await v.page.touchscreen.tap(viewport.width / 2, viewport.height / 2)
+    } else await v.page.click('#enter')
+    await v.page.waitForSelector('#enter', { hidden: true, timeout: 120000 })
+    await v.page.waitForFunction(() => {
+      const cds = /** @type {any} */ (window).cds
+      const stage = document.querySelector('#stage')
+      return cds?.albums?.length > 0 && cds.shown() && cds.placed().length > 0 && !document.body.classList.contains('outside') && stage && getComputedStyle(stage).visibility === 'visible' && stage.getBoundingClientRect().width > 0
+    }, { timeout: 120000 })
+    // Look at the collection area, excluding navigation: a visible canvas alone could still be black.
+    const screenshot = await v.page.screenshot({ type: 'png' })
+    const { width = 0, height = 0 } = await sharp(screenshot).metadata()
+    const picture = await sharp(screenshot).extract({ left: Math.floor(width * 0.15), top: Math.floor(height * 0.2), width: Math.floor(width * 0.7), height: Math.floor(height * 0.6) }).removeAlpha().greyscale().raw().toBuffer()
+    assert.ok(picture.filter((pixel) => pixel > 25).length > 500, 'the collection area is black')
+    assert.equal(await v.page.evaluate(() => document.body.classList.contains('flat')), false, 'fell back after entering')
+    assert.deepEqual(relevant(v.errors), [], 'browser errors while entering')
+    assert.deepEqual(v.outside, [], 'the page requested an external resource')
+    console.log(`ok ${path} ${screen}: entered the 3D collection`)
+  } catch (error) {
+    failures++
+    console.error(`FAIL ${path} ${screen}:`, error, v.errors)
+  } finally {
+    await v.close()
+  }
+}
+if (failures) process.exitCode = 1

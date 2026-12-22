@@ -19,6 +19,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: npm run web
+      - run: node web/tools/smoke.mjs
+        env: { SOFT: '1' }
       # What a person does with a keyboard and with a pad, in a browser and in the program itself, with made-up discs and no graphics card.
       - run: node node_modules/electron/install.js
       - run: node tools/keyboard-flow.mjs
