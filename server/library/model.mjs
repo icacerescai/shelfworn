@@ -200,7 +200,7 @@ function artistOf(list) {
   // Guests on somebody's disc are still that somebody's disc.
   const { fallback } = list[0]
   const matched = fallback ? leads.find((name) => written(name) === written(fallback)) : undefined
-  if (matched) return { name: fallback, tagged: true }
+  if (matched) return { name: fallback, tagged: matched === fallback }
   return { name: VARIOUS, tagged: true }
 }
 
@@ -263,7 +263,7 @@ export function buildModel(files) {
     const disc = {
       id: shortId('l', `${written(artist)}|${written(album)}|${pathKey(dir)}`),
       title: album, artist, year: years.length ? mostOf(years) : null, cover,
-      tagged: { artist: taggedArtist, title: list.some((t) => t.taggedAlbum) },
+      tagged: { artist: taggedArtist, title: list.some((t) => t.taggedAlbum && t.album === album) },
       // On a disc by several, each track says whose it is.
       tracks: list.map(({ track, artist: by }) => (written(artist) === written(VARIOUS) && by && written(by) !== written(artist) ? { ...track, title: `${by} – ${track.title}` } : track))
     }
