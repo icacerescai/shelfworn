@@ -25,7 +25,7 @@ try {
         w.cds.freeze(false)
         w.fakePad = { id, connected: true, index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
         w.padPolls = 0
-        Object.defineProperty(navigator, 'getGamepads', { value: () => {
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => {
           w.padPolls++
           if (!w.fakePad) return []
           if (!w.padPulse) return [w.fakePad]
@@ -131,6 +131,32 @@ try {
       await press(9)
       assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true, 'works after reconnecting')
       await press(9)
+      // Two pads: the first connected pad owns input until disconnected. A held menu button is one press.
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        w.secondPad = { ...w.fakePad, id: 'second controller', index: 1, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [w.fakePad, w.secondPad] })
+        w.secondPad.buttons[9].pressed = true
+      })
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), false, 'second pad cannot operate while the first is connected')
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        w.secondPad.buttons[9].pressed = false
+        w.fakePad.buttons[9].pressed = true
+      })
+      await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open)
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true, 'holding menu does not toggle repeatedly')
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        w.fakePad = null
+        window.dispatchEvent(new Event('gamepaddisconnected'))
+      })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true, 'disconnect does not close an open menu')
+      await page.evaluate(() => { /** @type {any} */ (window).secondPad.buttons[9].pressed = true })
+      await page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open)
       console.log(`${vendor}: menu, D-pad, left stick, double case, tracks, playback, right stick and disconnect passed`)
     } finally { await close() }
   }
