@@ -85,12 +85,14 @@ test ! -e /srv/shelfworn.new
 test ! -e /srv/shelfworn.old
 mkdir /srv/shelfworn.new
 tar --no-same-owner -xf /tmp/shelfworn-site.tar -C /srv/shelfworn.new
+find /srv/shelfworn.new -type d -exec chmod 755 {} +
+find /srv/shelfworn.new -type f -exec chmod 644 {} +
 mv /srv/shelfworn /srv/shelfworn.old
 mv /srv/shelfworn.new /srv/shelfworn
 EOF
 ```
 
-If the music download is unavailable, build anyway and preserve **both** `api/tracks` and `audio` from the current site in the new directory after extraction and before the two `mv` commands. Remove only the new build's empty or incomplete copies, then copy the existing directories:
+The permission commands ensure that archives created on Windows do not leave site files writable by everyone. If the music download is unavailable, build anyway and preserve **both** `api/tracks` and `audio` from the current site in the new directory after extraction and before the two `mv` commands. Remove only the new build's empty or incomplete copies, then copy the existing directories:
 
 ```sh
 rm -rf /srv/shelfworn.new/api/tracks /srv/shelfworn.new/audio
