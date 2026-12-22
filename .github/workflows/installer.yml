@@ -3,7 +3,7 @@
 name: installer
 # Only for a tag or by hand: a build takes minutes, and a signed one waits for somebody to approve it.
 #
-# Signing, by SignPath Foundation (docs/code-signing-policy.md): when the secret SIGNPATH_API_TOKEN exists,
+# Optional signing (docs/code-signing-policy.md): when the secret SIGNPATH_API_TOKEN exists,
 # Shelfworn.exe is signed and then Shelfworn-Setup.exe, one request each, and the SHA-256 is of the signed
 # installer. Without the secret nothing changes and nothing is signed. It also needs the variable
 # SIGNPATH_ORGANIZATION_ID. Only what is ours is signed: never the DLLs of Electron and Chromium.
@@ -160,9 +160,9 @@ jobs:
           sha256sum -c Shelfworn-Setup.exe.sha256
           sum=$(cut -c1-64 Shelfworn-Setup.exe.sha256)
           if test "$SIGNED" = true; then
-            says="Free code signing provided by SignPath.io, certificate by SignPath Foundation. A new program can still get a warning from Windows at first: choose **More info**, and then **Run anyway**."
+            says="This installer is signed. Windows may still show a warning: choose **More info**, then **Run anyway** if you trust the download."
           else
-            says="It is not signed yet, so Windows says “Windows protected your PC”: choose **More info**, and then **Run anyway**."
+            says="It is not signed, so Windows may say “Windows protected your PC”: choose **More info**, then **Run anyway** if you trust the download."
           fi
           cat > notes.md <<END
           Download **Shelfworn-Setup.exe** and open it. It needs Windows 10 or 11, 64 bits, and no administrator.

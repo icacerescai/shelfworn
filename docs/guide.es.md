@@ -5,7 +5,7 @@
 Necesitás Windows 10 u 11, de 64 bits. Nada más: ni cuenta ni administrador.
 
 1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
-2. **El instalador no tiene firma**, porque cuesta dinero todos los años. Por eso Windows dice *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas**.
+2. **El instalador no tiene firma**, así que Windows puede decir *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas** si confiás en la descarga.
 3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
 4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Explorar…* y elegí otra de la lista de unidades y carpetas, con el mouse, el teclado o un gamepad. También sirve un disco externo o una carpeta de red. Buscar cosas en internet viene apagado, y sigue así salvo que lo marqués ahí.
 

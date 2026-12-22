@@ -106,6 +106,9 @@ test('download offers the Windows installer, the source link, the unsigned notic
     assert.match(says.unsigned_note, /signed|firma/i, language)
     assert.match(says.on_the_way, /no date|sin fecha/i, language)
   }
+  assert.match(SAYS.en.signing, /apply for code signing again later/i)
+  assert.match(SAYS.es.signing, /volver a solicitar la firma/i)
+  assert.doesNotMatch(`${SAYS.en.signing} ${SAYS.es.signing}`, /signpath|approv|aprue/i)
   const html = await read('index.html')
   assert.ok(html.includes('<div id="keys"></div>'), 'keys dialog holds grouped sections')
   assert.doesNotMatch(html, /tray is still empty/i)

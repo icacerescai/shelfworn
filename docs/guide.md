@@ -5,7 +5,7 @@
 You need Windows 10 or 11, 64 bits. Nothing else: no account, no administrator.
 
 1. [Download the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) and open it.
-2. **The installer is not signed**, because that costs money every year. So Windows says *“Windows protected your PC”*. Choose **More info**, and then **Run anyway**.
+2. **The installer is not signed**, so Windows may say *“Windows protected your PC”*. Choose **More info**, and then **Run anyway** if you trust the download.
 3. It installs by itself, leaves an icon on the desktop and in the Start menu, and opens.
 4. It shows the folders where it found music. Tick yours, or press *Browse…* and choose another one from the list of drives and folders, with the mouse, the keyboard or a gamepad. An external disk or a network folder works too. Looking things up on the internet is off, and stays off unless you tick it there.
 

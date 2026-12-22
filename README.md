@@ -58,7 +58,7 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 ## Get it
 
-[Download Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) for 64-bit Windows 10 or 11. The installer is not signed yet, so Windows warns; free code signing by SignPath Foundation is pending: [Code signing policy](docs/code-signing-policy.md). [Installation details](docs/guide.md#get-it).
+[Download Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may show a warning. We may apply for code signing again later: [Code signing policy](docs/code-signing-policy.md). [Installation details](docs/guide.md#get-it).
 
 ## Your files stay yours
 
