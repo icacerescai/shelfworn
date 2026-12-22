@@ -18,7 +18,13 @@ export const HEADERS = {
 
 /** @param {(path: string, bytes: number) => void} [gave] told what was sent, as small as it went */
 export const serve = (gave) => createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url ?? '/', 'http://here').pathname)
+  let path
+  try {
+    path = decodeURIComponent(new URL(req.url ?? '/', 'http://here').pathname)
+  } catch {
+    res.writeHead(400, HEADERS).end()
+    return
+  }
   const file = normalize(join(DIST, path.endsWith('/') ? `${path}index.html` : path))
   const info = file.startsWith(DIST + sep) ? await stat(file).catch(() => null) : null
   if (!info?.isFile()) {
