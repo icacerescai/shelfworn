@@ -276,8 +276,21 @@ try {
       draw(...how)
       w.pictures.push({ t: performance.now(), cases: how[0].length, own: w.cds.shown() })
     }
+    /** How each finger left: its moves, and how far from where it came. */
+    w.fingers = []
+    let finger = { x: 0, moves: 0 }
+    const over = new AbortController()
+    for (const what of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+      document.getElementById('stage')?.addEventListener(what, (e) => {
+        const { clientX: x } = /** @type {PointerEvent} */ (e)
+        if (what === 'pointerdown') finger = { x, moves: 0 }
+        else if (what === 'pointermove') finger.moves++
+        else w.fingers.push({ how: what, moves: finger.moves, far: Math.round(Math.abs(x - finger.x)) })
+      }, { capture: true, signal: over.signal })
+    }
     w.endSwipes = () => {
       stage.draw = draw
+      over.abort()
       return w.pictures
     }
   })
@@ -302,8 +315,13 @@ try {
   const lasts = pictures.map(({ t }, i) => Math.min(1000, (pictures[i + 1]?.t ?? t) - t))
   const empty = pictures.filter(({ cases }) => cases === 0).length
   const inOrder = [...lasts].sort((a, b) => a - b)
-  const passed = (await state()).goal - before
+  const { goal: came, out } = await state()
+  const passed = came - before
+  const fingers = /** @type {{ how: string, moves: number, far: number }[]} */ (await page('fingers'))
+  const unmoved = fingers.filter(({ moves }) => !moves)
+  console.log(`    ${fingers.length} fingers left, ${fingers.filter(({ how }) => how === 'pointercancel').length} of them taken away, ${unmoved.length} with no move before, ${unmoved.map(({ far }) => far).join(' ')} from where they came`)
   const swiped = `${passed} discs went by in ${pictures.length} pictures, ${empty} of them with none, for ${pictures.reduce((sum, { cases }, i) => sum + (cases ? 0 : lasts[i]), 0).toFixed(0)} ms; a picture ${inOrder[inOrder.length >> 1]?.toFixed(0)} ms, 95% under ${inOrder[Math.floor(inOrder.length * 0.95)]?.toFixed(0)}; own prints ${((pictures.find(({ t, own }) => own && t > left)?.t ?? left) - left).toFixed(0)} ms after`
+  assert.ok(!out, `a swipe took a case out: ${swiped}`)
   assert.ok(passed > 20, `it did not go far: ${swiped}`)
   assert.equal(empty, 0, `the shelf went black under fast swipes: ${swiped}`)
   ok(`under fast swipes, ${swiped}`)
