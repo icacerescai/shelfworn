@@ -128,6 +128,23 @@ const audible = async () => {
   return (await shell('dumpsys audio')).split('\n').some((l) => l.includes('AudioPlaybackConfiguration') && l.includes(`:${uid}/`) && l.includes('state:started'))
 }
 
+/** Runs in the page: what each thing asked of Android takes, which says where the time of a reading goes. @param {string[]} folders @param {string[]} songs each asked for once */
+const times = async (folders, songs) => {
+  const ask = async (/** @type {string} */ what, /** @type {string} */ path) => (await fetch(`/native/${what}?path=${encodeURIComponent(`/Internal storage/Music/Shelfworn/${path}`)}&from=0&length=65536`)).arrayBuffer()
+  const each = async (/** @type {string} */ what, /** @type {string[]} */ paths, /** @type {number} */ atOnce) => {
+    const began = performance.now()
+    for (let i = 0; i < paths.length; i += atOnce) await Promise.all(paths.slice(i, i + atOnce).map((path) => ask(what, path)))
+    return Number(((performance.now() - began) / paths.length).toFixed(1))
+  }
+  const half = songs.length / 2
+  return { folder: await each('list', folders, 1), song: await each('file', songs.slice(0, half), 1), 'song, of six at once': await each('file', songs.slice(half), 6), 'the same again': await each('file', songs.slice(half), 6) }
+}
+/** Thirty discs, from one of them on, and two songs of each. @param {number} from @returns {[string[], string[]]} */
+const sample = (from) => {
+  const folders = Array.from({ length: 30 }, (_, n) => n + from).map((i) => `Artist ${String(i % 97).padStart(2, '0')}/${1960 + (i % 60)} - Album ${i}`)
+  return [folders, folders.flatMap((f) => [`${f}/01.flac`, `${f}/02.flac`])]
+}
+
 await rm(SHOTS, { recursive: true, force: true })
 await mkdir(SHOTS, { recursive: true })
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-device-'))
@@ -204,6 +221,7 @@ try {
     // It starts again by itself when it has read all: until then its longest stop is kept where that does not reach.
     setInterval(() => sessionStorage.setItem('stop', String(Math.round(Math.max(...w.gaps)))), 200)
   })
+  console.log('    milliseconds each, before:', JSON.stringify(await page(times, ...sample(0))))
   const reading = performance.now()
   await tap(await middle('#done'))
   await wait(2500)
@@ -221,34 +239,7 @@ try {
   assert.ok(stop < 2500, `it froze for ${stop} ms`)
   await wait(3000)
   await shot('04-shelf')
-  // What each thing asked of Android takes, with nothing else going on: it says where the time above went.
-  const took = await page(async () => {
-    const { albums } = await (await fetch('/api/albums?n=all')).json().then((all) => ({ albums: all.albums ?? all }))
-    const base = '/Internal storage/Music/Shelfworn'
-    const inside = async (/** @type {string} */ path) => (await (await fetch(`/native/list?path=${encodeURIComponent(path)}`)).json()).entries
-    const dirs = (await inside(base)).slice(-12)
-    const files = /** @type {string[]} */ ([])
-    let t = performance.now()
-    let lists = 0
-    for (const { name } of dirs) for (const { name: album } of await inside(`${base}/${name}`)) {
-      lists++
-      files.push(...(await inside(`${base}/${name}/${album}`)).slice(0, 2).map((/** @type {{ name: string }} */ f) => `${base}/${name}/${album}/${f.name}`))
-      if (files.length > 100) break
-    }
-    const list = (performance.now() - t) / (lists + dirs.length)
-    const read = async (/** @type {string} */ path) => (await fetch(`/native/file?path=${encodeURIComponent(path)}&from=0&length=65536`)).arrayBuffer()
-    t = performance.now()
-    for (const path of files.slice(0, 40)) await read(path)
-    const one = (performance.now() - t) / Math.min(40, files.length)
-    t = performance.now()
-    const rest = files.slice(40, 100)
-    for (let i = 0; i < rest.length; i += 6) await Promise.all(rest.slice(i, i + 6).map(read))
-    const six = (performance.now() - t) / rest.length
-    t = performance.now()
-    for (let i = 0; i < 40; i++) await (await fetch('/icon.svg')).arrayBuffer()
-    return { albums: albums.length, folder: list.toFixed(1), file: one.toFixed(1), 'file, of six at once': six.toFixed(1), nothing: ((performance.now() - t) / 40).toFixed(1) }
-  })
-  console.log('    milliseconds each:', JSON.stringify(took))
+  console.log('    milliseconds each, afterwards:', JSON.stringify(await page(times, ...sample(30))))
 
   // --- The hand --------------------------------------------------------------------------------------------
   film('film-2-disc', 170)
@@ -279,7 +270,9 @@ try {
 
   // --- What a telephone has and a PC has not -----------------------------------------------------------------
   await shell('cmd statusbar expand-notifications')
-  await until(() => onScreen(/^Note 1$/), 'the song in the notification')
+  // What is on the screen cannot be asked for while something moves in it, and the notification has a wave.
+  await until(async () => /android\.title=String \(Note 1\)/.test(await shell('dumpsys notification --noredact')), 'the song in the notification')
+  await wait(2500)
   await shot('08-notification')
   await shell('cmd statusbar collapse')
   ok('the notification has the song')
