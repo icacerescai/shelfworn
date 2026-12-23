@@ -1,14 +1,7 @@
 /* Inside the Android app: src/ draws to the edges, and what is read or touched keeps clear of the bars and the camera. */
-:root { --top: var(--android-inset-top, 0px); --right: var(--android-inset-right, 0px); --bottom: var(--android-inset-bottom, 0px); --left: var(--android-inset-left, 0px); }
 html { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
 #path, #browse, #browser { display: none; }
 #add { justify-content: center; }
-#views, #close-up { bottom: calc(var(--bottom) + 2.2vh); left: calc(50% + (var(--left) - var(--right)) / 2); }
-#fresh { right: calc(var(--right) + 2.4vh); bottom: calc(var(--bottom) + 2.9vh); }
-#note { bottom: calc(var(--bottom) + 11.5vh); width: max-content; max-width: calc(100vw - var(--left) - var(--right) - 2rem); text-align: center; border-radius: 1.4em; }
-:is(#more, #menu) { --from-top: calc(var(--top) + 1.4vh); }
-#more { right: calc(var(--right) + 2.6vh); }
-#menu { right: calc(var(--right) + 2.6vh); max-height: calc(97.4vh - var(--from-top) - var(--bottom)); }
-dialog:not(#menu) { max-width: calc(100vw - var(--left) - var(--right) - 1rem); max-height: calc(100vh - var(--top) - var(--bottom) - 1rem); overflow-y: auto; }
+dialog:not(#menu) { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 1rem); max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 1rem); overflow-y: auto; }
 #licences { width: min(38rem, 94vw); background: rgb(17 14 21 / 0.98); }
 #licences pre { max-height: 60vh; overflow: auto; margin: 1.2em 0; font: 400 0.72rem / 1.45 ui-monospace, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }

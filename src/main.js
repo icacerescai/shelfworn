@@ -21,7 +21,7 @@ import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
 import { createGlass } from './glass.js'
-import { createHud, FIRST, LONGER } from './hud.js'
+import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
 import { createMenu } from './menu.js'
 import { stand, touch } from './standing.js'
 import { createTouches } from './touches.js'
@@ -925,7 +925,7 @@ function arrange() {
     if (!skin) return
     const come = easeOut(state.since / 0.85)
     const o = c.open
-    const { tall, roll, y } = restIn(aspect())
+    const { tall, roll, y } = restIn(aspect(), handheld)
     placed.push(withWords({
       position: new Vector3(REST.shut.x, y * o, REST.shut.z + (REST.open.z - REST.shut.z) * o - 9 * (1 - come)),
       quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55) - 0.16 * (1 - come), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
@@ -989,7 +989,7 @@ function render(onlyDiscs = false) {
   } else {
     const { light: lit, moved } = serpent.view()
     const c = state.chosen
-    stage.draw(placed, { fov: state.chosen ? CLOSE_UP : lensAt(mix), wide: c ? mixed(0.55 + (restIn(aspect()).wide - 0.55) * c.open, reading().wide, c.reading) : 0.7, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), zoom: { ...zoom, x: zoom.x + moved }, live: running }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { fov: state.chosen ? CLOSE_UP : lensAt(mix), wide: c ? mixed(0.55 + (restIn(aspect(), handheld).wide - 0.55) * c.open, reading().wide, c.reading) : 0.7, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), zoom: { ...zoom, x: zoom.x + moved }, live: running }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   glass.draw(state.scroll - state.goal)
   if (onlyDiscs) return
@@ -1574,8 +1574,10 @@ const hud = createHud({
 for (const what of /** @type {const} */ (['pointermove', 'pointerdown'])) {
   addEventListener(what, (e) => {
     pointer = e.pointerType === 'touch' ? 'touch' : 'mouse'
-    if (pointer === 'touch' ? onControl(e.target) : what === 'pointerdown') hud.come()
-    else if (pointer === 'mouse') hud.moved(e.clientX, e.clientY)
+    if (pointer === 'touch') {
+      if (onControl(e.target)) hud.come(TOUCH_STAY)
+    } else if (what === 'pointerdown') hud.come()
+    else hud.moved(e.clientX, e.clientY)
     if (!keyboard.used) return
     keyboard.used = false
     reachFor(-1)
@@ -1676,7 +1678,7 @@ const fingers = createTouchGestures({
     showRing()
   },
   toggleLid,
-  hudTap: () => hud.tapped(),
+  hudTap: () => hud.tapped(TOUCH_STAY),
   goToSounding,
   zoomBy,
   zoomOut: () => zoomOut(),
