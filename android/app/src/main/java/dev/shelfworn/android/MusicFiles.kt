@@ -72,7 +72,7 @@ class MusicFiles(private val context: Context) {
         val found = context.getSystemService(StorageManager::class.java).storageVolumes.firstOrNull { it.uuid.equals(volume, true) }
         return found == null || (found.state != Environment.MEDIA_MOUNTED && found.state != Environment.MEDIA_MOUNTED_READ_ONLY)
     }
-    @Synchronized fun resolve(path: String): Entry {
+    fun resolve(path: String): Entry {
         val (name, tree) = root(path)
         var entry = Entry(name.substringAfterLast('/'), DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), true, 0, 0)
         var parent = name
@@ -85,8 +85,9 @@ class MusicFiles(private val context: Context) {
         }
         return entry
     }
-    @Synchronized private fun children(path: String, tree: Uri, dir: Uri): List<Entry> {
-        cache[path]?.let { if (android.os.SystemClock.elapsedRealtime() - it.first < 3000) return it.second }
+    // Never held while Android answers: the songs are asked for six at a time, and all would wait for one folder.
+    private fun children(path: String, tree: Uri, dir: Uri): List<Entry> {
+        synchronized(this) { cache[path] }?.let { if (android.os.SystemClock.elapsedRealtime() - it.first < 3000) return it.second }
         val projection = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED)
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(dir))
@@ -101,10 +102,10 @@ class MusicFiles(private val context: Context) {
                     if (isDir || it.isNull(3)) 0 else it.getLong(3), if (isDir || it.isNull(4)) 0 else it.getLong(4)))
             }
         }
-        cache[path] = android.os.SystemClock.elapsedRealtime() to result
+        synchronized(this) { cache[path] = android.os.SystemClock.elapsedRealtime() to result }
         return result
     }
-    @Synchronized fun list(path: String): JSONArray {
+    fun list(path: String): JSONArray {
         val entry = resolve(path)
         require(entry.dir)
         val (_, tree) = root(path)
@@ -112,18 +113,33 @@ class MusicFiles(private val context: Context) {
     }
     fun read(path: String, from: Long, length: Int): Pair<ByteArray, Long> {
         require(from >= 0 && length in 0..(8 * 1024 * 1024))
+        val quick = direct(path)
+        if (quick != null) try { return read(quick, null, from, length) } catch (_: FileNotFoundException) { } catch (_: IllegalArgumentException) { }
         val e = resolve(path)
         require(!e.dir)
-        val data = ByteArray(minOf(length.toLong(), (e.size - from).coerceAtLeast(0)).toInt())
-        resolver.openFileDescriptor(e.uri, "r")?.use { descriptor ->
+        return read(e.uri, e.size, from, length)
+    }
+    /** Android's own storage names a document by its path, so a song needs no look through its folders. */
+    private fun direct(path: String): Uri? {
+        val (name, tree) = root(path)
+        if (tree.authority != "com.android.externalstorage.documents") return null
+        return DocumentsContract.buildDocumentUriUsingTree(tree, documentUnder(DocumentsContract.getTreeDocumentId(tree), path.removePrefix(name).trim('/')))
+    }
+    private fun read(uri: Uri, said: Long?, from: Long, length: Int): Pair<ByteArray, Long> {
+        resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+            val size = said ?: descriptor.statSize
+            if (size < 0) throw FileNotFoundException()
+            val data = ByteArray(minOf(length.toLong(), (size - from).coerceAtLeast(0)).toInt())
             FileInputStream(descriptor.fileDescriptor).use { stream ->
                 stream.channel.position(from)
                 var done = 0
                 while (done < data.size) { val n = stream.read(data, done, data.size - done); if (n < 0) break; done += n }
-                return data.copyOf(done) to e.size
+                return data.copyOf(done) to size
             }
-        } ?: throw FileNotFoundException(path)
+        } ?: throw FileNotFoundException()
     }
 }
 
+/** What Android's storage calls a file under a chosen folder: `primary:Music` has `primary:Music/a.flac`, and `primary:` has `primary:a.flac`. */
+internal fun documentUnder(tree: String, rest: String): String = if (rest.isEmpty()) tree else if (tree.endsWith(':')) tree + rest else "${tree.trimEnd('/')}/$rest"
 internal fun safePath(path: String): Boolean = path.startsWith('/') && path.split('/').none { it == ".." || it == "." || it.indexOf('\u0000') >= 0 }

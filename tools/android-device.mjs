@@ -47,30 +47,6 @@ let line = /** @type {WebSocket | null} */ (null)
 let last = 0
 /** @type {Map<number, (said: any) => void>} */
 const waiting = new Map()
-/** The page's workers. @type {string[]} */
-const workers = []
-const send = (/** @type {string} */ method, /** @type {object} */ params, /** @type {string} */ sessionId = '') => new Promise((resolve) => {
-  waiting.set(++last, resolve)
-  line?.send(JSON.stringify({ id: last, method, params, ...(sessionId ? { sessionId } : {}) }))
-})
-/** What the page's workers do for some seconds. */
-async function profile(/** @type {number} */ seconds) {
-  for (const id of workers) {
-    await send('Profiler.enable', {}, id)
-    await send('Profiler.start', {}, id)
-  }
-  await wait(seconds * 1000)
-  for (const id of workers) {
-    const { profile: p } = /** @type {any} */ (await send('Profiler.stop', {}, id))
-    const self = new Map()
-    p.samples.forEach((/** @type {number} */ node, /** @type {number} */ i) => self.set(node, (self.get(node) ?? 0) + p.timeDeltas[i] / 1000))
-    const names = new Map()
-    for (const { id: node, callFrame: f } of p.nodes) names.set(`${f.functionName}:${f.lineNumber}:${f.columnNumber}`, (names.get(`${f.functionName}:${f.lineNumber}:${f.columnNumber}`) ?? 0) + (self.get(node) ?? 0))
-    console.log('    worker', id.slice(0, 6), [...names].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, ms]) => `${n} ${Math.round(ms)}`).join(' | '))
-    const { result } = /** @type {any} */ (await send('Runtime.evaluate', { returnByValue: true, expression: 'JSON.stringify(performance.getEntriesByType("resource").slice(-60).map((e) => [Math.round(e.startTime), Math.round(e.requestStart - e.startTime), Math.round(e.responseStart - e.startTime), Math.round(e.duration), e.name.slice(-14)]))' }, id))
-    console.log('    asked', result?.value)
-  }
-}
 async function connect() {
   line?.close()
   const pid = await until(async () => (await shell(`pidof ${APP}`)).trim(), 'the app')
@@ -79,14 +55,11 @@ async function connect() {
   const socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
   socket.onmessage = ({ data }) => {
-    const { id, result, error, method, params } = JSON.parse(data)
-    if (method === 'Target.attachedToTarget') workers.push(params.sessionId)
+    const { id, result, error } = JSON.parse(data)
     waiting.get(id)?.(error ? { exceptionDetails: error } : result)
     waiting.delete(id)
   }
   line = socket
-  workers.length = 0
-  await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true })
 }
 /** Runs something in the page. @param {string | Function} what @param {...unknown} args @returns {Promise<any>} */
 async function page(what, ...args) {
@@ -99,6 +72,8 @@ async function page(what, ...args) {
   if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 600))
   return result.result.value
 }
+/** The window that has the screen: that of the notifications is the lock screen's too. */
+const inFront = () => shell('dumpsys window | grep mCurrentFocus')
 const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
   const c = cds?.state.chosen
@@ -206,7 +181,17 @@ try {
   }
   await shell(`rm -rf /sdcard/${FOLDER}; mkdir -p /sdcard/Music`)
   await adb('push', '-q', music, '/sdcard/Music/')
-  ok(`${discs + 2} discs, ${discs * 8 + 4 + Math.max(1, made.length)} songs on the device (${made.join(', ') || 'no ffmpeg'})`)
+  const songs = discs * 8 + 4 + Math.max(1, made.length)
+  ok(`${discs + 2} discs, ${songs} songs on the device (${made.join(', ') || 'no ffmpeg'})`)
+
+  // Android looks through new files by itself, over the same storage: that is not the app's time.
+  const looked = performance.now()
+  await until(async () => {
+    await shell('logcat -c')
+    await wait(5000)
+    return !(await shell("logcat -d -s 'ModernMediaScanner:*'")).includes('ModernMediaScanner')
+  }, 'Android has looked through the new files', 300000)
+  ok(`Android looked through them by itself for ${Math.round((performance.now() - looked) / 1000)} s`)
 
   // --- The first time --------------------------------------------------------------------------------------
   await shell(`pm uninstall ${APP}`).catch(() => {})
@@ -253,8 +238,6 @@ try {
   await tap(await middle('#done'))
   await wait(2500)
   await shot('03-reading')
-  await wait(5000)
-  await profile(8)
   let listing = 0
   await until(async () => {
     const said = await page(() => document.getElementById('music')?.textContent ?? '').catch(() => '')
@@ -264,7 +247,8 @@ try {
   const count = await page('cds.albums.length')
   assert.equal(count, discs + 2)
   const stop = Number(await page(() => sessionStorage.getItem('stop')))
-  ok(`${count} discs on the shelf ${((performance.now() - reading) / 1000).toFixed(1)} s after the folder was chosen (${(listing / 1000).toFixed(1)} s to list it); the page never stopped for more than ${stop} ms`)
+  const took = (performance.now() - reading) / 1000
+  ok(`${count} discs on the shelf ${took.toFixed(1)} s after the folder was chosen: ${(listing / 1000).toFixed(1)} s to list it, and ${((took * 1000 - listing) / songs).toFixed(1)} ms for each of its ${songs} songs; the page never stopped for more than ${stop} ms`)
   assert.ok(stop < 2500, `it froze for ${stop} ms`)
   await wait(3000)
   await shot('04-shelf')
@@ -298,10 +282,10 @@ try {
   ok('a tap takes a disc out, another opens it, and it plays: Android knows the song by its name')
 
   // --- What a telephone has and a PC has not -----------------------------------------------------------------
-  await shell('cmd statusbar expand-notifications')
   // What is on the screen cannot be asked for while something moves in it, and the notification has a wave.
   await until(async () => /android\.title=String \(Note 1\)/.test(await shell('dumpsys notification --noredact')), 'the song in the notification')
-  await wait(6000)
+  await until(async () => { await shell('cmd statusbar expand-notifications'); await wait(1500); return (await inFront()).includes('NotificationShade') }, 'the notifications in front')
+  await wait(3000)
   await shot('08-notification')
   await shell('cmd statusbar collapse')
   ok('the notification has the song')
@@ -321,7 +305,8 @@ try {
   await until(async () => /Note 3/.test((await session()).about), 'the song after, by itself', 60000)
   await shot('09-dark').catch(() => {})
   await shell('input keyevent 224')
-  await wait(4000)
+  await until(async () => (await inFront()).includes('NotificationShade'), 'the lock screen in front')
+  await wait(3000)
   await shot('10-lock')
   await shell('wm dismiss-keyguard')
   assert.ok(dark.playing)
