@@ -256,16 +256,21 @@ class MainActivity : ComponentActivity() {
     }
     private fun artwork(data: JSONObject) {
         val c = player()
-        val item = c.currentMediaItem ?: return
-        if (item.mediaMetadata.extras?.getString("albumId") != data.getString("albumId")) return
+        val songs = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
+        if (songs.isEmpty() || songs.any { it.mediaMetadata.extras?.getString("albumId") != data.getString("albumId") }) return
         val bytes = if (data.isNull("jpeg")) null else Base64.decode(data.getString("jpeg"), Base64.DEFAULT)
         if (bytes != null) {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             require(options.outMimeType == "image/jpeg" && options.outWidth in 1..512 && options.outHeight in 1..512)
         }
-        val metadata = item.mediaMetadata.buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
-        c.replaceMediaItem(c.currentMediaItemIndex, item.buildUpon().setMediaMetadata(metadata).build())
+        // To all the songs of the disc: the page may be asleep when the next one starts. In a file, since a hundred
+        // copies do not fit in what Android passes from one side to the other.
+        val folder = java.io.File(cacheDir, "artwork").apply { deleteRecursively(); mkdirs() }
+        val cover = bytes?.let { java.io.File(folder, "${android.os.SystemClock.elapsedRealtime()}.jpg").apply { writeBytes(it) } }
+        c.replaceMediaItems(0, songs.size, songs.map {
+            it.buildUpon().setMediaMetadata(it.mediaMetadata.buildUpon().setArtworkUri(cover?.let(Uri::fromFile)).build()).build()
+        })
     }
     private fun volume(): Double { val a = getSystemService(AUDIO_SERVICE) as AudioManager; return a.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / a.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
     private fun play(data: JSONObject, id: Int, proxy: JavaScriptReplyProxy) {

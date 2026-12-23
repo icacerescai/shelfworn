@@ -184,7 +184,9 @@ try {
   const songs = discs * 8 + 4 + Math.max(1, made.length)
   ok(`${discs + 2} discs, ${songs} songs on the device (${made.join(', ') || 'no ffmpeg'})`)
 
-  // Android looks through new files by itself, over the same storage: that is not the app's time.
+  // Android looks through a new file when it is first opened, over the same storage. A person's music it already knows.
+  await shell('nohup content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 &')
+  await wait(3000)
   const looked = performance.now()
   await until(async () => {
     await shell('logcat -c')
@@ -249,6 +251,7 @@ try {
   const stop = Number(await page(() => sessionStorage.getItem('stop')))
   const took = (performance.now() - reading) / 1000
   ok(`${count} discs on the shelf ${took.toFixed(1)} s after the folder was chosen: ${(listing / 1000).toFixed(1)} s to list it, and ${((took * 1000 - listing) / songs).toFixed(1)} ms for each of its ${songs} songs; the page never stopped for more than ${stop} ms`)
+  console.log('    songs Android looked through meanwhile:', (await shell("logcat -d -s 'ModernMediaScanner:*'")).split('without millis').length - 1)
   assert.ok(stop < 2500, `it froze for ${stop} ms`)
   await wait(3000)
   await shot('04-shelf')
@@ -303,6 +306,7 @@ try {
   await plays(true, 'going on from a headset')
   // The song ends by itself, forty seconds long, and nobody is looking.
   await until(async () => /Note 3/.test((await session()).about), 'the song after, by itself', 60000)
+  await until(async () => /android\.largeIcon=Icon/.test((await shell('dumpsys notification --noredact')).split('NotificationRecord(').find((one) => /android\.title=String \(Note 3\)/.test(one)) ?? ''), 'its cover in the notification')
   await shot('09-dark').catch(() => {})
   await shell('input keyevent 224')
   await until(async () => (await inFront()).includes('NotificationShade'), 'the lock screen in front')

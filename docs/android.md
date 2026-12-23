@@ -67,7 +67,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `choose` | opens the system's folder picker, and keeps the permission to read. `path` is null if the person went back |
 | `keep` | the folders in use: the permission of any other is given back. The same list twice changes nothing |
 | `play` | plays these songs from `index`, at the second `at`; `paused` leaves it ready. What was playing goes |
-| `artwork` | the cover for the notification, a JPEG in base64 of 512 pixels at most; it is left out if its disc is no longer the one that sounds |
+| `artwork` | the cover of the disc that sounds, for the notification of each of its songs: a JPEG in base64 of 512 pixels at most; it is left out if its disc is no longer the one that sounds |
 | `pause`, `resume` | |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
@@ -98,6 +98,8 @@ What the native half does by itself, and does not ask the page: audio focus (it 
 ## Fingers
 
 `src/touch-gestures.js` says what fingers do, for any page that is touched and not only this one; a mouse, a pen, the keys and a gamepad do not go through it. Back goes one step at a time: it closes what is open over the page, then takes the zoom out, shuts the lid, puts the disc back on the shelf, and leaves with the music on. With no folder chosen yet, it leaves.
+
+On a small screen the picture is framed for the hand: upright, the open case stands with the lyrics under it and Cascade climbs instead of going aside; on its side, the case fills the height. `restIn` and `readIn` in `src/layouts.js` say how.
 
 ## What it does not do yet
 
