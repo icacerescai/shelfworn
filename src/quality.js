@@ -29,7 +29,7 @@ export const LIGHT = [...[1, 0.8, 0.62, 0.5].map((sharp) => ({ sharp, samples: 2
 export const isModest = (name) =>
   (/Intel/i.test(name) && !/Arc.*\b[AB]\d{3}/i.test(name)) ||
   /Radeon.*Graphics|Radeon(\(TM\))? \d{3}M\b/i.test(name) ||
-  /Adreno|Basic Render|SwiftShader|llvmpipe/i.test(name)
+  /Adreno|Mali|Immortalis|PowerVR|Xclipse|Apple GPU|Basic Render|SwiftShader|llvmpipe/i.test(name)
 
 /** Megabytes of the card left for the others, and for the covers still to come. */
 const SPARE = 500

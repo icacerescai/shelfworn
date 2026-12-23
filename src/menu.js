@@ -105,13 +105,16 @@ export function createMenu(opener, panel, page) {
     page.volume(Number(level.value))
     draw()
   })
+  /** Whether a coarse touch screen is in use without a gamepad: avoid forcing focus rings on tap. */
+  const isTouchOnly = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !document.body.classList.contains('controller-connected')
   /** One of a few. @param {string[]} keys @param {(key: string) => void} act */
   const choice = (keys, act) => {
     const row = make('div', 'choice', ...keys.map((key) => {
       const e = make('button', '', make('span'))
       e.dataset.key = key
-      e.addEventListener('click', () => {
-        e.focus({ preventScroll: true })
+      e.addEventListener('click', (event) => {
+        if (!isTouchOnly() || event.detail === 0) e.focus({ preventScroll: true })
+        else e.blur()
         act(key)
         draw()
       })
@@ -133,7 +136,7 @@ export function createMenu(opener, panel, page) {
   next.textContent = '→'
   const tabButtons = SECTIONS.map((name, index) => {
     const tab = make('button', 'section-tab', make('span'))
-    tab.addEventListener('click', () => select(index, true))
+    tab.addEventListener('click', (event) => select(index, !isTouchOnly() || event.detail === 0))
     return tab
   })
   tabs.append(previous, ...tabButtons, next)
@@ -143,6 +146,7 @@ export function createMenu(opener, panel, page) {
     pages.forEach((p, i) => { p.hidden = i !== section })
     tabButtons.forEach((tab, i) => tab.setAttribute('aria-current', i === section ? 'page' : 'false'))
     if (focus) tabButtons[section].focus()
+    else if (isTouchOnly() && document.activeElement instanceof HTMLElement && tabs.contains(document.activeElement)) document.activeElement.blur()
     content.scrollTop = 0
   }
   previous.addEventListener('click', () => select(nextSection(section, -1), true))

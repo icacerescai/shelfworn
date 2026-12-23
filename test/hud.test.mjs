@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createHud, FIRST } from '../src/hud.js'
+import { createHud, FIRST, TOUCH_STAY } from '../src/hud.js'
 
 /** A clock by hand. */
 function made() {
@@ -85,6 +85,11 @@ test('a finger on nothing shows them and hides them, and left alone they go', ()
   assert.equal(hud.shown(), false)
   hud.tapped()
   pass(3000)
+  assert.equal(hud.shown(), false)
+  hud.tapped(TOUCH_STAY)
+  pass(3000)
+  assert.equal(hud.shown(), true)
+  pass(2000)
   assert.equal(hud.shown(), false)
 })
 

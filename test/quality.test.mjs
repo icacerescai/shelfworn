@@ -157,7 +157,7 @@ test('a laptop with no card of its own is told from one that has it', () => {
   for (const [who, what] of [
     ['Intel', 'Intel(R) UHD Graphics'], ['Intel', 'Intel(R) HD Graphics 520'], ['Intel', 'Intel(R) Iris(R) Xe Graphics'], ['Intel', 'Intel(R) Arc(TM) Graphics'], ['Intel', 'Intel(R) Arc(TM) 140V GPU (16GB)'],
     ['AMD', 'AMD Radeon(TM) Graphics'], ['AMD', 'AMD Radeon(TM) Vega 8 Graphics'], ['AMD', 'AMD Radeon(TM) RX Vega 10 Graphics'], ['AMD', 'AMD Radeon 780M Graphics'], ['AMD', 'AMD Radeon(TM) 890M'],
-    ['Qualcomm', 'Qualcomm(R) Adreno(TM) X1-85 GPU'], ['Microsoft', 'Microsoft Basic Render Driver'], ['Google', 'Vulkan 1.3.0 (SwiftShader Device (Subzero))']
+    ['Qualcomm', 'Qualcomm(R) Adreno(TM) X1-85 GPU'], ['ARM', 'Mali-G715'], ['ARM', 'Immortalis-G720'], ['Samsung', 'Samsung Xclipse 940'], ['Imagination', 'PowerVR Rogue GE8320'], ['Apple', 'Apple GPU'], ['Microsoft', 'Microsoft Basic Render Driver'], ['Google', 'Vulkan 1.3.0 (SwiftShader Device (Subzero))']
   ]) assert.ok(isModest(name(who, what)), what)
   for (const [who, what] of [
     ['NVIDIA', 'NVIDIA GeForce RTX 3060 Laptop GPU'], ['NVIDIA', 'NVIDIA GeForce GTX 1650'], ['NVIDIA', 'NVIDIA T500'], ['AMD', 'AMD Radeon RX 6600M'], ['AMD', 'AMD Radeon RX 7700S'], ['AMD', 'AMD Radeon Pro 5500M'], ['Intel', 'Intel(R) Arc(TM) A370M Graphics'], ['Intel', 'Intel(R) Arc(TM) B580 Graphics']

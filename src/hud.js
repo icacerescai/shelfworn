@@ -2,6 +2,7 @@
 // a tap on nothing or a key, and leave by themselves. Pure but for its clock: node --test checks it.
 
 const STAY = 2600 // milliseconds after the last thing that brought them
+export const TOUCH_STAY = 4500 // longer on a touchscreen, which cannot hover to keep them open
 export const LONGER = 4500 // after a click on nothing, which asks for them
 export const FIRST = 9000 // the first time somebody opens it, to find out they are there
 const MOVED = 8 // pixels from where the mouse rested: less is a table that shakes
@@ -69,7 +70,7 @@ export function createHud({ changed, held, now = () => performance.now(), later 
       last = null
       go()
     },
-    /** A finger on nothing. */
-    tapped: () => (shown ? go() : come())
+    /** A finger on nothing. @param {number} [ms] */
+    tapped: (ms = STAY) => (shown ? go() : come(ms))
   }
 }

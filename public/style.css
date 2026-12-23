@@ -243,7 +243,7 @@ body.controller-connected #choose { display: none; }
 #first-languages button[aria-pressed="true"] { text-decoration: underline; text-decoration-color: var(--pink); text-decoration-thickness: 0.2em; text-underline-offset: 0.3em; }
 @media (prefers-reduced-motion: reduce) { #menu :is(.main, .appearance, .video, .menu-help):not([hidden]) { animation: none; } }
 
-/* Phone and touch P0 layout fixes (desktop mouse/keyboard/gamepad stays unchanged). */
+/* Phone and touch layout fixes: strictly under @media (pointer: coarse) so desktop PC is unchanged. */
 :root {
   --safe-top: max(var(--android-inset-top, 0px), env(safe-area-inset-top, 0px));
   --safe-right: max(var(--android-inset-right, 0px), env(safe-area-inset-right, 0px));
@@ -254,31 +254,124 @@ body.controller-connected #choose { display: none; }
   --pad-bottom: max(14px, var(--safe-bottom));
   --pad-left: max(12px, var(--safe-left));
 }
-#lyrics.stacked {
-  left: max(20px, var(--pad-left));
-  right: max(20px, var(--pad-right));
-  top: 42dvh;
-  bottom: calc(var(--pad-bottom) + 72px);
-  height: auto;
-  overflow: hidden;
-  font: 600 clamp(17px, 4.6vw, 20px) / 1.45 var(--letters);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
-}
-#lyrics.stacked p.seek-line { min-height: 48px; padding: 10px 4px; display: flex; align-items: center; }
 @media (pointer: coarse) {
+  #lyrics.stacked {
+    left: max(20px, var(--pad-left));
+    right: max(20px, var(--pad-right));
+    top: 42dvh;
+    bottom: calc(var(--pad-bottom) + 72px);
+    height: auto;
+    overflow: hidden;
+    font: 600 clamp(17px, 4.6vw, 20px) / 1.45 var(--letters);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
+  }
+  #lyrics.stacked p.seek-line { min-height: 48px; padding: 10px 4px; display: flex; align-items: center; }
   #lyrics.on.unsynced { pointer-events: auto; touch-action: none; }
-}
-@media (pointer: coarse), (max-width: 520px) {
   #menu .appearance .line { flex-wrap: wrap; gap: 4px 10px; }
   #menu .appearance .line .wide { flex: 1 0 100%; }
   #menu .appearance .line input[type="range"] { flex: 1 1 180px; }
   #add { gap: 10px; }
   #choose, #browse { flex: 1 1 120px; min-height: 48px; }
   #path { flex: 1 0 100%; min-height: 48px; padding: 12px 16px; }
+
+  /* Safe-area positioning & >= 48dp touch targets (desktop mouse/keyboard/gamepad untouched). */
+  :is(#more, #menu) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
+  #more { top: var(--from-top); right: calc(var(--pad-right) + 4px); width: 48px; height: 48px; font-size: 16px; }
+  #more svg { width: 24px; height: 24px; }
+
+  #views, #close-up {
+    bottom: calc(var(--pad-bottom) + 6px);
+    left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2);
+    max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 16px);
+  }
+  #views {
+    font-size: 14px;
+    padding: 2px 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  #views button { flex: 0 0 auto; min-width: 56px; min-height: 48px; padding: 12px 14px; scroll-snap-align: center; }
+  #close-up { gap: 10px; font-size: 15px; }
+  #close-up button { min-width: 88px; min-height: 48px; padding: 12px 18px; border-radius: 14px; }
+  #fresh { right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 4px); min-height: 48px; padding: 12px 16px; font-size: 14px; }
+  #note { bottom: calc(var(--pad-bottom) + 68px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 24px); font-size: 14px; text-align: center; }
+  #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
+
+  /* Hide HUD behind open #menu at all viewport heights (fixes 412x915 #close-up bleed). */
+  body:has(#menu[open]) :is(#views, #close-up, #fresh, #more) { opacity: 0; pointer-events: none; }
+
+  /* Fuchsia block stays visible on tap (never hidden by focus), and applies to active .wide toggles and #first-languages. */
+  body:not(.controller-connected) #menu :is(button, input):focus:not(:focus-visible) { outline: none; }
+  body:not(.controller-connected) #menu :is(.choice button, .tile, .wide)[aria-pressed="true"]:focus span::before,
+  body:not(.controller-connected) #menu .section-tab[aria-current="page"]:focus span::before { visibility: visible; }
+  #menu .wide span { position: relative; }
+  #menu .wide[aria-pressed="true"] span::before { content: ""; position: absolute; top: -0.35em; left: 0; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
+
+  /* Menu touch targets, section bar, and sliders. */
+  body:not(.controller-connected) #menu .sections .section-arrow { display: none; }
+  #menu .sections { gap: 4px; margin-bottom: 10px; }
+  #menu .sections .section-tab { flex: 1 1 auto; min-height: 48px; min-width: 52px; padding: 12px 6px; font-size: 14px; }
+  #menu .round { width: 48px; height: 48px; margin-left: 0; }
+  #menu .wide { min-height: 48px; width: 100%; padding: 12px 10px; }
+  #menu .ends { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  #menu .choice button { min-height: 48px; font-size: 14px; }
+  #menu input[type="range"] { height: 48px; padding-inline: 6px; }
+  #menu input[type="range"]::-webkit-slider-runnable-track { height: 5px; }
+  #menu input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8.5px; }
+
+  /* Video tab: 48dp grids and non-occluding hint on touch. */
+  #menu .video > .choice,
+  #menu .video .setting[data-setting="scale"] .choice,
+  #menu .video .setting[data-setting="shine"] .choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #menu .video .setting[data-setting="aa"] .choice,
+  #menu .video .setting[data-setting="detail"] .choice,
+  #menu .video .setting[data-setting="cap"] .choice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #menu .video .setting[data-setting="glass"] .choice,
+  #menu .video .setting[data-setting="shadows"] .choice { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  #menu .video .setting .choice button,
+  #menu .video > .choice button { min-height: 48px; min-width: 48px; padding-inline: 4px; font-size: 14px; }
+  #menu .video-hint { position: static; min-height: 0; margin-top: 8px; padding: 6px 8px; background: transparent; }
+  #menu .video-hint:empty { display: none; }
+
+  /* Help tab links legible on dark surface with touch-sized tap area. */
+  #menu .menu-help a { color: var(--cream); text-decoration: underline; text-underline-offset: 0.2em; display: inline-block; padding: 10px 2px; }
+
+  /* First-run #music & consent dialogs: 48dp targets and top-left fuchsia block on #first-languages. */
+  #music { width: min(32rem, calc(100vw - var(--pad-left) - var(--pad-right) - 16px)); max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom) - 16px); padding: 20px 18px; font-size: 15px; }
+  #first-languages { gap: 12px; }
+  #first-languages button { position: relative; min-height: 48px; padding: 12px 16px; }
+  #first-languages button[aria-pressed="true"] { color: var(--cream); text-decoration: none; }
+  #first-languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 8px; left: 16px; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
+  #folders label { min-height: 52px; padding: 10px 6px; gap: 0 12px; }
+  #folders input, #look-up input { width: 22px; height: 22px; }
+  #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no { min-height: 48px; min-width: 96px; padding: 12px 18px; }
+  #browse-list button { min-height: 48px; padding: 12px 14px; }
+}
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
+  #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; }
+  #menu {
+    inset: var(--from-top) var(--pad-right) auto var(--pad-left);
+    width: min(26rem, calc(100vw - var(--pad-left) - var(--pad-right)));
+    margin-inline: auto;
+    max-height: calc(100dvh - var(--from-top) - var(--pad-bottom) - 4px);
+    padding: 14px;
+    border-radius: 20px;
+    font-size: 16px;
+  }
 }
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  #menu {
+    inset: var(--from-top) var(--pad-right) calc(var(--pad-bottom) + 4px) auto;
+    width: min(420px, calc(100vw - var(--pad-left) - var(--pad-right) - 24px));
+    max-height: calc(100dvh - var(--from-top) - var(--pad-bottom) - 4px);
+    padding: 12px 14px;
+    border-radius: 18px;
+    font-size: 15px;
+  }
   #music { padding: 14px 20px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
   #music .logo { width: 2em; height: 2em; margin-bottom: 0.3em; }
-  #music > .row { position: sticky; bottom: 0; margin: 12px -20px 0; padding: 10px 20px calc(10px + var(--safe-bottom)); background: rgb(17 14 21 / 0.97); }
+  #music > .row { position: sticky; bottom: 0; margin: 12px -20px 0; padding: 10px 20px calc(10px + var(--safe-bottom)); border-top: 1px solid rgb(245 235 221 / 0.1); background: rgb(17 14 21 / 0.97); }
 }
