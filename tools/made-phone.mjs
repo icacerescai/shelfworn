@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { extname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import puppeteer from 'puppeteer-core'
+import sharp from 'sharp'
 import { buildPage, version } from '../android/web/build.mjs'
 import { CHROME, FAST_CARD, onlyHere, waitFromOutside } from './browser.mjs'
 import { flacFile, wordsFile } from './made.mjs'
@@ -13,18 +14,21 @@ import { flacFile, wordsFile } from './made.mjs'
 export const FOLDER = '/Internal storage/Music'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
 
-/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string }} [how] `given`: a page already made, instead of this one's; `scale`: the screen's pixels for each of the page's */
-export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given } = {}) {
+/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number }} [how] `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `scale`: the screen's pixels for each of the page's */
+export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0 } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-android-'))
   const [web, music, profile] = ['web', 'Music', 'profile'].map((name) => join(root, name))
 
   // --- A collection ------------------------------------------------------------------------------------------
   const drawn = fileURLToPath(new URL('../web/discs/covers/', import.meta.url))
   const covers = await readdir(drawn)
+  /** @type {Buffer[]} */
+  const large = cover ? await Promise.all(covers.map((name) => sharp(join(drawn, name)).resize(cover, cover).jpeg({ quality: 90 }).toBuffer())) : []
   await Promise.all([given ? cp(given, web, { recursive: true }) : buildPage(web), ...Array.from({ length: discs }, async (_, i) => {
     const dir = join(music, `Artist ${String(i % 17).padStart(2, '0')}`, `${1970 + (i % 50)} - Album ${i}`)
     await mkdir(dir, { recursive: true })
-    await cp(join(drawn, covers[i % covers.length]), join(dir, 'cover.webp'))
+    if (cover) await writeFile(join(dir, 'cover.jpg'), large[i % large.length])
+    else await cp(join(drawn, covers[i % covers.length]), join(dir, 'cover.webp'))
     await writeFile(join(dir, '01.lrc'), wordsFile(true))
     await writeFile(join(dir, '02.lrc'), wordsFile(false))
     for (let n = 1; n <= 9; n++) await writeFile(join(dir, `0${n}.flac`), flacFile({ artist: `Artist ${i % 17}`, album: `Album ${i}`, title: `Song ${n}`, number: n, year: 1970 + (i % 50) }, { seconds: 180 }))
