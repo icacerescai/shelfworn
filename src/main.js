@@ -989,7 +989,8 @@ function render(onlyDiscs = false) {
   } else {
     const { light: lit, moved } = serpent.view()
     const c = state.chosen
-    stage.draw(placed, { fov: state.chosen ? CLOSE_UP : lensAt(mix), wide: c ? mixed(0.55 + (restIn(aspect(), handheld).wide - 0.55) * c.open, reading().wide, c.reading) : 0.7, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), zoom: { ...zoom, x: zoom.x + moved }, live: running }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    const rest = restIn(aspect(), handheld)
+    stage.draw(placed, { fov: c ? mixed(rest.lens, CLOSE_UP, c.reading) : lensAt(mix), wide: c ? mixed(0.55 + (rest.wide - 0.55) * c.open, reading().wide, c.reading) : 0.7, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), zoom: { ...zoom, x: zoom.x + moved }, live: running }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   glass.draw(state.scroll - state.goal)
   if (onlyDiscs) return

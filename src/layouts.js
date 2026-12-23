@@ -114,11 +114,11 @@ export const READ_PORTRAIT = { x: 0, y: 7, z: -36.5, pivot: 0, yaw: 6.2 * DEG, w
 const TALL = 0.8
 /**
  * How an open case is shown in a window of some width over height.
- * @param {number} aspect @param {boolean} [phone] held in the hand: clear of the menu's button when it is upright, and closer on its side
+ * @param {number} aspect @param {boolean} [phone] held in the hand: clear of the menu's button when it is upright, and with a lens that fills its little height on its side
  */
 export const restIn = (aspect, phone = false) =>
-  aspect < TALL ? { tall: true, roll: 90 * DEG, ...(phone ? { y: 0.05, wide: 0.53 } : { y: 0.8, wide: 0.5 }) }
-    : { tall: false, roll: 0, ...(phone ? { y: 0.9, wide: 0.85 } : { y: 0, wide: 0.97 }) }
+  aspect < TALL ? { tall: true, roll: 90 * DEG, lens: CLOSE_UP, ...(phone ? { y: 0.05, wide: 0.53 } : { y: 0.8, wide: 0.5 }) }
+    : { tall: false, roll: 0, ...(phone ? { y: 0.1, wide: 2, lens: 25 } : { y: 0, wide: 0.97, lens: CLOSE_UP }) }
 /** How the case is framed while lyrics are shown: stacked vertically on portrait phones, side-by-side on wide windows. @param {number} aspect */
 export const readIn = (aspect) => (aspect < TALL ? { stacked: true, ...READ_PORTRAIT, wide: Math.max(READ_PORTRAIT.wide, 1.14 * aspect) } : { stacked: false, y: 0, ...READ })
 
