@@ -80,8 +80,9 @@ function remember(key, value) {
 }
 /** The music's folders that are not connected now. */
 const folders = { away: /** @type {Set<string>} */ (new Set()) }
-/** Whether it is held in the hand and touched: a small screen, and less memory. */
-const handheld = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600
+const touched = matchMedia('(pointer: coarse)').matches
+/** Whether it is held in the hand: a small screen, and less memory. */
+const handheld = touched && Math.min(screen.width, screen.height) <= 600
 const KEEP = handheld ? 36 : 72 // skins kept on the graphics card; the ones not seen for longest go first
 
 /** The video settings: what was said, and for this card what they come to. */
@@ -584,11 +585,13 @@ function stepLyrics(c, dt) {
   return moving
 }
 
+/** Where the words go: under the case only on a screen that is touched. In a narrow window of a PC they stay at its side. */
+const reading = () => readIn(touched ? aspect() : 1)
 /** The case and the words beside it are one thing, that turns about its own middle. @template {Placed} P @param {P} p the case as it is without them @param {Chosen} c @returns {P} */
 function withWords(p, c) {
   if (!c.reading) return p
   const k = c.reading * c.reading * (3 - 2 * c.reading)
-  const at = readIn(aspect())
+  const at = reading()
   const turned = new Quaternion().setFromEuler(new Euler(0, (at.yaw - REST.yaw) * k, 0))
   return { ...p, position: p.position.clone().lerp(new Vector3(at.x, at.y, at.z), k), quaternion: turned.multiply(p.quaternion), pivot: mixed(p.pivot ?? 0, at.pivot, k), words: k > 0.5 }
 }
@@ -597,7 +600,7 @@ function placeVerses() {
   const c = state.chosen
   const shut = placed[0]
   const much = c && shut ? c.words * state.fade * Math.min(1, state.since / 0.6) : 0
-  if (much && readIn(aspect()).stacked) {
+  if (much && reading().stacked) {
     verses.placeStacked()
     return verses.show(much)
   }
@@ -986,7 +989,7 @@ function render(onlyDiscs = false) {
   } else {
     const { light: lit, moved } = serpent.view()
     const c = state.chosen
-    stage.draw(placed, { fov: state.chosen ? CLOSE_UP : lensAt(mix), wide: c ? mixed(0.55 + (restIn(aspect()).wide - 0.55) * c.open, readIn(aspect()).wide, c.reading) : 0.7, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), zoom: { ...zoom, x: zoom.x + moved }, live: running }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { fov: state.chosen ? CLOSE_UP : lensAt(mix), wide: c ? mixed(0.55 + (restIn(aspect()).wide - 0.55) * c.open, reading().wide, c.reading) : 0.7, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), zoom: { ...zoom, x: zoom.x + moved }, live: running }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   glass.draw(state.scroll - state.goal)
   if (onlyDiscs) return
