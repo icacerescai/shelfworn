@@ -1,6 +1,7 @@
 name: android
 
-# Only for what the app for Android is made of. It needs no secrets: what it builds is signed with a key made on the spot.
+# Only for what the app for Android is made of. It needs no secrets: the APK for people goes out unsigned, and what is
+# installed here is signed with a key made on the spot.
 on:
   workflow_dispatch:
   pull_request:
@@ -55,7 +56,15 @@ jobs:
           sudo apt-get install -y -qq ffmpeg > /dev/null
       - name: Build, lint and test
         working-directory: android
-        run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:testDebugUnitTest
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:testDebugUnitTest
+      - name: What the APK for people is
+        run: node tools/android-apk.mjs android/app/build/outputs/apk/release/app-release-unsigned.apk android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-release-unsigned-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Shelfworn-debug-apk
@@ -77,9 +86,14 @@ jobs:
       - name: The tests of its Android half
         working-directory: android
         run: ./gradlew --console=plain :app:connectedDebugAndroidTest
+      # As people will have it, but for the key, which is of this run only and goes nowhere.
       - name: The app itself, from the first folder to the screen off
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: node tools/android-device.mjs android/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$RUNNER_TEMP/release.apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          node tools/android-device.mjs --app dev.shelfworn.app "$RUNNER_TEMP/release.apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:

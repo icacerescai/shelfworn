@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 
-const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' } } })
+const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' } } })
 if (!apk) throw new Error('which APK?')
-const APP = 'dev.shelfworn.app.debug'
+const APP = values.app
 const FOLDER = 'Music/Shelfworn'
 const SHOTS = fileURLToPath(new URL('../shots/device/', import.meta.url))
 const ADB = process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb'
@@ -42,7 +42,7 @@ async function until(what, name, ms = 30000) {
 const film = (name, seconds) => void run(ADB, ['shell', `screenrecord --time-limit ${seconds} --bit-rate 3000000 /sdcard/${name}.mp4`]).catch(() => {})
 const shot = async (/** @type {string} */ name) => writeFile(join(SHOTS, `${name}.png`), await adb('exec-out', 'screencap', '-p'))
 
-// --- The page, through the WebView's own door for developers, which only a debug build opens ---------------
+// --- The page, through the WebView's own door for developers, which a debug build opens, and so does any on an Android made for tests, as the emulator's ---------------
 let line = /** @type {WebSocket | null} */ (null)
 let last = 0
 /** @type {Map<number, (said: any) => void>} */

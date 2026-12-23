@@ -12,7 +12,8 @@ android {
         versionName new groovy.json.JsonSlurper().parse(file('../../package.json')).version
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
-    buildTypes { debug { applicationIdSuffix '.debug' } }
+    // Nothing is shrunk: the page calls the bridge, and Android the service, by their names.
+    buildTypes { debug { applicationIdSuffix '.debug' }; release { minifyEnabled false; shrinkResources false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildFeatures { buildConfig true }
     sourceSets.main.assets.srcDir file('build/generated/shelfworn')
