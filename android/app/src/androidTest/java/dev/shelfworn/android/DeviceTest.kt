@@ -62,7 +62,7 @@ class DeviceTest {
                 js("android.postMessage(JSON.stringify({id:918273,do:'choose'})); true")
                 var root = device.wait(Until.findObject(By.text("Shelfworn test")), 3000)
                 if (root == null) {
-                    val menu = device.findObject(By.descContains("Show roots")) ?: device.findObject(By.descContains("Browse"))
+                    val menu = device.wait(Until.findObject(By.descContains("Show roots")), 20000)
                     assertNotNull("The document picker did not offer its roots", menu)
                     menu!!.click()
                     root = device.wait(Until.findObject(By.text("Shelfworn test")), 10000)

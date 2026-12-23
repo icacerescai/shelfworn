@@ -208,14 +208,47 @@ try {
   await tap(await middle('#done'))
   await wait(2500)
   await shot('03-reading')
-  await until(async () => (await state()).shown, 'the shelf', 420000)
+  let listing = 0
+  await until(async () => {
+    const said = await page(() => document.getElementById('music')?.textContent ?? '').catch(() => '')
+    if (!listing && /Reading \d+ of/.test(said)) listing = performance.now() - reading
+    return (await state()).shown
+  }, 'the shelf', 420000)
   const count = await page('cds.albums.length')
   assert.equal(count, discs + 2)
   const stop = Number(await page(() => sessionStorage.getItem('stop')))
-  ok(`${count} discs on the shelf ${((performance.now() - reading) / 1000).toFixed(1)} s after the folder was chosen; the page never stopped for more than ${stop} ms`)
+  ok(`${count} discs on the shelf ${((performance.now() - reading) / 1000).toFixed(1)} s after the folder was chosen (${(listing / 1000).toFixed(1)} s to list it); the page never stopped for more than ${stop} ms`)
   assert.ok(stop < 2500, `it froze for ${stop} ms`)
   await wait(3000)
   await shot('04-shelf')
+  // What each thing asked of Android takes, with nothing else going on: it says where the time above went.
+  const took = await page(async () => {
+    const { albums } = await (await fetch('/api/albums?n=all')).json().then((all) => ({ albums: all.albums ?? all }))
+    const base = '/Internal storage/Music/Shelfworn'
+    const inside = async (/** @type {string} */ path) => (await (await fetch(`/native/list?path=${encodeURIComponent(path)}`)).json()).entries
+    const dirs = (await inside(base)).slice(-12)
+    const files = /** @type {string[]} */ ([])
+    let t = performance.now()
+    let lists = 0
+    for (const { name } of dirs) for (const { name: album } of await inside(`${base}/${name}`)) {
+      lists++
+      files.push(...(await inside(`${base}/${name}/${album}`)).slice(0, 2).map((/** @type {{ name: string }} */ f) => `${base}/${name}/${album}/${f.name}`))
+      if (files.length > 100) break
+    }
+    const list = (performance.now() - t) / (lists + dirs.length)
+    const read = async (/** @type {string} */ path) => (await fetch(`/native/file?path=${encodeURIComponent(path)}&from=0&length=65536`)).arrayBuffer()
+    t = performance.now()
+    for (const path of files.slice(0, 40)) await read(path)
+    const one = (performance.now() - t) / Math.min(40, files.length)
+    t = performance.now()
+    const rest = files.slice(40, 100)
+    for (let i = 0; i < rest.length; i += 6) await Promise.all(rest.slice(i, i + 6).map(read))
+    const six = (performance.now() - t) / rest.length
+    t = performance.now()
+    for (let i = 0; i < 40; i++) await (await fetch('/icon.svg')).arrayBuffer()
+    return { albums: albums.length, folder: list.toFixed(1), file: one.toFixed(1), 'file, of six at once': six.toFixed(1), nothing: ((performance.now() - t) / 40).toFixed(1) }
+  })
+  console.log('    milliseconds each:', JSON.stringify(took))
 
   // --- The hand --------------------------------------------------------------------------------------------
   film('film-2-disc', 170)
@@ -246,9 +279,8 @@ try {
 
   // --- What a telephone has and a PC has not -----------------------------------------------------------------
   await shell('cmd statusbar expand-notifications')
-  await wait(2500)
+  await until(() => onScreen(/^Note 1$/), 'the song in the notification')
   await shot('08-notification')
-  assert.ok(await onScreen(/^Note 1$/), 'the notification does not say the song')
   await shell('cmd statusbar collapse')
   ok('the notification has the song')
   const dark = await session()
