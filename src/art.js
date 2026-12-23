@@ -104,6 +104,36 @@ function clouds(random) {
   }
 }
 
+/**
+ * The same noise, for a picture that needs it at every pixel: what a row shares with the one above is not worked out again.
+ * @param {() => number} random @returns {(us: number[]) => (v: number) => Float64Array} for where the pixels are across, the noise of the row at `v`
+ */
+function cloudRows(random) {
+  const coarse = Array.from({ length: 24 * 180 }, random)
+  return (us) => {
+    const across = us.map((u) => {
+      const i = Math.floor(u)
+      return { a: i % 24, b: (i + 1) % 24, s: (u - i) ** 2 * (3 - 2 * (u - i)) }
+    })
+    const row = new Float64Array(us.length)
+    let [upper, lower] = [new Float64Array(us.length), new Float64Array(us.length)]
+    let last = NaN
+    const fill = (/** @type {Float64Array} */ to, /** @type {number} */ j) => across.forEach(({ a, b, s }, x) => (to[x] = coarse[(j % 180) * 24 + a] * (1 - s) + coarse[(j % 180) * 24 + b] * s))
+    return (v) => {
+      const j = Math.floor(v)
+      if (j !== last) {
+        if (j === last + 1) [upper, lower] = [lower, upper]
+        else fill(upper, j)
+        fill(lower, j + 1)
+        last = j
+      }
+      const t = (v - j) ** 2 * (3 - 2 * (v - j))
+      for (let x = 0; x < row.length; x++) row[x] = upper[x] * (1 - t) + lower[x] * t
+      return row
+    }
+  }
+}
+
 /** A cover for an album that has none: its name on a flat tone. @param {Album} album */
 export function blankCover(album) {
   const { c, g } = canvas(512, 512)
@@ -334,24 +364,28 @@ export function spineLabel(cover, album, w = 128) {
   // Wear, as a change of each pixel: fibres, ink that flaked off, and grey, rubbed edges.
   const img = g.getImageData(0, 0, w, h)
   const px8 = img.data
-  const cloud = clouds(random)
+  const cloud = cloudRows(random)
   const fibre = seeded(`${album.id} fibre`)
   const torn = Array.from({ length: 4 }, () => random() * 20)
   const light = luma(paper) > 0.42
   const worn = /** @type {Rgb} */ (light ? [226, 220, 206] : [138, 130, 117])
+  const us = Array.from({ length: w }, (_, x) => x / k)
+  const [wide, small, rubbed, broad, ragged] = [(/** @type {number} */ u) => u / 9, (/** @type {number} */ u) => u / 3.2 + 7, (/** @type {number} */ u) => u / 11 + 3, (/** @type {number} */ u) => u / 30 + 2, (/** @type {number} */ u) => torn[0] + u / 4].map((at) => cloud(us.map(at)))
   for (let y = 0; y < h; y++) {
+    const v = y / k
+    const [wides, smalls, rubs, broads, tears] = [wide(v / 9), small(v / 3.2), rubbed(v / 34 + 11), broad(v / 46 + 5), ragged(torn[1] + v / 5)]
     for (let xx = 0; xx < w; xx++) {
       const i = (y * w + xx) * 4
       const fine = fibre() - 0.5
-      const [u, v] = [xx / k, y / k]
-      const blot = cloud(u / 9, v / 9) * 0.6 + cloud(u / 3.2 + 7, v / 3.2) * 0.4
+      const u = us[xx]
+      const blot = wides[xx] * 0.6 + smalls[xx] * 0.4
       const edge = Math.min(u, (w - 1) / k - u, v * 1.2, ((h - 1) / k - v) * 1.2)
-      const rub = Math.max(0, 1 - edge / (2 + 20 * cloud(u / 11 + 3, v / 34 + 11) ** 2))
+      const rub = Math.max(0, 1 - edge / (2 + 20 * rubs[xx] ** 2))
       const flake = Math.max(0, blot - 0.74) * 2.2
       const fade = Math.min(0.85, rub * 0.75 + flake)
-      const grain = 1 + fine * 0.16 + (blot - 0.5) * 0.3 + (cloud(u / 30 + 2, v / 46 + 5) - 0.5) * 0.6
+      const grain = 1 + fine * 0.16 + (blot - 0.5) * 0.3 + (broads[xx] - 0.5) * 0.6
       for (let k = 0; k < 3; k++) px8[i + k] = (px8[i + k] * (1 - fade) + worn[k] * fade) * grain
-      const tear = 1.2 + 3.4 * cloud(torn[0] + u / 4, torn[1] + v / 5)
+      const tear = 1.2 + 3.4 * tears[xx]
       px8[i + 3] = Math.max(0, Math.min(1, (Math.min(v, (h - 1) / k - v) - tear * 1.6) / 1.5, (Math.min(u, (w - 1) / k - u) - tear * 0.35 + 0.8) / 1.2)) * 255
     }
   }
