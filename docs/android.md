@@ -140,13 +140,13 @@ A telephone draws in tiles, and each copy made in the middle of a picture sends 
 
 - A case close up is drawn in one go: its plastic lets through what is behind instead of bending it by less than a pixel.
 - Only the covers seen through the window, or about to be, are loaded, and twenty are kept.
-- A fast swipe brings discs sooner than their prints can be made. A case waiting for its own has a plain disc and spine meanwhile, so the shelf never goes black.
+- The opening and a fast swipe bring discs sooner than their prints can be made. A case waiting for its own has a plain disc and spine meanwhile, so the shelf never goes black.
 - The finer print of the case in focus is made as the shelf comes to rest. The track list waits until the case has come out.
 - A sharper picture waits until nothing moves, and one that is late because of the page, not of the graphics, does not make it coarser: that would be uglier and no faster.
 
 `node tools/phone-smooth.mjs --integrated` measures it with a slowed processor: the time between pictures, what each one asks of the graphics and what is sent to them. `--page` measures another build of the page beside it.
 
-`node tools/swipe.mjs` swipes with no print made in time and fails if a picture comes out black. With `--slow 4 --gpu` it measures how long the prints take instead.
+`node tools/swipe.mjs` swipes, and opens the app, with no print made in time, and fails if a picture comes out black. With `--slow 4 --gpu` it measures how long the prints take instead.
 
 ## What it does not do yet
 

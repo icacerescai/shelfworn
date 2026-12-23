@@ -1,7 +1,8 @@
 // A phone's shelf under fast swipes, which bring discs sooner than their prints can be made. Cases have to stay in the
 // picture meanwhile, and get their own prints once the hand rests. It looks at the pixels of every picture.
 //
-//   node tools/swipe.mjs                                the check: no print is made at all while the hand moves
+//   node tools/swipe.mjs                                the check: no print is made at all while the hand moves, nor
+//                                                       as the app opens
 //   node tools/swipe.mjs --slow 4 --gpu [--runs 5]      measures, with the page and its painter so many times slower
 //   node tools/swipe.mjs --page folder                  either of them, with another build of the page
 import assert from 'node:assert/strict'
@@ -54,10 +55,10 @@ try {
   const rest = await page.evaluate(() => /** @type {any} */ (window).swipe.rows.at(-1))
   assert.ok(rest.cases > 0, 'nothing on the shelf')
 
-  const painter = page.workers().find((w) => w.url().endsWith('/painter.js'))
-  assert.ok(painter)
+  /** The painter of now. */
+  const painting = () => /** @type {import('puppeteer-core').WebWorker} */ (page.workers().find((w) => w.url().endsWith('/painter.js')))
   // Chrome slows a page down, but not its workers: the painter waits by itself, for as long as a slower one would work.
-  await painter.evaluate((slow) => {
+  const inPainter = (/** @type {number} */ slow) => {
     const send = self.postMessage.bind(self)
     /** @type {any[][] | null} */
     let held = null
@@ -77,7 +78,9 @@ try {
         send(.../** @type {[any, any]} */ (one))
       }
     })
-  }, slow)
+  }
+  const painter = painting()
+  await painter.evaluate(inPainter, slow)
   const cdp = await page.createCDPSession()
   if (slow) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow })
   const touch = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number[]} */ ...xs) => void cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x) => ({ x, y: 480 })) })
@@ -127,6 +130,37 @@ try {
       console.log(`ok  with no print made in time, ${said}`)
     }
     await wait(300)
+  }
+
+  if (!slow) {
+    // The app opens: once its signature leaves there are cases, with no print made yet.
+    await page.evaluateOnNewDocument(() => {
+      sessionStorage.removeItem('signed')
+      const w = /** @type {any} */ (window)
+      w.opened = { left: 0, rows: [] }
+      let cds = /** @type {any} */ (null)
+      Object.defineProperty(w, 'cds', { get: () => cds, set(it) {
+        cds = it
+        const { draw } = it.stage
+        it.stage.draw = (/** @type {any[]} */ ...how) => {
+          draw(...how)
+          const cover = document.getElementById('signature')
+          if (!cover || cover.style.pointerEvents === 'none') w.opened.left ||= performance.now()
+          if (w.opened.left) w.opened.rows.push(how[0].length)
+        }
+      } })
+    })
+    page.on('workercreated', (worker) => void (worker.url().endsWith('/painter.js') && worker.evaluate(inPainter, 0).then(() => worker.evaluate(() => /** @type {any} */ (self).hold()))))
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => /** @type {any} */ (window).opened.left && performance.now() > /** @type {any} */ (window).opened.left + 1000, { timeout: 60000 })
+    const { rows, shown } = await page.evaluate(() => ({ rows: /** @type {number[]} */ (/** @type {any} */ (window).opened.rows), shown: /** @type {any} */ (window).cds.shown() }))
+    if (values.shots) await page.screenshot({ path: 'shots/swipe-opened.png' })
+    assert.ok(!shown, 'the prints were made all the same')
+    const none = rows.filter((cases) => !cases).length
+    assert.equal(none, 0, `the shelf was black as the app opened: ${none} of ${rows.length} pictures`)
+    await painting().evaluate(() => /** @type {any} */ (self).release())
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
+    console.log(`ok  with no print made in time, the app opened on ${rows.at(-1)} cases, in each of ${rows.length} pictures`)
   }
   assert.deepEqual(wrong, [])
 } finally {

@@ -339,10 +339,10 @@ const skinOf = (/** @type {Album} */ album) => {
 /** One flat colour. @param {number} r @param {number} g @param {number} b */
 const flat = (r, g, b) => skinTexture({ data: new Uint8ClampedArray([r, g, b, 255]), width: 1, height: 1 }, 1)
 /**
- * What a phone's cases wear until their own prints are made: a swipe brings them sooner than that, and without it there
- * was nothing on the screen. Not at the opening, where each comes in with its own.
+ * What a phone's cases wear until their own prints are made: the opening and a swipe bring them sooner than that, and
+ * without it there was nothing on the screen.
  */
-const plain = { ready: false, translucent: { print: flat(74, 72, 82), label: flat(196, 190, 178), native: 4096 }, classic: { print: flat(205, 208, 213), label: flat(60, 58, 66), front: flat(74, 72, 82), native: 4096 } }
+const plain = { translucent: { print: flat(74, 72, 82), label: flat(196, 190, 178), native: 4096 }, classic: { print: flat(205, 208, 213), label: flat(60, 58, 66), front: flat(74, 72, 82), native: 4096 } }
 
 // --- What is on screen ------------------------------------------------------------------------------
 
@@ -985,8 +985,7 @@ function arrange() {
   const nearest = handheld ? byFocus.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), 0.3)) : byFocus
   wanted = [...new Set([...(snake.on ? inSnake() : []), ...nearest.map(({ album }) => album)])]
   void makeNext()
-  plain.ready ||= state.scroll !== state.goal || wanted.every((a) => skins.get(a.id)?.skin)
-  const waiting = new Set(handheld && plain.ready ? nearest : [])
+  const waiting = new Set(handheld ? nearest : [])
   /** Where a case goes. @param {(typeof inReach)[number]} each */
   function poseOf({ album, at }) {
     const { mix: parts, shares } = pastFor(at.reduce((sum, { o, share }) => sum + share * Math.min(12, Math.abs(o)), 0))
