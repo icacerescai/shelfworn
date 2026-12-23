@@ -298,6 +298,8 @@ try {
   const pressWords = () => page(() => /** @type {HTMLElement} */ ([...document.querySelectorAll('#menu .wide')].find((e) => e.textContent === 'Lyrics')).click())
   await shell('input keyevent 4')
   await until(async () => (await state()).open < 0.02, 'the lid shut')
+  await shell('cmd media_session dispatch previous') // to its start: there is time to look at it
+  await until(async () => /Note 3/.test((await session()).about), 'the third song')
   await pressWords()
   const sung = await read(true)
   await wait(1500)
