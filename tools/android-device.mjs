@@ -266,6 +266,34 @@ try {
   await shell(`input swipe ${wide * 0.9} ${high * 0.5} ${wide * 0.2} ${high * 0.5} 250`)
   await until(async () => (await state()).goal !== from && Number.isInteger((await state()).goal), 'the shelf goes along')
   ok('a finger goes along the shelf')
+  // Faster than their prints can be made: cases are there all the same.
+  await page(() => {
+    const w = /** @type {any} */ (window)
+    const { stage } = w.cds
+    const { draw } = stage
+    w.pictures = []
+    stage.draw = (/** @type {any[]} */ ...how) => {
+      draw(...how)
+      w.pictures.push({ t: performance.now(), cases: how[0].length, own: w.cds.shown() })
+    }
+    w.endSwipes = () => {
+      stage.draw = draw
+      return w.pictures
+    }
+  })
+  const before = (await state()).goal
+  await shell(`for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do input swipe ${Math.round(wide * 0.9)} ${Math.round(high * 0.5)} ${Math.round(wide * 0.1)} ${Math.round(high * 0.5)} 70; done`)
+  await shot('04-swiped')
+  const left = await page('performance.now()')
+  await until(async () => (await state()).shown, 'the prints of where it came to', 60000)
+  await wait(500)
+  const pictures = /** @type {{ t: number, cases: number, own: boolean }[]} */ (await page('endSwipes()'))
+  const lasts = pictures.map(({ t }, i) => Math.min(1000, (pictures[i + 1]?.t ?? t) - t))
+  const empty = pictures.filter(({ cases }) => cases === 0).length
+  const inOrder = [...lasts].sort((a, b) => a - b)
+  const swiped = `${(await state()).goal - before} discs went by in ${pictures.length} pictures, ${empty} of them with none, for ${pictures.reduce((sum, { cases }, i) => sum + (cases ? 0 : lasts[i]), 0).toFixed(0)} ms; a picture ${inOrder[inOrder.length >> 1]?.toFixed(0)} ms, 95% under ${inOrder[Math.floor(inOrder.length * 0.95)]?.toFixed(0)}; own prints ${((pictures.find(({ t, own }) => own && t > left)?.t ?? left) - left).toFixed(0)} ms after`
+  assert.equal(empty, 0, `the shelf went black under fast swipes: ${swiped}`)
+  ok(`under fast swipes, ${swiped}`)
   await page(() => /** @type {any} */ (window).cds.show('shelf'))
   await page(() => Object.assign(/** @type {any} */ (window).cds.state, { goal: 0 }))
   await page('cds.wake()')
