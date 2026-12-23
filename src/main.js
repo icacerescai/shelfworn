@@ -1795,6 +1795,7 @@ canvas.addEventListener('pointerup', (e) => {
   else if (c?.opening && stage.onDisc(placed[0], e.clientX, e.clientY)) playDisc(c, stage.discUnder(placed[0], e.clientX, e.clientY))
   else if (c) toggleLid()
   else choose(slots[i])
+  showRing()
 })
 canvas.addEventListener('pointercancel', (e) => {
   if (e.pointerType === 'touch') return
