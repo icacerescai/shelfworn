@@ -283,7 +283,7 @@ body.controller-connected #choose { display: none; }
   #views, #close-up {
     bottom: calc(var(--pad-bottom) + 6px);
     left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2);
-    max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 16px);
+    max-width: calc(100vw - var(--pad-left) - var(--pad-right));
   }
   #views {
     font-size: 14px;
@@ -293,7 +293,8 @@ body.controller-connected #choose { display: none; }
     scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
-  #views button { flex: 0 0 auto; min-width: 56px; min-height: 48px; padding: 12px 14px; scroll-snap-align: center; }
+  /* All six at once from 360 px across, in both languages. */
+  #views button { flex: 1 0 auto; min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 4.6vw - 9px, 14px); scroll-snap-align: center; }
   #close-up { gap: 10px; font-size: 15px; }
   #close-up button { min-width: 88px; min-height: 48px; padding: 12px 18px; border-radius: 14px; }
   #fresh { right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 4px); min-height: 48px; padding: 12px 16px; font-size: 14px; }
