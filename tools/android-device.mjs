@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
-import { soundingFlac, wavFile } from './made.mjs'
+import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 
 const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' } } })
 if (!apk) throw new Error('which APK?')
@@ -141,6 +141,8 @@ try {
   await mkdir(long, { recursive: true })
   await cp(join(drawn, covers[0]), join(long, 'cover.webp'))
   for (let n = 1; n <= 4; n++) await writeFile(join(long, `0${n} - Note ${n}.wav`), wavFile(40, 180 + n * 40))
+  await writeFile(join(long, '02 - Note 2.lrc'), wordsFile(false))
+  await writeFile(join(long, '03 - Note 3.lrc'), wordsFile(true))
   const formats = join(music, '001 Formats', '2002 - Formats')
   await mkdir(formats, { recursive: true })
   const source = join(root, 'note.wav')
@@ -282,6 +284,42 @@ try {
     await plays(true, 'going on after the call')
     ok('it pauses for a call and goes on after it')
   }
+
+  // --- The words, upright: the third song has them with their moments, the second without -----------------------
+  const words = () => page(() => {
+    const box = document.querySelector('#lyrics.on')
+    if (!box) return null
+    const { left, right, top, bottom } = box.getBoundingClientRect()
+    const roll = /** @type {HTMLElement} */ (box.firstElementChild)
+    const { yaw, pitch } = /** @type {any} */ (window).cds.state.chosen
+    return { fits: left >= 0 && right <= innerWidth && bottom < innerHeight, x: (left + right) / 2, y: (top + bottom) / 2, tall: bottom - top, letters: parseFloat(getComputedStyle(box).fontSize), up: parseFloat(roll.style.translate.split(' ')[1] ?? '0'), seen: Number(getComputedStyle(box).opacity), timed: roll.children[0]?.classList.contains('seek-line') === true, turned: `${yaw} ${pitch}` }
+  })
+  const read = (/** @type {boolean} */ timed) => until(async () => { const w = await words(); return w?.timed === timed && w.seen > 0.95 && w }, timed ? 'the words of the song' : 'the words without moments')
+  const pressWords = () => page(() => /** @type {HTMLElement} */ ([...document.querySelectorAll('#menu .wide')].find((e) => e.textContent === 'Lyrics')).click())
+  await shell('input keyevent 4')
+  await until(async () => (await state()).open < 0.02, 'the lid shut')
+  await pressWords()
+  const sung = await read(true)
+  await wait(1500)
+  await shot('10b-words-timed')
+  assert.ok(sung.fits && sung.letters >= 17, JSON.stringify(sung))
+  await shell('cmd media_session dispatch previous') // the first goes to its start, if it is past it
+  await wait(1200)
+  if (!/Note 2/.test((await session()).about)) await shell('cmd media_session dispatch previous')
+  const still = await read(false)
+  await wait(1500)
+  await shot('10c-words')
+  await shell(`input swipe ${still.x * scale} ${(still.y + still.tall * 0.3) * scale} ${still.x * scale} ${(still.y - still.tall * 0.4) * scale} 500`)
+  await wait(1200)
+  const moved = await read(false)
+  await shot('10d-words-moved')
+  assert.ok(moved.up < still.up - 60, `the words went from ${still.up} to ${moved.up}`)
+  assert.equal(moved.turned, still.turned, 'reading turned the case')
+  await pressWords()
+  ok('the words read whole under the case, by themselves and with a finger, which does not turn it')
+  await wait(1200)
+  await tap(await front())
+  await until(async () => (await state()).open > 0.98, 'open again')
 
   await page(() => /** @type {any} */ (window).kept = 'here')
   await shell('settings put system user_rotation 1')

@@ -86,6 +86,8 @@ export function soundingFlac(tone, says) {
   const block = (/** @type {number} */ type, /** @type {Buffer} */ body) => Buffer.concat([Buffer.from([type, body.length >> 16, (body.length >> 8) & 255, body.length & 255]), body])
   return Buffer.concat([ascii('fLaC'), tone.subarray(4, 42), block(4 | 128, vorbisComments(says)), tone.subarray(at)])
 }
+/** Words of nobody's song, with the moment of each line or without. @param {boolean} timed */
+export const wordsFile = (timed) => Array.from({ length: 28 }, (_, n) => `${timed ? `[00:${String(n * 2).padStart(2, '0')}.00]` : ''}Line ${n + 1} of the words that were made up for this`).join('\n')
 /** A quiet note, sixteen bits and one channel. @param {number} seconds @param {number} [hertz] */
 export function wavFile(seconds, hertz = 220, rate = 8000) {
   const sound = Buffer.alloc(seconds * rate * 2)

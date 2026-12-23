@@ -258,7 +258,7 @@ body.controller-connected #choose { display: none; }
   #lyrics.stacked {
     left: max(20px, var(--pad-left));
     right: max(20px, var(--pad-right));
-    top: 42dvh;
+    top: 50dvh;
     bottom: calc(var(--pad-bottom) + 72px);
     height: auto;
     overflow: hidden;

@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util'
 import puppeteer from 'puppeteer-core'
 import { buildPage, version } from '../android/web/build.mjs'
 import { CHROME, FAST_CARD, onlyHere, waitFromOutside } from './browser.mjs'
-import { flacFile } from './made.mjs'
+import { flacFile, wordsFile } from './made.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' }, discs: { type: 'string', default: '40' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -29,6 +29,8 @@ await Promise.all([buildPage(web), ...Array.from({ length: Number(values.discs) 
   const dir = join(music, `Artist ${String(i % 17).padStart(2, '0')}`, `${1970 + (i % 50)} - Album ${i}`)
   await mkdir(dir, { recursive: true })
   await cp(join(drawn, covers[i % covers.length]), join(dir, 'cover.webp'))
+  await writeFile(join(dir, '01.lrc'), wordsFile(true))
+  await writeFile(join(dir, '02.lrc'), wordsFile(false))
   for (let n = 1; n <= 9; n++) await writeFile(join(dir, `0${n}.flac`), flacFile({ artist: `Artist ${i % 17}`, album: `Album ${i}`, title: `Song ${n}`, number: n, year: 1970 + (i % 50) }, { seconds: 180 }))
 })])
 
@@ -152,6 +154,19 @@ const front = () => page.evaluate(() => {
   const { x, y } = cds.stage.discAt(cds.placed()[Math.max(0, cds.slots().indexOf(Math.round(cds.state.goal)))])
   return { x: ((x + 1) / 2) * innerWidth, y: ((1 - y) / 2) * innerHeight }
 })
+/** The words on the page: where they are, how large, how far they went, and how the case is turned. */
+const words = () => page.evaluate(() => {
+  const box = /** @type {HTMLElement | null} */ (document.querySelector('#lyrics.on'))
+  if (!box) return null
+  const { left, right, top, bottom } = box.getBoundingClientRect()
+  const roll = /** @type {HTMLElement} */ (box.firstElementChild)
+  const lines = /** @type {HTMLElement[]} */ ([...roll.children])
+  const { cds } = /** @type {any} */ (window)
+  const { yaw, pitch } = cds.state.chosen
+  let caseEnds = 0
+  for (let y = 0; y < innerHeight; y += 4) if (cds.stage.pick(cds.placed(), innerWidth / 2, y) >= 0) caseEnds = y
+  return { whole: left >= 0 && right <= innerWidth && lines.every((l) => l.scrollWidth <= l.clientWidth + 1), under: top >= caseEnds && bottom < innerHeight, middle: { x: (left + right) / 2, y: (top + bottom) / 2 }, letters: parseFloat(getComputedStyle(box).fontSize), up: parseFloat(roll.style.translate.split(' ')[1] ?? '0'), seen: Number(getComputedStyle(box).opacity), timed: Boolean(lines[0]?.classList.contains('seek-line')), turned: [yaw, pitch].join() }
+})
 /** The buttons hide by themselves: a finger brings them first. */
 async function pressPlay() {
   await page.evaluate(() => /** @type {any} */ (window).cds.hud.come())
@@ -270,6 +285,39 @@ try {
   await until(() => phone.heard.includes('seek'), 'the ring takes the song')
   assert.ok(phone.place() > 60 && phone.place() < 125, `it went to ${phone.place()}`)
   ok(`the ring takes the song to ${Math.round(phone.place())} of 180 seconds`)
+
+  phone.move({ index: 0, at: 9 })
+  await pressBack()
+  await until((s) => s.out && !s.opening && s.open < 0.02, 'the lid shuts')
+  const pressWords = () => page.evaluate(() => /** @type {HTMLElement} */ ([...document.querySelectorAll('#menu .wide')].find((e) => e.textContent === 'Lyrics')).click())
+  await pressWords()
+  /** @param {boolean} timed */
+  const read = async (timed) => {
+    for (const end = performance.now() + 15000; ; await wait(60)) {
+      const w = await words()
+      if (w && w.timed === timed && w.seen > 0.95) return w
+      assert.ok(performance.now() < end, `the words are not there: ${JSON.stringify(w)}`)
+    }
+  }
+  const sung = await read(true)
+  await wait(700)
+  await shot('words-timed')
+  assert.ok(sung.whole && sung.under && sung.letters >= 17, JSON.stringify(sung))
+  phone.move({ index: 1, at: 1 })
+  const still = await read(false)
+  await wait(700)
+  await shot('words')
+  assert.ok(still.whole && still.under && still.letters >= 17, JSON.stringify(still))
+  const reader = await page.touchscreen.touchStart(still.middle.x, still.middle.y + 90)
+  for (let i = 1; i <= 8; i++) await reader.move(still.middle.x, still.middle.y + 90 - i * 25)
+  await reader.end()
+  await wait(500)
+  const moved = await read(false)
+  await shot('words-moved')
+  assert.ok(moved.up < still.up - 120, `they went from ${still.up} to ${moved.up}`)
+  assert.equal(moved.turned, still.turned, 'reading turned the case')
+  await pressWords()
+  ok('the words are under the case and read whole, those of the song by itself and the others with a finger, which does not turn it')
 
   const album = phone.albumId
   await page.reload()
