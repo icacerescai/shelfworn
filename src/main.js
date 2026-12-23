@@ -965,7 +965,7 @@ function arrange() {
     const pose = poseAmong(
       at.map((l) => ({
         share: shares[l.layer] ?? 0,
-        pose: () => poseBetween(parts, l.o, state.since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o) })
+        pose: () => poseBetween(parts, l.o, state.since, fov, { chance, slot: l.slot, side: state.side, light, upright: handheld && aspect() < 0.8, row: rowFor(`${l.layer} ${l.slot}`, l.o) })
       })),
       chance[0]
     )

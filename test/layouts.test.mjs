@@ -116,3 +116,19 @@ test('lyrics framing stacks vertically in portrait windows and stays side-by-sid
   assert.equal(landscape.y, 0)
   assert.ok(landscape.pivot > 0)
 })
+
+test('on a phone held upright the cascade is whole from side to side and stays under the bar, and elsewhere it is as it was', () => {
+  const view = viewOf('skewed')
+  const across = 15.5 * 0.7 // centimetres from the middle to the side of the narrowest picture
+  const corners = [-7.1, 7.1].flatMap((x) => [-6.2, 6.2].map((y) => new Vector3(x, y, 0)))
+  for (let slot = -4; slot <= 8; slot += 0.5) {
+    const { position, quaternion } = view.place(slot, { chance: [0, 0, 0], slot, side: 0, upright: true })
+    for (const corner of corners) {
+      const at = corner.clone().applyQuaternion(quaternion).add(position)
+      const nearer = 158.5 / -at.z
+      assert.ok(Math.abs(at.x * nearer) < across + 0.4, `${slot} goes out by the side: ${at.x * nearer}`)
+      assert.ok(at.y * nearer < (across / (360 / 800)) * 0.84, `${slot} goes under the bar: ${at.y * nearer}`)
+    }
+  }
+  assert.deepEqual(view.place(2, { chance: [0, 0, 0], slot: 2, side: 0 }).position.toArray().map((n) => Number(n.toFixed(2))), [5.57, 7.36, -166.86])
+})

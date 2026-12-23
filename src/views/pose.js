@@ -5,8 +5,8 @@ import { Euler, MathUtils, Quaternion } from 'three'
 /**
  * The case being placed: its album's own chances, three numbers from 0 to 1 that never change, the
  * number of its place in the row, how far the hand has pulled the picture down, in rows,
- * and which row it is in when that does not come from the offset.
- * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean }} Which
+ * which row it is in when that does not come from the offset, and whether it is seen on a phone held upright.
+ * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, upright?: boolean }} Which
  */
 /**
  * Where a text stands on a case, in the case's own centimetres: the point of the line it is written on,
