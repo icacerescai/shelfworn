@@ -168,6 +168,20 @@ test('shelf swipe scales for 360dp width, flings even on slow phones, and does n
   assert.equal(rest.state.goal, stopped)
 })
 
+test('a swipe whose moves never came is still a swipe, not a tap on the case under it', () => {
+  const { state, log, gestures } = harness({ picked: 3 })
+  gestures.down({ id: 1, x: 320, y: 400, time: 0 })
+  gestures.up({ id: 1, x: 40, y: 400, time: 100 })
+  assert.deepEqual(log.filter((e) => e.startsWith('choose')), [])
+  assert.ok(state.goal > 2.6, `it went ${state.goal}`)
+  assert.equal(gestures.active(), false)
+
+  // A finger that slips a little as it leaves still taps.
+  gestures.down({ id: 2, x: 180, y: 400, time: 1000 })
+  gestures.up({ id: 2, x: 185, y: 404, time: 1060 })
+  assert.ok(log.includes('choose:3'))
+})
+
 test('pinch-to-zoom rolls back brief 1-finger move, pans zoomed case with 2 fingers, and ignores remaining finger on lift', () => {
   const { state, log, gestures } = harness({ chosen: true, opening: true, open: 1 })
   // Finger 1 moves slightly, then finger 2 lands within 120 ms -> rolls back tentative orbit.

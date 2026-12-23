@@ -244,6 +244,8 @@ export function createTouchGestures(hooks) {
   function up({ id, x, y, time }) {
     const ptr = pointers.get(id)
     if (!ptr) return
+    // A busy page can get a finger's end with none of its moves: where it left says whether it was a tap.
+    if (!pinch && !moved && !rings && (x !== ptr.x || y !== ptr.y)) move({ id, x, y, time })
     pointers.delete(id)
     if (pinch) {
       if (pointers.size >= 2) {
