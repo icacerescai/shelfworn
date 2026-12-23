@@ -20,6 +20,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -28,6 +30,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class DeviceTest {
@@ -41,6 +44,14 @@ class DeviceTest {
             Thread.sleep(100)
         }
         fail("Timed out waiting for device state")
+    }
+    /** The picker draws itself again while it loads: what was found may be gone by the time it is touched. */
+    private fun press(device: UiDevice, what: String, where: BySelector) {
+        val deadline = System.currentTimeMillis() + 20000
+        while (System.currentTimeMillis() < deadline) {
+            try { device.wait(Until.findObject(where), 2000)?.let { it.click(); return } } catch (_: StaleObjectException) { }
+        }
+        fail("The picker did not offer $what")
     }
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
@@ -60,19 +71,10 @@ class DeviceTest {
                 }
                 waitUntil { js("typeof android === 'object' && typeof android.onmessage === 'function'") == "true" }
                 js("android.postMessage(JSON.stringify({id:918273,do:'choose'})); true")
-                var root = device.wait(Until.findObject(By.text("Shelfworn test")), 3000)
-                if (root == null) {
-                    val menu = device.wait(Until.findObject(By.descContains("Show roots")), 20000)
-                    assertNotNull("The document picker did not offer its roots", menu)
-                    menu!!.click()
-                    root = device.wait(Until.findObject(By.text("Shelfworn test")), 10000)
-                }
-                assertNotNull("The test document provider was not listed", root)
-                root!!.click()
-                val select = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)use this folder"))), 10000)
-                assertNotNull("The picker did not offer the folder", select)
-                select!!.click()
-                device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)allow"))), 3000)?.click()
+                press(device, "the picker's roots", By.descContains("Show roots"))
+                press(device, "the test's folder", By.text("Shelfworn test"))
+                press(device, "to use it", By.text(Pattern.compile("(?i)use this folder")))
+                press(device, "to allow it", By.text(Pattern.compile("(?i)allow")))
                 waitUntil { JSONObject(prefs.getString("roots", "{}")!!).length() == 1 }
                 val roots = JSONObject(prefs.getString("roots", "{}")!!)
                 val path = roots.keys().next()

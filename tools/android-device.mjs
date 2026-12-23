@@ -47,6 +47,30 @@ let line = /** @type {WebSocket | null} */ (null)
 let last = 0
 /** @type {Map<number, (said: any) => void>} */
 const waiting = new Map()
+/** The page's workers. @type {string[]} */
+const workers = []
+const send = (/** @type {string} */ method, /** @type {object} */ params, /** @type {string} */ sessionId = '') => new Promise((resolve) => {
+  waiting.set(++last, resolve)
+  line?.send(JSON.stringify({ id: last, method, params, ...(sessionId ? { sessionId } : {}) }))
+})
+/** What the page's workers do for some seconds. */
+async function profile(/** @type {number} */ seconds) {
+  for (const id of workers) {
+    await send('Profiler.enable', {}, id)
+    await send('Profiler.start', {}, id)
+  }
+  await wait(seconds * 1000)
+  for (const id of workers) {
+    const { profile: p } = /** @type {any} */ (await send('Profiler.stop', {}, id))
+    const self = new Map()
+    p.samples.forEach((/** @type {number} */ node, /** @type {number} */ i) => self.set(node, (self.get(node) ?? 0) + p.timeDeltas[i] / 1000))
+    const names = new Map()
+    for (const { id: node, callFrame: f } of p.nodes) names.set(`${f.functionName}:${f.lineNumber}:${f.columnNumber}`, (names.get(`${f.functionName}:${f.lineNumber}:${f.columnNumber}`) ?? 0) + (self.get(node) ?? 0))
+    console.log('    worker', id.slice(0, 6), [...names].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, ms]) => `${n} ${Math.round(ms)}`).join(' | '))
+    const { result } = /** @type {any} */ (await send('Runtime.evaluate', { returnByValue: true, expression: 'JSON.stringify(performance.getEntriesByType("resource").slice(-60).map((e) => [Math.round(e.startTime), Math.round(e.requestStart - e.startTime), Math.round(e.responseStart - e.startTime), Math.round(e.duration), e.name.slice(-14)]))' }, id))
+    console.log('    asked', result?.value)
+  }
+}
 async function connect() {
   line?.close()
   const pid = await until(async () => (await shell(`pidof ${APP}`)).trim(), 'the app')
@@ -55,11 +79,14 @@ async function connect() {
   const socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
   socket.onmessage = ({ data }) => {
-    const { id, result, error } = JSON.parse(data)
+    const { id, result, error, method, params } = JSON.parse(data)
+    if (method === 'Target.attachedToTarget') workers.push(params.sessionId)
     waiting.get(id)?.(error ? { exceptionDetails: error } : result)
     waiting.delete(id)
   }
   line = socket
+  workers.length = 0
+  await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true })
 }
 /** Runs something in the page. @param {string | Function} what @param {...unknown} args @returns {Promise<any>} */
 async function page(what, ...args) {
@@ -226,6 +253,8 @@ try {
   await tap(await middle('#done'))
   await wait(2500)
   await shot('03-reading')
+  await wait(5000)
+  await profile(8)
   let listing = 0
   await until(async () => {
     const said = await page(() => document.getElementById('music')?.textContent ?? '').catch(() => '')
