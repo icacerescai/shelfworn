@@ -282,7 +282,18 @@ try {
     }
   })
   const before = (await state()).goal
-  await shell(`for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do input swipe ${Math.round(wide * 0.9)} ${Math.round(high * 0.5)} ${Math.round(wide * 0.1)} ${Math.round(high * 0.5)} 70; done`)
+  // Through the page's door: `input swipe` this short comes with no moves here, which is a tap.
+  const middleOfIt = high / 2 / scale
+  const touch = (/** @type {string} */ type, /** @type {number[]} */ ...xs) => line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: xs.map((x) => ({ x: (x * wide) / scale, y: middleOfIt })) } }))
+  for (let i = 0; i < 16; i++) {
+    touch('touchStart', 0.9)
+    for (let k = 1; k <= 6; k++) {
+      touch('touchMove', 0.9 - k * 0.13)
+      await wait(8)
+    }
+    touch('touchEnd')
+    await wait(110)
+  }
   await shot('04-swiped')
   const left = await page('performance.now()')
   await until(async () => (await state()).shown, 'the prints of where it came to', 60000)
@@ -291,7 +302,9 @@ try {
   const lasts = pictures.map(({ t }, i) => Math.min(1000, (pictures[i + 1]?.t ?? t) - t))
   const empty = pictures.filter(({ cases }) => cases === 0).length
   const inOrder = [...lasts].sort((a, b) => a - b)
-  const swiped = `${(await state()).goal - before} discs went by in ${pictures.length} pictures, ${empty} of them with none, for ${pictures.reduce((sum, { cases }, i) => sum + (cases ? 0 : lasts[i]), 0).toFixed(0)} ms; a picture ${inOrder[inOrder.length >> 1]?.toFixed(0)} ms, 95% under ${inOrder[Math.floor(inOrder.length * 0.95)]?.toFixed(0)}; own prints ${((pictures.find(({ t, own }) => own && t > left)?.t ?? left) - left).toFixed(0)} ms after`
+  const passed = (await state()).goal - before
+  const swiped = `${passed} discs went by in ${pictures.length} pictures, ${empty} of them with none, for ${pictures.reduce((sum, { cases }, i) => sum + (cases ? 0 : lasts[i]), 0).toFixed(0)} ms; a picture ${inOrder[inOrder.length >> 1]?.toFixed(0)} ms, 95% under ${inOrder[Math.floor(inOrder.length * 0.95)]?.toFixed(0)}; own prints ${((pictures.find(({ t, own }) => own && t > left)?.t ?? left) - left).toFixed(0)} ms after`
+  assert.ok(passed > 20, `it did not go far: ${swiped}`)
   assert.equal(empty, 0, `the shelf went black under fast swipes: ${swiped}`)
   ok(`under fast swipes, ${swiped}`)
   await page(() => /** @type {any} */ (window).cds.show('shelf'))
