@@ -108,6 +108,7 @@ try {
       await painter.evaluate(() => /** @type {any} */ (self).release())
     }
     await page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
+    await wait(300) // the picture that has them
     const { rows, lost, goal } = await page.evaluate(() => {
       const { cds, swipe } = /** @type {any} */ (window)
       return { rows: /** @type {{ t: number, cases: number, seen: number | null, own: boolean }[]} */ (swipe.rows), lost: swipe.lost, goal: cds.state.goal }

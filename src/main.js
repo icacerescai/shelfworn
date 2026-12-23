@@ -336,6 +336,14 @@ const skinOf = (/** @type {Album} */ album) => {
   return entry?.skin ?? null
 }
 
+/** One flat colour. @param {number} r @param {number} g @param {number} b */
+const flat = (r, g, b) => skinTexture({ data: new Uint8ClampedArray([r, g, b, 255]), width: 1, height: 1 }, 1)
+/**
+ * What a phone's cases wear until their own prints are made: a swipe brings them sooner than that, and without it there
+ * was nothing on the screen. Not at the opening, where each comes in with its own.
+ */
+const plain = { ready: false, translucent: { print: flat(74, 72, 82), label: flat(196, 190, 178), native: 4096 }, classic: { print: flat(205, 208, 213), label: flat(60, 58, 66), front: flat(74, 72, 82), native: 4096 } }
+
 // --- What is on screen ------------------------------------------------------------------------------
 
 /** Each album's own chances, the same every day. @type {Map<string, [number, number, number]>} */
@@ -935,7 +943,7 @@ function arrange() {
   slots = []
   const c = state.chosen
   if (c) {
-    const skin = skinOf(c.album)
+    const skin = skinOf(c.album) ?? (handheld ? plain[getSkin()] : null)
     if (!skin) return
     const come = easeOut(state.since / 0.85)
     const o = c.open
@@ -977,6 +985,8 @@ function arrange() {
   const nearest = handheld ? byFocus.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), 0.3)) : byFocus
   wanted = [...new Set([...(snake.on ? inSnake() : []), ...nearest.map(({ album }) => album)])]
   void makeNext()
+  plain.ready ||= state.scroll !== state.goal || wanted.every((a) => skins.get(a.id)?.skin)
+  const waiting = new Set(handheld && plain.ready ? nearest : [])
   /** Where a case goes. @param {(typeof inReach)[number]} each */
   function poseOf({ album, at }) {
     const { mix: parts, shares } = pastFor(at.reduce((sum, { o, share }) => sum + share * Math.min(12, Math.abs(o)), 0))
@@ -996,7 +1006,7 @@ function arrange() {
   for (const each of inReach) {
     const { album, slot } = each
     const { id } = album
-    const skin = skinOf(album)
+    const skin = skinOf(album) ?? (waiting.has(each) ? plain[getSkin()] : null)
     if (!skin) continue
     const pose = posed.get(each) ?? poseOf(each)
     // In the views the volume shows on the disc that sounds, or else on the one in front.
