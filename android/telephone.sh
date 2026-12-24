@@ -15,6 +15,11 @@ ffmpeg() {
   done
   return 1
 }
+# An app of Android's own that hangs puts a window over ours, and takes its touches: there are to be none. There is no graphics
+# card either: a picture of 360 by 800 points is drawn with fewer pixels.
+set_up() {
+  "$adb" shell 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; [ "$(settings get global hide_error_dialogs)" = 1 ] && wm size 720x1600 && wm density 320'
+}
 case "${1:-}" in
   start)
     mkdir -p "$ANDROID_AVD_HOME" shots
@@ -33,6 +38,8 @@ case "${1:-}" in
   turn-on)
     get emulator "$image"
     echo no | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name telephone --package "$image" --device pixel_6
+    # As soon as it listens, which is long before it is on: it hangs most while it starts.
+    (until set_up > /dev/null 2>&1; do sleep 1; done; echo "it was set up after $SECONDS s") &
     exec "$ANDROID_HOME/emulator/emulator" -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3
     ;;
   ready)
@@ -41,10 +48,7 @@ case "${1:-}" in
       sleep 2
     done
     echo "it is on after $SECONDS s"
-    # There is no graphics card: a picture of 360 by 800 points is drawn with fewer pixels.
-    "$adb" shell 'wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
-    # An app of Android's own that hangs would leave its window over ours.
-    "$adb" shell settings put global hide_error_dialogs 1
+    set_up
     "$adb" shell 'dumpsys webviewupdate | grep -m1 "Current WebView package"'
     # One that has just been turned on is busy with itself, and slow to hear a finger or to read a song: nobody's telephone is
     # like that when they open the app. It is ready when it rests for ten seconds, or after two minutes all the same.
@@ -54,6 +58,14 @@ case "${1:-}" in
       if [ "$rest" -ge 75 ]; then calm=$((calm + 1)); else calm=0; fi
       echo "resting $rest% of the time, $SECONDS s"
       [ "$calm" -lt 2 ] || break
+    done
+    # One that was there before the setting stays until it is answered.
+    for _ in 1 2 3; do
+      [ "$("$adb" shell dumpsys window windows | grep -c 'Application Not Responding' || true)" != 0 ] || break
+      echo 'an app of Android did not answer: it is told to wait'
+      at=$("$adb" shell 'uiautomator dump /sdcard/ui.xml > /dev/null; cat /sdcard/ui.xml' | grep -oE 'text="Wait"[^>]*bounds="\[[0-9]+,[0-9]+' | grep -oE '[0-9]+,[0-9]+$' || true)
+      [ -z "$at" ] || "$adb" shell input tap $((${at%,*} + 10)) $((${at#*,} + 10))
+      sleep 2
     done
     ;;
   *) echo 'start or ready' >&2; exit 1 ;;

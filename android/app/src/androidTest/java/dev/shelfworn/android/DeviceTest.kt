@@ -54,7 +54,8 @@ class DeviceTest {
         while (System.currentTimeMillis() < deadline) {
             try { device.wait(Until.findObject(where), 2000)?.let { it.click(); if (next == null || device.wait(Until.hasObject(next), 5000) == true) return } } catch (_: StaleObjectException) { }
         }
-        fail("The picker did not offer $what")
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { device.dumpWindowHierarchy(java.io.File(it, "picker.xml")) }
+        fail("The picker did not offer $what: picker.xml has what was on the screen")
     }
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
