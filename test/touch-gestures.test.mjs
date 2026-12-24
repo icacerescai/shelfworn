@@ -193,6 +193,17 @@ test('a swipe that lost its last moves goes as far as the finger went', () => {
   const whole = swipe(290, 250, 210, 170, 130, 90, 72)
   const cut = swipe(300)
   assert.ok(cut > whole * 0.8, `${cut} of ${whole}`)
+
+  // The end a hair from the last move takes nothing from its impulse.
+  const flung = (/** @type {number} */ end) => {
+    const { state, gestures } = harness()
+    gestures.down({ id: 1, x: 324, y: 400, time: 0 })
+    gestures.move({ id: 1, x: 310, y: 400, time: 9 })
+    gestures.move({ id: 1, x: 72, y: 400, time: 242 })
+    gestures.up({ id: 1, x: end, y: 400, time: 258 })
+    return state.goal
+  }
+  assert.equal(flung(73), flung(72))
 })
 
 test('a case that the finger held still does not turn on when the finger slips a little as it leaves', () => {

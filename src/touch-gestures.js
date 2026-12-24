@@ -246,7 +246,8 @@ export function createTouchGestures(hooks) {
     if (!ptr) return
     const rested = time - lastTime > 90
     // A busy page can get a finger's end without its last moves, or with none: where it left is where it went.
-    if (!pinch && (x !== ptr.x || y !== ptr.y)) move({ id, x, y, time })
+    // A slip of a few pixels after its moves is left out: it would look like a finger that slowed down.
+    if (!pinch && Math.hypot(x - ptr.x, y - ptr.y) >= (moved || rings ? TAP_SLOP : 1)) move({ id, x, y, time })
     pointers.delete(id)
     if (pinch) {
       if (pointers.size >= 2) {
