@@ -17,7 +17,7 @@ const state = () => page.evaluate(() => {
   const c = cds?.state.chosen
   const at = document.activeElement
   return {
-    goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, over: c?.list?.over ?? -1,
+    goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, over: c?.list?.over ?? -1, list: c?.list?.tracks.length ?? 0,
     dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', focus: at === document.body ? '' : at?.id || at?.closest('#folders label')?.querySelector('span')?.textContent || at?.textContent?.trim() || '',
     section: document.querySelector('#menu .section-tab[aria-current="page"]')?.textContent?.trim() ?? ''
   }
@@ -88,7 +88,7 @@ try {
   await press('Enter')
   await until((s) => s.out, 'the disc comes out')
   await press('Enter')
-  await until((s) => s.opening && s.open > 0.95, 'the case opens')
+  await until((s) => s.opening && s.open > 0.95 && s.list === 9, 'the case opens, with its tracks')
   await press('ArrowDown')
   await press('ArrowDown')
   await until((s) => s.over === 1, 'down goes along the tracks')

@@ -151,6 +151,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /** A remote's menu key, or its OK held down. Android keeps the first from the page, and the second reaches it as one more OK. */
+    // Lint takes this override of Activity's for a use of the library's own insides.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
         if (event.keyCode != KeyEvent.KEYCODE_MENU && !(ok && event.repeatCount > 0)) return super.dispatchKeyEvent(event)
