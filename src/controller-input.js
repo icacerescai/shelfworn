@@ -35,8 +35,8 @@ export function watchControllers(read, environment = {}) {
   function tick(/** @type {number} */ time) {
     frame = 0
     if (!active()) return
-    connected = hasPad()
     if (read(time) === false) return stop()
+    connected = hasPad()
     if (connected && active()) changed()
   }
   function changed() {
@@ -48,7 +48,7 @@ export function watchControllers(read, environment = {}) {
   }
   function wake() {
     if (!active()) pause()
-    else if (hasPad() || connected) changed()
+    else if (connected || hasPad()) changed()
   }
   events.addEventListener?.('gamepadconnected', connectedPad)
   events.addEventListener?.('gamepaddisconnected', changed)

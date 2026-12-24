@@ -96,13 +96,29 @@ test('controller polling pauses when unfocused or hidden and wakes on the first 
   h.step()
   assert.equal(calls, 1)
 
-  // First press as soon as focus returns answers on the very next frame.
+  // First press as soon as focus returns answers on the very next frame,
+  // and tick must not call getPads() before read() (one-shot snapshots stay intact).
+  let pulse = false
+  const oneShot = () => {
+    const pressed = pulse
+    pulse = false
+    return [{ ...one, buttons: [{ pressed }] }]
+  }
+  const h2 = harness([one])
+  let seenOneShot = 0
+  input.watchControllers(() => {
+    if (oneShot()[0]?.buttons[0]?.pressed) seenOneShot++
+  }, { ...h2, getPads: /** @type {any} */ (oneShot), document: doc })
   one.buttons[0].pressed = true
   doc.focused = true
   h.events.dispatchEvent(new Event('focus'))
+  h2.events.dispatchEvent(new Event('focus'))
+  pulse = true
   assert.equal(h.frames.size, 1)
   h.step()
+  h2.step()
   assert.equal(presses, 1)
+  assert.equal(seenOneShot, 1, 'read sees a one-shot press before tick checks connection state')
 
   // Hidden page: stops immediately, wakes immediately when visible again.
   doc.hidden = true
