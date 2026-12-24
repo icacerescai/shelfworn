@@ -816,7 +816,7 @@ function turnDiscs(dt) {
     if (mine) {
       disc.left = null
       if (scratch.follow(disc, dt)) {
-        if (how !== 'changing') how = disc.out === out && Boolean(whirl) === Boolean(disc.whirl) ? 'steady' : 'changing'
+        if (seen && how !== 'changing') how = disc.out === out && Boolean(whirl) === Boolean(disc.whirl) ? 'steady' : 'changing'
         continue
       }
       disc.whirl = seen ? toward(whirl, plays ? WHIRL : 0, plays ? 1.5 : 1.1, dt) : plays ? WHIRL : 0
@@ -831,6 +831,7 @@ function turnDiscs(dt) {
       disc.spin = (TURN - (disc.left % TURN)) % TURN
       if (!disc.left && !disc.out) discs.delete(id)
     }
+    if (!seen) continue
     if (disc.whirl !== whirl || disc.out !== out) how = 'changing'
     else if (disc.whirl && how === 'still') how = 'steady'
   }
@@ -1198,7 +1199,8 @@ function frame(/** @type {number} */ t) {
     emptied = true // new buffers have no picture: one more, though all is still
   }
   lastWhole = calm <= 2 ? t : 0
-  if ((emptied || moving || stage.light() || discs !== 'still' || glass.changing()) && !document.hidden && !frozen) next = requestAnimationFrame(frame)
+  const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
+  if ((emptied || moving || stage.light() || turning || glass.changing()) && !document.hidden && !frozen) next = requestAnimationFrame(frame)
   else rest()
 }
 /** No more pictures until somebody asks. */
@@ -1583,7 +1585,7 @@ const player = createPlayer(output, {
     }
     controls()
     wake()
-    void lyrics.follow(trackId)
+    if (!document.hidden) void lyrics.follow(trackId)
     void buttons?.tell(now)
   }
 }, { far: away })
@@ -1839,7 +1841,7 @@ const scratch = bindScratch(canvas, player, now, {
     showRing()
   },
   stop: () => { if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0 },
-  open: () => !state.then && state.chosen?.opening && state.chosen.open > 0.9 ? placed[0] : null
+  open: () => !state.then && state.chosen?.opening && state.chosen.open > 0.9 && placed[0]?.seen ? placed[0] : null
 })
 for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']])) {
   canvas.addEventListener(what, (e) => {
@@ -2293,7 +2295,11 @@ async function askPace() {
   screenMs = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)[6]
   quality.screen(Math.max(screenMs, gap))
 }
-document.addEventListener('visibilitychange', wake)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return rest()
+  wake()
+  void lyrics.follow(now.trackId)
+})
 /** The sounds of the hand, once nothing moves, or soon if something does not stop: a disc that sounds turns all the time. */
 async function bringTouches() {
   const end = performance.now() + 4000
