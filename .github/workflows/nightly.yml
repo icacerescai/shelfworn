@@ -1,0 +1,16 @@
+name: nightly
+
+# The sound of the disc on a telephone, measured to the hundredth of a second. Nothing waits for it: what it finds is in the
+# summary of the run, and it is red when something is off.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sound:
+    uses: ./.github/workflows/android.yml
+    with: { fine: true }

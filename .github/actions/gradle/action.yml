@@ -1,0 +1,21 @@
+name: Gradle
+description: The JDK, and the libraries that came before. Their servers sometimes refuse these machines for asking too much.
+outputs:
+  key:
+    description: What to keep them by.
+    value: ${{ steps.gradle.outputs.cache-primary-key }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      id: gradle
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+        restore-keys: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}-
+    - shell: bash
+      run: |
+        echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+        echo "KEPT=$(find ~/.gradle/caches/modules-2 ~/.gradle/wrapper -type f 2>/dev/null | wc -l)" >> "$GITHUB_ENV"

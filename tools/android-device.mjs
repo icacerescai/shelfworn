@@ -2,7 +2,9 @@
 // adb, and asks its page how things are. It puts a made-up collection in Music/Shelfworn of the device, and goes from
 // the first folder to the screen off. What it leaves in shots/device/ is for a person to look at.
 //
-//   node tools/android-device.mjs <app.apk> [--discs 500]
+//   node tools/android-device.mjs <app.apk> [--discs 500] [--part shelf | music]
+//
+// `shelf` is what many discs and a hand on the shelf do; `music` all that is heard, for which a few discs are enough.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -14,8 +16,11 @@ import { aroundDisc, discNow } from './hand.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { startTurn } from './android-turn.mjs'
 
-const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' } } })
+const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' } } })
 if (!apk) throw new Error('which APK?')
+if (!['all', 'shelf', 'music'].includes(values.part)) throw new Error('which part?')
+const SHELF = values.part !== 'music'
+const MUSIC = values.part !== 'shelf'
 const APP = values.app
 const FOLDER = 'Music/Shelfworn'
 const SHOTS = fileURLToPath(new URL('../shots/device/', import.meta.url))
@@ -239,7 +244,7 @@ try {
     // It starts again by itself when it has read all: until then its longest stop is kept where that does not reach.
     setInterval(() => sessionStorage.setItem('stop', String(Math.round(Math.max(...w.gaps)))), 200)
   })
-  console.log('    milliseconds each, before:', JSON.stringify(await page(times, ...sample(0))))
+  if (SHELF) console.log('    milliseconds each, before:', JSON.stringify(await page(times, ...sample(0))))
   const reading = performance.now()
   await tap(await middle('#done'))
   await wait(2500)
@@ -259,75 +264,77 @@ try {
   assert.ok(stop < 2500, `it froze for ${stop} ms`)
   await wait(3000)
   await shot('04-shelf')
-  console.log('    milliseconds each, afterwards:', JSON.stringify(await page(times, ...sample(30))))
+  if (SHELF) console.log('    milliseconds each, afterwards:', JSON.stringify(await page(times, ...sample(30))))
 
   // --- The hand --------------------------------------------------------------------------------------------
   film('film-2-disc', 170)
-  const from = (await state()).goal
   const { wide, high } = await page(() => ({ wide: innerWidth * devicePixelRatio, high: innerHeight * devicePixelRatio }))
-  await shell(`input swipe ${wide * 0.9} ${high * 0.5} ${wide * 0.2} ${high * 0.5} 250`)
-  await until(async () => (await state()).goal !== from && Number.isInteger((await state()).goal), 'the shelf goes along')
-  ok('a finger goes along the shelf')
-  // Faster than their prints can be made: cases are there all the same.
-  await page(() => {
-    const w = /** @type {any} */ (window)
-    const { stage } = w.cds
-    const { draw } = stage
-    w.pictures = []
-    stage.draw = (/** @type {any[]} */ ...how) => {
-      draw(...how)
-      w.pictures.push({ t: performance.now(), cases: how[0].length, own: w.cds.shown() })
+  if (SHELF) {
+    const from = (await state()).goal
+    await shell(`input swipe ${wide * 0.9} ${high * 0.5} ${wide * 0.2} ${high * 0.5} 250`)
+    await until(async () => (await state()).goal !== from && Number.isInteger((await state()).goal), 'the shelf goes along')
+    ok('a finger goes along the shelf')
+    // Faster than their prints can be made: cases are there all the same.
+    await page(() => {
+      const w = /** @type {any} */ (window)
+      const { stage } = w.cds
+      const { draw } = stage
+      w.pictures = []
+      stage.draw = (/** @type {any[]} */ ...how) => {
+        draw(...how)
+        w.pictures.push({ t: performance.now(), cases: how[0].length, own: w.cds.shown() })
+      }
+      /** How each finger left: its moves, and how far from where it came. */
+      w.fingers = []
+      let finger = { x: 0, moves: 0 }
+      const over = new AbortController()
+      for (const what of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+        document.getElementById('stage')?.addEventListener(what, (e) => {
+          const { clientX: x } = /** @type {PointerEvent} */ (e)
+          if (what === 'pointerdown') finger = { x, moves: 0 }
+          else if (what === 'pointermove') finger.moves++
+          else w.fingers.push({ how: what, moves: finger.moves, far: Math.round(Math.abs(x - finger.x)) })
+        }, { capture: true, signal: over.signal })
+      }
+      w.endSwipes = () => {
+        stage.draw = draw
+        over.abort()
+        return w.pictures
+      }
+    })
+    const before = (await state()).goal
+    // Through the page's door: `input swipe` this short comes with no moves here, which is a tap.
+    const middleOfIt = high / 2 / scale
+    const touch = (/** @type {string} */ type, /** @type {number[]} */ ...xs) => line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: xs.map((x) => ({ x: (x * wide) / scale, y: middleOfIt })) } }))
+    for (let i = 0; i < 16; i++) {
+      touch('touchStart', 0.9)
+      for (let k = 1; k <= 6; k++) {
+        touch('touchMove', 0.9 - k * 0.13)
+        await wait(8)
+      }
+      touch('touchEnd')
+      await wait(110)
     }
-    /** How each finger left: its moves, and how far from where it came. */
-    w.fingers = []
-    let finger = { x: 0, moves: 0 }
-    const over = new AbortController()
-    for (const what of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
-      document.getElementById('stage')?.addEventListener(what, (e) => {
-        const { clientX: x } = /** @type {PointerEvent} */ (e)
-        if (what === 'pointerdown') finger = { x, moves: 0 }
-        else if (what === 'pointermove') finger.moves++
-        else w.fingers.push({ how: what, moves: finger.moves, far: Math.round(Math.abs(x - finger.x)) })
-      }, { capture: true, signal: over.signal })
-    }
-    w.endSwipes = () => {
-      stage.draw = draw
-      over.abort()
-      return w.pictures
-    }
-  })
-  const before = (await state()).goal
-  // Through the page's door: `input swipe` this short comes with no moves here, which is a tap.
-  const middleOfIt = high / 2 / scale
-  const touch = (/** @type {string} */ type, /** @type {number[]} */ ...xs) => line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: xs.map((x) => ({ x: (x * wide) / scale, y: middleOfIt })) } }))
-  for (let i = 0; i < 16; i++) {
-    touch('touchStart', 0.9)
-    for (let k = 1; k <= 6; k++) {
-      touch('touchMove', 0.9 - k * 0.13)
-      await wait(8)
-    }
-    touch('touchEnd')
-    await wait(110)
+    await shot('04-swiped')
+    const left = await page('performance.now()')
+    await until(async () => (await state()).shown, 'the prints of where it came to', 60000)
+    await wait(500)
+    const pictures = /** @type {{ t: number, cases: number, own: boolean }[]} */ (await page('endSwipes()'))
+    const lasts = pictures.map(({ t }, i) => Math.min(1000, (pictures[i + 1]?.t ?? t) - t))
+    const empty = pictures.filter(({ cases }) => cases === 0).length
+    const inOrder = [...lasts].sort((a, b) => a - b)
+    const { goal: came, out } = await state()
+    const passed = came - before
+    const fingers = /** @type {{ how: string, moves: number, far: number }[]} */ (await page('fingers'))
+    const unmoved = fingers.filter(({ moves }) => !moves)
+    console.log(`    ${fingers.length} fingers left, ${fingers.filter(({ how }) => how === 'pointercancel').length} of them taken away, ${unmoved.length} with no move before, ${unmoved.map(({ far }) => far).join(' ')} from where they came`)
+    const swiped = `${passed} discs went by in ${pictures.length} pictures, ${empty} of them with none, for ${pictures.reduce((sum, { cases }, i) => sum + (cases ? 0 : lasts[i]), 0).toFixed(0)} ms; a picture ${inOrder[inOrder.length >> 1]?.toFixed(0)} ms, 95% under ${inOrder[Math.floor(inOrder.length * 0.95)]?.toFixed(0)}; own prints ${((pictures.find(({ t, own }) => own && t > left)?.t ?? left) - left).toFixed(0)} ms after`
+    assert.ok(!out, `a swipe took a case out: ${swiped}`)
+    assert.ok(passed > 20, `it did not go far: ${swiped}`)
+    assert.equal(empty, 0, `the shelf went black under fast swipes: ${swiped}`)
+    ok(`under fast swipes, ${swiped}`)
+    await page(() => /** @type {any} */ (window).cds.show('shelf'))
   }
-  await shot('04-swiped')
-  const left = await page('performance.now()')
-  await until(async () => (await state()).shown, 'the prints of where it came to', 60000)
-  await wait(500)
-  const pictures = /** @type {{ t: number, cases: number, own: boolean }[]} */ (await page('endSwipes()'))
-  const lasts = pictures.map(({ t }, i) => Math.min(1000, (pictures[i + 1]?.t ?? t) - t))
-  const empty = pictures.filter(({ cases }) => cases === 0).length
-  const inOrder = [...lasts].sort((a, b) => a - b)
-  const { goal: came, out } = await state()
-  const passed = came - before
-  const fingers = /** @type {{ how: string, moves: number, far: number }[]} */ (await page('fingers'))
-  const unmoved = fingers.filter(({ moves }) => !moves)
-  console.log(`    ${fingers.length} fingers left, ${fingers.filter(({ how }) => how === 'pointercancel').length} of them taken away, ${unmoved.length} with no move before, ${unmoved.map(({ far }) => far).join(' ')} from where they came`)
-  const swiped = `${passed} discs went by in ${pictures.length} pictures, ${empty} of them with none, for ${pictures.reduce((sum, { cases }, i) => sum + (cases ? 0 : lasts[i]), 0).toFixed(0)} ms; a picture ${inOrder[inOrder.length >> 1]?.toFixed(0)} ms, 95% under ${inOrder[Math.floor(inOrder.length * 0.95)]?.toFixed(0)}; own prints ${((pictures.find(({ t, own }) => own && t > left)?.t ?? left) - left).toFixed(0)} ms after`
-  assert.ok(!out, `a swipe took a case out: ${swiped}`)
-  assert.ok(passed > 20, `it did not go far: ${swiped}`)
-  assert.equal(empty, 0, `the shelf went black under fast swipes: ${swiped}`)
-  ok(`under fast swipes, ${swiped}`)
-  await page(() => /** @type {any} */ (window).cds.show('shelf'))
   await page(() => Object.assign(/** @type {any} */ (window).cds.state, { goal: 0 }))
   await page('cds.wake()')
   await wait(2500)
@@ -343,196 +350,201 @@ try {
     console.log('    turning', lid, JSON.stringify(result))
     await wait(1000)
   }
-  await turnCase('closed')
+  if (SHELF) await turnCase('closed')
   await tap(await front())
   await until(async () => (await state()).open > 0.98, 'another opens it')
   await wait(1500)
   await shot('06-open')
-  await turnCase('open')
-  await press('#play')
-  await plays(true, 'the music')
-  await until(audible, 'a sound that Android hears')
-  assert.match((await session()).about, /Note 1/)
-  await wait(1500)
-  await shot('07-playing')
-  ok('a tap takes a disc out, another opens it, and it plays: Android knows the song by its name')
+  if (SHELF) await turnCase('open')
+  ok('a tap takes a disc out, and another opens it')
+  if (MUSIC) {
+    await press('#play')
+    await plays(true, 'the music')
+    await until(audible, 'a sound that Android hears')
+    assert.match((await session()).about, /Note 1/)
+    await wait(1500)
+    await shot('07-playing')
+    ok('it plays: Android knows the song by its name')
 
-  // --- The disc under a finger -------------------------------------------------------------------------------
-  // From near the start of the second song: half a turn on, and then back until it is in the first.
-  await shell('cmd media_session dispatch next')
-  await until(async () => /Note 2/.test((await session()).about), 'the second song')
-  const asked = { evaluate: page }
-  const { round, beside } = await aroundDisc(asked, 8)
-  const finger = (/** @type {string} */ what, /** @type {{ x: number, y: number }} */ { x, y }) => shell(`input motionevent ${what} ${Math.round(x * scale)} ${Math.round(y * scale)}`)
-  const heardAt = async () => { const { trackId } = await page('({ trackId: cds.now.trackId })'); return { trackId, ...await discNow(asked) } }
-  await page('cds.player.seek(1)')
-  await until(async () => { const { at } = await heardAt(); return at > 1 && at < 6 }, 'the start of the song')
-  await finger('DOWN', round[0])
-  const grabbed = await until(async () => { const d = await heardAt(); return d.scratching && d.rate === 0 && Number.isFinite(d.tapeAt) && d }, 'the disc under the finger, as Android says')
-  await wait(1500)
-  const resting = await heardAt()
-  assert.ok(Math.abs(resting.at - grabbed.at) < 0.02, `it goes on under a still finger: from ${JSON.stringify(grabbed)} to ${JSON.stringify(resting)}`)
-  // Each place is given the time to be seen: of several in one picture the page only hears of the last.
-  const goes = async (/** @type {{ x: number, y: number }[]} */ points) => {
-    for (const point of points) {
-      await finger('MOVE', point)
-      await page('new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(() => seen(1))))')
+    // --- The disc under a finger -------------------------------------------------------------------------------
+    // From near the start of the second song: half a turn on, and then back until it is in the first.
+    await shell('cmd media_session dispatch next')
+    await until(async () => /Note 2/.test((await session()).about), 'the second song')
+    const asked = { evaluate: page }
+    const { round, beside } = await aroundDisc(asked, 8)
+    const finger = (/** @type {string} */ what, /** @type {{ x: number, y: number }} */ { x, y }) => shell(`input motionevent ${what} ${Math.round(x * scale)} ${Math.round(y * scale)}`)
+    const heardAt = async () => { const { trackId } = await page('({ trackId: cds.now.trackId })'); return { trackId, ...await discNow(asked) } }
+    await page('cds.player.seek(1)')
+    await until(async () => { const { at } = await heardAt(); return at > 1 && at < 6 }, 'the start of the song')
+    await finger('DOWN', round[0])
+    const grabbed = await until(async () => { const d = await heardAt(); return d.scratching && d.rate === 0 && Number.isFinite(d.tapeAt) && d }, 'the disc under the finger, as Android says')
+    await wait(1500)
+    const resting = await heardAt()
+    assert.ok(Math.abs(resting.at - grabbed.at) < 0.02, `it goes on under a still finger: from ${JSON.stringify(grabbed)} to ${JSON.stringify(resting)}`)
+    // Each place is given the time to be seen: of several in one picture the page only hears of the last.
+    const goes = async (/** @type {{ x: number, y: number }[]} */ points) => {
+      for (const point of points) {
+        await finger('MOVE', point)
+        await page('new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(() => seen(1))))')
+      }
+    }
+    await goes(round.slice(1, 5))
+    const on = await until(async () => { const d = await heardAt(); return Math.abs(d.at - grabbed.at - 0.9) < 0.05 && d }, 'half a turn on')
+    await goes(round.slice(0, 4).toReversed())
+    for (let left = grabbed.at + 0.5; left > 0; left -= 1.8) await goes(round.slice(0, 8).toReversed())
+    const back = await until(async () => { const d = await heardAt(); return d.trackId !== on.trackId && d }, 'the song before, back over the start')
+    await until(async () => /Note 1/.test((await session()).about), 'and Android says so')
+    await shot('07b-scratch')
+    await finger('UP', round[0])
+    await until(async () => { const d = await heardAt(); return !d.scratching && d.rate === 1 && d }, 'the music as before', 60000)
+    await goesOn('the music, once the finger is lifted')
+    assert.equal((await heardAt()).yaw, grabbed.yaw, 'the finger on the disc turned the case')
+    await shell(`input swipe ${Math.round(beside.x * scale)} ${Math.round(beside.y * scale)} ${Math.round((beside.x + 60) * scale)} ${Math.round(beside.y * scale)} 400`)
+    await until(async () => Math.abs((await heardAt()).yaw - grabbed.yaw) > 0.02, 'the case turns beside the disc')
+    ok(`a finger turns the disc that plays: half a turn is ${(on.at - grabbed.at).toFixed(2)} s, and back over the start it is at ${back.at.toFixed(1)} s of the song before, as Android says too; beside it the case turns`)
+    await until(async () => { await shell('cmd media_session dispatch previous'); await wait(1500); return /Note 1/.test((await session()).about) }, 'the first song again')
+
+    // --- What a telephone has and a PC has not -----------------------------------------------------------------
+    // What is on the screen cannot be asked for while something moves in it, and the notification has a wave.
+    await until(async () => /android\.title=String \(Note 1\)/.test(await shell('dumpsys notification --noredact')), 'the song in the notification')
+    await until(async () => { await shell('cmd statusbar expand-notifications'); await wait(1500); return (await inFront()).includes('NotificationShade') }, 'the notifications in front')
+    await wait(3000)
+    await shot('08-notification')
+    await shell('cmd statusbar collapse')
+    ok('the notification has the song')
+    const dark = await session()
+    await shell('input keyevent 223')
+    await wait(8000)
+    assert.match(await shell('dumpsys power | grep mWakefulness='), /Asleep|Dozing/)
+    await goesOn('the music with the screen off')
+    await shell('cmd media_session dispatch next')
+    await until(async () => /Note 2/.test((await session()).about), 'the next song, from a headset')
+    await shell('cmd media_session dispatch pause')
+    await plays(false, 'a pause from a headset')
+    await shell('cmd media_session dispatch play')
+    await plays(true, 'going on from a headset')
+    // The song ends by itself, forty seconds long, and nobody is looking.
+    await until(async () => /Note 3/.test((await session()).about), 'the song after, by itself', 60000)
+    await until(async () => /android\.largeIcon=Icon/.test((await shell('dumpsys notification --noredact')).split('NotificationRecord(').find((one) => /android\.title=String \(Note 3\)/.test(one)) ?? ''), 'its cover in the notification')
+    await shot('09-dark').catch(() => {})
+    await shell('input keyevent 224')
+    await until(async () => (await inFront()).includes('NotificationShade'), 'the lock screen in front')
+    await wait(3000)
+    await shot('10-lock')
+    await shell('wm dismiss-keyguard')
+    assert.ok(dark.playing)
+    ok('with the screen off it plays on for over a minute, obeys a headset, and goes to the next song by itself')
+    await until(async () => (await state()).row === 2, 'the page learns the song')
+    ok('and the page, awake again, marks the song that sounds')
+
+    const emulator = (await shell('getprop ro.kernel.qemu; getprop ro.boot.qemu')).includes('1')
+    if (emulator) {
+      await adb('emu', 'gsm', 'call', '5551234')
+      await plays(false, 'a pause for a call')
+      await shot('11-call')
+      await adb('emu', 'gsm', 'cancel', '5551234')
+      await plays(true, 'going on after the call')
+      ok('it pauses for a call and goes on after it')
+    }
+
+    // --- The words, upright: the third song has them with their moments, the second without -----------------------
+    const words = () => page(() => {
+      const box = document.querySelector('#lyrics.on')
+      if (!box) return null
+      const { left, right, top, bottom } = box.getBoundingClientRect()
+      const roll = /** @type {HTMLElement} */ (box.firstElementChild)
+      const { yaw, pitch } = /** @type {any} */ (window).cds.state.chosen
+      return { fits: left >= 0 && right <= innerWidth && bottom < innerHeight, x: (left + right) / 2, y: (top + bottom) / 2, tall: bottom - top, letters: parseFloat(getComputedStyle(box).fontSize), up: parseFloat(roll.style.translate.split(' ')[1] ?? '0'), seen: Number(getComputedStyle(box).opacity), timed: roll.children[0]?.classList.contains('seek-line') === true, turned: `${yaw} ${pitch}` }
+    })
+    const read = (/** @type {boolean} */ timed) => until(async () => { const w = await words(); return w?.timed === timed && w.seen > 0.95 && w }, timed ? 'the words of the song' : 'the words without moments')
+    const pressWords = () => page(() => /** @type {HTMLElement} */ ([...document.querySelectorAll('#menu .wide')].find((e) => e.textContent === 'Lyrics')).click())
+    await shell('input keyevent 4')
+    await until(async () => (await state()).open < 0.02, 'the lid shut')
+    await shell('cmd media_session dispatch previous') // to its start: there is time to look at it
+    await until(async () => /Note 3/.test((await session()).about), 'the third song')
+    await pressWords()
+    const sung = await read(true)
+    await wait(1500)
+    await shot('10b-words-timed')
+    assert.ok(sung.fits && sung.letters >= 17, JSON.stringify(sung))
+    await shell('cmd media_session dispatch previous') // the first goes to its start, if it is past it
+    await wait(1200)
+    if (!/Note 2/.test((await session()).about)) await shell('cmd media_session dispatch previous')
+    const still = await read(false)
+    await wait(1500)
+    await shot('10c-words')
+    await shell(`input swipe ${still.x * scale} ${(still.y + still.tall * 0.3) * scale} ${still.x * scale} ${(still.y - still.tall * 0.4) * scale} 500`)
+    await wait(1200)
+    const moved = await read(false)
+    await shot('10d-words-moved')
+    assert.ok(moved.up < still.up - 60, `the words went from ${still.up} to ${moved.up}`)
+    assert.equal(moved.turned, still.turned, 'reading turned the case')
+    await pressWords()
+    ok('the words read whole under the case, by themselves and with a finger, which does not turn it')
+    await wait(1200)
+    await tap(await front())
+    await until(async () => (await state()).open > 0.98, 'open again')
+
+    await page(() => /** @type {any} */ (window).kept = 'here')
+    await shell('settings put system user_rotation 1')
+    await until(() => page('innerWidth > innerHeight'), 'the page on its side')
+    await wait(2500)
+    await shot('12-landscape')
+    assert.equal(await page('window.kept'), 'here', 'turning it started the page again')
+    assert.ok((await session()).playing)
+    await shell('settings put system user_rotation 0')
+    await until(() => page('innerWidth < innerHeight'), 'the page upright')
+    await wait(1500)
+    ok('it turns with the telephone, and nothing starts again')
+
+    const BACK = 'input keyevent 4'
+    assert.ok((await state()).opening)
+    await shell(BACK)
+    await until(async () => { const s = await state(); return s.out && !s.opening }, 'Back shuts the lid')
+    await shell(BACK)
+    await until(async () => !(await state()).out, 'Back puts the disc on the shelf')
+    await wait(1200)
+    const top = () => shell('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"')
+    await shell(BACK)
+    await until(async () => !(await top()).includes(APP), 'Back leaves')
+    await wait(1500)
+    assert.ok((await session()).playing, 'leaving stopped the music')
+    ok('Back shuts the lid, puts the disc back, and leaves with the music on')
+
+    // And back in it.
+    await start()
+    await until(async () => (await state()).shown, 'the shelf again')
+    if (made.length) {
+      await page(() => Object.assign(/** @type {any} */ (window).cds.state, { goal: 1 }))
+      await page('cds.wake()')
+      await wait(2000)
+      await tap(await front())
+      await until(async () => (await state()).list === made.length, 'the disc of the formats')
+      await wait(2000)
+      await tap(await front())
+      await until(async () => (await state()).open > 0.98, 'it opens')
+      await press('#play')
+      /** @type {Set<string>} */
+      const heard = new Set()
+      await until(async () => {
+        const { about, playing } = await session()
+        if (playing) for (const [, end] of about.matchAll(/As (\w+)/g)) heard.add(end)
+        return heard.size === made.length
+      }, `each format (${made})`, 60000)
+      ok(`it plays ${[...heard].join(', ')}, one after another`)
     }
   }
-  await goes(round.slice(1, 5))
-  const on = await until(async () => { const d = await heardAt(); return Math.abs(d.at - grabbed.at - 0.9) < 0.05 && d }, 'half a turn on')
-  await goes(round.slice(0, 4).toReversed())
-  for (let left = grabbed.at + 0.5; left > 0; left -= 1.8) await goes(round.slice(0, 8).toReversed())
-  const back = await until(async () => { const d = await heardAt(); return d.trackId !== on.trackId && d }, 'the song before, back over the start')
-  await until(async () => /Note 1/.test((await session()).about), 'and Android says so')
-  await shot('07b-scratch')
-  await finger('UP', round[0])
-  await until(async () => { const d = await heardAt(); return !d.scratching && d.rate === 1 && d }, 'the music as before', 60000)
-  await goesOn('the music, once the finger is lifted')
-  assert.equal((await heardAt()).yaw, grabbed.yaw, 'the finger on the disc turned the case')
-  await shell(`input swipe ${Math.round(beside.x * scale)} ${Math.round(beside.y * scale)} ${Math.round((beside.x + 60) * scale)} ${Math.round(beside.y * scale)} 400`)
-  await until(async () => Math.abs((await heardAt()).yaw - grabbed.yaw) > 0.02, 'the case turns beside the disc')
-  ok(`a finger turns the disc that plays: half a turn is ${(on.at - grabbed.at).toFixed(2)} s, and back over the start it is at ${back.at.toFixed(1)} s of the song before, as Android says too; beside it the case turns`)
-  await until(async () => { await shell('cmd media_session dispatch previous'); await wait(1500); return /Note 1/.test((await session()).about) }, 'the first song again')
-
-  // --- What a telephone has and a PC has not -----------------------------------------------------------------
-  // What is on the screen cannot be asked for while something moves in it, and the notification has a wave.
-  await until(async () => /android\.title=String \(Note 1\)/.test(await shell('dumpsys notification --noredact')), 'the song in the notification')
-  await until(async () => { await shell('cmd statusbar expand-notifications'); await wait(1500); return (await inFront()).includes('NotificationShade') }, 'the notifications in front')
-  await wait(3000)
-  await shot('08-notification')
-  await shell('cmd statusbar collapse')
-  ok('the notification has the song')
-  const dark = await session()
-  await shell('input keyevent 223')
-  await wait(8000)
-  assert.match(await shell('dumpsys power | grep mWakefulness='), /Asleep|Dozing/)
-  await goesOn('the music with the screen off')
-  await shell('cmd media_session dispatch next')
-  await until(async () => /Note 2/.test((await session()).about), 'the next song, from a headset')
-  await shell('cmd media_session dispatch pause')
-  await plays(false, 'a pause from a headset')
-  await shell('cmd media_session dispatch play')
-  await plays(true, 'going on from a headset')
-  // The song ends by itself, forty seconds long, and nobody is looking.
-  await until(async () => /Note 3/.test((await session()).about), 'the song after, by itself', 60000)
-  await until(async () => /android\.largeIcon=Icon/.test((await shell('dumpsys notification --noredact')).split('NotificationRecord(').find((one) => /android\.title=String \(Note 3\)/.test(one)) ?? ''), 'its cover in the notification')
-  await shot('09-dark').catch(() => {})
-  await shell('input keyevent 224')
-  await until(async () => (await inFront()).includes('NotificationShade'), 'the lock screen in front')
-  await wait(3000)
-  await shot('10-lock')
-  await shell('wm dismiss-keyguard')
-  assert.ok(dark.playing)
-  ok('with the screen off it plays on for over a minute, obeys a headset, and goes to the next song by itself')
-  await until(async () => (await state()).row === 2, 'the page learns the song')
-  ok('and the page, awake again, marks the song that sounds')
-
-  const emulator = (await shell('getprop ro.kernel.qemu; getprop ro.boot.qemu')).includes('1')
-  if (emulator) {
-    await adb('emu', 'gsm', 'call', '5551234')
-    await plays(false, 'a pause for a call')
-    await shot('11-call')
-    await adb('emu', 'gsm', 'cancel', '5551234')
-    await plays(true, 'going on after the call')
-    ok('it pauses for a call and goes on after it')
-  }
-
-  // --- The words, upright: the third song has them with their moments, the second without -----------------------
-  const words = () => page(() => {
-    const box = document.querySelector('#lyrics.on')
-    if (!box) return null
-    const { left, right, top, bottom } = box.getBoundingClientRect()
-    const roll = /** @type {HTMLElement} */ (box.firstElementChild)
-    const { yaw, pitch } = /** @type {any} */ (window).cds.state.chosen
-    return { fits: left >= 0 && right <= innerWidth && bottom < innerHeight, x: (left + right) / 2, y: (top + bottom) / 2, tall: bottom - top, letters: parseFloat(getComputedStyle(box).fontSize), up: parseFloat(roll.style.translate.split(' ')[1] ?? '0'), seen: Number(getComputedStyle(box).opacity), timed: roll.children[0]?.classList.contains('seek-line') === true, turned: `${yaw} ${pitch}` }
-  })
-  const read = (/** @type {boolean} */ timed) => until(async () => { const w = await words(); return w?.timed === timed && w.seen > 0.95 && w }, timed ? 'the words of the song' : 'the words without moments')
-  const pressWords = () => page(() => /** @type {HTMLElement} */ ([...document.querySelectorAll('#menu .wide')].find((e) => e.textContent === 'Lyrics')).click())
-  await shell('input keyevent 4')
-  await until(async () => (await state()).open < 0.02, 'the lid shut')
-  await shell('cmd media_session dispatch previous') // to its start: there is time to look at it
-  await until(async () => /Note 3/.test((await session()).about), 'the third song')
-  await pressWords()
-  const sung = await read(true)
-  await wait(1500)
-  await shot('10b-words-timed')
-  assert.ok(sung.fits && sung.letters >= 17, JSON.stringify(sung))
-  await shell('cmd media_session dispatch previous') // the first goes to its start, if it is past it
-  await wait(1200)
-  if (!/Note 2/.test((await session()).about)) await shell('cmd media_session dispatch previous')
-  const still = await read(false)
-  await wait(1500)
-  await shot('10c-words')
-  await shell(`input swipe ${still.x * scale} ${(still.y + still.tall * 0.3) * scale} ${still.x * scale} ${(still.y - still.tall * 0.4) * scale} 500`)
-  await wait(1200)
-  const moved = await read(false)
-  await shot('10d-words-moved')
-  assert.ok(moved.up < still.up - 60, `the words went from ${still.up} to ${moved.up}`)
-  assert.equal(moved.turned, still.turned, 'reading turned the case')
-  await pressWords()
-  ok('the words read whole under the case, by themselves and with a finger, which does not turn it')
-  await wait(1200)
-  await tap(await front())
-  await until(async () => (await state()).open > 0.98, 'open again')
-
-  await page(() => /** @type {any} */ (window).kept = 'here')
-  await shell('settings put system user_rotation 1')
-  await until(() => page('innerWidth > innerHeight'), 'the page on its side')
-  await wait(2500)
-  await shot('12-landscape')
-  assert.equal(await page('window.kept'), 'here', 'turning it started the page again')
-  assert.ok((await session()).playing)
-  await shell('settings put system user_rotation 0')
-  await until(() => page('innerWidth < innerHeight'), 'the page upright')
-  await wait(1500)
-  ok('it turns with the telephone, and nothing starts again')
-
-  const BACK = 'input keyevent 4'
-  assert.ok((await state()).opening)
-  await shell(BACK)
-  await until(async () => { const s = await state(); return s.out && !s.opening }, 'Back shuts the lid')
-  await shell(BACK)
-  await until(async () => !(await state()).out, 'Back puts the disc on the shelf')
-  await wait(1200)
-  const top = () => shell('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"')
-  await shell(BACK)
-  await until(async () => !(await top()).includes(APP), 'Back leaves')
-  await wait(1500)
-  assert.ok((await session()).playing, 'leaving stopped the music')
-  ok('Back shuts the lid, puts the disc back, and leaves with the music on')
-
   // --- Another day -----------------------------------------------------------------------------------------
-  await start()
-  await until(async () => (await state()).shown, 'the shelf again')
-  if (made.length) {
-    await page(() => Object.assign(/** @type {any} */ (window).cds.state, { goal: 1 }))
-    await page('cds.wake()')
-    await wait(2000)
-    await tap(await front())
-    await until(async () => (await state()).list === made.length, 'the disc of the formats')
-    await wait(2000)
-    await tap(await front())
-    await until(async () => (await state()).open > 0.98, 'it opens')
-    await press('#play')
-    /** @type {Set<string>} */
-    const heard = new Set()
-    await until(async () => {
-      const { about, playing } = await session()
-      if (playing) for (const [, end] of about.matchAll(/As (\w+)/g)) heard.add(end)
-      return heard.size === made.length
-    }, `each format (${made})`, 60000)
-    ok(`it plays ${[...heard].join(', ')}, one after another`)
+  if (SHELF) {
+    await shell(`am force-stop ${APP}`)
+    await until(async () => !(await shell(`pidof ${APP}`).catch(() => '')).trim(), 'it closes')
+    const opened = performance.now()
+    await start()
+    await connect()
+    await until(async () => (await state()).shown, 'the shelf, another day', 60000)
+    assert.equal(await page('cds.albums.length'), discs + 2)
+    ok(`opened again it remembers the folder: the shelf is there in ${((performance.now() - opened) / 1000).toFixed(1)} s, signature and all`)
   }
-  await shell(`am force-stop ${APP}`)
-  await until(async () => !(await shell(`pidof ${APP}`).catch(() => '')).trim(), 'it closes')
-  const opened = performance.now()
-  await start()
-  await connect()
-  await until(async () => (await state()).shown, 'the shelf, another day', 60000)
-  assert.equal(await page('cds.albums.length'), discs + 2)
-  ok(`opened again it remembers the folder: the shelf is there in ${((performance.now() - opened) / 1000).toFixed(1)} s, signature and all`)
-
   const log = await shell('logcat -d -v brief')
   assert.ok(!new RegExp(`FATAL EXCEPTION[^]{0,400}${APP}|ANR in ${APP}`).test(log), 'it broke: see the log')
   const complaints = log.split('\n').filter((l) => /chromium.*(Uncaught|Refused to|ERROR:CONSOLE)/.test(l))

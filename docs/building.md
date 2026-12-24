@@ -45,7 +45,7 @@ It needs JDK 21 and the Android SDK, with `platforms;android-37.2` and `build-to
 
 The one to sign and publish is `Shelfworn-release-unsigned-apk`, of the `checks` of `main`: it is only there once everything passed.
 
-`npm run android:web` makes only its page, in `dist/android/`. `node tools/android.mjs` goes through that page in a hidden browser, with a made-up telephone behind it; `node tools/android-device.mjs <apk>` goes through the app itself on an emulator, and GitHub runs it for each change that can break it. The tests of its Kotlin half on a device (`:app:connectedDebugAndroidTest`) need the songs that `node tools/android-tones.mjs` makes, with ffmpeg. It empties `Music/Shelfworn` on the device: use one with nothing of value. [How it is made](android.md).
+`npm run android:web` makes only its page, in `dist/android/`. `node tools/android.mjs` goes through that page in a hidden browser, with a made-up telephone behind it; `node tools/android-device.mjs <apk>` goes through the app itself on an emulator, and GitHub runs it for each change that can break it. The tests of its Kotlin half on a device (`:app:connectedDebugAndroidTest`) need the songs that `node tools/android-tones.mjs` makes, with ffmpeg. For a change they fail on what a person would hear, about a quarter of a second of music missing or repeated; each night, with `-Pandroid.testInstrumentationRunnerArguments.fine=true`, on hundredths of a second, and nothing waits for that. It empties `Music/Shelfworn` on the device: use one with nothing of value. [How it is made](android.md).
 
 ## The pictures of the README
 
