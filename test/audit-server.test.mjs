@@ -330,3 +330,18 @@ test('a track behind a folder junction inside a chosen folder remains playable',
     assert.equal(await readFile(/** @type {NonNullable<typeof audio>} */ (audio).path, 'utf8'), 'synthetic')
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
+
+test('damaged status fields do not hide a good indexed track', async () => {
+  const { openLibrary } = await import('../server/library/library.mjs')
+  const { writeFile, readdir } = await import('node:fs/promises')
+  const dir = await mkdtemp(join(tmpdir(), 'shelf-record-fields-'))
+  try {
+    const root = join(dir, 'music')
+    const original = JSON.stringify({ reader: 3, files: [{ root, path: join(root, 'Album', '1.flac'), kind: 'audio', size: 1, mtime: 1, cloud: { bad: true }, sure: 'yes' }] })
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ folders: [root], lookupConsent: 'answered' }))
+    await writeFile(join(dir, 'library.json'), original)
+    const library = await openLibrary({ data: dir })
+    assert.equal(library.tracks(library.albums[0].id)[0].trouble, null)
+    assert.ok((await readdir(dir)).some((name) => name.startsWith('library.json.') && name.endsWith('.backup')))
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})

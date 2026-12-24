@@ -121,6 +121,7 @@ export function cleanFolders(said) {
 function cleanRecord(f) {
   if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.root !== 'string' || typeof f.path !== 'string' || !['audio', 'image', 'cue'].includes(f.kind) || !Number.isFinite(f.size) || f.size < 0 || !Number.isFinite(f.mtime)) return null
   const out = { ...f }
+  for (const key of ['cloud', 'sure', 'unread']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
   if (f.tags !== undefined) {
     if (!f.tags || typeof f.tags !== 'object' || Array.isArray(f.tags)) delete out.tags
     else {
