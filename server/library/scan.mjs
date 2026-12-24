@@ -67,8 +67,8 @@ export function browseAllowed(where, destination, selected, offered) {
  * and no more: only to ask Windows about such an address is already to call there, with the person's name.
  * @param {string} path @param {(path: string) => Promise<string>} [read] what a link says @returns {Promise<string | null>}
  */
-/** @param {string} path @param {(path: string) => Promise<string>} read @param {number} [links] @param {Set<string>} [seen] @returns {Promise<{ path: string, far: string | null, loop: boolean }>} */
-async function walkLinks(path, read, links = 40, seen = new Set()) {
+/** @param {string} path @param {(path: string) => Promise<string>} read @param {{ left: number }} [budget] @param {Set<string>} [seen] @returns {Promise<{ path: string, far: string | null, loop: boolean }>} */
+async function walkLinks(path, read, budget = { left: 40 }, seen = new Set()) {
   if (isFar(path)) return { path, far: path, loop: false }
   let { root: at } = parse(path)
   const parts = path.slice(at.length).split(/[\\/]+/).filter(Boolean)
@@ -79,7 +79,8 @@ async function walkLinks(path, read, links = 40, seen = new Set()) {
     if (seen.has(pathKey(at))) return { path: at, far: null, loop: true }
     seen.add(pathKey(at))
     const next = resolve(dirname(at), to)
-    const found = links > 0 ? await walkLinks(next, read, links - 1, seen) : { path: '\0', far: '\0', loop: false }
+    const found = budget.left-- > 0 ? await walkLinks(next, read, budget, seen) : { path: '\0', far: '\0', loop: false }
+    seen.delete(pathKey(at))
     if (found.loop) return found
     if (found.far) return { path: join(found.path, ...parts.slice(i + 1)), far: join(found.far, ...parts.slice(i + 1)), loop: false }
     at = found.path
@@ -88,7 +89,7 @@ async function walkLinks(path, read, links = 40, seen = new Set()) {
 }
 /** @param {string} path @param {(path: string) => Promise<string>} [read] @param {number} [links] @param {Set<string>} [seen] */
 export async function farEnd(path, read = readlink, links = 40, seen = new Set()) {
-  return (await walkLinks(path, read, links, seen)).far
+  return (await walkLinks(path, read, { left: links }, seen)).far
 }
 /** Where the folders chosen really are. @param {string[]} folders @param {(path: string) => Promise<string>} [read] @param {(path: string) => Promise<string>} [locate] */
 const homesOf = (folders, read = readlink, locate = realpath) => Promise.all(folders.map(async (path) => {

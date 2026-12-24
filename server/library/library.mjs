@@ -117,20 +117,24 @@ function preserves(original, cleaned) {
   return Object.keys(original).every((key) => Object.hasOwn(cleaned, key) && preserves(original[key], cleaned[key]))
 }
 /** Preserve an unreadable JSON state before the application can save over it. */
-async function state(/** @type {string} */ path) {
+async function state(/** @type {string} */ path, /** @type {(path: string) => Promise<string>} */ readState, /** @type {(path: string) => Promise<void>} */ saveBackup, /** @type {(path: string, error: unknown) => void} */ protect) {
   let text
-  try { text = await readFile(path, 'utf8') } catch (error) {
-    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return null
-    throw error
+  for (let attempt = 0; ; attempt++) {
+    try { text = await readState(path); break } catch (error) {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return null
+      if (attempt < 2) { await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1))); continue }
+      protect(path, error)
+      return null
+    }
   }
   try {
     const value = JSON.parse(text)
     if (value && typeof value === 'object' && !Array.isArray(value)) return value
-    await backup(path)
+    await saveBackup(path)
     return null
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error
-    await backup(path)
+    await saveBackup(path)
     return null
   }
 }
@@ -196,36 +200,40 @@ function cleanAnswer(a) {
 }
 
 /**
- * @param {{ data?: string, before?: string, scan?: typeof scanFolder, find?: typeof findFolders, read?: typeof readTags }} [how]
+ * @param {{ data?: string, before?: string, scan?: typeof scanFolder, find?: typeof findFolders, read?: typeof readTags, stateRead?: (path: string) => Promise<string>, stateBackup?: (path: string) => Promise<void> }} [how]
  *   `before`: an index of B-Side's, whose folders are taken when none were ever chosen
  */
-export async function openLibrary({ data = dataFolder(), before, scan = scanFolder, find = findFolders, read = readTags } = {}) {
+export async function openLibrary({ data = dataFolder(), before, scan = scanFolder, find = findFolders, read = readTags, stateRead = (path) => readFile(path, 'utf8'), stateBackup = backup } = {}) {
   const [SETTINGS, INDEX, FOUND, COVERS, MEDIA, SUNG] = ['settings.json', 'library.json', 'found.json', 'covers', 'media', 'lyrics'].map((name) => join(data, name))
   await mkdir(data, { recursive: true })
-  const settings = await state(SETTINGS)
-  if (settings && (('folders' in settings && (!Array.isArray(settings.folders) || settings.folders.some((/** @type {any} */ p) => typeof p !== 'string'))) || ('online' in settings && typeof settings.online !== 'boolean') || ('lookupConsent' in settings && !['pending', 'answered'].includes(settings.lookupConsent)))) await backup(SETTINGS)
+  const protectedFiles = new Set()
+  const protect = (/** @type {string} */ path, /** @type {unknown} */ error) => { protectedFiles.add(pathKey(path)); console.error(`Cannot preserve ${path}; leaving it unchanged`, error) }
+  const saveBackup = async (/** @type {string} */ path) => { try { await stateBackup(path) } catch (error) { protect(path, error) } }
+  const saveState = (/** @type {string} */ path, /** @type {unknown} */ value) => protectedFiles.has(pathKey(path)) ? Promise.resolve() : save(path, value)
+  const settings = await state(SETTINGS, stateRead, saveBackup, protect)
+  if (settings && (('folders' in settings && (!Array.isArray(settings.folders) || settings.folders.some((/** @type {any} */ p) => typeof p !== 'string'))) || ('online' in settings && typeof settings.online !== 'boolean') || ('lookupConsent' in settings && !['pending', 'answered'].includes(settings.lookupConsent)))) await saveBackup(SETTINGS)
   let folders = cleanFolders(settings?.folders)
-  const kept = await state(INDEX)
+  const kept = await state(INDEX, stateRead, saveBackup, protect)
   const cleaned = Array.isArray(kept?.files) ? kept.files.map(cleanRecord).filter(Boolean) : []
   if (kept && (!Array.isArray(kept.files) || !preserves(kept.files, cleaned))) {
-    await backup(INDEX)
+    await saveBackup(INDEX)
   }
   // Existing settings without a recorded 0.2.0 decision need a choice even if the old index is missing.
   let needsOnlineConsent = settings?.lookupConsent === 'pending' || (settings?.lookupConsent !== 'answered' && (Boolean(settings) || kept?.reader === 2))
   // A fresh installation records its offline default the first time it saves settings.
   let consentRecorded = !settings || Boolean(settings?.lookupConsent) || needsOnlineConsent
   let online = !needsOnlineConsent && settings?.online === true
-  const keepSettings = () => save(SETTINGS, { folders, online, ...(consentRecorded ? { lookupConsent: needsOnlineConsent ? 'pending' : 'answered' } : {}) })
+  const keepSettings = () => saveState(SETTINGS, { folders, online, ...(consentRecorded ? { lookupConsent: needsOnlineConsent ? 'pending' : 'answered' } : {}) })
   // Save the pending decision before a scan can upgrade the old index.
   if (needsOnlineConsent) await keepSettings()
   if (!settings && before) {
     folders = cleanFolders((await loadOr(before))?.folders?.map?.((/** @type {any} */ f) => f?.path ?? f))
     if (folders.length) await keepSettings()
   }
-  const foundState = await state(FOUND)
+  const foundState = await state(FOUND, stateRead, saveBackup, protect)
   const savedDiscs = foundState?.discs
   const cleanedAnswers = Object.fromEntries(Object.entries(savedDiscs && typeof savedDiscs === 'object' && !Array.isArray(savedDiscs) ? savedDiscs : {}).map(([id, a]) => [id, cleanAnswer(a)]).filter(([, a]) => a))
-  if (foundState && (!savedDiscs || typeof savedDiscs !== 'object' || Array.isArray(savedDiscs) || !preserves(savedDiscs, cleanedAnswers))) await backup(FOUND)
+  if (foundState && (!savedDiscs || typeof savedDiscs !== 'object' || Array.isArray(savedDiscs) || !preserves(savedDiscs, cleanedAnswers))) await saveBackup(FOUND)
   /** What the internet said, by disc. @type {Map<string, Answer>} */
   const answers = /** @type {Map<string, Answer>} */ (new Map(Object.entries(cleanedAnswers)))
   const wanted = () => new Set(folders.map(pathKey))
@@ -267,7 +275,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   }
   build()
 
-  const keep = () => save(INDEX, { reader: READER, files })
+  const keep = () => saveState(INDEX, { reader: READER, files })
   const troubleOf = (/** @type {import('./model.mjs').Track} */ { file, codec }) => /** @type {Trouble} */ (file.cloud ? 'cloud_only' : troubles.get(file.root)?.trouble === 'away' ? 'away' : !PLAYS.has(codec) ? 'format' : file.size === 0 ? 'empty_file' : file.tags?.broken ? 'unreadable' : null)
 
   /** Opens a file for what it says of itself. @param {FileRecord} f */
@@ -499,7 +507,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           }
           news = false
           built = performance.now()
-          await save(FOUND, { discs: Object.fromEntries(answers) })
+          await saveState(FOUND, { discs: Object.fromEntries(answers) })
         }
         for (const disc of list) {
           const signal = onlineAbort.signal

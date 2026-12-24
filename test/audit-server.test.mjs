@@ -415,3 +415,51 @@ test('when a slow source wakes it signals the page to repaint blank covers', asy
     assert.equal(signal, 1)
   } finally { finish?.(); server.closeAllConnections(); server.close() }
 })
+
+test('a repeated link is not a loop and link traversal has a total budget', async () => {
+  const root = 'C:\\shelf\\L', real = 'C:\\shelf\\real'
+  let reads = 0
+  const read = async (/** @type {string} */ path) => {
+    reads++
+    if (path.toLowerCase() === root.toLowerCase()) return real
+    if (path.toLowerCase() === `${real}\\a`.toLowerCase()) return `${root}\\b`
+    throw Error('not a link')
+  }
+  const locate = async () => { throw Object.assign(Error('unsupported'), { code: 'EINVAL' }) }
+  assert.equal(await isStray(`${root}\\a\\1.flac`, [root], { read, real: locate }), false)
+  assert.ok(reads < 100)
+})
+
+test('unreadable state is retried and then protected from writes', async () => {
+  const { openLibrary } = await import('../server/library/library.mjs')
+  const { writeFile, readFile } = await import('node:fs/promises')
+  const dir = await mkdtemp(join(tmpdir(), 'shelf-read-error-'))
+  try {
+    const file = join(dir, 'settings.json')
+    await writeFile(file, '{"folders":[],"lookupConsent":"answered"}')
+    let tries = 0
+    const stateRead = async (/** @type {string} */ path) => {
+      if (path === file && ++tries <= 2) throw Object.assign(Error('busy'), { code: 'EBUSY' })
+      return readFile(path, 'utf8')
+    }
+    await openLibrary({ data: dir, stateRead })
+    assert.equal(tries, 3)
+    const original = await readFile(file, 'utf8')
+    const library = await openLibrary({ data: dir, stateRead: async () => { throw Object.assign(Error('busy'), { code: 'EBUSY' }) } })
+    await library.setFolders([])
+    assert.equal(await readFile(file, 'utf8'), original)
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('failed backup leaves damaged state untouched while startup continues', async () => {
+  const { openLibrary } = await import('../server/library/library.mjs')
+  const { writeFile, readFile } = await import('node:fs/promises')
+  const dir = await mkdtemp(join(tmpdir(), 'shelf-backup-error-'))
+  try {
+    const file = join(dir, 'settings.json')
+    await writeFile(file, '{damaged')
+    const library = await openLibrary({ data: dir, stateBackup: async () => { throw Error('full') } })
+    await library.setFolders([])
+    assert.equal(await readFile(file, 'utf8'), '{damaged')
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
