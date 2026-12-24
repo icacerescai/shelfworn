@@ -173,9 +173,12 @@ const need = () => needs(canvas.clientWidth, canvas.clientHeight, devicePixelRat
  * @returns {Promise<boolean>} whether the quality changed
  */
 async function askRoom(patience = 700) {
-  if (fixed || light) return false // light takes little, and a telephone's card is not the PC's
+  if (fixed || light || document.hidden) return false // light takes little, and a telephone's card is not the PC's
+  lastRoom = performance.now()
   const asked = fetch('/api/card').then(async (res) => (res.ok ? /** @type {number | null} */ ((await res.json()).free) : null), () => null)
-  const free = await Promise.race([asked, new Promise((resolve) => setTimeout(resolve, patience, 'late'))])
+  let late = 0
+  const free = await Promise.race([asked, new Promise((resolve) => { late = window.setTimeout(resolve, patience, 'late') })])
+  clearTimeout(late)
   if (free !== 'late') return quality.limit(finest(need(), taken, free))
   void asked.then((free) => {
     if (quality.limit(finest(need(), taken, free))) owed ||= performance.now()
@@ -1136,6 +1139,11 @@ let running = false
 /** The picture that was asked for. */
 let next = 0
 let frozen = false
+let paceWanted = false
+let paceRaf = 0
+let paceTurn = 0
+let roomTimer = 0
+let lastRoom = 0
 /** When the last whole picture was drawn, if it was the one before. */
 let lastWhole = 0
 /** Milliseconds the page itself took for the last picture, and from how many on it may be the one that is late, and not the card. */
@@ -1160,6 +1168,7 @@ function frame(/** @type {number} */ t) {
   touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats })
   if (!moving && document.title !== caption) document.title = caption
   calm = moving || discs === 'changing' ? 0 : calm + 1
+  syncRoom()
   const from = performance.now()
   render(calm > 2)
   stage.feed(MOVING)
@@ -1187,6 +1196,8 @@ function rest() {
   running = false
   before = 0
   lastWhole = 0
+  syncRoom()
+  runPace()
 }
 /** Nothing is drawn while nothing moves: a still shelf costs the graphics card nothing. */
 function wake() {
@@ -1197,6 +1208,8 @@ function wake() {
 function again() {
   if (running || frozen || document.hidden) return
   running = true
+  stopPace()
+  syncRoom()
   next = requestAnimationFrame(frame)
 }
 
@@ -2263,19 +2276,61 @@ ratio.addEventListener('change', otherScreen)
 
 /** How long a picture of this screen takes, milliseconds. */
 let screenMs = 1000 / 60
+function stopPace() {
+  if (!paceRaf) return
+  cancelAnimationFrame(paceRaf)
+  paceRaf = 0
+  paceTurn++
+}
+function runPace() {
+  if (!paceWanted || paceRaf || running || frozen || document.hidden) return
+  const turn = ++paceTurn
+  /** @type {number[]} */
+  const times = []
+  const step = (/** @type {number} */ t) => {
+    paceRaf = 0
+    if (turn !== paceTurn || running || frozen || document.hidden) return
+    times.push(t)
+    if (times.length < 13) return void (paceRaf = requestAnimationFrame(step))
+    paceWanted = false
+    screenMs = times.slice(1).map((at, i) => at - times[i]).sort((a, b) => a - b)[6]
+    quality.screen(Math.max(screenMs, gap))
+  }
+  paceRaf = requestAnimationFrame(step)
+}
 /** How long a frame of this screen takes, with nothing being drawn. */
-async function askPace() {
-  const next = () => /** @type {Promise<number>} */ (new Promise(requestAnimationFrame))
-  while (running) await new Promise((resolve) => setTimeout(resolve, 400))
-  const times = [await next()]
-  while (times.length < 13) times.push(await next())
-  if (running) return // it would be our own pace
-  screenMs = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)[6]
-  quality.screen(Math.max(screenMs, gap))
+function askPace() {
+  paceWanted = true
+  runPace()
+}
+/** Another program can come and take what was free: checked every 15 s only while visible and moving. */
+function syncRoom() {
+  const active = !fixed && !light && !document.hidden && running && calm <= 2
+  if (!active) {
+    clearTimeout(roomTimer)
+    roomTimer = 0
+    return
+  }
+  if (roomTimer) return
+  const wait = Math.max(500, 15000 - (performance.now() - lastRoom))
+  roomTimer = window.setTimeout(async () => {
+    roomTimer = 0
+    if (!document.hidden && running && calm <= 2 && await askRoom()) {
+      owed ||= performance.now()
+      wake()
+    }
+    syncRoom()
+  }, wait)
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return rest()
+  if (document.hidden) {
+    stopPace()
+    rest()
+    return
+  }
   wake()
+  runPace()
+  syncRoom()
   void lyrics.follow(now.trackId)
 })
 /** The sounds of the hand, once nothing moves, or soon if something does not stop: a disc that sounds turns all the time. */
@@ -2494,11 +2549,4 @@ void signature?.over.then(() => {
   void bringTouches()
 })
 signature?.ready()
-// Another program can come and take what was free.
-setInterval(async () => {
-  if (!running || !(await askRoom())) return
-  owed ||= performance.now()
-  wake()
-}, 15000)
-void askPace()
 void watchLibrary()
