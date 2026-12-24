@@ -121,9 +121,14 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
   }
   /** Whether something is on its way, or has come and was not looked at since: a slow card can take longer for a picture than it takes to come. */
   const coming = () => performance.now() < until || (placed !== null && placed.at < until && !hidden())
-  const [sizes, states] = [new ResizeObserver(stir), new MutationObserver(stir)]
+  const [sizes, states] = [
+    new ResizeObserver(stir),
+    new MutationObserver((records) => {
+      if (records.some((r) => r.attributeName && /** @type {Element} */ (r.target).getAttribute(r.attributeName) !== r.oldValue)) stir()
+    })
+  ]
   for (const e of [document.body, ...document.querySelectorAll(`${PIECES}, #close-up`)]) {
-    states.observe(e, { attributes: true, attributeFilter: ['class', 'open', 'hidden'] })
+    states.observe(e, { attributes: true, attributeFilter: ['class', 'open', 'hidden'], attributeOldValue: true })
     if (e !== document.body) sizes.observe(e)
   }
   addEventListener('resize', stir)
