@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
                     override fun onEvents(player: Player, events: Player.Events) { emitNow() }
                     override fun onPlayerError(error: PlaybackException) {
                         val item = c.currentMediaItem
-                        val path = item?.mediaMetadata?.extras?.getString("path")
+                        val path = item?.mediaId?.let { songPaths[it] }
                         val what = if (path != null && files.storageAway(path)) "away" else "failed"
                         emit(JSONObject().put("event", "trouble").put("what", what).put("trackId", item?.mediaId ?: ""))
                     }
@@ -311,7 +311,8 @@ class MainActivity : ComponentActivity() {
                 val items = (0 until tracks.length()).map { i ->
                     val t = tracks.getJSONObject(i)
                     val e = playbackFiles.resolve(t.getString("path")); require(!e.dir)
-                    val extras = Bundle().apply { putString("albumId", album.getString("id")); putString("path", t.getString("path")); putDouble("seconds", t.optDouble("seconds", 0.0)) }
+                    songPaths[t.getString("id")] = t.getString("path")
+                    val extras = Bundle().apply { putString("albumId", album.getString("id")); putDouble("seconds", t.optDouble("seconds", 0.0)) }
                     val metadata = MediaMetadata.Builder().setTitle(t.getString("title")).setAlbumTitle(album.getString("title"))
                         .setArtist(album.getString("artist")).setExtras(extras).build()
                     val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs((t.optDouble("from", 0.0) * 1000).toLong())

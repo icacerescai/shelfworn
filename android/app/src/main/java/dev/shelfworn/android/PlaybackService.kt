@@ -4,7 +4,10 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import android.app.PendingIntent
@@ -23,13 +26,15 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val renderers = HeardRenderers(this)
-        player = ExoPlayer.Builder(this, renderers).build().apply {
+        val files = DefaultDataSource.Factory(this)
+        val sources = DefaultMediaSourceFactory(DataSource.Factory { QuietSource(files.createDataSource()) })
+        player = ExoPlayer.Builder(this, renderers).setMediaSourceFactory(sources).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             setHandleAudioBecomingNoisy(true)
             setWakeMode(C.WAKE_MODE_LOCAL)
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    val path = currentMediaItem?.mediaMetadata?.extras?.getString("path")
+                    val path = currentMediaItem?.mediaId?.let { songPaths[it] }
                     if (path != null && MusicFiles(this@PlaybackService).storageAway(path)) pause()
                     else if (hasNextMediaItem()) seekToNextMediaItem()
                 }

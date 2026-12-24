@@ -98,6 +98,8 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 - A song is known by its `id` and its disc's: both come back in `now` as they went.
 - It needs a WebView of version 111 or later. With an older one the app says so, in the phone's language, and offers to update it.
 
+The media session is there for other apps to read, so nothing in it says where a song lies: each goes with its id, its names and its length, and a failure to read it is said without its words.
+
 What the native half does by itself, and does not ask the page: audio focus (it pauses for a call and lowers for a notification), pausing when the headset is unplugged, the media notification, the lock screen and the buttons of a headset, going on from song to song with no gap, and all of it with the page asleep.
 
 ## The disc under a hand
