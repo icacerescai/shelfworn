@@ -81,3 +81,13 @@ test('the uninstall hook leaves temporary files and junction targets untouched',
     await assert.rejects(readFile(join(redirectedData, 'settings.json')), { code: 'ENOENT' })
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
+
+test('the cleanup processes the profile through ordinary directories', async () => {
+  const source = await readFile(new URL('../desktop/forget.ps1', import.meta.url), 'utf8')
+  assert.match(source, /function Remove-ProfileDirectory/)
+})
+
+test('the cleanup does not reject a redirected parent directory', async () => {
+  const source = await readFile(new URL('../desktop/forget.ps1', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /while\s*\(\$parentPath\)/)
+})

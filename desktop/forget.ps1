@@ -10,13 +10,7 @@ function Is-OrdinaryDirectory([string] $Path) {
 }
 
 $rootPath = [IO.Path]::GetFullPath($Root)
-$parentPath = $rootPath
-while ($parentPath) {
-    if (-not (Is-OrdinaryDirectory $parentPath)) { exit 0 }
-    $nextPath = [IO.Path]::GetDirectoryName($parentPath)
-    if ($nextPath -eq $parentPath) { break }
-    $parentPath = $nextPath
-}
+if (-not (Is-OrdinaryDirectory $rootPath)) { exit 0 }
 
 $suffix = '(?:\.(?:[0-9a-f]{12}\.new|[12]\.backup|\d+\.[0-9a-f]{8}\.backup))?'
 function Remove-OwnedFiles([string] $Path, [string] $Pattern) {
@@ -32,6 +26,24 @@ function Remove-OwnedFiles([string] $Path, [string] $Pattern) {
     } catch { return }
 }
 
+function Remove-ProfileDirectory([string] $Path) {
+    if (-not (Is-OrdinaryDirectory $Path)) { return }
+    try {
+        foreach ($entry in [IO.Directory]::EnumerateFileSystemEntries($Path)) {
+            try {
+                $attributes = [IO.File]::GetAttributes($entry)
+                if (($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                if (($attributes -band [IO.FileAttributes]::Directory) -ne 0) {
+                    Remove-ProfileDirectory $entry
+                } else {
+                    Remove-Item -LiteralPath $entry -Force -ErrorAction Stop
+                }
+            } catch { continue }
+        }
+        [IO.Directory]::Delete($Path, $false)
+    } catch { }
+}
+
 Remove-OwnedFiles $rootPath ("^(?:settings|library|found)\.json${suffix}$")
 foreach ($folder in @('covers', 'media', 'lyrics')) {
     $path = [IO.Path]::Combine($rootPath, $folder)
@@ -40,4 +52,5 @@ foreach ($folder in @('covers', 'media', 'lyrics')) {
     Remove-OwnedFiles $path $pattern
     try { [IO.Directory]::Delete($path, $false) } catch { }
 }
+Remove-ProfileDirectory ([IO.Path]::Combine($rootPath, 'window'))
 try { [IO.Directory]::Delete($rootPath, $false) } catch { }
