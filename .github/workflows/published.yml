@@ -1,0 +1,32 @@
+name: published
+
+# The checks take the published releases from the cache, so that they are not counted as downloads. A branch sees the
+# caches of main and not those of another branch, and a cache goes after seven days without use: main fills them when it
+# changes, and uses them once a day. Each on the system whose checks take it: a cache of one is not another's.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keep:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { release: v0.1.0, os: windows-latest }
+          - { release: v0.2.0, os: windows-latest }
+          - { release: v0.3.0, os: windows-latest }
+          - { release: v0.3.1-android, os: ubuntu-24.04 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/published
+        with: { release: '${{ matrix.release }}' }

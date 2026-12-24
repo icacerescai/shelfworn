@@ -1,5 +1,5 @@
 # Never run this against a person's installation: it removes the installed program afterwards.
-param([Parameter(Mandatory)] [string] $Installer, [ValidateSet('0.1.0', '0.2.0', '0.3.0')] [string] $From = '0.1.0')
+param([Parameter(Mandatory)] [string] $Installer, [Parameter(Mandatory)] [string] $Published, [ValidateSet('0.1.0', '0.2.0', '0.3.0')] [string] $From = '0.1.0')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:RUNNER_TEMP) { throw 'Only for a disposable GitHub Actions runner' }
 $data = Join-Path $env:LOCALAPPDATA 'Shelfworn'
@@ -7,17 +7,13 @@ function Entries { @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentV
 function Assert-That($condition, $message) { if (-not $condition) { throw $message }; Write-Host "ok $message" }
 Assert-That (-not (Test-Path $data) -and @(Entries).Count -eq 0) 'the runner starts without Shelfworn or its data'
 $old = Join-Path $env:RUNNER_TEMP "Shelfworn-$From-Setup.exe"
-Invoke-WebRequest "https://github.com/icacerescai/shelfworn/releases/download/v$From/Shelfworn-Setup.exe" -OutFile $old
+Copy-Item $Published $old
+$expected = (Get-Content (Join-Path $PSScriptRoot 'published.json') -Raw | ConvertFrom-Json)."v$From".sha256
 if ($From -eq '0.1.0') {
-  $expected = 'c7b4aa20073a6e22b447354409fdff420ef110fa069323d4c8e6f16e2a18aae7'
   $check = 'tools/upgrade-check.mjs'
   $phases = @('after', 'yes', 'mouse', 'offline', 'missing')
   $song = 'Album\track.flac'
 } else {
-  $expected = @{
-    '0.2.0' = 'f58856c71d961f42587bbb6448b8b00b86759ee0ca9e2bcab1489096047a74bb'
-    '0.3.0' = '21c69414effc8ab0c2c6f715d494533be13c6660497bc06f3447356661e29f6a'
-  }[$From]
   $check = 'tools/upgrade-scratch.mjs'
   $phases = @('after')
   $song = 'Album\01 First.wav'

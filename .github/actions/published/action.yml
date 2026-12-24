@@ -1,0 +1,44 @@
+name: Published
+description: A file of a published release, from the cache. A download counts as somebody taking the app, so it is fetched only when the cache has none. Its SHA-256, pinned in tools/published.json, is checked every time.
+inputs:
+  release:
+    description: Its tag, as in tools/published.json.
+    required: true
+outputs:
+  path:
+    description: Where the file is.
+    value: ${{ steps.pin.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: pin
+      shell: bash
+      env: { RELEASE: '${{ inputs.release }}' }
+      run: |
+        node -e '
+          const { RELEASE } = process.env, pin = require("./tools/published.json")[RELEASE]
+          if (!pin) throw new Error(`tools/published.json has no ${RELEASE}`)
+          const path = `${require("node:os").homedir()}/.shelfworn-published/${RELEASE}/${pin.file}`.replaceAll("\\", "/")
+          console.log(`file=${pin.file}\nsha256=${pin.sha256}\npath=${path}`)
+        ' >> "$GITHUB_OUTPUT"
+    # Keyed by the pin too: another pin is another file. Only main's cache is seen by every branch: see published.yml.
+    - id: kept
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/.shelfworn-published/${{ inputs.release }}
+        key: published-${{ inputs.release }}-${{ steps.pin.outputs.sha256 }}
+    - if: steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      env: { RELEASE: '${{ inputs.release }}', NAME: '${{ steps.pin.outputs.file }}', TO: '${{ steps.pin.outputs.path }}' }
+      run: |
+        mkdir -p "$(dirname "$TO")"
+        curl -fsSL --retry 3 -o "$TO" "https://github.com/icacerescai/shelfworn/releases/download/$RELEASE/$NAME"
+    - shell: bash
+      env: { SHA256: '${{ steps.pin.outputs.sha256 }}', AT: '${{ steps.pin.outputs.path }}' }
+      run: echo "$SHA256  $AT" | sha256sum -c
+    # Kept at once, and only once it is known to be the right one: a check that fails later does not download it again.
+    - if: steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/.shelfworn-published/${{ inputs.release }}
+        key: ${{ steps.kept.outputs.cache-primary-key }}

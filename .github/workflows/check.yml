@@ -145,11 +145,14 @@ jobs:
           path: dist/Shelfworn-Setup.exe
           if-no-files-found: error
           retention-days: 7
+      - uses: ./.github/actions/published
+        id: published
+        with: { release: 'v${{ matrix.from }}' }
       - name: Upgrade from the published ${{ matrix.from }}
         shell: powershell
         run: |
           [Environment]::CurrentDirectory = $PWD
-          & tools\upgrade.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path -From ${{ matrix.from }}
+          & tools\upgrade.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path -Published '${{ steps.published.outputs.path }}' -From ${{ matrix.from }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:

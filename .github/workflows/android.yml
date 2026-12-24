@@ -131,7 +131,12 @@ jobs:
       - name: Wait for the telephone
         timeout-minutes: 8
         run: bash android/telephone.sh ready
+      - uses: ./.github/actions/published
+        if: matrix.part == 'update'
+        id: published
+        with: { release: v0.3.1-android }
       - name: The app itself
+        env: { PUBLISHED: '${{ steps.published.outputs.path }}' }
         run: |
           key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
           "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
@@ -140,10 +145,8 @@ jobs:
           sign android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/release.apk"
           # Android only puts an app over another with the same key: the published one gets the key of this run too.
           if [ ${{ matrix.part }} = update ]; then
-            curl -fsSL --retry 3 -o "$RUNNER_TEMP/published.apk" https://github.com/icacerescai/shelfworn/releases/download/v0.3.1-android/Shelfworn-Android.apk
-            echo "1725ec35ff1b96fffbf0e5794705056849e89c70140ed401ca9d253b590095b6  $RUNNER_TEMP/published.apk" | sha256sum -c
-            "$apksigner" verify --print-certs "$RUNNER_TEMP/published.apk"
-            sign "$RUNNER_TEMP/published.apk" "$RUNNER_TEMP/before.apk"
+            "$apksigner" verify --print-certs "$PUBLISHED"
+            sign "$PUBLISHED" "$RUNNER_TEMP/before.apk"
             set -- --over "$RUNNER_TEMP/before.apk"
           fi
           node tools/android-device.mjs --app dev.shelfworn.app --part ${{ matrix.part }} --discs ${{ matrix.discs }} "$@" "$RUNNER_TEMP/release.apk"

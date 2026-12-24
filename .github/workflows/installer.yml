@@ -143,11 +143,14 @@ jobs:
       - shell: bash
         working-directory: dist
         run: sha256sum -c Shelfworn-Setup.exe.sha256
+      - uses: ./.github/actions/published
+        id: published
+        with: { release: 'v${{ matrix.from }}' }
       - name: Upgrade from the published ${{ matrix.from }} and scratch across songs
         shell: powershell
         run: |
           [Environment]::CurrentDirectory = $PWD
-          & tools\upgrade.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path -From ${{ matrix.from }}
+          & tools\upgrade.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path -Published '${{ steps.published.outputs.path }}' -From ${{ matrix.from }}
   # The page in a browser without a graphics card, with made-up discs.
   page:
     runs-on: windows-latest
