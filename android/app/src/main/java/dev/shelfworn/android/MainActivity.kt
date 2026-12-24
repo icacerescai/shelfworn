@@ -44,7 +44,6 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.FileNotFoundException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
@@ -192,14 +191,12 @@ class MainActivity : ComponentActivity() {
         return response(mime, 200, assets.open("web$clean").use { it.readBytes() })
     }
     private fun lookup(query: Uri): WebResourceResponse {
-        val target = Uri.parse(query.getQueryParameter("url") ?: throw IllegalArgumentException())
-        val host = target.host?.lowercase() ?: throw IllegalArgumentException()
-        val allowed = host == "musicbrainz.org" || host == "coverartarchive.org" || host == "archive.org" || host.endsWith(".archive.org") || host == "lrclib.net"
+        val target = lookupUrl(query.getQueryParameter("url") ?: throw IllegalArgumentException()) ?: throw IllegalArgumentException()
         val accept = query.getQueryParameter("accept")
-        require(target.scheme == "https" && allowed && target.userInfo == null && (target.port == -1 || target.port == 443) && accept in listOf("json", "image"))
+        require(accept in listOf("json", "image"))
         var conn: HttpURLConnection? = null
         return try {
-            conn = URL(target.toString()).openConnection() as HttpURLConnection
+            conn = target.openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = false; conn.connectTimeout = 10000; conn.readTimeout = 10000
             conn.setRequestProperty("User-Agent", "Shelfworn/${BuildConfig.VERSION_NAME} ( https://shelfworn.dev )")
             conn.setRequestProperty("Accept", if (accept == "json") "application/json" else "image/*")
@@ -207,7 +204,7 @@ class MainActivity : ComponentActivity() {
             val headers = mutableMapOf("x-status" to code.toString())
             conn.getHeaderField("Location")?.let { headers["x-location"] = it }
             conn.getHeaderField("Retry-After")?.let { headers["x-retry-after"] = it }
-            val most = if (host == "lrclib.net") 2 shl 20 else 12 shl 20
+            val most = if (target.host.equals("lrclib.net", true)) 2 shl 20 else 12 shl 20
             val end = System.nanoTime() + 30_000_000_000L
             // Nobody reads what a failure says: its status is enough.
             val body = if (code !in 200..299) byteArrayOf() else conn.inputStream.use { readAnswer(it, most, conn.contentLengthLong) {
@@ -264,7 +261,7 @@ class MainActivity : ComponentActivity() {
                 "turn" -> { val by = data.getDouble("by"); val at = data.getDouble("at"); require(by.isFinite() && at.isFinite()); deck()?.turn(by, at); latency?.turn(at, deck()?.output); reply(proxy, id, JSONObject()) }
                 "release" -> { deck()?.release(data.optBoolean("still")); latency?.release(); reply(proxy, id, JSONObject()) }
                 "volume" -> { val level = data.getDouble("level"); require(level in 0.0..1.0); val audio = getSystemService(AUDIO_SERVICE) as AudioManager; audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0); reply(proxy, id, JSONObject()); emit(JSONObject().put("event", "volume").put("level", volume())) }
-                "open" -> { val uri = Uri.parse(data.getString("url")); require(uri.scheme == "https" && uri.host != null); startActivity(Intent(Intent.ACTION_VIEW, uri)); reply(proxy, id, JSONObject()) }
+                "open" -> { val url = data.getString("url"); require(opensOutside(url)); startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }
                 else -> fail(proxy, id, "bad")
             }
