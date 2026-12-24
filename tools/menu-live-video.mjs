@@ -1,10 +1,11 @@
-﻿import assert from 'node:assert/strict'
+﻿// The menu over a case whose disc sounds, with the page drawing all the while: a few Video choices, both skins, and the lyrics.
+// Each one of the Video choices is in tools/video-electron-all.mjs.
+import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
-import { CHOICES, KEYS } from '../src/video.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-audio-'))
 const path = join(dir, 'track.wav')
@@ -37,7 +38,7 @@ try {
   await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
   await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[2]).click())
   /** @type {[string, string[]][]} */
-  const groups = [...KEYS.map((key) => /** @type {[string, string[]]} */ ([key, CHOICES[key].map(String)])), ['preset', ['auto', 'low', 'medium', 'high', 'ultra']]]
+  const groups = [['preset', ['ultra', 'low']], ['glass', ['full', 'simple']]]
   for (const [setting, values] of groups) for (const value of values) {
     const before = await page.evaluate(() => /** @type {any} */ (window).cds.player.position().at)
     await page.click(`#menu [data-setting=${setting}] [data-key="${value}"]`)
@@ -111,7 +112,7 @@ try {
     const time = /** @type {any} */ (window).cds.player.position()?.at ?? -1
     return time >= at && time < at + 5
   }, { timeout: 15000 }, [0, 20, 40][selectedLine])
-  console.log('Every Video choice applied while audio, position, case, view and menu continued')
+  console.log('Video choices applied while audio, position, case, view and menu continued')
   console.log('Both skins updated the focused case in both directions while playback continued')
   console.log('Synced lyrics seek by mouse and controller')
 } finally {
