@@ -2,15 +2,15 @@
 // the clicks, and the page is told nothing. So the words and the menu go under it. In the full screen a page asks for
 // there is no such bar.
 
-/** Its tabs and its address, in the screen's points whatever the page's zoom. Measured in Edge 159; web/tools/edge.mjs looks after it. */
-const BAR = 80
+import { covered, hasBar } from '../../src/strip.js'
+
 /** Already over the letters, in their row. */
 const OVER = 16
 
 function follow() {
-  const bar = /\bEdg\//.test(navigator.userAgent) && matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement
+  const how = { agent: navigator.userAgent, full: matchMedia('(display-mode: fullscreen)').matches, asked: Boolean(document.fullscreenElement), inner: innerWidth, outer: outerWidth }
   const { style } = document.documentElement
-  if (bar) style.setProperty('--top', `${Math.round((BAR * innerWidth) / outerWidth) - OVER}px`)
+  if (hasBar(how)) style.setProperty('--top', `${covered(how) - OVER}px`)
   else style.removeProperty('--top')
 }
 export function keepUnderBar() {
