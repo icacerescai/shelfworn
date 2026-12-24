@@ -41,7 +41,7 @@ A path outside the folders chosen, or with `..`, is `closed`.
 | --- | --- |
 | `/native/list?path=` | `{ entries: [{ name, dir, size, mtime }] }`, one folder, in one query |
 | `/native/stat?path=` | `{ dir, size, mtime }` |
-| `/native/file?path=&from=&length=` | the bytes, fewer at the end of the file, and how long the whole file is in `x-size`. `Range` is not used |
+| `/native/file?path=&from=&length=` | the bytes, 8 MiB at most in one answer and fewer at the end of the file, and how long the whole file is in `x-size`. `Range` is not used |
 | `/native/ask?url=&accept=` | a lookup on the internet, below |
 | anything else | a file of the page, from the APK; or 404 |
 
