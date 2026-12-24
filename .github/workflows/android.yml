@@ -147,6 +147,9 @@ jobs:
             set -- --over "$RUNNER_TEMP/before.apk"
           fi
           node tools/android-device.mjs --app dev.shelfworn.app --part ${{ matrix.part }} --discs ${{ matrix.discs }} "$@" "$RUNNER_TEMP/release.apk"
+      - name: What the machine says, after a failure
+        if: ${{ failure() }}
+        run: bash android/telephone.sh why
       # The very one that was opened here.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: matrix.part == 'shelf'

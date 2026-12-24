@@ -27,7 +27,7 @@ async function until(good, what, ms = 20000) {
     if (performance.now() > end) throw new Error(`${what}: still ${JSON.stringify(s)}`)
   }
 }
-const shown = () => page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
+const shown = (ms = 60000) => page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: ms })
 async function shot(/** @type {string} */ name) {
   if (!values.shots) return
   await mkdir('shots', { recursive: true })
@@ -52,9 +52,13 @@ const words = () => page.evaluate(() => {
   for (let y = 0; y < innerHeight; y += 4) if (cds.stage.pick(cds.placed(), innerWidth / 2, y) >= 0) caseEnds = y
   return { whole: left >= 0 && right <= innerWidth && lines.every((l) => l.scrollWidth <= l.clientWidth + 1), under: top >= caseEnds && bottom < innerHeight, middle: { x: (left + right) / 2, y: (top + bottom) / 2 }, letters: parseFloat(getComputedStyle(box).fontSize), up: parseFloat(roll.style.translate.split(' ')[1] ?? '0'), seen: Number(getComputedStyle(box).opacity), timed: Boolean(lines[0]?.classList.contains('seek-line')), turned: [yaw, pitch].join() }
 })
-/** The buttons hide by themselves: a finger brings them first. */
+/**
+ * The buttons hide by themselves: a finger brings them first. They are asked to stay a minute: a hidden browser that
+ * draws with the processor can take longer to tap than they stay by themselves, and the finger, or its click, then
+ * goes to what is under them.
+ */
 async function pressPlay() {
-  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come())
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
   await page.waitForFunction(() => !document.body.matches('.quiet, .coming'))
   await page.tap('#play')
 }
@@ -324,7 +328,11 @@ try {
   phone.move({ index: 0, at: 9 })
   await pressBack()
   await until((s) => s.out && !s.opening && s.open < 0.02, 'the lid shuts')
-  const pressWords = () => page.evaluate(() => /** @type {HTMLElement} */ ([...document.querySelectorAll('#menu .wide')].find((e) => e.textContent === 'Lyrics')).click())
+  const pressWords = async () => {
+    // The menu shows the button when the words have come: before that a person has nothing to press.
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.lyrics.now())
+    await page.evaluate(() => /** @type {HTMLElement} */ ([...document.querySelectorAll('#menu .wide')].find((e) => e.textContent === 'Lyrics')).click())
+  }
   await pressWords()
   /** @param {boolean} timed */
   const read = async (timed) => {
@@ -356,7 +364,9 @@ try {
 
   const album = phone.albumId
   await page.reload()
-  await shown()
+  // Now a disc turns while the covers are made, and each goes to the card a part with each picture drawn: a hidden
+  // browser that draws with the processor has three or four a second, and has been seen to take 76 s.
+  await shown(180000)
   await page.waitForFunction((id) => /** @type {any} */ (window).cds.now?.albumId === id || document.title, {}, album)
   assert.ok(phone.playing)
   ok('the page starts again and the music goes on')
