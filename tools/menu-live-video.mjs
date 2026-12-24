@@ -93,6 +93,7 @@ try {
     const w = /** @type {any} */ (window)
     w.testButtons = Array.from({ length: 17 }, () => ({ pressed: false }))
     Object.defineProperty(navigator, 'getGamepads', { value: () => [{ id: 'Vendor: 054c', connected: true, buttons: w.testButtons }] })
+    const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: navigator.getGamepads()[0] }); window.dispatchEvent(e)
   })
   const press = async (/** @type {number} */ i) => {
     await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = true }, i)
