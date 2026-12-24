@@ -119,3 +119,53 @@ test('the first time they stay longer, and moving the mouse does not shorten it'
   pass(200)
   assert.equal(hud.shown(), false)
 })
+
+test('a held or hidden page schedules no repeating timers, and resumes on release or return', () => {
+  let t = 0
+  let timers = 0
+  /** @type {{ at: number, act: () => void } | null} */
+  let next = null
+  const doc = Object.assign(new EventTarget(), { hidden: false })
+  const is = { held: false }
+  const hud = createHud({
+    changed() {}, held: () => is.held, now: () => t, doc,
+    later: (act, ms) => (timers++, next = { at: t + ms, act }),
+    forget: (timer) => void (next === timer && (next = null))
+  })
+  const pass = (/** @type {number} */ ms) => {
+    const end = t + ms
+    while (next && next.at <= end) {
+      const { at, act } = next
+      ;[t, next] = [Math.max(t, at), null]
+      act()
+    }
+    t = end
+  }
+
+  // Open dialog holds controls: only the initial timer runs, then zero wakeups for a minute.
+  hud.come()
+  is.held = true
+  pass(60000)
+  assert.equal(hud.shown(), true)
+  assert.equal(timers, 1, 'no repeating 2.6 s hold timer while a dialog is open')
+  is.held = false
+  doc.dispatchEvent(new Event('close'))
+  pass(2500)
+  assert.equal(hud.shown(), true)
+  pass(200)
+  assert.equal(hud.shown(), false)
+
+  // Hidden page cancels the pending timer and schedules none while hidden.
+  timers = 0
+  hud.come()
+  assert.equal(timers, 1)
+  doc.hidden = true
+  doc.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(next, null)
+  pass(60000)
+  assert.equal(timers, 1, 'no timers scheduled while hidden')
+  doc.hidden = false
+  doc.dispatchEvent(new Event('visibilitychange'))
+  pass(2700)
+  assert.equal(hud.shown(), false)
+})

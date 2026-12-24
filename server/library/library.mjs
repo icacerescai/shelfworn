@@ -36,6 +36,7 @@ const TYPES = { FLAC: 'audio/flac', MP3: 'audio/mpeg', AAC: 'audio/mp4', ALAC: '
 const LARGEST = 64 << 20 // bytes of a picture
 const CUE = 1 << 18 // and of a sheet
 const AGAIN = 30 * 86400000 // what was not found is asked about again after a month
+const LONG_WAIT = 2000000000 // under 2^31 ms so setTimeout never overflows
 const REST = 30000 // the first wait when nobody answers; each one after it is twice as long
 const LONGEST = 30 * 60000
 
@@ -368,7 +369,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       build()
       await keep()
     }
-    if (!stopped()) phase = 'ready'
+    if (!stopped()) {
+      phase = 'ready'
+      wakeComplete()
+    }
   }
 
   /** The bytes' own path, or why they must not be asked for: opening a file that is only in the cloud would download it. @param {FileRecord} f @returns {Promise<{ size: number, missing: string | null }>} */
@@ -475,19 +479,47 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     return some.sort((a, b) => Number(lacks(b).names) - Number(lacks(a).names))
   }
 
+  /** Milliseconds until any disc is due to be asked about again, or Infinity when nothing is waiting on the clock. @param {boolean} hasMedia */
+  function nextDue(hasMedia = false) {
+    if (!online || phase !== 'ready') return Infinity
+    const now = Date.now()
+    let earliest = Infinity
+    for (const d of own.values()) {
+      if (d.tracks.some((t) => t.file.unread)) continue
+      const was = answers.get(d.id)
+      if (!was) continue
+      const metaLater = wants(d) && (!was.found || (!was.cover && lacks(d).cover))
+      const artLater = hasMedia && wantedMedia.has(d.id) && !was.medium
+      if (metaLater || artLater) earliest = Math.min(earliest, Math.max(1, was.asked + AGAIN - now + 1))
+    }
+    return earliest
+  }
+
   /**
    * Looks for what the files do not say, one disc after another, for as long as the program is open.
    * @param {Omit<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'> & Partial<Pick<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'>>} out @param {{ wait?: (ms: number) => Promise<void> }} [how] @returns {() => void} to stop
    */
-  function complete(out, { wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
+  function complete(out, { wait } = {}) {
     let on = true
     const restUntil = (/** @type {number} */ ms) => new Promise((resolve) => {
+      /** @type {ReturnType<typeof setTimeout> | null} */
+      let timer = null
       const done = () => {
+        if (timer !== null) {
+          clearTimeout(timer)
+          timer = null
+        }
         if (wakeComplete === done) wakeComplete = () => {}
         resolve(undefined)
       }
       wakeComplete = done
-      void wait(ms).then(done)
+      if (!Number.isFinite(ms)) return
+      const delay = Math.min(ms, LONG_WAIT)
+      if (wait) void wait(delay).then(done)
+      else {
+        timer = setTimeout(done, delay)
+        timer.unref()
+      }
     })
     void (async () => {
       let rest = REST
@@ -495,7 +527,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         const list = online && phase === 'ready' ? toAsk(Boolean(out.medium)) : []
         asking = list.length
         if (!list.length) {
-          await restUntil(3000)
+          await restUntil(nextDue(Boolean(out.medium)))
           continue
         }
         let built = performance.now()
@@ -562,7 +594,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
             if (!(error instanceof Away)) console.error(error)
             // Without internet the collection is the same as ever; it is tried again later.
             await show()
-            await wait(rest)
+            await restUntil(rest)
             rest = Math.min(LONGEST, rest * 2)
             break
           }
@@ -664,16 +696,54 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       build()
       art++
     },
-    /** Keeps looking, for as long as the program is open. @param {number} [every] milliseconds @returns {() => void} to stop */
+    /** Keeps looking, for as long as the program is open. @param {number} [every] milliseconds */
     watch(every = 3000) {
       let on = true
-      const next = () => void setTimeout(async () => {
-        if (!on) return
-        await look().catch(console.error)
-        next()
-      }, every).unref()
+      let paused = false
+      let looking = false
+      /** @type {ReturnType<typeof setTimeout> | null} */
+      let timer = null
+      const clear = () => {
+        if (timer === null) return
+        clearTimeout(timer)
+        timer = null
+      }
+      const run = async () => {
+        if (!on || paused || looking) return
+        looking = true
+        try {
+          await look().catch(console.error)
+        } finally {
+          looking = false
+          if (on && !paused) next()
+        }
+      }
+      const next = () => {
+        clear()
+        if (!on || paused || looking) return
+        timer = setTimeout(() => {
+          timer = null
+          void run()
+        }, every)
+        timer.unref()
+      }
       next()
-      return () => void (on = false)
+      const stop = () => {
+        on = false
+        clear()
+      }
+      return Object.assign(stop, {
+        pause() {
+          paused = true
+          clear()
+        },
+        resume() {
+          if (!on || !paused) return
+          paused = false
+          clear()
+          void run()
+        }
+      })
     },
     /** @param {unknown} said */
     async setFolders(said) {

@@ -3,34 +3,55 @@ const DEAD = 0.55
 const DELAY = 360
 const INTERVAL = 120
 
-/** Keep reading while a controller is present, and wake when the browser announces one.
+/** Keep reading while a controller is present and the page is visible, and wake when either changes.
  * @param {(time: number) => boolean | void} read
- * @param {{ events?: EventTarget, getPads?: () => ArrayLike<Gamepad | null>, request?: (cb: FrameRequestCallback) => number, cancel?: (id: number) => void }} [environment]
+ * @param {{ events?: EventTarget, document?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null, getPads?: () => ArrayLike<Gamepad | null>, request?: (cb: FrameRequestCallback) => number, cancel?: (id: number) => void }} [environment]
  */
 export function watchControllers(read, environment = {}) {
   const events = environment.events ?? window
+  const doc = environment.document === undefined ? (typeof document === 'undefined' ? null : document) : environment.document
   const getPads = environment.getPads ?? (() => navigator.getGamepads?.() ?? [])
   const request = environment.request ?? requestAnimationFrame
   const cancel = environment.cancel ?? ((/** @type {number} */ id) => cancelAnimationFrame(id))
   let frame = 0
   let stopped = false
+  const hasPad = () => Array.from(getPads()).some((pad) => pad?.connected)
+  let connected = hasPad()
+  const active = () => !doc?.hidden
+  function pause() {
+    if (!frame) return
+    cancel(frame)
+    frame = 0
+  }
   function stop() {
     stopped = true
-    if (frame) cancel(frame)
-    events.removeEventListener?.('gamepadconnected', changed)
+    pause()
+    events.removeEventListener?.('gamepadconnected', connectedPad)
     events.removeEventListener?.('gamepaddisconnected', changed)
+    doc?.removeEventListener?.('visibilitychange', wake)
   }
   function tick(/** @type {number} */ time) {
     frame = 0
+    if (!active()) return
     if (read(time) === false) return stop()
-    if (Array.from(getPads()).some((pad) => pad?.connected)) changed()
+    connected = hasPad()
+    if (connected && active()) changed()
   }
   function changed() {
-    if (!stopped && !frame) frame = request(tick)
+    if (!stopped && !frame && active()) frame = request(tick)
   }
-  events.addEventListener?.('gamepadconnected', changed)
+  function connectedPad() {
+    connected = true
+    changed()
+  }
+  function wake() {
+    if (!active()) pause()
+    else if (connected || hasPad()) changed()
+  }
+  events.addEventListener?.('gamepadconnected', connectedPad)
   events.addEventListener?.('gamepaddisconnected', changed)
-  if (Array.from(getPads()).some((pad) => pad?.connected)) changed()
+  doc?.addEventListener?.('visibilitychange', wake)
+  if (connected) changed()
   return stop
 }
 
