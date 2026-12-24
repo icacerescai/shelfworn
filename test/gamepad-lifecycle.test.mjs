@@ -73,3 +73,58 @@ test('first-run and menu both use the controller lifecycle', async () => {
     assert.match(text, /watchControllers\(/, file)
   }
 })
+
+test('controller polling pauses when unfocused or hidden and wakes on the first frame back', () => {
+  const one = { index: 0, id: 'one', connected: true, buttons: [{ pressed: false }] }
+  const doc = Object.assign(new EventTarget(), { hidden: false, focused: true, hasFocus() { return this.focused } })
+  const h = harness([one])
+  let calls = 0
+  let presses = 0
+  input.watchControllers(() => {
+    calls++
+    if (h.getPads()[0]?.buttons[0]?.pressed) presses++
+  }, { ...h, document: doc })
+  assert.equal(h.frames.size, 1)
+  h.step()
+  assert.equal(calls, 1)
+  assert.equal(h.frames.size, 1)
+
+  // Unfocused window: stops immediately with zero frames queued.
+  doc.focused = false
+  h.events.dispatchEvent(new Event('blur'))
+  assert.equal(h.frames.size, 0)
+  h.step()
+  assert.equal(calls, 1)
+
+  // First press as soon as focus returns answers on the very next frame.
+  one.buttons[0].pressed = true
+  doc.focused = true
+  h.events.dispatchEvent(new Event('focus'))
+  assert.equal(h.frames.size, 1)
+  h.step()
+  assert.equal(presses, 1)
+
+  // Hidden page: stops immediately, wakes immediately when visible again.
+  doc.hidden = true
+  doc.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(h.frames.size, 0)
+  doc.hidden = false
+  doc.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(h.frames.size, 1)
+
+  // With no controller connected, focus and visibility changes schedule zero frames.
+  h.set([], 'gamepaddisconnected')
+  h.step()
+  assert.equal(h.frames.size, 0)
+  const before = calls
+  doc.focused = false
+  h.events.dispatchEvent(new Event('blur'))
+  doc.focused = true
+  h.events.dispatchEvent(new Event('focus'))
+  doc.hidden = true
+  doc.dispatchEvent(new Event('visibilitychange'))
+  doc.hidden = false
+  doc.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(h.frames.size, 0)
+  assert.equal(calls, before)
+})
