@@ -14,11 +14,11 @@ const completed = await Promise.all(paths.map(async path => {
   return text.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
 }))
 const images = flags.includes('--small') ? ['small'] : flags.includes('--large') ? ['large'] : ['small', 'large']
-const cases = flags.includes('--smoke') ? [[40, 'small', 4]] : flags.includes('--windows') ? [[40, 'large', 4]] : [40, 500].flatMap(n => images.flatMap(image => [4, 6].map(slow => [n, image, slow])))
+const cases = flags.includes('--smoke') ? [[40, 'small', 4]] : flags.includes('--short') ? [[40, 'small', 4], [40, 'large', 4]] : flags.includes('--windows') ? [[40, 'large', 4]] : [40, 500].flatMap(n => images.flatMap(image => [4, 6].map(slow => [n, image, slow])))
 const repeats = flags.includes('--smoke') ? 1 : 5
 
 async function run(which, scenario, repeat) {
-  const args = ['benchmarks/cover-speed.mjs', `--case=${scenario.join(',')}`, '--repeats=1', ...(flags.includes('--windows') ? ['--windows'] : []), ...(which === 0 ? ['--baseline'] : [])]
+  const args = ['benchmarks/cover-speed.mjs', `--case=${scenario.join(',')}`, '--repeats=1', ...(flags.includes('--windows') ? ['--windows'] : []), ...(flags.includes('--software') ? ['--software'] : []), ...(which === 0 ? ['--baseline'] : [])]
   const child = spawn(process.execPath, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
   let errors = ''

@@ -620,6 +620,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     async coverLocation(id) {
       const from = discs.get(id)?.cover
       if (!from || (from.picture && !('offset' in from.picture))) return null
+      // Leave small sources on the ordinary path, before any extra storage query.
+      if ((from.picture?.length ?? from.file.size) <= 128 * 1024) return null
       const actual = await place(from.file)
       if (actual.missing) return null
       return { path: from.file.path, offset: from.picture?.offset ?? 0, length: from.picture?.length ?? actual.size, fileSize: from.file.size, mtime: from.file.mtime }

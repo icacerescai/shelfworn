@@ -84,7 +84,8 @@ serve(async ({ url, body }) => {
     const requested = searchParams.get('size')
     const size = requested === '512' ? 512 : 1024
     const from = await library.coverLocation(id)
-    if (from && from.length > 0 && from.length <= 8 * 1024 * 1024) {
+    // Small originals cost less to read as they are than to make and keep a second copy.
+    if (from && from.length > 128 * 1024 && from.length <= 8 * 1024 * 1024) {
       const query = new URLSearchParams(Object.entries({ ...from, size }).map(([key, value]) => [key, String(value)]))
       const reduced = await fetch(`/native/cover?${query}`).catch(() => null)
       if (reduced?.ok) return { body: await reduced.blob() }

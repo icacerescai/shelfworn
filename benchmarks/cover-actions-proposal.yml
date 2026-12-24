@@ -1,0 +1,28 @@
+# Proposed one-off workflow: copy to .github/workflows/cover-benchmark.yml only after approval.
+name: cover benchmark (one-off)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: ./.github/actions/ready
+      - name: Compare main and this branch, one opening at a time
+        shell: pwsh
+        run: |
+          git fetch origin main:refs/remotes/origin/main
+          node benchmarks/cover-paired.mjs --short --software docs/cover-paired-ci-before.jsonl docs/cover-paired-ci-after.jsonl
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node benchmarks/cover-report.mjs docs/cover-paired-ci-before.jsonl docs/cover-paired-ci-after.jsonl | Out-File -FilePath docs/cover-paired-ci-report.md -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: cover-paired-ci
+          path: docs/cover-paired-ci-*
+          if-no-files-found: warn
+          retention-days: 7
