@@ -182,6 +182,28 @@ test('a swipe whose moves never came is still a swipe, not a tap on the case und
   assert.ok(log.includes('choose:3'))
 })
 
+test('a swipe that lost its last moves goes as far as the finger went', () => {
+  const swipe = (/** @type {number[]} */ ...xs) => {
+    const { state, gestures } = harness()
+    gestures.down({ id: 1, x: 324, y: 400, time: 0 })
+    xs.forEach((x, i) => gestures.move({ id: 1, x, y: 400, time: 20 + i * 35 }))
+    gestures.up({ id: 1, x: 72, y: 400, time: 250 })
+    return state.goal
+  }
+  const whole = swipe(290, 250, 210, 170, 130, 90, 72)
+  const cut = swipe(300)
+  assert.ok(cut > whole * 0.8, `${cut} of ${whole}`)
+})
+
+test('a case that the finger held still does not turn on when the finger slips a little as it leaves', () => {
+  const { log, gestures } = harness({ chosen: true })
+  gestures.down({ id: 1, x: 100, y: 400, time: 0 })
+  gestures.move({ id: 1, x: 200, y: 400, time: 50 })
+  const before = log.filter((e) => e === 'stopInertia').length
+  gestures.up({ id: 1, x: 201, y: 400, time: 400 })
+  assert.equal(log.filter((e) => e === 'stopInertia').length, before + 1)
+})
+
 test('pinch-to-zoom rolls back brief 1-finger move, pans zoomed case with 2 fingers, and ignores remaining finger on lift', () => {
   const { state, log, gestures } = harness({ chosen: true, opening: true, open: 1 })
   // Finger 1 moves slightly, then finger 2 lands within 120 ms -> rolls back tentative orbit.
