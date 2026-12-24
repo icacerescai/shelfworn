@@ -74,7 +74,7 @@ test('first-run and menu both use the controller lifecycle', async () => {
   }
 })
 
-test('controller polling pauses when unfocused or hidden and wakes on the first frame back', () => {
+test('controller polling pauses only when hidden, stays live while blurred, and wakes on the first frame back', () => {
   const one = { index: 0, id: 'one', connected: true, buttons: [{ pressed: false }] }
   const doc = Object.assign(new EventTarget(), { hidden: false, focused: true, hasFocus() { return this.focused } })
   const h = harness([one])
@@ -89,14 +89,21 @@ test('controller polling pauses when unfocused or hidden and wakes on the first 
   assert.equal(calls, 1)
   assert.equal(h.frames.size, 1)
 
-  // Unfocused window: stops immediately with zero frames queued.
+  // Unfocused but still visible (e.g. Shelfworn on a TV while typing elsewhere): keeps polling.
   doc.focused = false
   h.events.dispatchEvent(new Event('blur'))
+  assert.equal(h.frames.size, 1, 'blurring a visible window does not stop controller polling')
+  h.step()
+  assert.equal(calls, 2)
+
+  // Hidden page: stops immediately with zero frames queued.
+  doc.hidden = true
+  doc.dispatchEvent(new Event('visibilitychange'))
   assert.equal(h.frames.size, 0)
   h.step()
-  assert.equal(calls, 1)
+  assert.equal(calls, 2)
 
-  // First press as soon as focus returns answers on the very next frame,
+  // First press as soon as the page is visible again answers on the very next frame,
   // and tick must not call getPads() before read() (one-shot snapshots stay intact).
   let pulse = false
   const oneShot = () => {
@@ -110,9 +117,8 @@ test('controller polling pauses when unfocused or hidden and wakes on the first 
     if (oneShot()[0]?.buttons[0]?.pressed) seenOneShot++
   }, { ...h2, getPads: /** @type {any} */ (oneShot), document: doc })
   one.buttons[0].pressed = true
-  doc.focused = true
-  h.events.dispatchEvent(new Event('focus'))
-  h2.events.dispatchEvent(new Event('focus'))
+  doc.hidden = false
+  doc.dispatchEvent(new Event('visibilitychange'))
   pulse = true
   assert.equal(h.frames.size, 1)
   h.step()
@@ -120,23 +126,11 @@ test('controller polling pauses when unfocused or hidden and wakes on the first 
   assert.equal(presses, 1)
   assert.equal(seenOneShot, 1, 'read sees a one-shot press before tick checks connection state')
 
-  // Hidden page: stops immediately, wakes immediately when visible again.
-  doc.hidden = true
-  doc.dispatchEvent(new Event('visibilitychange'))
-  assert.equal(h.frames.size, 0)
-  doc.hidden = false
-  doc.dispatchEvent(new Event('visibilitychange'))
-  assert.equal(h.frames.size, 1)
-
-  // With no controller connected, focus and visibility changes schedule zero frames.
+  // With no controller connected, visibility changes schedule zero frames.
   h.set([], 'gamepaddisconnected')
   h.step()
   assert.equal(h.frames.size, 0)
   const before = calls
-  doc.focused = false
-  h.events.dispatchEvent(new Event('blur'))
-  doc.focused = true
-  h.events.dispatchEvent(new Event('focus'))
   doc.hidden = true
   doc.dispatchEvent(new Event('visibilitychange'))
   doc.hidden = false

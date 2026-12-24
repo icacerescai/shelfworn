@@ -3,9 +3,9 @@ const DEAD = 0.55
 const DELAY = 360
 const INTERVAL = 120
 
-/** Keep reading while a controller is present and the window is visible and focused, and wake when any of those changes.
+/** Keep reading while a controller is present and the page is visible, and wake when either changes.
  * @param {(time: number) => boolean | void} read
- * @param {{ events?: EventTarget, document?: { hidden?: boolean, hasFocus?: () => boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null, getPads?: () => ArrayLike<Gamepad | null>, request?: (cb: FrameRequestCallback) => number, cancel?: (id: number) => void }} [environment]
+ * @param {{ events?: EventTarget, document?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null, getPads?: () => ArrayLike<Gamepad | null>, request?: (cb: FrameRequestCallback) => number, cancel?: (id: number) => void }} [environment]
  */
 export function watchControllers(read, environment = {}) {
   const events = environment.events ?? window
@@ -17,7 +17,7 @@ export function watchControllers(read, environment = {}) {
   let stopped = false
   const hasPad = () => Array.from(getPads()).some((pad) => pad?.connected)
   let connected = hasPad()
-  const active = () => !doc?.hidden && (doc?.hasFocus ? doc.hasFocus() : true)
+  const active = () => !doc?.hidden
   function pause() {
     if (!frame) return
     cancel(frame)
@@ -28,8 +28,6 @@ export function watchControllers(read, environment = {}) {
     pause()
     events.removeEventListener?.('gamepadconnected', connectedPad)
     events.removeEventListener?.('gamepaddisconnected', changed)
-    events.removeEventListener?.('focus', wake)
-    events.removeEventListener?.('blur', pause)
     doc?.removeEventListener?.('visibilitychange', wake)
   }
   function tick(/** @type {number} */ time) {
@@ -52,8 +50,6 @@ export function watchControllers(read, environment = {}) {
   }
   events.addEventListener?.('gamepadconnected', connectedPad)
   events.addEventListener?.('gamepaddisconnected', changed)
-  events.addEventListener?.('focus', wake)
-  events.addEventListener?.('blur', pause)
   doc?.addEventListener?.('visibilitychange', wake)
   if (connected) changed()
   return stop
