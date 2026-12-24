@@ -151,7 +151,7 @@ private class PlayersPackets(context: Context, private val uri: Uri) : Packets, 
     override fun endTracks() { tracks = true }
     override fun seekMap(seekMap: SeekMap) { map = seekMap }
     override fun format(format: Format) { sound = format }
-    private fun room(more: Int) { if (count + more > bytes.size) bytes = bytes.copyOf((count + more) * 2) }
+    private fun room(more: Int) { val size = packetRoom(count, more, bytes.size); if (size > bytes.size) bytes = bytes.copyOf(size) }
     override fun sampleData(input: DataReader, length: Int, allowEndOfInput: Boolean, sampleDataPart: Int): Int {
         room(length)
         val n = input.read(bytes, count, length)
@@ -161,11 +161,21 @@ private class PlayersPackets(context: Context, private val uri: Uri) : Packets, 
     }
     override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) { room(length); data.readBytes(bytes, count, length); count += length }
     override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
+        if (offset < 0 || size < 0 || offset > count || size > count - offset) throw IOException("invalid packet")
         val end = count - offset
         ready.addLast(Packets.Packet(timeUs, bytes.copyOfRange(end - size, end)))
         System.arraycopy(bytes, end, bytes, 0, offset)
         count = offset
     }
+}
+
+// A FLAC frame can hold 65,535 samples in each of eight 32-bit channels (under 2 MiB).
+// Keep much more room for other containers, without letting a broken packet fill the heap.
+internal fun packetRoom(count: Int, more: Int, size: Int): Int {
+    val most = 32 * 1024 * 1024
+    if (count < 0 || more < 0 || count.toLong() + more > most) throw IOException("packet too large")
+    val needed = count + more
+    return if (needed <= size) size else minOf(most.toLong(), needed.toLong() * 2).toInt()
 }
 
 /** A file, decoded by Android. `want`: how many frames each second it has to give, if not its own. */
@@ -215,6 +225,7 @@ class Decoder(context: Context, uri: Uri, private val want: Int?) : Source {
             doubt = if (mime == MimeTypes.AUDIO_MPEG) min(3.0, 0.3 + seconds / 256) else 0.08
             own = format.sampleRate
             channels = format.channelCount
+            if (own <= 0 || channels <= 0) throw IOException("invalid sound format")
             encoding = if (format.pcmEncoding == Format.NO_VALUE) AudioFormat.ENCODING_PCM_16BIT else format.pcmEncoding
             var delay = max(0, format.encoderDelay)
             var padding = max(0, format.encoderPadding)
@@ -314,6 +325,7 @@ class Decoder(context: Context, uri: Uri, private val want: Int?) : Source {
                 val format = codec.outputFormat
                 own = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                 channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                if (own <= 0 || channels <= 0) throw IOException("invalid sound format")
                 encoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) format.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
             }
             if (o < 0) { if (Thread.interrupted()) throw InterruptedException(); continue }
