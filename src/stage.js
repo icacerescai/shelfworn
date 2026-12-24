@@ -434,6 +434,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let fine = createCanvas()
   /** For the first pictures of a movement, while the card wakes. */
   let quick = light ? null : createCanvas(true)
+  /** Whether recreating `quick` failed at the current size and light mode: never retried until either changes. */
+  let quickFailed = false
   /** The one being drawn on. */
   let on = fine
   const blurred = () => new WebGLRenderTarget(1, 1, { ...picture(), depthBuffer: false })
@@ -498,6 +500,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     for (const t of [softA, half, softB]) t.dispose()
     fine = createCanvas()
     quick = light ? null : createCanvas(true)
+    quickFailed = false
     on = fine
     ;[softA, half, softB] = [blurred(), blurred(), blurred()]
     finish.uniforms.uSharp.value = before.uniforms.uBefore.value = fine.shown.texture
@@ -506,6 +509,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     most = mostOf()
     made = ''
     room = 0
+    quickFailed = false
     return true
   }
 
@@ -528,6 +532,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const wanted = [w, h, ratio, sharp, samples, fullSize].join()
     if (lost || wanted === made) return true
     made = wanted
+    quickFailed = false
     const own = (w * h * ratio * ratio) / 1e6
     const k = fineness(own, sharp, fullSize)
     size.set(Math.round(w * ratio * k), Math.round(h * ratio * k))
@@ -565,6 +570,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     most = mostOf()
     made = ''
     room = 0
+    quickFailed = false
     fine.again()
     quick?.again()
     lightRoom()
@@ -748,7 +754,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     shared.uBend.value = 0.0035 * view.bend * z
     // Only what moves can be light: nobody sees it then. What stands still is always whole.
     const far = howFar(cases, view.zoom)
-    lightness = view.live && !light && !turned ? waking.next(performance.now(), far) : 0
+    lightness = view.live && !light && !quickFailed && !turned ? waking.next(performance.now(), far) : 0
     if (lightness > 1 && !quick) {
       quick = createCanvas(true)
       while (gl.getError() !== gl.NO_ERROR);
@@ -757,6 +763,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       if (!ok) {
         quick.dispose()
         quick = null
+        quickFailed = true
+        lightness = 0
       }
     }
     on = lightness > 1 && quick ? quick : fine

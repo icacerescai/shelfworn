@@ -2334,7 +2334,10 @@ function keepWhileHidden() {
   const seenSlots = placed.flatMap((p, i) => (p.seen ? [slots[i]] : []))
   const low = seenSlots.length ? Math.min(...seenSlots) : Math.round(state.goal)
   const high = seenSlots.length ? Math.max(...seenSlots) : Math.round(state.goal)
-  for (let slot = low - margin; slot <= high + margin; slot++) keep.add(rows.album(slot).id)
+  for (let slot = low - margin; slot <= high + margin; slot++) {
+    const album = rows.album(slot)
+    if (album) keep.add(album.id)
+  }
   return keep
 }
 /** Lets go of far covers, zoom/close-up caches and the waking buffer once the page has been hidden a minute. */

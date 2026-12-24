@@ -416,6 +416,17 @@ test('hidden eviction waits 60 s, keeps visible + neighbor + sounding skins, dro
       const id = cds.rows.album(slot).id
       assert.equal(cds.skins.get(id)?.skin, beforeVisibleSkins.get(id), `first swipe slot ${slot} must already be ready`)
     }
+
+    // 6. Empty shelf / unavailable row (rows.album returns undefined) hidden for 60 s: must neither throw nor skip shedding.
+    const origAlbum = cds.rows.album
+    cds.rows.album = () => undefined
+    cds.near.set('temp', { skin: { print: { dispose() { disposedTextures++ } }, label: { dispose() { disposedTextures++ } }, native: 2048 } })
+    const shedsBeforeEmpty = shedCalls
+    env.setHidden(true)
+    await env.advance(60000)
+    cds.rows.album = origAlbum
+    assert.equal(cds.near.size, 0, 'empty shelf after 60 s hidden must still drop near')
+    assert.equal(shedCalls, shedsBeforeEmpty + 1, 'empty shelf after 60 s hidden must still call stage.shed()')
   } finally {
     hooks.deregister()
   }

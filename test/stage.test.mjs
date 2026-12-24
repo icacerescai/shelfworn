@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { maskTexture, skinTexture } from '../src/stage.js'
 
 const pixels = (/** @type {number} */ width, /** @type {number} */ height) => ({ data: new Uint8ClampedArray(width * height * 4), width, height })
@@ -8,5 +10,184 @@ test('a plain colour asks the graphics for no smaller sizes, and a print does', 
   for (const make of [skinTexture, maskTexture]) {
     assert.equal(make(pixels(1, 1), 1).generateMipmaps, false)
     for (const [width, height] of [[2, 1], [1, 2], [128, 1344], [512, 512]]) assert.equal(make(pixels(width, height), 1).generateMipmaps, true, `${width}x${height}`)
+  }
+})
+
+test('failed lazy quick buffer allocation is not retried every frame until size or light mode changes', async () => {
+  const g = /** @type {any} */ (globalThis)
+  const savedWindow = g.window
+  g.window = { devicePixelRatio: 1 }
+
+  const R11F_G11F_B10F = 0x8c3a
+  const RGBA16F = 0x881a
+  const DEPTH_COMPONENT24 = 0x81a6
+  const OUT_OF_MEMORY = 0x0505
+  const FRAMEBUFFER_COMPLETE = 0x8cd5
+
+  let failQuick = false
+  let quickAttempts = 0
+  let pendingError = 0
+
+  const gl = {
+    RENDERBUFFER: 1, FRAMEBUFFER: 2, READ_FRAMEBUFFER: 3, DRAW_FRAMEBUFFER: 4,
+    COLOR_ATTACHMENT0: 5, DEPTH_ATTACHMENT: 6, COLOR_BUFFER_BIT: 7, NEAREST: 8,
+    RENDERER: 9, RENDERBUFFER_SAMPLES: 10, SAMPLES: 11, NO_ERROR: 0,
+    SYNC_GPU_COMMANDS_COMPLETE: 12, ALREADY_SIGNALED: 13, CONDITION_SATISFIED: 14,
+    R11F_G11F_B10F, RGBA16F, DEPTH_COMPONENT24, OUT_OF_MEMORY, FRAMEBUFFER_COMPLETE,
+    getExtension: () => null,
+    getParameter: () => 'Test GPU',
+    getInternalformatParameter: () => new Int32Array([8]),
+    createFramebuffer: () => ({}),
+    deleteFramebuffer() {},
+    createRenderbuffer: () => ({}),
+    deleteRenderbuffer() {},
+    bindRenderbuffer() {},
+    renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ _samples, /** @type {number} */ format) {
+      if (format === R11F_G11F_B10F) {
+        quickAttempts++
+        if (failQuick) pendingError = OUT_OF_MEMORY
+      }
+    },
+    getRenderbufferParameter: () => 4,
+    framebufferRenderbuffer() {},
+    checkFramebufferStatus: () => (pendingError ? 0 : FRAMEBUFFER_COMPLETE),
+    getError() { const e = pendingError; pendingError = 0; return e },
+    blitFramebuffer() {},
+    invalidateFramebuffer() {},
+    fenceSync: () => ({}),
+    flush() {},
+    clientWaitSync: () => 0,
+    deleteSync() {}
+  }
+
+  g.__STAGE_HOOKS = { gl }
+  const artPath = fileURLToPath(new URL('../src/art.js', import.meta.url))
+  const threePath = fileURLToPath(new URL('../node_modules/three/build/three.module.js', import.meta.url))
+  const loaderPath = fileURLToPath(new URL('../node_modules/three/examples/jsm/loaders/GLTFLoader.js', import.meta.url))
+
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const resolved = nextResolve(specifier, context)
+      if (context.parentURL?.includes('stage.js?test=') && (specifier === 'three' || specifier.includes('GLTFLoader') || specifier === './art.js')) {
+        return { ...resolved, url: `${resolved.url}?fake-stage` }
+      }
+      if (specifier === 'three' && context.parentURL?.includes('?fake-stage')) {
+        return { ...resolved, url: `${resolved.url}?fake-stage` }
+      }
+      return resolved
+    },
+    load(url, context, nextLoad) {
+      if (url.startsWith('file:')) {
+        const cleanUrl = url.split('?')[0]
+        const p = fileURLToPath(cleanUrl)
+        if (p === threePath && url.includes('?fake-stage')) {
+          const res = nextLoad(cleanUrl, context)
+          const src = typeof res.source === 'string' ? res.source : Buffer.from(/** @type {any} */ (res.source)).toString('utf8')
+          return {
+            format: 'module',
+            shortCircuit: true,
+            source: src.replace(
+              'export { ',
+              `class FakeWebGLRenderer {
+                constructor({ canvas }) {
+                  this.domElement = canvas
+                  this.autoClear = true
+                  this.toneMapping = 0
+                  this.outputColorSpace = ''
+                  this.info = { autoReset: true, reset() {} }
+                  this.capabilities = { getMaxAnisotropy: () => 8 }
+                  this.state = { bindFramebuffer() {}, bindTexture() {} }
+                  this.properties = { get: () => ({ __webglFramebuffer: {} }) }
+                }
+                getContext() { return globalThis.__STAGE_HOOKS.gl }
+                setRenderTarget() {}
+                setRenderTargetFramebuffer() {}
+                initRenderTarget() {}
+                setClearColor() {}
+                clear() {}
+                render() {}
+                compileAsync() { return Promise.resolve() }
+                setPixelRatio() {}
+                setSize(w, h) { this.domElement.width = w; this.domElement.height = h }
+              }
+              export { `
+            ).replace(/\bWebGLRenderer,/, 'FakeWebGLRenderer as WebGLRenderer,')
+          }
+        }
+        if (p === loaderPath) {
+          return {
+            format: 'module',
+            shortCircuit: true,
+            source: `
+              import { BufferGeometry, Float32BufferAttribute, Mesh } from 'three'
+              const names = ['print', 'mirror', 'edge', 'label_front', 'label_side', 'paper_right', 'paper_back', 'base', 'tray', 'rings', 'hub', 'inner', 'lid']
+              function tri() {
+                const g = new BufferGeometry()
+                g.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3))
+                g.setAttribute('normal', new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3))
+                g.setIndex([0, 1, 2])
+                return g
+              }
+              export class GLTFLoader {
+                async loadAsync() {
+                  const meshes = names.map((name) => Object.assign(new Mesh(tri()), { name }))
+                  return { scene: { traverse(fn) { for (const m of meshes) fn(m) } } }
+                }
+              }
+            `
+          }
+        }
+        if (p === artPath) {
+          return { format: 'module', shortCircuit: true, source: 'export const hairlines = () => ({})' }
+        }
+      }
+      return nextLoad(url, context)
+    }
+  })
+
+  try {
+    const { createStage } = await import(`../src/stage.js?test=${Date.now()}`)
+    const { Quaternion, Vector3 } = await import('three')
+    const canvas = /** @type {any} */ (Object.assign(new EventTarget(), { clientWidth: 1280, clientHeight: 720, width: 1280, height: 720 }))
+    const stage = await createStage(canvas, { light: () => false })
+    assert.equal(stage.resize({ sharp: 1, samples: 4 }), true)
+    assert.equal(stage.hasQuick(), true)
+
+    // Shed quick while hidden, then simulate OOM when moving frames try to recreate quick.
+    stage.shed()
+    assert.equal(stage.hasQuick(), false)
+    failQuick = true
+    quickAttempts = 0
+
+    const view = { fov: 42, wide: 1, fade: 1, close: 0, bend: 0, dim: 0, flat: 0, zoom: { z: 1, x: 0, y: 0 }, live: true }
+    const skin = { print: skinTexture(pixels(1, 1), 1), label: skinTexture(pixels(1, 1), 1), native: 1 }
+    const moved = (/** @type {number} */ x) => [{ position: new Vector3(x, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0 }]
+
+    // 10 moving frames (fresh Vector3 each frame like arrange() in main.js, so howFar stays high and waking stays at step 3):
+    // must try to allocate quick ONCE, remember the failure, and not retry on the next 9 frames.
+    for (let i = 0; i < 10; i++) stage.draw(moved(i % 2 ? 3 : -3), view)
+    assert.equal(quickAttempts, 1, `failed quick allocation must be attempted once, not every frame (got ${quickAttempts})`)
+    assert.equal(stage.hasQuick(), false)
+
+    // Changing size/level clears the remembered failure so quick can be allocated again when memory is available.
+    failQuick = false
+    assert.equal(stage.resize({ sharp: 0.8, samples: 2 }), true)
+    stage.draw(moved(4), view)
+    assert.equal(stage.hasQuick(), true, 'changing buffer size/level allows quick to be allocated again')
+
+    // Shed again, fail once, verify 5 frames still do 1 attempt, then changing light mode clears the remembered failure.
+    stage.shed()
+    failQuick = true
+    quickAttempts = 0
+    for (let i = 0; i < 5; i++) stage.draw(moved(i % 2 ? 3 : -3), view)
+    assert.equal(quickAttempts, 1, `failed quick allocation must stay latched at 1 attempt (got ${quickAttempts})`)
+    failQuick = false
+    assert.equal(stage.setLight(true), true)
+    assert.equal(stage.setLight(false), true)
+    assert.equal(stage.hasQuick(), true, 'changing light mode resets quick failure state')
+  } finally {
+    hooks.deregister()
+    g.window = savedWindow
+    delete g.__STAGE_HOOKS
   }
 })
