@@ -45,6 +45,7 @@ export async function pulsePad(page, kind, index, value = 1) {
   }, kind, index, value)
   await page.waitForFunction(() => {
     const w = /** @type {any} */ (window)
-    return w.pulsePoll > 0 && w.padPolls > w.pulsePoll
+    // After each reading the page also looks whether there is still a pad: the one after that has seen it let go.
+    return w.pulsePoll > 0 && w.padPolls > w.pulsePoll + 1
   }, { timeout: 30000 })
 }

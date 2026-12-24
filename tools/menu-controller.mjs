@@ -134,6 +134,8 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     for (const lang of ['en', 'es']) {
       await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
       await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[3]).click())
+      // What moves cannot be clicked: the menu unfolds, and so does its section.
+      await page.waitForFunction(() => { const menu = /** @type {HTMLDialogElement} */ (document.querySelector('#menu')); return menu.open && menu.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 10000 })
       await page.click(`#menu .menu-help .language [data-key=${lang}]`)
       assert.ok((await page.$eval('.menu-help .help-intro', (e) => e.textContent))?.includes(`Shelfworn ${version}`))
       for (const mode of ['keyboard', 'dualsense']) {

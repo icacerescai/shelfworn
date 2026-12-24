@@ -99,6 +99,7 @@ try {
         const w = /** @type {any} */ (window)
         w.secondPad = { ...w.fakePad, id: 'second controller', index: 1, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
         Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [w.fakePad, w.secondPad] })
+        const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: w.secondPad }); window.dispatchEvent(e)
         w.secondPad.buttons[9].pressed = true
       })
       await new Promise((resolve) => setTimeout(resolve, 500))
