@@ -8,7 +8,7 @@ android {
         applicationId 'dev.shelfworn.app'
         minSdk 26
         targetSdk 37
-        versionCode 4
+        versionCode 5
         versionName new groovy.json.JsonSlurper().parse(file('../../package.json')).version
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }

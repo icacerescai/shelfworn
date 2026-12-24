@@ -3,8 +3,10 @@
 // the first folder to the screen off. What it leaves in shots/device/ is for a person to look at.
 //
 //   node tools/android-device.mjs <app.apk> [--discs 500] [--part shelf | music]
+//   node tools/android-device.mjs <app.apk> --part update --over <older.apk>
 //
 // `shelf` is what many discs and a hand on the shelf do; `music` all that is heard, for which a few discs are enough.
+// `update` starts with the older one, puts the app over it as a person would, and looks at what it still knows.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -16,11 +18,13 @@ import { aroundDisc, discNow } from './hand.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { startTurn } from './android-turn.mjs'
 
-const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' } } })
+const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' }, over: { type: 'string' } } })
 if (!apk) throw new Error('which APK?')
-if (!['all', 'shelf', 'music'].includes(values.part)) throw new Error('which part?')
-const SHELF = values.part !== 'music'
-const MUSIC = values.part !== 'shelf'
+if (!['all', 'shelf', 'music', 'update'].includes(values.part)) throw new Error('which part?')
+if ((values.part === 'update') !== Boolean(values.over)) throw new Error('--part update and --over go together')
+const SHELF = ['all', 'shelf'].includes(values.part)
+const MUSIC = ['all', 'music'].includes(values.part)
+const UPDATE = values.part === 'update'
 const APP = values.app
 const FOLDER = 'Music/Shelfworn'
 const SHOTS = fileURLToPath(new URL('../shots/device/', import.meta.url))
@@ -206,7 +210,7 @@ try {
 
   // --- The first time --------------------------------------------------------------------------------------
   await shell(`pm uninstall ${APP}`).catch(() => {})
-  await adb('install', '-r', apk)
+  await adb('install', '-r', values.over ?? apk)
   const asks = await shell(`dumpsys package ${APP}`)
   for (const permission of ['MANAGE_EXTERNAL_STORAGE', 'READ_EXTERNAL_STORAGE', 'READ_MEDIA_AUDIO', 'WRITE_EXTERNAL_STORAGE']) assert.ok(!asks.includes(`android.permission.${permission}`), `it asks for ${permission}`)
   await shell('locksettings set-disabled false; settings put system accelerometer_rotation 0; settings put system user_rotation 0; svc power stayon true; input keyevent 224; wm dismiss-keyguard; cmd media_session volume --stream 3 --set 3; logcat -c')
@@ -265,6 +269,34 @@ try {
   await wait(3000)
   await shot('04-shelf')
   if (SHELF) console.log('    milliseconds each, afterwards:', JSON.stringify(await page(times, ...sample(30))))
+
+  // --- A newer one over it -----------------------------------------------------------------------------------
+  if (UPDATE) {
+    /** Which one is installed, as Android says. */
+    const installed = async () => {
+      const is = await shell(`dumpsys package ${APP}`)
+      return { code: Number(/versionCode=(\d+)/.exec(is)?.[1]), name: /versionName=(\S+)/.exec(is)?.[1] }
+    }
+    const knows = () => page(() => ({ discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id), language: localStorage.getItem('language'), touches: localStorage.getItem('touch-volume') }))
+    await page(() => { localStorage.setItem('language', 'es'); localStorage.setItem('touch-volume', '0.25') })
+    const [older, known] = [await installed(), await knows()]
+    await shell('input keyevent 3')
+    await wait(8000) // Chromium writes down what a page keeps every few seconds
+    await shell('logcat -c')
+    await adb('install', '-r', apk)
+    const newer = await installed()
+    assert.equal(newer.name, JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version)
+    assert.ok(newer.code > older.code, `${newer.code} does not come after ${older.code}`)
+    await start()
+    await connect()
+    await until(async () => (await state()).shown, 'the shelf, after the update', 60000)
+    assert.deepEqual(await knows(), known)
+    assert.equal((await state()).dialog, '', 'it asks for something again')
+    assert.equal(await page('document.documentElement.lang'), 'es')
+    await wait(3000)
+    await shot('04-updated')
+    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs and the settings`)
+  }
 
   // --- The hand --------------------------------------------------------------------------------------------
   film('film-2-disc', 170)
@@ -357,7 +389,7 @@ try {
   await shot('06-open')
   if (SHELF) await turnCase('open')
   ok('a tap takes a disc out, and another opens it')
-  if (MUSIC) {
+  if (MUSIC || UPDATE) {
     await press('#play')
     await plays(true, 'the music')
     await until(audible, 'a sound that Android hears')
@@ -365,7 +397,8 @@ try {
     await wait(1500)
     await shot('07-playing')
     ok('it plays: Android knows the song by its name')
-
+  }
+  if (MUSIC) {
     // --- The disc under a finger -------------------------------------------------------------------------------
     // From near the start of the second song: half a turn on, and then back until it is in the first.
     await shell('cmd media_session dispatch next')

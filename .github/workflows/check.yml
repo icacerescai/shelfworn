@@ -127,6 +127,10 @@ jobs:
   upgrade:
     needs: plan
     if: needs.plan.outputs.upgrade == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['0.1.0', '0.3.0']
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -137,19 +141,19 @@ jobs:
       - run: npm run installer
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Shelfworn-Setup-upgrade-test
+          name: Shelfworn-Setup-upgrade-test-${{ matrix.from }}
           path: dist/Shelfworn-Setup.exe
           if-no-files-found: error
           retention-days: 7
-      - name: Upgrade from the published 0.1.0
+      - name: Upgrade from the published ${{ matrix.from }}
         shell: powershell
         run: |
           [Environment]::CurrentDirectory = $PWD
-          & tools\upgrade.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path
+          & tools\upgrade.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path -From ${{ matrix.from }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:
-          name: upgrade-consent-screenshots
+          name: upgrade-consent-screenshots-${{ matrix.from }}
           path: ${{ runner.temp }}/shelfworn-upgrade-shots/
           if-no-files-found: ignore
           retention-days: 7

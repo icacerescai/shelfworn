@@ -1,5 +1,5 @@
 # Never run this against a person's installation: it removes the installed program afterwards.
-param([Parameter(Mandatory)] [string] $Installer, [ValidateSet('0.1.0', '0.2.0')] [string] $From = '0.1.0')
+param([Parameter(Mandatory)] [string] $Installer, [ValidateSet('0.1.0', '0.2.0', '0.3.0')] [string] $From = '0.1.0')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:RUNNER_TEMP) { throw 'Only for a disposable GitHub Actions runner' }
 $data = Join-Path $env:LOCALAPPDATA 'Shelfworn'
@@ -14,7 +14,10 @@ if ($From -eq '0.1.0') {
   $phases = @('after', 'yes', 'mouse', 'offline', 'missing')
   $song = 'Album\track.flac'
 } else {
-  $expected = 'f58856c71d961f42587bbb6448b8b00b86759ee0ca9e2bcab1489096047a74bb'
+  $expected = @{
+    '0.2.0' = 'f58856c71d961f42587bbb6448b8b00b86759ee0ca9e2bcab1489096047a74bb'
+    '0.3.0' = '21c69414effc8ab0c2c6f715d494533be13c6660497bc06f3447356661e29f6a'
+  }[$From]
   $check = 'tools/upgrade-scratch.mjs'
   $phases = @('after')
   $song = 'Album\01 First.wav'
@@ -32,7 +35,7 @@ $uninstaller = $entry.UninstallString -replace '^"([^"]+)".*$', '$1'
 $folder = Split-Path $uninstaller
 $program = Join-Path $folder 'Shelfworn.exe'
 Assert-That (Test-Path $program) "$From program exists"
-node $check $program before
+node $check $program before $From
 if ($LASTEXITCODE -ne 0) { throw "Could not prepare the library in $From" }
 $settingsHash = (Get-FileHash (Join-Path $data 'settings.json')).Hash
 $libraryHash = (Get-FileHash (Join-Path $data 'library.json')).Hash
