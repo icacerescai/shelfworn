@@ -1,0 +1,95 @@
+// What the phone's page asks of the graphics while it opens. They are given nothing to stumble on: no picture before
+// there is something to draw it on, and no smaller sizes of what is already a single pixel, for which some phones close
+// the app. And if they are taken away meanwhile, the shelf comes by itself once they are back.
+//
+//   node tools/opening.mjs [--page folder]     with another build of the page
+import assert from 'node:assert/strict'
+import { parseArgs } from 'node:util'
+import { openPhone } from './made-phone.mjs'
+
+const { values } = parseArgs({ options: { page: { type: 'string' } } })
+const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * In the page: writes down each error of the graphics and each texture asked for its smaller sizes.
+ * @param {'models' | 'room' | null} fall when they are taken away, for a moment: as the models load, or as the room is lit
+ */
+function watch(fall) {
+  const card = Object.assign(window, { card: { errors: /** @type {string[]} */ ([]), smaller: /** @type {string[]} */ ([]), back: 0 } }).card
+  const proto = /** @type {any} */ (WebGL2RenderingContext.prototype)
+  const { getError, getParameter, isContextLost } = proto
+  /** @type {WeakMap<object, [number, number]>} */
+  const sizes = new WeakMap()
+  const held = (/** @type {any} */ gl) => getParameter.call(gl, gl.TEXTURE_BINDING_2D)
+  let framed = 0
+  for (const name of ['blitFramebuffer', 'invalidateFramebuffer', 'renderbufferStorageMultisample', 'texImage2D', 'texStorage2D', 'texSubImage2D', 'framebufferTexture2D', 'generateMipmap', 'drawElements', 'drawArrays']) {
+    const own = proto[name]
+    proto[name] = function (/** @type {any[]} */ ...args) {
+      const answer = own.apply(this, args)
+      if (fall === 'room' && name === 'framebufferTexture2D' && ++framed === 30) this.getExtension('WEBGL_lose_context').loseContext()
+      if (isContextLost.call(this) || fall) return answer
+      if (args[0] === this.TEXTURE_2D) {
+        if (name === 'texStorage2D') sizes.set(held(this), [args[3], args[4]])
+        if (name === 'generateMipmap') card.smaller.push((sizes.get(held(this)) ?? []).join('x'))
+      }
+      const error = getError.call(this)
+      if (error) card.errors.push(`${name}: 0x${error.toString(16)}`)
+      return answer
+    }
+  }
+  const canvases = /** @type {any} */ (HTMLCanvasElement.prototype)
+  const { getContext } = canvases
+  canvases.getContext = function (/** @type {string} */ kind, /** @type {any} */ how) {
+    const gl = getContext.call(this, kind, how)
+    if (!fall || !gl || kind !== 'webgl2' || this.dataset.watched) return gl
+    this.dataset.watched = 'yes'
+    const tool = gl.getExtension('WEBGL_lose_context')
+    this.addEventListener('webglcontextlost', () => setTimeout(() => tool?.restoreContext(), 300))
+    this.addEventListener('webglcontextrestored', () => card.back++)
+    if (fall === 'models') setTimeout(() => tool?.loseContext())
+    return gl
+  }
+}
+
+/** Opens the page as on the first day. @param {'models' | 'room' | null} fall */
+async function open(fall) {
+  const { page, port, wrong, close } = await openPhone({ discs: 20, given: values.page })
+  try {
+    await page.evaluateOnNewDocument(watch, fall)
+    await page.goto(`http://127.0.0.1:${port}/`)
+    await page.waitForSelector('#music[open]')
+    await page.tap('#choose')
+    await page.waitForSelector('#folders input')
+    await page.tap('#done')
+    const came = await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 20000 }).then(() => true, () => false)
+    await wait(2500) // its entrance
+    const card = await page.evaluate(() => /** @type {{ errors: string[], smaller: string[], back: number }} */ (/** @type {any} */ (window).card))
+    /** How much of the picture is not black. */
+    const lit = came ? await page.evaluate(() => {
+      const { cds } = /** @type {any} */ (window)
+      cds.freeze(true)
+      cds.render()
+      const gl = /** @type {WebGL2RenderingContext} */ (cds.stage.renderer.getContext())
+      const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4)
+      gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      let seen = 0
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 75) seen++
+      return seen / (pixels.length / 4)
+    }) : 0
+    return { ...card, lit, wrong }
+  } finally {
+    await close()
+  }
+}
+
+const [whole, models, room] = await Promise.all([open(null), open('models'), open('room')])
+assert.ok(whole.lit > 0.1 && whole.smaller.length > 0, `there is a shelf to begin with: ${JSON.stringify(whole)}`)
+const came = (/** @type {typeof whole} */ { back, lit }) => back === 1 && lit > whole.lit * 0.8
+assert.deepEqual(
+  { errors: whole.errors, single: whole.smaller.filter((size) => size === '1x1'), afterTheModels: came(models), afterTheRoom: came(room) },
+  { errors: [], single: [], afterTheModels: true, afterTheRoom: true }
+)
+assert.deepEqual(whole.wrong, [])
+console.log(`ok  the shelf opens with no complaint of the graphics, and none of ${whole.smaller.length} textures was asked in vain`)
+console.log('ok  taken away as the models load or as the room is lit, and given back, the shelf comes')
+process.exit(0)

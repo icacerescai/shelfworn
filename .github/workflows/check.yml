@@ -106,6 +106,7 @@ jobs:
       - uses: ./.github/actions/ready
       - run: node tools/scratch.mjs
       - run: node tools/swipe.mjs
+      - run: node tools/opening.mjs
       - run: node tools/android.mjs
 
   # The same in the program itself.
