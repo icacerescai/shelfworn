@@ -4,7 +4,7 @@ import { CHOICES, KEYS, NAMES } from './video.js'
 import { KEYS as HELP_KEYS } from './words.js'
 import { keyGroups } from './keys.js'
 import { SKINS, getSkin, setSkin, onSkinChange } from './skin.js'
-import { createDirectionRepeater } from './controller-input.js'
+import { createDirectionRepeater, watchControllers } from './controller-input.js'
 import { CREDIT, GITHUB, PRIVACY } from './links.js'
 
 export const SECTIONS = ['music', 'appearance', 'video', 'help']
@@ -463,9 +463,8 @@ export function createMenu(opener, panel, page) {
       }
     }
     held = pressed
-    requestAnimationFrame(pollGamepad)
   }
-  requestAnimationFrame(pollGamepad)
+  watchControllers(pollGamepad)
   // Outside it is its backdrop, which is the panel itself: that click closes it, and is for nothing else.
   panel.addEventListener('click', (e) => {
     const box = panel.getBoundingClientRect()
