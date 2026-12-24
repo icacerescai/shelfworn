@@ -16,7 +16,12 @@ const ratio = (a, b, field) => `${(median(a.map(x => x[field])) / median(b.map(x
 const key = r => `${r.n}|${r.image}|${r.slow}|${r.opening}`
 const values = (group, period, field) => group.flatMap(r => r[period].map(job => job[field]).filter(value => Number.isFinite(value)))
 const select = (all, item) => all.filter(r => key(r) === key(item))
-const [before, after] = await Promise.all(process.argv.slice(2, 4).map(records))
+const [before, first, ...refinements] = await Promise.all(process.argv.slice(2).map(records))
+let after = first
+for (const refined of refinements) {
+  const keys = new Set(refined.map(key))
+  after = [...after.filter(r => !keys.has(key(r))), ...refined]
+}
 const cases = before.filter((r, i) => before.findIndex(x => key(x) === key(r)) === i)
 
 console.log('| Albums | JPEG | CPU | Opening | Before open | After open | Open speedup | Before swipe | After swipe | Swipe speedup |')
@@ -62,5 +67,6 @@ for (const item of cases) {
 }
 const server = after.flatMap(record => record.serverSteps)
 const hits = server.filter(step => step.hit).map(step => step.read)
-const misses = server.filter(step => !step.hit).map(step => step.transform)
-console.log(`\nMock cache: ${hits.length} hits, disk-read median/worst ${pair(hits)} ms; ${misses.length} misses, resize/encode median/worst ${pair(misses)} ms.`)
+const misses = server.filter(step => !step.hit && !step.bypass).map(step => step.transform)
+const bypasses = server.filter(step => step.bypass).length
+console.log(`\nMock cache: ${hits.length} hits, disk-read median/worst ${pair(hits)} ms; ${misses.length} misses, resize/encode median/worst ${pair(misses)} ms; ${bypasses} already-small images returned directly.`)

@@ -29,7 +29,11 @@ const sizes = { small: 375, large: 2030 }
 const windows = process.argv.includes('--windows')
 const software = process.argv.includes('--software')
 const frameProbe = process.argv.includes('--frames')
-const selected = process.argv.includes('--smoke') ? [{ n: 40, image: process.argv.includes('--large') ? 'large' : 'small', slow: process.argv.includes('--six') ? 6 : 4, repeat: 1 }] : windows ? [{ n: 40, image: 'large', slow: 4, repeat: 5 }] : [40, 500].flatMap(n => ['small', 'large'].flatMap(image => [4, 6].map(slow => ({ n, image, slow, repeat: 5 }))))
+const images = process.argv.includes('--small-only') ? ['small'] : process.argv.includes('--large-only') ? ['large'] : ['small', 'large']
+const chosen = process.argv.find(arg => arg.startsWith('--case='))?.slice(7).split(',')
+const repeats = Number(process.argv.find(arg => arg.startsWith('--repeats='))?.slice(10) ?? 5)
+if (chosen && (!['40', '500'].includes(chosen[0]) || !['small', 'large'].includes(chosen[1]) || !['4', '6'].includes(chosen[2]) || !Number.isInteger(repeats) || repeats < 1)) throw new Error('Invalid --case or --repeats')
+const selected = chosen ? [{ n: Number(chosen[0]), image: chosen[1], slow: Number(chosen[2]), repeat: repeats }] : process.argv.includes('--smoke') ? [{ n: 40, image: process.argv.includes('--large') ? 'large' : 'small', slow: process.argv.includes('--six') ? 6 : 4, repeat: 1 }] : windows ? [{ n: 40, image: 'large', slow: 4, repeat: 5 }] : [40, 500].flatMap(n => images.flatMap(image => [4, 6].map(slow => ({ n, image, slow, repeat: 5 }))))
 
 // The measured code is instrumented in transit, never changed on disk. Clocks use timeOrigin
 // so that jobs sent by the page and received by its worker can be compared.
@@ -90,6 +94,10 @@ for (const scenario of selected) {
     if (url.pathname.startsWith('/api/cover/')) {
       const requested = Number(url.searchParams.get('size'))
       if (![512, 1024].includes(requested)) { res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }); return res.end(image) }
+      if (image.length <= 128 * 1024 && sizes[scenario.image] <= requested) {
+        serverSteps.push({ hit: false, read: 0, transform: 0, bypass: true })
+        res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }); return res.end(image)
+      }
       const target = join(cacheDir, `${url.pathname.split('/').pop()}-${requested}.webp`)
       const start = performance.now()
       let hit = true
@@ -104,7 +112,7 @@ for (const scenario of selected) {
         await writeFile(target, result)
       }
       serverSteps.push({ hit, read, transform })
-      res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'no-store' }); return res.end(result)
+      res.writeHead(200, { 'content-type': result[0] === 0xff ? 'image/jpeg' : 'image/webp', 'cache-control': 'no-store' }); return res.end(result)
     }
     if (url.pathname === '/api/alive') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); res.write(': alive\n\n'); return }
     if (url.pathname.startsWith('/api/')) {
