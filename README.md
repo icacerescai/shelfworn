@@ -4,7 +4,7 @@
 
 <p align="center"><b>Your music files, back in their cases.</b><br>Shelfworn shows the music on your PC or your phone as CDs in 3D.</p>
 
-<p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/download/v0.3.1-android/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
+<p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
 
 ## 1. Take one out
 
@@ -60,7 +60,7 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 **Windows.** [Download Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may show a warning. We may apply for code signing again later: [Code signing policy](docs/code-signing-policy.md). [Installation details](docs/guide.md#get-it).
 
-**Android.** [Download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/download/v0.3.1-android/Shelfworn-Android.apk) on your phone, with Android 8 or newer, and open it. If Android asks, allow your browser to install apps. So far it has been tried on few real phones. [Installation details](docs/guide.md#on-android).
+**Android.** [Download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) on your phone, with Android 8 or newer, and open it. If Android asks, allow your browser to install apps. So far it has been tried on few real phones. [Installation details](docs/guide.md#on-android).
 
 ## Your files stay yours
 
@@ -86,7 +86,7 @@ Today it is only music and only as CDs, on Windows and on Android. If you like w
 - [Listen from a telephone](docs/telephone.md), for who runs it from the code
 - [Licences](docs/licences.md) of the libraries, the sounds and the rest
 - [How the app for Android is made](docs/android.md)
-- [Release notes](docs/releases/0.3.0.md)
+- [Release notes](docs/releases/0.3.2.md)
 
 <sub>Shelfworn is free software under the [GPL, version 3 or later](LICENSE). The discs, the names and the verses in the drawings are invented. The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 and PS2 belong to their owner, who has nothing to do with Shelfworn.</sub>
 

@@ -74,6 +74,9 @@ function Remove-It([switch] $Forever) {
 Remove-It
 Assert-That ((Get-FileHash (Join-Path $data 'settings.json')).Hash -eq $kept) 'without anybody to answer, what it knew stays'
 Install-It
+$mine = Join-Path $data 'mine.txt'
+Set-Content $mine 'a file that Shelfworn did not make'
 Remove-It -Forever
 Start-Sleep 2
-Assert-That (-not (Test-Path $data)) 'with a yes, nothing of it is left'
+$left = @(Get-ChildItem $data -Recurse -Force | ForEach-Object { $_.FullName })
+Assert-That ($left.Count -eq 1 -and $left[0] -eq $mine) "with a yes, nothing of it is left, and a person's own file is: $left"

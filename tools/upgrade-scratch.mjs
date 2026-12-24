@@ -10,8 +10,8 @@ import { wavFile } from './made.mjs'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'only on a disposable GitHub Actions runner')
 assert.ok(process.env.RUNNER_TEMP)
-const [program, phase] = process.argv.slice(2)
-assert.ok(program && ['before', 'after'].includes(phase))
+const [program, phase, from] = process.argv.slice(2)
+assert.ok(program && (phase === 'after' || (phase === 'before' && from)))
 const music = join(process.env.RUNNER_TEMP, 'shelfworn-upgrade-music')
 const snapshot = join(process.env.RUNNER_TEMP, 'shelfworn-songs.json')
 const seconds = 20
@@ -25,7 +25,7 @@ const { page } = app
 try {
   const config = await page.evaluate(async () => (await fetch('/api/config')).json())
   const candidate = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
-  assert.equal(config.about.version, phase === 'before' ? '0.2.0' : candidate)
+  assert.equal(config.about.version, phase === 'before' ? from : candidate)
   if (phase === 'before') {
     await page.waitForSelector('#music[open]')
     await page.waitForSelector('#choose:enabled')

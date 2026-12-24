@@ -123,9 +123,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-  # Put the very same installer over the last desktop release, on another clean PC.
+  # Put the very same installer over each desktop release that people may have, each on another clean PC. check.yml does 0.1.0.
   upgrade:
     needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['0.2.0', '0.3.0']
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -139,11 +143,11 @@ jobs:
       - shell: bash
         working-directory: dist
         run: sha256sum -c Shelfworn-Setup.exe.sha256
-      - name: Upgrade from the published 0.2.0 and scratch across songs
+      - name: Upgrade from the published ${{ matrix.from }} and scratch across songs
         shell: powershell
         run: |
           [Environment]::CurrentDirectory = $PWD
-          & tools\upgrade.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path -From 0.2.0
+          & tools\upgrade.ps1 (Resolve-Path dist\Shelfworn-Setup.exe).Path -From ${{ matrix.from }}
   # The page in a browser without a graphics card, with made-up discs.
   page:
     runs-on: windows-latest
