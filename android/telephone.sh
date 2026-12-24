@@ -1,36 +1,52 @@
 #!/usr/bin/env bash
-# A telephone for the checks, on a machine of GitHub's. It takes minutes to start: `start` leaves it at it while the app is
-# built, and `ready` waits for it. What it says is in shots/emulator.txt.
+# A telephone for the checks, on a machine of GitHub's. It takes minutes to be there: `start` leaves it at it while the app is
+# built, and `ready` waits for it. What it says is in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANDROID_AVD_HOME="$PWD/.avd"
 image='system-images;android-36;google_apis;x86_64'
+adb=$ANDROID_HOME/platform-tools/adb
+get() { (yes 2>/dev/null || true) | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$@" > /dev/null; }
 case "${1:-}" in
   start)
+    mkdir -p "$ANDROID_AVD_HOME" shots
     echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
     sudo udevadm control --reload-rules
     sudo udevadm trigger --name-match=kvm
-    # For the made-up songs.
+    # ffmpeg is for the made-up songs.
     (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null) &
     songs=$!
-    export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-    (yes 2>/dev/null || true) | sdkmanager --install emulator platform-tools 'platforms;android-37.2' 'build-tools;37.0.0' "$image" > /dev/null
-    mkdir -p "$ANDROID_AVD_HOME" shots
-    echo no | avdmanager create avd --name telephone --package "$image" --device pixel_6
-    nohup "$ANDROID_HOME/emulator/emulator" -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3 > shots/emulator.txt 2>&1 &
+    # What Gradle needs comes first, and the telephone, which is a lot more, while it builds.
+    get platform-tools 'platforms;android-37.2' 'build-tools;37.0.0'
+    nohup bash "$0" turn-on > shots/emulator.txt 2>&1 &
+    echo $! > shots/emulator.pid
     wait "$songs"
     ;;
+  turn-on)
+    get emulator "$image"
+    echo no | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name telephone --package "$image" --device pixel_6
+    exec "$ANDROID_HOME/emulator/emulator" -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3
+    ;;
   ready)
-    adb=$ANDROID_HOME/platform-tools/adb
     until [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-      pgrep -f 'avd telephone' > /dev/null || { cat shots/emulator.txt; exit 1; }
+      kill -0 "$(cat shots/emulator.pid)" 2>/dev/null || { cat shots/emulator.txt; exit 1; }
       sleep 2
     done
+    echo "it is on after $SECONDS s"
     # There is no graphics card: a picture of 360 by 800 points is drawn with fewer pixels.
     "$adb" shell 'wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
     # An app of Android's own that hangs would leave its window over ours.
     "$adb" shell settings put global hide_error_dialogs 1
     "$adb" shell 'dumpsys webviewupdate | grep -m1 "Current WebView package"'
+    # One that has just been turned on is busy with itself, and slow to hear a finger or to read a song: nobody's telephone is
+    # like that when they open the app. It is ready when it rests for ten seconds, or after two minutes all the same.
+    calm=0
+    for _ in $(seq 24); do
+      rest=$("$adb" shell 'head -1 /proc/stat; sleep 5; head -1 /proc/stat' | awk '{ all = 0; for (i = 2; i <= 9; i++) all += $i; if (NR == 1) { a = all; r = $5 + $6 } else printf "%d", ($5 + $6 - r) * 100 / (all - a) }')
+      if [ "$rest" -ge 75 ]; then calm=$((calm + 1)); else calm=0; fi
+      echo "resting $rest% of the time, $SECONDS s"
+      [ "$calm" -lt 2 ] || break
+    done
     ;;
   *) echo 'start or ready' >&2; exit 1 ;;
 esac

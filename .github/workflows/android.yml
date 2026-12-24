@@ -62,12 +62,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: ./.github/actions/ready
-      - uses: ./.github/actions/gradle
-        id: gradle
       - name: Start a telephone
         timeout-minutes: 6
         run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+        id: gradle
       - name: Made-up songs for the disc, in each format
         run: node tools/android-tones.mjs
       - name: Build
@@ -113,11 +113,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: ./.github/actions/ready
-      - uses: ./.github/actions/gradle
       - name: Start a telephone
         timeout-minutes: 6
         run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
       - name: Build
         working-directory: android
         run: ./gradlew --console=plain :app:assembleRelease
