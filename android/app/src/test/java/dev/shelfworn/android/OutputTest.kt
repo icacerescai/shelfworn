@@ -32,6 +32,43 @@ class OutputTest {
         assertEquals(now + 20_000_000, written.heardAt(written.frames())!!.toDouble().toLong())
     }
 
+    @Test fun knowsHowOldThePlaceIsThatThePlayerSays() {
+        var time = 0L
+        val ear = PlayerEar(Proxy.newProxyInstance(AudioSink::class.java.classLoader, arrayOf(AudioSink::class.java)) { _, method, _ -> if (method.name == "getCurrentPositionUs") time else null } as AudioSink)
+        fun look(at: Long) { time = at; ear.getCurrentPositionUs(false) }
+        fun old() = ear.looked.since(System.nanoTime() + 200_000_000)
+        val stops = mapOf<String, () -> Unit>("a pause" to { ear.pause() }, "a seek or another song" to { ear.flush() }, "going on" to { ear.play() }, "the end" to { ear.reset() })
+        for ((what, stop) in stops) {
+            look(1_000_000)
+            look(1_100_000)
+            assertEquals("it goes", 0.2, old(), 0.05)
+            stop()
+            assertEquals("after $what nothing of before counts", 0.0, old(), 0.0)
+            look(5_000_000)
+            assertEquals("after $what it may not go yet", 0.0, old(), 0.0)
+            look(5_100_000)
+            assertEquals("after $what it goes again", 0.2, old(), 0.05)
+            stop()
+        }
+        look(AudioSink.CURRENT_POSITION_NOT_SET)
+        look(1_000_000)
+        assertEquals("it did not say where it was", 0.0, old(), 0.0)
+        val looked = Looked()
+        looked.at(1000, 1_000_000_000)
+        looked.at(2000, 1_100_000_000)
+        looked.at(2000, 1_200_000_000)
+        assertEquals("it stands still by itself", 0.0, looked.since(1_300_000_000), 0.0)
+        looked.at(3000, 1_300_000_000)
+        assertEquals("never more than half a second", 0.5, looked.since(9_000_000_000), 0.0)
+    }
+    @Test fun theSongGoesOnFromWhereThePlayerSaidButNotPastItsEnd() {
+        assertEquals(5.2, Deck.goneOn(5.0, 0.2, 1f, 30.0), 1e-9)
+        assertEquals("at another speed", 5.3, Deck.goneOn(5.0, 0.2, 1.5f, 30.0), 1e-6)
+        assertEquals("at its end", 30.0, Deck.goneOn(29.9, 0.2, 1f, 30.0), 0.0)
+        assertEquals("a file that lasts more than it says", 30.1, Deck.goneOn(30.1, 0.2, 1f, 30.0), 0.0)
+        assertEquals("nobody knows how long it is", 30.1, Deck.goneOn(29.9, 0.2, 1f, -9223372036854775.0), 1e-9)
+    }
+
     private class Sink {
         /** Each buffer that came, and what was in it. */
         val buffers: MutableSet<ByteBuffer> = Collections.newSetFromMap(IdentityHashMap())

@@ -32,6 +32,24 @@ import kotlin.math.min
 import kotlin.math.roundToLong
 
 /**
+ * The player only looks at its clock when it has something to do, up to a quarter of a second apart, and the place it says is
+ * the one of the last time. This knows how long ago that was: the music went on meanwhile, unless its clock stands still.
+ */
+class Looked {
+    private var time = C.TIME_UNSET
+    private var at = 0L
+    /** Paused, or on its way to another place: what it said before is of no use for what comes. */
+    @Synchronized fun stopped() { time = C.TIME_UNSET; at = 0 }
+    /** The player's clock said `time`, in microseconds, at this moment. Only once it moves is it known that it goes. */
+    @Synchronized fun at(time: Long, nanos: Long) {
+        if (this.time != C.TIME_UNSET && time > this.time) at = nanos else if (nanos - at > 50_000_000) at = 0
+        this.time = time
+    }
+    /** Seconds since then. */
+    @Synchronized fun since(nanos: Long) = if (at == 0L) 0.0 else ((nanos - at) / 1e9).coerceIn(0.0, 0.5)
+}
+
+/**
  * Listens to what the player sends to the phone's sound, only when it is told to: a piece of it after a seek, to know which
  * music it is, and which moment is being heard. The player is asked for one place, and may start at another nearby.
  * It can also shut the player's mouth, and open it at a moment of the music: a change of volume is heard sooner or later on each phone.
@@ -51,6 +69,8 @@ class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
     private var flushed = false
     private var heardTime = C.TIME_UNSET
     private var heardAt = 0L
+    /** How old the place is that the player says. */
+    val looked = Looked()
     /** From when on it is heard, in the player's own clock. */
     @Volatile private var opening = Double.NEGATIVE_INFINITY
     private var given = 0.0
@@ -77,8 +97,11 @@ class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
         val format = audioSinkConfig.format
         synchronized(this) { rate = format.sampleRate; channels = format.channelCount; encoding = format.pcmEncoding; count = 0 }
     }
+    override fun play() { looked.stopped(); super.play() }
+    override fun pause() { super.pause(); looked.stopped() }
     override fun flush() {
         super.flush()
+        looked.stopped()
         synchronized(this) { theirs = null; ours = null; given = 0.0; if (listening) { flushed = true; count = 0; seen = C.TIME_UNSET; heardTime = C.TIME_UNSET } }
     }
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
@@ -93,7 +116,7 @@ class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
         if (done) synchronized(this) { theirs = null; ours = null }
         return done
     }
-    override fun reset() { super.reset(); synchronized(this) { theirs = null; ours = null; given = 0.0 } }
+    override fun reset() { super.reset(); looked.stopped(); synchronized(this) { theirs = null; ours = null; given = 0.0 } }
     /** What is to be heard of it: itself, or a copy with silence until its moment. */
     private fun heardOf(buffer: ByteBuffer, time: Long): ByteBuffer {
         val bytes = bytes()
@@ -132,6 +155,7 @@ class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
     }
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
         val time = super.getCurrentPositionUs(sourceEnded)
+        if (time != AudioSink.CURRENT_POSITION_NOT_SET) looked.at(time, System.nanoTime())
         synchronized(this) { if (listening && flushed && time != AudioSink.CURRENT_POSITION_NOT_SET) { heardTime = time; heardAt = System.nanoTime() } }
         return time
     }
@@ -329,8 +353,14 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
 
     /** What is heard now, while the disc sounds: which song of the disc, and how many seconds of it. */
     fun at(): AlbumReader.Place? = if (!sounds) null else reader?.place(place().frame)
+    /** Seconds of its song the player is at now. */
+    private fun seconds(): Double {
+        // In this order: looked at in between, it is a moment behind, and never ahead of what was heard.
+        val said = player.currentPosition / 1000.0
+        return if (player.isPlaying) goneOn(said, ear.looked.since(System.nanoTime()), player.playbackParameters.speed, player.duration / 1000.0) else said
+    }
     /** Where the player is on the tape, if that is at hand. */
-    private fun there(): Double? = reader?.frame(player.currentMediaItemIndex, player.currentPosition / 1000.0)
+    private fun there(): Double? = reader?.frame(player.currentMediaItemIndex, seconds())
     private fun songs() = (0 until player.mediaItemCount).mapNotNull { i ->
         val item = player.getMediaItemAt(i)
         val clip = item.clippingConfiguration
@@ -391,7 +421,7 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         brought = System.nanoTime()
     }
     private fun report(last: Boolean = false) {
-        val at = at() ?: AlbumReader.Place(player.currentMediaItemIndex, player.currentPosition / 1000.0)
+        val at = at() ?: AlbumReader.Place(player.currentMediaItemIndex, seconds())
         if (at.index >= player.mediaItemCount) return
         listener?.invoke(Report(player.getMediaItemAt(at.index).mediaId, at.seconds, if (sounds) place().frame / reader!!.window!!.rate else Double.NaN, if (sounds) place().rate else 1.0, state == State.HELD || state == State.WAITING, !last))
     }
@@ -535,5 +565,10 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
          * up to a millisecond apart, and while both sound they take away from each other: no longer than it has to be.
          */
         const val MIX = 0.006
+        /** Where a song is that was at `said` some seconds ago: no further than its end. Less than 0 is an end that is not known. */
+        fun goneOn(said: Double, since: Double, speed: Float, end: Double): Double {
+            val now = said + since * speed
+            return if (end > 0 && now > end) max(said, end) else now
+        }
     }
 }
