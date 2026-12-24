@@ -79,7 +79,7 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))],
-  ['/static/font/schibsted-grotesk.woff2', await readFile(join(WEB, 'static/font/schibsted-grotesk.woff2'))]
+  ['/static/font/schibsted-grotesk.woff2', await readFile(join(ROOT, 'public/font/schibsted-grotesk.woff2'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
 // The page of a lost address asks for the font by the name it has now.
 const lostStyle = Buffer.from(readdress(await readFile(join(WEB, '404.css'), 'utf8')))
@@ -133,7 +133,7 @@ await Promise.all([
     await mkdir(dirname(join(DIST, to)), { recursive: true })
     await writeFile(join(DIST, to), bytes)
   }),
-  mkdir(join(DIST, 'static/font'), { recursive: true }).then(() => cp(join(WEB, 'static/font/OFL.txt'), join(DIST, 'static/font/OFL.txt'))),
+  mkdir(join(DIST, 'static/font'), { recursive: true }).then(() => cp(join(ROOT, 'public/font/OFL.txt'), join(DIST, 'static/font/OFL.txt'))),
   cp(join(WEB, 'static/favicon.ico'), join(DIST, 'favicon.ico')),
   readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`),

@@ -1,7 +1,7 @@
 // Where the music is: the first time, and whenever it changes. A panel with the folders there are,
 // how the reading goes, and what is wrong with any of them.
 
-import { createDirectionRepeater } from './controller-input.js'
+import { createDirectionRepeater, watchControllers } from './controller-input.js'
 import { LANGUAGES, WORDS } from './words.js'
 
 /** @typedef {import('../server/library/library.mjs').Status} Status */
@@ -92,7 +92,7 @@ let firstHeld = /** @type {boolean[]} */ ([])
 let firstPad = ''
 /** @param {number} time */
 function firstController(time) {
-  if (document.querySelector('#menu .sections')) return
+  if (document.querySelector('#menu .sections')) return false
   const pad = navigator.getGamepads?.().find((p) => p?.connected)
   const identity = pad ? `${pad.index}:${pad.id}` : ''
   if (identity !== firstPad) { firstPad = identity; firstHeld = []; firstDirections.reset() }
@@ -119,9 +119,8 @@ function firstController(time) {
     } else if (hit(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
   }
   firstHeld = pressed
-  requestAnimationFrame(firstController)
 }
-requestAnimationFrame(firstController)
+watchControllers(firstController)
 
 function draw() {
   $('folders').replaceChildren(...lines.map((line) => {

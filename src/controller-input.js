@@ -3,6 +3,37 @@ const DEAD = 0.55
 const DELAY = 360
 const INTERVAL = 120
 
+/** Keep reading while a controller is present, and wake when the browser announces one.
+ * @param {(time: number) => boolean | void} read
+ * @param {{ events?: EventTarget, getPads?: () => ArrayLike<Gamepad | null>, request?: (cb: FrameRequestCallback) => number, cancel?: (id: number) => void }} [environment]
+ */
+export function watchControllers(read, environment = {}) {
+  const events = environment.events ?? window
+  const getPads = environment.getPads ?? (() => navigator.getGamepads?.() ?? [])
+  const request = environment.request ?? requestAnimationFrame
+  const cancel = environment.cancel ?? ((/** @type {number} */ id) => cancelAnimationFrame(id))
+  let frame = 0
+  let stopped = false
+  function stop() {
+    stopped = true
+    if (frame) cancel(frame)
+    events.removeEventListener?.('gamepadconnected', changed)
+    events.removeEventListener?.('gamepaddisconnected', changed)
+  }
+  function tick(/** @type {number} */ time) {
+    frame = 0
+    if (read(time) === false) return stop()
+    if (Array.from(getPads()).some((pad) => pad?.connected)) changed()
+  }
+  function changed() {
+    if (!stopped && !frame) frame = request(tick)
+  }
+  events.addEventListener?.('gamepadconnected', changed)
+  events.addEventListener?.('gamepaddisconnected', changed)
+  if (Array.from(getPads()).some((pad) => pad?.connected)) changed()
+  return stop
+}
+
 export function createDirectionRepeater() {
   /** @type {Map<number, number>} */
   const due = new Map()

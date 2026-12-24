@@ -5,8 +5,11 @@
 /** Its tabs and its address, in the screen's points whatever the page's zoom. Measured in Edge 159, as web/app/strip.js. */
 const BAR = 80
 
+/** @param {{ agent: string, full: boolean, asked: boolean }} how */
+export const hasBar = ({ agent, full, asked }) => /\bEdg\//.test(agent) && full && !asked
+
 /** How much of the page's top that bar covers, in the page's points. @param {{ agent: string, full: boolean, asked: boolean, inner: number, outer: number }} how `full`: the window fills the screen; `asked`: because the page asked */
-export const covered = ({ agent, full, asked, inner, outer }) => (/\bEdg\//.test(agent) && full && !asked ? Math.round((BAR * inner) / outer) : 0)
+export const covered = (how) => (hasBar(how) ? Math.round((BAR * how.inner) / how.outer) : 0)
 
 export function keepUnderBar() {
   const fills = matchMedia('(display-mode: fullscreen)')
