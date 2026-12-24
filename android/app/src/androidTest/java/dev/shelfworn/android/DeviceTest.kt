@@ -45,11 +45,14 @@ class DeviceTest {
         }
         fail("Timed out waiting for device state")
     }
-    /** The picker draws itself again while it loads: what was found may be gone by the time it is touched. */
-    private fun press(device: UiDevice, what: String, where: BySelector) {
+    /**
+     * The picker draws itself again while it loads: what was found may be gone by the time it is touched, or not listen yet.
+     * It was heard when what comes `next` is there.
+     */
+    private fun press(device: UiDevice, what: String, where: BySelector, next: BySelector? = null) {
         val deadline = System.currentTimeMillis() + 20000
         while (System.currentTimeMillis() < deadline) {
-            try { device.wait(Until.findObject(where), 2000)?.let { it.click(); return } } catch (_: StaleObjectException) { }
+            try { device.wait(Until.findObject(where), 2000)?.let { it.click(); if (next == null || device.wait(Until.hasObject(next), 5000) == true) return } } catch (_: StaleObjectException) { }
         }
         fail("The picker did not offer $what")
     }
@@ -73,8 +76,9 @@ class DeviceTest {
                 js("android.postMessage(JSON.stringify({id:918273,do:'choose'})); true")
                 press(device, "the picker's roots", By.descContains("Show roots"))
                 press(device, "the test's folder", By.text("Shelfworn test"))
-                press(device, "to use it", By.text(Pattern.compile("(?i)use this folder")))
-                press(device, "to allow it", By.text(Pattern.compile("(?i)allow")))
+                val allow = By.text(Pattern.compile("(?i)allow"))
+                press(device, "to use it", By.text(Pattern.compile("(?i)use this folder")), allow)
+                press(device, "to allow it", allow)
                 waitUntil { JSONObject(prefs.getString("roots", "{}")!!).length() == 1 }
                 val roots = JSONObject(prefs.getString("roots", "{}")!!)
                 val path = roots.keys().next()
