@@ -484,6 +484,88 @@ class DiscTest {
         assertEquals(1f, main { controller.volume }, 0f)
     }
 
+    /** Where on the disc the last of the music was, out of what was recorded until it stopped. */
+    private fun lastHeard(sound: FloatArray): Double {
+        val left = Tones.side(sound, 0)
+        val right = Tones.side(sound, 1)
+        val pieces = left.size / 240
+        val loud = (0 until pieces).maxOf { Tones.loudness(left, it * 240, it * 240 + 240) } / 2
+        fun lastLoud(before: Int) = (before - 1 downTo 0).first { Tones.loudness(left, it * 240, it * 240 + 240) > loud }
+        var last = lastLoud(pieces)
+        var since = 0.0
+        while (true) {
+            // Only what sounded with no silence in between: before another place there is always one.
+            var first = last
+            while (last - first < 20 && lastLoud(first) == first - 1) first--
+            // Its first and its last piece may be half silent. How high the note is says where the middle of the others is.
+            val from = (first + 1) * 240
+            val to = last * 240
+            if (last - first >= 5) return Tones.place(left.copyOfRange(from, to), right.copyOfRange(from, to)) + ((to - from) / 2 + 240) / 48000.0 + since
+            // Too little to tell: it is that much after what sounded before the silence.
+            since += (last - first + 1) * 240 / 48000.0
+            last = lastLoud(first)
+        }
+    }
+    /** Where on the disc it stops when a hand takes it as soon as it can be taken. */
+    private fun take(): Double {
+        waitUntil("the hand takes it") { main { deck.grab() } }
+        waitUntil("the disc is held") { deck.state == Deck.State.HELD }
+        Thread.sleep(500)
+        return main { deck.at()!!.let { it.index * 9 + it.seconds } }
+    }
+    private fun letGo() { main { controller.pause(); deck.ready(false); controller.setPlaybackSpeed(1f) }; waitUntil("nobody has it") { deck.state == Deck.State.OFF } }
+
+    @Test fun stopsWhereItWasHeard() {
+        val songs = (0..2).map { song("flac", "part$it") }
+        val wrong = ArrayList<String>()
+        fun stops(what: String, index: Int, at: Long, speed: Float = 1f, until: () -> Unit) {
+            val ear = listen()
+            play(songs, index, at)
+            warm()
+            main { controller.setPlaybackSpeed(speed) }
+            until()
+            val place = take()
+            val off = place - lastHeard(ear.end())
+            letGo()
+            say("a hand on it, $what: it stops at ${"%.3f".format(place)}, ${"%.0f".format(off * 1000)} ms after what was heard")
+            // What was on its way out is still heard for a moment after the disc has stopped. At another speed the player itself knows
+            // less well where it is: that it is not taken for ahead is what counts there.
+            if (off !in (if (speed == 1f) -0.12 else -0.3)..0.03) wrong.add("$what: $off")
+        }
+        // Each time at another moment of what the player does by turns.
+        for (n in 0..5) stops("as it plays", 1, 1000) { Thread.sleep(1000 + n * 37L) }
+        for (n in 0..1) stops("at the end of a song", 0, 6000) { waitUntil("the end is near") { main { controller.currentMediaItemIndex == 1 || controller.currentPosition > 8650 + n * 100 } } }
+        stops("at the end of the last one", 2, 6000) { waitUntil("the end is near") { main { controller.currentPosition > 8650 } } }
+        stops("half as fast again", 1, 1000, 1.5f) { Thread.sleep(1500) }
+        assertTrue("the disc stops where it was heard: $wrong", wrong.isEmpty())
+    }
+
+    @Test fun nothingOfBeforeCountsWhereItStops() {
+        val songs = (0..2).map { song("flac", "part$it") }
+        val wrong = ArrayList<String>()
+        fun begins(what: String, from: Double?, move: () -> Unit) {
+            val ear = listen()
+            play(songs, 1, 1000)
+            warm()
+            Thread.sleep(1000)
+            move()
+            val place = take()
+            val last = lastHeard(ear.end())
+            letGo()
+            // Taken before anything of the new place was heard, or nearly: the last there was is still of the old one.
+            val heard = if (from != null && abs(last - from) > 0.5) from else last
+            say("a hand on it right after $what: it stops at ${"%.3f".format(place)}, ${"%.0f".format((place - heard) * 1000)} ms after what was heard")
+            // Never on ahead: that would be time that went by before. It may be behind, until the player has looked at its clock twice.
+            if (place - heard !in -0.25..0.1 || from != null && place < from - 0.002) wrong.add("$what: ${place - heard}")
+        }
+        repeat(3) {
+            begins("a seek", 15.0) { main { controller.seekTo(6000) } }
+            begins("another song", 18.0) { main { controller.seekTo(2, 0) } }
+            begins("a pause", null) { main { controller.pause() }; Thread.sleep(700); main { controller.play() } }
+        }
+        assertTrue("it stops where it had got to: $wrong", wrong.isEmpty())
+    }
+
     @Test fun canBeTakenAgainBeforeItIsBack() {
         play(song("flac"), 8000)
         warm()
