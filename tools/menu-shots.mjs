@@ -19,6 +19,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
       const state = /** @type {any} */ (window)
       state.testButtons = Array.from({ length: 17 }, () => ({ pressed: false }))
       Object.defineProperty(navigator, 'getGamepads', { value: () => [{ id: 'Vendor: 054c', connected: true, buttons: state.testButtons }] })
+      const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: navigator.getGamepads()[0] }); window.dispatchEvent(e)
     })
     await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
     assert.deepEqual(await page.$$eval('#menu .section-tab', (tabs) => tabs.map((e) => e.textContent)), ['Music', 'Appearance', 'Video', 'Help'])

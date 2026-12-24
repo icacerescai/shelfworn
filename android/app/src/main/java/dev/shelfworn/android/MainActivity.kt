@@ -44,7 +44,6 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.FileNotFoundException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
@@ -99,7 +98,7 @@ class MainActivity : ComponentActivity() {
                     override fun onEvents(player: Player, events: Player.Events) { emitNow() }
                     override fun onPlayerError(error: PlaybackException) {
                         val item = c.currentMediaItem
-                        val path = item?.mediaMetadata?.extras?.getString("path")
+                        val path = item?.mediaId?.let { songPaths[it] }
                         val what = if (path != null && files.storageAway(path)) "away" else "failed"
                         emit(JSONObject().put("event", "trouble").put("what", what).put("trackId", item?.mediaId ?: ""))
                     }
@@ -210,13 +209,12 @@ class MainActivity : ComponentActivity() {
         return response(mime, 200, assets.open("web$clean").use { it.readBytes() })
     }
     private fun lookup(query: Uri): WebResourceResponse {
-        val target = Uri.parse(query.getQueryParameter("url") ?: throw IllegalArgumentException())
-        val host = target.host?.lowercase() ?: throw IllegalArgumentException()
-        val allowed = host == "musicbrainz.org" || host == "coverartarchive.org" || host == "archive.org" || host.endsWith(".archive.org") || host == "lrclib.net"
+        val target = lookupUrl(query.getQueryParameter("url") ?: throw IllegalArgumentException()) ?: throw IllegalArgumentException()
         val accept = query.getQueryParameter("accept")
-        require(target.scheme == "https" && allowed && target.userInfo == null && (target.port == -1 || target.port == 443) && accept in listOf("json", "image"))
+        require(accept in listOf("json", "image"))
+        var conn: HttpURLConnection? = null
         return try {
-            val conn = URL(target.toString()).openConnection() as HttpURLConnection
+            conn = target.openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = false; conn.connectTimeout = 10000; conn.readTimeout = 10000
             conn.setRequestProperty("User-Agent", "Shelfworn/${BuildConfig.VERSION_NAME} ( https://shelfworn.dev )")
             conn.setRequestProperty("Accept", if (accept == "json") "application/json" else "image/*")
@@ -224,11 +222,19 @@ class MainActivity : ComponentActivity() {
             val headers = mutableMapOf("x-status" to code.toString())
             conn.getHeaderField("Location")?.let { headers["x-location"] = it }
             conn.getHeaderField("Retry-After")?.let { headers["x-retry-after"] = it }
-            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.use { it.readBytes() } ?: byteArrayOf()
+            val most = if (target.host.equals("lrclib.net", true)) 2 shl 20 else 12 shl 20
+            val end = System.nanoTime() + 30_000_000_000L
+            // Nobody reads what a failure says: its status is enough.
+            val body = if (code !in 200..299) byteArrayOf() else conn.inputStream.use { readAnswer(it, most, conn.contentLengthLong) {
+                val left = (end - System.nanoTime()) / 1_000_000
+                if (left <= 0) throw java.io.IOException("answer took too long")
+                conn.readTimeout = minOf(10_000L, left).toInt().coerceAtLeast(1)
+            } }
             val mime = conn.contentType?.substringBefore(';') ?: "application/octet-stream"
-            conn.disconnect()
             response(mime, 200, body, headers)
-        } catch (_: java.io.IOException) { error(503, "away") }
+        } catch (_: TooLarge) { response("application/octet-stream", 200, byteArrayOf(), mapOf("x-status" to "413")) }
+          catch (_: java.io.IOException) { error(503, "away") }
+          finally { conn?.disconnect() }
     }
 
     private fun reply(proxy: JavaScriptReplyProxy, id: Int, value: Any) = proxy.postMessage(JSONObject().put("id", id).put("ok", value).toString())
@@ -273,7 +279,7 @@ class MainActivity : ComponentActivity() {
                 "turn" -> { val by = data.getDouble("by"); val at = data.getDouble("at"); require(by.isFinite() && at.isFinite()); deck()?.turn(by, at); latency?.turn(at, deck()?.output); reply(proxy, id, JSONObject()) }
                 "release" -> { deck()?.release(data.optBoolean("still")); latency?.release(); reply(proxy, id, JSONObject()) }
                 "volume" -> { val level = data.getDouble("level"); require(level in 0.0..1.0); val audio = getSystemService(AUDIO_SERVICE) as AudioManager; audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0); reply(proxy, id, JSONObject()); emit(JSONObject().put("event", "volume").put("level", volume())) }
-                "open" -> { val uri = Uri.parse(data.getString("url")); require(uri.scheme == "https" && uri.host != null); startActivity(Intent(Intent.ACTION_VIEW, uri)); reply(proxy, id, JSONObject()) }
+                "open" -> { val url = data.getString("url"); require(opensOutside(url)); startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }
                 else -> fail(proxy, id, "bad")
             }
@@ -323,7 +329,8 @@ class MainActivity : ComponentActivity() {
                 val items = (0 until tracks.length()).map { i ->
                     val t = tracks.getJSONObject(i)
                     val e = playbackFiles.resolve(t.getString("path")); require(!e.dir)
-                    val extras = Bundle().apply { putString("albumId", album.getString("id")); putString("path", t.getString("path")); putDouble("seconds", t.optDouble("seconds", 0.0)) }
+                    songPaths[t.getString("id")] = t.getString("path")
+                    val extras = Bundle().apply { putString("albumId", album.getString("id")); putDouble("seconds", t.optDouble("seconds", 0.0)) }
                     val metadata = MediaMetadata.Builder().setTitle(t.getString("title")).setAlbumTitle(album.getString("title"))
                         .setArtist(album.getString("artist")).setExtras(extras).build()
                     val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs((t.optDouble("from", 0.0) * 1000).toLong())
@@ -333,5 +340,21 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { try { val c = player(); c.setMediaItems(items, index, (at * 1000).toLong()); c.prepare(); c.playWhenReady = !paused; reply(proxy, id, JSONObject()) } catch (_: Exception) { fail(proxy, id, "failed") } }
             } catch (_: Exception) { runOnUiThread { fail(proxy, id, "failed") } }
         }
+    }
+}
+
+internal class TooLarge : java.io.IOException("answer too large")
+
+/** All of an answer of `most` bytes or fewer. `declared`: how long it says it is, or -1. */
+internal fun readAnswer(input: java.io.InputStream, most: Int, declared: Long = -1, beforeRead: () -> Unit = {}): ByteArray {
+    if (declared > most) throw TooLarge()
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        beforeRead()
+        val n = input.read(buffer, 0, minOf(buffer.size, most - out.size() + 1))
+        if (n < 0) return out.toByteArray()
+        if (n > most - out.size()) throw TooLarge()
+        out.write(buffer, 0, n)
     }
 }

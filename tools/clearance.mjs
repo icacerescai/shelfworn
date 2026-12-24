@@ -7,7 +7,19 @@ import { pretendCollection } from './pretend.mjs'
 
 const { values } = parseArgs({ options: { size: { type: 'string', default: '1366x768' }, gpu: { type: 'boolean' } } })
 const [width, height] = values.size.split('x').map(Number)
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+/** Waits until the case is drawn twice in the same place: nothing takes it anywhere else after that. */
+const settled = () => page.evaluate(async () => {
+  const c = /** @type {any} */ (window).cds
+  const drawn = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  c.wake()
+  for (let was = '', same = 0, end = performance.now() + 20000; same < 2;) {
+    await drawn()
+    const is = c.stage.extent(c.placed().slice(0, 1)).join()
+    same = is === was && c.state.chosen.open === 1 ? same + 1 : 0
+    was = is
+    if (performance.now() > end) throw new Error('the case does not come to rest')
+  }
+})
 const { page, close } = await openPage({ width, height, gpu: Boolean(values.gpu), collection: /** @type {any} */ (pretendCollection(12, { doubleEvery: 4, art: true })), query: 'auto', open: true })
 try {
   await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 90000 })
@@ -18,10 +30,10 @@ try {
     await page.evaluate((d) => { const c = /** @type {any} */ (window).cds; return c.choose(c.albums.findIndex((/** @type {any} */ a) => (a.discs === 2) === d)) }, double)
     await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
     await page.keyboard.press('Enter')
-    await wait(2000)
+    await settled()
     for (const [yaw, pitch] of [[0, 0], [0.5, 0], [1, 0], [1.57, 0], [-0.8, 0], [-1.57, 0], [0.5, 0.5], [0.5, -0.5], [0.9, 0.3], [1.2, 0.4], [1.2, 0.8], [0.5, 0.8], [1.2, -0.8], [0, 1.3], [0, -1.3], [-1.2, 0.8]]) {
       await page.evaluate((y, p) => { const c = /** @type {any} */ (window).cds; Object.assign(c.state.chosen, { yaw: y, pitch: p, dyaw: 0, dpitch: 0 }); c.wake() }, yaw, pitch)
-      await wait(900)
+      await settled()
       const r = await page.evaluate(() => {
         const c = /** @type {any} */ (window).cds
         const [x0, y0, x1, y1] = c.stage.extent(c.placed().slice(0, 1))

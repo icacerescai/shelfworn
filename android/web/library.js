@@ -83,7 +83,7 @@ serve(async ({ url, body }) => {
   if (what === 'cover') {
     const requested = searchParams.get('size')
     const size = requested === '512' ? 512 : 1024
-    const from = await library.coverSource(id)
+    const from = await library.coverLocation(id)
     if (from && from.length > 0 && from.length <= 8 * 1024 * 1024) {
       const query = new URLSearchParams(Object.entries({ ...from, size }).map(([key, value]) => [key, String(value)]))
       const reduced = await fetch(`/native/cover?${query}`).catch(() => null)

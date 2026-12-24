@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { freeOnCard } from './card.mjs'
 import { askDj, djCall } from './dj.mjs'
 import { createKeep, createTurns } from './limits.mjs'
-import { browseFolders } from './library/scan.mjs'
+import { browseAllowed, browseFolders, farEnd } from './library/scan.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/': 'public' }
@@ -83,6 +83,7 @@ export function fileFor(path, root = ROOT) {
 
 /** The bytes a Range header asks for out of `size`, or null when it makes no sense. @param {string | undefined} range @param {number} size */
 export function rangeOf(range, size) {
+  if (size <= 0) return null
   if (range === undefined) return { from: 0, to: size - 1 }
   const [, a, b] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? []
   if (!a && !b) return null
@@ -95,6 +96,8 @@ export function rangeOf(range, size) {
  * @typedef {import('./library/library.mjs').Library} Library
  * @param {Pick<Library, 'albums' | 'cover'> & { tracks: (albumId: string) => { id: string, title: string, seconds: number }[],
  *   discArt?: Library['discArt'],
+ *   coverSource?: (id: string, discArt: boolean) => string,
+ *   coverReadRecovered?: () => void,
  *   lyrics?: (id: string) => Promise<import('./library/lyrics.mjs').Lyrics | null>,
  *   audio: (id: string) => Promise<{ path: string, size: number, missing: string | null, type?: string } | null> }} collection
  * @param {object} [options]
@@ -102,14 +105,22 @@ export function rangeOf(range, size) {
  * @param {string} [options.outside] this server is the one for outside: it answers only to this name, and only to look and listen. Anyone can write any name on what they send, so who is at this PC is told by the port, never by the name
  * @param {string} [options.key] who does not show it gets nothing: another person of this same PC can write any name too
  * @param {(bytes: Buffer, side: number) => Promise<{ bytes: Buffer, type: string }>} [options.shrink]
+ * @param {number} [options.coverTimeout] maximum wait for a cover read
+ * @param {typeof browseFolders} [options.folderBrowser] @param {typeof farEnd} [options.folderTarget]
  * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'>} [options.library] @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
  */
-export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, choose = async () => null } = {}) {
+export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, choose = async () => null, coverTimeout = SLOW, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
   let windows = 0
   const away = outside !== ''
   /** Squeezed files and small covers, as they were sent. */
   const once = createKeep(KEPT, (made) => (made?.bytes ?? made)?.length ?? 0)
   const turns = createTurns(4, 400)
+  const stalled = new Set()
+  /** @type {Map<string, number>} */
+  const pending = new Map()
+  let readingCount = 0
+  /** @type {string[]} */
+  let browseOffered = []
   return createServer(async (req, res) => {
     const send = (/** @type {number} */ status, /** @type {any} */ body, type = 'application/json; charset=utf-8', cache = 'no-store') => {
       res.writeHead(status, { 'content-type': type, 'cache-control': cache, 'x-content-type-options': 'nosniff' })
@@ -163,7 +174,17 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         const body = await sent(65536)
         if (body === TOO_LARGE) return send(413, { error: 'too large' })
         if (path === '/api/library/find') return send(200, await library.find())
-        if (path === '/api/library/browse') return send(200, await browseFolders(String(body.path ?? '').slice(0, 1000)).catch(() => ({ error: 'not found' })))
+        if (path === '/api/library/browse') {
+          const where = String(body.path ?? '').slice(0, 1000)
+          const chosen = Array.isArray(body.selected) ? body.selected.filter((/** @type {any} */ p) => typeof p === 'string' && p.length < 1000).slice(0, 32) : []
+          const selected = [...chosen, ...library.status().folders.map((f) => f.path).filter((p) => typeof p === 'string')]
+          const destination = where ? await folderTarget(where) : null
+          if (!browseAllowed(where, destination, selected, browseOffered)) return send(200, { error: 'not found' })
+          const got = await folderBrowser(where).catch(() => null)
+          if (!got) return send(200, { error: 'not found' })
+          browseOffered = [got.parent ?? '', ...got.folders.map((f) => f.path)]
+          return send(200, got)
+        }
         if (path === '/api/library/choose') return send(200, { path: await choose(String(body.title ?? '').slice(0, 200)) })
         if (path === '/api/library/folders') await library.setFolders(body.folders)
         else if (path === '/api/library/refresh') void library.refresh()
@@ -204,16 +225,38 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         const done = await turns.take()
         if (!done) return send(503, { error: 'busy' })
         if (res.destroyed) return done()
-        const taken = new Promise((resolve) => res.on('close', resolve).setTimeout(SLOW, () => void res.destroy()))
+        const source = collection.coverSource?.(id, medium) ?? id
+        if (stalled.has(source) || readingCount >= 16) {
+          done()
+          return send(503, { error: 'cover unavailable' })
+        }
+        const taken = new Promise((resolve) => res.on('close', resolve).setTimeout(coverTimeout + SLOW, () => void res.destroy()))
         // The second disc of a case of two has its own: `?disc=2`.
         const disc = url.searchParams.get('disc') === '2' ? 2 : 1
         const read = () => medium ? collection.discArt?.(id, disc) ?? Promise.resolve(null) : collection.cover(id)
-        const reading = size && shrink ? once(`${medium ? `medium ${disc} ` : ''}${size} ${id}`, async () => {
+        readingCount++
+        pending.set(source, (pending.get(source) ?? 0) + 1)
+        const reading = Promise.resolve().then(() => size && shrink ? once(`${medium ? `medium ${disc} ` : ''}${size} ${id}`, async () => {
           const whole = await read()
           return whole && shrink(whole.bytes, Number(size))
-        }) : read()
-        void Promise.allSettled([reading, taken]).then(done)
-        const cover = await reading
+        }) : read()).finally(() => {
+          readingCount--
+          const left = (pending.get(source) ?? 1) - 1
+          if (left) pending.set(source, left)
+          else {
+            pending.delete(source)
+            if (stalled.delete(source)) collection.coverReadRecovered?.()
+          }
+        })
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let timer
+        const bounded = Promise.race([reading, /** @type {Promise<undefined>} */ (new Promise((resolve) => { timer = setTimeout(() => resolve(undefined), coverTimeout) }))]).finally(() => clearTimeout(timer))
+        void Promise.allSettled([bounded, taken]).then(done)
+        const cover = await bounded
+        if (cover === undefined) {
+          if (pending.has(source)) stalled.add(source)
+          return send(504, { error: 'cover timed out' })
+        }
         return cover ? send(200, cover.bytes, cover.type, size ? WEEK : 'private, max-age=3600') : send(404, { error: 'no cover' })
       }
       if (path === '/api/card') return send(200, { free: await card() })
@@ -246,6 +289,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
     } catch (error) {
       if (!(error instanceof SyntaxError || error instanceof URIError)) console.error(error)
       if (!res.headersSent) send(error instanceof SyntaxError || error instanceof URIError ? 400 : 500, { error: 'failed' })
+      else if (!res.writableEnded) res.destroy()
     }
   })
 }

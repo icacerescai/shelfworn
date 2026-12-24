@@ -70,6 +70,9 @@ export function createMenu(opener, panel, page) {
   /** @type {Words} */
   let words
   let timer = 0
+  /** Until when to keep checking after an async play/pause/skip button press in the menu. */
+  let waitUntil = 0
+  let wasPlaying = false
   /** The place is being chosen: it does not follow the music until it is let go. */
   let seeking = false
 
@@ -79,6 +82,7 @@ export function createMenu(opener, panel, page) {
     const says = make('span')
     const e = make('button', cls, svg, says)
     e.addEventListener('click', () => {
+      if (act === 'play' || act === 'before' || act === 'after') waitUntil = performance.now() + 5000
       page.act[act]()
       draw()
     })
@@ -148,6 +152,7 @@ export function createMenu(opener, panel, page) {
     if (focus) tabButtons[section].focus()
     else if (isTouchOnly() && document.activeElement instanceof HTMLElement && tabs.contains(document.activeElement)) document.activeElement.blur()
     content.scrollTop = 0
+    if (panel.open) draw()
   }
   previous.addEventListener('click', () => select(nextSection(section, -1), true))
   next.addEventListener('click', () => select(nextSection(section, 1), true))
@@ -236,13 +241,35 @@ export function createMenu(opener, panel, page) {
     if (b.says.textContent !== says) b.says.textContent = says
     b.e.setAttribute('aria-label', says)
   }
-  /** Shows how things are now. */
-  function draw() {
-    const now = page.now()
-    const fresh = /** @type {HTMLButtonElement} */ (document.getElementById('fresh'))
+  function stopTimer() {
+    if (!timer) return
+    clearInterval(timer)
+    timer = 0
+  }
+  /** Only tick while the menu is visible and showing something that moves on its own. @param {Now} now */
+  function syncTimer(now) {
+    if (now.playing !== wasPlaying) waitUntil = 0
+    wasPlaying = now.playing
+    const active = panel.open && !document.hidden && (
+      (section === 0 && (now.playing || performance.now() < waitUntil)) ||
+      (section === 2 && now.video.preset === 'auto' && !now.video.picked && now.video.shape)
+    )
+    if (active && !timer) timer = window.setInterval(draw, 250)
+    else if (!active) stopTimer()
+  }
+  /** Mirrors the shelf's new-discs button into the menu. */
+  function syncFresh() {
+    const fresh = /** @type {HTMLButtonElement | null} */ (document.getElementById('fresh'))
+    if (!fresh) return
     refresh.hidden = fresh.hidden
     refresh.disabled = fresh.disabled
     refresh.textContent = fresh.textContent
+  }
+  /** Shows how things are now. */
+  function draw() {
+    const now = page.now()
+    syncFresh()
+    syncTimer(now)
     const b = (/** @type {string} */ act) => /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act)).e
     const say = (/** @type {Element} */ e, /** @type {string} */ text) => { const target = e.matches('.choice button, .section-tab') ? e.firstElementChild ?? e : e; if (target.textContent !== text) target.textContent = text }
     const pressed = (/** @type {Element} */ e, /** @type {boolean} */ on) => { const value = String(on); if (e.getAttribute('aria-pressed') !== value) e.setAttribute('aria-pressed', value) }
@@ -327,6 +354,15 @@ export function createMenu(opener, panel, page) {
     }
   }
 
+  const freshObserver = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (panel.open && !document.hidden) syncFresh() }) : null
+  document.addEventListener('visibilitychange', () => {
+    if (!panel.open) return
+    if (document.hidden) stopTimer()
+    else draw()
+  })
+  document.addEventListener('fullscreenchange', () => {
+    if (panel.open && !document.hidden) draw()
+  })
   /** Open, with the section that was left in front. */
   function open() {
     opener.click()
@@ -335,7 +371,9 @@ export function createMenu(opener, panel, page) {
   opener.addEventListener('click', () => {
     draw()
     panel.showModal()
-    timer = window.setInterval(draw, 250)
+    const fresh = document.getElementById('fresh')
+    if (fresh) freshObserver?.observe(fresh, { attributes: true, attributeFilter: ['hidden', 'disabled'], childList: true, characterData: true, subtree: true })
+    syncTimer(page.now())
   })
   panel.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -471,7 +509,9 @@ export function createMenu(opener, panel, page) {
     if (e.target === panel && e.detail && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) panel.close()
   })
   panel.addEventListener('close', () => {
-    clearInterval(timer)
+    stopTimer()
+    waitUntil = 0
+    freshObserver?.disconnect()
     seeking = false
     select(0)
     if (!opener.matches(':focus-visible')) opener.blur() // the next Space is for the disc

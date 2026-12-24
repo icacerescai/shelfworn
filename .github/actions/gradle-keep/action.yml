@@ -1,0 +1,22 @@
+name: Keep what Gradle brought
+description: Only if there is more than before. Also when something failed, so that it is not asked for again.
+inputs:
+  key:
+    description: What the action gradle says.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: more
+      shell: bash
+      run: |
+        now=$(find ~/.gradle/caches/modules-2 ~/.gradle/wrapper -type f 2>/dev/null | wc -l)
+        echo "$KEPT files were kept, and there are $now"
+        [ "$now" -le "${KEPT:-0}" ] || echo "yes=1" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      if: steps.more.outputs.yes
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: ${{ inputs.key }}

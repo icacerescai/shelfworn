@@ -1215,7 +1215,7 @@ function wake() {
 }
 /** More pictures of what there is, when only the controls change. */
 function again() {
-  if (running || frozen) return
+  if (running || frozen || document.hidden) return
   running = true
   next = requestAnimationFrame(frame)
 }
@@ -2350,6 +2350,26 @@ function tellFolders(all) {
   void drawAgain()
 }
 
+/** Waits while the page is visible; if hidden, stops the timer and wakes as soon as it returns. @param {number} ms */
+function waitVisible(ms) {
+  return new Promise((resolve) => {
+    let timer = 0
+    const done = () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      resolve(undefined)
+    }
+    const onVisibility = () => {
+      if (document.hidden) {
+        clearTimeout(timer)
+        timer = 0
+      } else done()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    if (!document.hidden) timer = window.setTimeout(done, ms)
+  })
+}
+
 /** The music's folders may have changed since the last time, and an external disk comes and goes: they are looked at for as long as the page is there. */
 async function watchLibrary() {
   if (!atFirst) return
@@ -2362,12 +2382,15 @@ async function watchLibrary() {
     if (now.phase === 'ready') tellFolders(now.folders)
     if (now.art !== art) void drawAgain()
     art = now.art
-    const was = fresh.hidden
-    fresh.hidden = !(changed || reading) || (reading && state.chosen !== null)
-    if (was && !fresh.hidden) hud.come(FIRST)
-    fresh.disabled = reading
-    fresh.textContent = reading ? fill(words.still_reading, { percent: Math.floor((now.read / now.total) * 100) }) : words.new_discs
-    await new Promise((resolve) => setTimeout(resolve, now.phase === 'ready' ? 3000 : 1500))
+    const hide = !(changed || reading) || (reading && state.chosen !== null)
+    if (fresh.hidden !== hide) {
+      fresh.hidden = hide
+      if (!hide) hud.come(FIRST)
+    }
+    if (fresh.disabled !== reading) fresh.disabled = reading
+    const text = reading ? fill(words.still_reading, { percent: Math.floor((now.read / now.total) * 100) }) : words.new_discs
+    if (fresh.textContent !== text) fresh.textContent = text
+    await waitVisible(now.phase === 'ready' ? 3000 : 1500)
   }
 }
 $('fresh').addEventListener('click', () => location.reload())

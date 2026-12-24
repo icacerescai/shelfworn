@@ -17,7 +17,7 @@ To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether t
 
 You need Android 8 or newer. So far it has been tried on few real phones.
 
-1. On the phone, [download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/download/v0.3.1-android/Shelfworn-Android.apk) and open it.
+1. On the phone, [download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) and open it.
 2. If Android asks, allow your browser to install apps, and go back.
 3. Open Shelfworn and choose the folder your music is in. It reads that folder and nothing else. Looking things up on the internet is off unless you turn it on.
 

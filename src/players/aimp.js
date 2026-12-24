@@ -1,7 +1,7 @@
 // AIMP makes the sound, asked through B-Side. Its state is read, so a pause made there counts too.
 
-/** @param {import('./player.js').Listener} listener @returns {import('./player.js').Player} */
-export function aimpPlayer({ changed, heard, trouble }) {
+/** @param {import('./player.js').Listener} listener @param {import('./player.js').Where & { doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null, every?: number }} [how] @returns {import('./player.js').Player} */
+export function aimpPlayer({ changed, heard, trouble }, { doc = typeof document === 'undefined' ? null : document, every = 1000 } = {}) {
   const ask = async (/** @type {string} */ name, body = {}) => {
     const res = await fetch(`/api/dj/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const out = await res.json().catch(() => ({}))
@@ -13,7 +13,7 @@ export function aimpPlayer({ changed, heard, trouble }) {
   let place = null
   let turning = 0 // when the volume was last asked for here: an older answer does not undo it
   async function look() {
-    if (asking || document.hidden) return
+    if (asking || doc?.hidden) return
     asking = true
     const data = await ask('now').then((r) => r.data, () => null)
     asking = false
@@ -23,8 +23,22 @@ export function aimpPlayer({ changed, heard, trouble }) {
     changed({ playing, albumId: data?.albumId ?? null, trackId: data?.trackId ?? null })
   }
   const tell = (/** @type {string} */ name, body = {}) => ask(name, body).catch((error) => trouble(error.message)).then(look)
-  setInterval(look, 1000)
-  void look()
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let timer = null
+  const stop = () => {
+    if (timer === null) return
+    clearInterval(timer)
+    timer = null
+  }
+  const sync = () => {
+    if (doc?.hidden) stop()
+    else {
+      if (timer === null) timer = setInterval(look, every)
+      void look()
+    }
+  }
+  doc?.addEventListener?.('visibilitychange', sync)
+  sync()
   let wait = 0
   return {
     ownsVolume: true,

@@ -21,14 +21,14 @@ test('direct cover locations select exactly the same embedded or sidecar bytes a
     assert.equal(library.status().phase, 'ready')
     assert.equal(library.albums.length, 2)
     for (const album of library.albums) {
-      const source = await library.coverSource(album.id)
+      const source = await library.coverLocation(album.id)
       assert.ok(source)
       const bytes = await readFile(source.path)
       assert.equal(source.fileSize, bytes.length)
       assert.ok(Number.isInteger(source.mtime))
       assert.deepEqual(bytes.subarray(source.offset, source.offset + source.length), (await library.cover(album.id))?.bytes)
     }
-    assert.equal(await library.coverSource('missing'), null)
+    assert.equal(await library.coverLocation('missing'), null)
   } finally {
     assert.equal(dirname(resolve(root)), resolve(tmpdir()))
     assert.ok(basename(root).startsWith('shelfworn-cover-source-'))

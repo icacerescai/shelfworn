@@ -9,14 +9,20 @@ const MOVED = 8 // pixels from where the mouse rested: less is a table that shak
 const RESTS = 700 // milliseconds without moving that make a new place to rest
 
 /**
- * @param {{ changed: (shown: boolean) => void, held: () => boolean, now?: () => number, later?: (act: () => void, ms: number) => unknown, forget?: (timer: any) => void }} how
+ * @param {{
+ *   changed: (shown: boolean) => void, held: () => boolean, now?: () => number,
+ *   later?: (act: () => void, ms: number) => unknown, forget?: (timer: any) => void,
+ *   doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null
+ * }} how
  *   `held`: whether they have to stay: the pointer is on them, something is being dragged, a panel is open
  */
-export function createHud({ changed, held, now = () => performance.now(), later = setTimeout, forget = clearTimeout }) {
+export function createHud({ changed, held, now = () => performance.now(), later = setTimeout, forget = clearTimeout, doc = typeof document === 'undefined' ? null : document }) {
   let shown = false
   let until = 0
   /** @type {unknown} */
   let timer = null
+  /** Paused while the page is hidden or something holds the controls, until an event ends it. */
+  let paused = false
   /** Where the mouse rests. @type {{ x: number, y: number, at: number } | null} */
   let rest = null
   /** And where it was last. @type {{ x: number, y: number } | null} */
@@ -24,18 +30,64 @@ export function createHud({ changed, held, now = () => performance.now(), later 
 
   /** @param {boolean} to */
   function set(to) {
-    if (!to) rest = last && { ...last, at: now() }
+    if (!to) {
+      paused = false
+      rest = last && { ...last, at: now() }
+    }
     if (shown === to) return
     shown = to
     changed(to)
   }
-  function wait() {
+  function stopTimer() {
     forget(timer)
+    timer = null
+  }
+  function wait() {
+    stopTimer()
+    if (!shown) return
+    if (doc?.hidden) {
+      paused = true
+      return
+    }
+    paused = false
     timer = later(() => {
-      if (held()) until = now() + STAY // and when it lets go, as long as ever
+      timer = null
+      if (doc?.hidden) {
+        paused = true
+        return
+      }
+      if (held()) {
+        until = now() + STAY // and when it lets go, as long as ever
+        if (doc) {
+          paused = true
+          return
+        }
+      }
       if (now() >= until) set(false)
       else wait()
     }, Math.max(0, until - now()))
+  }
+  function release() {
+    if (!shown || !paused || doc?.hidden || held()) return
+    until = Math.max(until, now() + STAY)
+    wait()
+  }
+  function onFocusOut() {
+    release()
+    if (paused) queueMicrotask(release)
+  }
+  function visibility() {
+    if (doc?.hidden) {
+      if (!shown) return
+      stopTimer()
+      paused = true
+    } else release()
+  }
+  if (doc?.addEventListener) {
+    doc.addEventListener('visibilitychange', visibility)
+    doc.addEventListener('close', release, true)
+    for (const what of ['pointerout', 'pointerup', 'pointercancel']) doc.addEventListener(what, release)
+    doc.addEventListener('focusout', onFocusOut)
   }
   /** They come, or stay for longer. @param {number} [ms] */
   function come(ms = STAY) {
@@ -45,7 +97,7 @@ export function createHud({ changed, held, now = () => performance.now(), later 
   }
   function go() {
     until = 0
-    forget(timer)
+    stopTimer()
     if (held()) return come()
     set(false)
     if (!last) rest = null

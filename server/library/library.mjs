@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, normalize } from 'node:path'
-import { imageType } from '../images.mjs'
+import { imageDimensions, imageType } from '../images.mjs'
 import { parseCue, textOf } from './cue.mjs'
 import { completed, identify, lacks, wants } from './identify.mjs'
 import { askable } from './lrclib.mjs'
@@ -36,6 +36,7 @@ const TYPES = { FLAC: 'audio/flac', MP3: 'audio/mpeg', AAC: 'audio/mp4', ALAC: '
 const LARGEST = 64 << 20 // bytes of a picture
 const CUE = 1 << 18 // and of a sheet
 const AGAIN = 30 * 86400000 // what was not found is asked about again after a month
+const LONG_WAIT = 2000000000 // under 2^31 ms so setTimeout never overflows
 const REST = 30000 // the first wait when nobody answers; each one after it is twice as long
 const LONGEST = 30 * 60000
 
@@ -43,14 +44,13 @@ export const dataFolder = (env = process.env) => env.SHELFWORN_DATA || join(env.
 
 /** @type {Map<string, Promise<void>>} */
 const saving = new Map()
-/** Writes it whole or not at all, one write at a time per file. @param {string} path @param {unknown} what */
-function save(path, what) {
+/** Writes it whole or not at all, one write at a time per file. @param {string} path @param {string | Buffer} payload @param {(path: string, payload: string | Buffer) => Promise<void>} write */
+function atomic(path, payload, write) {
   const key = pathKey(path)
-  const payload = JSON.stringify(what)
   const next = (saving.get(key) ?? Promise.resolve()).then(async () => {
     const temp = `${path}.${randomBytes(6).toString('hex')}.new`
     try {
-      await writeFile(temp, payload)
+      await write(temp, payload)
       for (let tries = 0; ; tries++) {
         try {
           return await rename(temp, path)
@@ -69,6 +69,10 @@ function save(path, what) {
   void tail.then(() => { if (saving.get(key) === tail) saving.delete(key) })
   return next
 }
+/** @param {string} path @param {unknown} what */
+const save = (path, what) => atomic(path, JSON.stringify(what), writeFile)
+/** @param {string} path @param {Buffer} bytes @param {{ write?: (path: string, payload: string | Buffer) => Promise<void> }} [how] */
+export const saveBytes = (path, bytes, { write = writeFile } = {}) => atomic(path, bytes, write)
 const load = async (/** @type {string} */ path) => JSON.parse(await readFile(path, 'utf8').catch(() => 'null')) // a damaged one says so
 /** A whole file, or null when it is larger than it may be: what is measured is what is read. @param {string} path @param {number} most bytes */
 async function upTo(path, most) {
@@ -84,6 +88,57 @@ async function upTo(path, most) {
 }
 const picture = (/** @type {string} */ path) => upTo(path, LARGEST)
 const loadOr = (/** @type {string} */ path) => load(path).catch(() => null)
+/** @type {Map<string, Promise<void>>} */
+const backing = new Map()
+/** Keep the first and the most recent distinct damaged copies. @param {string} path */
+function backup(path) {
+  const key = pathKey(path)
+  const next = (backing.get(key) ?? Promise.resolve()).then(async () => {
+    const bytes = await readFile(path)
+    const first = `${path}.1.backup`, last = `${path}.2.backup`
+    const existing = await Promise.all([first, last].map(async (name) => {
+      try { return await readFile(name) } catch (error) {
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return null
+        throw error
+      }
+    }))
+    if (existing.some((copy) => copy?.equals(bytes))) return
+    await saveBytes(existing[0] ? last : first, bytes)
+  })
+  const tail = next.catch(() => {})
+  backing.set(key, tail)
+  void tail.then(() => { if (backing.get(key) === tail) backing.delete(key) })
+  return next
+}
+/** Adding defaults or reordering keys does not damage a saved value. @param {any} original @param {any} cleaned @returns {boolean} */
+function preserves(original, cleaned) {
+  if (original === cleaned) return true
+  if (!original || !cleaned || typeof original !== 'object' || typeof cleaned !== 'object' || Array.isArray(original) !== Array.isArray(cleaned)) return false
+  if (Array.isArray(original) && original.length !== cleaned.length) return false
+  return Object.keys(original).every((key) => Object.hasOwn(cleaned, key) && preserves(original[key], cleaned[key]))
+}
+/** Preserve an unreadable JSON state before the application can save over it. */
+async function state(/** @type {string} */ path, /** @type {(path: string) => Promise<string>} */ readState, /** @type {(path: string) => Promise<void>} */ saveBackup, /** @type {(path: string, error: unknown) => void} */ protect) {
+  let text
+  for (let attempt = 0; ; attempt++) {
+    try { text = await readState(path); break } catch (error) {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return null
+      if (attempt < 2) { await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1))); continue }
+      protect(path, error)
+      return null
+    }
+  }
+  try {
+    const value = JSON.parse(text)
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value
+    await saveBackup(path)
+    return null
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+    await saveBackup(path)
+    return null
+  }
+}
 
 /** The folders as they are kept: whole paths, each once, and none that is inside another. @param {unknown} said */
 export function cleanFolders(said) {
@@ -95,34 +150,97 @@ export function cleanFolders(said) {
   return each.filter(([key]) => !each.some(([other]) => key !== other && isIn(key, other))).map(([, path]) => path).slice(0, 32)
 }
 
+/** Keep valid parts of a saved file record even if another part was damaged. @param {any} f */
+function cleanRecord(f) {
+  if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.root !== 'string' || typeof f.path !== 'string' || !['audio', 'image', 'cue'].includes(f.kind) || !Number.isFinite(f.size) || f.size < 0 || !Number.isFinite(f.mtime)) return null
+  const out = { ...f }
+  for (const key of ['cloud', 'sure', 'unread']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
+  if (f.tags !== undefined) {
+    if (!f.tags || typeof f.tags !== 'object' || Array.isArray(f.tags)) delete out.tags
+    else {
+      const tags = { ...f.tags }
+      for (const key of ['codec', 'title', 'artist', 'albumArtist', 'album', 'cue', 'releaseId']) if (key in tags && typeof tags[key] !== 'string') delete tags[key]
+      for (const key of ['number', 'disc', 'year', 'sampleRate', 'channels', 'bits', 'durationMs']) if (key in tags && tags[key] !== null && !Number.isFinite(tags[key])) delete tags[key]
+      for (const key of ['compilation', 'broken']) if (key in tags && typeof tags[key] !== 'boolean') delete tags[key]
+      const p = tags.picture
+      if (p && (typeof p !== 'object' || Array.isArray(p) || !(p.packed === true || (Number.isSafeInteger(p.offset) && p.offset >= 0 && Number.isSafeInteger(p.length) && p.length >= 0)))) delete tags.picture
+      out.tags = tags
+    }
+  }
+  if (f.sheet !== undefined) {
+    const s = f.sheet
+    if (!s || typeof s !== 'object' || Array.isArray(s) || !Array.isArray(s.files)) delete out.sheet
+    else out.sheet = {
+      title: typeof s.title === 'string' ? s.title : '', performer: typeof s.performer === 'string' ? s.performer : '', year: Number.isFinite(s.year) ? s.year : null,
+      files: s.files.filter((/** @type {any} */ x) => x && typeof x === 'object' && typeof x.name === 'string' && Array.isArray(x.tracks)).map((/** @type {any} */ x) => ({
+        name: x.name, tracks: x.tracks.filter((/** @type {any} */ t) => t && typeof t === 'object' && Number.isFinite(t.number) && typeof t.title === 'string' && typeof t.performer === 'string' && Number.isFinite(t.start))
+      }))
+    }
+  }
+  return out
+}
+
+/** @param {any} a */
+function cleanAnswer(a) {
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return null
+  const out = { ...a }
+  if (!Number.isFinite(out.asked)) out.asked = 0
+  if (typeof out.about !== 'string') out.about = ''
+  for (const key of ['cover', 'medium', 'mediumChecked']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
+  if (a.found !== null && a.found !== undefined) {
+    const f = a.found
+    if (!f || typeof f !== 'object' || Array.isArray(f)) out.found = null
+    else {
+      const tracks = f.tracks && typeof f.tracks === 'object' && !Array.isArray(f.tracks) ? f.tracks : {}
+      out.found = { ...f, artist: typeof f.artist === 'string' ? f.artist : '', title: typeof f.title === 'string' ? f.title : '', group: typeof f.group === 'string' ? f.group : '', release: typeof f.release === 'string' ? f.release : null, year: Number.isFinite(f.year) ? f.year : null,
+        tracks: Object.fromEntries(Object.entries(tracks).filter(([, t]) => t && typeof t === 'object' && typeof t.title === 'string' && Number.isFinite(t.place))),
+        art: Array.isArray(f.art) ? f.art.filter((/** @type {any} */ x) => typeof x === 'string') : [] }
+    }
+  }
+  return out
+}
+
 /**
- * @param {{ data?: string, before?: string, scan?: typeof scanFolder, find?: typeof findFolders, read?: typeof readTags }} [how]
+ * @param {{ data?: string, before?: string, scan?: typeof scanFolder, find?: typeof findFolders, read?: typeof readTags, stateRead?: (path: string) => Promise<string>, stateBackup?: (path: string) => Promise<void> }} [how]
  *   `before`: an index of B-Side's, whose folders are taken when none were ever chosen
  */
-export async function openLibrary({ data = dataFolder(), before, scan = scanFolder, find = findFolders, read = readTags } = {}) {
+export async function openLibrary({ data = dataFolder(), before, scan = scanFolder, find = findFolders, read = readTags, stateRead = (path) => readFile(path, 'utf8'), stateBackup = backup } = {}) {
   const [SETTINGS, INDEX, FOUND, COVERS, MEDIA, SUNG] = ['settings.json', 'library.json', 'found.json', 'covers', 'media', 'lyrics'].map((name) => join(data, name))
   await mkdir(data, { recursive: true })
-  const settings = await loadOr(SETTINGS)
+  const protectedFiles = new Set()
+  const protect = (/** @type {string} */ path, /** @type {unknown} */ error) => { protectedFiles.add(pathKey(path)); console.error(`Cannot preserve ${path}; leaving it unchanged`, error) }
+  const saveBackup = async (/** @type {string} */ path) => { try { await stateBackup(path) } catch (error) { protect(path, error) } }
+  const saveState = (/** @type {string} */ path, /** @type {unknown} */ value) => protectedFiles.has(pathKey(path)) ? Promise.resolve() : save(path, value)
+  const settings = await state(SETTINGS, stateRead, saveBackup, protect)
+  if (settings && (('folders' in settings && (!Array.isArray(settings.folders) || settings.folders.some((/** @type {any} */ p) => typeof p !== 'string'))) || ('online' in settings && typeof settings.online !== 'boolean') || ('lookupConsent' in settings && !['pending', 'answered'].includes(settings.lookupConsent)))) await saveBackup(SETTINGS)
   let folders = cleanFolders(settings?.folders)
-  const kept = await loadOr(INDEX)
+  const kept = await state(INDEX, stateRead, saveBackup, protect)
+  const cleaned = Array.isArray(kept?.files) ? kept.files.map(cleanRecord).filter(Boolean) : []
+  if (kept && (!Array.isArray(kept.files) || !preserves(kept.files, cleaned))) {
+    await saveBackup(INDEX)
+  }
   // Existing settings without a recorded 0.2.0 decision need a choice even if the old index is missing.
   let needsOnlineConsent = settings?.lookupConsent === 'pending' || (settings?.lookupConsent !== 'answered' && (Boolean(settings) || kept?.reader === 2))
   // A fresh installation records its offline default the first time it saves settings.
   let consentRecorded = !settings || Boolean(settings?.lookupConsent) || needsOnlineConsent
   let online = !needsOnlineConsent && settings?.online === true
-  const keepSettings = () => save(SETTINGS, { folders, online, ...(consentRecorded ? { lookupConsent: needsOnlineConsent ? 'pending' : 'answered' } : {}) })
+  const keepSettings = () => saveState(SETTINGS, { folders, online, ...(consentRecorded ? { lookupConsent: needsOnlineConsent ? 'pending' : 'answered' } : {}) })
   // Save the pending decision before a scan can upgrade the old index.
   if (needsOnlineConsent) await keepSettings()
   if (!settings && before) {
     folders = cleanFolders((await loadOr(before))?.folders?.map?.((/** @type {any} */ f) => f?.path ?? f))
     if (folders.length) await keepSettings()
   }
+  const foundState = await state(FOUND, stateRead, saveBackup, protect)
+  const savedDiscs = foundState?.discs
+  const cleanedAnswers = Object.fromEntries(Object.entries(savedDiscs && typeof savedDiscs === 'object' && !Array.isArray(savedDiscs) ? savedDiscs : {}).map(([id, a]) => [id, cleanAnswer(a)]).filter(([, a]) => a))
+  if (foundState && (!savedDiscs || typeof savedDiscs !== 'object' || Array.isArray(savedDiscs) || !preserves(savedDiscs, cleanedAnswers))) await saveBackup(FOUND)
   /** What the internet said, by disc. @type {Map<string, Answer>} */
-  const answers = new Map(Object.entries((await loadOr(FOUND))?.discs ?? {}))
+  const answers = /** @type {Map<string, Answer>} */ (new Map(Object.entries(cleanedAnswers)))
   const wanted = () => new Set(folders.map(pathKey))
   /** @type {FileRecord[]} */
   let files = (kept?.reader === READER || kept?.reader === 2) && Array.isArray(kept.files)
-    ? kept.files.filter((/** @type {FileRecord} */ f) => wanted().has(pathKey(f.root))).map((/** @type {FileRecord} */ f) => kept.reader === 2 && f.kind === 'audio' && !f.cloud ? { ...f, unread: true } : f)
+    ? cleaned.filter((/** @type {FileRecord} */ f) => wanted().has(pathKey(f.root))).map((/** @type {FileRecord} */ f) => kept.reader === 2 && f.kind === 'audio' && !f.cloud ? { ...f, unread: true } : f)
     : []
   /** By folder, what is wrong with it. @type {Map<string, { trouble: Status['folders'][number]['trouble'], closed: number, skipped?: string[] }>} */
   let troubles = new Map()
@@ -158,7 +276,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   }
   build()
 
-  const keep = () => save(INDEX, { reader: READER, files })
+  const keep = () => saveState(INDEX, { reader: READER, files })
   const troubleOf = (/** @type {import('./model.mjs').Track} */ { file, codec }) => /** @type {Trouble} */ (file.cloud ? 'cloud_only' : troubles.get(file.root)?.trouble === 'away' ? 'away' : !PLAYS.has(codec) ? 'format' : file.size === 0 ? 'empty_file' : file.tags?.broken ? 'unreadable' : null)
 
   /** Opens a file for what it says of itself. @param {FileRecord} f */
@@ -251,13 +369,16 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       build()
       await keep()
     }
-    if (!stopped()) phase = 'ready'
+    if (!stopped()) {
+      phase = 'ready'
+      wakeComplete()
+    }
   }
 
   /** The bytes' own path, or why they must not be asked for: opening a file that is only in the cloud would download it. @param {FileRecord} f @returns {Promise<{ size: number, missing: string | null }>} */
   async function place(f) {
     if (f.cloud) return { size: 0, missing: 'cloud_only' }
-    if (await isStray(f.path, folders)) return { size: 0, missing: 'file_gone' } // it was something else when it was found
+    if (await isStray(f.path, folders)) return { size: 0, missing: (await isThere(f.root)) ? 'file_gone' : 'away' } // it was something else when it was found
     const info = await stat(f.path).catch(() => null)
     if (!info) return { size: 0, missing: (await isThere(f.root)) ? 'file_gone' : 'away' }
     if (info.size > 0 && info.blocks === 0 && !f.sure) return { size: 0, missing: 'cloud_only' }
@@ -266,9 +387,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
 
   /** The words in a file of their own. @param {string} path */
   async function besides(path) {
+    if (await isStray(path, folders)) return null
     const { size, blocks } = await stat(path)
     // Only in the cloud, opening it would download it. The smallest ones take no room of their own either.
-    if ((blocks === 0 && size > 1024) || (await isStray(path, folders))) return null
+    if (blocks === 0 && size > 1024) return null
     const text = await upTo(path, MOST.bytes)
     return text && lyricsIn(textOf(text))
   }
@@ -357,19 +479,47 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     return some.sort((a, b) => Number(lacks(b).names) - Number(lacks(a).names))
   }
 
+  /** Milliseconds until any disc is due to be asked about again, or Infinity when nothing is waiting on the clock. @param {boolean} hasMedia */
+  function nextDue(hasMedia = false) {
+    if (!online || phase !== 'ready') return Infinity
+    const now = Date.now()
+    let earliest = Infinity
+    for (const d of own.values()) {
+      if (d.tracks.some((t) => t.file.unread)) continue
+      const was = answers.get(d.id)
+      if (!was) continue
+      const metaLater = wants(d) && (!was.found || (!was.cover && lacks(d).cover))
+      const artLater = hasMedia && wantedMedia.has(d.id) && !was.medium
+      if (metaLater || artLater) earliest = Math.min(earliest, Math.max(1, was.asked + AGAIN - now + 1))
+    }
+    return earliest
+  }
+
   /**
    * Looks for what the files do not say, one disc after another, for as long as the program is open.
    * @param {Omit<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'> & Partial<Pick<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'>>} out @param {{ wait?: (ms: number) => Promise<void> }} [how] @returns {() => void} to stop
    */
-  function complete(out, { wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
+  function complete(out, { wait } = {}) {
     let on = true
     const restUntil = (/** @type {number} */ ms) => new Promise((resolve) => {
+      /** @type {ReturnType<typeof setTimeout> | null} */
+      let timer = null
       const done = () => {
+        if (timer !== null) {
+          clearTimeout(timer)
+          timer = null
+        }
         if (wakeComplete === done) wakeComplete = () => {}
         resolve(undefined)
       }
       wakeComplete = done
-      void wait(ms).then(done)
+      if (!Number.isFinite(ms)) return
+      const delay = Math.min(ms, LONG_WAIT)
+      if (wait) void wait(delay).then(done)
+      else {
+        timer = setTimeout(done, delay)
+        timer.unref()
+      }
     })
     void (async () => {
       let rest = REST
@@ -377,7 +527,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         const list = online && phase === 'ready' ? toAsk(Boolean(out.medium)) : []
         asking = list.length
         if (!list.length) {
-          await restUntil(3000)
+          await restUntil(nextDue(Boolean(out.medium)))
           continue
         }
         let built = performance.now()
@@ -389,7 +539,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           }
           news = false
           built = performance.now()
-          await save(FOUND, { discs: Object.fromEntries(answers) })
+          await saveState(FOUND, { discs: Object.fromEntries(answers) })
         }
         for (const disc of list) {
           const signal = onlineAbort.signal
@@ -422,12 +572,12 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
             if (halted()) break
             if (medium) {
               await mkdir(MEDIA, { recursive: true })
-              await writeFile(join(MEDIA, disc.id), medium)
-              if (second) await writeFile(join(MEDIA, `${disc.id}.2`), second)
+              await saveBytes(join(MEDIA, disc.id), medium)
+              if (second) await saveBytes(join(MEDIA, `${disc.id}.2`), second)
             }
             if (bytes) {
               await mkdir(COVERS, { recursive: true })
-              await writeFile(join(COVERS, disc.id), bytes)
+              await saveBytes(join(COVERS, disc.id), bytes)
             }
             if (needArt) wantedMedia.delete(disc.id)
             answers.set(disc.id, {
@@ -444,7 +594,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
             if (!(error instanceof Away)) console.error(error)
             // Without internet the collection is the same as ever; it is tried again later.
             await show()
-            await wait(rest)
+            await restUntil(rest)
             rest = Math.min(LONGEST, rest * 2)
             break
           }
@@ -467,24 +617,28 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       return albums
     },
     /** A locally stored cover that can be read directly, or null for packed and online pictures. @param {string} id */
-    async coverSource(id) {
+    async coverLocation(id) {
       const from = discs.get(id)?.cover
       if (!from || (from.picture && !('offset' in from.picture))) return null
       const actual = await place(from.file)
       if (actual.missing) return null
       return { path: from.file.path, offset: from.picture?.offset ?? 0, length: from.picture?.length ?? actual.size, fileSize: from.file.size, mtime: from.file.mtime }
     },
+    /** The disk a cover is read from, so one that stops answering does not hold up the others. */
+    coverSource: (/** @type {string} */ id, /** @type {boolean} */ medium) => medium ? data : discs.get(id)?.cover?.file.root ?? data,
+    /** The page retries covers it drew blank when a slow disk starts answering again. */
+    coverReadRecovered: () => { art++ },
     /** The cover's bytes, or null when there is none on this PC. @param {string} id */
     async cover(id) {
       const from = discs.get(id)?.cover
       if (!from && answers.get(id)?.cover) {
         const bytes = await picture(join(COVERS, id)).catch(() => null)
-        const type = bytes && imageType(bytes)
+        const type = bytes && imageDimensions(bytes) && imageType(bytes)
         return type ? { bytes, type } : null
       }
       if (!from || (await place(from.file)).missing) return null
       const bytes = from.picture ? await readPicture(from.file.path, from.picture) : await picture(from.file.path)
-      const type = bytes && imageType(bytes)
+      const type = bytes && imageDimensions(bytes) && imageType(bytes)
       return type ? { bytes, type } : null
     },
     /** Cached disc artwork, fetched on demand when the classic skin asks for it and online lookup is enabled. The second disc's, when the case has two and the archive has its image, else none. @param {string} id @param {number} [disc] 1 or 2 */
@@ -498,7 +652,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       }
       if (!was.medium) return null
       const bytes = await picture(join(MEDIA, disc === 2 ? `${id}.2` : id)).catch(() => null)
-      const type = bytes && imageType(bytes)
+      const type = bytes && imageDimensions(bytes) && imageType(bytes)
       return type ? { bytes, type } : null
     },
     /** An album's tracks, in the disc's order. @param {string} id @returns {Track[]} */
@@ -508,7 +662,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const track = tracks.get(id)
       if (!track) return null
       const { size, missing } = await place(track.file)
-      return { path: track.file.path, size, type: TYPES[track.codec] ?? 'application/octet-stream', missing: missing ?? (PLAYS.has(track.codec) ? null : 'format') }
+      return { path: track.file.path, size, type: TYPES[track.codec] ?? 'application/octet-stream', missing: missing ?? (!size ? 'empty_file' : PLAYS.has(track.codec) ? null : 'format') }
     },
     /**
      * The words of a track, from the .lrc beside it or from its own file: read when they are asked for, and not kept.
@@ -550,16 +704,54 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       build()
       art++
     },
-    /** Keeps looking, for as long as the program is open. @param {number} [every] milliseconds @returns {() => void} to stop */
+    /** Keeps looking, for as long as the program is open. @param {number} [every] milliseconds */
     watch(every = 3000) {
       let on = true
-      const next = () => void setTimeout(async () => {
-        if (!on) return
-        await look().catch(console.error)
-        next()
-      }, every).unref()
+      let paused = false
+      let looking = false
+      /** @type {ReturnType<typeof setTimeout> | null} */
+      let timer = null
+      const clear = () => {
+        if (timer === null) return
+        clearTimeout(timer)
+        timer = null
+      }
+      const run = async () => {
+        if (!on || paused || looking) return
+        looking = true
+        try {
+          await look().catch(console.error)
+        } finally {
+          looking = false
+          if (on && !paused) next()
+        }
+      }
+      const next = () => {
+        clear()
+        if (!on || paused || looking) return
+        timer = setTimeout(() => {
+          timer = null
+          void run()
+        }, every)
+        timer.unref()
+      }
       next()
-      return () => void (on = false)
+      const stop = () => {
+        on = false
+        clear()
+      }
+      return Object.assign(stop, {
+        pause() {
+          paused = true
+          clear()
+        },
+        resume() {
+          if (!on || !paused) return
+          paused = false
+          clear()
+          void run()
+        }
+      })
     },
     /** @param {unknown} said */
     async setFolders(said) {

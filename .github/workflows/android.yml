@@ -1,137 +1,164 @@
 name: android
 
-# Only for what the app for Android is made of. It needs no secrets: the APK for people goes out unsigned, and what is
-# installed here is signed with a key made on the spot.
+# The app for Android: check.yml asks for it, and it can be run by hand. It needs no secrets: the APK for people goes out
+# unsigned, and what is installed here is signed with a key made on the spot.
 on:
+  workflow_call:
+    inputs:
+      fine:
+        description: Only the tests on a telephone, with the sound measured to the hundredth of a second.
+        type: boolean
+        default: false
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/android.yml
-      - android/**
-      - licenses/**
-      - package.json
-      - package-lock.json
-      - public/**
-      - server/**
-      - src/**
-      - test/android*
-      - test/fixtures/**
-      - tools/android*.mjs
-      - tools/made*.mjs
-      - web/discs/covers/**
+    inputs:
+      fine:
+        description: Only the tests on a telephone, with the sound measured to the hundredth of a second.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  app:
+  build:
+    if: ${{ !inputs.fine }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      DEVICE: system-images;android-36;google_apis;x86_64
-      ANDROID_AVD_HOME: ${{ github.workspace }}/.avd
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      # Where the libraries come from sometimes refuses these machines for asking too much: what came once is kept.
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
         id: gradle
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}-
-      - name: Count what was kept
-        run: echo "KEPT=$(find ~/.gradle/caches/modules-2 ~/.gradle/wrapper -type f 2>/dev/null | wc -l)" >> "$GITHUB_ENV"
-      # The telephone takes minutes to start: it does while the app is built.
-      - name: Start a telephone
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          (yes || true) | sdkmanager --install emulator platform-tools 'platforms;android-37.2' 'build-tools;37.0.0' "$DEVICE" > /dev/null
-          mkdir -p "$ANDROID_AVD_HOME" shots
-          echo no | avdmanager create avd --name telephone --package "$DEVICE" --device pixel_6
-          nohup "$ANDROID_HOME/emulator/emulator" -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3 > shots/emulator.txt 2>&1 &
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg > /dev/null
-      - name: Made-up songs for the disc, in each format
-        run: node tools/android-tones.mjs
+      - name: Android's own tools
+        timeout-minutes: 6
+        run: (yes 2>/dev/null || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' > /dev/null
       - name: Build, lint and test
         working-directory: android
-        run: ./gradlew --console=plain :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:lintDebug :app:testDebugUnitTest
-      - name: What the APK for people is
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleRelease :app:lintDebug :app:testDebugUnitTest
+      - name: The APK for people has what the debug one has
         run: node tools/android-apk.mjs android/app/build/outputs/apk/release/app-release-unsigned.apk android/app/build/outputs/apk/debug/app-debug.apk
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: Shelfworn-release-unsigned-apk
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Shelfworn-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+      - uses: ./.github/actions/gradle-keep
+        if: ${{ always() && steps.gradle.outputs.key }}
+        with: { key: '${{ steps.gradle.outputs.key }}' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ failure() }}
+        with:
+          name: android-build
+          path: android/app/build/reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Its Kotlin half, on a telephone.
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+        id: gradle
+      - name: Made-up songs for the disc, in each format
+        run: node tools/android-tones.mjs
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Wait for the telephone
-        id: ready
         timeout-minutes: 8
-        run: |
-          adb=$ANDROID_HOME/platform-tools/adb
-          until [ "$($adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-            pgrep -f 'avd telephone' > /dev/null || { cat shots/emulator.txt; exit 1; }
-            sleep 2
-          done
-          # There is no graphics card: a picture of 360 by 800 points is drawn with fewer pixels.
-          $adb shell 'wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
-          # An app of Android's own that hangs would leave its window over ours.
-          $adb shell settings put global hide_error_dialogs 1
-          $adb shell 'dumpsys webviewupdate | grep -m1 "Current WebView package"'
+        run: bash android/telephone.sh ready
       - name: The tests of its Android half
         working-directory: android
-        run: ./gradlew --console=plain :app:connectedDebugAndroidTest
-      # Also when something failed: what did come is not asked for again.
-      - name: Is there more to keep
-        id: more
+        run: ./gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.fine=${{ inputs.fine == true }}
+      - name: What was measured
         if: ${{ always() }}
         run: |
-          now=$(find ~/.gradle/caches/modules-2 ~/.gradle/wrapper -type f 2>/dev/null | wc -l)
-          echo "$KEPT files were kept, and there are $now"
-          [ "$now" -le "${KEPT:-0}" ] || echo "yes=1" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        if: ${{ always() && steps.more.outputs.yes }}
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper
-          key: ${{ steps.gradle.outputs.cache-primary-key }}
-      # As people will have it, but for the key, which is of this run only and goes nowhere.
-      - name: The app itself, from the first folder to the screen off
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: |
-          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
-          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$RUNNER_TEMP/release.apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
-          node tools/android-device.mjs --app dev.shelfworn.app "$RUNNER_TEMP/release.apk"
+          find android/app/build/outputs/connected_android_test_additional_output -name disc.txt -exec sh -c 'printf "\`\`\`\n"; cat "$1"; printf "\`\`\`\n"' _ {} \; >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: ./.github/actions/gradle-keep
+        if: ${{ always() && steps.gradle.outputs.key }}
+        with: { key: '${{ steps.gradle.outputs.key }}' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:
-          name: android-device
+          name: android-native
           path: |
             shots/
             android/app/build/reports/
             android/app/build/outputs/androidTest-results/
             android/app/build/outputs/connected_android_test_additional_output/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The app itself, as people will have it but for the key, which is of this run only and goes nowhere: from the first folder,
+  # with many discs, and all that is heard, with a few. And put over the version people have.
+  walk:
+    if: ${{ !inputs.fine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: shelf, discs: 500 }
+          - { part: music, discs: 30 }
+          - { part: update, discs: 30 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleRelease
+      - name: What the APK for people is
+        run: node tools/android-apk.mjs android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - name: The app itself
+        run: |
+          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          sign() { "$apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$2" "$1"; }
+          sign android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/release.apk"
+          # Android only puts an app over another with the same key: the published one gets the key of this run too.
+          if [ ${{ matrix.part }} = update ]; then
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/published.apk" https://github.com/icacerescai/shelfworn/releases/download/v0.3.1-android/Shelfworn-Android.apk
+            echo "1725ec35ff1b96fffbf0e5794705056849e89c70140ed401ca9d253b590095b6  $RUNNER_TEMP/published.apk" | sha256sum -c
+            "$apksigner" verify --print-certs "$RUNNER_TEMP/published.apk"
+            sign "$RUNNER_TEMP/published.apk" "$RUNNER_TEMP/before.apk"
+            set -- --over "$RUNNER_TEMP/before.apk"
+          fi
+          node tools/android-device.mjs --app dev.shelfworn.app --part ${{ matrix.part }} --discs ${{ matrix.discs }} "$@" "$RUNNER_TEMP/release.apk"
+      # The very one that was opened here.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.part == 'shelf'
+        with:
+          name: Shelfworn-unchecked-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-device-${{ matrix.part }}
+          path: shots/
           if-no-files-found: ignore
           retention-days: 14

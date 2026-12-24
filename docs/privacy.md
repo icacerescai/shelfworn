@@ -23,7 +23,7 @@ The three services receive these requests as any website would, and what they do
 
 ### Turn them on, or off again
 
-Open *Music folders* (the first time you use Shelfworn it opens by itself, and later it is in the menu) and tick *Add missing names, covers and lyrics from the internet, if you want*. It is a normal checkbox: the keyboard, the mouse and the gamepad can all reach it. It is saved in `%LOCALAPPDATA%\Shelfworn\settings.json` as `"online": true`; untick it and it is `false`, and nothing is asked after that. What was kept stays on your PC until you delete it. When you uninstall Shelfworn interactively, the uninstaller asks whether to also delete `%LOCALAPPDATA%\Shelfworn` (what Shelfworn knows of your discs, including cached covers, disc artwork and lyrics); your music files stay as they are either way. In a silent uninstall or an upgrade, that folder is kept.
+Open *Music folders* (the first time you use Shelfworn it opens by itself, and later it is in the menu) and tick *Add missing names, covers and lyrics from the internet, if you want*. It is a normal checkbox: the keyboard, the mouse and the gamepad can all reach it. It is saved in `%LOCALAPPDATA%\Shelfworn\settings.json` as `"online": true`; untick it and it is `false`, and nothing is asked after that. What was kept stays on your PC until you delete it. When you uninstall Shelfworn interactively, it asks whether to delete its saved library data, including cached covers, disc artwork and lyrics. The default is to keep it; upgrades and silent uninstalls also keep it. Other files and linked folders are left in place.
 
 With it off, the covers and the lyrics that are in your files or next to them keep working as always, and no lyrics are looked for on the internet.
 

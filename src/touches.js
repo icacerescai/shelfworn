@@ -28,11 +28,12 @@ export function loudnessOf({ loud, over }, { level, muted }, playing, music = nu
  * @param {{
  *   sound: { level: number, muted: boolean }, now: { playing: boolean }, on: () => boolean,
  *   open: () => Promise<{ context: AudioContext, files: Parameters<typeof soundIn>[1] }>, music?: () => number | null,
- *   vibrate?: ((ms: number) => unknown) | null, still?: () => boolean, rest?: number, clock?: () => number, level?: () => number
+ *   vibrate?: ((ms: number) => unknown) | null, still?: () => boolean, rest?: number, clock?: () => number, level?: () => number,
+ *   doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null
  * }} app `open`: the audio and the recordings; `music`: how loud the disc is now, as `loudnessOf` wants it;
  *   `rest`: milliseconds without one after which the audio sleeps
  */
-export function createTouches({ sound, now, on, open, music = () => null, vibrate, still, rest = 15000, clock = () => performance.now(), level = () => 1 }) {
+export function createTouches({ sound, now, on, open, music = () => null, vibrate, still, rest = 15000, clock = () => performance.now(), level = () => 1, doc = typeof document === 'undefined' ? null : document }) {
   /** @type {{ context: AudioContext, feel: ReturnType<typeof createFeedback> } | null} */
   let ears = null
   /** @type {Promise<void> | null} */
@@ -42,6 +43,13 @@ export function createTouches({ sound, now, on, open, music = () => null, vibrat
   let last = -Infinity // when the last one was asked for
   /** @type {{ id: string | null, opened: boolean }} */
   const was = { id: null, opened: false }
+
+  function sleepNow() {
+    clearTimeout(sleep)
+    sleep = undefined
+    if (ears && ears.context.state !== 'suspended') void ears.context.suspend()
+  }
+  doc?.addEventListener?.('visibilitychange', () => { if (doc.hidden) sleepNow() })
 
   /** Brings the audio and leaves it asleep. It stops the page for some 40 ms, so it is for when nothing moves. */
   function prepare() {
@@ -54,22 +62,22 @@ export function createTouches({ sound, now, on, open, music = () => null, vibrat
   }
   /** Ready for what the hand is about to do: no browser gives audio before it touches something. */
   function wake() {
-    if (!on() || !ears) return
+    if (!on() || !ears || doc?.hidden) return
     if (ears.context.state !== 'running') void ears.context.resume()
     clearTimeout(sleep)
-    sleep = setTimeout(() => void ears?.context.suspend(), rest)
+    sleep = setTimeout(sleepNow, rest)
   }
 
   /** @param {import('./feedback.js').Name} name */
   function did(name) {
-    if (!on() || clock() - last < (name === 'next' ? ONE_NEXT : ONE)) return
+    if (!on() || doc?.hidden || clock() - last < (name === 'next' ? ONE_NEXT : ONE)) return
     last = clock()
     wake()
     if (!ears) return
     const { context, feel } = ears
     if (context.state === 'running') return feel(name)
     const asked = clock()
-    void context.resume().then(() => clock() - asked < LATE && feel(name))
+    void context.resume().then(() => !doc?.hidden && clock() - asked < LATE && feel(name))
   }
 
   return {

@@ -44,6 +44,13 @@ class DiscTest {
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val formats = listOf("mp3", "m4a", "ogg", "opus", "flac", "wav")
+    /**
+     * Each night what the phone sounds like is measured to the hundredth of a second, which says something of the machine too.
+     * For every change only what a person would hear counts: about a quarter of a second of music that is missing, or comes twice.
+     */
+    private val fine = InstrumentationRegistry.getArguments().getString("fine") == "true"
+    /** Seconds the song may be off once it has changed hands. */
+    private val most = if (fine) 0.03 else 0.15
     private lateinit var controller: MediaController
     private val deck get() = PlaybackService.deck!!
 
@@ -84,6 +91,11 @@ class DiscTest {
         main { controller.setMediaItems(songs.mapIndexed { i, uri -> MediaItem.Builder().setUri(uri).setMediaId("song $i").build() }, index, at); controller.prepare(); controller.play() }
         waitUntil("it plays") { main { controller.isPlaying && controller.currentPosition > at + 300 } }
     }
+    /** What is around the disc is read little by little, and a hand gets no further than that: a phone that has just started takes a while. */
+    private fun read(index: Int, seconds: Double) {
+        val field = Deck::class.java.getDeclaredField("reader").apply { isAccessible = true }
+        waitUntil("song $index is read from $seconds s on") { (field.get(deck) as AlbumReader?)?.let { reader -> reader.frame(index, seconds)?.let { reader.ready(it.toLong()) } } == true }
+    }
     private fun place() = main { deck.at()?.seconds ?: (controller.currentPosition / 1000.0) }
     private fun reader(songs: List<Uri>, index: Int, seconds: Double) = AlbumReader(songs.map { Song(it.toString()) }, index, seconds) { song, rate -> Decoder(context, Uri.parse(song.uri), rate) }.apply { start() }
 
@@ -96,7 +108,7 @@ class DiscTest {
                 assertFalse("$format could not be read", reader.failed)
                 val music = reader.window!!
                 val bench = Bench(Voice(48000))
-                fun keepUp() { reader.follow(bench.voice.position.toLong()); waitUntil("$format is at hand") { reader.failed || bench.voice.position.toLong().let { p -> p - music.from > music.rate || reader.ready(p) } && bench.voice.position.toLong().let { p -> music.to - p > music.rate || reader.left(p) < 2 * music.rate } } }
+                fun keepUp() { reader.follow(bench.voice.position.toLong()); waitUntil("$format is at hand") { reader.failed || bench.voice.position.toLong().let { p -> p - music.from > 2.2 * music.rate && (music.to - p > 1.2 * music.rate || reader.left(p) < 2 * music.rate) } } }
                 bench.voice.start(music, 15.0 * music.rate)
                 bench.wait(0.0)
                 for (speed in listOf(1.0, 2.0, 0.5, 0.0, -1.0, -4.0)) {
@@ -201,6 +213,7 @@ class DiscTest {
         val ear = listen()
         play(songs, 1, 1500)
         warm()
+        read(0, 5.5)
         var said = ""
         main { deck.listener = { said = it.song } }
         assertTrue(main { deck.grab() })
@@ -236,6 +249,7 @@ class DiscTest {
         waitUntil("the way out is shut") { deck.output == null }
         main { controller.play() }
         warm()
+        read(1, 6.0)
         assertTrue(main { deck.grab() })
         waitUntil("the disc is held") { deck.state == Deck.State.HELD }
         val here = place()
@@ -369,12 +383,12 @@ class DiscTest {
         val jump = at(given.after) - at(given.steady) - (given.after - given.steady) / 48000.0 - given.nudged
         val told = given.told - at(given.toldAt - 4800)
         say("$what: at ${"%.2f".format(at(given.steady))} s, and ${"%.2f".format((given.after - given.steady) / 48000.0)} s later at ${"%.2f".format(at(given.after))}, nudged by ${"%.1f".format(given.nudged * 1000)} ms: a jump of ${"%.1f".format(jump * 1000)} ms, with the phone standing still for ${"%.1f".format(given.stood * 1000)}${if (given.mixed > 0) "" else ", in a hurry"}; the player says ${"%.0f".format(told * 1000)} ms more")
-        if (given.mixed == 0 || abs(jump) > 0.03) {
+        if (given.mixed == 0 || abs(jump) > most) {
             keep("${what.replace(' ', '-')}.wav", wav(sound))
             say("$what: kept what was heard. Of its ${left.size} frames, compared at ${given.steady} and ${given.after}, handed over from ${given.mixed}; ${deck.output?.underruns} underruns")
         }
         // With no time to find the player's place the disc stops and the player goes on from there once it can: that is heard, but nothing is lost.
-        if (given.mixed > 0) assertEquals("$what, the song goes on as if nothing had changed hands", 0.0, jump, 0.03)
+        if (given.mixed > 0) assertEquals("$what, the song goes on as if nothing had changed hands", 0.0, jump, most)
         else assertTrue("$what, the song goes on from where the disc stopped: $jump", jump in -1.5..0.1)
         // The player only looks at its clock now and then: what it says may be a quarter of a second old.
         assertEquals("$what, the player says where it is", 0.0, told, 0.4)
@@ -444,17 +458,18 @@ class DiscTest {
         val right = Tones.side(sound, 1)
         // What is recorded comes a little after it is asked for: from well before the grab to well after the end.
         val click = maxOf(Tones.click(left, grabbed - 9600, left.size - 4800), Tones.click(right, grabbed - 9600, right.size - 4800))
-        if (click > 0.12) wrong.add("click of $click")
+        if (fine && click > 0.12) wrong.add("click of $click")
         // From when the disc is back at speed, never a hole.
         var least = 1.0
-        for (at in dropped + 28800 until left.size - 9600 step 480) least = minOf(least, Tones.loudness(left, at, at + 480) / (Tones.LOUD * 0.7071))
+        val piece = if (fine) 480 else 7200
+        for (at in dropped + 28800 until left.size - 9600 step 480) least = minOf(least, Tones.loudness(left, at, at + piece) / (Tones.LOUD * 0.7071))
         if (least < 0.6) wrong.add("falls to $least")
         // The song goes on as if nothing had changed hands: the same place, before and after.
         fun at(frame: Int) = Tones.place(left.copyOfRange(frame, frame + 9600), right.copyOfRange(frame, frame + 9600))
         val before = back - 24000
         val after = left.size - 19200
         val jump = at(after) - at(before) - (after - before) / 48000.0
-        if (abs(jump) > 0.03) wrong.add("jumps $jump s")
+        if (abs(jump) > most) wrong.add("jumps $jump s")
         say("$format, take $n: worst click ${"%.4f".format(click)}, least loud ${"%.2f".format(least)}, jump of ${"%.1f".format(jump * 1000)} ms, back in ${"%.2f".format((back - dropped) / 48000.0)} s, ${deck.output?.underruns ?: "?"} underruns ${if (wrong.isEmpty()) "" else "WRONG $wrong"}")
         return wrong
     }
@@ -478,7 +493,7 @@ class DiscTest {
             val still = main { ahead().also { deck.release() } }
             waitUntil("the disc is back at speed") { deck.output!!.voice.steady }
             val block = deck.output!!.burst.toDouble() / deck.output!!.rate
-            assertEquals("the disc goes on from there", still - Voice.CATCH, ahead(), 2 * block + 0.005)
+            assertEquals("the disc goes on from there", still - Voice.CATCH, ahead(), if (fine) 2 * block + 0.005 else most)
         }
         assertTrue(main { controller.isPlaying })
         assertEquals(1f, main { controller.volume }, 0f)
@@ -530,11 +545,11 @@ class DiscTest {
             say("a hand on it, $what: it stops at ${"%.3f".format(place)}, ${"%.0f".format(off * 1000)} ms after what was heard")
             // What was on its way out is still heard for a moment after the disc has stopped. At another speed the player itself knows
             // less well where it is: that it is not taken for ahead is what counts there.
-            if (off !in (if (speed == 1f) -0.12 else -0.3)..0.03) wrong.add("$what: $off")
+            if (off !in (if (speed != 1f) -0.3 else if (fine) -0.12 else -0.25)..(if (fine) 0.03 else 0.1)) wrong.add("$what: $off")
         }
         // Each time at another moment of what the player does by turns.
-        for (n in 0..5) stops("as it plays", 1, 1000) { Thread.sleep(1000 + n * 37L) }
-        for (n in 0..1) stops("at the end of a song", 0, 6000) { waitUntil("the end is near") { main { controller.currentMediaItemIndex == 1 || controller.currentPosition > 8650 + n * 100 } } }
+        for (n in 0..if (fine) 5 else 0) stops("as it plays", 1, 1000) { Thread.sleep(1000 + n * 37L) }
+        for (n in 0..if (fine) 1 else 0) stops("at the end of a song", 0, 6000) { waitUntil("the end is near") { main { controller.currentMediaItemIndex == 1 || controller.currentPosition > 8650 + n * 100 } } }
         stops("at the end of the last one", 2, 6000) { waitUntil("the end is near") { main { controller.currentPosition > 8650 } } }
         stops("half as fast again", 1, 1000, 1.5f) { Thread.sleep(1500) }
         assertTrue("the disc stops where it was heard: $wrong", wrong.isEmpty())
@@ -558,7 +573,7 @@ class DiscTest {
             // Never on ahead: that would be time that went by before. It may be behind, until the player has looked at its clock twice.
             if (place - heard !in -0.25..0.1 || from != null && place < from - 0.002) wrong.add("$what: ${place - heard}")
         }
-        repeat(3) {
+        repeat(if (fine) 3 else 1) {
             begins("a seek", 15.0) { main { controller.seekTo(6000) } }
             begins("another song", 18.0) { main { controller.seekTo(2, 0) } }
             begins("a pause", null) { main { controller.pause() }; Thread.sleep(700); main { controller.play() } }

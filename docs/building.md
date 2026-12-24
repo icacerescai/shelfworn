@@ -30,7 +30,7 @@ npm run installer  # dist/Shelfworn-Setup.exe
 - `src/layers.js` is the copy of what is behind, shared by the cases that do not touch. `src/waking.js` makes the first pictures of a movement lighter, while the card wakes up.
 - `src/quality.js` chooses how sharp it is. The 3D picture is drawn with the pixels of 1920x1080 at most; on a larger screen `STRETCH`, in `src/shaders.js`, stretches it along its edges.
 
-`npm run check` runs types, style and the tests of `test/`; `npm run test:installer` makes a test installer apart from the program, and is not part of it. The files in `tools/` use the app as a person would, in a hidden browser and without sound, and each says at its top what it looks at. `tools/install.ps1` does the same with the installer, on a Windows where it never was; GitHub runs it for each version. What they leave in `shots/` and `stages/` is ignored by git, because it can show covers.
+`npm run check` runs types, style and the tests of `test/`; `npm run test:installer` makes a test installer apart from the program, and is not part of it. The files in `tools/` use the app as a person would, in a hidden browser and without sound, and each says at its top what it looks at. `tools/install.ps1` does the same with the installer, on a Windows where it never was; GitHub runs it for each version. For a pull request GitHub runs what its files can break, as `tools/what-changed.mjs` says; on `main`, and for a version's tag, it runs everything, and there is no draft release without it. What they leave in `shots/` and `stages/` is ignored by git, because it can show covers.
 
 `npm audit --omit=dev` has to find nothing: that is what the program is made of. Among the tools that make it, what is left is moderate and has no repair that electron-builder 26 accepts: `glob` and `minimatch` can be slow, or miss, with a pattern made to harm them, and here the only patterns are those of `electron-builder.yml`. Their repair is in the trial versions of electron-builder 27. `overrides` in `package.json` brings `tar` and `semver` up to date before electron-builder does; they can go then too.
 
@@ -43,7 +43,9 @@ It needs JDK 21 and the Android SDK, with `platforms;android-37.2` and `build-to
 ./gradlew :app:assembleRelease # android/app/build/outputs/apk/release/app-release-unsigned.apk: whoever publishes it signs it
 ```
 
-`npm run android:web` makes only its page, in `dist/android/`. `node tools/android.mjs` goes through that page in a hidden browser, with a made-up telephone behind it; `node tools/android-device.mjs <apk>` goes through the app itself on an emulator, and GitHub runs it for each change. The tests of its Kotlin half on a device (`:app:connectedDebugAndroidTest`) need the songs that `node tools/android-tones.mjs` makes, with ffmpeg. It empties `Music/Shelfworn` on the device: use one with nothing of value. [How it is made](android.md).
+The one to sign and publish is `Shelfworn-release-unsigned-apk`, of the `checks` of `main`: it is only there once everything passed.
+
+`npm run android:web` makes only its page, in `dist/android/`. `node tools/android.mjs` goes through that page in a hidden browser, with a made-up telephone behind it; `node tools/android-device.mjs <apk>` goes through the app itself on an emulator, and GitHub runs it for each change that can break it. The tests of its Kotlin half on a device (`:app:connectedDebugAndroidTest`) need the songs that `node tools/android-tones.mjs` makes, with ffmpeg. For a change they fail on what a person would hear, about a quarter of a second of music missing or repeated; each night, with `-Pandroid.testInstrumentationRunnerArguments.fine=true`, on hundredths of a second, and nothing waits for that. It empties `Music/Shelfworn` on the device: use one with nothing of value. [How it is made](android.md).
 
 ## The pictures of the README
 

@@ -4,7 +4,7 @@
 
 <p align="center"><b>Tus archivos de música, de vuelta en sus cajas.</b><br>Shelfworn muestra la música de tu PC o de tu teléfono como CD en 3D.</p>
 
-<p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/download/v0.3.1-android/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
+<p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
 ## 1. Sacá uno
 
@@ -60,7 +60,7 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 **Windows.** [Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits. El instalador no tiene firma, así que Windows puede mostrar un aviso. Más adelante podremos volver a solicitar la firma: [Code signing policy](docs/code-signing-policy.md). [Detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
 
-**Android.** [Descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/download/v0.3.1-android/Shelfworn-Android.apk) en tu teléfono, con Android 8 o posterior, y abrilo. Si Android pregunta, permití que tu navegador instale apps. Por ahora se probó en pocos teléfonos reales. [Detalles de instalación](docs/guide.es.md#en-android).
+**Android.** [Descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) en tu teléfono, con Android 8 o posterior, y abrilo. Si Android pregunta, permití que tu navegador instale apps. Por ahora se probó en pocos teléfonos reales. [Detalles de instalación](docs/guide.es.md#en-android).
 
 ## Tus archivos siguen siendo tuyos
 
@@ -88,7 +88,7 @@ En inglés:
 - [Escucharlo desde un teléfono](docs/telephone.md), para quien lo abre desde el código
 - [Licencias](docs/licences.md) de las bibliotecas, los sonidos y lo demás
 - [Cómo está hecha la app para Android](docs/android.md)
-- [Notas de la versión](docs/releases/0.3.0.md), en inglés
+- [Notas de la versión](docs/releases/0.3.2.md), también en español
 
 <sub>Shelfworn es software libre bajo la [GPL, versión 3 o posterior](LICENSE). Los discos, los nombres y los versos de los dibujos son inventados. La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 y PS2 pertenecen a su dueño, que no tiene nada que ver con Shelfworn.</sub>
 

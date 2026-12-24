@@ -553,3 +553,41 @@ test('skipped linked folders are shown until the target is chosen, without dupli
   assert.deepEqual(library.albums.map((a) => a.title).sort(), ['More', 'Own'])
   assert.equal(library.albums.find((a) => a.title === 'More')?.tracks, 1)
 })
+
+test('watch rests while paused and looks once immediately on return', async (t) => {
+  const dir = await folder({ 'music/Ana/Uno/1.flac': flacFile({ title: 'One' }) })
+  const [music, data] = [join(dir, 'music'), join(dir, 'data')]
+  let scans = 0
+  const library = await openLibrary({
+    data,
+    scan: async (root, how) => (scans++, scanFolder(root, how))
+  })
+  await library.setFolders([music])
+  await until(library)
+  assert.equal(scans, 1)
+
+  // Unpaused watch works as before (Android / local server default).
+  const watch = library.watch(25)
+  t.after(watch)
+  await rename(music, `${music}-gone`)
+  for (let i = 0; i < 40 && library.status().folders[0].trouble !== 'away'; i++) await new Promise((r) => setTimeout(r, 15))
+  assert.equal(library.status().folders[0].trouble, 'away')
+
+  // Paused while hidden/minimised: does not notice disk return or scan until resumed.
+  watch.pause()
+  await mkdir(join(`${music}-gone`, 'Ana/Dos'), { recursive: true })
+  await writeFile(join(`${music}-gone`, 'Ana/Dos/1.flac'), flacFile({ title: 'Two' }))
+  await rename(`${music}-gone`, music)
+  const scansBefore = scans
+  await new Promise((r) => setTimeout(r, 100))
+  assert.equal(scans, scansBefore, 'zero scans while watch is paused')
+  assert.equal(library.status().folders[0].trouble, 'away', 'folder stays away while paused')
+
+  // Resuming looks once immediately and picks up the returned disk and its new disc.
+  watch.resume()
+  for (let i = 0; i < 60 && (library.albums.length < 2 || library.status().phase !== 'ready'); i++) await new Promise((r) => setTimeout(r, 15))
+  assert.equal(library.status().folders[0].trouble, null)
+  assert.equal(library.albums.length, 2)
+  assert.equal(scans, scansBefore + 1)
+  watch()
+})

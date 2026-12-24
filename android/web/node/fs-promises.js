@@ -6,6 +6,7 @@ export const DATA = '/data'
 const isOurs = (/** @type {string} */ path) => path.startsWith(`${DATA}/`)
 const HEAD = 64 * 1024 // what server/library/tags.mjs reads at once from the start of a file
 const FRESH = 3000 // milliseconds a folder's listing answers for its files: a scan asks about each just after it
+const AT_ONCE = 8 << 20 // bytes the Android half gives in one answer, as `MusicFiles.read` has it
 
 /** @typedef {import('../bridge.js').Stat} Stat */
 /**
@@ -62,9 +63,19 @@ export async function open(path) {
     async read(into, at, length, pos) {
       const to = Math.min(pos + length, size)
       if (to <= pos) return { bytesRead: 0 }
-      const bytes = to <= head.length ? head.subarray(pos, to) : (await from.music.read(path, pos, to - pos)).bytes
-      into.set(bytes, at)
-      return { bytesRead: bytes.length }
+      if (to <= head.length) {
+        into.set(head.subarray(pos, to), at)
+        return { bytesRead: to - pos }
+      }
+      // In pieces, so that what is read whole, such as a cover, is bounded by who asks for it and not by one answer.
+      let done = 0
+      while (pos + done < to) {
+        const { bytes } = await from.music.read(path, pos + done, Math.min(AT_ONCE, to - pos - done))
+        if (!bytes.length) break
+        into.set(bytes, at + done)
+        done += bytes.length
+      }
+      return { bytesRead: done }
     },
     close: async () => {}
   }

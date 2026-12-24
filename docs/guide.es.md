@@ -17,7 +17,7 @@ Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. 
 
 Necesitás Android 8 o posterior. Por ahora se probó en pocos teléfonos reales.
 
-1. En el teléfono, [descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/download/v0.3.1-android/Shelfworn-Android.apk) y abrilo.
+1. En el teléfono, [descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) y abrilo.
 2. Si Android pregunta, permití que tu navegador instale apps, y volvé.
 3. Abrí Shelfworn y elegí la carpeta donde está tu música. Lee esa carpeta y nada más. Buscar cosas en internet viene apagado salvo que lo actives.
 

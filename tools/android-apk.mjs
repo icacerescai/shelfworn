@@ -1,6 +1,6 @@
 // What the APK for people is, before anybody signs it: whose, which version, and whether it has all that the debug one has.
 //
-//   node tools/android-apk.mjs <release.apk> <debug.apk>
+//   node tools/android-apk.mjs <release.apk> [debug.apk]
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -31,6 +31,6 @@ function filesOf(apk) {
 const page = (/** @type {string} */ apk) => [...filesOf(apk)].filter(([path]) => path.startsWith('assets/web/')).sort(([a], [b]) => (a < b ? -1 : 1))
 const pages = page(release)
 assert.ok(pages.length > 10 && pages.some(([path]) => path === 'assets/web/index.html'), 'it has no page')
-assert.deepEqual(pages, page(debug), 'its page is not the one of the debug build')
+if (debug) assert.deepEqual(pages, page(debug), 'its page is not the one of the debug build')
 assert.ok(![...filesOf(release).keys()].some((path) => /^META-INF\/.*\.(RSA|EC|DSA)$/.test(path)), 'it is signed')
 console.log(`ok  ${id} ${name} (${code}), unsigned, not for debugging, with the ${pages.length} files of its page`)

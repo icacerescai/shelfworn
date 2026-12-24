@@ -1,6 +1,6 @@
 // Shelfworn as a program of its own: the server, for this PC only, and a window that shows its page.
 // The page is like any web page: it has no Node, runs in its sandbox, and can go nowhere else.
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -62,7 +62,7 @@ async function start() {
   const key = randomBytes(32).toString('base64url')
   const address = await listen(createApp(library, { library, choose, key }))
   void library.refresh().catch(console.error)
-  library.watch()
+  const watching = library.watch()
   library.complete(createOnline())
   library.useLyrics(createLrclib())
 
@@ -83,12 +83,38 @@ async function start() {
     window.showInactive()
   }
   else window.once('ready-to-show', () => window?.show())
+  let locked = false
+  let suspended = false
+  const syncWatch = () => {
+    if (locked || suspended || !window || window.isDestroyed() || window.isMinimized() || !window.isVisible()) watching.pause()
+    else watching.resume()
+  }
+  window.on('minimize', syncWatch)
+  window.on('hide', syncWatch)
+  window.on('restore', syncWatch)
+  window.on('show', syncWatch)
+  const onLock = () => { locked = true; syncWatch() }
+  const onUnlock = () => { locked = false; syncWatch() }
+  const onSuspend = () => { suspended = true; syncWatch() }
+  const onResume = () => { suspended = false; syncWatch() }
+  powerMonitor.on('lock-screen', onLock)
+  powerMonitor.on('unlock-screen', onUnlock)
+  powerMonitor.on('suspend', onSuspend)
+  powerMonitor.on('resume', onResume)
+  window.on('closed', () => {
+    watching()
+    powerMonitor.off('lock-screen', onLock)
+    powerMonitor.off('unlock-screen', onUnlock)
+    powerMonitor.off('suspend', onSuspend)
+    powerMonitor.off('resume', onResume)
+  })
   // Nothing opens in here. The one address the person's own browser is asked to open is a new report.
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (opensOutside(url) && !HIDDEN) void shell.openExternal(url)
     return { action: 'deny' }
   })
   window.webContents.on('will-navigate', (event, url) => !sameOrigin(url, address) && event.preventDefault())
+  window.webContents.on('will-redirect', (event, url) => !sameOrigin(url, address) && event.preventDefault())
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   let fell = 0
   window.webContents.on('render-process-gone', (_, { reason, exitCode }) => {

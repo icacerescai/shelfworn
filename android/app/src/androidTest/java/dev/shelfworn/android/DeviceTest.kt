@@ -54,9 +54,12 @@ class DeviceTest {
         while (System.currentTimeMillis() < deadline) {
             try { device.wait(Until.findObject(where), 2000)?.let { it.click(); if (next == null || device.wait(Until.hasObject(next), 5000) == true) return } } catch (_: StaleObjectException) { }
         }
-        fail("The picker did not offer $what")
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { device.dumpWindowHierarchy(java.io.File(it, "picker.xml")) }
+        fail("The picker did not offer $what: picker.xml has what was on the screen")
     }
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
+    @Suppress("DEPRECATION")
+    private fun everything(value: Any?): String = if (value is android.os.Bundle) value.keySet().joinToString { "$it=${everything(value.get(it))}" } else value.toString()
 
     @Test fun selectedTreeListsAndReadsRangesButRejectsOtherPaths() {
         val prefs = context.getSharedPreferences("folders", Context.MODE_PRIVATE)
@@ -91,6 +94,17 @@ class DeviceTest {
                 val (bytes, length) = files.read("$path/track.wav", 17, 77)
                 assertEquals(TestDocuments.wav().size.toLong(), length)
                 assertArrayEquals(TestDocuments.wav().copyOfRange(17, 94), bytes)
+                // It plays, and what goes with the song, which other apps can read, says nothing of where it lies.
+                val song = "$path/track.wav"
+                js("android.postMessage(JSON.stringify({id:918274,do:'play',album:{id:'a',title:'A',artist:'B'},tracks:[{id:'t1',title:'T',path:${JSONObject.quote(song)},seconds:1}],index:0,at:0,paused:true})); true")
+                val controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync().get(15, TimeUnit.SECONDS)
+                try {
+                    waitUntil { var id: String? = null; main { id = controller.currentMediaItem?.mediaId }; id == "t1" }
+                    var said = ""
+                    main { said = everything(controller.currentMediaItem!!.toBundle()) }
+                    assertTrue("The bundle was not read: $said", "albumId" in said)
+                    assertFalse(said, "track.wav" in said || path in said)
+                } finally { main { controller.stop(); controller.clearMediaItems(); controller.release() } }
                 try { files.resolve("$path/../private"); fail("Traversal was accepted") } catch (_: SecurityException) { }
                 try { files.resolve("/another/folder"); fail("Unselected path was accepted") } catch (_: SecurityException) { }
                 files.keep(emptySet())

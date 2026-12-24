@@ -41,7 +41,7 @@ A path outside the folders chosen, or with `..`, is `closed`.
 | --- | --- |
 | `/native/list?path=` | `{ entries: [{ name, dir, size, mtime }] }`, one folder, in one query |
 | `/native/stat?path=` | `{ dir, size, mtime }` |
-| `/native/file?path=&from=&length=` | the bytes, fewer at the end of the file, and how long the whole file is in `x-size`. `Range` is not used |
+| `/native/file?path=&from=&length=` | the bytes, 8 MiB at most in one answer and fewer at the end of the file, and how long the whole file is in `x-size`. `Range` is not used |
 | `/native/cover?path=&offset=&length=&fileSize=&mtime=&size=` | a reduced WebP from a local picture or embedded picture range; `size` is 512 or 1024. The indexed file size and, when supplied, modification time guard against using an outdated embedded offset. Checked copies are kept in the app cache, bounded to 64 MiB |
 | `/native/ask?url=&accept=` | a lookup on the internet, below |
 | anything else | a file of the page, from the APK; or 404 |
@@ -57,7 +57,7 @@ What goes wrong has a status and a body of `{ "error": … }`:
 | `bad` | 400 | the request makes no sense |
 | `failed` | 500 | anything else |
 
-`/native/ask` is only used when the person turned lookups on, by the same code as on the PC. The app takes only `https` and the hosts `musicbrainz.org`, `coverartarchive.org`, `archive.org` with those under it, and `lrclib.net`. It sends the name of the program, as on the PC, and `accept` (`json` or `image`), and nothing else: no cookie, no page it comes from. It follows no redirect: the page's half does, with its own rules. The answer is always 200, because a WebView does not take a 3xx from an app: what the service said is in `x-status`, `x-location` and `x-retry-after`. With no connection it is `away`.
+`/native/ask` is only used when the person turned lookups on, by the same code as on the PC. The app takes only `https`, on the usual port, and the hosts `musicbrainz.org`, `coverartarchive.org`, `archive.org` with those under it, and `lrclib.net`; what it checks is what it connects to. It sends the name of the program, as on the PC, and `accept` (`json` or `image`), and nothing else: no cookie, no page it comes from. It follows no redirect: the page's half does, with its own rules. The answer is always 200, because a WebView does not take a 3xx from an app: what the service said is in `x-status`, `x-location` and `x-retry-after`. With no connection it is `away`. An answer longer than the PC would take (2 MiB from `lrclib.net`, 12 MiB from the others) is not held: `x-status` says 413, and the page goes on to the next one, since asking again would bring the same.
 
 ### Messages, with the page only
 
@@ -78,7 +78,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `turn` | the hand moved it: `by` seconds of music, signed, at the moment `at` of the page. A whole turn is 1.8 |
 | `release` | the disc goes back to normal speed from where it is, and the music goes on. With `still` it stops first: it was not thrown |
 | `volume` | the telephone's own music volume, from 0 to 1 |
-| `open` | an `https` address, in the person's browser |
+| `open` | a new report, or one of the links of Help, in the person's browser: those of `src/links.js`, as on the PC, and no other |
 | `leave` | to the home screen, with the music as it was |
 
 | `event` | When |
@@ -99,6 +99,8 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 - When the app comes back to the front, `now` is sent again.
 - A song is known by its `id` and its disc's: both come back in `now` as they went.
 - It needs a WebView of version 111 or later. With an older one the app says so, in the phone's language, and offers to update it.
+
+The media session is there for other apps to read, so nothing in it says where a song lies: each goes with its id, its names and its length, and a failure to read it is said without its words.
 
 What the native half does by itself, and does not ask the page: audio focus (it pauses for a call and lowers for a notification), pausing when the headset is unplugged, the media notification, the lock screen and the buttons of a headset, going on from song to song with no gap, and all of it with the page asleep.
 

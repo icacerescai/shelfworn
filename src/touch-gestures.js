@@ -244,8 +244,10 @@ export function createTouchGestures(hooks) {
   function up({ id, x, y, time }) {
     const ptr = pointers.get(id)
     if (!ptr) return
-    // A busy page can get a finger's end with none of its moves: where it left says whether it was a tap.
-    if (!pinch && !moved && !rings && (x !== ptr.x || y !== ptr.y)) move({ id, x, y, time })
+    const rested = time - lastTime > 90
+    // A busy page can get a finger's end without its last moves, or with none: where it left is where it went.
+    // A slip of a few pixels after its moves is left out: it would look like a finger that slowed down.
+    if (!pinch && Math.hypot(x - ptr.x, y - ptr.y) >= (moved || rings ? TAP_SLOP : 1)) move({ id, x, y, time })
     pointers.delete(id)
     if (pinch) {
       if (pointers.size >= 2) {
@@ -282,7 +284,7 @@ export function createTouchGestures(hooks) {
 
     if (moved) {
       if (v.chosen) {
-        if (time - lastTime > 90) hooks.stopInertia()
+        if (rested) hooks.stopInertia()
       } else if (v.zoom <= 1) {
         // Apply shelf momentum fling on quick flicks, or settle immediately if resting.
         const { vx, vy } = velocity(time)

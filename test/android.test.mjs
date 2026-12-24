@@ -124,6 +124,31 @@ test('the library gives on a telephone the discs it gives on the PC, and remembe
   assert.equal(again.tracks(again.albums[0].id)[0].trouble, 'away')
 })
 
+test('a cover larger than one request to the Android half is read whole, out of its folder and out of a song', async () => {
+  // What `MusicFiles.read` gives at once, and refuses past: the same number, out of it.
+  const kotlin = await readFile(join(HERE, '../android/app/src/main/java/dev/shelfworn/android/MusicFiles.kt'), 'utf8')
+  const most = Number(/length in 0\.\.\((\d+) \* 1024 \* 1024\)/.exec(kotlin)?.[1]) * 1024 * 1024
+  assert.ok(most > 0)
+  const folder = join(root, 'large')
+  const cover = Buffer.concat([JPEG, Buffer.alloc(most + (1 << 20))])
+  for (const [at, what] of /** @type {const} */ ([['Music/Beside/01.flac', flacFile({ artist: 'A', album: 'Beside', title: 'One' })], ['Music/Beside/cover.jpg', cover], ['Music/Inside/01.flac', flacFile({ artist: 'A', album: 'Inside', title: 'One', picture: cover })]])) {
+    await mkdir(path.dirname(join(folder, at)), { recursive: true })
+    await writeFile(join(folder, at), what)
+  }
+  const from = files(folder)
+  const { read } = from
+  from.read = async (at, start, length) => {
+    if (length > most) throw phone.trouble('EIO', at)
+    return read(at, start, length)
+  }
+  phone.use({ music: from, store: memory() })
+  const library = await phone.openLibrary({ data: '/data' })
+  await library.setFolders(['/Music'])
+  await settled(library)
+  assert.equal(library.albums.length, 2)
+  for (const { id, title } of library.albums) assert.equal((await library.cover(id))?.bytes.length, cover.length, title)
+})
+
 test('a path is what it is in Node, for all that the library asks of one', () => {
   const paths = ['/', '/Music', '/Music/', '/Internal storage/Music/AC\\DC/01. a.b.flac', '/a//b/./c/../d.FLAC', '/a/.hidden', '/a/b.', '/SD card/Música/東京.mp3', '/a\\b/c\\', '/a/b c /d']
   for (const p of paths) {

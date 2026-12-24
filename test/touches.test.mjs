@@ -195,3 +195,26 @@ test('asleep, it wakes for the next touch, and what would be heard late is not h
   await soon()
   assert.equal(slow.heard.length, 0)
 })
+
+test('hiding the page puts the touch audio to sleep at once and ignores hidden touches', async () => {
+  const doc = Object.assign(new EventTarget(), { hidden: false })
+  const base = app({ state: 'running' })
+  const files = Object.fromEntries(Object.values(ACTIONS).map(({ sound }) => [sound, { data: new Float32Array(8), gain: 1 }]))
+  const touches = createTouches({
+    sound: base.sound, now: base.now, on: () => true, rest: 400, doc,
+    open: async () => /** @type {any} */ ({ context: base.context, files })
+  })
+  touches.prepare()
+  await soon()
+  touches.wake()
+  await soon()
+  assert.equal(base.context.state, 'running')
+  doc.hidden = true
+  doc.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(base.context.state, 'suspended', 'hiding suspends immediately instead of waiting for rest')
+  touches.wake()
+  touches.did('open')
+  await soon()
+  assert.equal(base.context.state, 'suspended', 'hidden wake/did do not resume audio')
+  assert.equal(base.heard.length, 0)
+})
