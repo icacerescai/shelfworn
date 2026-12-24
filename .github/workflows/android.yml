@@ -95,6 +95,8 @@ jobs:
           done
           # There is no graphics card: a picture of 360 by 800 points is drawn with fewer pixels.
           $adb shell 'wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
+          # An app of Android's own that hangs would leave its window over ours.
+          $adb shell settings put global hide_error_dialogs 1
           $adb shell 'dumpsys webviewupdate | grep -m1 "Current WebView package"'
       - name: The tests of its Android half
         working-directory: android

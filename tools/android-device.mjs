@@ -131,6 +131,8 @@ const audible = async () => {
   const uid = /userId=(\d+)|uid=(\d+)/.exec(await shell(`dumpsys package ${APP} | grep -m1 -E "userId=|uid="`))?.slice(1).find(Boolean)
   return (await shell('dumpsys audio')).split('\n').some((l) => l.includes('AudioPlaybackConfiguration') && l.includes(`:${uid}/`) && l.includes('state:started'))
 }
+/** From one song to the next Android may say for a moment that it waits: music that stopped does not come back by itself. */
+const goesOn = (/** @type {string} */ name) => until(async () => (await session()).playing && await audible(), name, 3000)
 
 /** Runs in the page: what each thing asked of Android takes, which says where the time of a reading goes. @param {string[]} folders @param {string[]} songs each asked for once */
 const times = async (folders, songs) => {
@@ -386,7 +388,7 @@ try {
   await shot('07b-scratch')
   await finger('UP', round[0])
   await until(async () => { const d = await heardAt(); return !d.scratching && d.rate === 1 && d }, 'the music as before', 60000)
-  assert.ok((await session()).playing && await audible())
+  await goesOn('the music, once the finger is lifted')
   assert.equal((await heardAt()).yaw, grabbed.yaw, 'the finger on the disc turned the case')
   await shell(`input swipe ${Math.round(beside.x * scale)} ${Math.round(beside.y * scale)} ${Math.round((beside.x + 60) * scale)} ${Math.round(beside.y * scale)} 400`)
   await until(async () => Math.abs((await heardAt()).yaw - grabbed.yaw) > 0.02, 'the case turns beside the disc')
@@ -405,8 +407,7 @@ try {
   await shell('input keyevent 223')
   await wait(8000)
   assert.match(await shell('dumpsys power | grep mWakefulness='), /Asleep|Dozing/)
-  assert.ok(await audible(), 'it stopped with the screen off')
-  assert.ok((await session()).playing)
+  await goesOn('the music with the screen off')
   await shell('cmd media_session dispatch next')
   await until(async () => /Note 2/.test((await session()).about), 'the next song, from a headset')
   await shell('cmd media_session dispatch pause')
