@@ -4,7 +4,7 @@ import { aimpPlayer } from '../src/players/aimp.js'
 import { directPlayer } from '../src/players/direct.js'
 import { createEar } from '../src/players/ear.js'
 
-test('directPlayer keeps the loudness analyser disconnected while idle or hidden without touching speaker output', async () => {
+test('directPlayer keeps loudness exact while visible, disconnects the analyser while hidden, and reads only fresh samples on return', async () => {
   const saved = {
     Worker: globalThis.Worker, AudioContext: globalThis.AudioContext, AudioWorkletNode: globalThis.AudioWorkletNode,
     GainNode: globalThis.GainNode, BiquadFilterNode: globalThis.BiquadFilterNode, AnalyserNode: globalThis.AnalyserNode,
@@ -18,6 +18,8 @@ test('directPlayer keeps the loudness analyser disconnected while idle or hidden
   let lastContext = null
   /** @type {any} */
   let loudNode = null
+  /** @type {(out: Float32Array) => void} */
+  let fillSamples = (out) => { out.fill(0.01) } // quiet passage: -40 dB
 
   class FakeWorker extends EventTarget {
     constructor() { super(); workerInstance = this }
@@ -45,7 +47,7 @@ test('directPlayer keeps the loudness analyser disconnected while idle or hidden
   }
   class FakeAnalyser extends FakeNode {
     constructor(/** @type {any} */ ctx, /** @type {any} */ opts) { super(ctx, opts); analysers++ }
-    getFloatTimeDomainData(/** @type {Float32Array} */ out) { out.fill(0.1) }
+    getFloatTimeDomainData(/** @type {Float32Array} */ out) { fillSamples(out) }
   }
   class FakeAudioContext {
     constructor(/** @type {any} */ opts) {
@@ -68,39 +70,47 @@ test('directPlayer keeps the loudness analyser disconnected while idle or hidden
       fetch: async () => new Response(JSON.stringify([{ id: 't1', title: 'One', seconds: 60 }]), { status: 200 })
     })
     const doc = Object.assign(new EventTarget(), { hidden: false })
-    const events = new EventTarget()
-    const player = directPlayer({ changed() {}, trouble() {} }, { rest: 40, doc, events })
+    const player = directPlayer({ changed() {}, trouble() {} }, { doc })
     await player.play('a1')
     workerInstance.dispatchEvent(new MessageEvent('message', { data: { session: 1, rate: 48000 } }))
     await new Promise((r) => setTimeout(r, 15))
 
+    // Visible and still for 20 s: first touch follows the quiet passage exactly (-40 dB, 0 dB diff from main).
     assert.ok(loudNode && loudNode.outputs.has(lastContext.destination), 'speaker output is connected')
-    assert.equal(analysers, 0, 'no analyser created while shelf is untouched')
-    assert.equal(filters, 0, 'no highpass filter created while shelf is untouched')
+    assert.equal(loudNode.outputs.size, 2, 'analyser stays connected while visible and playing')
+    lastContext.currentTime = 20
+    assert.ok(Math.abs((player.loudness?.() ?? 0) - (-40)) < 0.01, 'first touch after stillness matches quiet passage')
 
-    // User interacts: meter wakes and connects; after buffer fills, loudness() reads dB.
-    events.dispatchEvent(new Event('pointerdown'))
-    assert.equal(analysers, 1)
-    assert.equal(filters, 1)
-    assert.equal(loudNode.outputs.size, 2)
-    assert.equal(player.loudness?.(), null, 'returns null until buffer has filled')
-    lastContext.currentTime = 1
-    assert.ok(Math.abs((player.loudness?.() ?? 0) - (-20)) < 0.01)
-
-    // After rest ms of stillness, meter disconnects while speaker output stays intact.
-    await new Promise((r) => setTimeout(r, 70))
-    assert.equal(loudNode.outputs.size, 1, 'meter branch disconnects after idle rest')
-    assert.ok(loudNode.outputs.has(lastContext.destination), 'speaker output stays connected')
-
-    // Waking then hiding disconnects immediately without waiting for rest.
-    events.dispatchEvent(new Event('pointerdown'))
-    assert.equal(loudNode.outputs.size, 2)
+    // Hiding disconnects only the analyser branch; speaker output stays connected.
     doc.hidden = true
     doc.dispatchEvent(new Event('visibilitychange'))
-    assert.equal(loudNode.outputs.size, 1, 'hiding disconnects meter immediately')
+    assert.equal(loudNode.outputs.size, 1, 'hiding disconnects analyser immediately')
     assert.ok(loudNode.outputs.has(lastContext.destination), 'speaker output stays connected while hidden')
-    assert.equal(player.loudness?.(), null, 'hidden loudness() returns null without reconnecting')
+    assert.equal(player.loudness?.(), null)
+
+    // Returning from hidden reconnects immediately; after 100 ms only the fresh tail is read
+    // (stale loud samples in the older part of the ring buffer are ignored).
+    lastContext.currentTime = 40
+    doc.hidden = false
+    doc.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(loudNode.outputs.size, 2, 'returning to visibility reconnects analyser immediately')
+    lastContext.currentTime = 40.1 // 4800 fresh samples at 48 kHz
+    fillSamples = (out) => {
+      out.fill(0.5) // stale pre-hide loud samples at the start
+      out.fill(0.01, out.length - 4800) // fresh quiet passage in the tail
+    }
+    assert.ok(Math.abs((player.loudness?.() ?? 0) - (-40)) < 0.01, 'reads only fresh post-restore samples')
+
+    // Starting a new output while already hidden creates no analyser/filter until visible.
+    doc.hidden = true
+    doc.dispatchEvent(new Event('visibilitychange'))
+    const [beforeA, beforeF] = [analysers, filters]
+    workerInstance.dispatchEvent(new MessageEvent('message', { data: { session: 1, rate: 44100 } }))
+    await new Promise((r) => setTimeout(r, 15))
+    assert.equal(analysers, beforeA, 'no analyser created while hidden')
+    assert.equal(filters, beforeF, 'no filter created while hidden')
     assert.equal(loudNode.outputs.size, 1)
+    assert.ok(loudNode.outputs.has(lastContext.destination))
   } finally {
     Object.assign(globalThis, saved)
   }

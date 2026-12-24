@@ -12,18 +12,16 @@ import { createEar } from './ear.js'
  */
 
 const FADE = 0.012 // so stopping and starting never click
-const HEARD = { above: 2000, samples: 32768 } // how loud it is: above so many hertz, and over so many samples
+const HEARD = { above: 2000, samples: 32768, least: 2048 } // how loud it is: above so many hertz, and over so many samples
 
-/** @param {import('./player.js').Listener} listener @param {import('./player.js').Where & { rest?: number, doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null, events?: { addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null }} where @returns {import('./player.js').Player & { output: () => { context: AudioContext, node: AudioNode, loud: GainNode } | null }} */
-export function directPlayer({ changed, trouble }, { far = false, rest = 15000, doc = typeof document === 'undefined' ? null : document, events = typeof window === 'undefined' ? null : window } = {}) {
+/** @param {import('./player.js').Listener} listener @param {import('./player.js').Where & { doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null }} [where] @returns {import('./player.js').Player & { output: () => { context: AudioContext, node: AudioNode, loud: GainNode } | null }} */
+export function directPlayer({ changed, trouble }, { far = false, doc = typeof document === 'undefined' ? null : document } = {}) {
   const feeder = new Worker('/src/players/feeder.js', { type: 'module' })
   const ask = (/** @type {import('./feeder.js').Ask} */ what, /** @type {Transferable[]} */ ...give) => feeder.postMessage(what, give)
   /** @type {Float32Array<ArrayBuffer> | null} */
   let samples = null
-  /** @type {{ context: AudioContext, node: AudioWorkletNode, gain: GainNode, loud: GainNode, filter: BiquadFilterNode | null, meter: AnalyserNode | null, connected: boolean, readyAt: number } | null} */
+  /** @type {{ context: AudioContext, node: AudioWorkletNode, gain: GainNode, loud: GainNode, filter: BiquadFilterNode | null, meter: AnalyserNode | null, connected: boolean, connectedAt: number } | null} */
   let out = null
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let meterSleep
   let level = 1
   const loudness = () => level ** 3 // the ear hears ratios, not amounts
   let session = 0
@@ -44,14 +42,12 @@ export function directPlayer({ changed, trouble }, { far = false, rest = 15000, 
   }
 
   function restMeter() {
-    clearTimeout(meterSleep)
-    meterSleep = undefined
     if (!out?.connected || !out.filter) return
     try { out.loud.disconnect(out.filter) } catch { /* already disconnected */ }
     out.connected = false
   }
   function wakeMeter() {
-    if (!out || doc?.hidden || out.context.state === 'closed') return
+    if (!out || doc?.hidden || tape?.paused || out.context.state === 'closed') return
     if (!out.filter || !out.meter) {
       out.filter = new BiquadFilterNode(out.context, { type: 'highpass', frequency: HEARD.above })
       out.meter = new AnalyserNode(out.context, { fftSize: HEARD.samples })
@@ -60,13 +56,13 @@ export function directPlayer({ changed, trouble }, { far = false, rest = 15000, 
     if (!out.connected) {
       out.loud.connect(out.filter)
       out.connected = true
-      out.readyAt = out.context.currentTime + HEARD.samples / out.context.sampleRate
+      out.connectedAt = out.context.currentTime
     }
-    clearTimeout(meterSleep)
-    meterSleep = setTimeout(restMeter, rest)
   }
-  doc?.addEventListener?.('visibilitychange', () => { if (doc.hidden) restMeter() })
-  for (const what of ['pointerdown', 'keydown']) events?.addEventListener?.(what, wakeMeter)
+  doc?.addEventListener?.('visibilitychange', () => {
+    if (doc.hidden) restMeter()
+    else wakeMeter()
+  })
 
   /** An output that runs at the music's own rate, so nothing is resampled here. @param {number} rate */
   async function outputAt(rate) {
@@ -91,7 +87,8 @@ export function directPlayer({ changed, trouble }, { far = false, rest = 15000, 
         tell()
       }
     }
-    out = { context, node, gain, loud, filter: null, meter: null, connected: false, readyAt: 0 }
+    out = { context, node, gain, loud, filter: null, meter: null, connected: false, connectedAt: 0 }
+    wakeMeter()
     const { port1, port2 } = new MessageChannel()
     node.port.postMessage({ feeder: port1 }, [port1])
     ask({ reel: port2, rate }, port2)
@@ -209,6 +206,7 @@ export function directPlayer({ changed, trouble }, { far = false, rest = 15000, 
       if (tape.lost) return run(tape.albumId, tape.tracks, current(tape).index, position()?.at)
       tape.paused = false
       await out?.context.resume()
+      wakeMeter()
       void fade(1)
       tell()
     },
@@ -232,10 +230,14 @@ export function directPlayer({ changed, trouble }, { far = false, rest = 15000, 
     loudness() {
       if (!out || doc?.hidden) return null
       wakeMeter()
-      if (!out.connected || !out.meter || out.context.currentTime < out.readyAt) return null
+      if (!out.connected || !out.meter) return null
       samples ??= new Float32Array(HEARD.samples)
+      const filled = Math.min(samples.length, Math.floor((out.context.currentTime - out.connectedAt) * out.context.sampleRate))
+      if (filled < HEARD.least) return null
       out.meter.getFloatTimeDomainData(samples)
-      return 10 * Math.log10(samples.reduce((sum, x) => sum + x * x, 0) / samples.length + 1e-12)
+      let sum = 0
+      for (let i = samples.length - filled; i < samples.length; i++) sum += samples[i] * samples[i]
+      return 10 * Math.log10(sum / filled + 1e-12)
     },
     ear: (n) => out && createEar(out.context, out.gain, n),
     output: () => out
