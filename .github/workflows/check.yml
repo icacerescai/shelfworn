@@ -1,54 +1,138 @@
 name: checks
 
+# A pull request runs what its files can break, which tools/what-changed.mjs says. All of it runs on main, and once more for a
+# version's tag, where installer.yml asks for it.
 on:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
+# Of a pull request only its last state counts.
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  windows:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      page: ${{ steps.plan.outputs.page }}
+      program: ${{ steps.plan.outputs.program }}
+      site: ${{ steps.plan.outputs.site }}
+      upgrade: ${{ steps.plan.outputs.upgrade }}
+      android: ${{ steps.plan.outputs.android }}
+    steps:
+      # A pull request is checked as it would be once merged: the commit before that one is what it goes on top of.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, fetch-depth: 2 }
+      # With a shell named, a failure before the pipe counts too.
+      - id: plan
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+            node tools/what-changed.mjs < "$RUNNER_TEMP/changed"
+          else
+            node tools/what-changed.mjs --all
+          fi | tee -a "$GITHUB_STEP_SUMMARY"
+
+  quick:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
+      - uses: ./.github/actions/ready
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+
+  site:
+    needs: plan
+    if: needs.plan.outputs.site == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
       - run: npm run web
       - run: node web/tools/smoke.mjs
         env: { SOFT: '1' }
-      # What a person does with a keyboard and with a pad, in a browser and in the program itself, with made-up discs and no graphics card.
-      - run: node node_modules/electron/install.js
+
+  # What a person does with a keyboard, with a pad and with a finger, with made-up discs and no graphics card.
+  page-keys:
+    needs: plan
+    if: needs.plan.outputs.page == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
       - run: node tools/keyboard-flow.mjs
       - run: node tools/controller-flow.mjs
       - run: node tools/menu-controller.mjs
+      - run: node tools/help-fits.mjs
+      - run: node tools/double-motion.mjs
+
+  page-looks:
+    needs: plan
+    if: needs.plan.outputs.page == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
       - run: node tools/menu-live-video.mjs
       - run: node tools/clearance.mjs
-      - run: node tools/double-motion.mjs
-      - run: node tools/help-fits.mjs
-      - run: node tools/scratch.mjs
       - run: node tools/still.mjs
+
+  page-hand:
+    needs: plan
+    if: needs.plan.outputs.page == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - run: node tools/scratch.mjs
       - run: node tools/swipe.mjs
       - run: node tools/android.mjs
+
+  # The same in the program itself.
+  program:
+    needs: plan
+    if: needs.plan.outputs.program == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+        with: { electron: true }
       - run: node tools/controller-first.mjs
       - run: node tools/controller-electron.mjs
       - run: node tools/video-electron-all.mjs --software
 
   upgrade:
+    needs: plan
+    if: needs.plan.outputs.upgrade == 'true'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: node node_modules/electron/install.js
+      - uses: ./.github/actions/ready
+        with: { electron: true }
       - run: npm run installer
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -68,3 +152,37 @@ jobs:
           path: ${{ runner.temp }}/shelfworn-upgrade-shots/
           if-no-files-found: ignore
           retention-days: 7
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.android == 'true'
+    uses: ./.github/workflows/android.yml
+
+  # One answer for all of it. What was left out is what the plan left out.
+  all:
+    needs: [plan, quick, site, page-keys, page-looks, page-hand, program, upgrade, android]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 5 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
+
+  # The APK that somebody signs and publishes has its name only here: on main, once all the rest is right.
+  apk:
+    needs: all
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: Shelfworn-unchecked-apk }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-release-unsigned-apk
+          path: app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -17,6 +17,10 @@ concurrency:
   group: installer-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 jobs:
+  # Everything that main is checked with, on the very commit of the tag.
+  checks:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/check.yml
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -162,7 +166,7 @@ jobs:
           retention-days: 1
   draft:
     if: github.ref_type == 'tag'
-    needs: [windows, page, upgrade]
+    needs: [checks, windows, page, upgrade]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
