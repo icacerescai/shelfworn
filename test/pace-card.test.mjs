@@ -223,10 +223,10 @@ function installPage() {
     get intervalTicks15s() { return intervalTicks15s },
     get rafCallbacks() { return rafCallbacks },
     get pendingRafs() { return rafs.size },
-    /** Count of pending timers with delay >= 500 ms (room-check timers). */
+    /** Count of pending timers with delay in [500, 15000] ms (room-check timers). */
     get activeRoomTimers() {
       let n = 0
-      for (const t of timers.values()) if (t.delay >= 500) n++
+      for (const t of timers.values()) if (t.delay >= 500 && t.delay <= 15000) n++
       return n
     },
     resetCounts() { timers400 = 0; intervalTicks15s = 0; rafCallbacks = 0 },

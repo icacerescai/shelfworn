@@ -260,7 +260,7 @@ async function makeSkin(album, size, spineWide, style = getSkin()) {
 }
 
 async function makeNext() {
-  if (making >= 2) return
+  if (making >= 2 || document.hidden) return
   const album = nextToPaint()
   if (!album) return
   making++
@@ -1144,6 +1144,7 @@ let paceRaf = 0
 let paceTurn = 0
 let roomTimer = 0
 let lastRoom = 0
+let shedTimer = 0
 /** When the last whole picture was drawn, if it was the one before. */
 let lastWhole = 0
 /** Milliseconds the page itself took for the last picture, and from how many on it may be the one that is late, and not the card. */
@@ -2322,15 +2323,48 @@ function syncRoom() {
     syncRoom()
   }, wait)
 }
+const SHED_AFTER = 60000
+/** Keeps what is in sight, the covers next to it on both sides, the sounding disc, and any open or serpent case. */
+function keepWhileHidden() {
+  const keep = new Set(wanted.map((a) => a.id))
+  if (now.albumId) keep.add(now.albumId)
+  if (state.chosen) keep.add(state.chosen.album.id)
+  if (snake.on || serpent.here()) for (const a of inSnake()) keep.add(a.id)
+  const margin = handheld ? 3 : 4
+  const seenSlots = placed.flatMap((p, i) => (p.seen ? [slots[i]] : []))
+  const low = seenSlots.length ? Math.min(...seenSlots) : Math.round(state.goal)
+  const high = seenSlots.length ? Math.max(...seenSlots) : Math.round(state.goal)
+  for (let slot = low - margin; slot <= high + margin; slot++) keep.add(rows.album(slot).id)
+  return keep
+}
+/** Lets go of far covers, zoom/close-up caches and the waking buffer once the page has been hidden a minute. */
+function shedHidden() {
+  shedTimer = 0
+  if (!document.hidden) return
+  const keep = keepWhileHidden()
+  for (const [id, entry] of skins) {
+    if (!entry.skin || entry.busy || keep.has(id)) continue
+    freeSkin(entry.skin)
+    skins.delete(id)
+  }
+  dropNear(() => false)
+  dropReady()
+  stage.shed?.()
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     stopPace()
     rest()
+    clearTimeout(shedTimer)
+    shedTimer = window.setTimeout(shedHidden, SHED_AFTER)
     return
   }
+  clearTimeout(shedTimer)
+  shedTimer = 0
   wake()
   runPace()
   syncRoom()
+  if (zoom.toZ >= 1.15) void lookNear()
   void lyrics.follow(now.trackId)
 })
 /** The sounds of the hand, once nothing moves, or soon if something does not stop: a disc that sounds turns all the time. */
