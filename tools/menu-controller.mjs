@@ -39,6 +39,9 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
       await page.evaluate((i) => { /** @type {any} */ (window).testButtons[i].pressed = false }, i)
       await new Promise((resolve) => setTimeout(resolve, 120))
     }
+    // The browser says that a dialog closed with its next picture, and only then is the menu back at its first
+    // section. Opened again before that, it would lose the section just chosen.
+    const menuClosed = () => page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open && document.querySelector('#menu .section-tab')?.getAttribute('aria-current') === 'page', { timeout: 10000 })
     // What a pad does is the same at any size: once. How the menu looks is seen at both.
     if (width === 1366) {
       const lyricCheck = await page.evaluate(async () => {
@@ -130,6 +133,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
       assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key), '30')
       await pad(1)
       assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
+      await menuClosed()
     }
     for (const lang of ['en', 'es']) {
       await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
@@ -168,6 +172,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
           await page.screenshot({ path: `shots/menu/${lang}-${width}x${height}-${['music', 'appearance', 'video', 'help'][i]}-${mode}.png` })
         }
         await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
+        await menuClosed()
         await page.evaluate(() => { document.body.classList.remove('quiet'); /** @type {any} */ (window).cds.hud.come(); /** @type {any} */ (window).cds.render() })
         await page.waitForFunction(() => Number(getComputedStyle(/** @type {Element} */ (document.querySelector('#more'))).opacity) > 0.98, { timeout: 10000 })
         if (shots) await page.screenshot({ path: `shots/menu/${lang}-${width}x${height}-closed-${mode}.png` })
