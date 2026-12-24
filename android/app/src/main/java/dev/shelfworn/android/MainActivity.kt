@@ -178,8 +178,11 @@ class MainActivity : ComponentActivity() {
                     val from = uri.getQueryParameter("offset")?.toLong() ?: throw IllegalArgumentException()
                     val length = uri.getQueryParameter("length")?.toInt() ?: throw IllegalArgumentException()
                     val side = uri.getQueryParameter("size")?.toInt() ?: throw IllegalArgumentException()
+                    val indexedSize = uri.getQueryParameter("fileSize")?.toLong() ?: throw IllegalArgumentException()
+                    val indexedMtime = uri.getQueryParameter("mtime")?.toLong() ?: throw IllegalArgumentException()
                     require(from >= 0 && length in 1..(8 * 1024 * 1024) && side in listOf(512, 1024))
                     val info = files.resolve(path)
+                    if (!coverSourceCurrent(indexedSize, indexedMtime, info.size, info.mtime)) return error(409, "changed")
                     require(!info.dir && from <= info.size && length.toLong() <= info.size - from)
                     val bytes = files.read(path, from, length).first
                     if (bytes.size != length) throw FileNotFoundException()

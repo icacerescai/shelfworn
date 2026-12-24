@@ -10,7 +10,10 @@ const median = values => {
 const pair = values => values.length ? `${Math.round(median(values))}/${Math.round(Math.max(...values))}` : '-'
 
 for (const path of process.argv.slice(2)) {
-  const records = (await readFile(path, 'utf8')).trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
+  const bytes = await readFile(path)
+  // Windows PowerShell 5 writes redirected output as UTF-16LE; newer shells use UTF-8.
+  const text = bytes[0] === 0xff && bytes[1] === 0xfe ? bytes.toString('utf16le') : bytes.toString('utf8')
+  const records = text.replace(/^\ufeff/, '').trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
   console.log(`\n${path}: median/worst ms; memory MiB; disk KiB`)
   console.log('| Albums | Image | Slow | Opening | Open | Swipe | Memory | Disk |')
   console.log('|---:|---|---:|---|---:|---:|---:|---:|')

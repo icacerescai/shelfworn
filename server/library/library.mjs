@@ -472,7 +472,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       if (!from || (from.picture && !('offset' in from.picture))) return null
       const actual = await place(from.file)
       if (actual.missing) return null
-      return { path: from.file.path, offset: from.picture?.offset ?? 0, length: from.picture?.length ?? actual.size }
+      return { path: from.file.path, offset: from.picture?.offset ?? 0, length: from.picture?.length ?? actual.size, fileSize: from.file.size, mtime: from.file.mtime }
     },
     /** The cover's bytes, or null when there is none on this PC. @param {string} id */
     async cover(id) {

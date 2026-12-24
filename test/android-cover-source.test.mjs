@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { openLibrary } from '../server/library/library.mjs'
 import { flacFile, JPEG } from '../tools/made.mjs'
@@ -24,8 +24,14 @@ test('direct cover locations select exactly the same embedded or sidecar bytes a
       const source = await library.coverSource(album.id)
       assert.ok(source)
       const bytes = await readFile(source.path)
+      assert.equal(source.fileSize, bytes.length)
+      assert.ok(Number.isInteger(source.mtime))
       assert.deepEqual(bytes.subarray(source.offset, source.offset + source.length), (await library.cover(album.id))?.bytes)
     }
     assert.equal(await library.coverSource('missing'), null)
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    assert.equal(dirname(resolve(root)), resolve(tmpdir()))
+    assert.ok(basename(root).startsWith('shelfworn-cover-source-'))
+    await rm(root, { recursive: true, force: true })
+  }
 })

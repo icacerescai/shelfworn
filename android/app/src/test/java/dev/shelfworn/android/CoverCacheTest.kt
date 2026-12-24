@@ -2,11 +2,16 @@ package dev.shelfworn.android
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
 import java.nio.file.Files
 
 class CoverCacheTest {
+    private fun remove(dir: File) {
+        require(dir.canonicalFile.parentFile == File(requireNotNull(System.getProperty("java.io.tmpdir"))).canonicalFile && dir.name.startsWith("covers-"))
+        dir.deleteRecursively()
+    }
     @Test fun persistsRenewsRepairsAndBounds() {
-        val dir = Files.createTempDirectory("covers").toFile()
+        val dir = Files.createTempDirectory("covers-").toFile()
         try {
             var made = 0
             fun cache() = CoverCache(dir, 160) { bytes, side -> made++; bytes + side.toString().toByteArray() }
@@ -18,12 +23,17 @@ class CoverCacheTest {
             assertArrayEquals(changed + "512".toByteArray(), cache().get(changed, 512))
             assertEquals(2, made)
             val damaged = dir.listFiles()!!.first { it.readBytes().takeLast(6) == (first + "512".toByteArray()).toList() }
-            damaged.writeBytes(byteArrayOf(1, 2, 3))
+            val corrupt = damaged.readBytes()
+            corrupt[corrupt.lastIndex] = (corrupt.last().toInt() xor 1).toByte()
+            damaged.writeBytes(corrupt)
             assertArrayEquals(first + "512".toByteArray(), cache().get(first, 512))
             assertEquals(3, made)
+            damaged.writeBytes(byteArrayOf(1, 2, 3))
+            assertArrayEquals(first + "512".toByteArray(), cache().get(first, 512))
+            assertEquals(4, made)
             repeat(8) { cache().get(byteArrayOf(it.toByte()), 1024) }
             assertTrue(dir.listFiles()!!.sumOf { it.length() } <= 160)
-        } finally { dir.deleteRecursively() }
+        } finally { remove(dir) }
     }
 
     @Test fun rejectedImagesAreNeverKept() {
@@ -32,7 +42,7 @@ class CoverCacheTest {
             val cache = CoverCache(dir, 1024) { _, _ -> null }
             assertNull(cache.get(byteArrayOf(1), 512))
             assertEquals(0, dir.listFiles()!!.size)
-        } finally { dir.deleteRecursively() }
+        } finally { remove(dir) }
     }
 
     @Test fun aChangedMusicFileIsASeparateEntry() {
@@ -43,7 +53,7 @@ class CoverCacheTest {
             cache.get(byteArrayOf(1), 512, "music v1")
             cache.get(byteArrayOf(1), 512, "music v2")
             assertEquals(2, made)
-        } finally { dir.deleteRecursively() }
+        } finally { remove(dir) }
     }
 
     @Test fun clearsAbandonedWritesAndShrinksToANewLimit() {
@@ -55,6 +65,6 @@ class CoverCacheTest {
             CoverCache(dir, 80) { bytes, _ -> bytes }
             assertFalse(dir.resolve("cover-abandoned.new").exists())
             assertTrue(dir.listFiles()!!.sumOf { it.length() } <= 80)
-        } finally { dir.deleteRecursively() }
+        } finally { remove(dir) }
     }
 }

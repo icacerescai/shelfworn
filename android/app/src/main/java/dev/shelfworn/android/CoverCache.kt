@@ -52,17 +52,18 @@ internal class CoverCache(
         val payload = magic + hash(image) + image
         if (payload.size > largest || !directory.exists() && !directory.mkdirs()) return image
         try {
+            val old = directory.listFiles()?.filter { it.name.endsWith(".cover") }?.sortedBy { it.lastModified() } ?: emptyList()
+            var total = old.sumOf { it.length() }
+            for (file in old) {
+                if (total + payload.size <= limit) break
+                val length = file.length()
+                if (file.delete()) total -= length
+            }
+            if (total + payload.size > limit) return image
             val temporary = File.createTempFile("cover-", ".new", directory)
             try {
                 temporary.writeBytes(payload)
-                if (temporary.renameTo(target)) {
-                    var total = directory.listFiles()?.filter { it.name.endsWith(".cover") }?.sumOf { it.length() } ?: 0
-                    for (old in directory.listFiles()?.filter { it.name.endsWith(".cover") && it != target }?.sortedBy { it.lastModified() } ?: emptyList()) {
-                        if (total <= limit) break
-                        val length = old.length()
-                        if (old.delete()) total -= length
-                    }
-                }
+                temporary.renameTo(target)
             } finally { temporary.delete() }
         } catch (_: Exception) { /* Cache failure must not stop the cover being shown. */ }
         return image

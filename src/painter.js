@@ -45,35 +45,35 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   /** @type {ImageBitmap | OffscreenCanvas | undefined} */
   let image
   try {
-  const result = await cover(album, most, small).catch(() => ({ image: blankCover(album), native: 4096, blind: false }))
-  image = result.image
-  const { native, blind = false } = result
-  if (titles) {
-    const { list, lengths, vivid } = trackList(image, album, titles, wide, quiet, discs)
-    const ink = still(list)
-    return postMessage({ job, ink, lengths, vivid }, { transfer: [ink.data.buffer] })
-  }
-  const size = Math.max(least, Math.min(most, image.width, image.height))
-  // A double case holds two discs, each with its own print: one of a single disc has one.
-  const numbers = album.discs === 2 ? [1, 2] : [0]
-  const spine = label ? still(spineLabel(image, album, label)) : null
-  /** @type {Pixels | null} */
-  let front = null
-  /** @type {Pixels[]} */
-  const prints = []
-  if (skin === 'classic') {
-    front = still(frontPrint(image, size))
-    for (const number of numbers) {
-      // The disc's own art, or else plain silver with its title: never the cover again.
-      const art = await discArt(album, number || 1, size, small)
-      try { prints.push(still(discLook(skin, art !== null) === 'art' && art ? discArtPrint(art, Math.max(least, Math.min(most, art.width, art.height))) : silverDisc(album, size, number))) }
-      finally { art?.close() }
+    const result = await cover(album, most, small)
+    image = result.image
+    const { native, blind = false } = result
+    if (titles) {
+      const { list, lengths, vivid } = trackList(image, album, titles, wide, quiet, discs)
+      const ink = still(list)
+      return postMessage({ job, ink, lengths, vivid }, { transfer: [ink.data.buffer] })
     }
-  } else {
-    for (const number of numbers) prints.push(still(discPrint(image, album, size, 1, number ? { number, tracks: album.discTracks?.[number - 1] ?? album.tracks } : undefined)))
-  }
-  const [print, print2 = null] = prints
-  postMessage({ job, print, print2, front, spine, native, blind }, { transfer: [...prints, front, spine].flatMap((p) => (p ? [p.data.buffer] : [])) })
+    const size = Math.max(least, Math.min(most, image.width, image.height))
+    // A double case holds two discs, each with its own print: one of a single disc has one.
+    const numbers = album.discs === 2 ? [1, 2] : [0]
+    const spine = label ? still(spineLabel(image, album, label)) : null
+    /** @type {Pixels | null} */
+    let front = null
+    /** @type {Pixels[]} */
+    const prints = []
+    if (skin === 'classic') {
+      front = still(frontPrint(image, size))
+      for (const number of numbers) {
+        // The disc's own art, or else plain silver with its title: never the cover again.
+        const art = await discArt(album, number || 1, size, small)
+        try { prints.push(still(discLook(skin, art !== null) === 'art' && art ? discArtPrint(art, Math.max(least, Math.min(most, art.width, art.height))) : silverDisc(album, size, number))) }
+        finally { art?.close() }
+      }
+    } else {
+      for (const number of numbers) prints.push(still(discPrint(image, album, size, 1, number ? { number, tracks: album.discTracks?.[number - 1] ?? album.tracks } : undefined)))
+    }
+    const [print, print2 = null] = prints
+    postMessage({ job, print, print2, front, spine, native, blind }, { transfer: [...prints, front, spine].flatMap((p) => (p ? [p.data.buffer] : [])) })
   } catch (error) {
     postMessage({ job, error: String(error) })
   } finally {

@@ -18,7 +18,7 @@ test('painter closes its input and answers even when painting fails', async () =
   let broken = true
   const prior = Object.fromEntries(['__art', 'addEventListener', 'postMessage', 'fetch', 'createImageBitmap'].map(k => [k, globals[k]]))
   try {
-    globals.__art = { blankCover: () => canvas, discArtPrint: () => canvas, discPrint: () => { if (broken) throw new Error('bad art'); return canvas }, frontPrint: () => canvas, silverDisc: () => canvas, spineLabel: () => canvas, trackList: () => canvas }
+    globals.__art = { blankCover: () => canvas, discArtPrint: () => canvas, discPrint: () => { if (broken) throw new Error('bad art'); return canvas }, frontPrint: () => canvas, silverDisc: () => canvas, spineLabel: () => canvas, trackList: () => ({ list: canvas, lengths: [], vivid: [0, 0, 0] }) }
     globals.addEventListener = (/** @type {string} */ _name, /** @type {(event: any) => Promise<void>} */ callback) => { handler = callback }
     globals.postMessage = (/** @type {any} */ value) => replies.push(value)
     globals.fetch = async () => ({ ok: true, blob: async () => new Blob() })
@@ -35,6 +35,13 @@ test('painter closes its input and answers even when painting fails', async () =
     assert.equal(closed, 2, 'the input bitmap is also closed after success')
     assert.equal(replies[1].job, 13)
     assert.ok(replies[1].print)
+    await (/** @type {(event: any) => Promise<void>} */ (handler))({ data: { job: 14, album: { id: 'b', hasCover: true }, least: 512, most: 512, label: 0, titles: ['Song'] } })
+    assert.equal(closed, 3, 'the track-list path closes its bitmap too')
+    assert.ok(replies[2].ink)
+    globals.createImageBitmap = async () => { throw new Error('bad image') }
+    await (/** @type {(event: any) => Promise<void>} */ (handler))({ data: { job: 15, album: { id: 'c', hasCover: true }, least: 512, most: 512, label: 128 } })
+    assert.equal(replies[3].job, 15)
+    assert.ok(replies[3].error, 'a decode failure uses the plain-case error path')
   } finally { for (const [key, value] of Object.entries(prior)) { if (value === undefined) delete globals[key]; else globals[key] = value } }
 })
 

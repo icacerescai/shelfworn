@@ -2,6 +2,7 @@ package dev.shelfworn.android
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
@@ -11,8 +12,26 @@ import java.io.ByteArrayOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class CoverDecoderTest {
+    @Test fun keepsThePhotographsExifOrientation() {
+        val cacheDir = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val file = cacheDir.resolve("cover-orientation-test.jpg")
+        try {
+            val bitmap = Bitmap.createBitmap(20, 30, Bitmap.Config.ARGB_8888)
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            bitmap.recycle()
+            ExifInterface(file.absolutePath).apply { setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString()); saveAttributes() }
+            val bytes = decodeCover(file.readBytes(), 512)!!
+            val result = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)!!
+            assertEquals(30, result.width)
+            assertEquals(20, result.height)
+            result.recycle()
+        } finally { file.delete() }
+    }
+
     @Test fun reducedCoverSurvivesRestartAndIsRebuiltAfterDamage() {
-        val dir = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("cover-decoder-test")
+        val cacheDir = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val dir = cacheDir.resolve("cover-decoder-test")
+        require(dir.canonicalFile.parentFile == cacheDir.canonicalFile && dir.name == "cover-decoder-test")
         dir.deleteRecursively()
         try {
             val bitmap = Bitmap.createBitmap(2048, 2048, Bitmap.Config.ARGB_8888)

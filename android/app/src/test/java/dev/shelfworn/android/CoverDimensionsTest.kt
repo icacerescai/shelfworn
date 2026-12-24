@@ -11,4 +11,11 @@ class CoverDimensionsTest {
         assertFalse(coverDimensionsAllowed(10000, 10000))
         assertFalse(coverDimensionsAllowed(0, 100))
     }
+
+    @Test fun doesNotUseAnOldPictureOffsetAfterTheSourceChanges() {
+        assertTrue(coverSourceCurrent(1000, 123, 1000, 123))
+        assertFalse(coverSourceCurrent(1000, 123, 1001, 123))
+        assertFalse(coverSourceCurrent(1000, 123, 1000, 124))
+        assertTrue(coverSourceCurrent(1000, 0, 1000, 0))
+    }
 }

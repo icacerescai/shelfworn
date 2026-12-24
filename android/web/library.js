@@ -58,6 +58,7 @@ const opening = openLibrary({ data: DATA, find: async () => [] }).then((library)
   return library
 })
 /** @typedef {Awaited<typeof opening>} Library */
+let coverRefreshing = false
 
 /** A disc's tracks. The PC plays some formats that a telephone may not. @param {Library} library @param {string} id */
 const tracksOf = (library, id) => library.tracks(id).map((t) => (t.trouble || plays.has(t.codec) ? t : { ...t, trouble: 'format' }))
@@ -84,8 +85,16 @@ serve(async ({ url, body }) => {
     const size = requested === '512' ? 512 : 1024
     const from = await library.coverSource(id)
     if (from && from.length > 0 && from.length <= 8 * 1024 * 1024) {
-      const reduced = await native('cover', { ...from, size }).catch(() => null)
-      if (reduced) return { body: await reduced.blob() }
+      const query = new URLSearchParams(Object.entries({ ...from, size }).map(([key, value]) => [key, String(value)]))
+      const reduced = await fetch(`/native/cover?${query}`).catch(() => null)
+      if (reduced?.ok) return { body: await reduced.blob() }
+      if (reduced?.status === 409) {
+        if (!coverRefreshing) {
+          coverRefreshing = true
+          void library.refresh().catch(console.error).finally(() => { coverRefreshing = false })
+        }
+        return picture(null)
+      }
     }
     return picture(await library.cover(id))
   }
