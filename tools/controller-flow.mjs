@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
+import { plugPad, pulsePad, unplugPad } from './pad.mjs'
 import { pretendCollection } from './pretend.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-controller-'))
@@ -16,46 +17,16 @@ wave.write('data', 36); wave.writeUInt32LE(count * 2, 40)
 for (let i = 0; i < count; i++) wave.writeInt16LE(Math.round(400 * Math.sin(i * 0.2)), 44 + i * 2)
 await writeFile(path, wave)
 try {
-  for (const vendor of ['054c', '045e']) {
+  // One make: what changes with it, the names of the buttons, is looked at in tools/menu-controller.mjs.
+  for (const vendor of ['054c']) {
     const collection = { ...pretendCollection(12, { doubleEvery: 4, art: true }), audio: async () => ({ path, size: wave.length, type: 'audio/wav', missing: null }), lyrics: async () => ({ lines: ['One', 'Two', 'Three'], times: [0, 10, 20] }) }
     const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection, query: 'auto', open: true })
     try {
-      await page.evaluate((id) => {
-        const w = /** @type {any} */ (window)
-        w.cds.freeze(false)
-        w.fakePad = { id, connected: true, index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-        w.padPolls = 0
-        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => {
-          w.padPolls++
-          if (!w.fakePad) return []
-          if (!w.padPulse) return [w.fakePad]
-          // Return one snapshot with the input, then release it for the next poll.
-          const pad = { ...w.fakePad, buttons: w.fakePad.buttons.map((/** @type {any} */ b) => ({ ...b })), axes: [...w.fakePad.axes] }
-          w.fakePad.buttons.forEach((/** @type {any} */ b) => { b.pressed = false })
-          w.fakePad.axes.fill(0)
-          w.padPulse = false
-          w.pulsePoll = w.padPolls
-          return [pad]
-        } })
-        const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: w.fakePad }); window.dispatchEvent(e)
-      }, `Vendor: ${vendor}`)
-      // A short input spans exactly one poll, even when a slow renderer stalls between frames.
-      const pulse = async (/** @type {'button' | 'axis'} */ kind, /** @type {number} */ index, /** @type {number} */ value) => {
-        await page.evaluate((k, i, v) => {
-          const w = /** @type {any} */ (window)
-          w.pulsePoll = 0
-          if (k === 'button') w.fakePad.buttons[i].pressed = Boolean(v)
-          else w.fakePad.axes[i] = v
-          w.padPulse = true
-        }, kind, index, value)
-        await page.waitForFunction(() => {
-          const w = /** @type {any} */ (window)
-          return w.pulsePoll > 0 && w.padPolls > w.pulsePoll
-        }, { timeout: 30000 })
-      }
-      const press = async (/** @type {number} */ n) => pulse('button', n, 1)
+      await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
+      await plugPad(page, `Vendor: ${vendor}`)
+      const press = (/** @type {number} */ n) => pulsePad(page, 'button', n)
       const stick = async (/** @type {number} */ axis, /** @type {number} */ value, /** @type {number} */ ms = 140) => {
-        if (ms === 140) return pulse('axis', axis, value)
+        if (ms === 140) return pulsePad(page, 'axis', axis, value)
         await page.evaluate((i, v) => { /** @type {any} */ (window).fakePad.axes[i] = v }, axis, value)
         await new Promise((resolve) => setTimeout(resolve, ms))
         await page.evaluate((i) => { /** @type {any} */ (window).fakePad.axes[i] = 0 }, axis)
@@ -117,17 +88,9 @@ try {
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen?.opening, { timeout: 15000 })
       await press(1)
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
-      await page.evaluate(() => {
-        const w = /** @type {any} */ (window)
-        w.fakePad = null
-        window.dispatchEvent(new Event('gamepaddisconnected'))
-      })
+      await unplugPad(page)
       await page.waitForFunction(() => !document.body.classList.contains('controller-connected'))
-      await page.evaluate((id) => {
-        const w = /** @type {any} */ (window)
-        w.fakePad = { id, connected: true, index: 0, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-        const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: w.fakePad }); window.dispatchEvent(e)
-      }, `Vendor: ${vendor}`)
+      await plugPad(page, `Vendor: ${vendor}`)
       await press(9)
       assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true, 'works after reconnecting')
       await press(9)
