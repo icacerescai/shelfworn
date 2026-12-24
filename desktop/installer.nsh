@@ -1,17 +1,28 @@
-; What Shelfworn knows of the discs (folders chosen, index, pictures brought) is asked about when it
-; goes. The music is never touched. Without anybody to answer, or when a new version takes its place, it stays.
-LangString forgetAll 1033 "Also delete what Shelfworn knows of your discs?$\r$\n$\r$\nYour music stays as it is. If you install Shelfworn again, it will read it again."
-LangString forgetAll 3082 "¿Borrar también lo que Shelfworn sabe de tus discos?$\r$\n$\r$\nTu música queda como está. Si volvés a instalar Shelfworn, la va a leer de nuevo."
+; Only Shelfworn's own library files are removed, and no folder link is followed.
+!define SHELFWORN_FORGET_SCRIPT "${__FILEDIR__}\forget.ps1"
+LangString forgetAll 1033 "Also delete what Shelfworn knows of your discs?$\r$\n$\r$\nYour music and other files stay as they are."
+LangString forgetAll 3082 "¿Borrar también lo que Shelfworn sabe de tus discos?$\r$\n$\r$\nTu música y tus otros archivos quedan como están."
+
+!macro forgetShelfData Root
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\shelfworn-forget.ps1 "${SHELFWORN_FORGET_SCRIPT}"
+  Push $0
+  Push $1
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\shelfworn-forget.ps1" -Root "${Root}"'
+  Pop $0
+  Pop $1
+  Pop $1
+  Pop $0
+!macroend
+
 !macro customUnInstall
-  ; By now electron-builder has made it silent, also for a person, and a question with an answer of its own
-  ; (/SD) would never be seen: what says nobody is there is the order it was given.
   ClearErrors
   ${GetParameters} $R0
   ${GetOptions} $R0 "/S" $R1
   ${if} ${Errors}
   ${andIfNot} ${isUpdated}
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(forgetAll)" IDNO keep
-      RMDir /r "$LOCALAPPDATA\Shelfworn"
+      !insertmacro forgetShelfData "$LOCALAPPDATA\Shelfworn"
     keep:
   ${endIf}
 !macroend

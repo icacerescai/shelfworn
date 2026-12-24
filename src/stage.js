@@ -26,6 +26,8 @@ const RING = 5.745
 const SMALL = 0.2
 /** Cases less tall than this, in picture heights, are drawn without the rings in their corners. */
 const FAR = 0.1
+/** Milliseconds a card that went away is waited for, before there is anything to show. */
+const AWAY = 8000
 /** Copies of the picture that wake the card: about as much work as half a light picture. */
 const CALLS = 6
 /** The lid turns about the middle of the spine column, so its edge ends against the spine. */
@@ -71,7 +73,8 @@ const flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
 export function skinTexture({ data, width, height }, anisotropy) {
   const t = new DataTexture(new Uint8Array(data.buffer), width, height)
   t.needsUpdate = true
-  t.generateMipmaps = true
+  // A plain colour is a single pixel: it has no smaller sizes, and the graphics of some phones close the app when asked for them.
+  t.generateMipmaps = Math.max(width, height) > 1
   t.magFilter = LinearFilter
   t.colorSpace = SRGBColorSpace
   t.minFilter = LinearMipmapLinearFilter
@@ -113,6 +116,14 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   renderer.outputColorSpace = LinearSRGBColorSpace // FINISH converts
   renderer.info.autoReset = false
   const gl = /** @type {WebGL2RenderingContext} */ (renderer.getContext())
+  /** Whether the card is away: its driver starts again, or it has no memory left. It can go at any moment, also before there is a stage. */
+  let lost = false
+  let back = () => {}
+  canvas.addEventListener('webglcontextlost', () => (lost = true))
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false
+    back()
+  })
   const card = gl.getExtension('WEBGL_debug_renderer_info')
   const name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
   /** Whether it draws for the levels of LIGHT. It follows the video settings: `setLight` makes the buffers again. */
@@ -129,6 +140,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   }
   // The case of two discs is another model, and only a collection that has one pays for it.
   const [single, twin] = await Promise.all([load('/models/case.glb'), doubles ? load('/models/double.glb') : null])
+  // What comes now is made on the card: if it went meanwhile, it is waited for.
+  if (lost) await new Promise((resolve, reject) => {
+    back = () => resolve(null)
+    setTimeout(reject, AWAY, new Error('The card did not come back'))
+  })
 
   const hair = new CanvasTexture(hairlines())
   hair.wrapS = hair.wrapT = RepeatWrapping
@@ -443,13 +459,12 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   const camera = new PerspectiveCamera(42.7, 1, 1, 400)
 
   /** The most samples a pixel can have on this card. */
-  const mostOf = () => /** @type {Int32Array} */ (gl.getInternalformatParameter(gl.RENDERBUFFER, light ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.SAMPLES))[0]
+  const mostOf = () => /** @type {Int32Array | null} */ (gl.getInternalformatParameter(gl.RENDERBUFFER, light ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.SAMPLES))?.[0] ?? 0 // a card that is away says nothing
   let most = mostOf()
   /** What the buffers were made for. */
   let made = ''
   /** The most samples the card has said there was room for. */
   let room = 0
-  let lost = false
   /** Whether the rings in the corners go without their lines. */
   let fewer = false
   /** The video settings that are drawn, and not made. */
@@ -536,14 +551,10 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return !full
   }
 
-  // The card can be taken away: its driver starts again, or it has no memory left. three makes its
-  // own things again when it comes back; the buffers of many samples are ours.
-  canvas.addEventListener('webglcontextlost', () => {
-    lost = true
-    taken?.()
-  })
+  // three makes its own things again when the card comes back; the buffers of many samples are ours.
+  canvas.addEventListener('webglcontextlost', () => taken?.())
   canvas.addEventListener('webglcontextrestored', () => {
-    lost = false
+    most = mostOf()
     made = ''
     room = 0
     fine.again()
@@ -718,7 +729,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
    * @param {Placed[]} [turned] when nothing but these discs moved since the last picture, only they are drawn again
    */
   function draw(cases, view, turned) {
-    if (lost) return
+    if (lost || !made) return // the page can ask for a picture before there is anything to draw it on
     renderer.info.reset()
     lookFrom(view)
     const { z } = view.zoom
@@ -908,7 +919,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       one.gone += rows
       bytes -= rows * width * 4
       if (one.gone < height) continue
-      gl.generateMipmap(gl.TEXTURE_2D)
+      if (texture.generateMipmaps) gl.generateMipmap(gl.TEXTURE_2D)
       texture.source.dataReady = true
       sending.shift()
       one.done()

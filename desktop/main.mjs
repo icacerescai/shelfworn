@@ -89,6 +89,7 @@ async function start() {
     return { action: 'deny' }
   })
   window.webContents.on('will-navigate', (event, url) => !sameOrigin(url, address) && event.preventDefault())
+  window.webContents.on('will-redirect', (event, url) => !sameOrigin(url, address) && event.preventDefault())
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   let fell = 0
   window.webContents.on('render-process-gone', (_, { reason, exitCode }) => {
