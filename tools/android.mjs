@@ -328,9 +328,18 @@ try {
   phone.move({ index: 0, at: 9 })
   await pressBack()
   await until((s) => s.out && !s.opening && s.open < 0.02, 'the lid shuts')
+  /**
+   * The words of the song that sounds, with their times or without. They are read from its files a piece after another,
+   * which on a runner short of processor has taken 19 s, and more than 34 s.
+   * @param {boolean | null} [timed] null for either
+   */
+  const wordsCame = (timed = null) => page.waitForFunction((t) => {
+    const came = /** @type {any} */ (window).cds.lyrics.now()
+    return came && (t === null || Boolean(came.times) === t)
+  }, { timeout: 60000 }, timed)
   const pressWords = async () => {
     // The menu shows the button when the words have come: before that a person has nothing to press.
-    await page.waitForFunction(() => /** @type {any} */ (window).cds.lyrics.now())
+    await wordsCame()
     await page.evaluate(() => /** @type {HTMLElement} */ ([...document.querySelectorAll('#menu .wide')].find((e) => e.textContent === 'Lyrics')).click())
   }
   await pressWords()
@@ -347,6 +356,7 @@ try {
   await shot('words-timed')
   assert.ok(sung.whole && sung.under && sung.letters >= 17, JSON.stringify(sung))
   phone.move({ index: 1, at: 1 })
+  await wordsCame(false)
   const still = await read(false)
   await wait(700)
   await shot('words')

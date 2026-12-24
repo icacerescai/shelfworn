@@ -81,7 +81,10 @@ case "${1:-}" in
     set +e +o pipefail
     {
       timeout 30 "$adb" devices -l
-      pgrep -af qemu-system | cut -c1-200 || echo 'the emulator is not running'
+      if pgrep -f qemu-system > /dev/null; then echo 'the emulator is still running'; pgrep -af qemu-system | cut -c1-200
+      else echo 'the emulator has ended'; fi
+      # What it wrote down of its own crashes, by name and size only.
+      find /tmp/android-"$(id -un)" -path '*emu-crash*' -type f -printf '%s bytes, %TT, %p\n' | tail -10
       free -m
       df -h .
       ps -eo pid,stat,rss,pcpu,etime,comm --sort=-rss | head -8
