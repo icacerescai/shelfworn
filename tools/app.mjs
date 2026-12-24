@@ -34,7 +34,8 @@ export async function openProgram({ program = 'dist/win-unpacked/Shelfworn.exe',
   return { browser, page, child, began, said, /** Closes it as a person does. @returns {Promise<number>} milliseconds it took */ async close() {
     const asked = performance.now()
     await page.evaluate(() => window.close()).catch(() => {})
-    await Promise.race([gone, wait(40000).then(() => Promise.reject(new Error('it did not close with its window')))])
+    // Not `wait`: a limit still running would keep the tool from ending, 40 seconds after its last word.
+    await Promise.race([gone, new Promise((_, reject) => setTimeout(() => reject(new Error('it did not close with its window')), 40000).unref())])
     return Math.round(performance.now() - asked)
   } }
 }

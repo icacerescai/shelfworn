@@ -1,4 +1,5 @@
-﻿// Exercise every Video setting through Electron's actual menu, with an isolated library.
+﻿// Exercise every Video setting through Electron's actual menu, with an isolated library: the music goes on, and the menu,
+// what the keyboard is on and the open case under it stay. tools/menu-live-video.mjs does a few of them with the page drawing.
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -47,7 +48,10 @@ try {
       const tracks = await (await fetch(`/api/tracks/${album.id}`)).json()
       await c.player.play(album.id, tracks[0].id)
       c.freeze(true); c.still({ view: 'shelf', since: 99, scroll: 0, goal: 0 })
+      await c.bringClose(album, { open: 1, opening: true })
+      Object.assign(window, { chosenBefore: c.state.chosen })
     })
+    assert.ok(await page.evaluate(() => /** @type {any} */ (window).chosenBefore?.opening), 'no case is open')
     await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing && (/** @type {any} */ (window).cds.player.position()?.at ?? 0) > 0.1, { timeout: 30000 })
     await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
     await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[2]).click())
@@ -57,16 +61,24 @@ try {
     const results = []
     const sample = async (/** @type {string} */ group, /** @type {string} */ value) => {
       const before = await page.evaluate(() => { const c = /** @type {any} */ (window).cds; return { values: { ...c.video }, size: [c.stage.size.x, c.stage.size.y], level: c.quality.level() } })
-      await page.$eval(`#menu [data-setting="${group}"] [data-key="${value}"]`, (e) => /** @type {HTMLElement} */ (e).click())
+      await page.$eval(`#menu [data-setting="${group}"] [data-key="${value}"]`, (e) => { /** @type {HTMLElement} */ (e).focus(); /** @type {HTMLElement} */ (e).click() })
       // Automatic measures this PC for a moment, and then keeps what it chose: the next click comes after that.
       if (group === 'preset' && value === 'auto') await page.waitForFunction(() => Boolean(JSON.parse(localStorage.getItem('video') ?? '{}').picked), { timeout: 60000 })
-      const after = await page.evaluate(() => {
+      const after = await page.evaluate(async () => {
         const c = /** @type {any} */ (window).cds, gl = c.stage.renderer.getContext()
         c.render(); gl.finish()
-        return { values: { ...c.video }, stored: JSON.parse(localStorage.getItem('video') ?? '{}'), size: [c.stage.size.x, c.stage.size.y], level: c.quality.level(), effective: c.levels()[c.quality.level()], stage: c.stage.videoState(), gap: c.videoGap, clear: c.glass.isClear(), card: c.stage.card, playing: c.now.playing, at: c.player.position()?.at ?? -1, href: location.href, glError: gl.getError() }
+        // What a report of a fault would say of the drawing.
+        const open = window.open
+        window.open = () => null
+        const address = await c.report().finally(() => { window.open = open })
+        const said = /Drawing: (\w+)/.exec(new URL(address).searchParams.get('body') ?? '')?.[1]
+        const stays = { menu: document.querySelector('#menu')?.hasAttribute('open'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.key, chosen: c.state.chosen === /** @type {any} */ (window).chosenBefore, open: c.state.chosen?.opening, view: c.state.view }
+        return { said, modest: c.stage.modest, stays, values: { ...c.video }, stored: JSON.parse(localStorage.getItem('video') ?? '{}'), size: [c.stage.size.x, c.stage.size.y], level: c.quality.level(), effective: c.levels()[c.quality.level()], stage: c.stage.videoState(), gap: c.videoGap, clear: c.glass.isClear(), card: c.stage.card, playing: c.now.playing, at: c.player.position()?.at ?? -1, href: location.href, glError: gl.getError() }
       })
       assert.equal(after.href, initial.href); assert.equal(after.playing, true); assert.equal(after.glError, 0)
-      assert.equal(after.clear, after.values.glass === 'simple')
+      const simple = after.values.glass === 'simple'
+      assert.deepEqual(after.stays, { menu: true, focus: value, chosen: true, open: true, view: 'shelf' }, `${group} ${value}`)
+      assert.deepEqual([after.clear, after.modest, after.stage.light, after.said], [simple, simple, simple, simple ? 'light' : 'full'], `${group} ${value}: drawn and reported as glass ${after.values.glass}`)
       assert.equal(after.stage.haze, after.values.shadows === 'on')
       assert.equal(after.stage.detail, after.values.detail)
       assert.equal(after.stage.shine, { off: 0, soft: 0.5, full: 1 }[/** @type {'off' | 'soft' | 'full'} */ (after.values.shine)])
