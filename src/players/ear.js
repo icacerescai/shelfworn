@@ -27,18 +27,40 @@ export function createWait(n) {
   }
 }
 
-/** @param {AudioContext} context @param {AudioNode} node what to listen to @param {number} n bands */
-export function createEar(context, node, n) {
+/** @param {AudioContext} context @param {AudioNode} node what to listen to @param {number} n bands @param {{ hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null} [doc] */
+export function createEar(context, node, n, doc = typeof document === 'undefined' ? null : document) {
   const wait = createWait(n)
   /** @type {AudioWorkletNode | null} */
   let tap = null
   let stopped = false
-  context.audioWorklet.addModule('/src/players/listen.js').then(() => {
-    if (stopped) return
-    tap = new AudioWorkletNode(context, 'listen', { processorOptions: { n } })
-    tap.port.onmessage = ({ data }) => wait.put(data.at, data.notes)
-    node.connect(tap)
-  }, (error) => stopped || console.error(error)) // without it the discs rest, and the music goes on
+  let loaded = false
+  function detach() {
+    if (!tap) return
+    try { node.disconnect(tap) } catch { /* already disconnected */ }
+    tap.port.onmessage = null
+    tap.port.postMessage('stop')
+    tap = null
+  }
+  function attach() {
+    if (stopped || tap || doc?.hidden || context.state === 'closed') return
+    const start = () => {
+      if (stopped || tap || doc?.hidden || context.state === 'closed') return
+      tap = new AudioWorkletNode(context, 'listen', { processorOptions: { n } })
+      tap.port.onmessage = ({ data }) => wait.put(data.at, data.notes)
+      node.connect(tap)
+    }
+    if (loaded) start()
+    else context.audioWorklet.addModule('/src/players/listen.js').then(() => {
+      loaded = true
+      start()
+    }, (error) => stopped || console.error(error)) // without it the discs rest, and the music goes on
+  }
+  function visibility() {
+    if (doc?.hidden) detach()
+    else attach()
+  }
+  doc?.addEventListener?.('visibilitychange', visibility)
+  attach()
   return {
     n,
     /** Whether the output it listened to is gone: music of another rate needs another. */
@@ -47,9 +69,8 @@ export function createEar(context, node, n) {
     hear: () => wait.tell(context.currentTime - (context.outputLatency || 0) + SEEN),
     stop() {
       stopped = true
-      if (!tap) return
-      node.disconnect(tap)
-      tap.port.postMessage('stop')
+      doc?.removeEventListener?.('visibilitychange', visibility)
+      detach()
     }
   }
 }
