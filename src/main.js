@@ -1561,7 +1561,7 @@ const player = createPlayer(output, {
     }
     controls()
     wake()
-    void lyrics.follow(trackId)
+    if (!document.hidden) void lyrics.follow(trackId)
     void buttons?.tell(now)
   }
 }, { far: away })
@@ -2271,7 +2271,11 @@ async function askPace() {
   screenMs = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)[6]
   quality.screen(Math.max(screenMs, gap))
 }
-document.addEventListener('visibilitychange', wake)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return rest()
+  wake()
+  void lyrics.follow(now.trackId)
+})
 /** The sounds of the hand, once nothing moves, or soon if something does not stop: a disc that sounds turns all the time. */
 async function bringTouches() {
   const end = performance.now() + 4000
