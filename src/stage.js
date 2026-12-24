@@ -71,7 +71,8 @@ const flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
 export function skinTexture({ data, width, height }, anisotropy) {
   const t = new DataTexture(new Uint8Array(data.buffer), width, height)
   t.needsUpdate = true
-  t.generateMipmaps = true
+  // A plain colour is a single pixel: it has no smaller sizes, and the graphics of some phones close the app when asked for them.
+  t.generateMipmaps = Math.max(width, height) > 1
   t.magFilter = LinearFilter
   t.colorSpace = SRGBColorSpace
   t.minFilter = LinearMipmapLinearFilter
@@ -908,7 +909,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       one.gone += rows
       bytes -= rows * width * 4
       if (one.gone < height) continue
-      gl.generateMipmap(gl.TEXTURE_2D)
+      if (texture.generateMipmaps) gl.generateMipmap(gl.TEXTURE_2D)
       texture.source.dataReady = true
       sending.shift()
       one.done()
