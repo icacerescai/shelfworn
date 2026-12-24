@@ -197,8 +197,9 @@ class MainActivity : ComponentActivity() {
         val allowed = host == "musicbrainz.org" || host == "coverartarchive.org" || host == "archive.org" || host.endsWith(".archive.org") || host == "lrclib.net"
         val accept = query.getQueryParameter("accept")
         require(target.scheme == "https" && allowed && target.userInfo == null && (target.port == -1 || target.port == 443) && accept in listOf("json", "image"))
+        var conn: HttpURLConnection? = null
         return try {
-            val conn = URL(target.toString()).openConnection() as HttpURLConnection
+            conn = URL(target.toString()).openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = false; conn.connectTimeout = 10000; conn.readTimeout = 10000
             conn.setRequestProperty("User-Agent", "Shelfworn/${BuildConfig.VERSION_NAME} ( https://shelfworn.dev )")
             conn.setRequestProperty("Accept", if (accept == "json") "application/json" else "image/*")
@@ -206,11 +207,17 @@ class MainActivity : ComponentActivity() {
             val headers = mutableMapOf("x-status" to code.toString())
             conn.getHeaderField("Location")?.let { headers["x-location"] = it }
             conn.getHeaderField("Retry-After")?.let { headers["x-retry-after"] = it }
-            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.use { it.readBytes() } ?: byteArrayOf()
+            val most = if (host == "lrclib.net") 2 shl 20 else 12 shl 20
+            if (conn.contentLengthLong > most) throw java.io.IOException("answer too large")
+            val end = System.nanoTime() + 30_000_000_000L
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.use { readAnswer(it, most) {
+                val left = (end - System.nanoTime()) / 1_000_000
+                if (left <= 0) throw java.io.IOException("answer took too long")
+                conn.readTimeout = minOf(10_000L, left).toInt().coerceAtLeast(1)
+            } } ?: byteArrayOf()
             val mime = conn.contentType?.substringBefore(';') ?: "application/octet-stream"
-            conn.disconnect()
             response(mime, 200, body, headers)
-        } catch (_: java.io.IOException) { error(503, "away") }
+        } catch (_: java.io.IOException) { error(503, "away") } finally { conn?.disconnect() }
     }
 
     private fun reply(proxy: JavaScriptReplyProxy, id: Int, value: Any) = proxy.postMessage(JSONObject().put("id", id).put("ok", value).toString())
@@ -315,5 +322,17 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { try { val c = player(); c.setMediaItems(items, index, (at * 1000).toLong()); c.prepare(); c.playWhenReady = !paused; reply(proxy, id, JSONObject()) } catch (_: Exception) { fail(proxy, id, "failed") } }
             } catch (_: Exception) { runOnUiThread { fail(proxy, id, "failed") } }
         }
+    }
+}
+
+internal fun readAnswer(input: java.io.InputStream, most: Int, beforeRead: () -> Unit = {}): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        beforeRead()
+        val n = input.read(buffer, 0, minOf(buffer.size, most - out.size() + 1))
+        if (n < 0) return out.toByteArray()
+        if (n > most - out.size()) throw java.io.IOException("answer too large")
+        out.write(buffer, 0, n)
     }
 }
