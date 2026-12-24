@@ -58,6 +58,57 @@ class DeviceTest {
         fail("The picker did not offer $what: picker.xml has what was on the screen")
     }
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
+    @Suppress("DEPRECATION")
+    private fun everything(value: Any?): String = if (value is android.os.Bundle) value.keySet().joinToString { "$it=${everything(value.get(it))}" } else value.toString()
+
+    /** Only measures, for paused.txt: how many times the song stays open, by the player and by the disc's reader. */
+    @Test fun measuresWhatStaysOpenWhilePaused() {
+        val rate = 44100
+        val data = rate * 4 * 180
+        val wav = File(context.cacheDir, "paused-tone.wav")
+        wav.outputStream().use { out ->
+            val head = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            head.put("RIFF".toByteArray()).putInt(36 + data).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2)
+                .putInt(rate).putInt(rate * 4).putShort(4).putShort(16).put("data".toByteArray()).putInt(data)
+            out.write(head.array())
+            val second = ByteArray(rate * 4)
+            repeat(180) { out.write(second) }
+        }
+        fun open() = File("/proc/self/fd").listFiles()!!.count { runCatching { android.system.Os.readlink(it.path) }.getOrNull()?.endsWith(wav.name) == true }
+        val said = StringBuilder()
+        val controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync().get(15, TimeUnit.SECONDS)
+        fun playing(): Boolean { var yes = false; main { yes = controller.isPlaying }; return yes }
+        fun note(when_: String) { var buffered = 0L; var at = 0L; main { buffered = controller.bufferedPosition; at = controller.currentPosition }; said.appendLine("$when_: open ${open()} times, at ${at / 1000} s, buffered to ${buffered / 1000} s") }
+        try {
+            main { controller.setMediaItem(MediaItem.fromUri(Uri.fromFile(wav)), 90_000); controller.prepare(); controller.play() }
+            waitUntil { playing() }
+            Thread.sleep(3000)
+            note("playing")
+            main { PlaybackService.deck!!.away(false); PlaybackService.deck!!.ready(true) }
+            Thread.sleep(3000)
+            note("playing with the case open")
+            main { controller.pause() }
+            Thread.sleep(3000)
+            note("paused 3 s with the case open")
+            Thread.sleep(60_000)
+            note("paused 63 s with the case open")
+            main { PlaybackService.deck!!.ready(false) }
+            Thread.sleep(2000)
+            note("paused, case shut")
+            main { controller.stop() }
+            Thread.sleep(2000)
+            note("stopped")
+            val began = android.os.SystemClock.elapsedRealtime()
+            main { controller.prepare(); controller.play() }
+            while (!playing() && android.os.SystemClock.elapsedRealtime() - began < 15000) Thread.sleep(5)
+            said.appendLine("from stopped to playing again: ${android.os.SystemClock.elapsedRealtime() - began} ms")
+        } finally {
+            InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it, "paused.txt").writeText(said.toString()) }
+            android.util.Log.i("paused", said.toString())
+            main { PlaybackService.deck?.ready(false); controller.stop(); controller.clearMediaItems(); controller.release() }
+            wav.delete()
+        }
+    }
 
     @Test fun selectedTreeListsAndReadsRangesButRejectsOtherPaths() {
         val prefs = context.getSharedPreferences("folders", Context.MODE_PRIVATE)
@@ -92,6 +143,17 @@ class DeviceTest {
                 val (bytes, length) = files.read("$path/track.wav", 17, 77)
                 assertEquals(TestDocuments.wav().size.toLong(), length)
                 assertArrayEquals(TestDocuments.wav().copyOfRange(17, 94), bytes)
+                // It plays, and what goes with the song, which other apps can read, says nothing of where it lies.
+                val song = "$path/track.wav"
+                js("android.postMessage(JSON.stringify({id:918274,do:'play',album:{id:'a',title:'A',artist:'B'},tracks:[{id:'t1',title:'T',path:${JSONObject.quote(song)},seconds:1}],index:0,at:0,paused:true})); true")
+                val controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync().get(15, TimeUnit.SECONDS)
+                try {
+                    waitUntil { var id: String? = null; main { id = controller.currentMediaItem?.mediaId }; id == "t1" }
+                    var said = ""
+                    main { said = everything(controller.currentMediaItem!!.toBundle()) }
+                    assertTrue("The bundle was not read: $said", "albumId" in said)
+                    assertFalse(said, "track.wav" in said || path in said)
+                } finally { main { controller.stop(); controller.clearMediaItems(); controller.release() } }
                 try { files.resolve("$path/../private"); fail("Traversal was accepted") } catch (_: SecurityException) { }
                 try { files.resolve("/another/folder"); fail("Unselected path was accepted") } catch (_: SecurityException) { }
                 files.keep(emptySet())
