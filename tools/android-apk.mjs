@@ -15,6 +15,9 @@ const [, id, code, name] = /package: name='([^']*)' versionCode='([^']*)' versio
 assert.equal(id, 'dev.shelfworn.app')
 assert.equal(name, version)
 assert.ok(!is.includes('application-debuggable'), 'it is open for debugging')
+assert.match(is, /^leanback-launchable-activity:/m, 'the home screen of an Android TV would not show it')
+assert.match(is, /^application: .*banner='res\//m, 'it has no picture for the home screen of an Android TV')
+assert.match(is, /uses-feature-not-required: name='android\.hardware\.touchscreen'/, 'it asks for a touch screen, and a TV has none')
 
 /** The files of an APK and how long each is, out of the list at its end. @param {string} apk @returns {Map<string, number>} */
 function filesOf(apk) {

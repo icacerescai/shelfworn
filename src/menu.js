@@ -4,7 +4,7 @@ import { CHOICES, KEYS, NAMES } from './video.js'
 import { KEYS as HELP_KEYS } from './words.js'
 import { keyGroups } from './keys.js'
 import { SKINS, getSkin, setSkin, onSkinChange } from './skin.js'
-import { createDirectionRepeater, watchControllers } from './controller-input.js'
+import { createDirectionRepeater, focusNext, watchControllers } from './controller-input.js'
 import { CREDIT, GITHUB, PRIVACY } from './links.js'
 
 export const SECTIONS = ['music', 'appearance', 'video', 'help']
@@ -389,30 +389,6 @@ export function createMenu(opener, panel, page) {
   const directions = createDirectionRepeater()
   let padId = /** @type {string | null} */ (null)
   let lastPoll = 0
-  /** @param {HTMLElement} root @param {'up' | 'down' | 'left' | 'right'} direction */
-  function focusNext(root, direction) {
-    const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], select:not([disabled])')]
-      .filter((e) => e instanceof HTMLElement && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
-    if (!items.length) return
-    const current = document.activeElement
-    if (!(current instanceof HTMLElement) || !items.includes(current)) return void /** @type {HTMLElement} */ (items[0]).focus()
-    const box = current.getBoundingClientRect()
-    const [cx, cy] = [box.left + box.width / 2, box.top + box.height / 2]
-    const vertical = direction === 'up' || direction === 'down'
-    const sign = direction === 'up' || direction === 'left' ? -1 : 1
-    const candidates = items.filter((e) => e !== current).map((e) => {
-      const r = e.getBoundingClientRect()
-      const dx = r.left + r.width / 2 - cx
-      const dy = r.top + r.height / 2 - cy
-      const along = (vertical ? dy : dx) * sign
-      const overlap = vertical ? Math.max(0, Math.max(box.left - r.right, r.left - box.right)) : Math.max(0, Math.max(box.top - r.bottom, r.top - box.bottom))
-      const across = Math.abs(vertical ? dx : dy)
-      return { e, along, across, overlap }
-    }).filter(({ along }) => along > 3)
-    candidates.sort((a, b) => (a.overlap - b.overlap) || (a.along + a.across * 0.2) - (b.along + b.across * 0.2))
-    const next = /** @type {HTMLElement | undefined} */ (candidates[0]?.e)
-    next?.focus()
-  }
   /** @param {HTMLInputElement} input @param {number} direction */
   function adjust(input, direction) {
     if (input === place) {

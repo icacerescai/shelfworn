@@ -22,6 +22,7 @@ export const OWN = {
     found_none: 'Choose the folder your discs are in. Shelfworn reads that folder and nothing else on your phone.',
     folder_closed: 'Android does not let it be read any more. Choose it again.',
     folder_away: 'Its card or disk is not connected. Its discs are kept, and will play when it is back.',
+    no_picker: 'This device has no way to choose a folder, so Shelfworn cannot reach your music on it yet.',
     licences: 'Licences',
     consent_detail: PC.en.consent_detail.replace('your PC', 'your phone'),
     touch_drag: 'Drag',
@@ -43,7 +44,11 @@ export const OWN = {
     touch_twice: 'Tap there twice',
     touch_twice_does: 'The disc that is playing',
     touch_back: 'Back',
-    touch_back_does: 'One step back'
+    touch_back_does: 'One step back',
+    remote_tracks: 'Remote: up and down',
+    remote_tracks_does: 'Choose a track of the open case',
+    remote_menu: 'Remote: hold OK',
+    remote_menu_does: 'This menu'
   },
   es: {
     collection: 'Colección de CDs',
@@ -63,6 +68,7 @@ export const OWN = {
     found_none: 'Elegí la carpeta donde están tus discos. Shelfworn lee esa carpeta y nada más de tu teléfono.',
     folder_closed: 'Android ya no deja leerla. Elegila otra vez.',
     folder_away: 'Su tarjeta o disco no está conectado. Sus discos se guardan, y suenan cuando vuelva.',
+    no_picker: 'Este aparato no tiene cómo elegir una carpeta, así que Shelfworn todavía no puede llegar a tu música en él.',
     licences: 'Licencias',
     consent_detail: PC.es.consent_detail.replace('tu PC', 'tu teléfono'),
     touch_drag: 'Arrastrar',
@@ -84,7 +90,11 @@ export const OWN = {
     touch_twice: 'Tocar ahí dos veces',
     touch_twice_does: 'El disco que suena',
     touch_back: 'Atrás',
-    touch_back_does: 'Un paso atrás'
+    touch_back_does: 'Un paso atrás',
+    remote_tracks: 'Control remoto: arriba y abajo',
+    remote_tracks_does: 'Elegir un tema de la caja abierta',
+    remote_menu: 'Control remoto: mantener OK',
+    remote_menu_does: 'Este menú'
   }
 }
 export const WORDS = { en: { ...PC.en, ...OWN.en }, es: { ...PC.es, ...OWN.es } }

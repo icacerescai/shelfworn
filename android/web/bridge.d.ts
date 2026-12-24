@@ -38,7 +38,7 @@ export type Hello = {
 /** What the page asks for, by name: what goes with it, and what comes back */
 export type Orders = {
   hello: [{}, Hello]
-  choose: [{}, { path: string | null }]
+  choose: [{}, { path: string | null, picker?: false }]
   keep: [{ paths: string[] }, {}]
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]
   artwork: [{ albumId: string, jpeg: string | null }, {}]
@@ -70,3 +70,5 @@ export type Told =
   | { event: 'scratch', trackId: string, at: number, tape: number | null, rate: number, held: boolean, on: boolean }
   | ({ event: 'insets' } & Insets)
   | { event: 'back' }
+  /** A remote's menu key, or its OK held down */
+  | { event: 'menu' }

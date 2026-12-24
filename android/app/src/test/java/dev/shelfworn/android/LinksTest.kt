@@ -8,6 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinksTest {
+    @Test fun theStandInsOfAndroidTvAreNotAFolderPicker() {
+        assertTrue(isPicker("com.google.android.documentsui"))
+        assertFalse(isPicker("com.android.tv.frameworkpackagestubs"))
+        assertFalse(isPicker(null))
+    }
     @Test fun opensOnlyThePagesOfHelpAndReports() {
         assertTrue(opensOutside("https://github.com/icacerescai/shelfworn"))
         assertTrue(opensOutside("https://github.com/icacerescai/shelfworn/issues/new?title=hello"))

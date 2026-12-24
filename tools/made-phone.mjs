@@ -89,7 +89,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   /** @typedef {import('../android/web/bridge.js').Song} Song */
   const phone = {
     /** Every order, in turn. @type {string[]} */
-    heard: [], kept: /** @type {string[]} */ ([]), opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
+    heard: [], kept: /** @type {string[]} */ ([]), picker: true, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
     albumId: /** @type {string | null} */ (null), songs: /** @type {Song[]} */ ([]), index: 0, playing: false, at: 0, since: 0,
     /** The disc: whether it can be reached, whether it is held, and the seconds each movement of the hand was. */
     reached: false, held: false, tape: 100, turns: /** @type {number[]} */ ([]),
@@ -104,7 +104,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   function obey(how) {
     phone.heard.push(how.do)
     if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS }
-    if (how.do === 'choose') return { path: FOLDER }
+    if (how.do === 'choose') return phone.picker ? { path: FOLDER } : { path: null, picker: false }
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {
       Object.assign(phone, { albumId: how.album.id, songs: how.tracks, playing: false })

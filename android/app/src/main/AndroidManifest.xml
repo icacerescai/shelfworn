@@ -4,9 +4,14 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <application android:label="Shelfworn" android:icon="@drawable/ic_launcher" android:allowBackup="false" android:dataExtractionRules="@xml/no_copies" android:usesCleartextTraffic="false" android:theme="@style/AppTheme">
+    <!-- A TV has no finger to touch it with, and a phone is not a TV: the app is for both. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- So that it can be asked whether there is anything that chooses a folder. -->
+    <queries><intent><action android:name="android.intent.action.OPEN_DOCUMENT_TREE" /></intent></queries>
+    <application android:label="Shelfworn" android:icon="@drawable/ic_launcher" android:banner="@drawable/tv_banner" android:allowBackup="false" android:dataExtractionRules="@xml/no_copies" android:usesCleartextTraffic="false" android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
         </activity>
         <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>

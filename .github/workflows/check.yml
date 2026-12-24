@@ -108,6 +108,7 @@ jobs:
       - run: node tools/swipe.mjs
       - run: node tools/opening.mjs
       - run: node tools/android.mjs
+      - run: node tools/android-remote.mjs
 
   # The same in the program itself.
   program:

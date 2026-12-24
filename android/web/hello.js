@@ -2,12 +2,21 @@
 import { ask } from './calls.js'
 import { answerHere } from './fetch.js'
 import { listen, tell } from './native.js'
+import { WORDS } from './words.js'
 
 export const hello = await tell('hello')
 
 new Worker(`/library.js?formats=${hello.formats.join(',')}`, { type: 'module' })
 answerHere('/api/config', async () => ({ output: 'android', away: false, library: true, lyrics: true, about: { version: hello.version, android: hello.android } }))
-answerHere('/api/library/choose', () => tell('choose'))
+answerHere('/api/library/choose', async () => {
+  const got = await tell('choose')
+  const says = document.getElementById('music-says')
+  // Said where the page says how the folders are: it would otherwise seem that the button does nothing.
+  if (got.picker === false && says) {
+    says.textContent = WORDS[/** @type {'en' | 'es'} */ (document.documentElement.lang)].no_picker
+  }
+  return got
+})
 answerHere('/api/library/folders', async (how) => {
   const { status, body } = await ask('/api/library/folders', 'POST', JSON.stringify(how))
   if (status !== 200) throw new Error('folders')

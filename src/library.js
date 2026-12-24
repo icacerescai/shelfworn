@@ -278,6 +278,8 @@ $('choose').addEventListener('click', async () => {
   const got = await ask('/choose', { title: words.where_music }).catch(() => ({ path: null }))
   if (got.path) add(got.path)
   else draw()
+  // The button lost the focus while it was off, and a remote would be left with none.
+  $(got.path ? 'done' : 'choose').focus()
 })
 /** What was written there joins the others. */
 function written() {

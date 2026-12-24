@@ -64,7 +64,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `do` | What it does |
 | --- | --- |
 | `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume, the insets. The page can start again with the music on, and learns it here |
-| `choose` | opens the system's folder picker, and keeps the permission to read. `path` is null if the person went back |
+| `choose` | opens the system's folder picker, and keeps the permission to read. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs |
 | `keep` | the folders in use: the permission of any other is given back. The same list twice changes nothing |
 | `play` | plays these songs from `index`, at the second `at`; `paused` leaves it ready. What was playing goes |
 | `artwork` | the cover of the disc that sounds, for the notification of each of its songs: a JPEG in base64 of 512 pixels at most; it is left out if its disc is no longer the one that sounds |
@@ -87,6 +87,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `volume` | it was changed with the telephone's buttons |
 | `insets` | the room the system's bars and the camera take, in CSS pixels |
 | `back` | the Back button or its gesture. The page goes one step back, or asks to `leave` |
+| `menu` | a remote's menu key, or its OK held down: the menu opens, or closes |
 
 ### What the page counts on
 

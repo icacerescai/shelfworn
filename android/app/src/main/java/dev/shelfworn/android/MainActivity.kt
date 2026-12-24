@@ -1,5 +1,6 @@
 package dev.shelfworn.android
 
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.app.AlertDialog
@@ -15,6 +16,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Base64
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
 import android.webkit.RenderProcessGoneDetail
@@ -80,7 +82,9 @@ class MainActivity : ComponentActivity() {
         if (webVersion < 111 || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             AlertDialog.Builder(this).setMessage(R.string.webview_update)
                 .setPositiveButton(R.string.update) { _, _ ->
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")))
+                    // A TV may have neither a store nor a browser to say it in.
+                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"))) }
+                    catch (_: ActivityNotFoundException) { android.widget.Toast.makeText(this, R.string.webview_update, android.widget.Toast.LENGTH_LONG).show(); finish() }
                 }.setNegativeButton(android.R.string.cancel) { _, _ -> finish() }.show()
             return
         }
@@ -146,6 +150,13 @@ class MainActivity : ComponentActivity() {
         web.loadUrl("$origin/")
     }
 
+    /** A remote's menu key, or its OK held down. Android keeps the first from the page, and the second reaches it as one more OK. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
+        if (event.keyCode != KeyEvent.KEYCODE_MENU && !(ok && event.repeatCount > 0)) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == (if (ok) 1 else 0)) emit(JSONObject().put("event", "menu"))
+        return true
+    }
     override fun onResume() { super.onResume(); emitNow() }
     override fun onStart() { super.onStart(); deck()?.away(false) }
     override fun onStop() { deck()?.away(true); super.onStop() }
@@ -248,7 +259,7 @@ class MainActivity : ComponentActivity() {
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
                     .put("now", now()).put("volume", volume()).put("insets", inset)) }
-                "choose" -> { if (pickerReply != null) throw IllegalStateException(); pickerReply = id to proxy; picker.launch(null) }
+                "choose" -> choose(id, proxy)
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
                 "play" -> play(data, id, proxy)
                 "artwork" -> { artwork(data); reply(proxy, id, JSONObject()) }
@@ -268,6 +279,17 @@ class MainActivity : ComponentActivity() {
         } catch (_: org.json.JSONException) { fail(proxy, id, "bad") }
           catch (_: IllegalArgumentException) { fail(proxy, id, "bad") }
           catch (_: Exception) { fail(proxy, id, "failed") }
+    }
+    /** Opens the system's folder picker. Where there is none, the page is told so at once. */
+    private fun choose(id: Int, proxy: JavaScriptReplyProxy) {
+        if (pickerReply != null) throw IllegalStateException()
+        val found = packageManager.resolveActivity(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 0)?.activityInfo?.packageName
+        if (isPicker(found)) try {
+            pickerReply = id to proxy
+            picker.launch(null)
+            return
+        } catch (_: ActivityNotFoundException) { pickerReply = null }
+        reply(proxy, id, JSONObject().put("path", JSONObject.NULL).put("picker", false))
     }
     private fun player(): MediaController = controller ?: throw IllegalStateException("player not ready")
     private fun formats(): JSONArray {
@@ -324,6 +346,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** Whether what answers for a folder is a picker. Android TV has stand-ins that only say there is no app for it. */
+internal fun isPicker(found: String?): Boolean = found != null && !found.endsWith(".frameworkpackagestubs")
 
 internal class TooLarge : java.io.IOException("answer too large")
 

@@ -152,6 +152,35 @@ class DeviceTest {
         }
     }
 
+    @Test fun aTvCanOpenItAndItsRemoteReachesTheMenu() {
+        assertNotNull(context.packageManager.getLeanbackLaunchIntentForPackage(context.packageName))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var web: WebView? = null
+            scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView }
+            fun js(script: String): String {
+                val latch = CountDownLatch(1)
+                var value = ""
+                main { web!!.evaluateJavascript(script) { value = it; latch.countDown() } }
+                assertTrue(latch.await(10, TimeUnit.SECONDS))
+                return value
+            }
+            // Events reach the page once it has said hello: by then it shows the folders or the shelf.
+            waitUntil { js("Boolean(document.querySelector('#music[open]') || window.cds)") == "true" }
+            js("window.__menus=0; window.__oldHandler=android.onmessage; android.onmessage=(m)=>{if(JSON.parse(m.data).event==='menu')window.__menus++;window.__oldHandler(m)}; true")
+            fun key(code: Int, repeat: Int) = scenario.onActivity {
+                it.dispatchKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, repeat))
+                it.dispatchKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_UP, code, 0))
+            }
+            key(KeyEvent.KEYCODE_MENU, 0)
+            waitUntil { js("window.__menus") == "1" }
+            // OK held down: the first repeat says it, and the others say nothing more.
+            for (repeat in 1..3) key(KeyEvent.KEYCODE_DPAD_CENTER, repeat)
+            waitUntil { js("window.__menus") == "2" }
+            Thread.sleep(500)
+            assertEquals("2", js("window.__menus"))
+        }
+    }
+
     @Test fun rotationKeepsPageAndBackIsDelivered() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             var web: WebView? = null

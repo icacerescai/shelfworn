@@ -1,0 +1,140 @@
+// The page of the Android app as on a TV, with nothing but a remote: arrows, OK, Back, the media keys and the menu.
+// The Android half is made up, as in tools/android.mjs. No finger and no pointer is used anywhere here.
+//
+//   node tools/android-remote.mjs [--shots]
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
+import { FOLDER, openPhone } from './made-phone.mjs'
+
+const { values } = parseArgs({ options: { shots: { type: 'boolean' } } })
+const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
+const { page, phone, port, wrong, tellPage, close } = await openPhone({ discs: 8 })
+
+const state = () => page.evaluate(() => {
+  const { cds } = /** @type {any} */ (window)
+  const c = cds?.state.chosen
+  const at = document.activeElement
+  return {
+    goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, over: c?.list?.over ?? -1,
+    dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', focus: at === document.body ? '' : at?.id || at?.closest('#folders label')?.querySelector('span')?.textContent || at?.textContent?.trim() || '',
+    section: document.querySelector('#menu .section-tab[aria-current="page"]')?.textContent?.trim() ?? ''
+  }
+})
+/** @param {(s: Awaited<ReturnType<typeof state>>) => boolean} good @param {string} what */
+async function until(good, what, ms = 20000) {
+  for (const end = performance.now() + ms; ; await wait(60)) {
+    const s = await state().catch(() => null)
+    if (s && good(s)) return s
+    if (performance.now() > end) throw new Error(`${what}: still ${JSON.stringify(s)}`)
+  }
+}
+/** What the page heard it say to play, pause or skip. @param {string} order */
+async function heard(order, ms = 10000) {
+  for (const end = performance.now() + ms; !phone.heard.includes(order); await wait(60)) assert.ok(performance.now() < end, `the Android half was not told to ${order}`)
+  phone.heard.length = 0
+}
+const press = async (/** @type {Parameters<typeof page.keyboard.press>[0]} */ key) => {
+  await page.keyboard.press(key)
+  await wait(120)
+}
+/** Arrows until the focus is where it is wanted. @param {Parameters<typeof page.keyboard.press>[0]} key @param {string} to */
+async function walk(key, to) {
+  for (let i = 0; i < 12; i++) {
+    if ((await state()).focus === to) return
+    await press(key)
+  }
+  throw new Error(`${key} does not reach ${to}: ${JSON.stringify(await state())}`)
+}
+async function shot(/** @type {string} */ name) {
+  if (!values.shots) return
+  await mkdir('shots', { recursive: true })
+  await page.screenshot({ path: `shots/android-tv-${name}.png` })
+}
+
+try {
+  // What an Android TV gives a page: 960 by 540 points, and nothing to touch it with.
+  await page.setViewport({ width: 960, height: 540, deviceScaleFactor: 1, isMobile: false, hasTouch: false })
+  wrong.length = 0 // that change reloads the empty page before ours, where the made-up half cannot write
+  phone.picker = false
+  await page.goto(`http://127.0.0.1:${port}/`)
+  await page.waitForSelector('#music[open]')
+  await walk('ArrowDown', 'choose')
+  await press('Enter')
+  await page.waitForFunction(() => document.getElementById('music-says')?.textContent?.includes('no way to choose a folder'))
+  await until((s) => s.focus === 'choose', 'the focus stays on the button')
+  await shot('no-picker')
+  ok('with no folder picker it says so, and the remote is still on the button')
+
+  phone.picker = true
+  await press('Enter')
+  await page.waitForSelector('#folders input')
+  // The folder can be left out and taken again with OK.
+  const box = () => page.$eval('#folders input', (e) => /** @type {HTMLInputElement} */ (e).checked)
+  await walk('ArrowUp', FOLDER)
+  await press('Enter')
+  assert.equal(await box(), false)
+  await press('Enter')
+  assert.equal(await box(), true)
+  await walk('ArrowDown', 'done')
+  await press('Enter')
+  await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
+  ok('the arrows and OK choose the folder and show the collection')
+
+  const from = (await state()).goal
+  await press('ArrowRight')
+  await until((s) => s.goal === from + 1, 'the next disc')
+  await press('Enter')
+  await until((s) => s.out, 'the disc comes out')
+  await press('Enter')
+  await until((s) => s.opening && s.open > 0.95, 'the case opens')
+  await press('ArrowDown')
+  await press('ArrowDown')
+  await until((s) => s.over === 1, 'down goes along the tracks')
+  await press('ArrowUp')
+  await until((s) => s.over === 0, 'and up')
+  await press('ArrowDown')
+  await until((s) => s.over === 1, 'the second track')
+  await shot('track')
+  phone.heard.length = 0
+  await press('Enter')
+  await heard('play')
+  assert.equal(phone.index, 1)
+  ok('a disc is taken out, opened, and its second track played')
+
+  await press('MediaPlayPause')
+  await heard('pause')
+  await press('MediaPlayPause')
+  await heard('resume')
+  await press('MediaTrackNext')
+  await heard('skip')
+  await press('MediaTrackPrevious')
+  await heard('skip')
+  ok('the media keys pause, go on and change the track')
+
+  await tellPage({ event: 'back' })
+  await until((s) => s.out && !s.opening, 'back closes the case')
+  await tellPage({ event: 'back' })
+  await until((s) => !s.out, 'back puts it away')
+  ok('Back goes one step at a time')
+
+  await tellPage({ event: 'menu' })
+  const first = await until((s) => s.dialog === 'menu' && s.focus === s.section && s.section !== '', 'the menu, on its section')
+  await press('ArrowRight')
+  await press('Enter')
+  const next = await until((s) => s.section !== first.section, 'OK on a tab shows its section')
+  await press('ArrowDown')
+  await until((s) => s.focus !== next.section && s.dialog === 'menu', 'down into the section')
+  await shot('menu')
+  await tellPage({ event: 'menu' })
+  await until((s) => s.dialog === '' && s.focus === '', 'the menu closes, and keeps nothing of the keyboard')
+  await press('ArrowRight')
+  await press('Enter')
+  await until((s) => s.out && s.dialog === '', 'OK is for the shelf again')
+  ok('the menu opens, is walked with the arrows, and closes')
+
+  assert.deepEqual(wrong, [])
+} finally {
+  await close()
+}

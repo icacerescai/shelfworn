@@ -83,3 +83,34 @@ export function createDirectionRepeater() {
     }
   }
 }
+
+/** Moves the focus to the nearest control of `root` that way. @param {HTMLElement} root @param {'up' | 'down' | 'left' | 'right'} direction @returns {boolean} whether there was one */
+export function focusNext(root, direction) {
+  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], select:not([disabled])')]
+    .filter((e) => e instanceof HTMLElement && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
+  if (!items.length) return false
+  const current = document.activeElement
+  if (!(current instanceof HTMLElement) || !items.includes(current)) {
+    ;/** @type {HTMLElement} */ (items[0]).focus()
+    return true
+  }
+  // A box to tick is as wide as its line: by its own small square, what stands in the middle would pass it by.
+  const area = (/** @type {Element} */ e) => (e.closest('label') ?? e).getBoundingClientRect()
+  const box = area(current)
+  const [cx, cy] = [box.left + box.width / 2, box.top + box.height / 2]
+  const vertical = direction === 'up' || direction === 'down'
+  const sign = direction === 'up' || direction === 'left' ? -1 : 1
+  const candidates = items.filter((e) => e !== current).map((e) => {
+    const r = area(e)
+    const dx = r.left + r.width / 2 - cx
+    const dy = r.top + r.height / 2 - cy
+    const along = (vertical ? dy : dx) * sign
+    const overlap = vertical ? Math.max(0, Math.max(box.left - r.right, r.left - box.right)) : Math.max(0, Math.max(box.top - r.bottom, r.top - box.bottom))
+    const across = Math.abs(vertical ? dx : dy)
+    return { e, along, across, overlap }
+  }).filter(({ along }) => along > 3)
+  candidates.sort((a, b) => (a.overlap - b.overlap) || (a.along + a.across * 0.2) - (b.along + b.across * 0.2))
+  const next = /** @type {HTMLElement | undefined} */ (candidates[0]?.e)
+  next?.focus()
+  return Boolean(next)
+}

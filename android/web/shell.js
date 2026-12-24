@@ -1,4 +1,5 @@
 // What a telephone does and a PC does not: the Back button, and pages outside, which go to the browser.
+import './remote.js' // before the page: its keys are heard first
 import './hello.js'
 import { listen, tell } from './native.js'
 
