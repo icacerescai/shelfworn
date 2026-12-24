@@ -14,7 +14,9 @@ const completed = await Promise.all(paths.map(async path => {
   return text.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
 }))
 const images = flags.includes('--small') ? ['small'] : flags.includes('--large') ? ['large'] : ['small', 'large']
-const cases = flags.includes('--smoke') ? [[40, 'small', 4]] : flags.includes('--short') ? [[40, 'small', 4], [40, 'large', 4]] : flags.includes('--windows') ? [[40, 'large', 4]] : [40, 500].flatMap(n => images.flatMap(image => [4, 6].map(slow => [n, image, slow])))
+const chosen = flags.find(arg => arg.startsWith('--case='))?.slice(7).split(',')
+if (chosen && (chosen.length !== 3 || !['40', '500'].includes(chosen[0]) || !['small', 'large'].includes(chosen[1]) || !['4', '6'].includes(chosen[2]))) throw new Error('Invalid --case')
+const cases = chosen ? [[Number(chosen[0]), chosen[1], Number(chosen[2])]] : flags.includes('--smoke') ? [[40, 'small', 4]] : flags.includes('--short') ? [[40, 'small', 4], [40, 'large', 4]] : flags.includes('--windows') ? [[40, 'large', 4]] : [40, 500].flatMap(n => images.flatMap(image => [4, 6].map(slow => [n, image, slow])))
 const repeats = flags.includes('--smoke') ? 1 : 5
 
 async function run(which, scenario, repeat) {
