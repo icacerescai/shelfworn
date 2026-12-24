@@ -7,10 +7,18 @@ export ANDROID_AVD_HOME="$PWD/.avd"
 image='system-images;android-36;google_apis;x86_64'
 adb=$ANDROID_HOME/platform-tools/adb
 get() { (yes 2>/dev/null || true) | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$@" > /dev/null; }
-# Now and then Ubuntu's servers take the question and never answer: it is asked again.
+# Now and then Ubuntu's servers take the question and never answer: what came once is kept in ~/.ffmpeg, and if it is not there
+# they are asked again.
 ffmpeg() {
+  mkdir -p ~/.ffmpeg
+  if ls ~/.ffmpeg/*.deb > /dev/null 2>&1 && sudo dpkg -i ~/.ffmpeg/*.deb > /dev/null; then return; fi
   for _ in 1 2 3; do
-    if sudo timeout 80 sh -c 'dpkg --configure -a && apt-get update -qq && apt-get install -y -qq ffmpeg' > /dev/null; then return; fi
+    if sudo timeout 80 sh -c "dpkg --configure -a; apt-get update -qq && apt-get install -y -qq -f --download-only -o Dir::Cache::archives=$HOME/.ffmpeg ffmpeg && apt-get install -y -qq -f -o Dir::Cache::archives=$HOME/.ffmpeg ffmpeg" > /dev/null; then
+      sudo rm -rf ~/.ffmpeg/partial ~/.ffmpeg/lock
+      sudo chown -R "$USER" ~/.ffmpeg
+      echo "ffmpeg came, in $(ls ~/.ffmpeg | wc -l) packages"
+      return
+    fi
     echo 'ffmpeg did not come, once more'
   done
   return 1
