@@ -2,6 +2,7 @@ package dev.shelfworn.android
 
 import android.Manifest
 import android.app.Instrumentation
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.media.AudioAttributes
@@ -69,8 +70,14 @@ class DiscTest {
         main { deck.away(false) }
     }
     @After fun leave() {
+        listening?.end()
         main { deck.ready(false); controller.stop(); controller.clearMediaItems(); controller.release() }
         UiDevice.getInstance(instrumentation).wakeUp()
+        // When its notification goes away Android's own screen may tell the player to stop, a moment later and whatever it is
+        // doing by then: the next test does not begin before that.
+        val notes = context.getSystemService(NotificationManager::class.java)
+        waitUntil("its notification is gone") { notes.activeNotifications.isEmpty() }
+        Thread.sleep(500)
     }
     private fun play(uri: Uri, at: Long = 0) = play(listOf(uri), 0, at)
     private fun play(songs: List<Uri>, index: Int, at: Long) {
@@ -191,6 +198,7 @@ class DiscTest {
 
     @Test fun aHandGoesFromSongToSongAndAndroidSaysWhichOne() {
         val songs = (0..2).map { song("flac", "part$it") }
+        val ear = listen()
         play(songs, 1, 1500)
         warm()
         var said = ""
@@ -208,22 +216,22 @@ class DiscTest {
         waitUntil("and on again") { main { controller.currentMediaItem?.mediaId } == "song 1" }
         Thread.sleep(500)
         assertEquals(before + back + on, place(), 0.08)
-        // Let go right before the end of the song: the disc takes it over the border, and the player after it.
-        hand(((9 - place() - 0.8) / 2).coerceAtLeast(0.1)) { 2.0 }
-        // What is on its way out goes at twice the speed, and slowing down from there takes it a sixth of a second further.
-        val from = SystemClock.elapsedRealtime()
-        val left = place() + deck.output!!.delay(System.nanoTime()) + 0.17
-        main { deck.release() }
-        waitUntil("the player has it back") { deck.state == Deck.State.WARM }
-        waitUntil("in the next song") { main { controller.currentMediaItem?.mediaId } == "song 2" }
+        // Let go right before the end of the first song: the disc takes it over the border, and the player after it. With two
+        // more songs to go, however long the player takes.
+        goesOn("over the border", ear) {
+            if (deck.state != Deck.State.HELD) { assertTrue(main { deck.grab() }); waitUntil("the disc is held") { deck.state == Deck.State.HELD } }
+            hand((main { deck.at()!!.let { it.index * 9 + it.seconds } } - 5) / 4) { -4.0 }
+            waitUntil("in the first song") { main { controller.currentMediaItem?.mediaId } == "song 0" }
+            Thread.sleep(500)
+            hand(((9 - place() - 0.8) / 2).coerceAtLeast(0.1)) { 2.0 }
+            main { deck.release() }
+            waitUntil("in the next song") { main { controller.currentMediaItem?.mediaId } == "song 1" }
+        }
         assertTrue(main { controller.isPlaying })
-        Thread.sleep(300)
-        // However long it took to give it back, the song is where it would be if it had begun when the one before it ended.
-        val passed = (SystemClock.elapsedRealtime() - from) / 1000.0
-        val there = place()
-        say("over the border and given back after ${"%.2f".format(passed)} s: at ${"%.2f".format(there)} s of the next song, out of ${"%.2f".format(left + passed - 9)}")
-        assertEquals("from its start", left + passed - 9, there, 0.35)
-        // A pause keeps what was read, and only lets go of the way out.
+        // A pause keeps what was read, and only lets go of the way out. From a place of its own: how long it took to give it back
+        // is not to say how much of the song is left.
+        main { controller.seekTo(2, 1000) }
+        waitUntil("it plays there") { main { controller.isPlaying && controller.currentPosition in 1100..3000 } }
         main { controller.pause() }
         waitUntil("the way out is shut") { deck.output == null }
         main { controller.play() }
@@ -283,13 +291,93 @@ class DiscTest {
             while (!over) { val n = record.read(some, 0, some.size); if (n > 0) synchronized(sound) { sound.add(FloatArray(n) { some[it] / 32768f }) } }
         }
         fun heard() = synchronized(sound) { sound.sumOf { it.size } } / 2
-        fun end(): FloatArray { over = true; join(); record.stop(); record.release(); val all = FloatArray(heard() * 2); var at = 0; for (s in sound) { s.copyInto(all, at); at += s.size }; return all }
+        fun soFar(): FloatArray = synchronized(sound) { val all = FloatArray(heard() * 2); var at = 0; for (s in sound) { s.copyInto(all, at); at += s.size }; all }
+        fun end(): FloatArray { listening = null; over = true; join(); record.stop(); record.release(); return soFar() }
     }
+    private var listening: Ear? = null
+    /** Before anything plays: for whoever listens Android takes the sound another way, and what was on its way out is lost. */
+    private fun listen() = Ear().also { listening = it }
     private fun wav(both: FloatArray): ByteArray {
         val b = ByteBuffer.allocate(44 + both.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         b.put("RIFF".toByteArray()).putInt(36 + both.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2).putInt(48000).putInt(192000).putShort(4).putShort(16).put("data".toByteArray()).putInt(both.size * 2)
         for (x in both) b.putShort((x * 32767).toInt().coerceIn(-32768, 32767).toShort())
         return b.array()
+    }
+    /**
+     * Seconds of music the needle is ahead of what it would be had it only gone on at normal speed since the way out was opened:
+     * both are counted by the sound itself, however slow the machine is. The songs have 44100 frames a second.
+     */
+    private fun ahead(): Double {
+        val out = deck.output!!
+        while (true) {
+            val frames = out.frames()
+            val at = out.voice.position
+            // The place comes before the count: only what stays the same for a moment is of the same block.
+            Thread.sleep(2)
+            if (out.frames() == frames && out.voice.position == at) return at / 44100 - frames.toDouble() / out.rate
+        }
+    }
+    /**
+     * `steady` and `after`: frames of the recording, with the disc back at speed and with the player long back. `nudged`: seconds
+     * the disc moved in between, to meet the player. `mixed`: the frame at which one began to give way to the other, or 0 if there was no time for that.
+     * `stood`: seconds the sound of the whole phone stood still meanwhile.
+     */
+    private class Given(val steady: Int, val after: Int, val nudged: Double, val mixed: Int, val told: Double, val toldAt: Int, val stood: Double)
+    /** From when the hand let go until the player has it. */
+    private fun giveBack(ear: Ear): Given {
+        waitUntil("the disc is back at speed") { deck.state >= Deck.State.SEEKING }
+        val steady = ear.heard() + 4800
+        // By the phone's clock of its sound, when a frame is heard: it only changes if some of it was late.
+        val out = deck.output!!
+        val frame = out.frames()
+        val due = out.heardAt(frame)!!
+        val from = ahead()
+        var to = from
+        var mixed = 0
+        waitUntil("the player has it back", BACK) {
+            val now = main { deck.state }
+            // By the time it gives way to the player it has met it: what it does after that is to go silent.
+            if (now == Deck.State.SEEKING || now == Deck.State.NUDGING) { val seen = ahead(); if (main { deck.state } in Deck.State.SEEKING..Deck.State.NUDGING) to = seen }
+            if (now == Deck.State.MIXING && mixed == 0) mixed = ear.heard()
+            now == Deck.State.WARM
+        }
+        waitUntil("it plays") { main { controller.isPlaying } }
+        Thread.sleep(400)
+        var told = 0.0
+        val toldAt = ear.heard()
+        main { told = controller.currentMediaItemIndex * 9 + controller.currentPosition / 1000.0 }
+        Thread.sleep(500)
+        return Given(steady, ear.heard() - 14400, to - from, mixed, told, toldAt, (out.heardAt(frame)!! - due) / 1e9)
+    }
+    /**
+     * What is heard from when the hand lets go until long after the player has it. The machine these tests run on has moments of
+     * its own, in which nothing of the phone sounds: those say nothing of the disc, and it is done again. When there were none, it has to be right.
+     */
+    private fun goesOn(what: String, ear: Ear, letGo: () -> Unit) {
+        repeat(3) { n ->
+            letGo()
+            val given = giveBack(ear)
+            if (n == 2 || abs(given.stood) < 0.01) return assertGoesOn(what, given, ear.soFar())
+            say("$what: the sound of the phone stood still for ${"%.1f".format(given.stood * 1000)} ms, once more")
+        }
+    }
+    /** What was heard is one song that goes on, as many seconds of it as the recording lasts. */
+    private fun assertGoesOn(what: String, given: Given, sound: FloatArray) {
+        val left = Tones.side(sound, 0)
+        val right = Tones.side(sound, 1)
+        fun at(frame: Int) = Tones.place(left.copyOfRange(frame, frame + 9600), right.copyOfRange(frame, frame + 9600))
+        val jump = at(given.after) - at(given.steady) - (given.after - given.steady) / 48000.0 - given.nudged
+        val told = given.told - at(given.toldAt - 4800)
+        say("$what: at ${"%.2f".format(at(given.steady))} s, and ${"%.2f".format((given.after - given.steady) / 48000.0)} s later at ${"%.2f".format(at(given.after))}, nudged by ${"%.1f".format(given.nudged * 1000)} ms: a jump of ${"%.1f".format(jump * 1000)} ms, with the phone standing still for ${"%.1f".format(given.stood * 1000)}${if (given.mixed > 0) "" else ", in a hurry"}; the player says ${"%.0f".format(told * 1000)} ms more")
+        if (given.mixed == 0 || abs(jump) > 0.03) {
+            keep("${what.replace(' ', '-')}.wav", wav(sound))
+            say("$what: kept what was heard. Of its ${left.size} frames, compared at ${given.steady} and ${given.after}, handed over from ${given.mixed}; ${deck.output?.underruns} underruns")
+        }
+        // With no time to find the player's place the disc stops and the player goes on from there once it can: that is heard, but nothing is lost.
+        if (given.mixed > 0) assertEquals("$what, the song goes on as if nothing had changed hands", 0.0, jump, 0.03)
+        else assertTrue("$what, the song goes on from where the disc stopped: $jump", jump in -1.5..0.1)
+        // The player only looks at its clock now and then: what it says may be a quarter of a second old.
+        assertEquals("$what, the player says where it is", 0.0, told, 0.4)
     }
     /** As a page would, from the thread of the page. */
     private fun hand(seconds: Double, speed: (Double) -> Double): Double {
@@ -343,7 +431,7 @@ class DiscTest {
             Thread.sleep(150)
             dropped = ear.heard()
             main { deck.release() }
-            waitUntil("the player has it back", 40) { deck.state == Deck.State.WARM }
+            waitUntil("the player has it back", BACK) { deck.state == Deck.State.WARM }
             back = ear.heard()
             Thread.sleep(900)
         } finally { sound = ear.end(); main { controller.pause(); deck.ready(false) } }
@@ -372,27 +460,26 @@ class DiscTest {
     }
 
     @Test fun keepsThePlaceWhereTheHandLeftIt() {
-        play(song("flac"), 8000)
-        warm()
-        assertTrue(main { deck.grab() })
-        waitUntil("the disc is held") { deck.state == Deck.State.HELD }
-        Thread.sleep(300)
-        val before = place()
-        val by = hand(1.0) { -3.0 }
-        Thread.sleep(400)
-        val left = place()
-        assertEquals("the disc went where the hand took it", before + by, left, 0.03)
-        Thread.sleep(500)
-        assertEquals("and stays under it", left, place(), 0.002)
-        val from = SystemClock.elapsedRealtime()
-        // What is still on its way out is heard first.
-        val queue = deck.output!!.delay(System.nanoTime())
-        main { deck.release() }
-        waitUntil("the player has it back") { deck.state == Deck.State.WARM }
-        Thread.sleep(300)
-        val passed = (SystemClock.elapsedRealtime() - from) / 1000.0
-        // Speeding up costs it as long as the motor takes.
-        assertEquals("the song goes on from there", left + passed - queue - Voice.CATCH, place(), 0.12)
+        val ear = listen()
+        goesOn("let go", ear) {
+            play(song("flac"), 8000)
+            warm()
+            assertTrue(main { deck.grab() })
+            waitUntil("the disc is held") { deck.state == Deck.State.HELD }
+            Thread.sleep(300)
+            val before = place()
+            val by = hand(1.0) { -3.0 }
+            Thread.sleep(400)
+            val left = place()
+            assertEquals("the disc went where the hand took it", before + by, left, 0.03)
+            Thread.sleep(500)
+            assertEquals("and stays under it", left, place(), 0.002)
+            // Still, it only loses time; let go, it loses what the motor takes to speed it up, and no more.
+            val still = main { ahead().also { deck.release() } }
+            waitUntil("the disc is back at speed") { deck.output!!.voice.steady }
+            val block = deck.output!!.burst.toDouble() / deck.output!!.rate
+            assertEquals("the disc goes on from there", still - Voice.CATCH, ahead(), 2 * block + 0.005)
+        }
         assertTrue(main { controller.isPlaying })
         assertEquals(1f, main { controller.volume }, 0f)
     }
@@ -407,7 +494,7 @@ class DiscTest {
             main { deck.release() }
             Thread.sleep(n * 150L)
         }
-        waitUntil("the player has it back") { deck.state == Deck.State.WARM }
+        waitUntil("the player has it back", BACK) { deck.state == Deck.State.WARM }
         assertEquals(1f, main { controller.volume }, 0f)
         assertTrue(main { controller.isPlaying })
     }
@@ -484,7 +571,7 @@ class DiscTest {
         waitUntil("the disc is held") { deck.state == Deck.State.HELD }
         say("cold grab: ${(System.nanoTime() - began) / 1_000_000} ms until the disc has it")
         main { deck.release() }
-        waitUntil("the player has it back") { !deck.sounds }
+        waitUntil("the player has it back", BACK) { !deck.sounds }
         warm()
         began = System.nanoTime()
         main { deck.grab() }
@@ -535,5 +622,10 @@ class DiscTest {
             say("what a phone shows: ${told!!.substringAfter(": ")}")
             say("from the page and back: half under ${js("__times[0].toFixed(1)")} ms, nine in ten under ${js("__times[1].toFixed(1)")} ms")
         }
+    }
+
+    private companion object {
+        /** Seconds the app gives itself at most to give the disc back: it looks for the player's place, and is then up to 40 s meeting it. */
+        const val BACK = 60
     }
 }
