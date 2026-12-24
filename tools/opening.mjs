@@ -61,14 +61,14 @@ async function open(fall) {
     await page.tap('#choose')
     await page.waitForSelector('#folders input')
     await page.tap('#done')
-    const came = await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 20000 }).then(() => true, () => false)
-    await wait(2500) // its entrance
+    const came = await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 }).then(() => true, () => false)
+    await wait(500) // a last picture, and what it says
     const card = await page.evaluate(() => /** @type {{ errors: string[], smaller: string[], back: number }} */ (/** @type {any} */ (window).card))
     /** How much of the picture is not black. */
     const lit = came ? await page.evaluate(() => {
       const { cds } = /** @type {any} */ (window)
       cds.freeze(true)
-      cds.render()
+      cds.still({ since: 60 }) // in their places, however slow the machine
       const gl = /** @type {WebGL2RenderingContext} */ (cds.stage.renderer.getContext())
       const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4)
       gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
@@ -76,17 +76,18 @@ async function open(fall) {
       for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 75) seen++
       return seen / (pixels.length / 4)
     }) : 0
-    return { ...card, lit, wrong }
+    return { ...card, came, lit, wrong }
   } finally {
     await close()
   }
 }
 
-const [whole, models, room] = await Promise.all([open(null), open('models'), open('room')])
+const whole = await open(null)
+const [models, room] = await Promise.all([open('models'), open('room')])
 assert.ok(whole.lit > 0.1 && whole.smaller.length > 0, `there is a shelf to begin with: ${JSON.stringify(whole)}`)
-const came = (/** @type {typeof whole} */ { back, lit }) => back === 1 && lit > whole.lit * 0.8
+const back = (/** @type {typeof whole} */ { back, lit }) => back === 1 && lit > whole.lit * 0.8
 assert.deepEqual(
-  { errors: whole.errors, single: whole.smaller.filter((size) => size === '1x1'), afterTheModels: came(models), afterTheRoom: came(room) },
+  { errors: whole.errors, single: whole.smaller.filter((size) => size === '1x1'), afterTheModels: back(models), afterTheRoom: back(room) },
   { errors: [], single: [], afterTheModels: true, afterTheRoom: true }
 )
 assert.deepEqual(whole.wrong, [])
