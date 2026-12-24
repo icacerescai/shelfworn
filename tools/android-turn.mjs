@@ -29,12 +29,16 @@ export function startTurn() {
     if (material.uniforms?.uStep) counts.shadows++
   })
   const draw = stage.draw
+  // While a button's glass changes the page draws all the time, whatever the case does: those pictures are the button's.
+  let glass = w.cds.glass.changing()
   stage.draw = (/** @type {any[]} */ ...args) => {
+    const buttons = glass
+    glass = w.cds.glass.changing()
     const t = performance.now()
     draw(...args)
     const ms = performance.now() - t
     const { calls, triangles } = renderer.info.render
-    if (renderer.domElement.classList.contains('dragging')) rows.push({ t, ms, calls, triangles, yaw: state.chosen.yaw, ...counts })
+    if (renderer.domElement.classList.contains('dragging')) rows.push({ t, ms, calls, triangles, yaw: state.chosen.yaw, buttons: buttons || glass, ...counts })
     counts = zero()
   }
   w.finishTurn = () => {
@@ -42,12 +46,16 @@ export function startTurn() {
     for (const undo of restore) undo()
     delete w.finishTurn
     const yaw = rows.map((r) => r.yaw)
+    const own = rows.filter((r) => !r.buttons)
     Object.assign(state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, kept: null })
     w.cds.wake()
     const gaps = rows.slice(1).map((r, i) => r.t - rows[i].t).sort((a, b) => a - b)
     const mean = (/** @type {string} */ key) => +(rows.reduce((s, r) => s + r[key], 0) / rows.length).toFixed(2)
     return {
-      frames: rows.length, poses: new Set(yaw).size, rotation: Math.max(...yaw) - Math.min(...yaw),
+      frames: rows.length, poses: new Set(yaw).size,
+      /** Pictures nobody but the case can have asked for, how many show it where it already was, and whether all have its tracks. */
+      own: own.length, again: own.filter((r) => r.yaw === rows[rows.indexOf(r) - 1]?.yaw).length, printed: own.every((r) => r.lists === 1),
+      rotation: Math.max(...yaw) - Math.min(...yaw),
       median: gaps[gaps.length >> 1], p90: gaps[Math.floor(gaps.length * 0.9)], stageMs: mean('ms'),
       calls: mean('calls'), triangles: mean('triangles'), ...Object.fromEntries(Object.keys(counts).map((k) => [k, mean(k)])),
       pixels: stage.size.toArray(), samples: stage.videoState().samples

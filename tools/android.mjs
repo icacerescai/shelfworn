@@ -179,9 +179,11 @@ try {
     await drawn()
     return turn
   }
-  const turn = await turnLid(118, 511)
-  assert.ok(turn.frames <= turn.poses + 2, `the held case kept drawing: ${JSON.stringify(turn)}`)
-  assert.equal(turn.lists, 1, 'the tracks remain printed during the turn')
+  let turn = await turnLid(118, 511)
+  // The page looks for new discs now and then, and its buttons draw for a moment: a turn that was all under that says nothing.
+  for (let n = 0; turn.own < 4 && n < 4; n++) turn = await turnLid(118, 511)
+  assert.ok(turn.own >= 4 && turn.again <= 2, `the held case kept drawing: ${JSON.stringify(turn)}`)
+  assert.ok(turn.printed, `the tracks remain printed during the turn: ${JSON.stringify(turn)}`)
   await pressPlay()
   await until(() => phone.playing && phone.artwork?.length > 100, 'it plays')
   if (phone.songs.length !== 9) {
