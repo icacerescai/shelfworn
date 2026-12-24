@@ -87,7 +87,35 @@ async function upTo(path, most) {
 }
 const picture = (/** @type {string} */ path) => upTo(path, LARGEST)
 const loadOr = (/** @type {string} */ path) => load(path).catch(() => null)
-const backup = async (/** @type {string} */ path) => writeFile(`${path}.${Date.now()}.${randomBytes(4).toString('hex')}.backup`, await readFile(path))
+/** @type {Map<string, Promise<void>>} */
+const backing = new Map()
+/** Keep the first and the most recent distinct damaged copies. @param {string} path */
+function backup(path) {
+  const key = pathKey(path)
+  const next = (backing.get(key) ?? Promise.resolve()).then(async () => {
+    const bytes = await readFile(path)
+    const first = `${path}.1.backup`, last = `${path}.2.backup`
+    const existing = await Promise.all([first, last].map(async (name) => {
+      try { return await readFile(name) } catch (error) {
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return null
+        throw error
+      }
+    }))
+    if (existing.some((copy) => copy?.equals(bytes))) return
+    await saveBytes(existing[0] ? last : first, bytes)
+  })
+  const tail = next.catch(() => {})
+  backing.set(key, tail)
+  void tail.then(() => { if (backing.get(key) === tail) backing.delete(key) })
+  return next
+}
+/** Adding defaults or reordering keys does not damage a saved value. @param {any} original @param {any} cleaned @returns {boolean} */
+function preserves(original, cleaned) {
+  if (original === cleaned) return true
+  if (!original || !cleaned || typeof original !== 'object' || typeof cleaned !== 'object' || Array.isArray(original) !== Array.isArray(cleaned)) return false
+  if (Array.isArray(original) && original.length !== cleaned.length) return false
+  return Object.keys(original).every((key) => Object.hasOwn(cleaned, key) && preserves(original[key], cleaned[key]))
+}
 /** Preserve an unreadable JSON state before the application can save over it. */
 async function state(/** @type {string} */ path) {
   let text
@@ -179,7 +207,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   let folders = cleanFolders(settings?.folders)
   const kept = await state(INDEX)
   const cleaned = Array.isArray(kept?.files) ? kept.files.map(cleanRecord).filter(Boolean) : []
-  if (kept && (!Array.isArray(kept.files) || JSON.stringify(cleaned) !== JSON.stringify(kept.files))) {
+  if (kept && (!Array.isArray(kept.files) || !preserves(kept.files, cleaned))) {
     await backup(INDEX)
   }
   // Existing settings without a recorded 0.2.0 decision need a choice even if the old index is missing.
@@ -197,7 +225,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   const foundState = await state(FOUND)
   const savedDiscs = foundState?.discs
   const cleanedAnswers = Object.fromEntries(Object.entries(savedDiscs && typeof savedDiscs === 'object' && !Array.isArray(savedDiscs) ? savedDiscs : {}).map(([id, a]) => [id, cleanAnswer(a)]).filter(([, a]) => a))
-  if (foundState && (!savedDiscs || typeof savedDiscs !== 'object' || Array.isArray(savedDiscs) || JSON.stringify(cleanedAnswers) !== JSON.stringify(savedDiscs))) await backup(FOUND)
+  if (foundState && (!savedDiscs || typeof savedDiscs !== 'object' || Array.isArray(savedDiscs) || !preserves(savedDiscs, cleanedAnswers))) await backup(FOUND)
   /** What the internet said, by disc. @type {Map<string, Answer>} */
   const answers = /** @type {Map<string, Answer>} */ (new Map(Object.entries(cleanedAnswers)))
   const wanted = () => new Set(folders.map(pathKey))
@@ -550,6 +578,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     },
     /** The disk a cover is read from, so one that stops answering does not hold up the others. */
     coverSource: (/** @type {string} */ id, /** @type {boolean} */ medium) => medium ? data : discs.get(id)?.cover?.file.root ?? data,
+    /** The page retries covers it drew blank when a slow disk starts answering again. */
+    coverReadRecovered: () => { art++ },
     /** The cover's bytes, or null when there is none on this PC. @param {string} id */
     async cover(id) {
       const from = discs.get(id)?.cover

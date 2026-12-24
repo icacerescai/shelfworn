@@ -67,32 +67,42 @@ export function browseAllowed(where, destination, selected, offered) {
  * and no more: only to ask Windows about such an address is already to call there, with the person's name.
  * @param {string} path @param {(path: string) => Promise<string>} [read] what a link says @returns {Promise<string | null>}
  */
-export async function farEnd(path, read = readlink, links = 40, seen = new Set()) {
-  if (isFar(path)) return path
+/** @param {string} path @param {(path: string) => Promise<string>} read @param {number} [links] @param {Set<string>} [seen] @returns {Promise<{ path: string, far: string | null, loop: boolean }>} */
+async function walkLinks(path, read, links = 40, seen = new Set()) {
+  if (isFar(path)) return { path, far: path, loop: false }
   let { root: at } = parse(path)
   const parts = path.slice(at.length).split(/[\\/]+/).filter(Boolean)
   for (const [i, part] of parts.entries()) {
     at = join(at, part)
     const to = await read(at).catch(() => null) // OneDrive's files look like links and are not
     if (to === null) continue
-    if (seen.has(pathKey(at))) return null
+    if (seen.has(pathKey(at))) return { path: at, far: null, loop: true }
     seen.add(pathKey(at))
     const next = resolve(dirname(at), to)
-    const far = isFar(next) ? next : links > 0 ? await farEnd(next, read, links - 1, seen) : '\0'
-    if (far) return join(far, ...parts.slice(i + 1))
-    at = next
+    const found = links > 0 ? await walkLinks(next, read, links - 1, seen) : { path: '\0', far: '\0', loop: false }
+    if (found.loop) return found
+    if (found.far) return { path: join(found.path, ...parts.slice(i + 1)), far: join(found.far, ...parts.slice(i + 1)), loop: false }
+    at = found.path
   }
-  return null
+  return { path: at, far: null, loop: false }
 }
-/** Where the folders chosen really are. @param {string[]} folders @param {(path: string) => Promise<string>} [read] */
-const homesOf = (folders, read = readlink) => Promise.all(folders.map(async (path) => pathKey((await farEnd(path, read)) ?? (await real(path)))))
+/** @param {string} path @param {(path: string) => Promise<string>} [read] @param {number} [links] @param {Set<string>} [seen] */
+export async function farEnd(path, read = readlink, links = 40, seen = new Set()) {
+  return (await walkLinks(path, read, links, seen)).far
+}
+/** Where the folders chosen really are. @param {string[]} folders @param {(path: string) => Promise<string>} [read] @param {(path: string) => Promise<string>} [locate] */
+const homesOf = (folders, read = readlink, locate = realpath) => Promise.all(folders.map(async (path) => {
+  const walked = await walkLinks(path, read)
+  return pathKey(walked.far ?? await locate(path).catch(() => walked.path))
+}))
 
-/** Whether a path (or any folder along it) resolves via links outside the folders chosen: somebody else put it there. @param {string} path @param {string[]} folders @param {{ read?: (path: string) => Promise<string> }} [how] */
-export async function isStray(path, folders, { read = readlink } = {}) {
-  const far = await farEnd(path, read)
-  const target = far ?? (await realpath(path).catch(() => null))
+/** Whether a path (or any folder along it) resolves via links outside the folders chosen: somebody else put it there. @param {string} path @param {string[]} folders @param {{ read?: (path: string) => Promise<string>, real?: (path: string) => Promise<string> }} [how] */
+export async function isStray(path, folders, { read = readlink, real: locate = realpath } = {}) {
+  const walked = await walkLinks(path, read)
+  if (walked.loop) return true
+  const target = walked.far ?? (await locate(path).catch((error) => ['ENOENT', 'ELOOP', 'ENOTDIR'].includes(error.code) ? null : walked.path))
   if (target === null || target.includes('\0')) return true
-  return !(await homesOf(folders, read)).some((home) => isIn(pathKey(target), home))
+  return !(await homesOf(folders, read, locate)).some((home) => isIn(pathKey(target), home))
 }
 
 export const isThere = (/** @type {string} */ path) => access(path).then(() => true, () => false)

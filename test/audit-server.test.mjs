@@ -345,3 +345,73 @@ test('damaged status fields do not hide a good indexed track', async () => {
     assert.ok((await readdir(dir)).some((name) => name.startsWith('library.json.') && name.endsWith('.backup')))
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
+
+test('a disk that cannot report real paths keeps ordinary and linked music accessible', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'shelf-realpath-'))
+  const root = join(dir, 'music')
+  const link = join(root, 'shortcut')
+  const target = join(root, 'inside')
+  /** @param {string} path */
+  const read = async (path) => { if (path === link) return target; throw Error('not a link') }
+  const real = async () => { throw Object.assign(Error('not supported'), { code: 'EINVAL' }) }
+  try {
+    assert.equal(await isStray(join(root, 'album', 'song.flac'), [root], { read, real }), false)
+    assert.equal(await isStray(join(link, 'album', 'song.flac'), [root], { read, real }), false)
+    assert.equal(await isStray(join(dir, 'elsewhere', 'song.flac'), [root], { read, real }), true)
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('healthy older saved data creates no backups, regardless of field order', async () => {
+  const { openLibrary } = await import('../server/library/library.mjs')
+  const { writeFile, readdir } = await import('node:fs/promises')
+  const dir = await mkdtemp(join(tmpdir(), 'shelf-healthy-'))
+  try {
+    const root = join(dir, 'music')
+    const sheet = { files: [{ name: '1.flac', tracks: [{ number: 1, title: 'One', performer: '', start: 0 }, { number: 2, title: 'Two', performer: '', start: 10 }] }], year: null, performer: '', title: 'Disc' }
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ folders: [root], lookupConsent: 'answered' }))
+    await writeFile(join(dir, 'library.json'), JSON.stringify({ reader: 3, files: [{ root, path: join(root, 'Album', '1.flac'), kind: 'audio', size: 10, mtime: 1, sheet }] }))
+    const first = await openLibrary({ data: dir })
+    const id = first.albums[0].id
+    await writeFile(join(dir, 'found.json'), JSON.stringify({ discs: { [id]: { asked: 123, about: 'x', cover: false, found: { tracks: {}, art: [] } } } }))
+    await openLibrary({ data: dir }); await openLibrary({ data: dir })
+    assert.deepEqual((await readdir(dir)).filter((name) => name.endsWith('.backup')), [])
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('reopening damaged saved data keeps at most two distinct backups', async () => {
+  const { openLibrary } = await import('../server/library/library.mjs')
+  const { writeFile, readdir } = await import('node:fs/promises')
+  const dir = await mkdtemp(join(tmpdir(), 'shelf-backup-limit-'))
+  try {
+    const file = join(dir, 'library.json')
+    for (const damaged of ['{bad one', '{bad one', '{bad two', '{bad three', '{bad three']) {
+      await writeFile(file, damaged)
+      await openLibrary({ data: dir })
+    }
+    const copies = (await readdir(dir)).filter((name) => name.startsWith('library.json.') && name.endsWith('.backup'))
+    assert.ok(copies.length > 0 && copies.length <= 2)
+    assert.ok((await Promise.all(copies.map((name) => readFile(join(dir, name), 'utf8')))).includes('{bad three'))
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('when a slow source wakes it signals the page to repaint blank covers', async () => {
+  const { createApp } = await import('../server/app.mjs')
+  let signal = 0
+  /** @type {(() => void) | undefined} */
+  let finish
+  const collection = { albums: [], tracks: () => [], audio: async () => null, coverSource: () => 'disk',
+    coverReadRecovered: () => { signal++ },
+    cover: async () => { await new Promise((resolve) => { finish = () => resolve(undefined) }); return { bytes: Buffer.from('cover'), type: 'image/png' } }
+  }
+  const server = createApp(collection, { coverTimeout: 25 })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)))
+  const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`
+  try {
+    assert.equal((await fetch(`${base}/api/cover/album`)).status, 504)
+    assert.equal(signal, 0)
+    assert.ok(finish)
+    finish()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.equal(signal, 1)
+  } finally { finish?.(); server.closeAllConnections(); server.close() }
+})

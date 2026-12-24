@@ -97,6 +97,7 @@ export function rangeOf(range, size) {
  * @param {Pick<Library, 'albums' | 'cover'> & { tracks: (albumId: string) => { id: string, title: string, seconds: number }[],
  *   discArt?: Library['discArt'],
  *   coverSource?: (id: string, discArt: boolean) => string,
+ *   coverReadRecovered?: () => void,
  *   lyrics?: (id: string) => Promise<import('./library/lyrics.mjs').Lyrics | null>,
  *   audio: (id: string) => Promise<{ path: string, size: number, missing: string | null, type?: string } | null> }} collection
  * @param {object} [options]
@@ -229,7 +230,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
           done()
           return send(503, { error: 'cover unavailable' })
         }
-        const taken = new Promise((resolve) => res.on('close', resolve).setTimeout(SLOW, () => void res.destroy()))
+        const taken = new Promise((resolve) => res.on('close', resolve).setTimeout(coverTimeout + SLOW, () => void res.destroy()))
         // The second disc of a case of two has its own: `?disc=2`.
         const disc = url.searchParams.get('disc') === '2' ? 2 : 1
         const read = () => medium ? collection.discArt?.(id, disc) ?? Promise.resolve(null) : collection.cover(id)
@@ -242,7 +243,10 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
           readingCount--
           const left = (pending.get(source) ?? 1) - 1
           if (left) pending.set(source, left)
-          else { pending.delete(source); stalled.delete(source) }
+          else {
+            pending.delete(source)
+            if (stalled.delete(source)) collection.coverReadRecovered?.()
+          }
         })
         /** @type {ReturnType<typeof setTimeout> | undefined} */
         let timer
