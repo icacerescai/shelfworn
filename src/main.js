@@ -189,24 +189,37 @@ async function askRoom(patience = 700) {
 
 // --- Skins: each album's textures, made when its case comes near -----------------------------------
 
-/** `style`: the look it was made for; `size`: its print's pixels; `busy`: another is being made to take its place. @type {Map<string, { skin: Skin | null, used: number, style: import('./skin.js').Skin, size: number, busy?: boolean }>} */
+/** `style`: the look it was made for; `size`: its print's pixels; `busy`: another is being made to take its place. @type {Map<string, { skin: Skin | null, used: number, style: import('./skin.js').Skin, size: number, busy?: boolean, failed?: boolean }>} */
 const skins = new Map()
 /** @type {Album[]} */
 let wanted = []
 let making = 0
 
 const painter = new Worker('/src/painter.js', { type: 'module' })
-/** @type {Map<number, (done: any) => void>} */
+/** @type {Map<number, { done: (value: any) => void, fail: (error: Error) => void }>} */
 const jobs = new Map()
 let lastJob = 0
+let painterBroken = false
 painter.addEventListener('message', ({ data }) => {
-  jobs.get(data.job)?.(data)
+  const job = jobs.get(data.job)
+  if (data.error) job?.fail(new Error(data.error))
+  else job?.done(data)
   jobs.delete(data.job)
 })
+const painterFailed = () => {
+  painterBroken = true
+  for (const job of jobs.values()) job.fail(new Error('painter failed'))
+  jobs.clear()
+}
+painter.addEventListener('error', painterFailed)
+painter.addEventListener('messageerror', painterFailed)
 const order = (/** @type {Album} */ album, /** @type {object} */ how) =>
-  new Promise((resolve) => {
-    jobs.set(++lastJob, resolve)
-    painter.postMessage({ job: lastJob, album, small: away, ...how })
+  new Promise((resolve, reject) => {
+    if (painterBroken) return reject(new Error('painter failed'))
+    const job = ++lastJob
+    jobs.set(job, { done: resolve, fail: reject })
+    try { painter.postMessage({ job, album, small: away || output === 'android', ...how }) }
+    catch (error) { jobs.delete(job); reject(error) }
   })
 /** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin }) => Promise<{ print: Pixels, print2: Pixels | null, front: Pixels | null, spine: Pixels | null, native: number, blind: boolean }>} */
 const paint = order
@@ -269,10 +282,17 @@ async function makeNext() {
   entry.busy = true
   skins.set(album.id, entry)
   // What was there stays on the case until its new look is ready.
-  const made = await makeSkin(album, size, 128, style)
-  if (entry.skin) freeSkin(entry.skin)
-  Object.assign(entry, { skin: made, style, size, busy: false })
-  making--
+  try {
+    const made = await makeSkin(album, size, 128, style)
+    if (entry.skin) freeSkin(entry.skin)
+    Object.assign(entry, { skin: made, style, size, failed: false })
+  } catch {
+    // Keep an older skin if there was one; otherwise skinOf supplies the plain case.
+    Object.assign(entry, { style, size, failed: true })
+  } finally {
+    entry.busy = false
+    making--
+  }
   for (const [id, old] of [...skins].sort((a, b) => a[1].used - b[1].used)) {
     if (skins.size <= KEEP) break
     if (!old.skin || old.busy || wanted.some((a) => a.id === id)) continue
@@ -299,7 +319,7 @@ onSkinChange(paintAgain)
 
 // Zoomed in, the few cases looked at get finer textures, and lose them when the picture goes back.
 const NEAR = { most: 4, print: away || handheld ? CLOSE_PRINT : 2048, spine: 384, list: handheld ? 2048 : 2816 }
-/** @type {Map<string, { skin: Skin | null }>} */
+/** @type {Map<string, { skin: Skin | null, failed?: boolean }>} */
 const near = new Map()
 
 function dropNear(/** @type {(id: string) => boolean} */ keep) {
@@ -317,17 +337,19 @@ async function lookNear() {
   const inSight = placed.map((p) => ({ id: p.album, at: stage.discAt(p) })).filter(({ at }) => Math.max(Math.abs(at.x), Math.abs(at.y)) < 1.6)
   const ids = [...new Set(inSight.sort((a, b) => Math.hypot(a.at.x, a.at.y) - Math.hypot(b.at.x, b.at.y)).map((p) => p.id))].slice(0, NEAR.most)
   dropNear((id) => ids.includes(id))
-  if ([...near.values()].some((n) => !n.skin)) return
+  if ([...near.values()].some((n) => !n.skin && !n.failed)) return
   const id = ids.find((id) => !near.has(id))
   const album = albums.find((a) => a.id === id)
   if (!album) return
-  const entry = { skin: /** @type {Skin | null} */ (null) }
+  const entry = { skin: /** @type {Skin | null} */ (null), failed: false }
   near.set(album.id, entry)
-  const skin = await makeSkin(album, NEAR.print, NEAR.spine)
-  if (near.get(album.id) === entry) {
-    entry.skin = skin
-    wake()
-  } else freeSkin(skin)
+  try {
+    const skin = await makeSkin(album, NEAR.print, NEAR.spine)
+    if (near.get(album.id) === entry) {
+      entry.skin = skin
+      wake()
+    } else freeSkin(skin)
+  } catch { entry.failed = true }
   void lookNear()
 }
 
@@ -336,7 +358,7 @@ const skinOf = (/** @type {Album} */ album) => {
   if (fine) return fine
   const entry = skins.get(album.id)
   if (entry) entry.used = performance.now()
-  return entry?.skin ?? null
+  return entry?.skin ?? (entry?.failed ? plain[getSkin()] : null)
 }
 
 /** One flat colour. @param {number} r @param {number} g @param {number} b */
@@ -461,7 +483,7 @@ function stepSnake(/** @type {number} */ dt) {
   const { n } = serpent.room()
   if (snake.ear && (snake.ear.n !== n || snake.ear.over())) deafen()
   if (snake.on) snake.ear ??= player.ear?.(n) ?? null
-  const ready = inSnake().every((a) => skins.get(a.id)?.skin)
+  const ready = inSnake().every((a) => skinOf(a))
   const moves = serpent.step(dt, { on: snake.on, ready, aspect: aspect(), notes: now.playing && snake.ear ? snake.ear.hear() : null })
   if (!snake.on && !serpent.here()) deafen()
   return moves
@@ -2462,9 +2484,9 @@ Object.assign(window, {
     },
     placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), rows, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
-    shown: () => wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin),
+    shown: () => wanted.length > 0 && wanted.every((a) => skinOf(a)),
     /** And so does every other there is room for. */
-    ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
+    ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skinOf(a) && !isStale(a)),
     /** The skin of the cases, and a way to change it, for the tools. */
     skin: { get: getSkin, set: setSkin }
   }
@@ -2504,7 +2526,7 @@ async function measure() {
   if (away || fixed || query.has('light') || query.has('full') || video.preset !== 'auto' || (video.picked && video.card === stage.card)) return
   if (weak(stage.card)) return void Object.assign(video, { picked: 'low', card: stage.card }), applyVideo()
   const from = performance.now()
-  while (!(wanted.length && wanted.every((a) => skins.get(a.id)?.skin)) && performance.now() - from < 8000) await new Promise((resolve) => setTimeout(resolve, 60))
+  while (!(wanted.length && wanted.every((a) => skinOf(a))) && performance.now() - from < 8000) await new Promise((resolve) => setTimeout(resolve, 60))
   frozen = true
   rest()
   const gl = /** @type {WebGL2RenderingContext} */ (stage.renderer.getContext())

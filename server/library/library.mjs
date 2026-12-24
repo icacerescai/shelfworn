@@ -616,6 +616,16 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     get albums() {
       return albums
     },
+    /** A locally stored cover that can be read directly, or null for packed and online pictures. @param {string} id */
+    async coverLocation(id) {
+      const from = discs.get(id)?.cover
+      if (!from || (from.picture && !('offset' in from.picture))) return null
+      // Leave small sources on the ordinary path, before any extra storage query.
+      if ((from.picture?.length ?? from.file.size) <= 128 * 1024) return null
+      const actual = await place(from.file)
+      if (actual.missing) return null
+      return { path: from.file.path, offset: from.picture?.offset ?? 0, length: from.picture?.length ?? actual.size, fileSize: from.file.size, mtime: from.file.mtime }
+    },
     /** The disk a cover is read from, so one that stops answering does not hold up the others. */
     coverSource: (/** @type {string} */ id, /** @type {boolean} */ medium) => medium ? data : discs.get(id)?.cover?.file.root ?? data,
     /** The page retries covers it drew blank when a slow disk starts answering again. */

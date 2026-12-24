@@ -42,6 +42,7 @@ A path outside the folders chosen, or with `..`, is `closed`.
 | `/native/list?path=` | `{ entries: [{ name, dir, size, mtime }] }`, one folder, in one query |
 | `/native/stat?path=` | `{ dir, size, mtime }` |
 | `/native/file?path=&from=&length=` | the bytes, 8 MiB at most in one answer and fewer at the end of the file, and how long the whole file is in `x-size`. `Range` is not used |
+| `/native/cover?path=&offset=&length=&fileSize=&mtime=&size=` | a reduced WebP from a local picture or embedded picture range; `size` is 512 or 1024. The indexed file size and, when supplied, modification time guard against using an outdated embedded offset. Checked copies are kept in the app cache, bounded to 64 MiB |
 | `/native/ask?url=&accept=` | a lookup on the internet, below |
 | anything else | a file of the page, from the APK; or 404 |
 
@@ -49,6 +50,7 @@ What goes wrong has a status and a body of `{ "error": … }`:
 
 | `error` | Status | When |
 | --- | --- | --- |
+| `changed` | 409 | the picture's source no longer matches its indexed file size or known modification time; the library is refreshed |
 | `gone` | 404 | there is no such file |
 | `closed` | 403 | Android does not let it be read, or it is outside the folders chosen |
 | `away` | 503 | its storage is not there: an SD card that was taken out |

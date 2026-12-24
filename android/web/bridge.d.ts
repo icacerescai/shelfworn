@@ -2,12 +2,13 @@
 
 // --- Files, over GET: from the page and from its workers -------------------------------------------------
 
-/** The body of an answer that is not 2xx. gone 404, closed 403, away 503, bad 400, failed 500 */
-export type FileTrouble = { error: 'gone' | 'closed' | 'away' | 'bad' | 'failed' }
+/** The body of an answer that is not 2xx. gone 404, changed 409, closed 403, away 503, bad 400, failed 500 */
+export type FileTrouble = { error: 'gone' | 'changed' | 'closed' | 'away' | 'bad' | 'failed' }
 /** GET /native/stat?path= · `size` in bytes and `mtime` in milliseconds, both 0 for a folder */
 export type Stat = { dir: boolean, size: number, mtime: number }
 /** GET /native/list?path= */
 export type Listing = { entries: (Stat & { name: string })[] }
+/** GET /native/cover?path=&offset=&length=&fileSize=&mtime=&size= returns a checked reduced WebP. */
 
 // --- Messages, only with the page itself ------------------------------------------------------------------
 

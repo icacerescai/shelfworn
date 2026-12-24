@@ -2,6 +2,7 @@
 import { createLrclib } from '../../server/library/lrclib.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
 import { createOnline } from '../../server/library/online.mjs'
+import { safeImage } from './image-limits.js'
 import { serve } from './calls.js'
 import { DATA, trouble, use } from './node/fs-promises.js'
 import { store } from './store.js'
@@ -57,11 +58,12 @@ const opening = openLibrary({ data: DATA, find: async () => [] }).then((library)
   return library
 })
 /** @typedef {Awaited<typeof opening>} Library */
+let coverRefreshing = false
 
 /** A disc's tracks. The PC plays some formats that a telephone may not. @param {Library} library @param {string} id */
 const tracksOf = (library, id) => library.tracks(id).map((t) => (t.trouble || plays.has(t.codec) ? t : { ...t, trouble: 'format' }))
 /** @param {{ bytes: Uint8Array, type: string } | null} image */
-const picture = (image) => (image ? { body: new Blob([/** @type {Uint8Array<ArrayBuffer>} */ (image.bytes)], { type: image.type }) } : { status: 404, body: '{"error":"no cover"}' })
+const picture = (image) => (image && safeImage(image.bytes) ? { body: new Blob([/** @type {Uint8Array<ArrayBuffer>} */ (image.bytes)], { type: image.type }) } : { status: 404, body: '{"error":"no cover"}' })
 
 serve(async ({ url, body }) => {
   const library = await opening
@@ -78,7 +80,25 @@ serve(async ({ url, body }) => {
     })))
   }
   if (what === 'lyrics') return say(await library.lyrics(id))
-  if (what === 'cover') return picture(await library.cover(id))
+  if (what === 'cover') {
+    const requested = searchParams.get('size')
+    const size = requested === '512' ? 512 : 1024
+    const from = await library.coverLocation(id)
+    // Small originals cost less to read as they are than to make and keep a second copy.
+    if (from && from.length > 128 * 1024 && from.length <= 8 * 1024 * 1024) {
+      const query = new URLSearchParams(Object.entries({ ...from, size }).map(([key, value]) => [key, String(value)]))
+      const reduced = await fetch(`/native/cover?${query}`).catch(() => null)
+      if (reduced?.ok) return { body: await reduced.blob() }
+      if (reduced?.status === 409) {
+        if (!coverRefreshing) {
+          coverRefreshing = true
+          void library.refresh().catch(console.error).finally(() => { coverRefreshing = false })
+        }
+        return picture(null)
+      }
+    }
+    return picture(await library.cover(id))
+  }
   if (what === 'disc-art') return picture(await library.discArt(id, searchParams.get('disc') === '2' ? 2 : 1))
   if (what === 'card') return say({ free: null })
   if (what !== 'library') return { status: 404, body: '{"error":"not found"}' }
