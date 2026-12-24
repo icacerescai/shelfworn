@@ -84,8 +84,9 @@ async function start() {
   }
   else window.once('ready-to-show', () => window?.show())
   let locked = false
+  let suspended = false
   const syncWatch = () => {
-    if (locked || !window || window.isDestroyed() || window.isMinimized() || !window.isVisible()) watching.pause()
+    if (locked || suspended || !window || window.isDestroyed() || window.isMinimized() || !window.isVisible()) watching.pause()
     else watching.resume()
   }
   window.on('minimize', syncWatch)
@@ -94,16 +95,18 @@ async function start() {
   window.on('show', syncWatch)
   const onLock = () => { locked = true; syncWatch() }
   const onUnlock = () => { locked = false; syncWatch() }
+  const onSuspend = () => { suspended = true; syncWatch() }
+  const onResume = () => { suspended = false; syncWatch() }
   powerMonitor.on('lock-screen', onLock)
-  powerMonitor.on('suspend', onLock)
   powerMonitor.on('unlock-screen', onUnlock)
-  powerMonitor.on('resume', onUnlock)
+  powerMonitor.on('suspend', onSuspend)
+  powerMonitor.on('resume', onResume)
   window.on('closed', () => {
     watching()
     powerMonitor.off('lock-screen', onLock)
-    powerMonitor.off('suspend', onLock)
     powerMonitor.off('unlock-screen', onUnlock)
-    powerMonitor.off('resume', onUnlock)
+    powerMonitor.off('suspend', onSuspend)
+    powerMonitor.off('resume', onResume)
   })
   // Nothing opens in here. The one address the person's own browser is asked to open is a new report.
   window.webContents.setWindowOpenHandler(({ url }) => {
