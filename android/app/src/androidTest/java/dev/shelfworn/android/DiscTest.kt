@@ -91,6 +91,11 @@ class DiscTest {
         main { controller.setMediaItems(songs.mapIndexed { i, uri -> MediaItem.Builder().setUri(uri).setMediaId("song $i").build() }, index, at); controller.prepare(); controller.play() }
         waitUntil("it plays") { main { controller.isPlaying && controller.currentPosition > at + 300 } }
     }
+    /** What is around the disc is read little by little, and a hand gets no further than that: a phone that has just started takes a while. */
+    private fun read(index: Int, seconds: Double) {
+        val field = Deck::class.java.getDeclaredField("reader").apply { isAccessible = true }
+        waitUntil("song $index is read from $seconds s on") { (field.get(deck) as AlbumReader?)?.let { reader -> reader.frame(index, seconds)?.let { reader.ready(it.toLong()) } } == true }
+    }
     private fun place() = main { deck.at()?.seconds ?: (controller.currentPosition / 1000.0) }
     private fun reader(songs: List<Uri>, index: Int, seconds: Double) = AlbumReader(songs.map { Song(it.toString()) }, index, seconds) { song, rate -> Decoder(context, Uri.parse(song.uri), rate) }.apply { start() }
 
@@ -103,7 +108,7 @@ class DiscTest {
                 assertFalse("$format could not be read", reader.failed)
                 val music = reader.window!!
                 val bench = Bench(Voice(48000))
-                fun keepUp() { reader.follow(bench.voice.position.toLong()); waitUntil("$format is at hand") { reader.failed || bench.voice.position.toLong().let { p -> p - music.from > music.rate || reader.ready(p) } && bench.voice.position.toLong().let { p -> music.to - p > music.rate || reader.left(p) < 2 * music.rate } } }
+                fun keepUp() { reader.follow(bench.voice.position.toLong()); waitUntil("$format is at hand") { reader.failed || bench.voice.position.toLong().let { p -> p - music.from > 2.2 * music.rate && (music.to - p > 1.2 * music.rate || reader.left(p) < 2 * music.rate) } } }
                 bench.voice.start(music, 15.0 * music.rate)
                 bench.wait(0.0)
                 for (speed in listOf(1.0, 2.0, 0.5, 0.0, -1.0, -4.0)) {
@@ -208,6 +213,7 @@ class DiscTest {
         val ear = listen()
         play(songs, 1, 1500)
         warm()
+        read(0, 5.5)
         var said = ""
         main { deck.listener = { said = it.song } }
         assertTrue(main { deck.grab() })
@@ -243,6 +249,7 @@ class DiscTest {
         waitUntil("the way out is shut") { deck.output == null }
         main { controller.play() }
         warm()
+        read(1, 6.0)
         assertTrue(main { deck.grab() })
         waitUntil("the disc is held") { deck.state == Deck.State.HELD }
         val here = place()
@@ -538,7 +545,7 @@ class DiscTest {
             say("a hand on it, $what: it stops at ${"%.3f".format(place)}, ${"%.0f".format(off * 1000)} ms after what was heard")
             // What was on its way out is still heard for a moment after the disc has stopped. At another speed the player itself knows
             // less well where it is: that it is not taken for ahead is what counts there.
-            if (off !in (if (speed != 1f) -0.3 else if (fine) -0.12 else -0.25)..most) wrong.add("$what: $off")
+            if (off !in (if (speed != 1f) -0.3 else if (fine) -0.12 else -0.25)..(if (fine) 0.03 else 0.1)) wrong.add("$what: $off")
         }
         // Each time at another moment of what the player does by turns.
         for (n in 0..if (fine) 5 else 0) stops("as it plays", 1, 1000) { Thread.sleep(1000 + n * 37L) }
@@ -564,7 +571,7 @@ class DiscTest {
             val heard = if (from != null && abs(last - from) > 0.5) from else last
             say("a hand on it right after $what: it stops at ${"%.3f".format(place)}, ${"%.0f".format((place - heard) * 1000)} ms after what was heard")
             // Never on ahead: that would be time that went by before. It may be behind, until the player has looked at its clock twice.
-            if (place - heard !in (if (fine) -0.25..0.1 else -0.3..0.15) || from != null && place < from - 0.002) wrong.add("$what: ${place - heard}")
+            if (place - heard !in -0.25..0.1 || from != null && place < from - 0.002) wrong.add("$what: ${place - heard}")
         }
         repeat(if (fine) 3 else 1) {
             begins("a seek", 15.0) { main { controller.seekTo(6000) } }
