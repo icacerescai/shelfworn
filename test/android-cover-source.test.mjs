@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { openLibrary } from '../server/library/library.mjs'
+import { flacFile, JPEG } from '../tools/made.mjs'
+
+test('direct cover locations select exactly the same embedded or sidecar bytes as the library', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'shelfworn-cover-source-'))
+  try {
+    const music = join(root, 'music')
+    for (const dir of ['Embedded', 'Sidecar']) await mkdir(join(music, dir), { recursive: true })
+    await writeFile(join(music, 'Embedded', 'song.flac'), flacFile({ artist: 'A', album: 'Embedded', title: 'Song', picture: JPEG }))
+    await writeFile(join(music, 'Sidecar', 'song.flac'), flacFile({ artist: 'B', album: 'Sidecar', title: 'Song' }))
+    await writeFile(join(music, 'Sidecar', 'cover.jpg'), JPEG)
+    const library = await openLibrary({ data: join(root, 'data') })
+    await library.setFolders([music])
+    const until = Date.now() + 10000
+    while (library.status().phase !== 'ready' && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(library.status().phase, 'ready')
+    assert.equal(library.albums.length, 2)
+    for (const album of library.albums) {
+      const source = await library.coverSource(album.id)
+      assert.ok(source)
+      const bytes = await readFile(source.path)
+      assert.deepEqual(bytes.subarray(source.offset, source.offset + source.length), (await library.cover(album.id))?.bytes)
+    }
+    assert.equal(await library.coverSource('missing'), null)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})

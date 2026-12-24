@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private val origin = "https://appassets.androidplatform.net"
     private lateinit var web: WebView
     private lateinit var files: MusicFiles
+    private val covers by lazy { CoverCache(cacheDir.resolve("covers"), 64L * 1024 * 1024, ::decodeCover) }
     private var page: JavaScriptReplyProxy? = null
     private var pickerReply: Pair<Int, JavaScriptReplyProxy>? = null
     private var controller: MediaController? = null
@@ -171,6 +172,20 @@ class MainActivity : ComponentActivity() {
                     val length = uri.getQueryParameter("length")?.toInt() ?: throw IllegalArgumentException()
                     val (bytes, size) = files.read(path, from, length)
                     response("application/octet-stream", 200, bytes, mapOf("x-size" to size.toString()))
+                }
+                "/native/cover" -> {
+                    val path = uri.getQueryParameter("path") ?: throw IllegalArgumentException()
+                    val from = uri.getQueryParameter("offset")?.toLong() ?: throw IllegalArgumentException()
+                    val length = uri.getQueryParameter("length")?.toInt() ?: throw IllegalArgumentException()
+                    val side = uri.getQueryParameter("size")?.toInt() ?: throw IllegalArgumentException()
+                    require(from >= 0 && length in 1..(8 * 1024 * 1024) && side in listOf(512, 1024))
+                    val info = files.resolve(path)
+                    require(!info.dir && from <= info.size && length.toLong() <= info.size - from)
+                    val bytes = files.read(path, from, length).first
+                    if (bytes.size != length) throw FileNotFoundException()
+                    val identity = "$path\u0000${info.size}\u0000${info.mtime}\u0000$from\u0000$length"
+                    val result = covers.get(bytes, side, identity) ?: throw FileNotFoundException()
+                    response("image/webp", 200, result)
                 }
                 "/native/ask" -> lookup(uri)
                 else -> asset(uri.path ?: "/")
