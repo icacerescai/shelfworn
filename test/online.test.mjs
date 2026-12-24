@@ -518,3 +518,76 @@ test('missing or damaged legacy indexes cannot enable lookups without a 0.2.0 de
   assert.equal(enabled.status().needsOnlineConsent, false, 'a fresh installation remembers its own setting')
   assert.equal(enabled.status().online, true)
 })
+
+test('complete sleeps when idle, wakes for new discs, and schedules 30-day retries without 3 s polling', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'shelfworn-complete-idle-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const music = join(dir, 'music')
+  const data = join(dir, 'data')
+  await mkdir(join(music, 'Ana', 'Hours'), { recursive: true })
+  for (const [i, seconds] of LENGTHS.entries()) await writeFile(join(music, 'Ana', 'Hours', `Track 0${i + 1}.flac`), flacFile({ artist: 'Ana', album: 'Hours' }, { seconds }))
+
+  const pause = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms))
+  /** @type {number[]} */
+  const waits = []
+  const out = {
+    ask: pretend([edition('a')]).ask,
+    picture: async () => JPEG
+  }
+  const library = await openLibrary({ data })
+  await library.setFolders([music])
+  while (library.status().phase !== 'ready') await pause(5)
+
+  // 1. Offline: zero timers scheduled while sleeping.
+  const stopOffline = library.complete(out, { wait: async (ms) => { waits.push(ms); await pause(5) } })
+  t.after(stopOffline)
+  await pause(60)
+  assert.equal(waits.length, 0, 'offline complete schedules zero waits')
+
+  // 2. Online: completes the disc, then sleeps with zero waits once complete.
+  await library.setOnline(true)
+  for (let i = 0; i < 100 && !library.albums[0].hasCover; i++) await pause(5)
+  assert.equal(library.albums[0].hasCover, true)
+  const waitsAfterDone = waits.length
+  await pause(60)
+  assert.equal(waits.length, waitsAfterDone, 'finished complete schedules zero 3 s polling waits')
+
+  // 3. New disc added while sleeping: refresh() wakes complete immediately.
+  const secondDir = join(music, 'Beto', 'Nights')
+  await mkdir(secondDir, { recursive: true })
+  for (const [i, seconds] of LENGTHS.entries()) await writeFile(join(secondDir, `Track 0${i + 1}.flac`), flacFile({ artist: 'Beto', album: 'Nights' }, { seconds }))
+  let secondAsked = 0
+  stopOffline()
+  const stopNew = library.complete({
+    ask: async () => { secondAsked++; return { releases: [] } },
+    picture: async () => null
+  }, {
+    wait: async (ms) => { waits.push(ms); await new Promise(() => {}) }
+  })
+  t.after(stopNew)
+  await library.refresh()
+  for (let i = 0; i < 100 && secondAsked === 0; i++) await pause(5)
+  assert.ok(secondAsked > 0, 'new disc from refresh wakes complete')
+  for (let i = 0; i < 100 && waits.length === waitsAfterDone; i++) await pause(5)
+  assert.ok((waits.at(-1) ?? 0) > 24 * 3600 * 1000, `30-day retry wait is long, not 3 s: ${waits.at(-1)}`)
+  stopNew()
+
+  // 4. A negative answer that becomes due at 30 days is retried automatically.
+  const foundPath = join(data, 'found.json')
+  const saved = JSON.parse(await readFile(foundPath, 'utf8'))
+  const beto = library.albums.find((a) => a.title === 'Nights')
+  assert.ok(beto)
+  saved.discs[beto.id].asked = Date.now() - 30 * 86400000 + 50
+  await writeFile(foundPath, JSON.stringify(saved))
+  const reopened = await openLibrary({ data })
+  await reopened.refresh()
+  let retried = 0
+  const stopDue = reopened.complete({
+    ask: async () => { retried++; return { releases: [] } },
+    picture: async () => null
+  })
+  t.after(stopDue)
+  for (let i = 0; i < 100 && retried === 0; i++) await pause(10)
+  assert.ok(retried > 0, 'disc due after 30 days is retried on schedule')
+  stopDue()
+})
