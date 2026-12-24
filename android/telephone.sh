@@ -7,14 +7,22 @@ export ANDROID_AVD_HOME="$PWD/.avd"
 image='system-images;android-36;google_apis;x86_64'
 adb=$ANDROID_HOME/platform-tools/adb
 get() { (yes 2>/dev/null || true) | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$@" > /dev/null; }
+# Now and then Ubuntu's servers take the question and never answer: it is asked again.
+ffmpeg() {
+  for _ in 1 2 3; do
+    if sudo timeout 80 sh -c 'dpkg --configure -a && apt-get update -qq && apt-get install -y -qq ffmpeg' > /dev/null; then return; fi
+    echo 'ffmpeg did not come, once more'
+  done
+  return 1
+}
 case "${1:-}" in
   start)
     mkdir -p "$ANDROID_AVD_HOME" shots
     echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
     sudo udevadm control --reload-rules
     sudo udevadm trigger --name-match=kvm
-    # ffmpeg is for the made-up songs.
-    (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null) &
+    # For the made-up songs.
+    ffmpeg &
     songs=$!
     # What Gradle needs comes first, and the telephone, which is a lot more, while it builds.
     get platform-tools 'platforms;android-37.2' 'build-tools;37.0.0'
