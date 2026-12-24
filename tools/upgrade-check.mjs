@@ -88,6 +88,7 @@ try {
       const w = /** @type {any} */ (window)
       w.fakePad = { id: 'Vendor: 054c', index: 0, connected: true, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
       Object.defineProperty(navigator, 'getGamepads', { value: () => [w.fakePad] })
+      const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: w.fakePad }); window.dispatchEvent(e)
       document.getElementById('lookup-no')?.focus()
     })
     const press = async (/** @type {number} */ button) => {
