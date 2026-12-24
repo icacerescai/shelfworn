@@ -53,36 +53,46 @@ async function marksOf(paths) {
 // Some disks of other makes cannot say where a folder really is: then it is where it seems.
 const real = (/** @type {string} */ path) => realpath(path).catch(() => path)
 /** On another PC: `\\\\server\\share`, however it is written. */
-const isFar = (/** @type {string} */ path) => /^[\\/]{2}(?![?.][\\/](?!unc[\\/]))/i.test(path)
+const isFar = (/** @type {string} */ path) => /^[\\/]{2}(?!\?[\\/][a-z]:[\\/])/i.test(path)
+
+/** Remote browsing needs a selected folder or a path offered by the browser. @param {string} where @param {string | null} destination @param {string[]} selected @param {string[]} offered */
+export function browseAllowed(where, destination, selected, offered) {
+  if (!destination || !isFar(destination)) return true
+  const key = pathKey(where)
+  return offered.some((path) => pathKey(path) === key) || selected.some((path) => isIn(key, pathKey(path)))
+}
 
 /**
  * The address on another PC that a path leads to through its links, or null. It is found by reading the links
  * and no more: only to ask Windows about such an address is already to call there, with the person's name.
  * @param {string} path @param {(path: string) => Promise<string>} [read] what a link says @returns {Promise<string | null>}
  */
-export async function farEnd(path, read = readlink, links = 40) {
+export async function farEnd(path, read = readlink, links = 40, seen = new Set()) {
+  if (isFar(path)) return path
   let { root: at } = parse(path)
   const parts = path.slice(at.length).split(/[\\/]+/).filter(Boolean)
   for (const [i, part] of parts.entries()) {
     at = join(at, part)
     const to = await read(at).catch(() => null) // OneDrive's files look like links and are not
     if (to === null) continue
+    if (seen.has(pathKey(at))) return null
+    seen.add(pathKey(at))
     const next = resolve(dirname(at), to)
-    const far = isFar(next) ? next : links > 0 ? await farEnd(next, read, links - 1) : null
+    const far = isFar(next) ? next : links > 0 ? await farEnd(next, read, links - 1, seen) : '\0'
     if (far) return join(far, ...parts.slice(i + 1))
     at = next
   }
   return null
 }
-/** Where the folders chosen really are. @param {string[]} folders */
-const homesOf = (folders) => Promise.all(folders.map(async (path) => pathKey((await farEnd(path)) ?? (await real(path)))))
+/** Where the folders chosen really are. @param {string[]} folders @param {(path: string) => Promise<string>} [read] */
+const homesOf = (folders, read = readlink) => Promise.all(folders.map(async (path) => pathKey((await farEnd(path, read)) ?? (await real(path)))))
 
-/** Whether a path (or any folder along it) resolves via links outside the folders chosen: somebody else put it there. @param {string} path @param {string[]} folders */
-export async function isStray(path, folders) {
-  const far = await farEnd(path)
+/** Whether a path (or any folder along it) resolves via links outside the folders chosen: somebody else put it there. @param {string} path @param {string[]} folders @param {{ read?: (path: string) => Promise<string> }} [how] */
+export async function isStray(path, folders, { read = readlink } = {}) {
+  const far = await farEnd(path, read)
   const target = far ?? (await realpath(path).catch(() => null))
-  if (target === null) return false
-  return !(await homesOf(folders)).some((home) => isIn(pathKey(target), home))
+  if (target === null || target.includes('\0')) return true
+  return !(await homesOf(folders, read)).some((home) => isIn(pathKey(target), home))
 }
 
 export const isThere = (/** @type {string} */ path) => access(path).then(() => true, () => false)

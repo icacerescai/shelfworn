@@ -163,10 +163,18 @@ const foundIn = (release, group, tracks) => ({
 
 /** A disc with what was found where it had nothing: what its own files say always stays. @param {Disc} disc @param {Found | null | undefined} found @returns {Disc} */
 export function completed(disc, found) {
-  if (!found) return disc
+  if (!found || typeof found !== 'object') return disc
+  const savedTracks = found.tracks && typeof found.tracks === 'object' && !Array.isArray(found.tracks) ? found.tracks : {}
+  const usable = (/** @type {string} */ id) => {
+    const track = savedTracks[id]
+    return track && typeof track.title === 'string' && Number.isFinite(track.place) ? track : null
+  }
   const missing = lacks(disc)
-  let tracks = disc.tracks.map((t) => (t.named || !found.tracks[t.id] ? t : { ...t, title: found.tracks[t.id].title, taggedTitle: true }))
-  if (missing.order && tracks.every((t) => found.tracks[t.id])) tracks = tracks.sort((a, b) => found.tracks[a.id].place - found.tracks[b.id].place)
+  let tracks = disc.tracks.map((t) => {
+    const saved = usable(t.id)
+    return t.named || !saved ? t : { ...t, title: saved.title, taggedTitle: true }
+  })
+  if (missing.order && tracks.every((t) => usable(t.id))) tracks = tracks.sort((a, b) => (usable(a.id)?.place ?? 0) - (usable(b.id)?.place ?? 0))
   const tagged = { artist: Boolean(disc.tagged?.artist || (!disc.artist && found.artist)), title: Boolean(disc.tagged?.title) }
   return { ...disc, artist: disc.artist || found.artist, year: disc.year ?? found.year, tagged, tracks }
 }

@@ -241,7 +241,7 @@ export const forVersion = (/** @type {number | null} */ version) => (onScreen = 
 const browser = $('browser')
 /** @param {string} where */
 async function browse(where) {
-  const got = /** @type {{ path: string, parent: string | null, folders: { name: string, path: string }[], error?: string }} */ (await ask('/browse', { path: where }).catch(() => ({ error: 'x' })))
+  const got = /** @type {{ path: string, parent: string | null, folders: { name: string, path: string }[], error?: string }} */ (await ask('/browse', { path: where, selected: lines.filter((line) => line.on).map((line) => line.path) }).catch(() => ({ error: 'x' })))
   if (got.error) return say(words.browse_wrong)
   browser.hidden = false
   browser.dataset.path = got.path
