@@ -55,7 +55,7 @@ What goes wrong has a status and a body of `{ "error": … }`:
 | `bad` | 400 | the request makes no sense |
 | `failed` | 500 | anything else |
 
-`/native/ask` is only used when the person turned lookups on, by the same code as on the PC. The app takes only `https` and the hosts `musicbrainz.org`, `coverartarchive.org`, `archive.org` with those under it, and `lrclib.net`. It sends the name of the program, as on the PC, and `accept` (`json` or `image`), and nothing else: no cookie, no page it comes from. It follows no redirect: the page's half does, with its own rules. The answer is always 200, because a WebView does not take a 3xx from an app: what the service said is in `x-status`, `x-location` and `x-retry-after`. With no connection it is `away`.
+`/native/ask` is only used when the person turned lookups on, by the same code as on the PC. The app takes only `https` and the hosts `musicbrainz.org`, `coverartarchive.org`, `archive.org` with those under it, and `lrclib.net`. It sends the name of the program, as on the PC, and `accept` (`json` or `image`), and nothing else: no cookie, no page it comes from. It follows no redirect: the page's half does, with its own rules. The answer is always 200, because a WebView does not take a 3xx from an app: what the service said is in `x-status`, `x-location` and `x-retry-after`. With no connection it is `away`. An answer longer than the PC would take (2 MiB from `lrclib.net`, 12 MiB from the others) is not held: `x-status` says 413, and the page goes on to the next one, since asking again would bring the same.
 
 ### Messages, with the page only
 

@@ -208,16 +208,18 @@ class MainActivity : ComponentActivity() {
             conn.getHeaderField("Location")?.let { headers["x-location"] = it }
             conn.getHeaderField("Retry-After")?.let { headers["x-retry-after"] = it }
             val most = if (host == "lrclib.net") 2 shl 20 else 12 shl 20
-            if (conn.contentLengthLong > most) throw java.io.IOException("answer too large")
             val end = System.nanoTime() + 30_000_000_000L
-            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.use { readAnswer(it, most) {
+            // Nobody reads what a failure says: its status is enough.
+            val body = if (code !in 200..299) byteArrayOf() else conn.inputStream.use { readAnswer(it, most, conn.contentLengthLong) {
                 val left = (end - System.nanoTime()) / 1_000_000
                 if (left <= 0) throw java.io.IOException("answer took too long")
                 conn.readTimeout = minOf(10_000L, left).toInt().coerceAtLeast(1)
-            } } ?: byteArrayOf()
+            } }
             val mime = conn.contentType?.substringBefore(';') ?: "application/octet-stream"
             response(mime, 200, body, headers)
-        } catch (_: java.io.IOException) { error(503, "away") } finally { conn?.disconnect() }
+        } catch (_: TooLarge) { response("application/octet-stream", 200, byteArrayOf(), mapOf("x-status" to "413")) }
+          catch (_: java.io.IOException) { error(503, "away") }
+          finally { conn?.disconnect() }
     }
 
     private fun reply(proxy: JavaScriptReplyProxy, id: Int, value: Any) = proxy.postMessage(JSONObject().put("id", id).put("ok", value).toString())
@@ -325,14 +327,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal fun readAnswer(input: java.io.InputStream, most: Int, beforeRead: () -> Unit = {}): ByteArray {
+internal class TooLarge : java.io.IOException("answer too large")
+
+/** All of an answer of `most` bytes or fewer. `declared`: how long it says it is, or -1. */
+internal fun readAnswer(input: java.io.InputStream, most: Int, declared: Long = -1, beforeRead: () -> Unit = {}): ByteArray {
+    if (declared > most) throw TooLarge()
     val out = java.io.ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     while (true) {
         beforeRead()
         val n = input.read(buffer, 0, minOf(buffer.size, most - out.size() + 1))
         if (n < 0) return out.toByteArray()
-        if (n > most - out.size()) throw java.io.IOException("answer too large")
+        if (n > most - out.size()) throw TooLarge()
         out.write(buffer, 0, n)
     }
 }
