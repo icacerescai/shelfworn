@@ -127,6 +127,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a job of its own.
+  page-trouble:
+    needs: plan
+    if: needs.plan.outputs.page == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - run: node tools/trouble.mjs
+
   # The same in the program itself.
   program:
     needs: plan
@@ -186,7 +198,7 @@ jobs:
 
   # One answer for all of it. What was left out is what the plan left out.
   all:
-    needs: [plan, quick, site, page-keys, page-looks, page-hand, program, upgrade, android]
+    needs: [plan, quick, site, page-keys, page-looks, page-hand, page-trouble, program, upgrade, android]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
