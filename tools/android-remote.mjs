@@ -35,6 +35,8 @@ async function heard(order, ms = 10000) {
   for (const end = performance.now() + ms; !phone.heard.includes(order); await wait(60)) assert.ok(performance.now() < end, `the Android half was not told to ${order}`)
   phone.heard.length = 0
 }
+/** Until the page has heard whether music sounds: a key goes by what the page knows, not by what the phone does. */
+const knows = (/** @type {boolean} */ playing) => page.waitForFunction((p) => /** @type {any} */ (window).cds.now.playing === p, {}, playing)
 const press = async (/** @type {Parameters<typeof page.keyboard.press>[0]} */ key) => {
   await page.keyboard.press(key)
   await wait(120)
@@ -97,16 +99,54 @@ try {
   await press('ArrowDown')
   await until((s) => s.over === 1, 'the second track')
   await shot('track')
+  // The phone takes its time with the songs, and the key comes before any music.
+  let go = () => {}
+  phone.ready = new Promise((resolve) => (go = () => resolve(null)))
   phone.heard.length = 0
   await press('Enter')
   await heard('play')
-  assert.equal(phone.index, 1)
-  ok('a disc is taken out, opened, and its second track played')
+  await press('MediaPlayPause')
+  await heard('pause')
+  phone.ready = null
+  go()
+  await heard('pause') // once more: the first came before the songs were there
+  await knows(false)
+  assert.deepEqual([phone.index, phone.playing], [1, false])
+  await press('MediaPlayPause')
+  await heard('resume')
+  await knows(true)
+  ok('a disc is taken out and opened; paused before its second track sounds, it stays quiet, and then plays it')
 
   await press('MediaPlayPause')
   await heard('pause')
+  await knows(false)
   await press('MediaPlayPause')
   await heard('resume')
+  await knows(true)
+
+  // Another track of the disc that sounds, and the key while the page is still reading its songs.
+  // What the page asks its library goes over a BroadcastChannel (android/web/calls.js): the question waits here.
+  await page.evaluate(() => {
+    const send = BroadcastChannel.prototype.postMessage
+    BroadcastChannel.prototype.postMessage = function (/** @type {any} */ data) {
+      if (!data?.url?.startsWith('/api/songs/')) return send.call(this, data)
+      BroadcastChannel.prototype.postMessage = send
+      Object.assign(window, { songs: () => send.call(this, data) })
+    }
+  })
+  await press('ArrowDown')
+  await until((s) => s.over === 2, 'the third track')
+  await press('Enter')
+  await press('MediaPlayPause')
+  await heard('pause')
+  await page.evaluate(() => /** @type {any} */ (window).songs())
+  await heard('play')
+  await knows(false)
+  assert.deepEqual([phone.index, phone.playing], [2, false])
+  await press('MediaPlayPause')
+  await heard('resume')
+  await knows(true)
+
   await press('MediaTrackNext')
   await heard('skip')
   await press('MediaTrackPrevious')

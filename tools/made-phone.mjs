@@ -89,7 +89,10 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   /** @typedef {import('../android/web/bridge.js').Song} Song */
   const phone = {
     /** Every order, in turn. @type {string[]} */
-    heard: [], kept: /** @type {string[]} */ ([]), picker: true, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
+    heard: [],
+    /** While set, an order to play is done only once it says so: the real one gets the songs ready first, and what comes meanwhile finds what was there before. @type {Promise<unknown> | null} */
+    ready: null,
+    kept: /** @type {string[]} */ ([]), picker: true, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
     albumId: /** @type {string | null} */ (null), songs: /** @type {Song[]} */ ([]), index: 0, playing: false, at: 0, since: 0,
     /** The disc: whether it can be reached, whether it is held, and the seconds each movement of the hand was. */
     reached: false, held: false, tape: 100, turns: /** @type {number[]} */ ([]),
@@ -107,8 +110,12 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     if (how.do === 'choose') return phone.picker ? { path: FOLDER } : { path: null, picker: false }
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {
-      Object.assign(phone, { albumId: how.album.id, songs: how.tracks, playing: false })
-      phone.move({ index: how.index, at: how.at, playing: !how.paused })
+      const start = () => {
+        Object.assign(phone, { albumId: how.album.id, songs: how.tracks, playing: false })
+        phone.move({ index: how.index, at: how.at, playing: !how.paused })
+        return {}
+      }
+      return phone.ready ? phone.ready.then(start) : start()
     }
     if (how.do === 'artwork') phone.artwork = how.jpeg
     if (how.do === 'pause') phone.move({ playing: false })
@@ -145,7 +152,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
   await page.exposeFunction('orderOfThePage', async (/** @type {string} */ text) => {
     const how = JSON.parse(text)
-    await tellPage({ id: how.id, ok: obey(how) })
+    await tellPage({ id: how.id, ok: await obey(how) })
   })
   await page.evaluateOnNewDocument(() => {
     sessionStorage.setItem('signed', '1')
