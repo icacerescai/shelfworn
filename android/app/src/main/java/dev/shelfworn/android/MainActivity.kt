@@ -266,7 +266,7 @@ class MainActivity : ComponentActivity() {
                 "play" -> play(data, id, proxy)
                 "artwork" -> { artwork(data); reply(proxy, id, JSONObject()) }
                 "pause" -> { player().pause(); reply(proxy, id, JSONObject()) }
-                "resume" -> { player().play(); reply(proxy, id, JSONObject()) }
+                "resume" -> { player().apply { if (playbackState == Player.STATE_IDLE) prepare(); play() }; reply(proxy, id, JSONObject()) }
                 "skip" -> { val c = player(); val by = data.getInt("by"); require(by == 1 || by == -1); if (by == 1) c.seekToNextMediaItem() else if (c.currentPosition > 3000) c.seekTo(0) else c.seekToPreviousMediaItem(); reply(proxy, id, JSONObject()) }
                 "seek" -> { val at = data.getDouble("at"); require(at.isFinite() && at >= 0); player().seekTo((at * 1000).toLong()); reply(proxy, id, JSONObject()) }
                 "ready" -> { player(); deck()?.ready(data.getBoolean("on")); latency?.compare(web); reply(proxy, id, JSONObject()) }

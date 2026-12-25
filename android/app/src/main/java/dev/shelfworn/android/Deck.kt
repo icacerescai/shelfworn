@@ -349,6 +349,8 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         tries = 0
         become(State.LOOSE)
     }
+    /** Lets go of the songs' files too, which a pause keeps open. */
+    fun drop() { end(false); shut() }
     fun close() { end(false); wanted = false; shut(); search.shutdownNow(); main.removeCallbacksAndMessages(null) }
 
     /** What is heard now, while the disc sounds: which song of the disc, and how many seconds of it. */

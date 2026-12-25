@@ -15,12 +15,22 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.provider.DocumentsContract
 
 /** Playback belongs to the service, not to the WebView or its activity. */
 class PlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
     private lateinit var session: MediaSession
     private val screenOff = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { deck?.away(true) } }
+    // Android kills an app that still has a file open on a drive it is taking away, a moment after it says so.
+    private val driveGoing = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val song = player.currentMediaItem?.localConfiguration?.uri ?: return
+            if (!DocumentsContract.isDocumentUri(context, song) || !onDrive(DocumentsContract.getDocumentId(song), intent.data?.lastPathSegment)) return
+            player.stop()
+            deck?.drop()
+        }
+    }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
@@ -42,6 +52,7 @@ class PlaybackService : MediaSessionService() {
         }
         deck = Deck(this, player, renderers.ear)
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        registerReceiver(driveGoing, IntentFilter(Intent.ACTION_MEDIA_EJECT).apply { addDataScheme("file") })
         val callback = object : MediaSession.Callback {
             @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
             override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
@@ -60,10 +71,13 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
-    override fun onDestroy() { unregisterReceiver(screenOff); deck?.close(); deck = null; session.release(); player.release(); super.onDestroy() }
+    override fun onDestroy() { unregisterReceiver(screenOff); unregisterReceiver(driveGoing); deck?.close(); deck = null; session.release(); player.release(); super.onDestroy() }
 
     companion object {
         /** For the activity, in this same process: a hand cannot wait for a trip through the session. */
         var deck: Deck? = null; private set
     }
 }
+
+/** Whether a document is on the drive mounted as /storage/`drive`: its id starts with the drive's own name. */
+internal fun onDrive(document: String, drive: String?): Boolean = document.substringBefore(':').equals(drive, ignoreCase = true)

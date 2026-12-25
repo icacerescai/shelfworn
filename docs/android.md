@@ -103,6 +103,8 @@ The media session is there for other apps to read, so nothing in it says where a
 
 What the native half does by itself, and does not ask the page: audio focus (it pauses for a call and lowers for a notification), pausing when the headset is unplugged, the media notification, the lock screen and the buttons of a headset, going on from song to song with no gap, and all of it with the page asleep.
 
+When an SD card or a USB drive is ejected, Android ends any app that still has a file open on it. So the service stops the player and lets go of the disc as soon as Android says the drive is going, if the songs at hand are on it. The list stays: pressing play says that the card or disk is not connected, or plays again once it is back. A drive that is pulled out without being ejected gives no notice first: there Android still ends the app, and the shelf and the chosen folder are there when it is opened again.
+
 ## The disc under a hand
 
 What it is and how it has to feel is in [scratch.md](scratch.md). The page says what the hand does (`grab`, `turn`, `release`), and the app makes the sound. `android/web/scratch.js` gives the page what the player of the PC gives it, by the same names: `grab()`, `turn(deltaSeconds, atMilliseconds)`, `release()`, and a `position()` with `rate`, `scratching`, `tapeAt` and `session`. It has one more, `ready(on)`, for when the case of the disc that plays is opened or closed.
