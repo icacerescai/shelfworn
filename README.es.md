@@ -36,7 +36,7 @@ Teclas `1` a `6`, o los botones de abajo. Ordenalos por artista, álbum o año. 
 
 Presioná `O` (u Options en un gamepad) para abrir el menú, con tres secciones: *Música*, *Aspecto y video* y *Ayuda*. En *Aspecto y video* elegís la caja *Translúcida* o la *Clásica*, el tamaño de lo que ves y la calidad de video (*Automático* lo hace por vos). *Ayuda* tiene una guía de cuatro pasos, las teclas y el idioma, y el botón `?` te lleva ahí. Todo funciona con el teclado, el mouse o un gamepad. [El menú, las teclas y el gamepad](docs/guide.es.md#el-menú).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-menu-es-dark.svg"><img src="docs/readme/7-menu-es-light.svg" width="100%" alt="La tecla O abre el menú, un panel sobre el estante con cuatro secciones: Música, Apariencia, Video y Ayuda. Se muestra cada una a su vez."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-menu-es-dark.svg"><img src="docs/readme/7-menu-es-light.svg" width="100%" alt="La tecla O abre el menú, un panel sobre el estante con tres secciones: Música, Aspecto y video y Ayuda. Se muestra cada una a su vez."></picture>
 
 ## Dos aspectos para tus cajas
 
@@ -76,7 +76,7 @@ Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. [Todos los
 
 ## Hacia dónde va
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/5-going-es-dark.svg"><img src="docs/readme/5-going-es-light.svg" width="100%" alt="Hoy, CD. Lo próximo: aspectos al estilo de PS1 y PS2, casetes y vinilos. Después: video, libros, cómics y manga, videojuegos y Android."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/5-going-es-dark.svg"><img src="docs/readme/5-going-es-light.svg" width="100%" alt="Hoy, CD, en Windows y en Android. Lo próximo: aspectos al estilo de PS1 y PS2, casetes y vinilos. Después: video, libros, cómics y manga, y videojuegos."></picture>
 
 Hoy es solo música y solo en CD, en Windows y en Android. Si te gusta hacia dónde va, [tu apoyo](https://github.com/sponsors/icacerescai) ayuda a que siga avanzando.
 

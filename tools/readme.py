@@ -18,6 +18,7 @@ and the words beside the case from src/verses.js: what the program does, the dra
 import io
 import math
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -621,8 +622,8 @@ def views(theme, lang):
 
 
 # ---------------------------------------------------------------- 5. where it is going
-GOING = {'en': (['Today', 'Next', 'Later'], ['CDs', 'PS1 and PS2|style looks', 'Cassettes', 'Vinyl'], ['Video', 'Books', 'Comics,|manga', 'Video|games', 'Android']),
-         'es': (['Hoy', 'Lo próximo', 'Después'], ['CD', 'Aspecto estilo|PS1 y PS2', 'Casetes', 'Vinilos'], ['Video', 'Libros', 'Cómics,|manga', 'Video-|juegos', 'Android'])}
+GOING = {'en': (['Today', 'Next', 'Later'], ['CDs', 'Android', 'PS1 and PS2|style looks', 'Cassettes', 'Vinyl'], ['Video', 'Books', 'Comics,|manga', 'Video|games']),
+         'es': (['Hoy', 'Lo próximo', 'Después'], ['CD', 'Android', 'Aspecto estilo|PS1 y PS2', 'Casetes', 'Vinilos'], ['Video', 'Libros', 'Cómics,|manga', 'Video-|juegos'])}
 
 
 def blocky():
@@ -638,14 +639,16 @@ def blocky():
 
 
 def going(theme, lang):
-    p = Picture(760, 496, 14, 0, {'en': 'Today, CDs. Next: looks in the style of PS1 and PS2, cassettes and vinyl. Later: video, books, comics and manga, video games and Android.',
-                                  'es': 'Hoy, CD. Lo próximo: aspectos al estilo de PS1 y PS2, casetes y vinilos. Después: video, libros, cómics y manga, videojuegos y Android.'}[lang], theme)
+    p = Picture(760, 496, 14, 0, {'en': 'Today, CDs, on Windows and on Android. Next: looks in the style of PS1 and PS2, cassettes and vinyl. Later: video, books, comics and manga, and video games.',
+                                  'es': 'Hoy, CD, en Windows y en Android. Lo próximo: aspectos al estilo de PS1 y PS2, casetes y vinilos. Después: video, libros, cómics y manga, y videojuegos.'}[lang], theme)
     heads, near, far = GOING[lang]
     line = f'fill="{p.c["paper"]}" stroke="{p.c["soft"]}" stroke-width="3" stroke-linejoin="round"'
     thin = f'fill="none" stroke="{p.c["soft"]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"'
     p.defs.append('<clipPath id="sleeve"><path d="M0 0h113v113H0z"/></clipPath>')
     now = [
         f'<g transform="translate(-64 -56) scale(.9)">{front(p, "lighthouse", None)}</g>',
+        f'<rect x="-33" y="-58" width="66" height="116" rx="11" fill="#2A2233" stroke="{p.c["soft"]}" stroke-width="2"/><rect x="-27" y="-50" width="54" height="100" rx="5" fill="#08070A"/>'
+        f'<g transform="translate({-CX * .42:.1f} {-CY * .42 - 21:.1f}) scale(.42)">{disc(p, "jumps")}</g><g transform="translate({-CX * .42:.1f} {-CY * .42 + 27:.1f}) scale(.42)">{disc(p, "salt")}</g>',
         blocky(),
         f'<rect x="-64" y="-41" width="128" height="82" rx="7" fill="#4B3D5C"/><path d="M-54-32H54V16H-54z" fill="{CREAM}"/><path d="M-54-22H54" stroke="{PINK}" stroke-width="7"/><rect x="-34" y="-11" width="68" height="23" rx="11.5" fill="#2A2233"/>'
         f'<g fill="none" stroke="{CREAM}" stroke-width="4" stroke-dasharray="4.2 4.2"><circle cx="-21" r="6.6"/><circle cx="21" r="6.6"/></g><path d="M-36 41l7-17H29l7 17z" fill="#6A5980"/>',
@@ -656,12 +659,11 @@ def going(theme, lang):
         f'<rect x="-44" y="-44" width="22" height="88" rx="2" {line}/><rect x="-22" y="-32" width="26" height="76" rx="2" {line}/><path d="M9-38l20-5L45 40l-20 5z" {line}/><path d="M-44-28h22M-44 28h22M-22-18H4" {thin}/>',
         f'<rect x="-38" y="-46" width="76" height="92" rx="3" {line}/><path d="M-28-36H28V-10H-28zM-28 0H-4V36H-28zM6 0H28V36H6z" {thin}/>',
         f'<path d="M-44-40H44V24H34V42H-34V24H-44z" {line}/><path d="M-28-28H28V8H-28zM-18 30v12M-6 30v12M6 30v12M18 30v12" {thin}/>',
-        f'<rect x="-27" y="-48" width="54" height="96" rx="8" {line}/><path d="M-17-30H17V2H-17zM-6 38H6" {thin}/><circle cy="-14" r="9" {thin}/>',
     ]
-    for x, y, s in ((10, 28, heads[0]), (200, 28, heads[1]), (10, 300, heads[2])):
+    for x, y, s in ((10, 28, heads[0]), (276, 28, heads[1]), (10, 300, heads[2])):
         p.add(text(s, x, y, 27, 700, p.c['pink']))
-    p.add(f'<path d="M180 12V232M0 264H760" stroke="{p.c["line"]}" stroke-width="2"/>')
-    places = [(x, 112, a, s, p.c['ink']) for x, a, s in zip((82, 285, 475, 660), now, near)] + [(76 + i * 152, 366, a, s, p.c['soft']) for i, (a, s) in enumerate(zip(later, far))]
+    p.add(f'<path d="M258 12V232M0 264H760" stroke="{p.c["line"]}" stroke-width="2"/>')
+    places = [(x, 112, a, s, p.c['ink']) for x, a, s in zip((76, 196, 356, 512, 682), now, near)] + [(95 + i * 190, 366, a, s, p.c['soft']) for i, (a, s) in enumerate(zip(later, far))]
     for n, (x, y, a, label, colour) in enumerate(places):  # somebody lifts each in turn
         p.add(f'<g{p.move("matrix", lambda t, x=x, y=y, n=n: (1, 0, 0, 1, x, y - 14 * math.sin(math.pi * clamp((t - .6 - n * 1.4) / 1.5)) ** 2))}>{a}</g>')
         p.add(*(text(s, x, y + 92 + i * 28, 25, 600, colour, 'middle') for i, s in enumerate(label.split('|'))))
@@ -684,16 +686,14 @@ def back(theme, lang):
 # ---------------------------------------------------------------- what the program draws over the discs: the glass of its menu
 GLASS, EDGE, QUIET = '#141218', '#fff', '#9D94A0'  # the panel, its line, and the ink of what is not chosen
 SAYS = {
-    'en': dict(tabs=['Music', 'Appearance', 'Video', 'Help'], menu='Menu', previous='Previous', play='Play', next='Next', find='Find it',
-               order='Sort by', by=['Artist', 'Album', 'Year'], skins=['Translucent', 'Classic'], sounds='Sounds as you move',
-               presets=['Automatic', 'Low', 'Medium', 'High', 'Ultra'], resolution='Resolution', edges='Smooth edges', glass='Glass and reflections',
-               edge=['Off', '2×', '4×', '8×'], glassy=['Simple', 'Full'], scale=['50%', '80%', '100%', '125%', '150%'], report='Report a problem',
-               languages=['English', 'Español'], chosen_language=0, space='Play or pause', lyrics='Lyrics', line='Pick a lyric line', open='Open the menu'),
-    'es': dict(tabs=['Música', 'Apariencia', 'Video', 'Ayuda'], menu='Menú', previous='Anterior', play='Reproducir', next='Siguiente', find='Ir al disco',
-               order='Ordenar por', by=['Artista', 'Álbum', 'Año'], skins=['Translúcida', 'Clásica'], sounds='Sonidos al moverse',
-               presets=['Automático', 'Bajo', 'Medio', 'Alto', 'Ultra'], resolution='Resolución', edges='Bordes suaves', glass='Vidrio y reflejos',
-               edge=['No', '2×', '4×', '8×'], glassy=['Simple', 'Completo'], scale=['50%', '80%', '100%', '125%', '150%'], report='Informar un problema',
-               languages=['English', 'Español'], chosen_language=1, space='Reproducir o pausar', lyrics='Letra', line='Elegir una línea de la letra', open='Abrir el menú'),
+    'en': dict(tabs=['Music', 'Look & Video', 'Help'], menu='Menu', order='Sort by', by=['Artist', 'Album', 'Year'], folders='Music folders',
+               style='Case style', skins=['Translucent', 'Classic'], size='Size', normal='Normal', quality='Video quality',
+               presets=['Automatic', 'Low', 'Medium', 'High', 'Ultra'], fine='Fine-tune video', guide='Interactive guide', guide_is='4 quick steps on your shelf',
+               controls='Keys & controls', language='Language', languages=['English', 'Español'], chosen_language=0, report='Report a problem'),
+    'es': dict(tabs=['Música', 'Aspecto y video', 'Ayuda'], menu='Menú', order='Ordenar por', by=['Artista', 'Álbum', 'Año'], folders='Carpetas de música',
+               style='Estilo de caja', skins=['Translúcida', 'Clásica'], size='Tamaño', normal='Normal', quality='Calidad de video',
+               presets=['Automático', 'Bajo', 'Medio', 'Alto', 'Ultra'], fine='Ajuste fino de video', guide='Guía interactiva', guide_is='4 pasos rápidos sobre tu estante',
+               controls='Teclas y controles', language='Idioma', languages=['English', 'Español'], chosen_language=1, report='Informar un problema'),
 }
 
 
@@ -704,18 +704,13 @@ def key(label, x, y, size=24, fill=CREAM):
             + text(label, x + w / 2, y + size * 1.08, size, 600, fill, 'middle')), w
 
 
+ICONS = dict(re.findall(r"(\w+): '(M[^']+)'", (ROOT / 'src/menu.js').read_text(encoding='utf8')))  # the menu's own, 24 wide
+
+
 def icon(kind, x, y, fill=CREAM, k=1.):
-    """The little pictures of the menu, 28 wide, round the point x, y."""
-    shapes = {
-        'previous': '<path d="M-10-10V10" stroke-width="3"/><path d="M10-10L-4 0L10 10z" stroke-width="1"/>',
-        'play': '<path d="M-8-11L11 0L-8 11z" stroke-width="1"/>',
-        'next': '<path d="M10-10V10" stroke-width="3"/><path d="M-10-10L4 0L-10 10z" stroke-width="1"/>',
-        'find': '<circle r="8.5" fill="none" stroke-width="2.2"/><circle r="2.6" stroke-width="1"/><path d="M0-14V-9M0 9V14M-14 0H-9M9 0H14" stroke-width="2.2"/>',
-        'volume': '<path d="M-12-4H-6L1-10V10L-6 4H-12z" stroke-width="1.4"/><path d="M6-6Q10 0 6 6M10-10Q17 0 10 10" fill="none" stroke-width="2"/>',
-        'touch': '<path d="M-3 12V-8a3 3 0 0 1 6 0V2M3 0a3 3 0 0 1 6 0V6a9 9 0 0 1-9 8H-1q-8 0-10-9l-1-4" fill="none" stroke-width="2"/>',
-        'report': '<path d="M-11-11H11V6H-3L-11 13z" fill="none" stroke-width="2.2" stroke-linejoin="round"/><path d="M0-6V0M0 3V3.5" stroke-width="2.4"/>',
-    }
-    return f'<g transform="translate({x:.1f} {y:.1f}) scale({k})" fill="{fill}" stroke="{fill}" stroke-linecap="round" stroke-linejoin="round">{shapes[kind]}</g>'
+    """One of the little pictures of the menu, round the point x, y."""
+    inside = fill if kind in ('before', 'play', 'after') else 'none'
+    return f'<path transform="translate({x:.1f} {y:.1f}) scale({k}) translate(-12 -12)" d="{ICONS[kind]}" fill="{inside}" stroke="{fill}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
 
 
 def slider(x, y, w, at, fill=CREAM):
@@ -728,29 +723,37 @@ def mark(x, y):
     return f'<rect x="{x - 8:.1f}" y="{y}" width="16" height="3.4" rx="1.7" fill="{PINK}" transform="rotate(-8 {x:.1f} {y})"/>'
 
 
-def choice(label, x, y, size=22, chosen=True, ring=False):
-    """One of a row of choices, centred on x; the one chosen has the pink bar, and the one the pad is on has a ring."""
-    w = width(label, size)
-    out = text(label, x, y, size, 600, CREAM if chosen else '#D6CFC8', 'middle')
-    if chosen:
-        out += mark(x, y - size * 1.12)
-    if ring:
-        out += f'<rect x="{x - w / 2 - 14:.1f}" y="{y - size * 1.2:.1f}" width="{w + 28:.1f}" height="{size * 1.75:.1f}" rx="{size * .875:.1f}" fill="none" stroke="{CREAM}" stroke-width="1.6"/>'
-    return out
+def button(x, y, w, h, lit=True):
+    """The box of a button, or of what is chosen."""
+    return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="11" fill="#fff" fill-opacity="{.14 if lit else .05}" stroke="#fff" stroke-opacity="{.4 if lit else .14}" stroke-width="1.5"/>'
 
 
-# ---------------------------------------------------------------- 7. the menu, in four sections
+def picked(x, y, w, h):
+    """The box round what is chosen, and the short line under its words."""
+    return button(x, y, w, h) + f'<path d="M{x + w / 2 - 9:.1f} {y + h - 5:.1f}h18" stroke="{CREAM}" stroke-width="2.6" stroke-linecap="round"/>'
+
+
+def goes(kind, label, x, y, right, under=''):
+    """A line of the menu that opens something."""
+    return (icon(kind, x + 14, y, CREAM, 1.15) + text(label, x + 42, y + (0 if under else 7), 22, 600, CREAM)
+            + (text(under, x + 42, y + 23, 17, 600, QUIET) if under else '') + icon('chevR', right - 12, y, CREAM))
+
+
+# ---------------------------------------------------------------- 7. the menu, in three sections
 def menu(theme, lang):
     s = SAYS[lang]
-    p = Picture(760, 430, 17, 3, {'en': 'The O key opens the menu, a panel over the shelf with four sections: Music, Appearance, Video and Help. Each is shown in turn.',
-                                  'es': 'La tecla O abre el menú, un panel sobre el estante con cuatro secciones: Música, Apariencia, Video y Ayuda. Se muestra cada una a su vez.'}[lang], theme, True)
+    p = Picture(760, 430, 17, 3, {'en': 'The O key opens the menu, a panel over the shelf with three sections: Music, Look &amp; Video and Help. Each is shown in turn.',
+                                  'es': 'La tecla O abre el menú, un panel sobre el estante con tres secciones: Música, Aspecto y video y Ayuda. Se muestra cada una a su vez.'}[lang], theme, True)
     px, py, pw, ph = 296, 14, 450, 402
     mid, left, right = px + pw / 2, px + 26, px + pw - 26
-    each, first = 3.5, 1.5
+    each, first = 4.7, 1.5
 
-    def section(t):  # which of the four, and how much of it shows
+    def section(t):  # which of the three, and how much of it shows
         n = int((t - first) // each)
-        return n if first <= t < first + 4 * each else -1
+        return n if first <= t < first + 3 * each else -1
+
+    def rule(y):
+        return f'<path d="M{left} {y}H{right}" stroke="{EDGE}" stroke-opacity=".14" stroke-width="1.5"/>'
 
     def seen_section(n):
         a = first + n * each
@@ -762,71 +765,61 @@ def menu(theme, lang):
     kx, ky = 22, 20  # the key that opens it
     p.add(f'<g{p.move("opacity", lambda t: (1 - .65 * clamp((t - .9) * 5) * (1 - clamp((t - 16.1) * 5)),))}>')
     p.add(f'<g{p.move("matrix", lambda t: (1, 0, 0, 1, 0, 4 * (ease(t, .45, .6) - ease(t, .8, .95))))}>', key('O', kx, ky)[0], '</g>')
-    p.add(text(s['menu'], kx + key('O', 0, 0)[1] + 12, ky + 34, 26, 600, CREAM), '</g>')
+    p.add(text(s['menu'], kx + key('O', 0, 0)[1] + 12, ky + 27, 26, 600, CREAM), '</g>')
     p.add(f'<g{p.move("opacity", lambda t: (opens(t),))}><rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="22" fill="{GLASS}" fill-opacity=".96" stroke="{EDGE}" stroke-opacity=".16" stroke-width="1.6"/>')
     # the tabs, and the one chosen
     sizes = [width(w, 20) for w in s['tabs']]
-    gap = (pw - 2 * 56 - sum(sizes)) / 3
+    gap = (pw - 2 * 56 - sum(sizes)) / 2
     xs, at = [], px + 56
     for w in sizes:
         xs.append(at + w / 2)
         at += w + gap
-    p.add(text('L1', px + 16, py + 58, 16, 600, QUIET), text('R1', px + pw - 16 - width('R1', 16), py + 58, 16, 600, QUIET))
+    p.add(''.join(f'<path d="M{x - 7 * d:.1f} {py + 41}h{14 * d}m{-5 * d} -5l{5 * d} 5l{-5 * d} 5" fill="none" stroke="{CREAM}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' for x, d in ((px + 28, -1), (px + pw - 28, 1))))
     for n, w in enumerate(s['tabs']):
-        p.add(text(w, xs[n], py + 58, 20, 600, CREAM, 'middle'))
-        p.add(f'<g{p.move("opacity", seen_section(n))}><rect x="{xs[n] - sizes[n] / 2 - 10:.1f}" y="{py + 31}" width="{sizes[n] + 20:.1f}" height="38" rx="19" fill="none" stroke="{CREAM}" stroke-width="1.8"/>{mark(xs[n], py + 22)}</g>')
-    # 0 music
-    top = py + 112
-    out = ''
-    for i, (kind, word) in enumerate([('previous', 'previous'), ('play', 'play'), ('next', 'next'), ('find', 'find')]):
-        x = left + (right - left) / 8 * (2 * i + 1)
-        out += icon(kind, x, top, CREAM if kind == 'play' else '#D6CFC8', 1.15) + text(s[word], x, top + 46, 21, 600, CREAM if kind == 'play' else '#D6CFC8', 'middle')
-    out += icon('volume', left + 14, top + 108) + slider(left + 56, top + 108, right - left - 56, .78)
-    out += f'<path d="M{left} {top + 152}H{right}" stroke="{EDGE}" stroke-opacity=".12" stroke-width="1.6"/>'
-    out += text(s['order'], left, top + 196, 21, 600, QUIET)
-    for i, word in enumerate(s['by']):
-        out += choice(word, left + (right - left) / 6 * (2 * i + 1), top + 248, 24, i == 0)
-    p.add(f'<g{p.move("opacity", seen_section(0))}>{out}</g>')
-    # 1 appearance
-    out = ''
-    for i, word in enumerate(s['skins']):
-        x = left + (right - left) / 4 * (2 * i + 1)
-        out += choice(word, x, top + 28, 26, False, False)
-    swap = first + each + 1.8  # the pad goes from one to the other
+        p.add(text(w, xs[n], py + 48, 20, 600, CREAM, 'middle'))
+        p.add(f'<g{p.move("opacity", seen_section(n))}>{mark(xs[n], py + 20)}</g>')
+    p.add(rule(py + 72))
+    whole, top = right - left, py + 72
 
-    def ring(i):
+    def row(words, y, chosen, size=22):  # the choices of one thing, side by side
+        cell = whole / len(words)
+        return ''.join((picked(left + cell * i, y, cell, 40) if i == chosen else '') + text(w, left + cell * (i + .5), y + 27, size, 600, CREAM, 'middle') for i, w in enumerate(words))
+    # 0 music
+    out = button(mid - 32, top + 16, 64, 50) + icon('play', mid, top + 41, CREAM, 1.2) + icon('before', mid - 84, top + 41, CREAM, 1.05) + icon('after', mid + 84, top + 41, CREAM, 1.05)
+    out += icon('loud', left + 14, top + 96, CREAM, 1.15) + slider(left + 48, top + 96, whole - 48 - 66, .8) + text('80%', right - width('80%', 20), top + 103, 20, 600, CREAM) + rule(top + 122)
+    out += text(s['order'], left, top + 150, 19, 600, QUIET) + row(s['by'], top + 162, 0)
+    for i, kind in enumerate(('first', 'groupBefore', 'groupAfter', 'last')):
+        cell = (whole - 3 * 10) / 4
+        out += button(left + i * (cell + 10), top + 214, cell, 44, False) + icon(kind, left + i * (cell + 10) + cell / 2, top + 236)
+    out += rule(top + 274) + goes('folders', s['folders'], left, top + 300, right)
+    p.add(f'<g{p.move("opacity", seen_section(0))}>{out}</g>')
+    # 1 look and video
+    swap = first + each + 2.2  # somebody picks the other case
+    half = whole / 2
+
+    def now(i):
         return lambda t: ((1 - clamp((t - swap) * 5)) if i == 0 else clamp((t - swap) * 5),)
-    for i in range(2):
-        x = left + (right - left) / 4 * (2 * i + 1)
-        w = width(s['skins'][i], 26) + 56
-        out += f'<g{p.move("opacity", ring(i))}><rect x="{x - w / 2:.1f}" y="{top - 14}" width="{w:.1f}" height="60" rx="30" fill="none" stroke="{CREAM}" stroke-width="2"/>{mark(x, top - 16)}</g>'
-    out += icon('touch', left + 14, top + 126) + text(s['sounds'], left + 44, top + 134, 22, 600, '#D6CFC8') + slider(left + 44 + width(s['sounds'], 22) + 22, top + 126, right - left - 66 - width(s['sounds'], 22), .55)
-    p.add(f'<g{p.move("opacity", seen_section(1))}>{out}</g>')
-    # 2 video
-    out, line = '', top - 16
-    row = [width(w, 22) for w in s['presets']]
-    gap = (right - left - sum(row)) / 4
-    at = left
+    out = text(s['style'], left, top + 26, 19, 600, QUIET)
+    for i, word in enumerate(s['skins']):
+        out += f'<g{p.move("opacity", now(i))}>{picked(left + half * i, top + 38, half, 40)}</g>' + text(word, left + half * (i + .5), top + 65, 22, 600, CREAM, 'middle')
+    out += rule(top + 94) + text(s['size'], left, top + 130, 19, 600, QUIET)
+    x = left + 108
+    out += button(x, top + 105, 46, 40, False) + icon('farther', x + 23, top + 125) + text('100%', x + 84, top + 132, 22, 600, CREAM, 'middle') + button(x + 122, top + 105, 46, 40, False) + icon('closer', x + 145, top + 125)
+    out += text(s['normal'], right - width(s['normal'], 20), top + 132, 20, 600, QUIET) + icon('normal', right - width(s['normal'], 20) - 18, top + 125, QUIET, .9)
+    out += rule(top + 160) + text(s['quality'], left, top + 188, 19, 600, QUIET)
+    row_ = [width(w, 18) for w in s['presets']]
+    gap = (whole - 24 - sum(row_)) / 4
+    at = left + 12
     for i, w in enumerate(s['presets']):
-        out += choice(w, at + row[i] / 2, line + 20, 22, i == 3)
-        at += row[i] + gap
-    for label, options, chosen in ((s['resolution'], s['scale'], 2), (s['edges'], s['edge'], 1), (s['glass'], s['glassy'], 0)):
-        line += 74 if label == s['resolution'] else 80
-        out += text(label, left, line + 4, 20, 600, QUIET)
-        cell = (right - left) / len(options)
-        for i, w in enumerate(options):
-            out += choice(w, left + cell * (i + .5), line + 44, 22, i == chosen)
-    p.add(f'<g{p.move("opacity", seen_section(2))}>{out}</g>')
-    # 3 help
-    out = icon('report', left + 14, top + 2) + text(s['report'], left + 44, top + 10, 23, 600, CREAM)
-    for i, w in enumerate(s['languages']):
-        out += choice(w, left + (right - left) / 4 * (2 * i + 1), top + 76, 24, i == s['chosen_language'])
-    y = top + 128
-    for k, said in (('Space', s['space']), ('L', s['lyrics']), ('G', s['line']), ('O', s['open'])):
-        box_, w = key(k, left, y - 28, 19)
-        out += box_ + text(said, left + 112, y, 21, 600, '#D6CFC8')
-        y += 46
-    p.add(f'<g{p.move("opacity", seen_section(3))}>{out}</g>', '</g>')
+        out += (picked(at - 12, top + 201, row_[i] + 24, 40) if i == 0 else '') + text(w, at, top + 227, 18, 600, CREAM)
+        at += row_[i] + gap
+    out += rule(top + 260) + goes('sliders', s['fine'], left, top + 292, right)
+    p.add(f'<g{p.move("opacity", seen_section(1))}>{out}</g>')
+    # 2 help
+    out = goes('guide', s['guide'], left, top + 36, right, s['guide_is']) + goes('keys', s['controls'], left, top + 94, right) + rule(top + 124)
+    out += text(s['language'], left, top + 154, 19, 600, QUIET) + row(s['languages'], top + 168, s['chosen_language'])
+    out += rule(top + 228) + goes('report', s['report'], left, top + 262, right)
+    p.add(f'<g{p.move("opacity", seen_section(2))}>{out}</g>', '</g>')
     p.save(f'7-menu-{lang}-{theme}')
 
 

@@ -22,6 +22,7 @@ The three before the last open the installed Chrome, hidden and muted, and refus
 - `app/words.js`: every text, in English and Spanish.
 
 - `static/share.jpg`: what is seen when the address is shared. `node web/tools/share.mjs` draws it from the real collection.
+- `docs/launch-screenshots/`: the page without 3D and its 404, on a computer and on a telephone. `node web/tools/launch.mjs` draws them.
 
 ## Sound and vibration
 
