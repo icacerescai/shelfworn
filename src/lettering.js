@@ -1,5 +1,6 @@
-// The lettering of discs, spines and lids: three faces, each easy to read at a small size, bundled so that Windows and
-// Android show the same. One record always gets the same one, and a shelf of them does not look like a single label.
+// The lettering of discs, spines and lids, bundled so that Windows and Android show the same. One record always gets
+// the same, and a shelf of them does not look like a single label: two plain faces for anything small, which is nearly
+// all of it, and a serif besides for the large titles, whose fine strokes are lost at a small size.
 // Their licences are beside them, in public/font/.
 
 const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
@@ -22,8 +23,12 @@ export const FILES = [
 const SYSTEM = '"Yu Gothic UI", "Malgun Gothic", "Microsoft YaHei UI", sans-serif'
 
 /** As a canvas takes a font, with `{s}` for the pixels. */
-export const FACES = ['"Schibsted Grotesk", "Atkinson Hyperlegible", "Inter"', '"Atkinson Hyperlegible", "Inter"', '"Literata"']
-  .map((own) => `700 {s}px ${own}, ${SYSTEM}`)
+const font = (/** @type {string} */ own) => `700 {s}px ${own}, ${SYSTEM}`
+const GROTESK = font('"Schibsted Grotesk", "Atkinson Hyperlegible", "Inter"')
+const LEGIBLE = font('"Atkinson Hyperlegible", "Inter"')
+
+/** What a record's lettering is: `large` for its titles when they are printed big, `small` for all the rest. */
+export const FACES = [{ large: GROTESK, small: GROTESK }, { large: LEGIBLE, small: LEGIBLE }, { large: font('"Literata"'), small: LEGIBLE }]
 
 /** Brings the faces to a worker, which has none of the page's. One that does not come is drawn with the system's. */
 export const loadFaces = () => Promise.all(FILES.map(([family, file, characters]) =>
