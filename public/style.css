@@ -325,14 +325,11 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
   font: 400 var(--big) / 1.3 var(--letters);
   color: var(--cream);
   --ash: #d4cbc2;
-  background: rgb(17 14 21 / 0.78);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgb(17 14 21 / 0.84);
   box-shadow: var(--edge), 0 8px 24px rgb(0 0 0 / 0.34);
   text-shadow: 0 1px 2px rgb(10 8 14 / 0.85);
   pointer-events: none;
 }
-body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter: none; -webkit-backdrop-filter: none; }
 #tutorial[hidden] { display: none; }
 #tutorial .tut-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; margin-bottom: 0.35em; }
 #tutorial .tut-dots { display: flex; align-items: center; gap: 0.28em; }
