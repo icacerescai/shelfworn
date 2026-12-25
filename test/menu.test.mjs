@@ -414,19 +414,20 @@ test('every section, second level, size control, tutorial trigger and Back focus
   }
 })
 
-test('Size control keeps Farther enabled at normal size down to the view limit, shows saved size, and resets with Normal size', () => {
+// Normal is 1, or 0.8 on a phone held upright: the readout is the real size either way.
+for (const [normal, at, farther] of /** @type {const} */ ([[1, '100%', '80%'], [0.8, '80%', '64%']])) test(`Size control keeps Farther enabled at normal size ${at} down to the view limit, shows saved size, and resets with Normal size`, () => {
   const h = makeHarness()
-  let zoom = 1
-  const farthest = 0.55
+  let zoom = /** @type {number} */ (normal)
+  const [farthest, closest] = [0.55, 3.5]
   /** @type {string[]} */
   const called = []
   try {
     const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
       act: {
         before() {}, play() {}, after() {}, locate() {}, mute() {},
-        closer() { zoom = Math.min(3.5, zoom * 1.25); called.push('closer') },
+        closer() { zoom = Math.min(closest, zoom * 1.25); called.push('closer') },
         farther() { zoom = Math.max(farthest, zoom * 0.8); called.push('farther') },
-        normal() { zoom = 1; called.push('normal') },
+        normal() { zoom = normal; called.push('normal') },
         full() {}, first() {}, groupBefore() {}, groupAfter() {}, last() {}, guides() {},
         folders() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}
       },
@@ -436,7 +437,7 @@ test('Size control keeps Farther enabled at normal size down to the view limit, 
       now: () => ({
         playing: false, sounds: '', place: null, seeks: false, level: 0.8, muted: false,
         video: { preset: 'auto', values: { scale: 1, aa: 2, glass: 'full', shine: 'soft', shadows: 'off', detail: 6, cap: 0 }, picked: 'high', shape: true },
-        zoom, canZoomOut: zoom > farthest + 0.001, zoomed: zoom !== 1 || farthest < 1,
+        zoom, canZoomOut: zoom > farthest + 0.001, canZoomIn: zoom < closest - 0.001, zoomed: zoom !== normal,
         full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1,
         lyrics: null, folders: false, reports: false, language: 'en'
       })
@@ -445,33 +446,43 @@ test('Size control keeps Farther enabled at normal size down to the view limit, 
     menu.openSection('look')
 
     const sizeOut = h.panel.findAll((e) => e.dataset.act === 'farther')[0]
+    const sizeIn = h.panel.findAll((e) => e.dataset.act === 'closer')[0]
     const sizeReset = h.panel.findAll((e) => e.dataset.act === 'normal')[0]
     const sizeReadout = h.panel.findAll((e) => e.classList.contains('size-value'))[0]
     assert.equal(sizeOut.getAttribute('aria-label'), 'Farther')
     assert.equal(sizeReset.getAttribute('aria-label'), 'Normal size')
 
-    // At normal size (100%), Farther stays enabled because the view allows going farther; Normal is disabled.
-    assert.equal(sizeReadout.textContent, '100%')
+    // At normal size, Farther stays enabled because the view allows going farther; Normal is disabled.
+    assert.equal(sizeReadout.textContent, at)
     assert.equal(sizeOut.disabled, false)
     assert.equal(sizeReset.disabled, true)
 
     // Stepping farther updates the saved-size readout and enables Normal size.
     sizeOut.click()
-    assert.equal(sizeReadout.textContent, '80%')
+    assert.equal(sizeReadout.textContent, farther)
     assert.equal(sizeOut.disabled, false)
     assert.equal(sizeReset.disabled, false)
 
-    // Reaching the view limit disables Farther while keeping Normal size enabled.
+    // Reaching the view limit disables Farther while keeping Normal size enabled, and the focus on it moves on.
     zoom = farthest
+    sizeOut.focus()
     menu.draw()
     assert.equal(sizeReadout.textContent, '55%')
     assert.equal(sizeOut.disabled, true)
     assert.equal(sizeReset.disabled, false)
+    assert.equal(h.doc.activeElement, sizeIn, 'focus left on a greyed button')
 
-    // Normal size invokes the normal action and returns to 100%.
+    // At the closest, Closer greys instead.
+    zoom = closest
+    sizeIn.focus()
+    menu.draw()
+    assert.deepEqual([sizeIn.disabled, sizeOut.disabled, sizeReset.disabled], [true, false, false])
+    assert.equal(h.doc.activeElement, sizeOut)
+
+    // Normal size invokes the normal action and returns there.
     sizeReset.click()
     assert.equal(called.at(-1), 'normal')
-    assert.equal(sizeReadout.textContent, '100%')
+    assert.equal(sizeReadout.textContent, at)
     assert.equal(sizeOut.disabled, false)
     assert.equal(sizeReset.disabled, true)
   } finally {

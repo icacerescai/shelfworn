@@ -1,11 +1,12 @@
 // The person's own size, below normal and above, in a hidden browser: on the page of the Android app with two fingers,
-// and on the PC's with Ctrl and the wheel, the keys and the menu. It goes farther, stops, follows the fingers, is
-// remembered and goes back to normal.
+// and on the PC's with Ctrl and the wheel, the keys and the menu. Normal is farther on a telephone held upright. A size
+// goes farther, stops, follows the fingers, is remembered and goes back to normal.
 //
 //   node tools/zoom.mjs [--shots]
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { UPRIGHT } from '../src/layouts.js'
 import { FARTHEST } from '../src/zoom.js'
 import { openPage } from './browser.mjs'
 import { openPhone } from './made-phone.mjs'
@@ -91,6 +92,18 @@ async function telephone() {
     await wait(1500)
   }
   const back = () => page.evaluate(() => /** @type {any} */ (window).cds.stepBack())
+  const key = (/** @type {string} */ key) => page.evaluate((key) => void dispatchEvent(new KeyboardEvent('keydown', { key })), key)
+  const turn = (/** @type {boolean} */ sideways) =>
+    page.setViewport({ width: sideways ? 851 : 393, height: sideways ? 393 : 851, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
+  /** Which of the menu's three size buttons have nothing to do, after one of them is pressed. @param {string} [press] */
+  const sizes = (press) => page.evaluate((press) => {
+    const button = (/** @type {string} */ name) => /** @type {HTMLButtonElement} */ (document.querySelector(`#menu button[aria-label="${name}"]`))
+    if (press) {
+      button(press).focus() // as a remote has it
+      button(press).click()
+    }
+    return ['Closer', 'Farther', 'Normal size'].filter((name) => button(name).disabled)
+  }, press)
   const open = async () => {
     await page.reload()
     await shown()
@@ -105,12 +118,13 @@ async function telephone() {
     await shown()
     await wait(1500)
     const normal = await rests('the shelf rests')
-    assert.equal(normal.toZ, 1)
+    assert.equal(normal.toZ, UPRIGHT, 'held upright, the collection starts farther')
     await shot('phone-normal')
+    ok(`on a telephone held upright the collection starts at ${UPRIGHT}`)
 
-    const first = await pinch(196, 420, 220, 160)
+    const first = await pinch(196, 420, 220, 180)
     const farther = first.left
-    assert.ok(farther && farther.toZ < 0.9 && farther.toZ > FARTHEST, `two fingers coming together go farther: ${farther?.toZ}`)
+    assert.ok(farther && farther.toZ < 0.75 && farther.toZ > FARTHEST, `two fingers coming together go farther: ${farther?.toZ}`)
     assert.equal(first.held?.z, first.held?.toZ, 'the picture is behind the fingers')
     assert.deepEqual([farther.z, farther.x, farther.y], [first.held?.z, first.held?.x, first.held?.y], 'it moved as the fingers left')
     assert.equal(farther.goal, normal.goal, 'the shelf moved')
@@ -126,30 +140,59 @@ async function telephone() {
     ok(`it stops at ${FARTHEST}, and draws ${farthest.drawn} cases where there were ${normal.drawn}`)
 
     await twice()
-    await until((s) => s.z === 1, 'a tap twice on nothing is normal size')
+    await until((s) => s.z === UPRIGHT, 'a tap twice on nothing is normal size')
     ok('a tap twice where there is nothing goes back to normal size')
 
-    await pinch(320, 420, 130, 90)
+    await pinch(320, 420, 130, 105)
     const right = await rests('about the right')
     await twice()
-    await until((s) => s.z === 1, 'normal again')
-    await pinch(72, 420, 130, 90)
+    await until((s) => s.z === UPRIGHT, 'normal again')
+    await pinch(72, 420, 130, 105)
     const left = await rests('about the left')
     assert.ok(right.x > 0.02 && left.x < -0.02, `it keeps to the middle of the fingers: ${right.x} and ${left.x}`)
     ok('it goes about the middle of the two fingers')
 
     await twice()
-    await until((s) => s.z === 1, 'normal again')
+    await until((s) => s.z === UPRIGHT, 'normal again')
     await pinch(196, 420, 100, 320)
     const near = await rests('closer')
     assert.ok(near.toZ > 1.3 && near.toZ <= 3.5, `closer: ${near.toZ}`)
     await back()
-    await until((s) => s.z === 1, 'Back leaves the closer look')
+    await until((s) => s.z === UPRIGHT, 'Back leaves the closer look')
     ok(`closer still works and still stops (${near.toZ.toFixed(2)})`)
 
-    await pinch(196, 420, 240, 150)
+    await turn(true)
+    await until((s) => s.z === 1, 'on its side, normal is 1')
+    await turn(false)
+    await until((s) => s.z === UPRIGHT, 'upright again')
+    await key('+')
+    await until((s) => s.z === 1, 'one step closer')
+    await wait(600)
+    await open()
+    assert.equal((await rests('opened with 1 as the person’s size')).toZ, 1, 'a size of 1 that was chosen did not win')
+    await key('0')
+    await until((s) => s.z === UPRIGHT, '0 is normal size')
+    await wait(600)
+    await open()
+    assert.equal((await rests('opened after 0')).toZ, UPRIGHT)
+    ok('a size of 1 that was chosen is kept, and going back to normal forgets it')
+
+    await page.$eval('#more', (e) => /** @type {HTMLButtonElement} */ (e).click())
+    await page.waitForSelector('#menu[open]')
+    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click()) // the section with the size
+    assert.deepEqual(await sizes(), ['Normal size'], 'the menu at normal size')
+    assert.deepEqual(await sizes('Farther'), [], 'the menu a step farther')
+    assert.deepEqual(await sizes('Farther'), ['Farther'], 'the menu at the farthest')
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Closer', 'the focus was left on a button with nothing to do')
+    assert.deepEqual(await sizes('Normal size'), ['Normal size'], 'the menu back at normal size')
+    await until((s) => s.toZ === UPRIGHT, 'normal size from the menu')
+    await page.keyboard.press('Escape')
+    await rests('the menu closed')
+    ok('the menu offers closer, farther and normal size where each has something to do')
+
+    await pinch(196, 420, 240, 180)
     const mine = (await rests('my size')).toZ
-    assert.ok(mine < 0.8, `${mine}`)
+    assert.ok(mine < 0.7, `${mine}`)
     await open()
     assert.equal((await rests('after opening again')).toZ, mine, 'the size was not remembered')
     await takeOut()
@@ -166,7 +209,7 @@ async function telephone() {
     await takeOut()
     assert.equal((await rests('the case again')).toZ, case_.toZ, 'the case’s size was not remembered')
     // On its side the words of the song go beside the case, and the two fill the window at normal size.
-    await page.setViewport({ width: 851, height: 393, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
+    await turn(true)
     await page.evaluate(() => void dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })))
     await page.waitForFunction(() => /** @type {any} */ (window).cds.lyrics.now(), { timeout: 90000 })
     await page.evaluate(() => /** @type {any} */ (window).cds.toggleLyrics())
@@ -175,7 +218,7 @@ async function telephone() {
     await shot('phone-words-beside')
     await page.evaluate(() => /** @type {any} */ (window).cds.toggleLyrics())
     await until((s) => s.z === case_.toZ, 'without them, at the person’s size again')
-    await page.setViewport({ width: 393, height: 851, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
+    await turn(false)
     await wait(1500)
     await twice()
     await until((s) => s.z === 1, 'the case at normal size')
@@ -183,10 +226,10 @@ async function telephone() {
     await until((s) => !s.out, 'back to the shelf')
     await rests('the shelf')
     await twice()
-    await until((s) => s.z === 1, 'the shelf at normal size')
+    await until((s) => s.z === UPRIGHT, 'the shelf at normal size')
     await wait(600)
     await open()
-    assert.equal((await rests('opened after going back to normal')).toZ, 1)
+    assert.equal((await rests('opened after going back to normal')).toZ, UPRIGHT)
     await takeOut()
     assert.equal((await rests('the case after going back to normal')).toZ, 1)
     ok('the collection and the case taken out each keep their size from one day to the next, until sent back to normal')
@@ -206,15 +249,18 @@ async function computer() {
   const wheel = (/** @type {number} */ deltaY, times = 1) => page.evaluate((deltaY, times) => {
     for (let i = 0; i < times; i++) dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2 }))
   }, deltaY, times)
-  const menu = (/** @type {string} */ name) => page.$eval(`#menu button[aria-label="${name}"]`, (e) => {
-    const button = /** @type {HTMLButtonElement} */ (e)
-    if (button.disabled) throw new Error(`${button.getAttribute('aria-label')} is greyed out`)
+  // Opened as a person does: that is when it shows what its buttons can do.
+  const menu = (/** @type {string} */ name) => page.evaluate((name) => {
+    document.getElementById('more')?.click()
+    const button = /** @type {HTMLButtonElement} */ (document.querySelector(`#menu button[aria-label="${name}"]`))
+    if (button.disabled) throw new Error(`${name} is greyed out`)
     button.click()
-  })
+    ;/** @type {HTMLDialogElement} */ (document.getElementById('menu')).close()
+  }, name)
   try {
     await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
     await shown()
-    await rests('the shelf rests')
+    assert.equal((await rests('the shelf rests')).toZ, 1, 'a PC starts at 1')
 
     await wheel(100)
     assert.ok((await until((s) => s.z === s.toZ && s.z < 1, 'Ctrl and the wheel go farther')).z < 0.85)

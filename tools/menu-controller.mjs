@@ -151,12 +151,26 @@ try {
   const focusedTabMarker = await page.$eval('#menu .section-tab[aria-current=page] span', (e) => getComputedStyle(e, '::before').visibility)
   assert.equal(focusedTabMarker, 'hidden', 'white focus border hides fuchsia block on focused section tab')
 
+  /** The icon of a button that is only an icon stands in its middle. @param {string} where @param {number} count how many such buttons are in sight */
+  const centred = async (where, count) => {
+    await page.waitForFunction(() => /** @type {Element} */ (document.querySelector('#menu')).getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), { timeout: 10000 })
+    const off = await page.$$eval('#menu :is(.tbtn, .round, .jump-btn, .size-step)', (all) => all.filter((e) => e.getClientRects().length).map((e) => {
+      const [button, icon] = [e, /** @type {Element} */ (e.querySelector('svg'))].map((part) => part.getBoundingClientRect())
+      return { act: /** @type {HTMLElement} */ (e).dataset.act, x: icon.x + icon.width / 2 - button.x - button.width / 2, y: icon.y + icon.height / 2 - button.y - button.height / 2 }
+    }))
+    assert.equal(off.length, count, `${where}: ${JSON.stringify(off)}`)
+    assert.deepEqual(off.filter((o) => Math.abs(o.x) > 1 || Math.abs(o.y) > 1), [], `${where}: icons off their button's centre`)
+  }
+  /** The size readout, and whether Normal size has nothing to do. */
+  const size = () => page.evaluate(() => [document.querySelector('#menu .size-value')?.textContent, /** @type {HTMLButtonElement} */ (document.querySelector('#menu [data-act=normal]')).disabled])
+
   await pad(5)
   assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Look & Video')
   await pad(4)
   assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Music')
   await pad(13)
   assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu .main')), 'D-pad down enters Music options')
+  await centred('desktop Music', 8)
   for (const jump of ['first', 'groupBefore', 'groupAfter', 'last']) {
     const label = await page.$eval(`#menu [data-act=${jump}]`, (e) => e.getAttribute('aria-label'))
     assert.ok(label?.trim(), `${jump} has accessible label`)
@@ -167,6 +181,8 @@ try {
   // Look & Video: Size control (closer, farther below 100%, and normal reset) + Movement sounds + Level 2 Fine-tune.
   await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
   assert.equal(await page.$eval('#menu [data-act=farther]', (e) => /** @type {HTMLButtonElement} */ (e).disabled), false, 'Farther is enabled at normal size')
+  assert.deepEqual(await size(), ['100%', true], 'a PC is at its normal size')
+  await centred('desktop Look', 2)
   await page.$eval('#menu [data-act=farther]', (e) => /** @type {HTMLElement} */ (e).click())
   assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ < 1), 'Size - goes farther than normal')
   await page.$eval('#menu [data-act=normal]', (e) => /** @type {HTMLElement} */ (e).click())
@@ -272,6 +288,11 @@ try {
         const jumpBoxes = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { act: /** @type {HTMLElement} */ (e).dataset.act, w: r.width, h: r.height } }))
         assert.equal(jumpBoxes.length, 4, 'four shelf jump buttons in Music')
         assert.ok(jumpBoxes.every((b) => b.w >= 48 && b.h >= 48), `jump targets >= 48px on phone (${JSON.stringify(jumpBoxes)})`)
+        await centred(`phone Music ${lang}`, 8)
+      }
+      if (i === 1) {
+        assert.deepEqual(await size(), ['80%', true], 'a phone held upright is at its normal size, farther than a PC')
+        await centred(`phone Look ${lang}`, 2)
       }
       if (shots) {
         await page.evaluate(() => /** @type {any} */ (window).cds.render())

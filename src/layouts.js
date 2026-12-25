@@ -10,6 +10,11 @@ export { reachOf }
 /** @typedef {import('./views/pose.js').Pose} Pose */
 /** @typedef {import('./views/pose.js').Which} Which */
 
+/** The size the collection starts at on a phone held upright: at 1 its narrow window has little more than the case in focus. */
+export const UPRIGHT = 0.8
+/** The collection's normal size: where it starts, and where going back to normal goes. @param {number} aspect @param {boolean} phone */
+export const normalIn = (aspect, phone) => (phone && aspect < 1 ? UPRIGHT : 1)
+
 /** The lens for one case close up. */
 export const CLOSE_UP = 42.7
 
