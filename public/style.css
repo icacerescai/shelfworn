@@ -74,6 +74,9 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 #about { margin: 0.25em 0 1.5em; text-align: center; color: var(--ash); }
 #music { width: min(38rem, 94vw); }
 #music-says { min-height: 1.35em; margin: 0.6em 0 1em; text-align: center; }
+#music-failed { margin: -0.3em 0 1em; }
+#music-failed:has(> [hidden]) { display: none; }
+#lookup-failed { text-align: center; }
 #reading { display: block; width: 100%; height: 4px; margin: 0 0 1.2em; border: 0; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.14); accent-color: var(--cream); }
 #reading[hidden] { display: none; }
 #reading::-webkit-progress-bar { background: rgb(255 255 255 / 0.14); }
@@ -476,7 +479,7 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
   #first-languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 8px; left: 16px; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
   #folders label { min-height: 52px; padding: 10px 6px; gap: 0 12px; }
   #folders input, #look-up input { width: 22px; height: 22px; }
-  #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button { min-height: 48px; min-width: 96px; padding: 12px 18px; }
+  #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #music-retry { min-height: 48px; min-width: 96px; padding: 12px 18px; }
   #browse-list button { min-height: 48px; padding: 12px 14px; }
 }
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {

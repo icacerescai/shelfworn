@@ -279,11 +279,16 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type
     await fails('choose', 'choose', 'failed_picker', () => press('#choose'), () => page.waitForFunction(() => document.getElementById('folders')?.textContent?.includes('More music'), { timeout: SOON }))
     // With one folder more than the saved ones, "Show my collection" saves them.
     await fails('save', 'folders', 'failed_saving', () => press('#done'))
-    await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById('again'))).disabled, { timeout: SOON })
+    // Saved, and with nothing new to show, it closes.
+    const reopen = async () => {
+      if (!(await page.$('#music[open]'))) await press('#to-music button')
+      await page.waitForFunction(() => document.querySelector('#music[open]') && !(/** @type {HTMLButtonElement} */ (document.getElementById('again'))).disabled, { timeout: SOON })
+    }
+    await page.waitForFunction(() => !document.querySelector('#music[open]'), { timeout: SOON })
+    await reopen()
     await fails('online', 'online', 'failed_choice', () => press('#online'), () => page.waitForFunction(() => /** @type {HTMLInputElement} */ (document.getElementById('online')).checked, { timeout: SOON }))
     // And with the same folders as saved, it only reads how they are.
-    if (!(await page.$('#music[open]'))) await press('#to-music button')
-    await page.waitForSelector('#music[open]', { timeout: SOON })
+    await reopen()
     await fails('read', 'library', 'failed_reading', () => press('#done'))
   } finally {
     await close()

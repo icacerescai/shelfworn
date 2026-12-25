@@ -82,7 +82,7 @@ function installDom() {
     ['again', 'button'], ['done', 'button'], ['look', 'button'], ['reading', 'progress'],
     ['asking', 'small'], ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'],
     ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
-    ['stuck', 'dialog'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button']
+    ['stuck', 'dialog'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button']
   ]) makeEl(tag, id)
 
   const g = /** @type {any} */ (globalThis)
@@ -141,7 +141,8 @@ test('folder dialog disables #browse and hides #browser while busy, and recovers
   assert.equal(byId.get('choose').disabled, false, 'dialog recovers from busy after a failed poll')
   assert.equal(byId.get('browse').disabled, false)
   assert.equal(byId.get('reading').hidden, true)
-  assert.equal(byId.get('music-says').textContent, WORDS.en.failed)
+  assert.equal(byId.get('music-says').textContent, WORDS.en.failed_reading)
+  assert.equal(byId.get('music-retry').hidden, false, 'with what failed comes Retry')
 
   // 2. Online toggle failure must revert checkbox and show failed without unhandled rejection.
   handler = async () => new Response(null, { status: 500 })
@@ -149,20 +150,30 @@ test('folder dialog disables #browse and hides #browser while busy, and recovers
   byId.get('online').dispatchEvent({ type: 'change' })
   await new Promise((r) => setTimeout(r, 30))
   assert.equal(byId.get('online').checked, false, 'failed online toggle reverts checkbox')
-  assert.equal(byId.get('music-says').textContent, WORDS.en.failed)
+  assert.equal(byId.get('music-says').textContent, WORDS.en.failed_choice)
 
-  // 3. #done and #again failures must show failed, keep controls usable, and never reject unhandled.
+  // 3. #done and #again failures say which it was, keep controls usable, and never reject unhandled.
   byId.get('music-says').textContent = ''
   byId.get('done').click()
   await new Promise((r) => setTimeout(r, 30))
   assert.equal(byId.get('done').disabled, false)
-  assert.equal(byId.get('music-says').textContent, WORDS.en.failed)
+  assert.equal(byId.get('music-says').textContent, WORDS.en.failed_reading)
 
   byId.get('music-says').textContent = ''
   byId.get('again').click()
   await new Promise((r) => setTimeout(r, 30))
   assert.equal(byId.get('again').disabled, false)
-  assert.equal(byId.get('music-says').textContent, WORDS.en.failed)
+  assert.equal(byId.get('music-says').textContent, WORDS.en.failed_scanning)
+
+  // Retry asks for the same again, and what failed goes with it.
+  /** @type {string[]} */
+  const asked = []
+  handler = async (url) => (asked.push(url), new Response(JSON.stringify({ phase: 'ready', folders: [{ path: 'D:\\Music' }], discs: 1, files: 1, read: 1, total: 1, version: 1, online: false, asking: 0 })))
+  byId.get('music-retry').click()
+  await new Promise((r) => setTimeout(r, 30))
+  assert.equal(asked[0], '/api/library/refresh')
+  assert.equal(byId.get('music-retry').hidden, true)
+  assert.equal(byId.get('music-says').textContent, WORDS.en.nothing_new)
 
   assert.deepEqual(unhandled, [], `unhandled rejections: ${unhandled.join(', ')}`)
 })

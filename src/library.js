@@ -32,12 +32,21 @@ export async function askOnlineConsent(text, status) {
   $('lookup-consent-detail').textContent = text.consent_detail
   $('lookup-yes').textContent = text.consent_yes
   $('lookup-no').textContent = text.consent_no
+  $('lookup-failed').hidden = true
   await new Promise((resolve) => {
     const close = () => resolve(undefined)
     consent.addEventListener('close', close, { once: true })
     for (const [id, on] of /** @type {const} */ ([['lookup-yes', true], ['lookup-no', false]])) {
       $(id).onclick = async () => {
-        try { await ask('/online', { on }); consent.close() } catch { /* stay open so the choice can be retried */ }
+        $('lookup-failed').hidden = true
+        try {
+          await ask('/online', { on })
+          consent.close()
+        } catch {
+          // It stays open, so the choice can be made again.
+          $('lookup-failed').textContent = text.consent_failed
+          $('lookup-failed').hidden = false
+        }
       }
     }
     consent.showModal()
@@ -66,12 +75,13 @@ firstLanguages.addEventListener('click', (event) => {
   const lang = event.target instanceof HTMLButtonElement ? event.target.lang : ''
   if (!(lang in WORDS)) return
   const before = words
+  const again = redo
   words = WORDS[/** @type {keyof typeof WORDS} */ (lang)]
   document.documentElement.lang = lang
   try { localStorage.setItem('language', lang) } catch { /* the choice works for this visit */ }
   const current = $('music-says').textContent
   const key = Object.keys(before).find((k) => before[/** @type {keyof Words} */ (k)] === current)
-  if (key) say(words[/** @type {keyof Words} */ (key)])
+  if (key) say(words[/** @type {keyof Words} */ (key)], again)
   translateMusic()
 })
 
@@ -144,8 +154,26 @@ function draw() {
   if (busy) browser.hidden = true
   $('done').toggleAttribute('disabled', busy || !lines.some((l) => l.on))
 }
-/** @param {string} text */
-const say = (text) => ($('music-says').textContent = text)
+/** What `#music-retry` does, while what is said is that something failed. @type {(() => void) | null} */
+let redo = null
+/** @param {string} text @param {(() => void) | null} [again] */
+function say(text, again = null) {
+  $('music-says').textContent = text
+  redo = again
+  $('music-retry').hidden = !again
+}
+/** Says what failed where it is seen, with the keys on what asks again. @param {string} text @param {() => void} again */
+function failed(text, again) {
+  say(text, again)
+  $('music-retry').focus()
+}
+/** What failed before is not said while it is tried again. */
+const retrying = () => void (redo && say(''))
+$('music-retry').addEventListener('click', () => {
+  const again = redo
+  say('')
+  again?.()
+})
 
 /** @param {string} folder @param {boolean} [on] */
 function add(folder, on = true) {
@@ -176,7 +204,7 @@ async function follow(mine, version, closeIfSame = false) {
       busy = false
       $('reading').hidden = true
       draw()
-      return say(words.failed)
+      return failed(words.failed_reading, () => void follow(mine, version, closeIfSame))
     }
     if (mine !== turn) return
     const bar = /** @type {HTMLProgressElement} */ ($('reading'))
@@ -249,7 +277,8 @@ const browser = $('browser')
 /** @param {string} where */
 async function browse(where) {
   const got = /** @type {{ path: string, parent: string | null, folders: { name: string, path: string }[], error?: string }} */ (await ask('/browse', { path: where, selected: lines.filter((line) => line.on).map((line) => line.path) }).catch(() => ({ error: 'x' })))
-  if (got.error) return say(words.browse_wrong)
+  if (got.error) return failed(words.browse_wrong, () => void browse(where))
+  retrying()
   browser.hidden = false
   browser.dataset.path = got.path
   $('browse-path').textContent = got.path || words.browse_drives
@@ -281,10 +310,12 @@ if (leave) {
   $('quit').addEventListener('click', () => leave())
 }
 $('choose').addEventListener('click', async () => {
+  retrying()
   $('choose').toggleAttribute('disabled', true)
-  const got = await ask('/choose', { title: words.where_music }).catch(() => ({ path: null }))
-  if (got.path) add(got.path)
+  const got = await ask('/choose', { title: words.where_music }).catch(() => null)
+  if (got?.path) add(got.path)
   else draw()
+  if (!got) return failed(words.failed_picker, () => $('choose').click())
   // The button lost the focus while it was off, and a remote would be left with none.
   $(got.path ? 'done' : 'choose').focus()
 })
@@ -305,6 +336,7 @@ $('done').addEventListener('click', async () => {
   const mine = ++turn
   const chosen = lines.filter((l) => l.on).map((l) => l.path)
   const sameFolders = onScreen !== null && chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])
+  retrying()
   busy = true
   draw()
   if (sameFolders) {
@@ -320,7 +352,7 @@ $('done').addEventListener('click', async () => {
       if (mine !== turn) return
       busy = false
       draw()
-      return say(words.failed)
+      return failed(words.failed_reading, () => $('done').click())
     }
   }
   try {
@@ -329,7 +361,7 @@ $('done').addEventListener('click', async () => {
     if (mine !== turn) return
     busy = false
     draw()
-    return say(words.failed)
+    return failed(words.failed_saving, () => $('done').click())
   }
   if (mine !== turn) return
   void follow(mine, onScreen, true)
@@ -337,16 +369,21 @@ $('done').addEventListener('click', async () => {
 online.addEventListener('change', async () => {
   const next = online.checked
   $('asking').textContent = ''
+  retrying()
   try {
     await ask('/online', { on: next })
   } catch {
     if (online.checked === next) online.checked = !next
-    say(words.failed)
+    failed(words.failed_choice, () => {
+      online.checked = next
+      online.dispatchEvent(new Event('change'))
+    })
   }
 })
 $('again').addEventListener('click', async () => {
   if (busy) return
   const mine = ++turn
+  retrying()
   busy = true
   draw()
   try {
@@ -355,7 +392,7 @@ $('again').addEventListener('click', async () => {
     if (mine !== turn) return
     busy = false
     draw()
-    return say(words.failed)
+    return failed(words.failed_scanning, () => $('again').click())
   }
   if (mine !== turn) return
   void follow(mine, onScreen)
