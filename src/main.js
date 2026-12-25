@@ -794,7 +794,7 @@ function zoomBy(times, x, y, held = false) {
   zoom.toZ = to
   holdZoom()
   if (held) Object.assign(zoom, { z: zoom.toZ, x: zoom.toX, y: zoom.toY })
-  keepSize()
+  keepSize(held)
   nearSoon()
   wake()
 }
@@ -802,12 +802,13 @@ function zoomBy(times, x, y, held = false) {
 /**
  * A size up to 1 is the person's once the hand rests there; closer is for looking at something, and ends with it.
  * Resting at normal is having no size of their own: what is normal can change as the telephone turns.
+ * @param {boolean} held by fingers, which can stay still a while and go on: theirs is written down when the last one lifts
  */
-function keepSize() {
+function keepSize(held) {
   clearTimeout(keepTimer)
   // Where it can go no farther than normal, normal says nothing of what the person likes.
   unkept = zoom.toZ <= 1 && farthest() < 1 ? [sizeKey(), zoom.toZ === normalSize() ? '' : String(zoom.toZ)] : null
-  if (unkept) keepTimer = window.setTimeout(keep, 300)
+  if (unkept && !held) keepTimer = window.setTimeout(keep, 300)
 }
 
 /** To the person's size, in the middle. @param {boolean} [atOnce] in the dark, between one thing and the next */
@@ -1951,7 +1952,8 @@ for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['poi
     if (does === 'down') canvas.setPointerCapture(e.pointerId)
     fingers[does]({ id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp })
     hand.down = fingers.active()
-    if (!hand.down && !state.chosen) settleSoon() // also when Android took the finger away
+    if (!hand.down) keep() // also when Android took the fingers away
+    if (!hand.down && !state.chosen) settleSoon()
   })
 }
 
