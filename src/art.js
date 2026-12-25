@@ -70,9 +70,11 @@ export function spineColours(data) {
   for (let i = 0; i < 20 && contrast(paper, dark ? [255, 255, 255] : [0, 0, 0]) < PAPER; i++) paper = mix(paper, dark ? [0, 0, 0] : [255, 255, 255], 0.05)
   const plain = /** @type {Rgb} */ (dark ? [214, 210, 200] : [52, 50, 48])
   const total = data.length / 4
-  const vivid = tones
+  const vivids = tones
     .filter((x) => x.n > total * 0.004 && Math.max(...x.c) - Math.min(...x.c) > 90)
-    .sort((a, b) => (Math.max(...b.c) - Math.min(...b.c)) * Math.log(b.n) - (Math.max(...a.c) - Math.min(...a.c)) * Math.log(a.n))[0]
+    .sort((a, b) => (Math.max(...b.c) - Math.min(...b.c)) * Math.log(b.n) - (Math.max(...a.c) - Math.min(...a.c)) * Math.log(a.n))
+  // One that already stands apart from the paper keeps most of itself on the way: a yellow on cream would end up brown.
+  const vivid = vivids.find((x) => Math.abs(luma(mix(x.c, plain, 0.2)) - luma(paper)) >= 0.3) ?? vivids[0]
   const second = readable(plain, paper)
   return { paper, ink: vivid ? readable(mix(vivid.c, plain, 0.2), paper) : second, second }
 }
