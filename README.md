@@ -36,7 +36,7 @@ Keys `1` to `6`, or the buttons below. Put them in order by artist, album or yea
 
 Press `O` (or Options on a gamepad) for the menu, with three sections: *Music*, *Look & Video* and *Help*. In *Look & Video*, choose the *Translucent* or the *Classic* case, the size of what you see, and the video quality (*Automatic* does it for you). *Help* has a four-step guide, the keys and the language, and the `?` button takes you there. Everything works with the keyboard, the mouse or a gamepad. [The menu, the keys and the gamepad](docs/guide.md#the-menu).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-menu-en-dark.svg"><img src="docs/readme/7-menu-en-light.svg" width="100%" alt="The O key opens the menu, a panel over the shelf with four sections: Music, Appearance, Video and Help. Each is shown in turn."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-menu-en-dark.svg"><img src="docs/readme/7-menu-en-light.svg" width="100%" alt="The O key opens the menu, a panel over the shelf with three sections: Music, Look &amp; Video and Help. Each is shown in turn."></picture>
 
 ## Two looks for your cases
 
@@ -76,7 +76,7 @@ FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the formats it plays. [
 
 ## Where it is going
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/5-going-en-dark.svg"><img src="docs/readme/5-going-en-light.svg" width="100%" alt="Today, CDs. Next: looks in the style of PS1 and PS2, cassettes and vinyl. Later: video, books, comics and manga, video games and Android."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/5-going-en-dark.svg"><img src="docs/readme/5-going-en-light.svg" width="100%" alt="Today, CDs, on Windows and on Android. Next: looks in the style of PS1 and PS2, cassettes and vinyl. Later: video, books, comics and manga, and video games."></picture>
 
 Today it is only music and only as CDs, on Windows and on Android. If you like where it is going, [your support](https://github.com/sponsors/icacerescai) helps it keep moving.
 

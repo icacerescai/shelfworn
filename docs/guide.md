@@ -19,7 +19,7 @@ You need Android 8 or newer. So far it has been tried on few real phones.
 
 1. On the phone, [download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) and open it.
 2. If Android asks, allow your browser to install apps, and go back.
-3. Open Shelfworn and choose the folder your music is in. It reads that folder and nothing else. Looking things up on the internet is off unless you turn it on.
+3. Open Shelfworn and choose the folder your music is in. It reads that folder and nothing else. Looking things up on the internet is off unless you turn it on. When it is on, it also uses mobile data.
 
 Tap a case to take it out, and again to open it. Tap the bottom edge of the screen to bring the buttons. Drag with one finger to go along the discs, at any size. Two fingers change the size and move the picture, and on a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in the menu, under *Help*. To update, open the new file: your folder and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
 

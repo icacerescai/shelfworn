@@ -19,6 +19,7 @@ try {
   })
   await v.wait(4000)
   await v.page.evaluate(() => {
+    /** @type {HTMLElement | null} */ (document.activeElement)?.blur() // coming in with a key leaves a line around the picture
     for (const e of document.querySelectorAll('#tabs, #views, #note, #guides')) /** @type {HTMLElement} */ (e).style.display = 'none'
   })
   const seen = await v.page.screenshot({ type: 'png' })

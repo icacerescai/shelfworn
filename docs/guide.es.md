@@ -19,7 +19,7 @@ Necesitás Android 8 o posterior. Por ahora se probó en pocos teléfonos reales
 
 1. En el teléfono, [descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) y abrilo.
 2. Si Android pregunta, permití que tu navegador instale apps, y volvé.
-3. Abrí Shelfworn y elegí la carpeta donde está tu música. Lee esa carpeta y nada más. Buscar cosas en internet viene apagado salvo que lo actives.
+3. Abrí Shelfworn y elegí la carpeta donde está tu música. Lee esa carpeta y nada más. Buscar cosas en internet viene apagado salvo que lo actives. Si lo activás, también usa datos móviles.
 
 Tocá una caja para sacarla, y otra vez para abrirla. Tocá el borde de abajo de la pantalla para traer los botones. Arrastrá con un dedo para recorrer los discos, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen, y en un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en el menú, en *Ayuda*. Para actualizar, abrí el archivo nuevo: tu carpeta y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
 

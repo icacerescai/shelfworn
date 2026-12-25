@@ -1,5 +1,6 @@
 // Exercise the built site's real 3D entrance in both languages and screen sizes.
 // SOFT=1 uses Chrome's software renderer, including on CI without a graphics card.
+// --flat: only the page of a browser without 3D.
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { visit } from './visit.mjs'
@@ -7,7 +8,7 @@ import { visit } from './visit.mjs'
 let failures = 0
 // Cloudflare's injected beacon is blocked by the site's CSP; it does not run on the site.
 const relevant = (/** @type {string[]} */ errors) => errors.filter((error) => !/static\.cloudflareinsights\.com\/beacon\.min\.js.*Content Security Policy.*blocked/i.test(error))
-for (const path of ['/', '/es/']) for (const screen of /** @type {const} */ (['desk', 'phone'])) {
+if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (const screen of /** @type {const} */ (['desk', 'phone'])) {
   const v = await visit({ path, screen, reduced: true })
   try {
     await v.page.waitForFunction(() => document.body.classList.contains('flat') || document.querySelector('#enter.ready'), { timeout: 120000 })
@@ -42,4 +43,21 @@ for (const path of ['/', '/es/']) for (const screen of /** @type {const} */ (['d
     await v.close()
   }
 }
+// Without 3D the same page is flat, and still says whose the music is.
+for (const [path, by] of /** @type {const} */ ([['/', /public domain, by [^.,]+(, [^.]+)?\. Their/], ['/es/', /dominio público, de [^.,]+(, [^.]+)?\. Las/]])) {
+  const v = await visit({ path, screen: 'desk', webgl: false, reduced: true })
+  try {
+    await v.page.waitForSelector('body.flat #plain li', { timeout: 30000 })
+    const says = await v.page.$eval('[data-say="credit_music"]', (e) => e.textContent ?? '')
+    assert.match(says, by)
+    assert.match(says, /Komiku/)
+    console.log(`ok ${path} without 3D: ${says}`)
+  } catch (error) {
+    failures++
+    console.error(`FAIL ${path} without 3D:`, error)
+  } finally {
+    await v.close()
+  }
+}
 if (failures) process.exitCode = 1
+process.exit()

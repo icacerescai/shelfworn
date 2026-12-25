@@ -42,6 +42,12 @@ const speak = () => {
   write(language, support, artists)
 }
 speak()
+/** Says whose the music is. @param {{ artist: string }[]} albums */
+function name(albums) {
+  artists = [...new Set(albums.map((a) => a.artist))].filter((a) => !['Shelfworn', 'Various Artists', 'Nobody in Particular', 'Your Handwriting'].includes(a))
+  speak()
+}
+const showFlat = async () => name(await showPlain(language))
 void fetch('/support.json').then((res) => res.json()).then((all) => {
   support = all
   speak()
@@ -75,8 +81,7 @@ const app = (async () => {
   renewed.draw = () => cds.wake()
   if (location.pathname === '/es/' || location.pathname === '/es/index.html') cds.speak(language)
   cds.freeze(true)
-  artists = [...new Set(/** @type {string[]} */ (cds.albums.map((/** @type {any} */ a) => a.artist)))].filter((a) => !['Shelfworn', 'Various Artists', 'Nobody in Particular', 'Your Handwriting'].includes(a))
-  speak()
+  name(cds.albums)
   frameFor(cds)
   const pages = createPages(cds)
   nameCases(cds)
@@ -109,7 +114,7 @@ const app = (async () => {
 })()
 app.then(() => (still.matches ? undefined : rehearse($('signature'), createIntro))).then(() => $('enter').classList.add('ready'), (error) => {
   console.warn(error)
-  void showPlain(language)
+  void showFlat()
 })
 
 // A computer can take the graphics card away from the page, and give it back or not. Without it there is no picture: if
@@ -124,7 +129,7 @@ $('stage').addEventListener('webglcontextlost', () => {
       cds.freeze(true)
       void cds.player.pause()
       for (const open of document.querySelectorAll('dialog[open]')) /** @type {HTMLDialogElement} */ (open).close()
-      void showPlain(language)
+      void showFlat()
     })
   }
   clearTimeout(waiting)
@@ -143,7 +148,7 @@ $('other').addEventListener('click', () => {
     cds.speak(language)
     pages.credit()
     nameCases(cds)
-  }, () => showPlain(language))
+  }, () => showFlat())
 })
 
 // --- Coming in --------------------------------------------------------------------------------------
