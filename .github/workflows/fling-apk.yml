@@ -1,0 +1,31 @@
+name: fling apk
+
+# Not to be merged. The unsigned release APK of the pull request about fast flings, to be tried on a telephone.
+on:
+  push:
+    branches: [icacerescai/fast-fling-apk]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Android's own tools
+        timeout-minutes: 6
+        run: (yes 2>/dev/null || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' > /dev/null
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleRelease
+      - run: cp android/app/build/outputs/apk/release/app-release-unsigned.apk shelfworn-fling-unsigned.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: shelfworn-fling
+          path: shelfworn-fling-unsigned.apk
+          if-no-files-found: error
