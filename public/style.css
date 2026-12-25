@@ -180,7 +180,10 @@ body.simple-glass #menu { background: rgb(17 14 21 / 0.82); backdrop-filter: non
 body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music)[open]) :is(#views, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
 #help, #music { font-size: min(var(--big), 3.6vw); border-radius: 1.5em; scrollbar-width: none; }
 /* What failed is never smaller than 15 px. */
-#stuck { font-size: max(var(--ui), 0.9375rem); }
+/* The two that are read before anything else is seen: none of their words under 13 px. */
+#stuck, #lookup-consent { font-size: max(var(--ui), 0.9375rem); }
+/* The first one is long: that there is more of it has to show. */
+#music { scrollbar-width: thin; }
 #stuck { width: min(26rem, 92vw); }
 #stuck-says { margin: 0; text-align: center; }
 @media (min-width: 60rem) {
