@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { UPRIGHT } from '../src/layouts.js'
 import { aroundDisc, discNow } from './hand.mjs'
 import { startTurn } from './android-turn.mjs'
 import { FOLDER, INSETS, openPhone } from './made-phone.mjs'
@@ -151,7 +152,7 @@ try {
   assert.ok(close.zoom <= 3.5, 'the phone pinch went past its stop')
   assert.equal(close.out, false, 'two fingers took a disc out')
   await pressBack()
-  await until((s) => s.zoom === 1, 'Back leaves the zoom')
+  await until((s) => s.zoom === UPRIGHT, 'Back leaves the zoom')
   await wait(900)
   ok('one finger goes along the shelf and throws it, two bring it closer, and Back undoes it')
 

@@ -5,7 +5,7 @@ import { seeded } from './art.js'
 import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, viewOf, windowOn } from './layouts.js'
+import { albumAt, CLOSE_UP, lensAt, normalIn, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, viewOf, windowOn } from './layouts.js'
 import { FARTHEST, farthestIn, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, ORDERS, placeOncePerGroup } from './order.js'
 import { askOnlineConsent, fill, forVersion, libraryNow, openMusic } from './library.js'
@@ -660,7 +660,7 @@ function stepZoom(dt) {
 
 /** The picture never shows what is outside of it, and there is always some case in its middle. */
 function holdZoom() {
-  const most = slack(zoom.toZ, farthest())
+  const most = zoom.toZ === normalSize() ? 0 : slack(zoom.toZ, farthest()) // at normal size it is in the middle
   const [x0, y0, x1, y1] = stage.extent(placed)
   const within = (/** @type {number} */ v, /** @type {number} */ from, /** @type {number} */ to) =>
     Math.max(-most, -Math.max(0, to) * zoom.toZ, Math.min(most, -Math.min(0, from) * zoom.toZ, v))
@@ -670,7 +670,7 @@ function holdZoom() {
 
 /** Moves the closer picture, in half pictures. @param {number} x @param {number} y @param {boolean} [softly] instead of with the hand */
 function moveZoom(x, y, softly = false) {
-  if (zoom.toZ === 1) return
+  if (zoom.toZ === normalSize()) return
   const { toX, toY } = zoom
   zoom.toX += x
   zoom.toY += y
@@ -723,6 +723,8 @@ function closest(cases) {
 const wordsBeside = () => Boolean(state.chosen?.reading) && !reading().stacked
 /** The farthest it goes now: a view's own, or the one case close up, which with words beside it goes no farther than normal. */
 const farthest = () => (!state.chosen ? farthestIn(viewOf(state.view), aspect()) : wordsBeside() ? 1 : FARTHEST)
+/** Normal size now. A case is taken out to be looked at: it fills the window, at 1. */
+const normalSize = () => (state.chosen ? 1 : normalIn(aspect(), handheld))
 /** The person has a size for the collection and another for the case taken out. */
 const sizeKey = () => (state.chosen ? 'case-size' : 'size')
 
@@ -736,7 +738,13 @@ function keep() {
 }
 function restingSize() {
   keep()
-  return Math.max(farthest(), remembered(remember(sizeKey())))
+  return Math.max(farthest(), remembered(remember(sizeKey())) ?? normalSize())
+}
+
+/** How close it can come about some of the cases, by their places, and the one in front. @param {number[]} [places] */
+function closestAt(places = []) {
+  const front = state.chosen ? 0 : slots.indexOf(Math.round(state.goal))
+  return closest([...new Set([...places, front])].flatMap((i) => placed[i] ?? []))
 }
 
 /**
@@ -746,10 +754,8 @@ function restingSize() {
 function zoomBy(times, x, y, held = false) {
   const page = [((x + 1) / 2) * canvas.clientWidth, ((1 - y) / 2) * canvas.clientHeight]
   const under = stage.pick(placed, page[0], page[1])
-  const front = state.chosen ? 0 : slots.indexOf(Math.round(state.goal))
-  const most = closest([...new Set([under, front])].flatMap((i) => placed[i] ?? []))
-  zoom.asked = Math.max(farthest(), Math.min(Math.max(zoom.toZ, most), zoom.asked * times))
-  const to = settled(zoom.asked)
+  zoom.asked = Math.max(farthest(), Math.min(Math.max(zoom.toZ, closestAt([under])), zoom.asked * times))
+  const to = settled(zoom.asked, normalSize())
   zoom.toX = x - ((x - zoom.toX) * to) / zoom.toZ
   zoom.toY = y - ((y - zoom.toY) * to) / zoom.toZ
   zoom.toZ = to
@@ -760,11 +766,14 @@ function zoomBy(times, x, y, held = false) {
   wake()
 }
 
-/** A size that is not closer is the person's once the hand rests there. Closer is for looking at something, and ends with it. */
+/**
+ * A size up to 1 is the person's once the hand rests there; closer is for looking at something, and ends with it.
+ * Resting at normal is having no size of their own: what is normal can change as the telephone turns.
+ */
 function keepSize() {
   clearTimeout(keepTimer)
   // Where it can go no farther than normal, normal says nothing of what the person likes.
-  unkept = zoom.toZ <= 1 && farthest() < 1 ? [sizeKey(), String(zoom.toZ)] : null
+  unkept = zoom.toZ <= 1 && farthest() < 1 ? [sizeKey(), zoom.toZ === normalSize() ? '' : String(zoom.toZ)] : null
   if (unkept) keepTimer = window.setTimeout(keep, 300)
 }
 
@@ -775,9 +784,9 @@ function zoomRest(atOnce = false) {
   nearSoon()
   wake()
 }
-/** To normal size, which is the person's from then on. */
+/** To normal size, forgetting the person's own. */
 function zoomNormal() {
-  unkept = farthest() < 1 ? [sizeKey(), '1'] : null
+  unkept = farthest() < 1 ? [sizeKey(), ''] : null
   zoomRest()
 }
 
@@ -1832,7 +1841,7 @@ function endRing(/** @type {boolean} */ seeks) {
 /** What fingers do. A mouse and a pen have their own way, below. */
 const fingers = createTouchGestures({
   view: () => ({
-    chosen: state.chosen !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, zoom: zoom.toZ, busy: Boolean(state.then),
+    chosen: state.chosen !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, zoom: zoom.toZ, normal: normalSize(), busy: Boolean(state.then),
     width: canvas.clientWidth, height: canvas.clientHeight, pull: viewOf(state.view).pull, rows: viewOf(state.view).rows ?? 0
   }),
   pick: (x, y) => stage.pick(placed, x, y),
@@ -1985,7 +1994,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (i < 0) {
     // Twice on nothing: back to normal size, or at it, to the disc that sounds.
     if (e.timeStamp - hand.missed >= 450) hud.come(LONGER)
-    else if (zoom.toZ !== 1) zoomNormal()
+    else if (zoom.toZ !== normalSize()) zoomNormal()
     else goToSounding()
     hand.missed = e.timeStamp
     return
@@ -2060,9 +2069,10 @@ function enter() {
   else toggleLid()
 }
 
-/** The keys zoom about the case in front, or the middle of the one close up; farther than normal, about the middle. They stop at normal. @param {number} times */
+/** The keys zoom about the case in front, or the middle of the one close up; up to 1, about the middle. They stop at normal. @param {number} times */
 function zoomKey(times) {
-  if ((zoom.asked - 1) * (zoom.asked * times - 1) < 0) times = 1 / zoom.asked
+  const normal = normalSize()
+  if ((zoom.asked - normal) * (zoom.asked * times - normal) < 0) times = normal / zoom.asked
   if (zoom.asked * times <= 1) return zoomBy(times, 0, 0)
   const front = placed[slots.indexOf(Math.round(state.goal))]
   const { x, y } = state.chosen || !front ? { x: 0, y: 0 } : stage.discAt(front)
@@ -2226,7 +2236,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoomed: zoom.toZ !== 1 || farthest() < 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
+      zoomed: zoom.toZ !== normalSize(), canZoomOut: zoom.toZ > farthest(), canZoomIn: zoom.toZ < closestAt() - 0.001, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
     }
   }
 })

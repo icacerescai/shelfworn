@@ -19,7 +19,7 @@ export function controllerLabels(id) {
 
 /**
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report' | 'quit'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, now: () => Now }} Page
  */
@@ -279,7 +279,13 @@ export function createMenu(opener, panel, page) {
     shape('full', now.full ? 'small' : 'full', now.full ? words.menu_small : words.menu_full)
     shape('touches', now.touches ? 'touches' : 'still', words.menu_touches)
     for (const act of ['before', 'after', 'locate']) b(act).toggleAttribute('disabled', !now.sounds)
-    for (const act of ['farther', 'normal']) b(act).toggleAttribute('disabled', !now.zoomed)
+    const sizes = /** @type {HTMLButtonElement[]} */ (['closer', 'farther', 'normal'].map(b))
+    const [closer, farther, normal] = sizes
+    closer.toggleAttribute('disabled', now.canZoomIn === false)
+    farther.toggleAttribute('disabled', now.canZoomOut === false)
+    normal.toggleAttribute('disabled', !now.zoomed)
+    // One with nothing left to do hands the focus on: a remote or a gamepad is not left on nothing.
+    if (sizes.some((e) => e.disabled && e === document.activeElement)) sizes.find((e) => !e.disabled)?.focus()
     b('full').hidden = !now.canFill
     b('folders').hidden = !now.folders
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)

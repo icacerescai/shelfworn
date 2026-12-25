@@ -6,3 +6,5 @@ export * from '../../../src/layouts.js'
 /** @param {number} aspect */
 export const restIn = (aspect) => appRestIn(aspect)
 export const windowOn = () => ({ wide: ACROSS, x: 0, back: 0 })
+// A telephone's window is widened here already.
+export const normalIn = () => 1

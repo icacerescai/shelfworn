@@ -9,6 +9,7 @@ function harness(initial = {}) {
     opening: false,
     open: 0,
     zoom: 1,
+    normal: 1,
     busy: false,
     width: 360,
     height: 800,
@@ -36,6 +37,7 @@ function harness(initial = {}) {
       opening: state.opening,
       open: state.open,
       zoom: state.zoom,
+      normal: state.normal,
       busy: state.busy,
       width: state.width,
       height: state.height,
@@ -66,7 +68,7 @@ function harness(initial = {}) {
       log.push(`zoomBy:${times.toFixed(2)}`)
     },
     zoomNormal: () => {
-      state.zoom = 1
+      state.zoom = state.normal
       log.push('zoomNormal')
     },
     moveZoom: (dx, dy) => {
@@ -321,4 +323,21 @@ test('cancelled touches and Android edge-back swipes revert cleanly with zero in
   ringCancel.gestures.cancel({ id: 1 })
   assert.ok(ringCancel.log.includes('ringEnd:false'))
   assert.equal(ringCancel.gestures.active(), false)
+})
+
+test('a double tap on empty space goes back to the normal size there, which need not be 1', () => {
+  const { gestures, log, state } = harness({ zoom: 0.8, normal: 0.8 })
+  const twice = (/** @type {number} */ time) => {
+    for (const [id, at] of [[1, time], [2, time + 120]]) {
+      gestures.down({ id, x: 180, y: 100, time: at })
+      gestures.up({ id, x: 180, y: 100, time: at + 20 })
+    }
+  }
+  twice(100)
+  assert.ok(log.includes('goToSounding') && !log.includes('zoomNormal'), 'at normal size already')
+  state.zoom = 1
+  log.length = 0
+  twice(1000)
+  assert.ok(log.includes('zoomNormal'))
+  assert.equal(state.zoom, 0.8)
 })

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { lensFor, only, reachOf, windowOn } from '../src/layouts.js'
+import { lensFor, normalIn, only, reachOf, UPRIGHT, windowOn } from '../src/layouts.js'
 import { VIEWS } from '../src/views/index.js'
 import { DEG } from '../src/views/pose.js'
 import { FARTHEST, farthestIn, remembered, seenBy, settled, slack } from '../src/zoom.js'
@@ -49,13 +49,22 @@ test('rows that end go no farther than where they still reach the sides', () => 
   assert.ok(reaches(onItsSide, FARTHEST) < 0.85, 'without its own stop a phone on its side would see the rows end')
 })
 
-test('a size near normal is normal, and only normal or farther is remembered', () => {
-  assert.equal(settled(1.02), 1)
-  assert.equal(settled(0.98), 1)
-  assert.equal(settled(0.9), 0.9)
+test('the collection starts farther on a phone held upright, and at 1 everywhere else', () => {
+  assert.deepEqual(WINDOWS.map(({ aspect, phone }) => normalIn(aspect, phone)), [UPRIGHT, UPRIGHT, 1, 1])
+  assert.equal(normalIn(9 / 16, false), 1, 'a narrow window on the PC')
+})
+
+test('a size near normal is normal, and a size up to 1 is remembered, 1 among them', () => {
+  for (const normal of [1, UPRIGHT]) {
+    assert.equal(settled(normal + 0.02, normal), normal)
+    assert.equal(settled(normal - 0.02, normal), normal)
+  }
+  assert.equal(settled(0.9, 1), 0.9)
+  assert.equal(settled(1, UPRIGHT), 1)
   assert.equal(remembered('0.7'), 0.7)
+  assert.equal(remembered('1'), 1)
   assert.equal(remembered(String(FARTHEST)), FARTHEST)
-  for (const text of [null, '', 'no', '0', '0.1', '1', '3', 'Infinity']) assert.equal(remembered(text), 1, String(text))
+  for (const text of [null, '', 'no', '0', '0.1', '3', 'Infinity']) assert.equal(remembered(text), null, String(text))
 })
 
 test('farther than normal the picture moves only while nothing is seen that is not seen from the farthest', () => {
