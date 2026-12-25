@@ -157,7 +157,7 @@ function installPage() {
   const docEl = new FakeElement('html')
   const stageEl = new FakeElement('canvas', 'stage')
   for (const [id, tag] of [
-    ['guides', 'div'], ['note', 'p'], ['hint', 'p'], ['fresh', 'button'], ['more', 'button'],
+    ['guides', 'div'], ['note', 'p'], ['note-says', 'span'], ['note-close', 'button'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'], ['lookup-failed', 'p'], ['hint', 'p'], ['fresh', 'button'], ['more', 'button'],
     ['views', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['disc-pad-hint', 'span'],
     ['about', 'p'], ['keys', 'div'], ['languages', 'p'], ['to-music', 'p'],
     ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['music-says', 'p'],
@@ -167,7 +167,7 @@ function installPage() {
     ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
-  for (const id of ['menu', 'help', 'lookup-consent', 'music']) new FakeDialogElement('dialog', id)
+  for (const id of ['menu', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
   byId.get('fresh').attrs.set('hidden', '')
   byId.get('close-up').attrs.set('hidden', '')
 

@@ -42,7 +42,12 @@
 </main></noscript>
 <canvas id="stage" tabindex="0" data-label="collection"></canvas>
 <div id="guides" aria-hidden="true"></div>
-<p id="note" role="status"></p>
+<p id="note"><span id="note-says" role="status"></span><button id="note-close" type="button" data-label="note_close" hidden></button></p>
+<!-- What the app says when it cannot read what it shows: src/start.js. -->
+<dialog id="stuck" aria-labelledby="stuck-says">
+  <p id="stuck-says" role="alert"></p>
+  <p class="row"><button class="solid main" id="stuck-again" type="button"></button><button class="solid" id="stuck-leave" type="button" hidden></button></p>
+</dialog>
 
 <nav id="tabs">
   <button data-tab="collection" data-say="collection_tab" aria-current="page">Collection</button>

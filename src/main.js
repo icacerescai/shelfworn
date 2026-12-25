@@ -4,6 +4,7 @@ import { Euler, Quaternion, Vector3 } from 'three'
 import { seeded } from './art.js'
 import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
+import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
 import { albumAt, CLOSE_UP, lensAt, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, viewOf, windowOn } from './layouts.js'
 import { FARTHEST, farthestIn, remembered, seenBy, settled, slack } from './zoom.js'
@@ -80,7 +81,7 @@ if (!albums.length) {
   signature?.ready()
   await signature?.over
   if (atFirst) await openMusic(words, null)
-  else $('note').replaceChildren(words.from_pc)
+  else $('note-says').textContent = words.from_pc
   $('note').classList.toggle('on', !atFirst)
   await new Promise(() => {})
 }
@@ -109,12 +110,22 @@ const weak = (card) => !away && isModest(card)
 /** Whether it draws light with these values: away from the PC, or with simple glass. `?light` and `?full` say it whatever the card is. @param {import('./video.js').Values} values */
 const lightWith = (values) => away || query.has('light') || (!query.has('full') && values.glass === 'simple')
 const rows = createRows(albums, orderFor(remember('order')))
+/** What is said over the discs: src/notices.js. */
+const notices = createNotices((notice) => {
+  const note = $('note')
+  // What leaves keeps its words while it fades.
+  if (notice) {
+    $('note-says').textContent = notice.text()
+    note.classList.toggle('word', notice.kind === 'word')
+  }
+  note.classList.toggle('on', Boolean(notice))
+  note.classList.toggle('wrong', notice?.kind === 'wrong')
+  $('note-close').hidden = notice?.kind !== 'wrong'
+})
+$('note-close').append(icon('close'))
+$('note-close').addEventListener('click', () => void notices.close())
 /** Without the card there is nothing but black: it is said, and stays said. */
-function noCard() {
-  $('note').textContent = words.no_card
-  $('note').classList.remove('word')
-  $('note').classList.add('on')
-}
+const noCard = () => notices.wrong('card', () => words.no_card, { stays: true })
 let unanswered = 0
 /** Pictures since anything but a steady disc moved. */
 let calm = 0
@@ -134,7 +145,7 @@ const stage = await createStage(canvas, {
   },
   given() {
     clearTimeout(unanswered)
-    $('note').classList.remove('on')
+    notices.gone('card')
     fit()
     wake()
   }
@@ -1331,7 +1342,7 @@ function speak(to) {
   for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', text(/** @type {HTMLElement} */ (e).dataset.label))
   $('keys').replaceChildren(...keyGroups(KEYS, words))
   for (const b of $('languages').children) b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).lang === to))
-  $('note').textContent = said()
+  notices.draw()
   menu.speak(words)
   drawTutorial()
   for (const e of document.querySelectorAll('#guides .gone')) e.remove()
@@ -1490,6 +1501,7 @@ function putBack() {
   } else if (c?.finer) freeSkin(c.finer)
   state.chosen?.list?.ink.dispose()
   state.chosen = null
+  notices.gone('quiet')
 }
 
 function choose(/** @type {number} */ slot) {
@@ -1586,37 +1598,29 @@ function toggleLid() {
   const c = state.chosen
   if (!c) return
   c.opening = !c.opening
-  if (c.opening) {
-    tellQuiet(c)
-    tutorial.done('open')
-  }
+  tellQuiet(c)
+  if (c.opening) tutorial.done('open')
   controls()
   wake()
 }
 
-/** What will not sound of an open disc, said before anybody tries. @param {Chosen} c */
+/** What will not sound of an open disc, said before anybody tries, for as long as it is open. @param {Chosen} c */
 function tellQuiet({ list, opening }) {
-  const quiet = list?.tracks.filter(isQuiet) ?? []
-  if (!list || !opening || !quiet.length) return
+  const quiet = opening ? list?.tracks.filter(isQuiet) ?? [] : []
+  if (!list || !quiet.length) return notices.gone('quiet')
   const { trouble, codec = '' } = quiet[0]
   const why = () => words[/** @type {'format'} */ (trouble)].replace('{format}', codec)
-  say(() => (quiet.length < list.tracks.length ? fill(words.some_quiet, { n: quiet.length, all: list.tracks.length, why: why() }) : why().replace(/^./, (first) => first.toUpperCase())), 6000)
+  notices.wrong('quiet', () => (quiet.length < list.tracks.length ? fill(words.some_quiet, { n: quiet.length, all: list.tracks.length, why: why() }) : why().replace(/^./, (first) => first.toUpperCase())))
 }
 
 // --- Playing --------------------------------------------------------------------------
 
-let noteTimer = 0
-/** What was said last, in the language of now. */
-let said = () => ''
-/** @param {() => string} text @param {number} [ms] shorter for what is no trouble */
-function say(text, ms = 4200) {
-  said = text
-  $('note').classList.toggle('word', ms < 4200)
-  $('note').textContent = said()
-  $('note').classList.add('on')
-  clearTimeout(noteTimer)
-  noteTimer = window.setTimeout(() => $('note').classList.remove('on'), ms)
+/** A confirmation, which leaves by itself. @param {() => string} text @param {number} [ms] */
+function say(text, ms) {
+  notices.say(text, ms)
 }
+/** Troubles of the player that are over once music sounds again. */
+const OVER_WHEN_IT_SOUNDS = ['away_wait', 'bside_closed', 'no_tracks', 'failed', 'silent'] // `silent`: the website's samples with no music
 
 /** Of the last track that did not sound: no name, only what kind of file it is. @type {{ reason: string, codec: string } | null} */
 let lastTrouble = null
@@ -1636,8 +1640,9 @@ const player = createPlayer(output, {
   trouble(what, about, codec = '') {
     if (codec) lastTrouble = { reason: what, codec }
     snake.awaits = null
-    const text = () => (words[/** @type {keyof typeof words} */ (what)] ?? words.failed).replace('{format}', codec)
-    say(() => (about ? `${about}: ${text()}` : text()))
+    const known = what in words ? what : 'failed'
+    const text = () => words[/** @type {keyof typeof words} */ (known)].replace('{format}', codec)
+    notices.wrong(`player ${known}`, () => (about ? `${about}: ${text()}` : text()))
   },
   heard(level) {
     if (level) sound.level = level
@@ -1645,6 +1650,7 @@ const player = createPlayer(output, {
   },
   changed({ playing, albumId, trackId }) {
     if (now.playing === playing && now.albumId === albumId && now.trackId === trackId) return
+    if (playing && !now.playing) for (const what of OVER_WHEN_IT_SOUNDS) notices.gone(`player ${what}`)
     Object.assign(now, { playing, albumId, trackId })
     const album = albums.find((a) => a.id === albumId)
     if (album && isDouble(album) && trackId && !trackDisc.has(trackId)) void learnDiscs(album.id)
@@ -2105,8 +2111,9 @@ const browse = (/** @type {1 | -1} */ by) => {
     checkBrowseTutorial()
   }
 }
-/** One step back: out of the zoom, then the lid, then to the shelf, then skip the tutorial if shown. @returns {boolean} whether there was one */
+/** One step back: what is wrong and in sight is closed, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
+  if (notices.close()) return true
   if (state.chosen?.opening && zoom.toZ <= 1) toggleLid()
   else if (state.chosen || zoom.toZ > 1) KEY.Escape.act()
   else if (tutorial.skip()) return true
@@ -2137,7 +2144,7 @@ const KEY = {
   'Ctrl ArrowUp': { act: () => moveZoom(0, -0.3, true), held: true },
   'Ctrl ArrowDown': { act: () => moveZoom(0, 0.3, true), held: true },
   Enter: { act: enter },
-  Escape: { act: () => (zoom.toZ > 1 ? zoomRest() : state.chosen ? leave() : void tutorial.skip()) },
+  Escape: { act: () => void (notices.close() || (zoom.toZ > 1 ? zoomRest() : state.chosen ? leave() : tutorial.skip())) },
   '+': { act: () => zoomKey(1.25), held: true },
   '=': { act: () => zoomKey(1.25), held: true }, // where + needs Shift, the same key without it
   '-': { act: () => zoomKey(0.8), held: true },
@@ -2600,12 +2607,15 @@ async function drawAgain() {
 /** Says which folders went and which are back. @param {import('../server/library/library.mjs').Status['folders']} all */
 function tellFolders(all) {
   const gone = all.filter((f) => f.trouble === 'away').map((f) => f.path)
-  const left = gone.find((path) => !folders.away.has(path))
-  const back = [...folders.away].find((path) => !gone.includes(path))
-  if (!left && !back) return
+  const left = gone.filter((path) => !folders.away.has(path))
+  const back = [...folders.away].filter((path) => !gone.includes(path))
+  if (!left.length && !back.length) return
   folders.away = new Set(gone)
-  if (left) say(() => fill(words.folder_gone, { path: left }), 8000)
-  else say(() => fill(words.folder_back, { path: String(back) }))
+  for (const path of left) notices.wrong(`folder ${path}`, () => fill(words.folder_gone, { path }))
+  for (const path of back) {
+    notices.gone(`folder ${path}`)
+    say(() => fill(words.folder_back, { path }))
+  }
   void drawAgain()
 }
 

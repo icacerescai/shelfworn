@@ -452,7 +452,8 @@ async function besideGuide() {
       assert.equal(await page.$eval('#tutorial', (e) => /** @type {HTMLElement} */ (e).hidden), false, 'the guide is not on screen')
       await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
       await wait(500)
-      assert.deepEqual(await inTheWay(page), { over: [], out: false }, `at ${width}x${height}`)
+      const way = await inTheWay(page)
+      assert.ok(!way.over.length && !way.out, `at ${width}x${height} the notice is over ${way.over}${way.out ? ', and out of the screen' : ''}`)
       for (const button of ['#help-button', '#more', '#tutorial .tut-skip']) assert.ok(await pressable(page, button), `${button} cannot be pressed at ${width}x${height}`)
     } finally {
       await close()
