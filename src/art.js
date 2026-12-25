@@ -178,16 +178,18 @@ function onDisc(cover) {
 const LOOKED_AT = 400
 
 // The sizes are against TINY, the finest print of a pressed disc, which on a telephone comes to some 4 pixels and cannot
-// be read in any face: what says which record it is goes at 2.4 of it, and the rest of the small print at 1.7.
+// be read in any face: on a silver disc, which has nothing else to look at, what says which record it is goes at 2.4 of it,
+// and the rest of the small print at 1.7.
 const TINY = 0.0118
 const NAMED = 2.4
 const SMALL = 1.7
-/** How far from the middle the rim's print goes, against the disc's width: far enough in that NAMED letters stay on it. */
+/** How far from the middle a silver disc's rim print goes, against the disc's width: far enough in that its letters stay on it. */
 const RIM = 0.462
 
 /**
- * The disc's printed side: the cover, cut to a circle by the mesh, plus the print every disc
- * carries round its edge: the names along the top and the rest along the bottom.
+ * The disc's printed side: the cover, cut to a circle by the mesh, plus the line of tiny print every disc carries round
+ * its edge. The line is there to be seen and not to be read: the disc is the cover's, and the spine says the names.
+ * tools/rim.mjs keeps it as it was in 0.3.2.
  * @param {CanvasImageSource & { width: number, height: number }} cover @param {Album} album @param {number} size
  * @param {{ number: number, tracks: number }} [part] which CD of a double case it is, and how many tracks it has
  */
@@ -197,69 +199,32 @@ export function discPrint(cover, album, size, part) {
   g.imageSmoothingQuality = 'high'
   g.drawImage(cover, x, y, side, side, 0, 0, size, size)
   const tracks = part?.tracks ?? album.tracks
-  const names = `${album.artist} · ${album.title}${part ? ` · CD ${part.number}` : ''}`.toUpperCase()
-  const rest = `${album.year ? `${album.year} · ` : ''}${tracks} ${tracks === 1 ? 'track' : 'tracks'} · Compact Disc Digital Audio`.toUpperCase()
-  const face = chances(album.id).faces.small
-  const r = size * RIM
-  printAround(g, size, names, r, { face, scale: NAMED, most: 0.6 })
-  printAround(g, size, rest, r, { face, from: Math.PI / 2, flip: true, scale: SMALL, most: 0.34 })
+  const line = `${album.artist} · ${album.title}${part ? ` · CD ${part.number}` : ''}${album.year ? ` · ${album.year}` : ''} · ${tracks} ${tracks === 1 ? 'track' : 'tracks'} · Compact Disc Digital Audio`.toUpperCase()
+  const d = g.getImageData(Math.floor(size * 0.03), Math.floor(size * 0.35), Math.floor(size * 0.05), Math.floor(size * 0.3)).data
+  let sum = 0
+  for (let i = 0; i < d.length; i += 4) sum += luma([d[i], d[i + 1], d[i + 2]])
+  const ink = sum / (d.length / 4) > 0.5 ? 'rgba(20,20,20,.5)' : 'rgba(255,255,255,.5)'
+  printAround(g, size, line, size * 0.474, { face: '600 {s}px "Segoe UI", sans-serif', ink, gap: 0.22, drop: 0 })
   return c
-}
-
-const DARK = /** @type {Rgb} */ ([16, 16, 18])
-const LIGHT = /** @type {Rgb} */ ([250, 250, 248])
-/**
- * The ink for print laid over a picture, along an arc: dark or light, whichever reads on more of what is under it. Where
- * some of it would not, a quiet band of the picture's own tone is laid under the words first. An outline would not do:
- * round letters this small it greys them.
- * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {number} r @param {number} px the height of the letters
- * @param {number} from the arc's middle, in radians @param {number} arc its length, in radians
- */
-function inkFor(g, size, r, px, from, arc) {
-  const looks = 96
-  /** @type {Rgb[]} */
-  const under = []
-  for (let i = 0; i < looks; i++) {
-    const a = from + (i / (looks - 1) - 0.5) * arc
-    for (const off of [-0.4, 0, 0.4]) {
-      const d = g.getImageData(Math.round(size / 2 + (r + off * px) * Math.cos(a)), Math.round(size / 2 + (r + off * px) * Math.sin(a)), 1, 1).data
-      under.push([d[0], d[1], d[2]])
-    }
-  }
-  const reads = (/** @type {Rgb} */ ink) => under.filter((tone) => contrast(ink, tone) >= 4.8).length
-  const ink = reads(DARK) >= reads(LIGHT) ? DARK : LIGHT
-  if (reads(ink) < under.length) {
-    const mean = /** @type {Rgb} */ ([0, 1, 2].map((k) => under.reduce((sum, tone) => sum + tone[k], 0) / under.length))
-    const band = mix(mean, ink === DARK ? [255, 255, 255] : [0, 0, 0], 0.8)
-    // No stronger than the worst of what is under it asks for.
-    let much = 0.35
-    while (much < 0.9 && !under.every((tone) => contrast(ink, mix(tone, band, much)) >= 4.8)) much += 0.05
-    g.strokeStyle = css(band, much)
-    g.lineWidth = px * 1.5
-    g.beginPath()
-    g.arc(size / 2, size / 2, r, from - arc / 2 - px / r, from + arc / 2 + px / r)
-    g.stroke()
-  }
-  return css(ink)
 }
 
 /**
  * Print round a disc's rim, whole however long the line is, in the middle of its run.
  * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {string} line @param {number} r
- * @param {{ face: string, ink?: string, from?: number, scale?: number, flip?: boolean, most?: number }} how `face`: the record's own lettering; `ink`: its colour, or none for it to be chosen from what it goes over; `from`: where its middle is, in radians; `scale`: the size of the letters, against TINY; `most`: the share of the way round it may take
+ * @param {{ face: string, ink: string, from?: number, scale?: number, flip?: boolean, most?: number, gap?: number, drop?: number }} how `face`: the lettering; `ink`: its colour; `from`: where its middle is, in radians; `scale`: the size of the letters, against TINY; `most`: the share of the way round it may take; `gap`: the room between two letters, and `drop`: how far in from the circle they stand, both against their size: by itself the middle of a capital is on the circle, along the top and along the bottom alike
  */
-function printAround(g, size, line, r, { face, ink, from = -Math.PI / 2, scale = 1, flip = false, most = 0.94 }) {
+function printAround(g, size, line, r, { face, ink, from = -Math.PI / 2, scale = 1, flip = false, most = 0.94, gap = 0.16, drop = 0.35 }) {
   g.textAlign = 'center'
   const spread = (/** @type {number} */ px) => {
     g.font = face.replace('{s}', String(px))
-    return [...line].map((ch) => (g.measureText(ch).width + px * 0.16) / r)
+    return [...line].map((ch) => (g.measureText(ch).width + px * gap) / r)
   }
   const natural = size * TINY * scale
   const turns = spread(natural).reduce((a, b) => a + b, 0)
   const px = natural * Math.min(1, (Math.PI * 2 * most) / turns)
   const steps = spread(px)
   const arc = steps.reduce((a, b) => a + b, 0)
-  g.fillStyle = ink ?? inkFor(g, size, r, px, from, arc)
+  g.fillStyle = ink
   // `flip`: along the bottom, where upright letters run the other way round.
   const way = flip ? -1 : 1
   let a = from - way * (arc / 2)
@@ -268,8 +233,7 @@ function printAround(g, size, line, r, { face, ink, from = -Math.PI / 2, scale =
     g.save()
     g.translate(size / 2 + r * Math.cos(a), size / 2 + r * Math.sin(a))
     g.rotate(a + (flip ? -Math.PI / 2 : Math.PI / 2))
-    // The middle of a capital on the circle, along the top and along the bottom alike.
-    g.fillText(ch, 0, px * 0.35)
+    g.fillText(ch, 0, px * drop)
     g.restore()
     a += (way * steps[i]) / 2
   })

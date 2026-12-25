@@ -1,6 +1,7 @@
-// Whether the small print reads: the spines, the rim of a printed disc and a plain silver one, over light, dark, middling
-// and busy covers. Every small square that holds letters has to tell them from what is round them by 4.5 to 1, as
-// WCAG 2 counts it. Drawn by the app's own painter in a hidden browser, with no graphics card.
+// Whether the small print reads: the spines, over light, dark, middling and busy covers, and the plain silver discs.
+// Every small square that holds letters has to tell them from what is round them by 4.5 to 1, as WCAG 2 counts it. The
+// tiny line round a translucent disc is not there to be read, and is not asked: tools/rim.mjs keeps it as it was. Drawn
+// by the app's own painter in a hidden browser, with no graphics card.
 //
 //   node tools/contrast.mjs [--shots]      --shots leaves the spines and discs in shots/contrast/
 import assert from 'node:assert/strict'
@@ -18,7 +19,7 @@ const LEAST = 4.5
 
 /** What runs beside the painter, in a worker like the app's. */
 const inside = `
-import { discPrint, silverDisc, spineLabel } from './src/art.js'
+import { silverDisc, spineLabel } from './src/art.js'
 import { loadFaces } from './src/lettering.js'
 
 // Where the letters are: whatever is written is written again, in black, on a sheet of its own.
@@ -105,7 +106,6 @@ addEventListener('message', async ({ data: { real, shots } }) => {
     await take('silver ' + n, silverDisc(album, 1024))
     for (const [name, cover] of covers) {
       await take('spine ' + name + ' ' + n, spineLabel(cover, album, 128))
-      await take('rim ' + name + ' ' + n, discPrint(cover, album, 1024))
     }
   }
   postMessage({ results, pictures })
@@ -149,7 +149,7 @@ try {
   /** @type {{ what: string, contrast: number, x: number, y: number, squares: number }[]} */
   const all = results
   assert.ok(all.every((r) => r.squares > 3), `no letters found: ${all.filter((r) => r.squares <= 3).map((r) => r.what)}`)
-  for (const kind of ['spine', 'rim', 'silver']) {
+  for (const kind of ['spine', 'silver']) {
     const of = all.filter((r) => r.what.startsWith(kind)).sort((a, b) => a.contrast - b.contrast)
     const failing = of.filter((r) => r.contrast < LEAST)
     console.log(`${failing.length ? 'FAIL' : 'ok '} ${kind}: ${of.length} prints, the worst square ${of[0].contrast.toFixed(2)} to 1${failing.length ? `; ${failing.length} under ${LEAST}, among them ${failing.slice(0, 4).map((r) => `${r.what} ${r.contrast.toFixed(2)} at ${r.x},${r.y}`).join('; ')}` : ''}`)
