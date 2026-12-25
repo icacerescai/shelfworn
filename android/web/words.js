@@ -57,7 +57,10 @@ export const OWN = {
     tutorial_browse_pointer: 'Press ← → to browse your discs',
     tutorial_open_pointer: 'Press OK to take out a case, and OK again to open it',
     tutorial_play_pointer: 'Pick a track with ↑ ↓ and press OK to play it',
-    tutorial_menu_pointer: 'Hold OK to open the menu: sort, case style & help'
+    tutorial_menu_pointer: 'Hold OK to open the menu: sort, case style & help',
+    tutorial_browse_pointer_comics: 'Press ← → to browse your comics',
+    tutorial_open_pointer_comics: 'Press OK to take out a comic and read it',
+    tutorial_menu_pointer_comics: 'Hold OK to open the menu: your folders, the look & help'
   },
   es: {
     collection: 'Colección de CDs',
@@ -111,7 +114,10 @@ export const OWN = {
     tutorial_browse_pointer: 'Apretá ← → para recorrer tus discos',
     tutorial_open_pointer: 'Apretá OK para sacar una caja, y otra vez para abrirla',
     tutorial_play_pointer: 'Elegí un tema con ↑ ↓ y apretá OK para reproducirlo',
-    tutorial_menu_pointer: 'Mantené apretado OK para abrir el menú: orden, cajas y ayuda'
+    tutorial_menu_pointer: 'Mantené apretado OK para abrir el menú: orden, cajas y ayuda',
+    tutorial_browse_pointer_comics: 'Apretá ← → para recorrer tus cómics',
+    tutorial_open_pointer_comics: 'Apretá OK para sacar un cómic y leerlo',
+    tutorial_menu_pointer_comics: 'Mantené apretado OK para abrir el menú: tus carpetas, el aspecto y la ayuda'
   }
 }
 export const WORDS = { en: { ...PC.en, ...OWN.en }, es: { ...PC.es, ...OWN.es } }

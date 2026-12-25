@@ -149,7 +149,7 @@ if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
 /** Everything the shelf has now. @returns {Thing[]} */
 const things = () => (collection === 'music' ? albums : collection === 'comics' ? comics?.items ?? [] : [...albums, ...comics?.items ?? []])
 /** A volume's series is where a disc's artist is, and it has no year: by themselves they have one order. */
-const rowsNow = () => createRows(things(), collection === 'comics' ? 'artist' : orderFor(remember('order')))
+const rowsNow = () => createRows(things(), collection === 'comics' ? 'artist' : orderFor(remember('order')), collection !== 'music')
 let rows = rowsNow()
 /** @param {Thing} thing @returns {import('./comics.js').Item | null} */
 const volumeOf = (thing) => (thing?.volume ? /** @type {import('./comics.js').Item} */ (thing) : null)
@@ -1352,7 +1352,7 @@ function render(onlyDiscs = false) {
 const guides = { /** The view they have come to. */ view: '', on: remember('guides') === 'on', by: /** @type {object | null} */ (null), says: /** @type {ReturnType<typeof groups>} */ ([]), /** By disc; `spot`: which of the view's places it is at; `slot`: the disc's place. @type {Map<string, { e: HTMLElement, spot: number, slot: number }>} */ shown: new Map() }
 
 function groupsNow() {
-  if (guides.by !== rows.row()) Object.assign(guides, { by: rows.row(), says: groups(rows.row(), rows.by()) })
+  if (guides.by !== rows.row()) Object.assign(guides, { by: rows.row(), says: groups(rows.row(), rows.by(), rows.ends) })
   return guides.says
 }
 /** @param {NonNullable<ReturnType<typeof groups>[number]>} says */
@@ -1765,6 +1765,7 @@ function goTo(at) {
 }
 /** The nearest of its places on the shelf, which goes round. @param {number} at */
 function slotOf(at) {
+  if (rows.ends) return at
   const from = Math.round(state.goal)
   const all = rows.row().length
   const ahead = albumAt(at - from, all)
@@ -1792,6 +1793,7 @@ function goToGroup(by) {
   if (by < 0) while (!firstOf(slot)) slot--
   do slot += by
   while (!firstOf(slot))
+  if (rows.hold(slot) !== slot) return goToSlot(rows.hold(slot))
   const says1 = says[albumAt(slot, says.length)]
   if (says1) say(() => groupName(says1), 1000)
   goToSlot(slot)
@@ -2052,11 +2054,11 @@ const existingUser = isExistingUser(remember)
 if (remember('tutorial') === null && existingUser) remember('tutorial', 'existing')
 void signature?.over.then(() => {
   hud.come(greeting) // there is nothing to find under the signature
-  tutorial.start({ manual: false, hasDiscs: hasGuide && albums.length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
+  tutorial.start({ manual: false, hasDiscs: hasGuide && things().length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
 })
 // On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
 const hint = document.getElementById('hint')
-if (hint) hint.hidden = !handheld || !albums.length || remember('hint') === 'seen'
+if (hint) hint.hidden = !handheld || !things().length || remember('hint') === 'seen'
 function hintSeen() {
   if (!hint || hint.hidden) return
   hint.hidden = true
@@ -2072,12 +2074,15 @@ let gone = 0
 
 /** Where they lie in rows: the focus goes some rows down, and nothing moves in the picture. @param {number} by */
 function changeRow(by) {
-  const { rows = 0 } = viewOf(state.view)
+  const { rows: wide = 0 } = viewOf(state.view)
+  // Past an end there is no row to go to.
+  const goal = state.goal + wide * by
+  if (Math.abs(rows.hold(goal) - goal) > wide / 2) return
   state.side -= by
   gone += by
   for (const [key, row] of held) held.set(key, row - by)
-  state.scroll += rows * by
-  state.goal += rows * by
+  state.scroll += wide * by
+  state.goal = rows.hold(goal)
 }
 
 function settleSoon() {
@@ -2088,7 +2093,8 @@ function settleSoon() {
   }, 180)
 }
 function scrollBy(/** @type {number} */ amount) {
-  state.goal += amount
+  // At an end it gives a little under the hand, and comes back.
+  state.goal = rows.hold(state.goal + amount, 0.35)
   checkBrowseTutorial()
   settleSoon()
   wake()
@@ -2215,6 +2221,7 @@ function goAlong(along, down, settles = true) {
   if (!down) return
   state.side += down / smaller
   if (Math.abs(state.side) > 0.5) changeRow(Math.sign(state.side))
+  if (rows.ends) state.side = Math.max(-0.5, Math.min(0.5, state.side))
 }
 
 /** How far a click may stray, in pixels. */
@@ -2370,11 +2377,11 @@ const browse = (/** @type {1 | -1} */ by) => {
   else if (c) {
     // Close up, only discs follow one another: a volume is taken out of the shelf.
     let slot = state.goal + by
-    while (volumeOf(rows.album(slot))) slot += by
-    choose(slot)
+    while (rows.hold(slot) === slot && volumeOf(rows.album(slot))) slot += by
+    if (rows.hold(slot) === slot) choose(slot)
   }
   else {
-    state.goal = Math.round(state.goal) + by
+    state.goal = rows.hold(Math.round(state.goal) + by)
     checkBrowseTutorial()
   }
 }
@@ -2530,7 +2537,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     touches: () => void turnTouches(),
     report: () => void report(),
     tutorial() {
-      tutorial.start({ manual: true, hasDiscs: hasGuide && albums.length > 0, blocked: false })
+      tutorial.start({ manual: true, hasDiscs: hasGuide && things().length > 0, blocked: false })
       hud.come()
     }
   },
@@ -2554,7 +2561,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? collection : null, sorts: collection !== 'comics', touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, sorts: (going ?? collection) !== 'comics', touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
     }
   }
 })
@@ -2579,7 +2586,8 @@ const tutorial = createTutorial({
   }
 })
 function checkBrowseTutorial() {
-  if (tutorial.step() === 0 && Math.abs(state.goal - tutorialOrigin) >= 0.8) tutorial.done('browse')
+  // Of one alone there is nothing to go along: trying is enough.
+  if (tutorial.step() === 0 && (Math.abs(state.goal - tutorialOrigin) >= 0.8 || (rows.ends && rows.row().length < 2))) tutorial.done('browse')
 }
 /** Renders the compact four-step tutorial pill when active. */
 function drawTutorial() {
@@ -2623,8 +2631,11 @@ function drawTutorial() {
   if (skipBtn) skipBtn.textContent = step === TUTORIAL_STEPS.length - 1 ? words.tutorial_done : words.tutorial_skip
   const pad = menu.padLabels()
   const mode = pad ? 'pad' : touched ? 'touch' : 'pointer'
-  const key = /** @type {keyof typeof words} */ (`tutorial_${TUTORIAL_STEPS[step]}_${mode}`)
-  let text = words[key] ?? ''
+  const comic = collection === 'comics'
+  // Of the comics nothing is played: until one is taken out, that is what is said.
+  const about = comic && TUTORIAL_STEPS[step] === 'play' ? 'open' : TUTORIAL_STEPS[step]
+  const said = (/** @type {string} */ what) => words[/** @type {keyof typeof words} */ (`tutorial_${about}_${mode}${what}`)]
+  let text = (collection === 'music' ? '' : said(comic ? '_comics' : '_all')) || said('') || ''
   if (pad) {
     const [play] = pad.extra.split(' ')
     text = text.replaceAll('{accept}', pad.accept).replace('{play}', play).replace('{menu}', pad.menu)
@@ -2977,7 +2988,10 @@ async function bringComics(shelf) {
       turned: () => wake(),
       covered(on) {
         underReader = on
-        if (on) rest()
+        if (on) {
+          rest()
+          tutorial.done(collection === 'comics' ? 'play' : 'open')
+        }
         else {
           render() // at once: the reader goes in this same moment
           wake()
@@ -2988,6 +3002,8 @@ async function bringComics(shelf) {
   }
   comics.set(shelf)
 }
+/** What the shelf is about to show, while its picture goes dark: the menu says it at once. @type {Collection | null} */
+let going = null
 /** Where each collection was left. @type {Map<Collection, number>} */
 const lefts = new Map()
 /** The shelf's row anew, for the collection of now. */
@@ -3004,21 +3020,27 @@ function fillRow() {
  * Changes what the shelf shows, in the dark. @param {Collection} to @param {string | null} [albumId] the disc to be in front @param {boolean} [close] and to be taken out
  */
 function showCollection(to, albumId = null, close = false) {
-  if (state.then || comics?.holds() || (to !== 'music' && !hasComics()) || (to !== 'comics' && !albums.length)) return
+  if ((state.then && !going) || comics?.holds() || (to !== 'music' && !hasComics()) || (to !== 'comics' && !albums.length)) return
   if (!albumId) remember('collection', to)
-  if (to === collection) return
+  if (to === (going ?? collection)) return
   touches.did('view')
   calmSnake()
+  going = to
+  menu.draw()
+  // Another one asked for while it goes dark takes its place.
   cut(() => {
+    going = null
+    if (to === collection) return
     putBack()
     lefts.set(collection, Math.round(state.goal))
     collection = to
     fillRow()
     settleView()
-    state.goal = state.scroll = albumId ? rows.placeOf(albumId) : lefts.get(to) ?? 0
+    state.goal = state.scroll = albumId ? rows.placeOf(albumId) : rows.hold(lefts.get(to) ?? 0)
     state.side = 0
     zoomRest(true)
     controls()
+    drawTutorial()
     if (close) void bringClose(rows.album(state.goal))
   })
 }

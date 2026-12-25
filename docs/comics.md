@@ -4,6 +4,8 @@ A beta. The person chooses the folders in the menu, in Comics folders. They are 
 
 With discs and comics, the menu has Show: Music, Comics, or All together. Without comics nothing of this is there, and the shelf is drawn as before.
 
+A shelf with volumes on it shows each one once, and has two ends, until there are so many (72) that going round shows none twice. Discs by themselves go round always.
+
 ## Which way it is read
 
 The first of these that says so:
@@ -32,6 +34,7 @@ The direction decides the side of the spine, so in Shelf a manga stands turned r
 node tools/comics/made.mjs                              # a made-up collection, in dist/comics
 node tools/comics/walk.mjs [phone|pc] [manga|comic|ask|rest]  # from the shelf to the page and back, in a hidden Chrome
 node tools/comics/only.mjs [phone|pc]                      # comics and no music, from the first panel
+node tools/comics/few.mjs [menu|few|phone]                # one, two or three volumes, what the menu says, and the first hints
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
 ```
 

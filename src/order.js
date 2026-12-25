@@ -50,18 +50,18 @@ const letter = (/** @type {string} */ name) => {
 /**
  * What the first disc of each group says, by its place in the row; null for the others. A letter, or
  * a year, or its decade when there are many years.
- * @param {Named[]} row in that order @param {Order} by
+ * @param {Named[]} row in that order @param {Order} by @param {boolean} [ends] it does not go round
  * @returns {({ letter: string } | { year: number | null, decade: boolean } | null)[]}
  */
-export function groups(row, by) {
+export function groups(row, by, ends = false) {
   const decade = new Set(row.map((a) => a.year)).size > 12
   const says = row.map((a) => {
     if (by !== 'year') return { letter: letter(by === 'artist' ? a.artist : a.title) }
     return { year: a.year && decade ? Math.floor(a.year / 10) * 10 : a.year, decade }
   })
   const keys = says.map((s) => JSON.stringify(s))
-  // The row has no ends: before the first one comes the last.
-  return says.map((s, i) => (keys[i] !== keys.at(i - 1) || (i === 0 && new Set(keys).size === 1) ? s : null))
+  // Where the row has no ends, before the first one comes the last.
+  return says.map((s, i) => (keys[i] !== keys.at(i - 1) || (i === 0 && (ends || new Set(keys).size === 1)) ? s : null))
 }
 
 /**
