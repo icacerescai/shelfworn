@@ -177,5 +177,5 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     server.closeAllConnections()
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
-  return { page, phone, port, lookups, wrong, tellPage, close }
+  return { page, phone, port, lookups, wrong, tellPage, close, pid: Number(browser.process()?.pid) }
 }

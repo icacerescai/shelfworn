@@ -1,0 +1,42 @@
+name: zoom cost
+
+# What each view costs at normal size and at the farthest, beside what it costs on main, when what draws or frames it
+# changes. It reports and never fails: a runner has no graphics card, so its times only compare one with another.
+on:
+  pull_request:
+    paths: [src/zoom.js, src/layouts.js, src/stage.js, 'src/views/**', tools/zoom-cost.mjs, .github/workflows/zoom-cost.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zoom-cost-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cost:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, ref: '${{ github.event.pull_request.base.sha || ''main'' }}', path: base }
+      - uses: ./.github/actions/ready
+      - run: npm ci --prefix base
+      # The same measure for both, and the made-up phone that says which browser it is.
+      - name: Measure main
+        shell: bash
+        run: |
+          cp tools/zoom-cost.mjs tools/made-phone.mjs base/tools/
+          cd base && node tools/zoom-cost.mjs --out ../main.json
+      - name: Measure this
+        run: node tools/zoom-cost.mjs --out branch.json
+      - name: One beside the other
+        shell: bash
+        run: node tools/zoom-cost.mjs --compare main.json branch.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zoom-cost
+          path: '*.json'
