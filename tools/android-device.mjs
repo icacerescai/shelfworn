@@ -173,7 +173,7 @@ async function buttonsCome(name) {
     const { box } = await buttons()
     const picture = sharp(await adb('exec-out', 'screencap', '-p'))
     const { width = 0 } = await picture.metadata()
-    const { channels } = await picture.extract({ left: Math.min(width - 2, Math.round((box.x + box.width * 0.3) * scale)), top: Math.round((box.y + box.height * 0.3) * scale), width: Math.max(2, Math.round(box.width * 0.4 * scale)), height: Math.max(2, Math.round(box.height * 0.4 * scale)) }).greyscale().stats()
+    const { channels } = await picture.extract({ left: Math.min(width - 2, Math.round((box.x + box.width * 0.3) * scale)), top: Math.round((box.y + box.height * 0.3) * scale), width: Math.max(2, Math.round(box.width * 0.4 * scale)), height: Math.max(2, Math.round(box.height * 0.4 * scale)) }).greyscale().png().toBuffer().then((part) => sharp(part).stats())
     return channels[0].max
   }
   await until(async () => { const b = await buttons(); return !b.shown && b.opacity === 0 }, 'the buttons to leave')
@@ -186,6 +186,7 @@ async function buttonsCome(name) {
   await shot(`${name}-back`)
   console.log(`    the menu's button: ${JSON.stringify({ gone, there, says })}`)
   assert.ok(says.shown && says.opacity === 1, 'a tap at the bottom did not bring the buttons')
+  assert.ok(there > gone + 60, 'the page says that the buttons are there, and the screen does not show them')
 }
 
 await rm(SHOTS, { recursive: true, force: true })
@@ -280,6 +281,12 @@ try {
   const reading = performance.now()
   await tap(await middle('#done'))
   await wait(2500)
+  // On a slow machine a tap can last so long that it selects a word instead.
+  if (await page(() => String(getSelection()))) {
+    await page(() => getSelection()?.removeAllRanges())
+    await tap(await middle('#done'))
+    await wait(2500)
+  }
   await shot('03-reading')
   let listing = 0
   await until(async () => {
