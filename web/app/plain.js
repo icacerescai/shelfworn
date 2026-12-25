@@ -2,7 +2,7 @@
 import { USUAL, volumeFor } from './loudness.js'
 import { SAYS } from './words.js'
 
-/** @param {import('./words.js').Language} language */
+/** @param {import('./words.js').Language} language @returns {Promise<import('../../src/art.js').Album[]>} what it shows */
 export async function showPlain(language) {
   const says = SAYS[language]
   document.body.className = 'flat'
@@ -42,4 +42,5 @@ export async function showPlain(language) {
     list.append(item)
   }
   root.replaceChildren(Object.assign(document.createElement('p'), { textContent: says.plain }), list)
+  return albums
 }
