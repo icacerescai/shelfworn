@@ -2,7 +2,9 @@
 // so node --test can check it.
 import { Quaternion, Vector3 } from 'three'
 import { VIEWS } from './views/index.js'
-import { DEG, easeOut, ENTER } from './views/pose.js'
+import { DEG, easeOut, ENTER, reachOf } from './views/pose.js'
+
+export { reachOf }
 
 /** @typedef {import('./views/pose.js').View} View */
 /** @typedef {import('./views/pose.js').Pose} Pose */
@@ -24,9 +26,6 @@ export function poseAt(view, o, t, which) {
   const late = 1 - easeOut(t / ENTER)
   return late <= 0.0001 ? view.place(o, which) : view.arrive(o, late, t, which)
 }
-
-/** How many cases are drawn before and after the one in focus. @param {View} view @param {boolean} [light] whether the drawing is the light one */
-export const reachOf = (view, light) => (light && view.short) || view.reach
 
 const halfTan = (/** @type {number} */ fov) => Math.tan((fov * DEG) / 2)
 /** How far a lens stands from the cases for them to look the same size through it. */
@@ -106,7 +105,7 @@ export function poseBetween(mix, o, t, fov, which) {
     const part = mix[view.id]
     if (part === 0) continue
     // Out of the picture it waits just outside, so it comes back from near.
-    const [before, after] = reachOf(view, which.light)
+    const [before, after] = reachOf(view, which.light, which.wider)
     const pose = poseAt(view, Math.max(-before - 1.5, Math.min(after + 1.5, o)), t, which)
     pose.position.z += standBack(view.fov)
     position.addScaledVector(pose.position, part)

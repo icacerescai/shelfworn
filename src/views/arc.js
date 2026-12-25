@@ -22,6 +22,7 @@ export const arc = {
   whole: true,
   fov: 42.7,
   reach: [4, 3],
+  deep: 5,
   pull: [-0.0028, 0],
   place,
   arrive(o, late, t) {

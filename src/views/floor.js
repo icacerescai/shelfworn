@@ -36,6 +36,7 @@ export const floor = {
   reach: [17, 17],
   pull: [-0.0027, -0.003],
   dim: 0.5,
+  across: 1.15, // seven of them side by side, at the depth they lie
   guide: [-6.9, -4.5, -2, 0.5, 3, 4.9].map((x) => spot(x, 6.5)),
   rows: ROW,
   place,

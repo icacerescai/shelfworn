@@ -1,7 +1,7 @@
 // Sleeves in a record shop's crate: one behind another, facing the viewer, seen from a little above.
 // The ones already flipped past lean over towards the viewer and lie there, showing their backs.
 import { Vector3 } from 'three'
-import { DEG, spot, turn } from './pose.js'
+import { DEG, reachOf, spot, turn } from './pose.js'
 
 const REACH = /** @type {[number, number]} */ ([7, 10])
 const SHORT = /** @type {[number, number]} */ ([7, 6]) // the farthest are a line each
@@ -15,7 +15,7 @@ const smooth = (/** @type {number} */ t) => {
 }
 
 /** @param {number} o @param {import('./pose.js').Which} which */
-const place = (o, { chance, light }) => {
+const place = (o, { chance, light, wider = 1 }) => {
   const past = Math.max(0, -o)
   const behind = Math.max(0, o)
   const fallen = smooth(past)
@@ -24,8 +24,8 @@ const place = (o, { chance, light }) => {
   // Upright they lean back a little on the next one; flipped, each lies on top of the one before it.
   const under = Math.max(0, past - 1)
   const lean = -8 + 71 * fallen
-  // Past the last one drawn there is nothing to see: they come down from over the picture, taller where the light drawing is seen: a telephone.
-  const high = (light ? 32 : 24) * Math.min(4, Math.max(0, behind - (light ? SHORT : REACH)[1]))
+  // Past the last one drawn there is nothing to see: they come down from over the picture, taller where the light drawing is seen: a telephone. Seen farther off, that is higher up, and they are farther back too.
+  const high = (light ? 32 : 24) * wider ** 2 * Math.min(4, Math.max(0, behind - reachOf(crate, light, wider)[1]))
   const foot = new Vector3((chance[0] - 0.5) * 0.9 * loose, high - TALL - 0.7 * fallen - 0.95 * under, 1.3 * fallen + 0.5 * under - APART * behind)
   const position = foot.add(new Vector3(0, TALL * Math.cos(lean * DEG), TALL * Math.sin(lean * DEG)))
   position.applyQuaternion(LOOK).add(new Vector3(0, -0.1, -32.5))
@@ -39,6 +39,7 @@ export const crate = {
   fov: 42.7,
   reach: REACH,
   short: SHORT,
+  deep: 5,
   pull: [-0.003, 0.0052],
   out: [0, 2.4, 0],
   dim: 0.8,
