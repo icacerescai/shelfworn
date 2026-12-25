@@ -98,7 +98,10 @@ async function telephone() {
   /** Which of the menu's three size buttons have nothing to do, after one of them is pressed. @param {string} [press] */
   const sizes = (press) => page.evaluate((press) => {
     const button = (/** @type {string} */ name) => /** @type {HTMLButtonElement} */ (document.querySelector(`#menu button[aria-label="${name}"]`))
-    if (press) button(press).click()
+    if (press) {
+      button(press).focus() // as a remote has it
+      button(press).click()
+    }
     return ['Closer', 'Farther', 'Normal size'].filter((name) => button(name).disabled)
   }, press)
   const open = async () => {
@@ -179,6 +182,7 @@ async function telephone() {
     assert.deepEqual(await sizes(), ['Normal size'], 'the menu at normal size')
     assert.deepEqual(await sizes('Farther'), [], 'the menu a step farther')
     assert.deepEqual(await sizes('Farther'), ['Farther'], 'the menu at the farthest')
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Closer', 'the focus was left on a button with nothing to do')
     assert.deepEqual(await sizes('Normal size'), ['Normal size'], 'the menu back at normal size')
     await until((s) => s.toZ === UPRIGHT, 'normal size from the menu')
     await page.keyboard.press('Escape')
