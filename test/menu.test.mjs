@@ -323,6 +323,7 @@ test('every section, second level, size control, tutorial trigger and Back focus
       level: 0.75,
       muted: false,
       video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
+      guide: true,
       zoom: 1.25,
       zoomed: true,
       full: false,
@@ -379,6 +380,13 @@ test('every section, second level, size control, tutorial trigger and Back focus
     guideBtn.click()
     assert.equal(h.panel.open, false)
     assert.ok(called.includes('tutorial'))
+    // Where the page has no guide to show, the menu does not offer one.
+    state.guide = false
+    menu.openSection('help')
+    assert.equal(guideBtn.hidden, true)
+    state.guide = true
+    menu.draw()
+    assert.equal(guideBtn.hidden, false)
 
     // Look & Video: compact Size control calls farther, closer, normal, and Fine-tune opens Level 2 video settings.
     menu.openSection('look')

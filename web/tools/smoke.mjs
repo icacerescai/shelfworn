@@ -23,6 +23,9 @@ for (const path of ['/', '/es/']) for (const screen of /** @type {const} */ (['d
       const stage = document.querySelector('#stage')
       return cds?.albums?.length > 0 && cds.shown() && cds.placed().length > 0 && !document.body.classList.contains('outside') && stage && getComputedStyle(stage).visibility === 'visible' && stage.getBoundingClientRect().width > 0
     }, { timeout: 120000 })
+    // The guide is the app's: here nothing would show it.
+    assert.equal(await v.page.evaluate(() => /** @type {any} */ (window).cds.tutorial.active()), false, 'a guide that nobody sees has started')
+    assert.equal(await v.page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu [data-act="tutorial"]')).hidden), true, 'the menu offers a guide that is not here')
     // Look at the collection area, excluding navigation: a visible canvas alone could still be black.
     const screenshot = await v.page.screenshot({ type: 'png' })
     const { width = 0, height = 0 } = await sharp(screenshot).metadata()

@@ -84,13 +84,22 @@ try {
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
   ok('the arrows and OK choose the folder and show the collection')
 
+  // The guide of the first time speaks of what a remote has.
+  const guide = () => page.$eval('#tutorial', (e) => (/** @type {HTMLElement} */ (e).hidden ? '' : e.querySelector('.tut-msg')?.textContent ?? ''))
+  const guided = async (/** @type {RegExp} */ says) => {
+    for (const end = performance.now() + 10000; !says.test(await guide()); await wait(60)) assert.ok(performance.now() < end, `the guide does not say ${says} but ${JSON.stringify(await guide())}`)
+  }
+  await guided(/← →/)
+
   const from = (await state()).goal
   await press('ArrowRight')
   await until((s) => s.goal === from + 1, 'the next disc')
+  await guided(/Press OK .* case/)
   await press('Enter')
   await until((s) => s.out, 'the disc comes out')
   await press('Enter')
   await until((s) => s.opening && s.open > 0.95 && s.list === 9, 'the case opens, with its tracks')
+  await guided(/↑ ↓ .* OK/)
   await press('ArrowDown')
   await press('ArrowDown')
   await until((s) => s.over === 1, 'down goes along the tracks')
@@ -115,6 +124,7 @@ try {
   await press('MediaPlayPause')
   await heard('resume')
   await knows(true)
+  await guided(/Hold OK/)
   ok('a disc is taken out and opened; paused before its second track sounds, it stays quiet, and then plays it')
 
   await press('MediaPlayPause')
@@ -216,12 +226,36 @@ try {
   await press('ArrowDown')
   await until((s) => s.focus !== next.section && s.dialog === 'menu', 'down into the section')
   await shot('menu')
+  assert.equal(await guide(), '', 'opening the menu does not end the guide')
+  // From a second level Back goes to the first, and the app stays in front.
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu [data-sub="video"]')).click())
+  await page.waitForSelector('#menu .video-fine:not([hidden])')
+  phone.heard.length = 0
+  await tellPage({ event: 'back' })
+  await page.waitForSelector('#menu .video-fine', { hidden: true })
+  await wait(300)
+  assert.equal((await state()).dialog, 'menu', 'Back closed the whole menu')
+  assert.deepEqual(phone.heard, [], 'Back in the second level of the menu left the app')
   await tellPage({ event: 'menu' })
   await until((s) => s.dialog === '' && s.focus === '', 'the menu closes, and keeps nothing of the keyboard')
   await press('ArrowRight')
   await press('Enter')
   await until((s) => s.out && s.dialog === '', 'OK is for the shelf again')
-  ok('the menu opens, is walked with the arrows, and closes')
+  ok('the menu opens, is walked with the arrows, goes back a level at a time, and closes')
+
+  // Seen again with music on: the next song is nobody's doing, and the guide waits for the person.
+  await tellPage({ event: 'back' })
+  await until((s) => !s.out, 'back on the shelf')
+  await knows(true)
+  await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.start({ manual: true, hasDiscs: true, blocked: false }))
+  await guided(/← →/)
+  const before = phone.index
+  phone.move({ index: before + 1, at: 0 })
+  await page.waitForFunction((id) => /** @type {any} */ (window).cds.now.trackId === id, {}, phone.songs[before + 1].id)
+  await guided(/← →/)
+  await tellPage({ event: 'back' })
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden)
+  ok('the guide waits for the person, whatever the music does')
 
   assert.deepEqual(wrong, [])
 } finally {
