@@ -21,7 +21,8 @@ import { metricsOf, wearOf } from './metrics.js'
  *   metrics: VolumeMetrics,
  *   triangles: number,
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
- *   setPage: (picture: PagePicture) => void,
+ *   setPage: (picture: PagePicture | HTMLCanvasElement) => void,
+ *   setInside: (picture: HTMLCanvasElement, page?: boolean) => void,
  *   setFocus: (much: number) => void,
  *   dispose: () => void
  * }} VolumeObject
@@ -98,10 +99,10 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
   const backTex = trackTex(makeTexture(backCanvas, anisotropy))
   const spineTex = trackTex(makeTexture(spineCanvas, anisotropy))
   const blockTex = trackTex(makeTexture(pageBlockCanvas, anisotropy))
-  let pageTex = trackTex(makeTexture(
+  let pageTex = makeTexture(
     initialPage instanceof Promise ? drawInteriorPage(volume, volume.at, Math.round(coverWidth * 0.5)).image : initialPage.image,
     anisotropy
-  ))
+  )
 
   const frontPivot = new Group()
   frontPivot.name = 'frontPivot'
@@ -123,12 +124,17 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
 
   /** @type {Mesh | null} */
   let firstPageMesh = null
+  /** @type {import('three').ShaderMaterial} */
+  let insideMat
+  /** @type {Mesh | null} */
+  let flap = null
 
   if (isComic) {
     const g = createComicGeometry(metrics)
     const innerTex = trackTex(makeTexture(dress?.inside ?? drawComicInsideCover(volume), anisotropy))
     const innerMat = trackMat(createPaperMaterial({ room, map: innerTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const stapleMat = trackMat(createStapleMaterial(room))
+    insideMat = innerMat
     flexMaterials.push(innerMat)
     flattenMaterials.push(innerMat)
 
@@ -150,6 +156,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
     const flapTex = trackTex(makeTexture(dress?.back ?? drawFlap(volume), anisotropy))
     const boardMat = trackMat(createPaperMaterial({ room, map: boardTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const flapMat = trackMat(createCoverMaterial({ room, map: flapTex, gloss: 0.25, wide: 0.32, sheen: wear.sheen * 0.85, wear: wear.edgeWear, openSign: metrics.openSign }))
+    insideMat = boardMat
     flexMaterials.push(boardMat, flapMat)
     flattenMaterials.push(boardMat, flapMat)
 
@@ -164,20 +171,31 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
     frontPivot.position.set(metrics.hingeX, 0, metrics.thickness / 2)
     frontPivot.add(new Mesh(trackGeo(g.frontCover), frontMat))
     frontPivot.add(new Mesh(trackGeo(g.innerBoard), boardMat))
-    frontPivot.add(new Mesh(trackGeo(g.flap), flapMat))
+    flap = new Mesh(trackGeo(g.flap), flapMat)
+    frontPivot.add(flap)
     frontPivot.add(new Mesh(trackGeo(g.edgeCap), frontMat))
     group.add(frontPivot)
   }
 
   let disposed = false
 
-  /** Replaces the interior first page picture (e.g. when async PageSource resolves). @param {PagePicture} picture */
+  /** Replaces the interior first page picture (e.g. when async PageSource resolves). @param {PagePicture | HTMLCanvasElement} picture */
   function setPage(picture) {
     if (disposed) return
     // Another size needs another texture: the card keeps the room of the first.
     pageTex.dispose()
-    pageTex = trackTex(makeTexture(/** @type {HTMLCanvasElement} */ (picture.image), anisotropy))
+    pageTex = makeTexture(/** @type {HTMLCanvasElement} */ ('image' in picture ? picture.image : picture), anisotropy)
     pageMat.uniforms.uMap.value = pageTex
+  }
+  /** What the inside of the cover shows: the page already read, when it is open at two. @type {import('three').Texture | null} */
+  let insideTex = null
+  /** @param {HTMLCanvasElement} picture @param {boolean} [page] it is a page, which the flap would cover */
+  function setInside(picture, page = false) {
+    if (disposed) return
+    insideTex?.dispose()
+    insideTex = makeTexture(picture, anisotropy)
+    insideMat.uniforms.uMap.value = insideTex
+    if (flap) flap.visible = !page
   }
 
   if (initialPage instanceof Promise) {
@@ -213,8 +231,10 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
     for (const g of geometries) g.dispose()
     for (const m of materials) m.dispose()
     for (const t of textures) t.dispose()
+    pageTex.dispose()
+    insideTex?.dispose()
     group.clear()
   }
 
-  return { group, frontPivot, volume, metrics, triangles, setOpen, setPage, setFocus, dispose }
+  return { group, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setFocus, dispose }
 }

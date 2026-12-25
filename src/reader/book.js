@@ -1,6 +1,6 @@
 // What is seen together when a book is open, and what is printed on each side of a sheet. Pure: node --test checks it.
 
-/** The volume, as the three parts of the app pass it on. @typedef {{ id: string, series: string, number: number | string, title: string, pages: number, rtl: boolean, at: number }} Volume */
+/** The volume, as the three parts of the app pass it on. @typedef {{ id: string, series: string, number: number | string | null, title: string, pages: number, rtl: boolean, at: number }} Volume */
 /**
  * The pages seen at once, from 0. `before` is on the side already read and is read first; `after`, on the side still to
  * read. The same page in both is a drawing over the two. One page at a time is always `after`.

@@ -19,10 +19,10 @@ export function controllerLabels(id) {
 }
 
 /**
- * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, reports: boolean, guide?: boolean, language: string }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * How things are. `comics`: there can be some; `collection`: what the shelf shows, null when there is nothing to choose; `sorts`: it has more than one order; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, collection?: string | null, sorts?: boolean, reports: boolean, guide?: boolean, language: string }} Now
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial'} Act
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, show?: (what: string) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -42,6 +42,7 @@ const ICONS = {
   quit: 'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
+  comicFolders: 'M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h11M8.5 8h6M8.5 11h4',
   keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
   touches: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M7.2 9.5a4.8 4.8 0 1 1 8.6 0',
   still: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M16 4l4 4M20 4l-4 4',
@@ -284,6 +285,9 @@ export function createMenu(opener, panel, page) {
   const lyricsBtn = button('lyrics', 'chip wide')
   const transportRow = make('div', 'transport-row', make('div', 'transport-btns', button('before', 'tbtn'), button('play', 'tbtn main-play'), button('after', 'tbtn')), lyricsBtn)
   const volRow = make('div', 'line vol-row', button('mute', 'round'), level, volSays)
+  const showLabel = make('p', 'sec-label')
+  const shows = choice(['music', 'comics', 'all'], (key) => page.show?.(key))
+  shows.classList.add('shows')
   const orderLabel = make('p', 'sec-label')
   const order = choice(['artist', 'album', 'year'], page.order)
   const jumpRow = make('div', 'jump-row', button('first', 'jump-btn'), button('groupBefore', 'jump-btn'), button('groupAfter', 'jump-btn'), button('last', 'jump-btn'))
@@ -292,11 +296,12 @@ export function createMenu(opener, panel, page) {
   const refresh = make('button', 'row-action refresh-btn')
   refresh.addEventListener('click', () => /** @type {HTMLElement} */ (document.getElementById('fresh')).click())
   const foldersBtn = button('folders', 'row-action', icon('chevR'))
+  const comicsBtn = button('comicFolders', 'row-action', icon('chevR'))
   const quitBtn = button('quit', 'row-action quit-btn')
   main.append(
     make('section', 'play-block', nowRow, seek, transportRow, volRow),
-    make('section', 'shelf-block', orderLabel, order, jumpRow, guidesBtn),
-    make('section', 'ends', refresh, foldersBtn, quitBtn)
+    make('section', 'shelf-block', showLabel, shows, orderLabel, order, jumpRow, guidesBtn),
+    make('section', 'ends', refresh, foldersBtn, comicsBtn, quitBtn)
   )
 
   // --- Section 2: Look & Video (Level 1 + Level 2 Fine-tune) -----------------------------------------
@@ -497,6 +502,7 @@ export function createMenu(opener, panel, page) {
       if (b(act).title !== label) b(act).title = label
     }
     shape('folders', 'folders', words.menu_folders)
+    shape('comicFolders', 'comicFolders', words.menu_comic_folders)
     shape('quit', 'quit', words.menu_quit)
     shape('farther', 'farther', words.menu_farther, '')
     shape('closer', 'closer', words.menu_closer, '')
@@ -519,6 +525,9 @@ export function createMenu(opener, panel, page) {
 
     b('full').hidden = !now.canFill
     b('folders').hidden = !now.folders
+    b('comicFolders').hidden = !now.comics
+    showLabel.hidden = shows.hidden = !now.collection
+    orderLabel.hidden = order.hidden = now.sorts === false
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     b('report').hidden = !now.reports
     b('lyrics').hidden = now.lyrics === null
@@ -559,6 +568,12 @@ export function createMenu(opener, panel, page) {
       pressed(e, key === now.order)
     }
     say(orderLabel, words.menu_order)
+    for (const e of shows.children) {
+      const { key } = /** @type {HTMLElement} */ (e).dataset
+      say(e, words[/** @type {'show_music'} */ (`show_${key}`)])
+      pressed(e, key === now.collection)
+    }
+    say(showLabel, words.menu_show)
     say(caseLabel, words.menu_case_style)
     say(sizeLabel, words.menu_size)
     say(videoLabel, words.menu_video_quality)
@@ -749,6 +764,8 @@ export function createMenu(opener, panel, page) {
     const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
     const moved = directions.read(pressed, pad?.axes ?? [], time)
     const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : pressed[i] && !held[i]
+    // The reader has the controller while it is there.
+    if (page.reading?.()) return void (held = pressed)
     if (hit(9) && panel.open) panel.close()
     else if (hit(9) && !document.querySelector('dialog[open]')) open()
     else if (panel.open) {
@@ -823,6 +840,7 @@ export function createMenu(opener, panel, page) {
       level.setAttribute('aria-label', to.menu_volume)
       touchLevel.setAttribute('aria-label', to.menu_touch_volume)
       order.setAttribute('aria-label', to.menu_order)
+      shows.setAttribute('aria-label', to.menu_show)
       language.setAttribute('aria-label', to.language)
       draw()
     }

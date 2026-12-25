@@ -3,6 +3,7 @@ import { createDirectionRepeater, watchControllers } from '../controller-input.j
 import { firstOf, lastOf, openingsOf, openingWith, placeOf, sidesOf, startOf, wanted } from './book.js'
 import { createCloser } from './closer.js'
 import { createHand, pagesFor } from './hand.js'
+import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
 import { createPainter, roomOf } from './paint.js'
 import { createPaper } from './paper.js'
@@ -11,6 +12,8 @@ import { fill, WORDS } from './words.js'
 
 /** @typedef {import('./book.js').Volume} Volume */
 /** @typedef {{ sound: number, light: number }} Tastes from 0 to 1 each */
+/** How it was when it was closed: the picture of the screen, and where in it the page already read and the next one are. @typedef {{ canvas: HTMLCanvasElement, at: number, rtl: boolean, before: Rect | null, after: Rect | null }} Last */
+/** @typedef {{ x: number, y: number, width: number, height: number }} Rect */
 /** The music that plays meanwhile. @typedef {{ playing: () => boolean, title: () => string, toggle: () => void }} Music */
 
 const ORDINARY = 1.42 // a page's height by its width, until one is known
@@ -22,13 +25,13 @@ const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
 /**
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
- *   left?: (at: number) => void, closed?: () => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
+ *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
  *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', audio?: () => BaseAudioContext, still?: () => boolean
  * }} how `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
  */
-export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = { sound: 0.6, light: 0.35 }, tasted = () => {}, language = 'en', audio = () => new AudioContext({ latencyHint: 'interactive' }), still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
+export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, language = 'en', audio = () => new AudioContext({ latencyHint: 'interactive' }), still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const words = WORDS[language]
   /** Which way the next page is: 1 at the right, -1 at the left. Everything that has a side asks this and nothing else. */
   let way = volume.rtl ? -1 : 1
@@ -211,7 +214,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     want()
     keep()
     if (!stack.fanning()) number.hidden = true
-    if (first && pages.print(seenNow()[0])) {
+    // A page that cannot be opened is said, and not waited for.
+    if (first && (pages.print(seenNow()[0]) || pages.failed(seenNow()[0]))) {
       first = false
       root.classList.add('open')
     }
@@ -351,8 +355,17 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (ended) return
     keep()
     paper.close()
-    end()
-    closed()
+    // The last picture, whole and still, is for whoever puts the book back: it is taken before the screen is let go.
+    closer.back(true)
+    if (stack.held() || moves) stack.set(openings.length, stack.place())
+    draw()
+    const { width: w, height: h, top, spine } = layout(seenNow())
+    const rect = (/** @type {number | null} */ n, /** @type {number} */ side) => (n === null ? null : { x: two ? Math.min(spine, spine + side * w) : bounds().left, y: top, width: w, height: h })
+    try {
+      closed({ canvas, at: kept, rtl: way < 0, before: two ? rect(now().before, -way) : null, after: rect(now().after, way) })
+    } finally {
+      end()
+    }
   }
 
   let takenAt = 0
@@ -419,7 +432,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   // --- The bar ----------------------------------------------------------------------------------------------
   const bar = createBar({
-    words, pages: volume.pages, rtl: volume.rtl, music, mode, title: `${volume.series} · ${volume.number}`,
+    words, pages: volume.pages, rtl: volume.rtl, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
     go: goTo, close: shut, reads: readTo,
     tasted(which) {
       tasted({ ...mode })
@@ -592,7 +605,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   }
 
   return {
-    turn, readTo, goTo, close: shut, end, wake,
+    turn, readTo, goTo, close: shut, end, wake, back,
     /** For the checks: what is going on. */
     state: () => ({
       place: stack.place(), page: firstOf(now()), last: lastOf(now()), seen: seenNow(), openings: openings.length, two, drawn, blank, fanning: stack.fanning(), asks: Boolean(asks), moves: Boolean(frame) || awaited !== null, doing: hand.doing(), turned: stack.turned(), edge: stack.sheets().find((s) => Math.abs(s.edge) < 1)?.edge ?? null,

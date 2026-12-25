@@ -2,15 +2,24 @@
 // And it works out the sound of paper, once.
 import { makePaper } from './paper.js'
 
-/** @typedef {{ job: number, blob: Blob, one: [number, number] | null, double: [number, number] | null, small: [number, number] | null, keep: boolean }} Job `one` and `double`: the room a page has, and a drawing over two; `keep`: give the small one back as a file too */
+/** @typedef {{ job: number, blob: Blob, one: [number, number] | null, double: [number, number] | null, small: [number, number] | null, keep: boolean, cover?: number }} Job `cover`: instead of all that, only a file with the front of the volume so many pixels wide; `one` and `double`: the room a page has, and a drawing over two; `keep`: give the small one back as a file too */
 /** @typedef {{ job: number, error?: string, width: number, height: number, sharp?: ImageBitmap, small?: ImageBitmap, file?: Blob }} Done */
 
 /** @param {Job} job @returns {Promise<Done>} */
-async function open({ job, blob, one, double, small, keep }) {
+async function open({ job, blob, one, double, small, keep, cover }) {
   const whole = await createImageBitmap(blob)
   const { width, height } = whole
   /** @type {Done} */
   const done = { job, width, height }
+  if (cover) {
+    // Of a jacket that is drawn whole, the front is about half.
+    const part = Math.min(1, cover / (width > height ? width / 2 : width))
+    const paper = new OffscreenCanvas(Math.max(1, Math.round(width * part)), Math.max(1, Math.round(height * part)))
+    const at = await createImageBitmap(whole, { resizeWidth: paper.width, resizeHeight: paper.height, resizeQuality: 'high' })
+    paper.getContext('2d')?.drawImage(at, 0, 0)
+    whole.close()
+    return { ...done, small: at, file: await paper.convertToBlob({ type: 'image/webp', quality: 0.85 }) }
+  }
   if (small) {
     done.small = await createImageBitmap(whole, { resizeWidth: small[0], resizeHeight: small[1], resizeQuality: 'medium' })
     if (keep) {

@@ -34,6 +34,20 @@ export function createKeep(name = 'shelfworn-reader') {
     get: async (key) => answer((await base()).transaction('kept').objectStore('kept').get(key)),
     /** It is written once this is done, whatever happens to the app then. @param {string} key @param {unknown} value */
     put: (key, value) => put('kept', key, value),
+    /** All that was kept under names that begin so, by the rest of the name. @param {string} start @returns {Promise<Map<string, any>>} */
+    async all(start) {
+      const store = (await base()).transaction('kept').objectStore('kept')
+      const range = IDBKeyRange.bound(start, `${start}\uffff`)
+      const [keys, values] = await Promise.all([answer(store.getAllKeys(range)), answer(store.getAll(range))])
+      return new Map(keys.map((key, i) => [String(key).slice(start.length), values[i]]))
+    },
+    /** The cover as the shelf shows it, for the next start; `mark` is its file's, and another one is another cover. @param {string} id @param {string} mark @returns {Promise<Blob | null>} */
+    async cover(id, mark) {
+      const kept = await answer((await base()).transaction('smalls').objectStore('smalls').get(['cover', id]))
+      return kept?.mark === mark ? kept.file : null
+    },
+    /** @param {string} id @param {string} mark @param {Blob} file */
+    keepCover: (id, mark, file) => put('smalls', ['cover', id], { mark, file }),
     /** The small pages of one volume. @param {string} id @returns {import('./pages.js').Smalls} */
     smalls: (id) => ({
       async all() {

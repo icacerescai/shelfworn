@@ -9,7 +9,7 @@ import { share } from '../layouts.js'
 const FOOT = 6.2
 /** How tall a comic, 26 cm, is in each view, in centimetres; `stands`: whether it stands on its edge, or is held by its middle. @type {Record<string, { tall: number, stands: number }>} */
 const TALLEST = {
-  skewed: { tall: 14.6, stands: 0 }, wave: { tall: 14.6, stands: 0 }, shelf: { tall: 17, stands: 1 }, arc: { tall: 14.6, stands: 0 }, crate: { tall: 15.4, stands: 1 }, floor: { tall: 13, stands: 0 }
+  skewed: { tall: 14.6, stands: 0 }, wave: { tall: 14.6, stands: 0 }, shelf: { tall: 15.2, stands: 1 }, arc: { tall: 13.6, stands: 0 }, crate: { tall: 15.4, stands: 1 }, floor: { tall: 13, stands: 0 }
 }
 /** A manga is not as much smaller than a comic as it really is, or its cover would not be seen. */
 const SMALLER = 0.88
