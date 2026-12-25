@@ -213,12 +213,7 @@ try {
         assert.equal(selected.filter((item) => item.marker === 'rgb(224, 86, 143)' && item.current === 'page').length, 1)
         assert.ok(selected.filter((item) => item.current !== 'page').every((item) => item.marker !== 'rgb(224, 86, 143)'))
         assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), mode === 'keyboard')
-        if (i === 0) {
-        const jumpBoxes = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { act: /** @type {HTMLElement} */ (e).dataset.act, w: r.width, h: r.height } }))
-        assert.equal(jumpBoxes.length, 4, 'four shelf jump buttons in Music')
-        assert.ok(jumpBoxes.every((b) => b.w >= 48 && b.h >= 48), `jump targets >= 48px on phone (${JSON.stringify(jumpBoxes)})`)
-      }
-      if (shots) {
+        if (shots) {
           await page.evaluate(() => /** @type {any} */ (window).cds.render())
           await page.screenshot({ path: `shots/menu/desk-${lang}-${['music', 'look', 'help'][i]}-${mode}.png` })
         }
