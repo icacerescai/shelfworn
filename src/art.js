@@ -32,7 +32,9 @@ export const contrast = (/** @type {Rgb} */ a, /** @type {Rgb} */ b) => {
   return (high + 0.05) / (low + 0.05)
 }
 /** What a spine's ink has against its paper: more than the 4.5 asked for, since the paper is mottled and the ink worn. */
-const INKED = 7
+const INKED = 6
+/** And what paper has against the far ink, so that a colour can pass on it and still be a colour. */
+const PAPER = 11
 /** The colour, taken towards black or white until it reads on the paper: it keeps its hue on the way. */
 function readable(/** @type {Rgb} */ colour, /** @type {Rgb} */ paper) {
   const end = /** @type {Rgb} */ (contrast(paper, [0, 0, 0]) > contrast(paper, [255, 255, 255]) ? [0, 0, 0] : [255, 255, 255])
@@ -63,7 +65,9 @@ export function spineColours(data) {
   const common = tones[0].c
   const dark = luma(common) < 0.42
   // Old paper is never pure black nor pure white.
-  const paper = dark ? mix(mix(common, [34, 34, 32], 0.6), [60, 58, 54], 0.25) : mix(mix(common, [196, 191, 180], 0.6), [150, 146, 136], 0.15)
+  let paper = dark ? mix(mix(common, [34, 34, 32], 0.6), [60, 58, 54], 0.25) : mix(mix(common, [196, 191, 180], 0.6), [150, 146, 136], 0.15)
+  // Middling paper leaves room for black or white only.
+  for (let i = 0; i < 20 && contrast(paper, dark ? [255, 255, 255] : [0, 0, 0]) < PAPER; i++) paper = mix(paper, dark ? [0, 0, 0] : [255, 255, 255], 0.05)
   const plain = /** @type {Rgb} */ (dark ? [214, 210, 200] : [52, 50, 48])
   const total = data.length / 4
   const vivid = tones
