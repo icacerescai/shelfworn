@@ -1,0 +1,85 @@
+// Going closer to the page, and moving about it. Pure: node --test checks it. What is at (x, y) of the page as it lies is
+// seen at ((x - middle) * size + middle + aside).
+
+const { abs, exp, max, min } = Math
+export const MOST = 5
+const TWICE = 2.3 // how close two taps bring it
+const RATE = 16
+
+/** @param {() => { width: number, height: number, page: { left: number, top: number, right: number, bottom: number } }} view the screen, and the pages on it as they lie */
+export function createCloser(view) {
+  const now = { size: 1, x: 0, y: 0 }
+  let goal = { ...now }
+  let held = false
+
+  /** As far aside as there is page to see, and in the middle when it all fits. @param {typeof now} at */
+  function keep(at) {
+    const { width, height, page } = view()
+    const side = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ all) => {
+      const middle = all / 2
+      const [a, b] = [(low - middle) * at.size + middle, (high - middle) * at.size + middle]
+      return b - a <= all ? middle - (a + b) / 2 : min(-a, max(all - b, v))
+    }
+    if (at.size <= 1) return { size: at.size, x: 0, y: 0 }
+    return { size: at.size, x: side(at.x, page.left, page.right, width), y: side(at.y, page.top, page.bottom, height) }
+  }
+  /** The same point of the page stays under (x, y). @param {typeof now} from @param {number} size @param {number} x @param {number} y */
+  function about(from, size, x, y) {
+    const { width, height } = view()
+    const times = size / from.size
+    return { size, x: x - width / 2 - (x - width / 2 - from.x) * times, y: y - height / 2 - (y - height / 2 - from.y) * times }
+  }
+
+  return {
+    now,
+    closer: () => goal.size > 1.02,
+    /** Two fingers: so many times larger, about their middle, which moved by so much. @param {number} times @param {number} x @param {number} y @param {number} dx @param {number} dy */
+    pinch(times, x, y, dx, dy) {
+      held = true
+      const size = min(MOST, max(0.8, now.size * times))
+      const to = about(now, size, x, y)
+      Object.assign(now, to, { x: to.x + dx, y: to.y + dy })
+      goal = keep(now)
+    },
+    /** One finger, or the mouse. @param {number} dx @param {number} dy */
+    drag(dx, dy) {
+      held = true
+      const to = keep({ size: now.size, x: now.x + dx, y: now.y + dy })
+      Object.assign(now, to)
+      goal = { ...to }
+    },
+    /** The hand let go, at so many pixels a second. @param {number} [vx] @param {number} [vy] */
+    leave(vx = 0, vy = 0) {
+      held = false
+      goal = now.size < 1.08 ? { size: 1, x: 0, y: 0 } : keep({ size: now.size, x: now.x + vx * 0.16, y: now.y + vy * 0.16 })
+    },
+    /** Two taps: close to there, or back. @param {number} x @param {number} y */
+    twice(x, y) {
+      goal = goal.size > 1.02 ? { size: 1, x: 0, y: 0 } : keep(about(now, TWICE, x, y))
+    },
+    /** A key, a wheel or a button. @param {number} times @param {number} [x] @param {number} [y] */
+    by(times, x = view().width / 2, y = view().height / 2) {
+      const size = min(MOST, goal.size * times)
+      goal = size < 1.02 ? { size: 1, x: 0, y: 0 } : keep(about(goal, size, x, y))
+    },
+    /** @param {number} dx @param {number} dy */
+    move(dx, dy) {
+      goal = keep({ ...goal, x: goal.x + dx, y: goal.y + dy })
+    },
+    back(atOnce = false) {
+      goal = { size: 1, x: 0, y: 0 }
+      if (atOnce) Object.assign(now, goal)
+    },
+    /** @param {number} dt @param {boolean} [atOnce] less movement was asked for @returns {boolean} whether it still moves */
+    step(dt, atOnce = false) {
+      if (held) return false
+      const part = atOnce ? 1 : 1 - exp(-RATE * dt)
+      now.size += (goal.size - now.size) * part
+      now.x += (goal.x - now.x) * part
+      now.y += (goal.y - now.y) * part
+      const there = abs(goal.size - now.size) < 0.002 && abs(goal.x - now.x) < 0.3 && abs(goal.y - now.y) < 0.3
+      if (there) Object.assign(now, goal)
+      return !there
+    }
+  }
+}
