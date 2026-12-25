@@ -20,10 +20,11 @@ export const isExistingUser = (read) => EXISTING_KEYS.some((key) => read(key) !=
  * @param {{
  *   read: (key: string) => string | null,
  *   write: (key: string, value: string) => void,
- *   changed: (step: number | null) => void
+ *   changed: (step: number | null) => void,
+ *   existing?: boolean
  * }} io
  */
-export function createTutorial({ read, write, changed }) {
+export function createTutorial({ read, write, changed, existing }) {
   /** @type {number | null} */
   let current = null
 
@@ -48,7 +49,7 @@ export function createTutorial({ read, write, changed }) {
       if (!manual) {
         const kept = read(STORAGE_KEY)
         if (kept !== null) return false
-        if (isExistingUser(read)) {
+        if (existing ?? isExistingUser(read)) {
           write(STORAGE_KEY, 'existing')
           return false
         }

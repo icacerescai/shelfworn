@@ -386,7 +386,7 @@ body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter:
   #more svg, #help-button svg { width: 24px; height: 24px; }
 
   #tutorial {
-    top: var(--from-top);
+    top: calc(var(--from-top) + 56px);
     left: var(--pad-left);
     right: var(--pad-right);
     width: auto;
@@ -394,7 +394,6 @@ body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter:
     border-radius: 16px;
     font-size: 16px;
   }
-  #tutorial.step-menu { top: calc(var(--from-top) + 56px); }
   #tutorial .tut-skip { min-height: 48px; min-width: 48px; padding: 12px 10px; margin: -10px -8px -10px 0; font-size: 13px; }
   #tutorial .tut-msg { font-size: 14.5px; }
 
@@ -493,8 +492,7 @@ body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter:
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   /* Landscape phone: side-docked sheet so vertical space stays usable. */
   #hint { bottom: calc(var(--safe-bottom) + 2px); font-size: 13px; }
-  #tutorial { left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }
-  #tutorial.step-menu { top: var(--from-top); }
+  #tutorial { top: var(--from-top); left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }
   #menu {
     inset: var(--from-top) var(--pad-right) calc(var(--pad-bottom) + 4px) auto;
     width: min(390px, calc(100vw - var(--pad-left) - var(--pad-right) - 16px));

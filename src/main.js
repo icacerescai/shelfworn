@@ -1714,13 +1714,12 @@ addEventListener('keydown', (e) => {
   if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come()
 })
 const greeting = remember('seen') ? undefined : FIRST
-if (remember('tutorial') === null && isExistingUser(remember)) remember('tutorial', 'existing')
-const startAfterIntro = () => {
-  hud.come(greeting)
+const existingUser = isExistingUser(remember)
+if (remember('tutorial') === null && existingUser) remember('tutorial', 'existing')
+void signature?.over.then(() => {
+  hud.come(greeting) // there is nothing to find under the signature
   tutorial.start({ manual: false, hasDiscs: albums.length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
-}
-if (signature) void signature.over.then(startAfterIntro)
-else queueMicrotask(startAfterIntro) // also when signature was skipped (after folder setup or reduced motion)
+})
 // On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
 const hint = document.getElementById('hint')
 if (hint) hint.hidden = !handheld || !albums.length || remember('hint') === 'seen'
@@ -2211,6 +2210,7 @@ let tutorialOrigin = 0
 const tutorial = createTutorial({
   read: (key) => remember(key),
   write: (key, value) => void remember(key, value),
+  existing: existingUser,
   changed(step) {
     if (step === 0) tutorialOrigin = state.goal
     if (step === 3) hud.come(FIRST)

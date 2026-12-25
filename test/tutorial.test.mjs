@@ -93,3 +93,15 @@ test('skip ends the tutorial immediately and prevents automatic replay, while ma
   assert.equal(store.map.get('tutorial'), 'done')
   assert.deepEqual(history, [0, null, 0, 2, 3, null])
 })
+
+test('startup writes like seen or video do not suppress first-run tutorial when snapshotted beforehand', () => {
+  const store = memoryStore()
+  const existing = isExistingUser(store.read)
+  assert.equal(existing, false)
+  // Startup records seen and auto-measured video before signature.over resolves.
+  store.write('seen', '1')
+  store.write('video', '{"preset":"auto","picked":"low","card":"Test"}')
+  const tut = createTutorial({ read: store.read, write: store.write, existing, changed() {} })
+  assert.equal(tut.start({ manual: false, hasDiscs: true, blocked: false }), true)
+  assert.equal(tut.step(), 0)
+})
