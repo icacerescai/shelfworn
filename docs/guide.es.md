@@ -21,22 +21,29 @@ Necesitás Android 8 o posterior. Por ahora se probó en pocos teléfonos reales
 2. Si Android pregunta, permití que tu navegador instale apps, y volvé.
 3. Abrí Shelfworn y elegí la carpeta donde está tu música. Lee esa carpeta y nada más. Buscar cosas en internet viene apagado salvo que lo actives.
 
-Tocá una caja para sacarla, y otra vez para abrirla. Tocá el borde de abajo de la pantalla para traer los botones. Todos los gestos están en el menú. Para actualizar, abrí el archivo nuevo: tu carpeta y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés. El resto de esta guía es sobre la PC.
+Tocá una caja para sacarla, y otra vez para abrirla. Tocá el borde de abajo de la pantalla para traer los botones. Dos dedos cambian el tamaño, y en un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en el menú, en *Ayuda*. Para actualizar, abrí el archivo nuevo: tu carpeta y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
+
+**En una TV con Android** alcanza con el control remoto. Las flechas recorren los discos, OK saca uno, lo abre y reproduce el tema en el que estás, y Atrás vuelve un paso. Con OK apretado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu música.
+
+El resto de esta guía es sobre la PC.
 
 ## El menú
 
-Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantalla). El menú tiene cuatro secciones; pasás de una a otra con `←` `→`, `Q` `E`, L1/R1 o LB/RB.
+Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantalla; `?`, al lado, abre el menú en *Ayuda*). El menú tiene tres secciones; pasás de una a otra con `←` `→`, `Q` `E`, L1/R1 o LB/RB.
 
 | Sección | Qué tiene |
 | --- | --- |
-| **Música** | Anterior, reproducir, siguiente e ir al disco que suena. Volumen. Acercar, alejar, tamaño normal y pantalla completa. Primer disco, último disco, el grupo anterior y el siguiente. Letras y años. *Ordenar por* artista, álbum o año. *Carpetas de música*, con el interruptor de internet. *Salir de Shelfworn*, en la app de escritorio. |
-| **Apariencia** | La caja: *Translúcida* o *Clásica*. *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
-| **Video** | Cinco preajustes y siete ajustes, abajo. |
-| **Ayuda** | *Informar un problema*. El idioma, English o Español. *Acerca de*: la versión (un instalador de prueba dice además *compilación de prueba* y su código). La lista de teclas. El crédito a [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
+| **Música** | Lo que suena, y cómo ir a su disco. Anterior, reproducir, siguiente, letra y volumen. *Ordenar por* artista, álbum o año. Primer disco, último disco, el grupo anterior y el siguiente. *Letras, años*. *Carpetas de música*, con el interruptor de internet. *Salir de Shelfworn*, en la app de escritorio. |
+| **Aspecto y video** | *Estilo de caja*: *Translúcida* o *Clásica*. *Tamaño*: alejar, acercar o normal. *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). Pantalla completa. *Calidad de video* y *Ajuste fino de video*, abajo. |
+| **Ayuda** | *Guía interactiva*. *Teclas y controles*. El idioma, English o Español. *Informar un problema*. La versión (un instalador de prueba dice además *compilación de prueba* y su código). El crédito a [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
+
+**La guía** tiene cuatro pasos: recorrer, abrir una caja, reproducir un tema, abrir el menú. Aparece sola la primera vez que ves tus discos, y avanza a medida que hacés cada cosa. *Omitir* o `Esc` la cierran. *Guía interactiva*, en *Ayuda*, la empieza de nuevo.
+
+**Cuando algo falla**, un aviso dice qué pasó. Queda hasta que lo cerrás, con su ✕ o con `Esc`, o hasta que el problema se va.
 
 ### Video
 
-Elegí *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambiás cualquier ajuste, el preajuste dice *Personalizado*. *Automático* mide tu PC la primera vez y dice qué eligió. Una línea bajo cada ajuste explica qué hace.
+Elegí *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambiás cualquiera de los siete ajustes de *Ajuste fino de video*, el preajuste dice *Personalizado*. *Automático* mide tu PC la primera vez y dice qué eligió. Una línea bajo cada ajuste explica qué hace.
 
 | Ajuste | Valores |
 | --- | --- |
@@ -50,7 +57,7 @@ Elegí *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambiás cualquier a
 
 ## Las cajas
 
-**Dos aspectos**, en *Apariencia*. *Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es el librillo del frente y sus temas están impresos adentro; el disco lleva su propio arte oficial de CD si Cover Art Archive lo tiene — buscando también en otras ediciones en CD del mismo álbum cuando la edición encontrada no lo tiene, nunca vinilos, casetes ni DVD —, y si no es plateado liso (también en un álbum doble cuando no es seguro a qué disco pertenece una imagen). [Más sobre los aspectos](skins.md) (en inglés).
+**Dos estilos de caja**, en *Aspecto y video*. *Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es el librillo del frente y sus temas están impresos adentro; el disco lleva su propio arte oficial de CD si Cover Art Archive lo tiene — buscando también en otras ediciones en CD del mismo álbum cuando la edición encontrada no lo tiene, nunca vinilos, casetes ni DVD —, y si no es plateado liso (también en un álbum doble cuando no es seguro a qué disco pertenece una imagen). [Más sobre los aspectos](skins.md) (en inglés).
 
 **Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Tocá un disco o un tema de cualquiera, o cambiá de disco con L2/R2 (LT/RT) en un gamepad.
 
@@ -67,7 +74,7 @@ Todo se puede hacer con el teclado, el mouse o un gamepad. La misma lista está 
 | `PgUp` `PgDn` | Otra letra, u otros años |
 | `Enter` | Sacar el disco, después abrirlo, y después reproducir el tema en que está el teclado |
 | `Tab` | Con la tapa abierta, elegir un tema |
-| `Esc` | Volver |
+| `Esc` | Cerrar un aviso, o volver |
 | `Espacio` | Reproducir o pausar |
 | `,` `.` | Tema anterior o siguiente |
 | `↑` `↓` | Volumen |
@@ -88,6 +95,10 @@ Todo se puede hacer con el teclado, el mouse o un gamepad. La misma lista está 
 ### Mouse
 
 Hacé clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Hacé clic en un tema, o en el disco, para reproducirlo. Arrastrá una caja para girarla; arrastrá el punto del anillo que rodea al disco para ir a otro momento. Mantené apretado el disco que suena y giralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
+
+### Tamaño
+
+Podés acercarte más que el tamaño normal, o alejarte para ver más discos a la vez. Shelfworn recuerda un tamaño para la colección y otro para la caja que sacaste. Más cerca que lo normal no se guarda.
 
 ### Gamepad
 

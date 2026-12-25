@@ -21,22 +21,29 @@ You need Android 8 or newer. So far it has been tried on few real phones.
 2. If Android asks, allow your browser to install apps, and go back.
 3. Open Shelfworn and choose the folder your music is in. It reads that folder and nothing else. Looking things up on the internet is off unless you turn it on.
 
-Tap a case to take it out, and again to open it. Tap the bottom edge of the screen to bring the buttons. All the gestures are in the menu. To update, open the new file: your folder and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet). The rest of this guide is about the PC.
+Tap a case to take it out, and again to open it. Tap the bottom edge of the screen to bring the buttons. Two fingers change the size, and on a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in the menu, under *Help*. To update, open the new file: your folder and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
+
+**On a TV with Android**, the remote is enough. The arrows go along the discs, OK takes one out, opens it and plays the track you are on, and Back goes one step back. Hold OK, or press the menu key, for the menu. Many TVs have no way to choose a folder, and there Shelfworn cannot reach your music yet.
+
+The rest of this guide is about the PC.
 
 ## The menu
 
-Press `O`, or Options on a gamepad (or press the menu button on the screen). The menu has four sections; change between them with `←` `→`, `Q` `E`, L1/R1 or LB/RB.
+Press `O`, or Options on a gamepad (or press the menu button on the screen; `?` beside it opens the menu at *Help*). The menu has three sections; change between them with `←` `→`, `Q` `E`, L1/R1 or LB/RB.
 
 | Section | What is in it |
 | --- | --- |
-| **Music** | Previous, play, next and find the disc that plays. Volume. Closer, farther, normal size and full screen. First disc, last disc, the group before and the next group. Letters and years. *Sort by* artist, album or year. *Music folders*, with the switch for the internet. *Quit Shelfworn*, in the desktop app. |
-| **Appearance** | The case: *Translucent* or *Classic*. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). |
-| **Video** | Five presets and seven settings, below. |
-| **Help** | *Report a problem*. The language, English or Español. *About*: the version (a test installer also says *test build* and its code). The list of keys. The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
+| **Music** | What is playing, and a way to its disc. Previous, play, next, lyrics and volume. *Sort by* artist, album or year. First disc, last disc, the group before and the next group. *Letters, years*. *Music folders*, with the switch for the internet. *Quit Shelfworn*, in the desktop app. |
+| **Look & Video** | *Case style*: *Translucent* or *Classic*. *Size*: farther, closer or normal. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). Full screen. *Video quality*, and *Fine-tune video*, below. |
+| **Help** | *Interactive guide*. *Keys & controls*. The language, English or Español. *Report a problem*. The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
+
+**The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Help*, starts it again.
+
+**When something fails**, a message says what happened. It stays until you close it, with its ✕ or `Esc`, or until the problem is gone.
 
 ### Video
 
-Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any setting and the preset says *Custom*. *Automatic* measures your PC the first time and says what it chose. A line under each setting says what it does.
+Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any of the seven settings in *Fine-tune video* and the preset says *Custom*. *Automatic* measures your PC the first time and says what it chose. A line under each setting says what it does.
 
 | Setting | Values |
 | --- | --- |
@@ -50,7 +57,7 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any setting an
 
 ## The cases
 
-**Two skins**, in *Appearance*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own official CD art when the Cover Art Archive has it — checking other CD editions of the same album when the matched edition has none, never vinyl, cassettes or DVDs — and is plain silver otherwise (including on a double album whenever which disc an image belongs to is not certain). [More about skins](skins.md).
+**Two case styles**, in *Look & Video*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own official CD art when the Cover Art Archive has it — checking other CD editions of the same album when the matched edition has none, never vinyl, cassettes or DVDs — and is plain silver otherwise (including on a double album whenever which disc an image belongs to is not certain). [More about skins](skins.md).
 
 **Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or change disc with L2/R2 (LT/RT) on a gamepad.
 
@@ -67,7 +74,7 @@ Everything can be done with the keyboard, the mouse or a gamepad. The same list 
 | `PgUp` `PgDn` | Another letter, or other years |
 | `Enter` | Take the disc out, then open it, then play the track the keyboard is on |
 | `Tab` | With the lid open, choose a track |
-| `Esc` | Back |
+| `Esc` | Close a message, or go back |
 | `Space` | Play or pause |
 | `,` `.` | Previous or next track |
 | `↑` `↓` | Volume |
@@ -88,6 +95,10 @@ Everything can be done with the keyboard, the mouse or a gamepad. The same list 
 ### Mouse
 
 Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it; drag the bead on the ring round the disc to go to another moment. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, turns a chosen case, and with the lid open changes the volume. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
+
+### Size
+
+You can go closer than normal size, or farther, to see more discs at once. Shelfworn remembers one size for the collection and another for a case you took out. Closer than normal is not kept.
 
 ### Gamepad
 

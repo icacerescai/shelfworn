@@ -1,6 +1,6 @@
 # Video settings and how fast it is
 
-**Menu, Video** has a page of its own: a preset (Automatic, Low, Medium, High, Ultra) and seven settings. They are kept in the browser's storage, under `video`, and are the same in the program and in the web demo's menu.
+**Menu, Look & Video** has a preset (Automatic, Low, Medium, High, Ultra), and *Fine-tune video* opens its seven settings. They are kept in the browser's storage, under `video`, and are the same in the program and in the web demo's menu.
 
 | Setting | What it changes |
 | --- | --- |

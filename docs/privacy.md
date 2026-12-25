@@ -31,7 +31,7 @@ The installer does not ask about this setting. Version 0.1.0 had lookups on by d
 
 ## The Android app
 
-There is no published version for Android yet; this is what the one in this repository does. What is above holds for it too, with these differences:
+What is above holds for the app for Android too, with these differences:
 
 - It reads only the folders you choose with Android's own picker, and can only read them. It asks for no permission over the rest of your files. When you take a folder out of the list, it gives its permission back.
 - What it knows of your discs is kept in the app's own storage, which other apps cannot read and which is left out of Android's backups. Uninstalling the app deletes it.

@@ -30,11 +30,11 @@ Press `G` to pick a line, and `Enter` plays from there. The lyrics come first fr
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-en-dark.svg"><img src="docs/readme/4-views-en-light.svg" width="100%" alt="The same discs go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor."></picture>
 
-Keys `1` to `6`, or the buttons below. Put them in order by artist, album or year.
+Keys `1` to `6`, or the buttons below. Put them in order by artist, album or year. `−` shows more discs at once, and `0` goes back to normal size.
 
 ## Make it yours
 
-Press `O` (or Options on a gamepad) for the menu, with four sections: *Music*, *Appearance*, *Video* and *Help*. Choose the *Translucent* or the *Classic* case, tune the picture to your PC in *Video* (*Automatic* does it for you), and change the language. Everything works with the keyboard, the mouse or a gamepad. [The menu, the keys and the gamepad](docs/guide.md#the-menu).
+Press `O` (or Options on a gamepad) for the menu, with three sections: *Music*, *Look & Video* and *Help*. In *Look & Video*, choose the *Translucent* or the *Classic* case, the size of what you see, and the video quality (*Automatic* does it for you). *Help* has a four-step guide, the keys and the language, and the `?` button takes you there. Everything works with the keyboard, the mouse or a gamepad. [The menu, the keys and the gamepad](docs/guide.md#the-menu).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-menu-en-dark.svg"><img src="docs/readme/7-menu-en-light.svg" width="100%" alt="The O key opens the menu, a panel over the shelf with four sections: Music, Appearance, Video and Help. Each is shown in turn."></picture>
 
@@ -42,7 +42,7 @@ Press `O` (or Options on a gamepad) for the menu, with four sections: *Music*, *
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/8-skins-en-dark.svg"><img src="docs/readme/8-skins-en-light.svg" width="100%" alt="Two cases of the same album, turning: the Translucent one, with the cover printed on the disc, and the Classic one, a jewel case with its booklet in front and its card behind."></picture>
 
-*Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is a booklet at the front, and behind the tray there is a printed card. Change it in *Appearance*. [More about the skins](docs/skins.md).
+*Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is a booklet at the front, and behind the tray there is a printed card. Change it in *Look & Video*, in the menu. [More about the skins](docs/skins.md).
 
 ## Two discs, one case
 
@@ -86,7 +86,7 @@ Today it is only music and only as CDs, on Windows and on Android. If you like w
 - [Listen from a telephone](docs/telephone.md), for who runs it from the code
 - [Licences](docs/licences.md) of the libraries, the sounds and the rest
 - [How the app for Android is made](docs/android.md)
-- [Release notes](docs/releases/0.3.2.md)
+- [Release notes](docs/releases/0.4.0.md)
 
 <sub>Shelfworn is free software under the [GPL, version 3 or later](LICENSE). The discs, the names and the verses in the drawings are invented. The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 and PS2 belong to their owner, who has nothing to do with Shelfworn.</sub>
 
