@@ -528,10 +528,17 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         timer.unref()
       }
     })
-    const ended = (async () => {
-      let rest = REST
+    let rest = REST
+    let unsaved = false
+    const keepFound = async () => {
+      unsaved = true
+      await saveState(FOUND, { discs: Object.fromEntries(answers) })
+      unsaved = false
+    }
+    const look = async () => {
       const hasMedia = Boolean(out.medium || out.media)
       while (on) {
+        if (unsaved) await keepFound()
         const list = online && phase === 'ready' ? toAsk(hasMedia) : []
         asking = list.length
         if (!list.length) {
@@ -547,7 +554,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           }
           news = false
           built = performance.now()
-          await saveState(FOUND, { discs: Object.fromEntries(answers) })
+          await keepFound()
         }
         for (const disc of list) {
           const signal = onlineAbort.signal
@@ -639,6 +646,18 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           if (performance.now() - built > 3000) await show()
         }
         await show()
+      }
+    }
+    const ended = (async () => {
+      while (on) {
+        try {
+          return await look()
+        } catch (error) {
+          // A save was refused: Windows can hold a file for a while. What was found is kept here, and saved after a rest.
+          console.error(error)
+          if (on) await restUntil(rest)
+          rest = Math.min(LONGEST, rest * 2)
+        }
       }
     })().catch(console.error)
     return () => {

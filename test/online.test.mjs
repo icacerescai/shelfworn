@@ -615,3 +615,48 @@ test('stopping the lookups says when they have ended: their last save is made, a
   assert.ok(written.includes('found.json'), 'the last save is made by then')
   assert.deepEqual(written.filter((name) => name.endsWith('.new')), [])
 })
+
+test('a refused save does not end the lookups: it is tried again after a growing rest, and nothing found is lost', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'shelfworn-refused-save-'))
+  const running = tidy(t, dir)
+  const music = join(dir, 'music')
+  const data = join(dir, 'data')
+  const rip = async (/** @type {string} */ artist, /** @type {string} */ album) => {
+    await mkdir(join(music, artist, album), { recursive: true })
+    for (const [i, seconds] of LENGTHS.entries()) await writeFile(join(music, artist, album, `Track 0${i + 1}.flac`), flacFile({ artist, album }, { seconds }))
+  }
+  await rip('Ana', 'Hours')
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 10))
+  const library = await openLibrary({ data })
+  await library.setFolders([music])
+  await library.setOnline(true)
+  while (library.status().phase !== 'ready') await pause()
+
+  const foundPath = join(data, 'found.json')
+  await mkdir(foundPath) // as while Windows holds it: nothing can be put in its place
+  const { ask, asked } = pretend([edition('a'), edition('b', { title: 'Nights', artist: 'Beto' })])
+  /** @type {number[]} */
+  const rests = []
+  running(library.complete({ ask, picture: async () => JPEG }, { wait: async (ms) => {
+    if (ms > 24 * 3600000) return new Promise(() => {}) // nothing left to ask
+    rests.push(ms)
+    if (rests.length === 2) await rm(foundPath, { recursive: true })
+  } }))
+  const saved = async (/** @type {number} */ discs) => {
+    for (let i = 0; i < 1000; i++) {
+      const now = await readFile(foundPath, 'utf8').then(JSON.parse, () => null)
+      if (Object.keys(now?.discs ?? {}).length === discs) return now.discs
+      await pause()
+    }
+  }
+  const first = await saved(1)
+  assert.deepEqual(rests, [30000, 60000])
+  assert.ok(first?.[library.albums[0].id].found, 'what was found is saved as soon as it can be')
+  const before = asked.length
+
+  await rip('Beto', 'Nights')
+  await library.refresh()
+  const both = await saved(2)
+  assert.ok(both && Object.values(both).every((answer) => answer.found), 'and the lookups carry on')
+  assert.ok(asked.slice(before).every((path) => !path.includes('Hours')), 'without asking again for what it had')
+})
