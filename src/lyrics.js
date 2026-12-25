@@ -33,6 +33,13 @@ export function createLyrics({ ask, at, came }) {
     now: () => found,
     /** The line that is sung, or will be in so many seconds. -1 before the first, and where nobody knows. @param {number} [ahead] */
     line: (ahead = 0) => (found?.times ? lineAt(found.times, (at() ?? 0) + EARLY + ahead) : -1),
+    /** Words may have come for the song that sounds, which had none. */
+    again() {
+      const track = song
+      if (!track || found || asking) return
+      song = null
+      void this.follow(track)
+    },
     /** Another song sounds, or the same. @param {string | null} track */
     async follow(track) {
       if (track === song) return

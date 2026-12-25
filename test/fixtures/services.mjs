@@ -25,8 +25,9 @@ export async function rip(music, m) {
   }
 }
 
-/** @param {Made[]} all */
-export function createServices(all) {
+/** @param {Made[]} made what they know; more can be put in `all` */
+export function createServices(made) {
+  const all = [...made]
   /** What each was asked, in order. @type {string[]} */
   const asked = []
   const now = {
@@ -86,5 +87,5 @@ export function createServices(all) {
       here.open--
     }
   }
-  return { get, asked, now, of: (/** @type {string} */ host) => asked.filter((url) => new URL(url).host === host) }
+  return { all, get, asked, now, of: (/** @type {string} */ host) => asked.filter((url) => new URL(url).host === host) }
 }

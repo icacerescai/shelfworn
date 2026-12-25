@@ -9,7 +9,7 @@ import { createVerses, ROOM, seenAt } from './verses.js'
 import { albumAt, CLOSE_UP, lensAt, normalIn, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, viewOf, windowOn } from './layouts.js'
 import { FARTHEST, farthestIn, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, ORDERS, placeOncePerGroup } from './order.js'
-import { askOnlineConsent, fill, forVersion, libraryNow, openMusic } from './library.js'
+import { askOnlineConsent, connected, fill, forVersion, libraryNow, openMusic } from './library.js'
 import { askUntil, stuckPanel } from './start.js'
 import { headset } from './players/headset.js'
 import { createPlayer } from './players/player.js'
@@ -2618,8 +2618,9 @@ async function drawAgain() {
     }
   }
   const currentSkin = getSkin()
+  const known = new Map(albums.map((a) => [a.id, a]))
   for (const fresh of /** @type {Album[]} */ (await answer('/api/albums').catch(() => []))) {
-    const album = albums.find((a) => a.id === fresh.id)
+    const album = known.get(fresh.id)
     if (!album) continue
     const redraw = needsRedraw(album, fresh, currentSkin)
     album.hasCover = fresh.hasCover
@@ -2633,7 +2634,7 @@ async function drawAgain() {
   }
   if (folders.away.size) return
   for (const [id, entry] of skins) {
-    const [old, album] = [entry.skin, albums.find((a) => a.id === id)]
+    const [old, album] = [entry.skin, known.get(id)]
     if (!old?.blind || entry.busy || !album) continue
     const skin = await makeSkin(album, LIST_PRINT, 128)
     const leaves = skins.get(id) === entry ? old : skin
@@ -2683,22 +2684,26 @@ async function watchLibrary() {
   if (!atFirst) return
   forVersion(atFirst.version)
   const fresh = /** @type {HTMLButtonElement} */ ($('fresh'))
-  let { art } = atFirst
-  for (let now = atFirst; ; now = await libraryNow().catch(() => now)) {
-    const changed = now.version !== atFirst.version
-    const reading = now.phase === 'reading' && now.total > 60
-    if (now.phase === 'ready') tellFolders(now.folders)
-    if (now.art !== art) void drawAgain()
-    art = now.art
+  let { art, songs } = atFirst
+  addEventListener('online', connected)
+  /** What sounds, what is in the hand and what is on the shelf, in that order. */
+  const seen = () => [...new Set([now.albumId, state.chosen?.album.id, ...wanted.map((a) => a.id)].filter((id) => typeof id === 'string'))]
+  for (let status = atFirst; ; status = await libraryNow(undefined, seen()).catch(() => status)) {
+    const changed = status.version !== atFirst.version
+    const reading = status.phase === 'reading' && status.total > 60
+    if (status.phase === 'ready') tellFolders(status.folders)
+    if (status.art !== art) void drawAgain()
+    if (status.songs !== songs) lyrics.again()
+    ;({ art, songs } = status)
     const hide = !(changed || reading) || (reading && state.chosen !== null)
     if (fresh.hidden !== hide) {
       fresh.hidden = hide
       if (!hide) hud.come(FIRST)
     }
     if (fresh.disabled !== reading) fresh.disabled = reading
-    const text = reading ? fill(words.still_reading, { percent: Math.floor((now.read / now.total) * 100) }) : words.new_discs
+    const text = reading ? fill(words.still_reading, { percent: Math.floor((status.read / status.total) * 100) }) : words.new_discs
     if (fresh.textContent !== text) fresh.textContent = text
-    await waitVisible(now.phase === 'ready' ? 3000 : 1500)
+    await waitVisible(status.phase === 'ready' ? 3000 : 1500)
   }
 }
 $('fresh').addEventListener('click', () => location.reload())

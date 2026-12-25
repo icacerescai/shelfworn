@@ -166,7 +166,8 @@ const foundIn = (release, group, tracks) => {
     release: release?.id ?? null, group: group.id, artist: clip(credited((release ?? group)['artist-credit'])), title: clip(group.title), year: yearOf(group), tracks,
     art: [`${ART}/release-group/${group.id}/front-1200`, ...(release?.['cover-art-archive']?.front ? [`${ART}/release/${release.id}/front-1200`] : [])]
   }
-  if (release) matchedReleases.set(found, release)
+  // Only what tells which edition it is: kept for a whole collection, their songs would take a hundred times more.
+  if (release) matchedReleases.set(found, { id: release.id, 'release-group': { id: group.id }, 'cover-art-archive': release['cover-art-archive'], media: release.media?.map((/** @type {any} */ m) => ({ format: m.format, title: m.title, 'track-count': m['track-count'] ?? m.tracks?.length })) })
   return found
 }
 

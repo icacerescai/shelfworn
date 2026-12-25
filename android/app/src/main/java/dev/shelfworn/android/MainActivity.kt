@@ -9,6 +9,9 @@ import android.database.ContentObserver
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaCodecList
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -60,6 +63,18 @@ class MainActivity : ComponentActivity() {
     private val volumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) { emit(JSONObject().put("event", "volume").put("level", volume())) }
     }
+    /** Says when there is a connection again. A network can be there and lead nowhere, as a VPN without its phone's own: that it does is said later. */
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        private var works = false
+        override fun onAvailable(network: Network) { works = false; say() }
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            val now = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            if (now && !works) say()
+            works = now
+        }
+        override fun onLost(network: Network) { works = false }
+        private fun say() = runOnUiThread { emit(JSONObject().put("event", "connected")) }
+    }
     private val onDisc = { it: Deck.Report -> emit(JSONObject().put("event", "scratch").put("trackId", it.song).put("at", it.at).put("tape", if (it.tape.isNaN()) JSONObject.NULL else it.tape).put("rate", it.rate).put("held", it.held).put("on", it.on)) }
     private val latency = if (BuildConfig.DEBUG) Latency { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() } else null
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -78,6 +93,7 @@ class MainActivity : ComponentActivity() {
         web = WebView(this)
         setContentView(web)
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         val webVersion = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
         if (webVersion < 111 || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             AlertDialog.Builder(this).setMessage(R.string.webview_update)
@@ -163,7 +179,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); deck()?.away(false) }
     override fun onStop() { deck()?.away(true); super.onStop() }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); ViewCompat.requestApplyInsets(web) }
-    override fun onDestroy() { letGo(); deck()?.apply { if (listener === onDisc) listener = null }; contentResolver.unregisterContentObserver(volumeObserver); controller?.release(); worker.shutdown(); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { letGo(); deck()?.apply { if (listener === onDisc) listener = null }; contentResolver.unregisterContentObserver(volumeObserver); getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); controller?.release(); worker.shutdown(); web.destroy(); super.onDestroy() }
 
     private fun isOrigin(uri: Uri) = uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && (uri.port == -1 || uri.port == 443) && uri.userInfo == null
     private fun response(type: String, status: Int, body: ByteArray, headers: Map<String, String> = emptyMap()): WebResourceResponse =
@@ -213,6 +229,8 @@ class MainActivity : ComponentActivity() {
             conn.instanceFollowRedirects = false; conn.connectTimeout = 10000; conn.readTimeout = 10000
             conn.setRequestProperty("User-Agent", "Shelfworn/${BuildConfig.VERSION_NAME} ( https://shelfworn.dev )")
             conn.setRequestProperty("Accept", if (accept == "json") "application/json" else "image/*")
+            // Nobody could be reached, which is not the same as one answer that does not come.
+            try { conn.connect() } catch (_: java.io.IOException) { return error(503, "away") }
             val code = conn.responseCode
             val headers = mutableMapOf("x-status" to code.toString())
             conn.getHeaderField("Location")?.let { headers["x-location"] = it }
@@ -228,7 +246,7 @@ class MainActivity : ComponentActivity() {
             val mime = conn.contentType?.substringBefore(';') ?: "application/octet-stream"
             response(mime, 200, body, headers)
         } catch (_: TooLarge) { response("application/octet-stream", 200, byteArrayOf(), mapOf("x-status" to "413")) }
-          catch (_: java.io.IOException) { error(503, "away") }
+          catch (_: java.io.IOException) { error(504, "slow") }
           finally { conn?.disconnect() }
     }
 

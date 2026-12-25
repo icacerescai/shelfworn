@@ -2,8 +2,8 @@
 
 // --- Files, over GET: from the page and from its workers -------------------------------------------------
 
-/** The body of an answer that is not 2xx. gone 404, closed 403, away 503, bad 400, failed 500 */
-export type FileTrouble = { error: 'gone' | 'closed' | 'away' | 'bad' | 'failed' }
+/** The body of an answer that is not 2xx. gone 404, closed 403, away 503, bad 400, failed 500, and slow 504, only of a lookup */
+export type FileTrouble = { error: 'gone' | 'closed' | 'away' | 'bad' | 'failed' | 'slow' }
 /** GET /native/stat?path= · `size` in bytes and `mtime` in milliseconds, both 0 for a folder */
 export type Stat = { dir: boolean, size: number, mtime: number }
 /** GET /native/list?path= */
@@ -72,3 +72,5 @@ export type Told =
   | { event: 'back' }
   /** A remote's menu key, or its OK held down */
   | { event: 'menu' }
+  /** There is a connection to the internet, and there was none, or another */
+  | { event: 'connected' }

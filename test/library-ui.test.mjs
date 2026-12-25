@@ -254,3 +254,39 @@ test('Music folders -> Show my collection does not reload or stop playback when 
   await new Promise((r) => setTimeout(r, 40))
   assert.equal(reloads, 1, 'first run reloads once discs are ready')
 })
+
+test('the panel says what is left, that it waits for a connection, and when all is done', async () => {
+  const { lookupsSay } = await import('../src/library.js')
+  const status = /** @type {any} */ ({ online: true, phase: 'ready', discs: 45, asking: 45, left: { names: 1, art: 44, lyrics: 45 }, lookups: 'going' })
+  assert.equal(lookupsSay(WORDS.en, status), 'Still to look up: names and covers (1 disc), disc art (44 discs), lyrics (45 discs).')
+  assert.equal(lookupsSay(WORDS.es, status), 'Falta buscar: nombres y tapas (1 disco), arte de los discos (44 discos), letras (45 discos).')
+  assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'waiting' }), /^Waiting for a connection/)
+  assert.match(lookupsSay(WORDS.es, { ...status, lookups: 'waiting' }), /^Esperando conexión/)
+  assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'later' }), /tried again/)
+  assert.equal(lookupsSay(WORDS.en, { ...status, asking: 0 }), WORDS.en.asked_all)
+  assert.equal(lookupsSay(WORDS.en, { ...status, online: false }), '')
+  for (const words of [WORDS.en, WORDS.es]) for (const text of [words.look_up, words.consent_detail]) assert.match(text, /disc art|arte de los discos/)
+})
+
+test('while the panel is open, what is left to look up moves by itself, and it stops asking once closed', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  byId.get('music').close()
+  const status = { online: true, phase: 'ready', discs: 45, version: 1, folders: [{ path: 'D:\\Music' }], asking: 45, left: { names: 0, art: 45, lyrics: 0 }, lookups: 'going' }
+  let polls = 0
+  globalThis.fetch = /** @type {any} */ (async () => (polls++, new Response(JSON.stringify(status))))
+  const { openMusic } = await import('../src/library.js')
+  const settle = () => new Promise((resolve) => setImmediate(resolve))
+  await openMusic(WORDS.en, 1)
+  assert.equal(byId.get('asking').textContent, 'Still to look up: disc art (45 discs).')
+  Object.assign(status, { asking: 44, left: { names: 0, art: 44, lyrics: 0 } })
+  t.mock.timers.tick(2000)
+  for (let i = 0; i < 5; i++) await settle()
+  assert.equal(byId.get('asking').textContent, 'Still to look up: disc art (44 discs).')
+  byId.get('music').close()
+  const before = polls
+  for (let i = 0; i < 4; i++) {
+    t.mock.timers.tick(2000)
+    await settle()
+  }
+  assert.equal(polls, before)
+})

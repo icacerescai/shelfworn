@@ -21,8 +21,10 @@ async function ask(what, body = {}, signal) {
   if (!res.ok) throw new Error(`${what}: ${res.status}`)
   return res.json()
 }
-/** @param {AbortSignal} [signal] */
-export const libraryNow = (signal) => /** @type {Promise<Status>} */ (ask('', {}, signal))
+/** @param {AbortSignal} [signal] @param {string[]} [first] the discs on screen or playing: they are looked up before the others */
+export const libraryNow = (signal, first) => /** @type {Promise<Status>} */ (ask('', { first }, signal))
+/** There is a connection again: the lookups go on at once. */
+export const connected = () => void ask('/connected').catch(() => {})
 
 /** Ask once after a 0.1.0 upgrade. Closing leaves lookups off and asks again next time.
  * @param {Words} text @param {Status | null} status */
@@ -59,6 +61,14 @@ export async function askOnlineConsent(text, status) {
 export const fill = (text, what) => text.replace(/\{(\w+)\}/g, (_, key) => (typeof what[key] === 'number' ? what[key].toLocaleString(document.documentElement.lang) : what[key] ?? ''))
 /** @param {Words} words @param {number} n */
 export const discs = (words, n) => fill(n === 1 ? words.one_disc : words.discs, { n })
+
+/** How the lookups go: what is left, and what it waits for. @param {Words} words @param {Status} status */
+export function lookupsSay(words, { online, phase, discs: all, asking, left, lookups }) {
+  if (!online || phase !== 'ready' || !all) return ''
+  if (!asking) return words.asked_all
+  const what = /** @type {const} */ (['names', 'art', 'lyrics']).flatMap((kind) => (left[kind] ? [fill(words[`asking_${kind}`], { discs: discs(words, left[kind]) })] : [])).join(', ')
+  return fill({ going: words.asking, waiting: words.asking_waiting, later: words.asking_later }[lookups], { what })
+}
 
 /** @type {Words} */
 let words
@@ -227,6 +237,21 @@ async function follow(mine, version, closeIfSame = false) {
   }
 }
 
+let following = false
+/** Says how the lookups go for as long as the panel is open and they are on. */
+async function followLookups() {
+  if (following) return
+  following = true
+  while (dialog.open && online.checked) {
+    await wait(2000)
+    if (document.hidden || !dialog.open || !online.checked) continue
+    const status = await libraryNow().catch(() => null)
+    const text = status && online.checked ? lookupsSay(words, status) : null
+    if (text !== null && $('asking').textContent !== text) $('asking').textContent = text
+  }
+  following = false
+}
+
 /** @param {Words} to @param {number | null} version the discs on screen, or null when there are none yet */
 export async function openMusic(to, version) {
   words = to
@@ -246,12 +271,13 @@ export async function openMusic(to, version) {
   // They were read while the signature played.
   if (version === null && status.phase === 'ready' && status.discs) return location.reload()
   online.checked = status.online
-  $('asking').textContent = status.asking ? fill(words.asking, { discs: discs(words, status.asking) }) : ''
+  $('asking').textContent = lookupsSay(words, status)
   savedFolders = status.folders.map((f) => f.path.toLowerCase())
   lines = status.folders.map(lineOf)
   say(version === null ? words.find_first : '')
   draw()
   if (!dialog.open) dialog.showModal()
+  void followLookups()
   if (status.phase === 'looking' || status.phase === 'reading') return follow(mine, version)
   if (status.phase !== 'new') return version === null && say(words.no_music)
   // The first time: what there is, to be confirmed with a click.
@@ -371,7 +397,9 @@ online.addEventListener('change', async () => {
   $('asking').textContent = ''
   retrying()
   try {
-    await ask('/online', { on: next })
+    const status = await ask('/online', { on: next })
+    if (online.checked === next) $('asking').textContent = lookupsSay(words, status)
+    void followLookups()
   } catch {
     if (online.checked === next) online.checked = !next
     failed(words.failed_choice, () => {

@@ -488,7 +488,7 @@ test('no result caches cleanly and the per-album request limit caps Cover Art Ar
   assert.equal(calls, 3)
 })
 
-test('discs checked before the update without a result get exactly one new look on demand without blocking startup', async (t) => {
+test('discs checked before the update without a result get exactly one new look, by themselves', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-recheck-'))
   const running = tidy(t, dir)
   const music = join(dir, 'music')
@@ -531,20 +531,10 @@ test('discs checked before the update without a result get exactly one new look 
 
   const library = await openLibrary({ data })
   const stop = running(library.complete(net.online, { wait: () => pause() }))
-  // Startup with Translucent skin (never calling discArt) must make zero requests.
-  await pause(50)
-  assert.deepEqual(net.urls, [], 'startup does not re-check disc art until Classic requests it')
-
-  // Classic asks for FoundNow: returns null immediately (non-blocking), then finds art from relFoundNew in background.
-  assert.equal(await library.discArt(foundNow.id), null)
-  for (let i = 0; i < 300 && !(await library.discArt(foundNow.id)); i++) await pause()
+  await waitFound(library, data, (s) => [foundNow, stillNone].every(({ id }) => s?.discs?.[id]?.mediumVersion === 2))
   assert.deepEqual((await library.discArt(foundNow.id))?.bytes, newArt)
-
-  // Classic asks for StillNone: gets one new look, finds nothing, records mediumVersion: 2 and does not re-ask.
   assert.equal(await library.discArt(stillNone.id), null)
-  await waitFound(library, data, (s) => s?.discs?.[stillNone.id]?.mediumVersion === 2)
   const callsAfterOneLook = net.urls.length
-  assert.equal(await library.discArt(stillNone.id), null)
   await pause(50)
   assert.equal(net.urls.length, callsAfterOneLook, 'a still-missing disc gets only one new look after the update')
   await stop()
@@ -752,7 +742,6 @@ test('old positive art gets one gradual re-check: kept meanwhile, replaced with 
   let startedResolve = () => {}
   const replaceStarted = new Promise((resolve) => { startedResolve = () => resolve(undefined) })
   const replaceGate = new Promise((resolve) => { gateResolve = () => resolve(undefined) })
-  let busyMode = false
 
   const base = fixedNetwork([rRepOld, rRepCd, rDblOld, rDblCd, rRemOld, rRemCdEmpty, rKeepOld, rBusyOld], {
     [rRepCd.id]: { images: [{ types: ['Medium'], image: 'https://archive.org/new-cd.jpg' }], files: { 'https://archive.org/new-cd.jpg': newCd } },
@@ -763,8 +752,8 @@ test('old positive art gets one gradual re-check: kept meanwhile, replaced with 
     wait: async () => {},
     get: async (input, init) => {
       const url = String(input)
-      if (busyMode) throw new Away('service busy')
-      if (url.includes(`release-group=${rRepOld['release-group'].id}`)) {
+      if (url.includes(rBusyOld['release-group'].id)) throw new Away('service busy')
+      if (/release-group=/.test(url)) {
         startedResolve()
         await replaceGate
       }
@@ -775,47 +764,38 @@ test('old positive art gets one gradual re-check: kept meanwhile, replaced with 
   const library = await openLibrary({ data })
   const stop = running(library.complete(gatedOnline, { wait: () => pause() }))
 
-  // Startup without Classic asking must make zero network requests.
-  await pause(50)
-  assert.deepEqual(base.urls, [], 'old positives are not re-checked on startup until Classic asks')
-
-  // 1. Asking for ReplaceMe keeps showing the old saved picture while the re-check is in-flight, then replaces it.
-  assert.deepEqual((await library.discArt(aReplace.id))?.bytes, oldVinyl, 'saved picture stays visible when re-check is queued')
+  // While each is looked at again, what was saved is what is seen.
   await replaceStarted
   assert.deepEqual((await library.discArt(aReplace.id))?.bytes, oldVinyl, 'saved picture stays visible while re-check is in-flight')
-  gateResolve()
-  await waitFound(library, data, (s) => s?.discs?.[aReplace.id]?.mediumVersion === 2)
-  assert.deepEqual((await library.discArt(aReplace.id))?.bytes, newCd, 'old vinyl picture is replaced by official CD art')
-  const urlsAfterReplace = base.urls.length
-  await library.discArt(aReplace.id)
-  await pause(40)
-  assert.equal(base.urls.length, urlsAfterReplace, 'upgraded positive is not re-checked a second time')
-
-  // 2. Asking for ReplaceDouble (disc 2) keeps showing old disc 2 meanwhile, then replaces disc 1 and removes old cassette disc 2.
   assert.deepEqual((await library.discArt(aReplaceDbl.id, 2))?.bytes, oldTape2)
-  await waitFound(library, data, (s) => s?.discs?.[aReplaceDbl.id]?.mediumVersion === 2)
+  assert.deepEqual((await library.discArt(aRemove.id, 1))?.bytes, oldTape1)
+  assert.deepEqual((await library.discArt(aKeep.id, 2))?.bytes, oldCd2)
+  gateResolve()
+  for (let i = 0; i < 400 && library.status().left.art > 1; i++) await pause()
+  assert.equal(library.status().left.art, 1, 'only the one whose service is busy is left')
+
+  // 1. Old vinyl gives way to the CD, once.
+  assert.deepEqual((await library.discArt(aReplace.id))?.bytes, newCd, 'old vinyl picture is replaced by official CD art')
+  const seen = base.urls.length
+  await pause(40)
+  assert.equal(base.urls.length, seen, 'upgraded positives are not re-checked a second time')
+
+  // 2. The old cassette's disc 2 goes when the new CD art only covers disc 1.
   assert.deepEqual((await library.discArt(aReplaceDbl.id, 1))?.bytes, newDblCd1, 'disc 1 replaced by CD art')
   assert.equal(await library.discArt(aReplaceDbl.id, 2), null, 'old cassette disc 2 removed when new CD art only covers disc 1')
 
-  // 3. RemoveNonCd: old Cassette+Cassette source with no CD art anywhere -> both disc 1 and disc 2 are removed.
-  assert.deepEqual((await library.discArt(aRemove.id, 1))?.bytes, oldTape1)
-  await waitFound(library, data, (s) => s?.discs?.[aRemove.id]?.mediumVersion === 2)
+  // 3. A known cassette with no CD art anywhere: both go.
   assert.equal(await library.discArt(aRemove.id, 1), null, 'known non-CD disc 1 removed when no CD art exists')
   assert.equal(await library.discArt(aRemove.id, 2), null, 'known non-CD disc 2 removed when no CD art exists')
+  for (let i = 0; i < 1000 && library.albums.find((a) => a.id === aRemove.id)?.hasDiscArt; i++) await pause()
   assert.equal(library.albums.find((a) => a.id === aRemove.id)?.hasDiscArt, false)
 
-  // 4. KeepCd: old CD source with no replacement found -> both disc 1 and disc 2 are kept.
-  assert.deepEqual((await library.discArt(aKeep.id, 2))?.bytes, oldCd2)
-  await waitFound(library, data, (s) => s?.discs?.[aKeep.id]?.mediumVersion === 2)
+  // 4. An old CD with no replacement: both stay.
   assert.deepEqual((await library.discArt(aKeep.id, 1))?.bytes, oldCd1, 'old CD disc 1 is kept when no replacement is found')
   assert.deepEqual((await library.discArt(aKeep.id, 2))?.bytes, oldCd2, 'old CD disc 2 is kept when no replacement is found')
   assert.equal(library.albums.find((a) => a.id === aKeep.id)?.hasDiscArt, true)
 
-  // 5. Busy service (Away) and offline never lose saved pictures (disc 1 or disc 2).
-  busyMode = true
-  assert.deepEqual((await library.discArt(aBusy.id, 1))?.bytes, oldTape1)
-  assert.deepEqual((await library.discArt(aBusy.id, 2))?.bytes, oldTape2)
-  await pause(60)
+  // 5. A busy service and lookups turned off never lose saved pictures (disc 1 or disc 2).
   assert.deepEqual((await library.discArt(aBusy.id, 1))?.bytes, oldTape1, 'busy service never loses saved disc 1')
   assert.deepEqual((await library.discArt(aBusy.id, 2))?.bytes, oldTape2, 'busy service never loses saved disc 2')
   await library.setOnline(false)

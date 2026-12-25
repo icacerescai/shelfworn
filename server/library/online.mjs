@@ -1,17 +1,20 @@
-// The way out to MusicBrainz and the Cover Art Archive: one question at a time, at the pace they ask
-// for, saying who asks. Only an artist, a title and how many tracks there are ever leave this PC.
+// The way out to MusicBrainz and the Cover Art Archive: each is asked one question at a time, at the pace it asks
+// for, and neither waits for the other. It says who asks. Only an artist, a title and how many tracks there are ever leave this PC.
 import { readFileSync } from 'node:fs'
 import { imageType } from '../images.mjs'
 
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
 export const AGENT = `Shelfworn/${version} ( https://shelfworn.dev )`
-const PACE = 1100 // at most one question a second, as MusicBrainz asks
+const PACE = 1100 // at most one question a second, as MusicBrainz asks; the Cover Art Archive sets no limit, and gets the same
 const MOST = 12 << 20 // bytes of an answer, be it a cover or words
 const PATIENCE = 30000 // for all of an answer, not only its start
 const MOVES = 5 // times an answer can be somewhere else
 /** Where they send for an answer, and nowhere else. @param {URL} url */
 const isTheirs = ({ protocol, host }) => protocol === 'https:' && /^(musicbrainz\.org|coverartarchive\.org|([\w-]+\.)*archive\.org)$/.test(host)
 const BUSY = 6 // times it is asked again when they say they are busy
+const ILL = 1 // and when what is ill is one server among the many that keep the pictures
+/** What says that nobody could even be reached. The Android half says it so too. */
+const NOBODY = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'ENETDOWN', 'EHOSTUNREACH', 'ECONNREFUSED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'])
 const NON_DISC_COMMENT = /\b(?:matrix|runout|run-out|underside|data\s*side|playing\s*side|mirror\s*band|back\s*of\s*(?:disc|cd)|dvd|blu-?ray|bd|vinyl|lp|cassette|tape|side\s*[a-d])\b/i
 const DISC_LABEL = /(?:^|[\s([\-–—.,:])(?:cd|dis[ck]|disco|medium|media|part|vol(?:ume)?\.?|book)\s*#?\s*(0*\d{1,2}|one|two|three|iii|ii|i)(?:\s*(?:of|\/)\s*\d+)?(?=$|[\s)\]\-–—.,:])/gi
 const BARE_DISC = /^#?0*(\d{1,2})(?:\s*(?:of|\/)\s*\d+)?$/i
@@ -89,8 +92,28 @@ export function pickMediumImages(images, need = 2, { discs = need, titles = [] }
   return d1 || d2 ? [d1, d2] : []
 }
 
-/** The service does not answer, or there is no internet: nothing was learnt, and it is asked again later. */
-export class Away extends Error {}
+/** @typedef {'musicbrainz' | 'archive' | 'lrclib'} Service */
+/**
+ * Nothing was learnt, and it is asked again later. With a `why` it is the whole service, and not only this answer:
+ * `away`, nobody could be reached; `busy`, it asks to be left alone, for `after` milliseconds at least.
+ */
+export class Away extends Error {
+  /** @param {string} message @param {{ service?: Service, why?: 'away' | 'busy', after?: number }} [about] */
+  constructor(message, { service, why, after = 0 } = {}) {
+    super(message)
+    this.service = service
+    this.why = why
+    this.after = after
+  }
+}
+/** What a question that failed on its way says. @param {unknown} error @param {Service} [service] when it had not answered yet: once it has, there is a connection */
+export function lost(error, service) {
+  if (error instanceof Away) return error
+  const code = /** @type {{ cause?: { code?: string } }} */ (error)?.cause?.code
+  return new Away(String(error), service && code && NOBODY.has(code) ? { service, why: 'away' } : {})
+}
+/** Milliseconds a busy service asks for. @param {Response} res */
+export const askedFor = (res) => Math.min(60, Number(res.headers.get('retry-after')) || 2) * 1000
 
 /**
  * Waits up to `ms`, rejecting with {@link Away} at once if `signal` aborts.
@@ -131,58 +154,83 @@ export async function upTo(res, most = MOST) {
   return Buffer.concat(parts)
 }
 
+/** One after another, whatever came of the one before. */
+export function createLine() {
+  let line = Promise.resolve()
+  /** @template T @param {() => Promise<T>} go @returns {Promise<T>} */
+  return (go) => {
+    const mine = line.then(go)
+    line = mine.then(() => {}, () => {})
+    return mine
+  }
+}
+
+/**
+ * The addresses of one image, the likeliest to be enough first: 1200 pixels, 500, and only then the scan as it was sent, which can take ten times longer.
+ * @param {unknown} images what the Cover Art Archive has of a release @param {string} url one that `pickMediumImages` chose
+ */
+export function sizesOf(images, url) {
+  const secure = (/** @type {unknown} */ s) => {
+    const at = URL.parse(typeof s === 'string' ? s : '')
+    if (at?.protocol === 'http:') at.protocol = 'https:'
+    return at && isTheirs(at) ? at.href : null
+  }
+  const small = (Array.isArray(images) ? images : []).find((i) => secure(i?.image) === url)?.thumbnails
+  return [...new Set([secure(small?.['1200']), secure(small?.['500']), url])].filter((s) => s !== null)
+}
+
 /**
  * @param {{ get?: typeof fetch, wait?: (ms: number) => Promise<void> }} [how]
  * @returns {{ ask: (path: string, signal?: AbortSignal) => Promise<any>, picture: (urls: string[], signal?: AbortSignal) => Promise<Buffer | null>, medium: (release: string, signal?: AbortSignal) => Promise<Buffer | null>, media: (release: string, most?: number, signal?: AbortSignal, info?: { discs?: number, titles?: string[] }) => Promise<(Buffer | null)[]> }}
  */
 export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
-  let last = -Infinity
-  /** Goes where it is sent, as long as it is theirs; or else there is nothing. @param {string} url @param {RequestInit} how @param {AbortSignal} [signal] */
-  async function follow(url, how, signal) {
+  /** Each service at its own pace. @type {Record<'musicbrainz' | 'archive', { last: number, line: ReturnType<typeof createLine> }>} */
+  const lanes = { musicbrainz: { last: -Infinity, line: createLine() }, archive: { last: -Infinity, line: createLine() } }
+  /** Goes where it is sent, as long as it is theirs; or else there is nothing. @param {string} url @param {RequestInit} how @param {Service} service @param {AbortSignal} [signal] @returns {Promise<{ res: Response, moves: number }>} */
+  async function follow(url, how, service, signal) {
     if (signal?.aborted) throw new Away('cancelled')
     const start = URL.parse(url)
-    if (!start || !isTheirs(start)) return new Response(null, { status: 404 })
+    if (!start || !isTheirs(start)) return { res: new Response(null, { status: 404 }), moves: 0 }
     url = start.href
     for (let moves = 0; ; moves++) {
       if (signal?.aborted) throw new Away('cancelled')
       const combined = signal ? AbortSignal.any([AbortSignal.timeout(PATIENCE), signal]) : AbortSignal.timeout(PATIENCE)
-      const res = await get(url, { ...how, redirect: 'manual', signal: combined })
+      const res = await get(url, { ...how, redirect: 'manual', signal: combined }).catch((error) => { throw lost(error, moves ? undefined : service) })
       if (signal?.aborted) {
         await res.body?.cancel()
         throw new Away('cancelled')
       }
       const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
-      if (!to) return res
+      if (!to) return { res, moves }
       await res.body?.cancel()
       const next = URL.parse(to, url)
-      if (!next || !isTheirs(next) || moves === MOVES) return new Response(null, { status: 404 })
+      if (!next || !isTheirs(next) || moves === MOVES) return { res: new Response(null, { status: 404 }), moves }
       url = next.href
     }
   }
-  /** @param {string} url @param {string} accept @param {AbortSignal} [signal] */
-  async function polite(url, accept, signal) {
+  /** All of an answer: the next question to that service goes out once this one is whole. @param {'musicbrainz' | 'archive'} service @param {string} url @param {string} accept @param {AbortSignal} [signal] */
+  const polite = (service, url, accept, signal) => lanes[service].line(async () => {
+    const lane = lanes[service]
     for (let tries = 1; ; tries++) {
-      await waitUnless(wait, Math.max(0, last + PACE - performance.now()), signal)
-      last = performance.now()
-      const res = await follow(url, { headers: { 'user-agent': AGENT, accept } }, signal).catch((error) => {
-        throw error instanceof Away ? error : new Away(String(error))
-      })
-      last = performance.now()
-      if (res.status !== 429 && res.status < 500) return res
+      await waitUnless(wait, Math.max(0, lane.last + PACE - performance.now()), signal)
+      lane.last = performance.now()
+      const { res, moves } = await follow(url, { headers: { 'user-agent': AGENT, accept } }, service, signal)
+      lane.last = performance.now()
+      if (res.status !== 429 && res.status < 500) return { ok: res.ok, bytes: await upTo(res) }
       await res.body?.cancel()
-      if (tries > BUSY) throw new Away(`${res.status}`)
-      await waitUnless(wait, Math.min(60, Number(res.headers.get('retry-after')) || 2) * 1000 * 1.6 ** (tries - 1), signal)
+      const busy = moves === 0 && (res.status === 429 || res.status === 503)
+      if (tries > (busy ? BUSY : ILL)) throw new Away(`${res.status}`, busy ? { service, why: 'busy', after: askedFor(res) } : {})
+      await waitUnless(wait, askedFor(res) * 1.6 ** (tries - 1), signal)
     }
-  }
+  })
   return {
     async ask(path, signal) {
-      const res = await polite(`https://musicbrainz.org/ws/2/${path}${path.includes('?') ? '&' : '?'}fmt=json`, 'application/json', signal)
-      const bytes = await upTo(res)
-      if (!res.ok || !bytes) return {} // a question it does not understand, or something that is no longer there
+      const { ok, bytes } = await polite('musicbrainz', `https://musicbrainz.org/ws/2/${path}${path.includes('?') ? '&' : '?'}fmt=json`, 'application/json', signal)
+      if (!ok || !bytes) return {} // a question it does not understand, or something that is no longer there
       try {
         return JSON.parse(String(bytes))
       } catch (error) {
-        throw new Away(String(error))
+        throw lost(error)
       }
     },
     async medium(release, signal) {
@@ -192,9 +240,8 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
     async media(release, most = 2, signal, info) {
       if (signal?.aborted) throw new Away('cancelled')
       if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(release)) return []
-      const res = await polite(`https://coverartarchive.org/release/${release}`, 'application/json', signal)
-      const bytes = await upTo(res)
-      if (!res.ok || !bytes) return []
+      const { ok, bytes } = await polite('archive', `https://coverartarchive.org/release/${release}`, 'application/json', signal)
+      if (!ok || !bytes) return []
       let images
       try { images = JSON.parse(String(bytes)).images } catch { return [] }
       const urls = pickMediumImages(images, most, info)
@@ -202,27 +249,35 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
       /** @type {(Buffer | null)[]} */
       const found = []
       for (const url of urls) {
-        if (signal?.aborted) throw new Away('cancelled')
-        if (!url) {
-          found.push(null)
-          continue
+        /** @type {Buffer | null} */
+        let picture = null
+        // A smaller one is taken when there is no larger, never because the larger failed: that one is asked for again later.
+        for (const size of url ? sizesOf(images, url) : []) {
+          const { ok, bytes } = await polite('archive', size, 'image/*', signal)
+          picture = ok && bytes && imageType(bytes) ? bytes : null
+          if (picture) break
         }
-        const result = await polite(url, 'image/*', signal)
-        const data = await upTo(result)
-        found.push(result.ok && data && imageType(data) ? data : null)
+        found.push(picture)
       }
       return found.some(Boolean) ? found : []
     },
-    /** The first of them that is a picture. */
+    /** The first of them that is a picture. One that fails gives way to the next, unless it is the whole service that does. */
     async picture(urls, signal) {
+      /** @type {Away | null} */
+      let failed = null
       for (const url of urls) {
         if (signal?.aborted) throw new Away('cancelled')
         const parsed = URL.parse(url)
         if (!parsed || !isTheirs(parsed)) continue
-        const res = await polite(parsed.href, 'image/*', signal)
-        const bytes = await upTo(res)
-        if (res.ok && bytes && imageType(bytes)) return bytes
+        try {
+          const { ok, bytes } = await polite('archive', parsed.href, 'image/*', signal)
+          if (ok && bytes && imageType(bytes)) return bytes
+        } catch (error) {
+          if (!(error instanceof Away) || error.why || signal?.aborted) throw error
+          failed = error
+        }
       }
+      if (failed) throw failed
       return null
     }
   }

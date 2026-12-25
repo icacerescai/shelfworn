@@ -32,3 +32,5 @@ function keepClear(insets) {
 }
 keepClear(hello.insets)
 listen((told) => told.event === 'insets' && keepClear(told))
+// Said as a browser says it: without its own permission to look, a WebView never knows.
+listen((told) => told.event === 'connected' && window.dispatchEvent(new Event('online')))

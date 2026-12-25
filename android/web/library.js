@@ -40,7 +40,11 @@ use({
 const out = async (url, { headers, signal } = {}) => {
   const { accept = '' } = /** @type {Record<string, string>} */ (headers ?? {})
   const res = await fetch(`/native/ask?${new URLSearchParams({ url: String(url), accept: accept.startsWith('image/') ? 'image' : 'json' })}`, { signal })
-  if (!res.ok) throw new Error('no connection')
+  if (!res.ok) {
+    // `away`: nobody could be reached. Anything else, such as `slow`, is only this answer that did not come.
+    const { error } = await res.json().catch(() => ({ error: 'failed' }))
+    throw Object.assign(new Error(error), error === 'away' ? { cause: { code: 'ENETUNREACH' } } : {})
+  }
   const status = Number(res.headers.get('x-status'))
   const said = ['location', 'retry-after'].flatMap((name) => /** @type {[string, string][]} */ (res.headers.has(`x-${name}`) ? [[name, res.headers.get(`x-${name}`)]] : []))
   const bare = status < 200 || status === 204 || (status >= 300 && status < 400)
@@ -89,6 +93,8 @@ serve(async ({ url, body }) => {
   if (id === 'folders') await library.setFolders(how.folders)
   else if (id === 'refresh') void library.refresh()
   else if (id === 'online') await library.setOnline(how.on === true)
+  else if (id === 'connected') library.connected()
   else if (id) return { status: 404, body: '{"error":"not found"}' }
+  library.first(how.first)
   return say(library.status())
 })

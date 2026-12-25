@@ -14,6 +14,7 @@ import { Away } from './online.mjs'
 import { PLAYS } from './same.mjs'
 import { findFolders, isStray, isThere, scanFolder } from './scan.mjs'
 import { readLyrics, readPicture, readTags } from './tags.mjs'
+import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
 
 /**
  * @typedef {import('./model.mjs').FileRecord} FileRecord
@@ -21,11 +22,15 @@ import { readLyrics, readPicture, readTags } from './tags.mjs'
  *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
  * @typedef {'cloud_only' | 'away' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
- * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, asking: number,
+ * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[] }[] }} Status
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
- *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about
- * @typedef {{ asked: number, about: string, found: import('./identify.mjs').Found | null, cover: boolean, mediumChecked?: boolean, mediumVersion?: number, medium?: boolean }} Answer about one disc
+ *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about, for anything;
+ *   `lookups`: whether that goes on, waits for a connection, or failed and is left for a while; `songs`: changes when words come for the song that sounds, which had none
+ * @typedef {{ names: number, art: number, lyrics: number }} Left how many discs still lack each: `names`, with their covers
+ * @typedef {{ asked: number, about: string, found: import('./identify.mjs').Found | null, cover: boolean, coverOwed?: boolean, coverAsked?: number, mediumChecked?: boolean, mediumVersion?: number, medium?: boolean, mediumAsked?: number }} Answer about one disc
+ *   `coverOwed`: its cover is still to be asked for; `coverAsked`, `mediumAsked`: when each was, if not with the names
+ * @typedef {{ asked: number, about: string, missing: boolean }} Sung that every song of a disc was asked for, by those names; `missing`: some had no words
  */
 
 const READER = 3 // what the reader finds in a file; another number reads all again
@@ -38,8 +43,11 @@ const LARGEST = 64 << 20 // bytes of a picture
 const CUE = 1 << 18 // and of a sheet
 const AGAIN = 30 * 86400000 // what was not found is asked about again after a month
 const LONG_WAIT = 2000000000 // under 2^31 ms so setTimeout never overflows
-const REST = 30000 // the first wait when nobody answers; each one after it is twice as long
+const REST = 30000 // the first wait when what was found cannot be saved; each one after it is twice as long
 const LONGEST = 30 * 60000
+const SHOWN = 3000 // milliseconds between two times that what was found is saved and shown, at least
+const SHARE = 20 // and never more than one part in so many of the time goes to that
+const BREATH = 150 // milliseconds between two songs whose own files are looked in
 
 export const dataFolder = (env = process.env) => env.SHELFWORN_DATA || join(env.LOCALAPPDATA || env.HOME || '.', 'Shelfworn')
 
@@ -187,7 +195,8 @@ function cleanAnswer(a) {
   const out = { ...a }
   if (!Number.isFinite(out.asked)) out.asked = 0
   if (typeof out.about !== 'string') out.about = ''
-  for (const key of ['cover', 'medium', 'mediumChecked']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
+  for (const key of ['cover', 'coverOwed', 'medium', 'mediumChecked']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
+  for (const key of ['coverAsked', 'mediumAsked']) if (key in out && !Number.isFinite(out[key])) delete out[key]
   if ('mediumVersion' in out && (!Number.isInteger(out.mediumVersion) || out.mediumVersion < 1)) delete out.mediumVersion
   if (a.found !== null && a.found !== undefined) {
     const f = a.found
@@ -239,6 +248,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   if (foundState && (!savedDiscs || typeof savedDiscs !== 'object' || Array.isArray(savedDiscs) || !preserves(savedDiscs, cleanedAnswers))) await saveBackup(FOUND)
   /** What the internet said, by disc. @type {Map<string, Answer>} */
   const answers = /** @type {Map<string, Answer>} */ (new Map(Object.entries(cleanedAnswers)))
+  /** The discs whose songs were all asked for. @type {Map<string, Sung>} */
+  const sung = new Map(Object.entries(foundState?.sung && typeof foundState.sung === 'object' ? foundState.sung : {}).filter(([, a]) => a && Number.isFinite(a.asked) && typeof a.about === 'string'))
   const wanted = () => new Set(folders.map(pathKey))
   /** @type {FileRecord[]} */
   let files = (kept?.reader === READER || kept?.reader === 2) && Array.isArray(kept.files)
@@ -252,7 +263,9 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   let turn = 0
   let version = 0
   let art = 0
-  let asking = 0
+  let songs = 0
+  /** The last song whose words were asked for, when it had none. @type {string | null} */
+  let silent = null
 
   /** @type {Album[]} */
   let albums = []
@@ -373,6 +386,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
     if (!stopped()) {
       phase = 'ready'
+      turns.again()
       wakeComplete()
     }
   }
@@ -386,6 +400,9 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     if (info.size > 0 && info.blocks === 0 && !f.sure) return { size: 0, missing: 'cloud_only' }
     return { size: info.size, missing: null }
   }
+
+  /** What a track's own files say: the .lrc beside it, or the file itself. @param {import('./model.mjs').Track} track */
+  const ownLyrics = async ({ file: { path } }) => await besides(path.replace(/\.[^.\\/]+$/, '.lrc')).catch(() => null) ?? await readLyrics(path).catch(() => null)
 
   /** The words in a file of their own. @param {string} path */
   async function besides(path) {
@@ -402,8 +419,40 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   /** Where the internet is asked for the words of a track, once it is told where; and until when it is not asked, after it did not answer. @type {import('./lrclib.mjs').Source | null} */
   let source = null
   let quiet = 0
-  /** @type {Map<string, Promise<import('./lyrics.mjs').Lyrics | null>>} */
+  /** What is said of a song when its words are asked for. Names that came only from file or folder names never leave this PC. @param {import('./model.mjs').Track} track @param {import('./model.mjs').Disc | undefined} disc */
+  function askOf(track, disc) {
+    const tags = track.file.tags
+    return {
+      title: track.taggedTitle ? (track.lookupTitle ?? track.title) : '',
+      artist: tags?.artist || tags?.albumArtist || (disc?.tagged?.artist ? disc.artist : ''),
+      album: tags?.album || (disc?.tagged?.title ? disc.title : ''),
+      seconds: track.seconds
+    }
+  }
+  const songKey = (/** @type {ReturnType<typeof askOf>} */ ask) => JSON.stringify([ask.artist, ask.title, ask.album, Math.round(ask.seconds)].map((x) => String(x).toLowerCase()))
+  const songFile = (/** @type {ReturnType<typeof askOf>} */ ask) => join(SUNG, `${createHash('sha1').update(songKey(ask)).digest('hex')}.json`)
+  /** The words kept of a song; null, nobody had them; undefined, they are still to be asked for. @param {string} file @returns {Promise<import('./lyrics.mjs').Lyrics | null | undefined>} */
+  async function keptSong(file) {
+    const was = await loadOr(file)
+    const kept = was?.found
+    if (Array.isArray(kept?.lines) && kept.lines.every((/** @type {unknown} */ l) => typeof l === 'string') && (kept.times === null || (Array.isArray(kept.times) && kept.times.length === kept.lines.length && kept.times.every(Number.isFinite)))) return { lines: kept.lines, times: kept.times }
+    return was && Date.now() - Number(was.asked) < AGAIN ? null : undefined
+  }
+  /** The songs being asked for now, by where they will be kept: nobody asks twice. @type {Map<string, Promise<import('./lyrics.mjs').Lyrics | null>>} */
   const singing = new Map()
+  /** Asks for the words of a song and keeps them, or that there are none. @param {ReturnType<typeof askOf>} ask @param {string} file @param {AbortSignal} signal */
+  function askSong(ask, file, signal) {
+    const asking = singing.get(file) ?? (async () => {
+      const got = await /** @type {import('./lrclib.mjs').Source} */ (source)(ask, signal)
+      if (!online || signal.aborted) throw new Away('cancelled')
+      const found = got && bestOf([...(got.synced ? [{ text: got.synced }] : []), ...(got.plain ? [{ text: got.plain }] : [])])
+      await mkdir(SUNG, { recursive: true })
+      await save(file, { asked: Date.now(), found })
+      return found
+    })().finally(() => singing.delete(file))
+    singing.set(file, asking)
+    return asking
+  }
   /**
    * The words of a track that its own files do not have, from the internet when that is turned on: kept in the app's own folder,
    * so each track is asked about once (what was not found, again after a month). Nothing is written next to the music.
@@ -412,30 +461,15 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   async function fromAway(track) {
     const signal = onlineAbort.signal
     if (!online || signal.aborted) return null
-    const disc = [...discs.values()].find((d) => d.tracks.includes(track))
-    const tags = track.file.tags
-    // Names that came only from file or folder names never leave this PC.
-    const ask = {
-      title: track.taggedTitle ? (track.lookupTitle ?? track.title) : '',
-      artist: tags?.artist || tags?.albumArtist || (disc?.tagged?.artist ? disc.artist : ''),
-      album: tags?.album || (disc?.tagged?.title ? disc.title : ''),
-      seconds: track.seconds
-    }
+    const ask = askOf(track, [...discs.values()].find((d) => d.tracks.includes(track)))
     if (!source || !askable(ask)) return null
-    const file = join(SUNG, `${createHash('sha1').update(JSON.stringify([ask.artist, ask.title, ask.album, Math.round(ask.seconds)].map((x) => String(x).toLowerCase()))).digest('hex')}.json`)
-    const was = await loadOr(file)
+    const file = songFile(ask)
+    const kept = await keptSong(file)
     if (!online || signal.aborted) return null
-    const kept = was?.found
-    if (Array.isArray(kept?.lines) && kept.lines.every((/** @type {unknown} */ l) => typeof l === 'string') && (kept.times === null || (Array.isArray(kept.times) && kept.times.length === kept.lines.length && kept.times.every(Number.isFinite)))) return { lines: kept.lines, times: kept.times }
-    if (was && Date.now() - Number(was.asked) < AGAIN) return null
+    if (kept !== undefined) return kept
     if (Date.now() < quiet) return null
     try {
-      const got = await source(ask, signal)
-      if (!online || signal.aborted) return null
-      const found = got && bestOf([...(got.synced ? [{ text: got.synced }] : []), ...(got.plain ? [{ text: got.plain }] : [])])
-      await mkdir(SUNG, { recursive: true })
-      await save(file, { asked: Date.now(), found })
-      return found
+      return await askSong(ask, file, signal)
     } catch (error) {
       if (!online || signal.aborted) return null
       if (!(error instanceof Away)) console.error(error)
@@ -458,214 +492,323 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
   }
 
-  /** Discs whose disc art the classic skin has asked for. @type {Set<string>} */
-  const wantedMedia = new Set()
-  /** Wakes the background lookup loop when the classic skin asks for a disc's art. */
+  /** How much later it is than the clock says: only where the rests are pretended. */
+  let ahead = 0
+  const turns = createTurns(() => Date.now() + ahead)
+  /** Has the lookups see what there is to do now. */
   let wakeComplete = () => {}
+  /** Whether anybody can be asked for what is on the discs, while the lookups go on; null when they do not. @type {{ media: boolean } | null} */
+  let lookups = null
 
-  /** What a disc is asked about by: when it changes, the answer is another. @param {import('./model.mjs').Disc} d */
-  const aboutOf = (d) => `${d.artist}|${d.title}|${d.tracks.map((t) => `${Math.round(t.seconds)}:${t.file.tags?.releaseId ?? ''}`).join(' ')}|${Object.values(lacks(d)).map(Number).join('')}`
-  /** Whether a disc's medium art needs a lookup: never checked, saved before release-group CD validation, or a negative due for its monthly retry. @param {Answer | undefined} was @param {number} now */
-  const mediumDue = (was, now) => !was?.mediumChecked || (was.mediumVersion ?? 1) < MEDIUM_VERSION || (!was.medium && now - was.asked > AGAIN)
-  /** The discs to ask about, those without names first. Complete discs are only asked about when the classic skin needs their disc art. */
-  function toAsk(hasMedia = false) {
-    const now = Date.now()
-    const some = [...own.values()].filter((d) => {
-      if (d.tracks.some((t) => t.file.unread)) return false
-      const was = answers.get(d.id)
-      const needMeta = wants(d)
-      const needArt = hasMedia && wantedMedia.has(d.id)
-      if (!needMeta && !needArt) return false
-      const metaDue = needMeta && (!was || was.about !== aboutOf(d) || (now - was.asked > AGAIN && (!was.found || (!was.cover && lacks(d).cover))))
-      const artDue = needArt && mediumDue(was, now)
-      return metaDue || artDue
-    })
-    return some.sort((a, b) => Number(lacks(b).names) - Number(lacks(a).names))
+  /** Works it out once for each disc: they are gone through at every step. @param {(disc: import('./model.mjs').Disc) => string} how */
+  const once = (how) => {
+    /** @type {WeakMap<import('./model.mjs').Disc, string>} */
+    const kept = new WeakMap()
+    return (/** @type {import('./model.mjs').Disc} */ disc) => {
+      const about = kept.get(disc) ?? how(disc)
+      kept.set(disc, about)
+      return about
+    }
   }
+  /** What a disc is asked about by: when it changes, the answer is another. */
+  const aboutOf = once((d) => `${d.artist}|${d.title}|${d.tracks.map((t) => `${Math.round(t.seconds)}:${t.file.tags?.releaseId ?? ''}`).join(' ')}|${Object.values(lacks(d)).map(Number).join('')}`)
+  /** The songs whose words can be asked for. Of a whole disc in one file, nobody knows whose they are. @param {import('./model.mjs').Disc} disc */
+  const songsOf = (disc) => disc.tracks.flatMap((track) => {
+    const ask = askOf(track, disc)
+    return track.from === undefined && askable(ask) ? [{ track, ask }] : []
+  })
+  /** The same for the words of its songs, of a disc as it is once completed; empty, there is none to ask for. */
+  const songsAbout = once((d) => {
+    const all = songsOf(d).map(({ track, ask }) => `${songKey(ask)}${track.file.cloud ? ' away' : ''}`)
+    return all.length ? createHash('sha1').update(all.join('\n')).digest('hex').slice(0, 16) : ''
+  })
+  /** When a disc's own art is to be asked for: never checked, checked before release-group CD validation, or not found a month ago. @param {Answer | undefined} was */
+  const mediumDue = (was) => !was?.mediumChecked || (was.mediumVersion ?? 1) < MEDIUM_VERSION ? 0 : was.medium ? Infinity : (was.mediumAsked ?? was.asked) + AGAIN
 
-  /** Milliseconds until any disc is due to be asked about again, or Infinity when nothing is waiting on the clock. @param {boolean} hasMedia */
-  function nextDue(hasMedia = false) {
-    if (!online || phase !== 'ready') return Infinity
+  /** What is left to look up, from what is known and nothing else: so it goes on where it was whenever it is asked, and a new disc is in it by itself. */
+  function survey() {
     const now = Date.now()
-    let earliest = Infinity
-    for (const d of own.values()) {
+    /** @type {import('./turns.mjs').Owed[][]} */
+    const owed = [[], []]
+    const left = { names: 0, art: 0, lyrics: 0 }
+    let [asking, due] = [0, Infinity]
+    if (online && phase === 'ready' && lookups) for (const d of own.values()) {
       if (d.tracks.some((t) => t.file.unread)) continue
       const was = answers.get(d.id)
-      if (!was) continue
-      const metaLater = wants(d) && (!was.found || (!was.cover && lacks(d).cover))
-      const artLater = hasMedia && wantedMedia.has(d.id) && !was.medium
-      if (metaLater || artLater) earliest = Math.min(earliest, artLater && mediumDue(was, now) ? 1 : Math.max(1, was.asked + AGAIN - now + 1))
+      const missing = lacks(d)
+      const isDue = (/** @type {number} */ when) => {
+        if (when > now) due = Math.min(due, when)
+        return when <= now
+      }
+      const known = !wants(d) || was?.about === aboutOf(d)
+      const names = !known || (wants(d) && !was?.found && isDue((was?.asked ?? 0) + AGAIN))
+      const cover = !names && wants(d) && missing.cover && Boolean(was?.found) && !was?.cover && isDue(was?.coverOwed ? 0 : (was?.coverAsked ?? was?.asked ?? 0) + AGAIN)
+      const art = lookups.media && isDue(mediumDue(was))
+      const disc = discs.get(d.id)
+      const about = source && disc && troubles.get(d.tracks[0].file.root)?.trouble !== 'away' ? songsAbout(disc) : ''
+      const had = sung.get(d.id)
+      const lyrics = about !== '' && (had?.about !== about || (had.missing && isDue(had.asked + AGAIN)))
+      if (!names && !cover && !art && !lyrics) continue
+      asking++
+      left.names += Number(names || cover)
+      left.art += Number(art)
+      left.lyrics += Number(lyrics)
+      /** @type {import('./turns.mjs').Kind[]} */
+      const kinds = []
+      if (names) kinds.push('names')
+      if (cover) kinds.push('cover')
+      if (art && !names) kinds.push('art') // which edition it is comes with its names
+      if (lyrics && !(names && (missing.names || missing.artist))) kinds.push('lyrics')
+      owed[missing.names ? 0 : 1].push({ id: d.id, kinds })
     }
-    return earliest
+    return { owed: owed.flat(), left, asking, due }
+  }
+  const howLookupsGo = () => {
+    const { owed, left, asking } = survey()
+    return { left, asking, lookups: turns.state(owed) }
   }
 
+  /** Adds to what is known of a disc. @param {import('./model.mjs').Disc} disc @param {Partial<Answer>} what */
+  const learn = (disc, what) => void answers.set(disc.id, { asked: Date.now(), about: aboutOf(disc), found: null, cover: false, ...answers.get(disc.id), ...what })
+
   /**
-   * Looks for what the files do not say, one disc after another, for as long as the program is open.
+   * Looks for what the files do not say, for as long as the program is open and lookups are on. What fails is left for later, and the rest goes on.
    * @param {Omit<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'> & Partial<Pick<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'>>} out @param {{ wait?: (ms: number) => Promise<void> }} [how]
    * @returns {() => Promise<void>} to stop: it settles when the lookups have ended, and nothing more of theirs is written
    */
   function complete(out, { wait } = {}) {
     let on = true
-    /** Ends this one's rest: `wakeComplete` is the latest to rest, which may be another's. */
+    const mine = { media: Boolean(out.medium || out.media) }
+    lookups = mine
+    let woken = false
+    /** Ends the rest. */
     let rouse = () => {}
-    const restUntil = (/** @type {number} */ ms) => new Promise((resolve) => {
-      /** @type {ReturnType<typeof setTimeout> | null} */
-      let timer = null
-      const done = () => {
-        if (timer !== null) {
-          clearTimeout(timer)
-          timer = null
-        }
-        if (wakeComplete === done) wakeComplete = () => {}
-        resolve(undefined)
-      }
-      wakeComplete = rouse = done
-      if (!Number.isFinite(ms)) return
-      const delay = Math.min(ms, LONG_WAIT)
-      if (wait) void wait(delay).then(done)
-      else {
-        timer = setTimeout(done, delay)
-        timer.unref()
-      }
-    })
-    let rest = REST
-    let unsaved = false
-    const keepFound = async () => {
-      unsaved = true
-      await saveState(FOUND, { discs: Object.fromEntries(answers) })
-      unsaved = false
+    const wake = () => {
+      woken = true
+      rouse()
     }
-    const look = async () => {
-      const hasMedia = Boolean(out.medium || out.media)
-      while (on) {
-        if (unsaved) await keepFound()
-        const list = online && phase === 'ready' ? toAsk(hasMedia) : []
-        asking = list.length
-        if (!list.length) {
-          await restUntil(nextDue(hasMedia))
-          continue
+    wakeComplete = wake
+    /** Until then, or until something changes. @param {number} ms */
+    const rest = async (ms) => {
+      if (woken) return
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let timer
+      await new Promise((resolve) => {
+        rouse = () => resolve(undefined)
+        if (!Number.isFinite(ms)) return
+        const [delay, from] = [Math.min(ms, LONG_WAIT), Date.now()]
+        if (wait) {
+          void wait(delay).then(() => {
+            ahead += Math.max(0, delay - (Date.now() - from))
+            resolve(undefined)
+          })
+        } else {
+          timer = setTimeout(resolve, delay)
+          timer.unref()
         }
-        let built = performance.now()
-        let news = false
-        const show = async () => {
-          if (news) {
-            build()
-            art++
+      })
+      clearTimeout(timer)
+    }
+    const breath = () => (wait ? wait(BREATH) : new Promise((resolve) => void setTimeout(resolve, BREATH).unref()))
+
+    /** What is known changed and is not saved yet; `news`: and it can be seen. */
+    let [unsaved, news] = [false, false]
+    let shown = performance.now()
+    let every = SHOWN
+    const show = async () => {
+      const from = performance.now()
+      if (news) {
+        build()
+        art++
+      }
+      ;[unsaved, news] = [false, false]
+      try {
+        await saveState(FOUND, { discs: Object.fromEntries(answers), sung: Object.fromEntries(sung) })
+      } catch (error) {
+        unsaved = true
+        throw error
+      }
+      shown = performance.now()
+      every = Math.max(SHOWN, (shown - from) * SHARE)
+    }
+
+    /** What each kind of turn does. It throws when it did not come, and then nothing is learnt. @type {Record<import('./turns.mjs').Kind, (disc: import('./model.mjs').Disc, signal: AbortSignal) => Promise<void>>} */
+    const does = {
+      async names(disc, signal) {
+        const was = answers.get(disc.id)
+        // A new search can fail even though an earlier version saved a good answer.
+        const found = await identify(disc, asker(signal)) ?? was?.found ?? null
+        halt(signal)
+        const cover = Boolean(was?.cover && found && found.group === was.found?.group)
+        learn(disc, { asked: Date.now(), about: aboutOf(disc), found, cover, coverOwed: Boolean(found && !cover && lacks(disc).cover) })
+        news ||= Boolean(found)
+      },
+      async cover(disc, signal) {
+        const bytes = await out.picture(answers.get(disc.id)?.found?.art ?? [], signal)
+        halt(signal)
+        if (bytes) {
+          await mkdir(COVERS, { recursive: true })
+          await saveBytes(join(COVERS, disc.id), bytes)
+        }
+        learn(disc, { cover: Boolean(bytes), coverOwed: false, coverAsked: Date.now() })
+        news ||= Boolean(bytes)
+      },
+      async art(disc, signal) {
+        const ask = asker(signal)
+        const was = answers.get(disc.id)
+        const ids = [...new Set(disc.tracks.flatMap((t) => {
+          const id = t.file.tags?.releaseId
+          return id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ? [id.toLowerCase()] : []
+        }))]
+        const tagged = ids.length === 1 ? ids[0] : undefined
+        // When something else was missing too, who it is was asked just before.
+        const found = was?.found ?? (tagged || wants(disc) ? null : await identify(disc, ask, true))
+        halt(signal)
+        // Look up CD disc art from the matched release first, then other CD editions in its release group.
+        const oldPositive = Boolean(was?.medium && (was.mediumVersion ?? 1) < MEDIUM_VERSION)
+        const { media: [medium = null, second = null], matchedNonCd } = await findDiscArt(disc, { tagged, found }, ask, async (release, most, meta) => {
+          halt(signal)
+          if (out.media) return out.media(release, most, signal, meta)
+          const one = await out.medium?.(release, signal)
+          return one ? [one] : []
+        }, { oldSource: oldPositive ? (tagged ?? was?.found?.release ?? null) : null })
+        halt(signal)
+        const got = Boolean(medium || second)
+        // A picture saved before stays, unless there is another or it is known not to be of a CD.
+        const goes = oldPositive && (got || matchedNonCd)
+        const faces = /** @type {const} */ ([[join(MEDIA, disc.id), medium], [join(MEDIA, `${disc.id}.2`), second]])
+        if (got) await mkdir(MEDIA, { recursive: true })
+        for (const [file, bytes] of faces) {
+          if (bytes) await saveBytes(file, bytes)
+          else if (goes) await rm(file, { force: true })
+        }
+        learn(disc, { found, mediumChecked: true, mediumVersion: MEDIUM_VERSION, medium: got || (oldPositive && !goes), mediumAsked: Date.now() })
+        news ||= got || goes || Boolean(found && !was?.found)
+      },
+      async lyrics({ id }, signal) {
+        const disc = discs.get(id)
+        if (!disc) return
+        const about = songsAbout(disc)
+        let missing = false
+        /** @type {unknown} */
+        let failed = null
+        for (const { track, ask } of songsOf(disc)) {
+          halt(signal)
+          const file = songFile(ask)
+          const kept = await keptSong(file)
+          if (kept !== undefined) {
+            missing ||= !kept
+            continue
           }
-          news = false
-          built = performance.now()
-          await keepFound()
-        }
-        for (const disc of list) {
-          const signal = onlineAbort.signal
-          const halted = () => !on || !online || phase !== 'ready' || signal.aborted
-          if (halted()) break
+          const lies = (await place(track.file)).missing
+          if (lies === 'away') throw new Away('its disk is not there')
+          if (lies) {
+            missing = true
+            continue
+          }
+          if (await ownLyrics(track)) {
+            await breath() // nobody was asked, so nothing else holds this back
+            continue
+          }
+          halt(signal)
           try {
-            const was = answers.get(disc.id)
-            const needMeta = wants(disc)
-            const needArt = hasMedia && wantedMedia.has(disc.id)
-            const ids = [...new Set(disc.tracks.flatMap((t) => {
-              const id = t.file.tags?.releaseId
-              return id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ? [id.toLowerCase()] : []
-            }))]
-            const tagged = ids.length === 1 ? ids[0] : undefined
-            const ask = (/** @type {string} */ path) => {
-              if (halted()) throw new Away('cancelled')
-              return out.ask(path, signal)
+            const found = await askSong(ask, file, signal)
+            missing ||= !found
+            if (found && silent === track.id) {
+              silent = null
+              songs++
             }
-            const fresh = needMeta || (needArt && !tagged && !was?.found?.release && !was?.found?.group)
-              ? await identify(disc, ask, Boolean(needArt && !tagged))
-              : null
-            // A new search can fail even though an earlier version saved a good answer.
-            const found = fresh ?? was?.found ?? null
-            if (halted()) break
-            const bytes = needMeta && found && lacks(disc).cover ? await out.picture(found.art, signal) : null
-            if (halted()) break
-            // Look up CD disc art from the matched release first, then other CD editions in its release group.
-            const oldPositive = Boolean(needArt && was?.medium && (was.mediumVersion ?? 1) < MEDIUM_VERSION)
-            const oldSource = oldPositive ? (tagged ?? was?.found?.release ?? null) : null
-            const artResult = needArt && hasMedia
-              ? await findDiscArt(disc, { tagged, found }, ask, (release, most, meta) => {
-                if (halted()) throw new Away('cancelled')
-                return out.media
-                  ? out.media(release, most, signal, meta)
-                  : out.medium ? out.medium(release, signal).then((m) => (m ? [m] : [])) : Promise.resolve([])
-              }, { oldSource })
-              : { media: [], matchedNonCd: false }
-            if (halted()) break
-            const [medium = null, second = null] = artResult.media
-            const gotMedium = Boolean(medium || second)
-            let hasMedium = gotMedium
-            let mediumChanged = false
-            if (gotMedium) {
-              await mkdir(MEDIA, { recursive: true })
-              if (medium) await saveBytes(join(MEDIA, disc.id), medium)
-              else if (oldPositive) await rm(join(MEDIA, disc.id), { force: true })
-              if (second) await saveBytes(join(MEDIA, `${disc.id}.2`), second)
-              else if (oldPositive) await rm(join(MEDIA, `${disc.id}.2`), { force: true })
-              mediumChanged = true
-            } else if (oldPositive) {
-              if (artResult.matchedNonCd) {
-                await rm(join(MEDIA, disc.id), { force: true })
-                await rm(join(MEDIA, `${disc.id}.2`), { force: true })
-                hasMedium = false
-                mediumChanged = true
-              } else {
-                // Keep previously saved picture(s) unless the old source is known not to be a CD.
-                hasMedium = true
-              }
-            }
-            if (bytes) {
-              await mkdir(COVERS, { recursive: true })
-              await saveBytes(join(COVERS, disc.id), bytes)
-            }
-            if (needArt) wantedMedia.delete(disc.id)
-            answers.set(disc.id, {
-              asked: Date.now(),
-              about: aboutOf(disc),
-              found,
-              cover: Boolean(bytes) || Boolean(was?.cover && found && found.group === was.found?.group),
-              ...(needArt
-                ? { mediumChecked: true, mediumVersion: MEDIUM_VERSION, medium: hasMedium }
-                : was?.mediumChecked
-                  ? { mediumChecked: true, ...(Number.isFinite(was.mediumVersion) ? { mediumVersion: was.mediumVersion } : {}), medium: Boolean(was.medium) }
-                  : {})
-            })
-            news ||= Boolean(found || mediumChanged)
-            rest = REST
           } catch (error) {
-            if (halted()) break
-            if (!(error instanceof Away)) console.error(error)
-            // Without internet the collection is the same as ever; it is tried again later.
-            await show()
-            await restUntil(rest)
-            rest = Math.min(LONGEST, rest * 2)
-            break
+            if (!(error instanceof Away) || error.why || signal.aborted) throw error
+            failed = error
           }
-          asking--
-          if (performance.now() - built > 3000) await show()
         }
-        await show()
+        if (failed) throw failed
+        sung.set(id, { asked: Date.now(), about, missing })
       }
     }
-    const ended = (async () => {
-      while (on) {
-        try {
-          return await look()
-        } catch (error) {
-          // A save was refused: Windows can hold a file for a while. What was found is kept here, and saved after a rest.
-          console.error(error)
-          if (on) await restUntil(rest)
-          rest = Math.min(LONGEST, rest * 2)
-        }
+    const halt = (/** @type {AbortSignal} */ signal) => {
+      if (!on || !online || signal.aborted) throw new Away('cancelled')
+    }
+    const asker = (/** @type {AbortSignal} */ signal) => (/** @type {string} */ path) => {
+      halt(signal)
+      return out.ask(path, signal)
+    }
+
+    /** What goes on now, in each of the places there are. @type {(import('./turns.mjs').Job | null)[]} */
+    const going = SIDE_BY_SIDE.map(() => null)
+    // One disc is in one place at a time, but for its lyrics, which nothing else touches.
+    const isBusy = (/** @type {import('./turns.mjs').Job} */ job) => going.some((other) => other?.id === job.id && (other.kind === 'lyrics') === (job.kind === 'lyrics'))
+    /** @param {number} at @param {import('./turns.mjs').Job} job */
+    async function go(at, job) {
+      const [disc, signal] = [own.get(job.id), onlineAbort.signal]
+      try {
+        if (!disc) return
+        await does[job.kind](disc, signal)
+        turns.came(job)
+        unsaved = true
+      } catch (error) {
+        if (!on || !online || signal.aborted) return
+        if (!(error instanceof Away)) console.error(error)
+        turns.lost(job, error instanceof Away ? error : undefined)
+      } finally {
+        going[at] = null
+        wake()
       }
-    })().catch(console.error)
+    }
+
+    const run = async () => {
+      let refused = REST
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let soon
+      while (on) {
+        woken = false
+        const { owed, due } = survey()
+        for (const [at, kinds] of SIDE_BY_SIDE.entries()) {
+          if (going[at]) continue
+          const job = turns.next(owed, kinds, isBusy)
+          if (!job) continue
+          going[at] = job
+          void go(at, job)
+        }
+        const idle = going.every((job) => !job)
+        clearTimeout(soon)
+        if (unsaved) {
+          const left = shown + every - performance.now()
+          if (idle || left <= 0) {
+            try {
+              await show()
+              refused = REST
+            } catch (error) {
+              // Windows can hold a file for a while. What was found is kept here, and saved after a rest.
+              console.error(error)
+              await rest(refused)
+              refused = Math.min(LONGEST, refused * 2)
+            }
+            continue
+          }
+          soon = setTimeout(wake, left)
+          soon.unref()
+        }
+        // What nobody has begun waits for its time; what goes on wakes this when it ends.
+        const open = owed.map(({ id, kinds }) => ({ id, kinds: kinds.filter((kind) => SIDE_BY_SIDE.some((some, at) => !going[at] && some.includes(kind))) }))
+        await rest(Math.max(0, Math.min(turns.soonest(open, isBusy), due - Date.now())))
+      }
+      clearTimeout(soon)
+    }
+    const ended = run().catch(console.error).then(async () => {
+      while (going.some(Boolean)) {
+        woken = false
+        await rest(Infinity)
+      }
+      if (online || unsaved) await show().catch(console.error)
+    })
     return () => {
       on = false
+      if (lookups === mine) lookups = null
       onlineAbort.abort()
       onlineAbort = new AbortController()
-      wakeComplete()
-      rouse()
+      wake()
       return ended
     }
   }
@@ -691,16 +834,12 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const type = bytes && imageDimensions(bytes) && imageType(bytes)
       return type ? { bytes, type } : null
     },
-    /** Cached disc artwork, fetched on demand when the classic skin asks for it and online lookup is enabled. The second disc's, when the case has two and the archive has its image, else none. @param {string} id @param {number} [disc] 1 or 2 */
+    /** The disc's own art, once it was found and as long as lookups are on. The second disc's, when the case has two and the archive has its image, else none. @param {string} id @param {number} [disc] 1 or 2 */
     async discArt(id, disc = 1) {
       if (!discs.has(id) || !online) return null
       const was = answers.get(id)
-      if (mediumDue(was, Date.now())) {
-        wantedMedia.add(id)
-        wakeComplete()
-        // Keep showing any previously saved picture while an upgrade re-check runs in the background.
-        if (!was?.medium) return null
-      }
+      // One that is to be looked at again is shown as it was meanwhile.
+      if (!was?.medium || mediumDue(was) <= Date.now()) turns.glance(id)
       if (!was?.medium) return null
       const bytes = await picture(join(MEDIA, disc === 2 ? `${id}.2` : id)).catch(() => null)
       const type = bytes && imageDimensions(bytes) && imageType(bytes)
@@ -722,35 +861,47 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     async lyrics(id) {
       const track = tracks.get(id)
       if (!track || track.from !== undefined || (await place(track.file)).missing) return null // of a whole disc in one file, nobody knows whose they are
-      const { path } = track.file
-      const beside = await besides(path.replace(/\.[^.\\/]+$/, '.lrc')).catch(() => null)
-      const own = beside ?? await readLyrics(path).catch(() => null)
+      const own = await ownLyrics(track)
+      silent = null
       if (own || !online || !source) return own // what the files have always wins
-      const asking = singing.get(id) ?? fromAway(track).finally(() => singing.delete(id))
-      singing.set(id, asking)
-      return asking
+      const found = await fromAway(track)
+      silent = found ? null : id
+      return found
     },
     /** Where the words are asked for when a track has none, as long as the internet option is on. @param {import('./lrclib.mjs').Source} from */
     useLyrics(from) {
       source = from
+      wakeComplete()
     },
     /** @returns {Status} */
-    status: () => ({ needsOnlineConsent, phase, ...count, discs: albums.length, version, art, online, asking: online ? asking : 0, folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),
+    status: () => ({ needsOnlineConsent, phase, ...count, discs: albums.length, version, art, online, ...howLookupsGo(), songs, folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),
     /** Where there may be music, to choose from. */
     find: () => find(),
     refresh,
     look,
     complete,
+    /** The discs somebody is looking at or listening to, from the first: they are looked up before the others. @param {unknown} ids */
+    first(ids) {
+      if (Array.isArray(ids) && turns.look(ids.filter((id) => discs.has(id)))) wakeComplete()
+    },
+    /** There is a connection again: what waited for one goes on now. */
+    connected() {
+      quiet = 0
+      turns.again()
+      wakeComplete()
+    },
     /** Whether what is missing may be looked for on the internet. @param {boolean} on */
     async setOnline(on) {
       if (on === online && !needsOnlineConsent) return
       if (needsOnlineConsent) { needsOnlineConsent = false; consentRecorded = true }
       online = on
       if (!on) {
-        wantedMedia.clear()
         onlineAbort.abort()
         onlineAbort = new AbortController()
-      } else wakeComplete()
+      } else {
+        turns.again()
+        wakeComplete()
+      }
       await keepSettings()
       build()
       art++
@@ -807,7 +958,6 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     /** @param {unknown} said */
     async setFolders(said) {
       folders = cleanFolders(said)
-      wantedMedia.clear()
       await keepSettings()
       const keeps = wanted()
       files = files.filter((f) => keeps.has(pathKey(f.root)))
