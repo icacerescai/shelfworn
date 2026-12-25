@@ -21,6 +21,7 @@ import { createRows } from './rows.js'
 import { createBeams, colourOf } from './beams.js'
 import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.js'
 import { pull } from './spring.js'
+import { printed, sinceStart, stage as reached } from './stages.js'
 import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
@@ -70,6 +71,7 @@ const [albums, config, atFirst] = /** @type {[Album[], Config, import('./library
   if (!Array.isArray(got[0])) throw new Error('no list of albums')
   return got
 }, stuckPanel({ says: { slow: words.start_slow, failed: words.start_failed, again: words.start_again }, again: words.retry, uncovered })))
+reached('albums known')
 const { output, away, lyrics: canRead = false } = config
 if (!away) new EventSource('/api/alive') // the server stops by itself when the last window closes
 if (atFirst?.needsOnlineConsent) {
@@ -156,6 +158,7 @@ const stage = await createStage(canvas, {
   noCard()
   return new Promise(() => {})
 })
+reached('stage made')
 /** Whether it draws light now. In the app it follows the video settings, as the stage does; away, the page decides once. */
 let light = away || stage.modest
 /** The pixels of a print in a row, and of one close up. A telephone's screen is small, and graphics without a card of their own take the PC's memory. */
@@ -236,7 +239,7 @@ const order = (/** @type {Album} */ album, /** @type {object} */ how) =>
     jobs.set(++lastJob, resolve)
     painter.postMessage({ job: lastJob, album, small: away, ...how })
   })
-/** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin }) => Promise<{ print: Pixels, print2: Pixels | null, front: Pixels | null, spine: Pixels | null, native: number, blind: boolean }>} */
+/** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin }) => Promise<{ print: Pixels, print2: Pixels | null, front: Pixels | null, spine: Pixels | null, native: number, blind: boolean, took: Record<string, number> }>} */
 const paint = order
 /** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number] }>} */
 const paintList = (album, tracks, wide) => order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count) })
@@ -280,10 +283,13 @@ function send(texture) {
 const freeSkin = (skin) => void [skin.print, skin.print2, skin.front, skin.label].forEach((t) => t?.dispose())
 /** @param {Album} album @param {number} size the print's pixels @param {number} spineWide @param {import('./skin.js').Skin} [style] @returns {Promise<Skin>} */
 async function makeSkin(album, size, spineWide, style = getSkin()) {
-  const { print, print2, front, spine, native, blind } = await paint(album, { least: size, most: size, label: spineWide, skin: style })
+  const asked = sinceStart()
+  const { print, print2, front, spine, native, blind, took } = await paint(album, { least: size, most: size, label: spineWide, skin: style })
+  const painted = sinceStart()
   const texture = (/** @type {Pixels} */ pixels) => skinTexture(pixels, stage.anisotropy)
   const skin = { print: texture(print), label: texture(/** @type {Pixels} */ (spine)), native, blind, ...(print2 ? { print2: texture(print2) } : {}), ...(front ? { front: texture(front) } : {}) }
   await Promise.all([skin.print, skin.print2, skin.front, skin.label].flatMap((t) => (t ? [send(t)] : [])))
+  printed({ asked, painted, sent: sinceStart(), in: wanted.includes(album), ...took })
   return skin
 }
 
@@ -303,6 +309,7 @@ async function makeNext() {
   making--
   trimSkins()
   if (wanted.includes(album)) wake()
+  if (wanted.length && wanted.every((a) => skins.get(a.id)?.skin)) reached('all in sight have their own')
   void makeNext()
 }
 
@@ -2759,6 +2766,11 @@ Object.assign(window, {
     placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), rows, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
     shown: () => wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin),
+    /** How many of the cases in the picture have their own print. */
+    inSight: () => {
+      const cases = placed.filter((p) => p.seen)
+      return { cases: cases.length, own: cases.filter((p) => skins.get(p.album)?.skin).length }
+    },
     /** And so does every other there is room for. */
     ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
     /** The skin of the cases, and a way to change it, for the tools. */
@@ -2843,9 +2855,11 @@ zoomRest(true)
 menu.draw()
 wake()
 void signature?.over.then(() => {
+  reached('signature left')
   state.since = restful.matches ? 60 : 0
   wake()
   void bringTouches()
 })
+reached('can be seen')
 signature?.ready()
 void watchLibrary()

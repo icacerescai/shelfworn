@@ -1,0 +1,116 @@
+// The covers as the app opens, on the page of the Android app with a made-up Android half that takes its time: how many of
+// the cases in sight are still waiting for their own when the signature leaves, and when all have it. The first start, with
+// nothing kept, and the second.
+//
+//   node tools/first-covers.mjs [--shots]                    the check: on the second start none is waiting, and
+//                                                       a print that was kept wrong is made right
+//   node tools/first-covers.mjs --stages [--runs 5] [--page folder] [--undrawn] [--each]
+//        measures, and says where the time goes. `--undrawn`: no pictures once the cases are known, since here the processor
+//        draws them, a few each second, and what goes to the card goes with them; a phone has a card for that. First starts only
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
+
+const { values } = parseArgs({ options: { shots: { type: 'boolean' }, stages: { type: 'boolean' }, runs: { type: 'string', default: '1' }, page: { type: 'string' }, skin: { type: 'string', default: 'translucent' }, undrawn: { type: 'boolean' }, each: { type: 'boolean' } } })
+if (values.stages) process.env.STAGES = '1' // before the page is built, so that it has its log
+const { openPhone } = await import('./made-phone.mjs')
+if (values.shots) await mkdir('shots/first-covers', { recursive: true })
+const { page, port, wrong, close } = await openPhone({ discs: 45, cover: 1400, reading: 40, given: values.page })
+const middle = (/** @type {number[]} */ all) => all.sort((a, b) => a - b)[all.length >> 1]
+try {
+  await page.goto(`http://127.0.0.1:${port}/`)
+  await page.waitForSelector('#music[open]')
+  await page.tap('#choose')
+  await page.waitForSelector('#folders input')
+  await page.tap('#done')
+  await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds), { timeout: 60000 })
+  await page.evaluate((skin) => {
+    localStorage.setItem('skin', skin)
+    localStorage.setItem('opened', String(Date.now())) // the short signature, as any day
+    localStorage.setItem('tutorial', 'done')
+  }, values.skin)
+  // Each start: the signature again, and a look at the cases at the very moment it leaves.
+  await page.evaluateOnNewDocument((undrawn) => {
+    sessionStorage.removeItem('signed')
+    const w = /** @type {any} */ (window)
+    w.seen = { left: 0, waiting: -1, all: 0, cases: 0, worn: new Map() }
+    let still = false
+    const look = () => {
+      const cover = document.getElementById('signature')
+      const { cds } = w
+      if (undrawn && !still && cds?.inSight().cases > 4) cds.freeze(still = true)
+      if (cds && !w.seen.left && (!cover || cover.style.pointerEvents === 'none')) {
+        const { own, cases } = cds.inSight()
+        Object.assign(w.seen, { left: performance.now(), waiting: cases - own, cases, worn: new Map([...cds.skins].filter(([, e]) => e.skin).map(([id, e]) => [id, e.skin])) })
+      }
+      if (cds && !w.seen.all && cds.shown()) w.seen.all = performance.now()
+      if (!w.seen.left || !w.seen.all) setTimeout(look, 4)
+    }
+    look()
+  }, Boolean(values.undrawn))
+  const start = async (/** @type {string} */ name) => {
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => /** @type {any} */ (window).seen.left, { timeout: 60000 })
+    if (values.shots) await page.screenshot({ path: `shots/first-covers/${name}-as-it-leaves.png` })
+    await page.waitForFunction((undrawn) => /** @type {any} */ (window).seen.all && (undrawn || /** @type {any} */ (window).cds.ready()), { timeout: 30000 }, Boolean(values.undrawn))
+    if (!values.undrawn) await new Promise((resolve) => setTimeout(resolve, 1500)) // what it keeps is kept once it rests
+    return page.evaluate(() => {
+      const { seen, stages, cds } = /** @type {any} */ (window)
+      const { worn, ...rest } = seen
+      const again = [...worn].filter(([id, skin]) => cds.skins.has(id) && cds.skins.get(id).skin !== skin).map(([id]) => id)
+      return { ...rest, stages, again }
+    })
+  }
+  const forget = () => page.evaluate(async () => {
+    if (!(await indexedDB.databases()).some(({ name }) => name === 'prints')) return
+    // Emptied, and not taken away: the page has it open.
+    const db = await new Promise((resolve) => { const asked = indexedDB.open('prints'); asked.onsuccess = () => resolve(asked.result) })
+    await new Promise((resolve) => { db.transaction('prints', 'readwrite').objectStore('prints').clear().onsuccess = resolve })
+    db.close()
+  })
+  /** Turns black the disc of one of those kept, as if its cover had changed since. @returns {Promise<string>} whose it is */
+  const spoil = () => page.evaluate(async () => {
+    const db = await new Promise((resolve) => { const asked = indexedDB.open('prints'); asked.onsuccess = () => resolve(asked.result) })
+    const answer = (/** @type {IDBRequest} */ asked) => new Promise((resolve) => { asked.onsuccess = () => resolve(asked.result) })
+    const from = db.transaction('prints', 'readwrite').objectStore('prints')
+    const id = (await answer(from.getAllKeys())).find((/** @type {string} */ id) => /** @type {any} */ (window).cds.placed().some((/** @type {any} */ p) => p.seen && p.album === id))
+    const kept = await answer(from.get(id))
+    kept.print.data.fill(0)
+    await answer(from.put({ ...kept, sum: 1 }, id))
+    db.close()
+    return id
+  })
+  /** @type {Record<string, any[]>} */
+  const all = { first: [], second: [] }
+  for (let run = 0; run < Number(values.runs); run++) {
+    await forget()
+    all.first.push(await start('first'))
+    if (!values.undrawn) all.second.push(await start('second'))
+  }
+  for (const [name, runs] of Object.entries(all)) {
+    if (!runs.length) continue
+    const of = (/** @type {(r: any) => number} */ what) => Math.round(middle(runs.map(what)))
+    console.log(`${name} start: the signature leaves at ${of((r) => r.left)} ms with ${of((r) => r.waiting)} of ${of((r) => r.cases)} cases waiting (each run: ${runs.map((r) => r.waiting).join(' ')}); all have their own at ${of((r) => r.all)} ms (${runs.map((r) => Math.round(r.all)).join(' ')})`)
+    if (!values.stages) continue
+    console.log(`  ${Object.entries(runs.at(-1).stages.at).map(([what, ms]) => `${what} ${ms}`).join(', ')}`)
+    if (values.each) for (const p of runs.at(-1).stages.prints) console.log(`    ${JSON.stringify(p)}`)
+    const prints = runs.flatMap((r) => r.stages.prints.filter((/** @type {any} */ p) => p.in))
+    const parts = [...new Set(prints.flatMap((p) => Object.keys(p)))].filter((k) => !['asked', 'painted', 'sent', 'in'].includes(k))
+    console.log(`  a print, in the middle: ${parts.map((k) => `${k} ${middle(prints.map((p) => p[k] ?? 0))}`).join(', ')}; painted ${middle(prints.map((p) => p.painted - p.asked))} after being asked for, on the card ${middle(prints.map((p) => p.sent - p.painted))} after that`)
+  }
+  assert.deepEqual(wrong, [], 'the page complained')
+  assert.ok(all.second.every((r) => r.cases > 4), 'nothing in sight')
+  if (!values.stages) assert.deepEqual(all.second.map((r) => r.waiting), all.second.map(() => 0), 'on the second start there are cases waiting for their covers')
+  if (!values.stages) {
+    assert.deepEqual(all.second.map((r) => r.again), all.second.map(() => []), 'prints that were right were made again')
+    const id = await spoil()
+    const { again } = await start('third')
+    assert.deepEqual(again, [id], 'the print kept wrong, and only that one, had to be made again')
+    const lit = await page.evaluate((id) => /** @type {any} */ (window).cds.skins.get(id).skin.print.image.data.some((/** @type {number} */ v) => v > 0), id)
+    assert.ok(lit, 'and it is still black')
+    console.log('third start: a print kept wrong was made right, and no other was touched')
+  }
+} finally {
+  await close()
+}
+process.exit()

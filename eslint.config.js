@@ -4,7 +4,7 @@ import globals from 'globals'
 export default [
   { ignores: ['node_modules/', 'shots/', 'stages/', 'dist/', 'web/dist/', 'android/app/', 'android/build/', 'public/brand/', '.skills/'] },
   js.configs.recommended,
-  { files: ['src/**', 'web/app/**', 'android/web/*.js', 'android/web/node/**'], languageOptions: { globals: { ...globals.browser, ...globals.worker } } },
+  { files: ['src/**', 'web/app/**', 'android/web/*.js', 'android/web/node/**'], languageOptions: { globals: { ...globals.browser, ...globals.worker, SHELFWORN_STAGES: 'readonly' } } },
   { files: ['android/web/**'], languageOptions: { globals: { android: 'readonly', SHELFWORN_VERSION: 'readonly' } } },
   { files: ['server/**', 'desktop/**', 'test/**', 'tools/**', 'web/tools/**', 'web/build.mjs', 'android/web/*.mjs', '*.js'], languageOptions: { globals: { ...globals.node, ...globals.browser } } }
 ]

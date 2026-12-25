@@ -21,7 +21,7 @@ const node = {
   }
 }
 /** @type {import('esbuild').BuildOptions} */
-const shared = { bundle: true, format: 'esm', target: 'chrome111', minify: true, legalComments: 'none', metafile: true, absWorkingDir: ROOT, logLevel: 'warning', define: { SHELFWORN_VERSION: JSON.stringify(version) } }
+const shared = { bundle: true, format: 'esm', target: 'chrome111', minify: true, legalComments: 'none', metafile: true, absWorkingDir: ROOT, logLevel: 'warning', define: { SHELFWORN_VERSION: JSON.stringify(version), SHELFWORN_STAGES: String(process.env.STAGES === '1') } }
 
 /** server/library/ and whatever asks for it, as one file for a worker. @param {string} entry @param {string} outfile */
 export const bundleLibrary = (entry, outfile) => build({ ...shared, entryPoints: [entry], outfile, plugins: [node], inject: [join(HERE, 'node/globals.js')] })
