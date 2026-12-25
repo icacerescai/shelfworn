@@ -177,7 +177,7 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(245 235 221 / 
 }
 /* Simple glass and coarse-pointer devices use flat smoked glass (zero blur cost, >= 4.5:1 contrast over white covers). */
 body.simple-glass #menu { background: rgb(17 14 21 / 0.82); backdrop-filter: none; -webkit-backdrop-filter: none; }
-body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music)[open]) :is(#views, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
+body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #stuck)[open]) :is(#views, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
 #help, #music { font-size: min(var(--big), 3.6vw); border-radius: 1.5em; scrollbar-width: none; }
 /* What failed, and what is asked before anything is seen: never smaller than 15 px. */
 #stuck, #lookup-consent { font-size: max(var(--ui), 0.9375rem); }

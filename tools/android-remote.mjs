@@ -197,6 +197,11 @@ try {
   await heard('skip')
   ok('the media keys pause, go on and change the track')
 
+  // The song that did not come is still said: the first Back is for that, and the case stays as it was.
+  assert.match(await page.$eval('#note.on.wrong', (e) => e.textContent ?? ''), /not connected/)
+  await tellPage({ event: 'back' })
+  await page.waitForFunction(() => !document.querySelector('#note.on'))
+  assert.equal((await state()).opening, true, 'closing what is said leaves the case open')
   await tellPage({ event: 'back' })
   await until((s) => s.out && !s.opening, 'back closes the case')
   await tellPage({ event: 'back' })
