@@ -112,13 +112,19 @@ try {
   assert.ok(back.up > sung.up && back.up < moved.up + 200, `back at ${back.up}`)
   step('they wait while looked through, and after a few seconds without a finger are with the song again')
 
+  const cdp = await page.createCDPSession()
+  /** Two taps, sent together: one after the other, a slow machine puts more between them than a person does. */
+  async function twoTaps(/** @type {{ x: number, y: number }} */ { x, y }) {
+    const says = (/** @type {'touchStart' | 'touchEnd'} */ type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    await Promise.all([says('touchStart'), says('touchEnd'), says('touchStart'), says('touchEnd')])
+  }
+
   await drag(160)
   const away = await read()
   assert.ok(away.up < back.up - 90, `down: ${back.up} to ${away.up}`)
   const twice = await onWords()
   const began = performance.now()
-  await page.touchscreen.tap(twice.x, twice.y)
-  await page.touchscreen.tap(twice.x, twice.y)
+  await twoTaps(twice)
   await is(`Math.abs(window.read().up - ${back.up}) < 3`, 2500)
   assert.ok(performance.now() - began < 3500, 'not at once')
   await wait(600)
@@ -156,7 +162,6 @@ try {
   await is('window.read().on && !document.querySelector("#lyrics p.seek-line")')
   const top = await still()
   // Thrown: with the times of its movements said, or a busy machine makes a slow finger of a fast one.
-  const cdp = await page.createCDPSession()
   async function fling() {
     const from = await onWords()
     const start = Date.now() / 1000
