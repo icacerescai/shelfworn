@@ -48,21 +48,39 @@ const tools = (page) => {
 async function telephone() {
   const { page, port, wrong, close } = await openPhone({ discs: 60 })
   const { state, until, rests, shot, shown } = tools(page)
-  /** Two fingers, side by side, that go from so far apart to so far. @param {number} x @param {number} y @param {number} from @param {number} to */
-  async function pinch(x, y, from, to) {
+  const written = () => page.evaluate(() => localStorage.getItem('size'))
+  /**
+   * Two fingers, side by side, that go from so far apart to so far. @param {number} x @param {number} y @param {number} from @param {number} to
+   * @param {number} [rest] how long they stay still half way through
+   */
+  async function pinch(x, y, from, to, rest = 0) {
     const a = await page.touchscreen.touchStart(x - from / 2, y)
     const b = await page.touchscreen.touchStart(x + from / 2, y)
     for (let i = 1; i <= 8; i++) {
       const apart = from + ((to - from) * i) / 8
       await a.move(x - apart / 2, y)
+      if (i === 1) await wait(rest)
       await b.move(x + apart / 2, y)
     }
     await wait(600) // Chrome hands a page its moves with its pictures, few here
     const held = await state()
+    const early = await written()
     await a.end()
     await b.end()
     await wait(700)
-    return { held, left: await state() }
+    return { held, early, left: await state() }
+  }
+  /** Two fingers that go farther, and that Android then takes away: no finger lifts. */
+  async function takenAway() {
+    const cdp = await page.createCDPSession()
+    const send = (/** @type {'touchStart' | 'touchMove' | 'touchCancel'} */ type, /** @type {number} */ apart) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchCancel' ? [] : [-1, 1].map((side, id) => ({ x: 196 + (side * apart) / 2, y: 420, id })) })
+    await send('touchStart', 220)
+    for (let i = 1; i <= 8; i++) await send('touchMove', 220 - 5 * i)
+    await wait(600)
+    await send('touchCancel', 0)
+    await cdp.detach()
+    await wait(700)
   }
   /** A tap twice where there is nothing. */
   async function twice() {
@@ -129,6 +147,8 @@ async function telephone() {
     assert.deepEqual([farther.z, farther.x, farther.y], [first.held?.z, first.held?.x, first.held?.y], 'it moved as the fingers left')
     assert.equal(farther.goal, normal.goal, 'the shelf moved')
     assert.equal(farther.out, false, 'a disc was taken out')
+    assert.ok(!first.early, `a size was written down with the fingers still down: ${first.early}`)
+    assert.equal(await written(), String(farther.toZ), 'the size was not written down as the fingers left')
     ok(`two fingers go farther than normal (${farther.toZ.toFixed(2)}), as they move, and nothing moves as they leave`)
 
     await pinch(196, 420, 300, 40)
@@ -154,7 +174,16 @@ async function telephone() {
 
     await twice()
     await until((s) => s.z === UPRIGHT, 'normal again')
-    await pinch(196, 420, 100, 320)
+    await takenAway()
+    const snatched = await rests('taken away')
+    assert.ok(snatched.toZ < UPRIGHT, `${snatched.toZ}`)
+    assert.equal(await written(), String(snatched.toZ), 'a touch that Android took away lost the size')
+    await twice()
+    await until((s) => s.z === UPRIGHT, 'normal again')
+    ok('a size is written down once no finger is left, also when Android takes them away')
+
+    // The fingers stay still half way, longer than a wheel or a key waits to write its size down.
+    await pinch(196, 420, 100, 320, 400)
     const near = await rests('closer')
     assert.ok(near.toZ > 1.3 && near.toZ <= 3.5, `closer: ${near.toZ}`)
     await back()
