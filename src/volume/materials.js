@@ -84,6 +84,7 @@ uniform float uWide;
 uniform float uSheen;
 uniform float uWear;
 uniform float uFlatness;
+uniform float uFocus;
 
 void main() {
   vec3 n = normalize(vNormalWorld);
@@ -124,7 +125,7 @@ void main() {
 
   // When ending flat for the 2D reader, gently ease off oblique sheen so the page matches 2D rendering
   float specFade = 1.0 - uFlatness * 0.82;
-  vec3 col = ink * diff + vec3(0.99, 0.98, 0.96) * (spec + rim) * specFade;
+  vec3 col = ink * diff * (1.0 + 0.4 * uFocus) + vec3(0.99, 0.98, 0.96) * (spec + rim) * specFade;
   gl_FragColor = vec4(col, 1.0);
 }
 `,
@@ -138,6 +139,7 @@ void main() {
       uFlex: { value: 0 },
       uFlatten: { value: 0 },
       uFlatness: { value: 0 },
+      uFocus: { value: 0 },
       uOpenSign: { value: openSign }
     },
     side: doubleSided ? DoubleSide : FrontSide

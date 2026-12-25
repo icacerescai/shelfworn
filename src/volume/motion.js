@@ -19,8 +19,9 @@ import { DEG, easeOut } from '../views/pose.js'
  *   turnSpeed: number,
  *   cover: number,
  *   coverSpeed: number,
- *   elapsed: number
- * }} OpenState
+ *   elapsed: number,
+ *   covers: number
+ * }} OpenState `covers`: 1 when its cover opens, 0 when it is left at its cover, which then is the page itself
  */
 
 /**
@@ -45,8 +46,8 @@ import { DEG, easeOut } from '../views/pose.js'
  * }} ReadingFrame
  */
 
-/** Creates an idle state resting on the shelf. @returns {OpenState} */
-export function createOpenState() {
+/** Creates an idle state resting on the shelf. @param {boolean} [covers] whether its cover opens too @returns {OpenState} */
+export function createOpenState(covers = true) {
   return {
     phase: 'shelf',
     pull: 0,
@@ -55,7 +56,8 @@ export function createOpenState() {
     turnSpeed: 0,
     cover: 0,
     coverSpeed: 0,
-    elapsed: 0
+    elapsed: 0,
+    covers: covers ? 1 : 0
   }
 }
 
@@ -100,7 +102,7 @@ export function stepOpen(state, dt) {
     state.turnSpeed = ts
 
     // Open cover once mostly facing the viewer (~62% turned).
-    const coverGoal = state.turn > 0.62 ? 1 : 0
+    const coverGoal = state.turn > 0.62 ? state.covers : 0
     const [c, cs] = pull(state.cover, state.coverSpeed, coverGoal, coverDt)
     state.cover = c
     state.coverSpeed = cs
@@ -108,10 +110,11 @@ export function stepOpen(state, dt) {
     if (
       Math.abs(1 - state.pull) < 0.002 &&
       Math.abs(1 - state.turn) < 0.002 &&
-      Math.abs(1 - state.cover) < 0.002 &&
+      Math.abs(state.covers - state.cover) < 0.002 &&
       Math.abs(state.coverSpeed) < 0.01
     ) {
-      state.pull = state.turn = state.cover = 1
+      state.pull = state.turn = 1
+      state.cover = state.covers
       state.pullSpeed = state.turnSpeed = state.coverSpeed = 0
       state.phase = 'open'
       return false
@@ -201,7 +204,7 @@ export function evaluateOpenPose(state, shelfPose, metrics, frame, options = {})
   const pulledPos = shelfPose.position.clone().addScaledVector(pullDir, pullDist * easeOut(pullK))
 
   // Step 2: move to reading center while turning upright & flat facing +Z.
-  const centerPos = new Vector3(0, target.y, target.z - 2.2)
+  const centerPos = new Vector3(0, target.y, target.z - 2.2 * state.covers)
   const openPos = new Vector3(target.x, target.y, target.z)
 
   const pos = pulledPos.lerp(centerPos, turnK)
@@ -219,7 +222,7 @@ export function evaluateOpenPose(state, shelfPose, metrics, frame, options = {})
   // Subtle organic paper flex during the swing, relaxing to 0 at rest (0 and 1) so the page ends completely flat.
   const coverFlex = Math.sin(coverK * Math.PI) * (metrics.kind === 'comic' ? 0.24 : 0.14)
   const flatness = coverK
-  const readyForReader = state.phase === 'open' || (pullK > 0.99 && turnK > 0.99 && coverK > 0.99)
+  const readyForReader = state.phase === 'open' || (state.phase === 'opening' && pullK > 0.99 && turnK > 0.99 && Math.abs(coverK - state.covers) < 0.01)
   const progress = (pullK + turnK + coverK) / 3
 
   return {

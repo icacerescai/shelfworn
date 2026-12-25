@@ -416,7 +416,7 @@ export function drawFrontCover(volume, width = 512) {
   const rand = seeded(`${volume.id}:front`)
   const face = FACES[Math.floor(rand() * FACES.length)]
 
-  drawMotif(g, width, height, look, volume.number, rand)
+  drawMotif(g, width, height, look, volume.number ?? 1, rand)
 
   if (kind === 'comic') {
     // Classic comic masthead banner across top + issue corner box

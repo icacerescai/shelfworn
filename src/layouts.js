@@ -2,7 +2,7 @@
 // so node --test can check it.
 import { Quaternion, Vector3 } from 'three'
 import { VIEWS } from './views/index.js'
-import { DEG, easeOut, ENTER, reachOf } from './views/pose.js'
+import { DEG, easeOut, ENTER, reachOf, turn } from './views/pose.js'
 
 export { reachOf }
 
@@ -114,6 +114,9 @@ export const share = (mix, much) => VIEWS.reduce((sum, v) => sum + mix[v.id] * m
 /** The lens on the way between views. @param {Mix} mix */
 export const lensAt = (mix) => (2 / DEG) * Math.atan(Math.exp(share(mix, (v) => Math.log(halfTan(v.fov)))))
 
+/** The other way round, about its own height. */
+const ROUND = turn(0, 180, 0)
+
 /**
  * The pose of a case on its way between views. The lens changes too, so places are taken from the
  * plane the lens focuses on: the case keeps its size while the camera falls back.
@@ -131,6 +134,8 @@ export function poseBetween(mix, o, t, fov, which) {
     const [before, after] = reachOf(view, which.light, which.wider)
     const pose = poseAt(view, Math.max(-before - 1.5, Math.min(after + 1.5, o)), t, which)
     pose.position.z += standBack(view.fov)
+    // The spine of what is read from right to left is at its other side.
+    if (which.rtl && view.spines) pose.quaternion.multiply(ROUND)
     position.addScaledVector(pose.position, part)
     // No view turns a case past its back, so w > 0 always names the same one of the two quaternions.
     const q = pose.quaternion

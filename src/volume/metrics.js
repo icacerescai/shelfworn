@@ -3,6 +3,8 @@
 // Pure: no WebGL here, so node --test can check it.
 import { seeded } from '../art.js'
 
+/** `manga`: a small bound volume; `comic`: a thin stapled one; `book`: a bound one as large as a comic. @typedef {'manga' | 'comic' | 'book'} Kind */
+
 /**
  * Shared contract across library, reader, and 3D volume.
  * `pages`: total page count; `rtl`: right-to-left reading order (spine on the right); `at`: current page index from 0.
@@ -10,19 +12,19 @@ import { seeded } from '../art.js'
  * @typedef {{
  *   id: string,
  *   series: string,
- *   number: number,
+ *   number: number | null,
  *   title: string,
  *   pages: number,
  *   rtl: boolean,
  *   at: number,
  *   author?: string,
- *   kind?: 'manga' | 'comic'
+ *   kind?: Kind
  * }} Volume
  */
 
 /**
  * @typedef {{
- *   kind: 'manga' | 'comic',
+ *   kind: Kind,
  *   width: number,
  *   height: number,
  *   thickness: number,
@@ -71,10 +73,10 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 /**
  * Infers whether a volume is a manga tankōbon or a thin stapled comic when `kind` is not set.
  * @param {Pick<Volume, 'kind' | 'rtl' | 'pages'>} volume
- * @returns {'manga' | 'comic'}
+ * @returns {Kind}
  */
 export function kindOf(volume) {
-  if (volume.kind === 'manga' || volume.kind === 'comic') return volume.kind
+  if (volume.kind) return volume.kind
   if (volume.rtl) return 'manga'
   return volume.pages >= 88 ? 'manga' : 'comic'
 }
@@ -133,8 +135,7 @@ export function metricsOf(volume) {
     }
   }
 
-  const width = MANGA_BASE.width
-  const height = MANGA_BASE.height
+  const { width, height } = kind === 'book' ? COMIC_BASE : MANGA_BASE
   return {
     kind,
     width,

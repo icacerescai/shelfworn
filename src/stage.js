@@ -53,7 +53,7 @@ const WORDS = new Box3(new Vector3(-27.6, -8.3, 0), new Vector3(-9.2, 9.1, 0))
 const SWEEP = new Box3(new Vector3(-21.4, -6.3, -0.7), new Vector3(7.2, 6.3, 14.5))
 const SWEEP_DOUBLE = new Box3(new Vector3(-21.4, -6.3, -1.55), new Vector3(7.2, 6.3, 14.5))
 /** The box of a case's body, and its disc's. @param {Placed} c */
-const boxOf = (c) => (c.double ? BOX_DOUBLE : BOX)
+const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
 
 /**
  * @typedef {import('three').Texture} Texture
@@ -63,7 +63,8 @@ const boxOf = (c) => (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number }} List its lines that stand out: `lit`, three at most; `mark` underlines the third
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
- * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean }} Placed `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw
+ * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, box: Box3, top: number, setFocus: (much: number) => void }} Book `top`: how far its upper edge is over a case's
+ * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3 }} Placed `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw
  */
 
 const full = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -620,7 +621,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   const one = new Vector3(1, 1, 1)
   const step = new Matrix4()
   function setMatrices(/** @type {Placed} */ p) {
-    caseMatrix.compose(p.position, p.quaternion, one)
+    caseMatrix.compose(p.position, p.quaternion, p.scale ?? one)
     // `pivot`: the opened pair turns about its own middle, not the tray's.
     if (p.pivot) caseMatrix.multiply(step.makeTranslation(p.pivot, 0, 0))
     lidMatrix.copy(caseMatrix)
@@ -640,6 +641,12 @@ export async function createStage(canvas, { light: modest = () => false, phone =
 
   /** The disc and the papers of the case the matrices are set for. @param {Placed} c */
   function printed(c) {
+    if (c.book) {
+      c.book.setFocus(c.focus ?? 0)
+      c.book.group.matrix.copy(caseMatrix)
+      c.book.scene.updateMatrixWorld(true)
+      return renderer.render(c.book.scene, camera)
+    }
     const model = modelFor(c)
     // In a case of two, the one that lies on the base is the second: the first hangs from the spine.
     const twin = !c.bare && model.leafDisc !== null
@@ -675,7 +682,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     // `shown` is free until the end: the picture without this case waits there.
     if (fade < 1) keepBehind(rect, on.shown)
     if (!printedFirst) printed(c)
-    if (c.bare) return
+    if (c.bare || c.book) return
     const { pieces } = modelFor(c)
     const fromFront = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).z > 0
     // Seen from inside, the ink lies on the plastic; from outside, the plastic covers it.
@@ -731,9 +738,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     camera.projectionMatrix.premultiply(step.set(z, 0, 0, x + z * (view.slide ?? 0), 0, z, 0, y, 0, 0, 1, 0, 0, 0, 0, 1))
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
   }
-  /** Whether a closed case would be seen, or nearly: `pad` half pictures away. @param {Pick<Placed, 'position' | 'quaternion'>} pose @param {number} pad */
+  /** Whether a closed case would be seen, or nearly: `pad` half pictures away. @param {Pick<Placed, 'position' | 'quaternion' | 'book' | 'scale'>} pose @param {number} pad */
   function inFrame(pose, pad) {
-    caseMatrix.compose(pose.position, pose.quaternion, one)
+    caseMatrix.compose(pose.position, pose.quaternion, pose.scale ?? one)
     return coverage(boxOf(/** @type {Placed} */ (pose)), pad) !== null
   }
 
@@ -1061,7 +1068,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       const p = new Vector4(...v, w).applyMatrix4(caseMatrix).applyMatrix4(camera.projectionMatrix)
       return new Vector3(((p.x + p.w) / 2) * canvas.clientWidth, ((p.w - p.y) / 2) * canvas.clientHeight, p.w)
     }
-    const from = seen(at, 1)
+    // What stands on a case's edge stands on a volume's.
+    const from = seen(c.book ? [at[0], at[1] + c.book.top, at[2]] : at, 1)
     return from.z > camera.near ? { from, right: seen(right, 0), up: seen(up, 0) } : null
   }
 
@@ -1105,5 +1113,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return [Math.max(-1, x0), Math.max(-1, y0), Math.min(1, x1), Math.min(1, y1)]
   }
 
-  return { get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
+  /** The program a volume is drawn with, before it is first seen. @param {Scene} scene */
+  function prepare(scene) {
+    renderer.setRenderTarget(on.target)
+    const ready = renderer.compileAsync(scene, camera)
+    renderer.setRenderTarget(null)
+    return ready
+  }
+
+  return { room: roomMap.texture, prepare, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
 }

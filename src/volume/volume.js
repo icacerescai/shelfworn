@@ -22,6 +22,7 @@ import { metricsOf, wearOf } from './metrics.js'
  *   triangles: number,
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
  *   setPage: (picture: PagePicture) => void,
+ *   setFocus: (much: number) => void,
  *   dispose: () => void
  * }} VolumeObject
  */
@@ -64,11 +65,12 @@ function solidCanvas(css) {
  *   anisotropy?: number,
  *   coverWidth?: number,
  *   pageSource?: PageSource,
- *   frontCover?: HTMLCanvasElement | OffscreenCanvas
- * }} options
+ *   frontCover?: HTMLCanvasElement | OffscreenCanvas,
+ *   dress?: import('./dress.js').Dress
+ * }} options `dress`: what the rest of a real volume wears; without it everything is drawn, made up
  * @returns {VolumeObject}
  */
-export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 512, pageSource, frontCover: givenCover }) {
+export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 512, pageSource, frontCover: givenCover, dress }) {
   const metrics = metricsOf(volume)
   const wear = wearOf(volume.id)
   const group = new Group()
@@ -87,16 +89,16 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
 
   // Generate or adopt cover, back, spine, page block, and initial first page textures
   const frontCanvas = givenCover ?? drawFrontCover(volume, coverWidth)
-  const backCanvas = drawBackCover(volume, Math.round(coverWidth * 0.72))
-  const spineCanvas = drawSpine(volume, frontCanvas, Math.max(96, Math.round(coverWidth * 0.25)))
-  const pageBlockCanvas = drawPageBlock(volume, 256, 384)
-  const initialPage = pageSource ? pageSource(volume.id, volume.at) : drawInteriorPage(volume, volume.at, coverWidth)
+  const backCanvas = dress?.back ?? drawBackCover(volume, Math.round(coverWidth * 0.72))
+  const spineCanvas = dress?.spine ?? drawSpine(volume, frontCanvas, Math.max(96, Math.round(coverWidth * 0.25)))
+  const pageBlockCanvas = dress?.block ?? drawPageBlock(volume, 256, 384)
+  const initialPage = dress ? { image: dress.inside, width: 4, height: 4 } : pageSource ? pageSource(volume.id, volume.at) : drawInteriorPage(volume, volume.at, coverWidth)
 
   const frontTex = trackTex(makeTexture(frontCanvas, anisotropy))
   const backTex = trackTex(makeTexture(backCanvas, anisotropy))
   const spineTex = trackTex(makeTexture(spineCanvas, anisotropy))
   const blockTex = trackTex(makeTexture(pageBlockCanvas, anisotropy))
-  const pageTex = trackTex(makeTexture(
+  let pageTex = trackTex(makeTexture(
     initialPage instanceof Promise ? drawInteriorPage(volume, volume.at, Math.round(coverWidth * 0.5)).image : initialPage.image,
     anisotropy
   ))
@@ -124,7 +126,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
 
   if (isComic) {
     const g = createComicGeometry(metrics)
-    const innerTex = trackTex(makeTexture(drawComicInsideCover(volume), anisotropy))
+    const innerTex = trackTex(makeTexture(dress?.inside ?? drawComicInsideCover(volume), anisotropy))
     const innerMat = trackMat(createPaperMaterial({ room, map: innerTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const stapleMat = trackMat(createStapleMaterial(room))
     flexMaterials.push(innerMat)
@@ -145,7 +147,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
   } else {
     const g = createMangaGeometry(metrics)
     const boardTex = trackTex(makeTexture(solidCanvas('#ece4d4'), 1))
-    const flapTex = trackTex(makeTexture(drawFlap(volume), anisotropy))
+    const flapTex = trackTex(makeTexture(dress?.back ?? drawFlap(volume), anisotropy))
     const boardMat = trackMat(createPaperMaterial({ room, map: boardTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const flapMat = trackMat(createCoverMaterial({ room, map: flapTex, gloss: 0.25, wide: 0.32, sheen: wear.sheen * 0.85, wear: wear.edgeWear, openSign: metrics.openSign }))
     flexMaterials.push(boardMat, flapMat)
@@ -172,8 +174,10 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
   /** Replaces the interior first page picture (e.g. when async PageSource resolves). @param {PagePicture} picture */
   function setPage(picture) {
     if (disposed) return
-    pageTex.image = /** @type {HTMLCanvasElement} */ (picture.image)
-    pageTex.needsUpdate = true
+    // Another size needs another texture: the card keeps the room of the first.
+    pageTex.dispose()
+    pageTex = trackTex(makeTexture(/** @type {HTMLCanvasElement} */ (picture.image), anisotropy))
+    pageMat.uniforms.uMap.value = pageTex
   }
 
   if (initialPage instanceof Promise) {
@@ -196,6 +200,11 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
     }
   }
 
+  /** Stands out a little, as the one the keyboard is on. @param {number} much from 0 to 1 */
+  function setFocus(much) {
+    for (const m of [frontMat, spineMat, backMat]) m.uniforms.uFocus.value = much
+  }
+
   const triangles = geometries.reduce((sum, geo) => sum + triangleCount(geo), 0)
 
   function dispose() {
@@ -207,5 +216,5 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
     group.clear()
   }
 
-  return { group, frontPivot, volume, metrics, triangles, setOpen, setPage, dispose }
+  return { group, frontPivot, volume, metrics, triangles, setOpen, setPage, setFocus, dispose }
 }
