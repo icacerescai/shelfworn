@@ -1,14 +1,14 @@
 // Interactive & scriptable trial page for Shelfworn's 3D manga volumes, comics, mixed six-view placement,
 // take-out & open choreography, and 100-volume long-series group proposal.
 import { BoxGeometry, CanvasTexture, Color, Euler, Group, LinearFilter, Mesh, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three'
-import { lensFor, only, reachOf, windowOn } from '../layouts.js'
-import { VIEWS } from '../views/index.js'
-import { createMockPageSource, SAMPLE_DISCS, SAMPLE_VOLUMES } from './artwork.js'
+import { lensFor, only, reachOf, windowOn } from '../../src/layouts.js'
+import { VIEWS } from '../../src/views/index.js'
+import { createMockPageSource, SAMPLE_DISCS, SAMPLE_VOLUMES } from '../../src/volume/artwork.js'
 import { auditSixViews } from './audit.js'
-import { createCoverMaterial } from './materials.js'
-import { beginClose, beginOpen, createOpenState, evaluateOpenPose, stepOpen } from './motion.js'
+import { createCoverMaterial } from '../../src/volume/materials.js'
+import { beginClose, beginOpen, createOpenState, evaluateOpenPose, stepOpen } from '../../src/volume/motion.js'
 import { createCompanionDisc, createVolumeStage, loadCaseGlb } from './stage.js'
-import { createVolumeObject } from './volume.js'
+import { createVolumeObject } from '../../src/volume/volume.js'
 
 const params = new URLSearchParams(location.search)
 if (params.has('clean')) document.body.classList.add('clean')
@@ -46,7 +46,7 @@ const state = {
 }
 
 let openState = createOpenState()
-/** @type {import('./volume.js').VolumeObject | null} */
+/** @type {import('../../src/volume/volume.js').VolumeObject | null} */
 let activeOpenObj = null
 /** @type {{ position: Vector3, quaternion: Quaternion } | null} */
 let activeShelfPose = null

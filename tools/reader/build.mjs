@@ -1,4 +1,4 @@
-// node src/reader/trial/build.mjs [folder]: the trial page of the reader as a folder, dist/reader if none is said.
+// node tools/reader/build.mjs [folder]: the trial page of the reader as a folder, dist/reader if none is said.
 // `index.html` asks for its pages beside it; `reader-in-one-file.html` has them all inside, to be sent to a phone.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 import { BOOKS, drawBooks, nameOf } from './draw.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const ROOT = resolve(HERE, '../../..')
+const ROOT = resolve(HERE, '../..')
 const NODE = join(ROOT, 'android/web/node')
 
 /** @type {import('esbuild').BuildOptions} */
@@ -27,8 +27,8 @@ export async function buildTrial(to, whole = true) {
   const pages = join(to, 'pages')
   await mkdir(pages, { recursive: true })
   const [decode, files, main, page, ...styles] = await Promise.all([
-    textOf(join(HERE, '../decode.js')), textOf(join(HERE, 'files.js'), { plugins: [picked], inject: [join(NODE, 'globals.js')] }), textOf(join(HERE, 'main.js')),
-    readFile(join(HERE, 'index.html'), 'utf8'), readFile(join(HERE, '../reader.css'), 'utf8'), readFile(join(HERE, 'trial.css'), 'utf8'), drawBooks(pages)
+    textOf(join(ROOT, 'src/reader/decode.js')), textOf(join(HERE, 'files.js'), { plugins: [picked], inject: [join(NODE, 'globals.js')] }), textOf(join(HERE, 'main.js')),
+    readFile(join(HERE, 'index.html'), 'utf8'), readFile(join(ROOT, 'src/reader/reader.css'), 'utf8'), readFile(join(HERE, 'trial.css'), 'utf8'), drawBooks(pages)
   ])
   const books = BOOKS.map(({ id, series, number, title, pages, rtl, at }) => ({ id, series, number, title, pages, rtl, at }))
   const script = `globalThis.TRIAL=${JSON.stringify({ decode, files, books })};${main}`.replaceAll('</script', '<\\/script')

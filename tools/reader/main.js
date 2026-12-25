@@ -1,11 +1,11 @@
 // The trial page of the reader: two made-up books on a table, and the person's own CBZ if they pick one.
-import { startOf } from '../book.js'
-import { createKeep } from '../keep.js'
-import { openReader } from '../reader.js'
+import { startOf } from '../../src/reader/book.js'
+import { createKeep } from '../../src/reader/keep.js'
+import { openReader } from '../../src/reader/reader.js'
 import { createTune } from './tune.js'
 
-/** @typedef {import('../book.js').Volume} Volume */
-/** @typedef {{ volume: Volume, picture: (n: number) => Promise<import('../pages.js').Picture>, tells: boolean }} Book `tells`: its file says which way it is read */
+/** @typedef {import('../../src/reader/book.js').Volume} Volume */
+/** @typedef {{ volume: Volume, picture: (n: number) => Promise<import('../../src/reader/pages.js').Picture>, tells: boolean }} Book `tells`: its file says which way it is read */
 /** What build.mjs puts in: the two workers, as text, and the made-up books. */
 const { decode, files, books } = /** @type {{ decode: string, files: string, books: Volume[] }} */ (/** @type {any} */ (globalThis).TRIAL)
 

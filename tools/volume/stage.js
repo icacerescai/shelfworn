@@ -8,10 +8,10 @@ import {
   WebGLRenderer
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { ROOM } from '../shaders.js'
-import { drawDiscCover } from './artwork.js'
-import { createCaseShellMaterial, createCoverMaterial, createDiscPrintMaterial } from './materials.js'
-import { CD_SIZE } from './metrics.js'
+import { ROOM } from '../../src/shaders.js'
+import { drawDiscCover } from '../../src/volume/artwork.js'
+import { createCaseShellMaterial, createCoverMaterial, createDiscPrintMaterial } from '../../src/volume/materials.js'
+import { CD_SIZE } from '../../src/volume/metrics.js'
 
 const ROOM_SIDE = 128 // lightweight cube map (half of full desktop stage, ideal for mobile / SwiftShader)
 const FULL_TRI = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))

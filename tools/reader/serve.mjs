@@ -1,4 +1,4 @@
-// node src/reader/trial/serve.mjs [port]: gives dist/reader to this PC and to a phone on the same network.
+// node tools/reader/serve.mjs [port]: gives dist/reader to this PC and to a phone on the same network.
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
@@ -17,7 +17,7 @@ export const serve = (folder) => createServer(async (req, res) => {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.argv[2]) || 47910
-  serve(fileURLToPath(new URL('../../../dist/reader', import.meta.url))).listen(port, () => {
+  serve(fileURLToPath(new URL('../../dist/reader', import.meta.url))).listen(port, () => {
     for (const { address, family, internal } of Object.values(networkInterfaces()).flatMap((all) => all ?? [])) if (family === 'IPv4') console.log(`${internal ? 'on this PC ' : 'on a phone '} http://${address}:${port}/`)
   })
 }

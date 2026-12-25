@@ -1,4 +1,4 @@
-// node src/reader/trial/strips.mjs [phone|desk|video] [manga|comic]: frame strips of each gesture, as a phone of 1080x2400 and a PC show it,
+// node tools/reader/strips.mjs [phone|desk|video] [manga|comic]: frame strips of each gesture, as a phone of 1080x2400 and a PC show it,
 // in dist/reader-strips. Time is held: each frame is what the page draws a set time after the one before.
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { DESK, openTrial, PHONE, wait } from './browser.mjs'
 
-const FOLDER = fileURLToPath(new URL('../../../dist/reader', import.meta.url))
-const TO = fileURLToPath(new URL('../../../dist/reader-strips', import.meta.url))
+const FOLDER = fileURLToPath(new URL('../../dist/reader', import.meta.url))
+const TO = fileURLToPath(new URL('../../dist/reader-strips', import.meta.url))
 await mkdir(TO, { recursive: true })
 
 /** @param {Awaited<ReturnType<typeof openTrial>>} t @param {number} tall */

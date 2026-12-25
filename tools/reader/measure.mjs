@@ -1,11 +1,11 @@
-// node src/reader/trial/measure.mjs [manga|comic] [slow]: how long the reader takes, on a processor so many times slower (4).
+// node tools/reader/measure.mjs [manga|comic] [slow]: how long the reader takes, on a processor so many times slower (4).
 // There is no graphics card here: Chrome paints with the processor. So what the page itself does is measured apart from the
 // painting, and only the first says something of a phone.
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { openTrial, PHONE, wait } from './browser.mjs'
 
-const FOLDER = fileURLToPath(new URL('../../../dist/reader', import.meta.url))
+const FOLDER = fileURLToPath(new URL('../../dist/reader', import.meta.url))
 const [id = 'manga', slow = '4'] = process.argv.slice(2)
 const rtl = id === 'manga'
 const X = (/** @type {number} */ x) => (rtl ? 393 - x : x)

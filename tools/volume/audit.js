@@ -2,11 +2,11 @@
 // into Shelfworn's unmodified six views (src/views/). Measures cutoffs, neighbor interpenetration,
 // and hidden spines at both desktop (1280x720) and portrait phone (360x800).
 import { Box3, Matrix4, Vector3 } from 'three'
-import { lensFor, only, windowOn } from '../layouts.js'
-import { VIEWS } from '../views/index.js'
-import { DEG } from '../views/pose.js'
-import { CD_SIZE, halfExtentsOf, metricsOf } from './metrics.js'
-import { SAMPLE_VOLUMES } from './artwork.js'
+import { lensFor, only, windowOn } from '../../src/layouts.js'
+import { VIEWS } from '../../src/views/index.js'
+import { DEG } from '../../src/views/pose.js'
+import { CD_SIZE, halfExtentsOf, metricsOf } from '../../src/volume/metrics.js'
+import { SAMPLE_VOLUMES } from '../../src/volume/artwork.js'
 
 /**
  * @typedef {{
@@ -21,7 +21,7 @@ import { SAMPLE_VOLUMES } from './artwork.js'
 
 /**
  * Projects an oriented box of half-extents `[hx, hy, hz]` at `pose` into NDC [-1, 1] for a given view & viewport.
- * @param {import('../views/pose.js').View} view
+ * @param {import('../../src/views/pose.js').View} view
  * @param {{ position: Vector3, quaternion: import('three').Quaternion }} pose
  * @param {[number, number, number]} half
  * @param {number} aspect

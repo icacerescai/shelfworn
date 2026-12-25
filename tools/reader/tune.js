@@ -1,6 +1,6 @@
 // A quiet tune, made up here, to hear the paper over something. It is worked out once, and goes round.
 
-/** @returns {import('../reader.js').Music & { stop: () => void }} */
+/** @returns {import('../../src/reader/reader.js').Music & { stop: () => void }} */
 export function createTune() {
   /** @type {AudioContext | null} */
   let context = null

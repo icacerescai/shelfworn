@@ -14,6 +14,20 @@ export function namesOf(path) {
   return { series: found[1].replace(/[\s,-]+$/, '') || basename(dirname(path)), number: Number(found[2]) }
 }
 
+/**
+ * Which way a volume is read by the folder it is in, the nearest one that says: Manga, right to left; Comics or Cómics, left to right.
+ * One that names both, such as "Comic Manga", holds both: neither it nor any above it says anything.
+ * @param {string} path @returns {boolean | null} null when none of them says
+ */
+export function folderSays(path) {
+  for (let at = dirname(path); ; at = dirname(at)) {
+    const name = basename(at).normalize('NFC').trim()
+    if (/^mangas?$/i.test(name)) return true
+    if (/^c[oó]mics?$/iu.test(name)) return false
+    if ((/\bmangas?\b/i.test(name) && /(?<!\p{L})c[oó]mics?(?!\p{L})/iu.test(name)) || dirname(at) === at) return null
+  }
+}
+
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 /** The five entities of XML and characters by their number. No other can be, as nothing may declare one. */
 const decode = (/** @type {string} */ text) => text.replace(/&([^&;]{0,10});?/g, (all, name) => {
@@ -28,7 +42,10 @@ const COMMENT = /<!--/y, CDATA = /<!\[CDATA\[/y, ASKS = /<\?/y
 const TAG = /<(\/?)([^\s<>/"'=!?]+)(?:\s+[^\s<>/"'=]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*\s*(\/?)>/y
 const TEXT = /[^<]+/y
 
-/** The four things wanted of ComicInfo.xml, read in one pass and nothing evaluated. @param {Uint8Array} bytes */
+/** `YesAndRightToLeft` and `No` say which way it is read. `Yes` alone, `Unknown` or nothing do not. */
+const DIRECTION = new Map([['YesAndRightToLeft', true], ['No', false]])
+
+/** The four things wanted of ComicInfo.xml, read in one pass and nothing evaluated. `rtl` is null when it does not say. @param {Uint8Array} bytes */
 export function comicInfo(bytes) {
   const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8'
   const bad = () => new ComicError('invalid_xml')
@@ -85,10 +102,10 @@ export function comicInfo(bytes) {
   const read = (/** @type {string} */ name) => fields.get(name)?.trim().slice(0, 300) || null
   const number = read('Number') ?? ''
   // "Annual 1" or "½" is no number to put in order: the names are asked then.
-  return { series: read('Series'), number: /^\d+(\.\d+)?$/.test(number) ? Number(number) : null, title: read('Title'), rtl: read('Manga') === 'YesAndRightToLeft' }
+  return { series: read('Series'), number: /^\d+(\.\d+)?$/.test(number) ? Number(number) : null, title: read('Title'), rtl: DIRECTION.get(read('Manga') ?? '') ?? null }
 }
 
-/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean, at: number }} Volume */
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, at: number }} Volume `rtl`: right to left; null when neither the file nor its folders say, and the person has to */
 
 /**
  * Opens a volume. `id`, and `at`, the page where the person left off, are the caller's to keep.
@@ -107,10 +124,12 @@ export async function openVolume(path, id, at = 0) {
   }
   const pages = comic.pages.length
   /** @type {Volume} */
-  const volume = { id, series: info?.series ?? names.series, number: info?.number ?? names.number, title: info?.title ?? '', pages, rtl: info?.rtl ?? false, at: Math.max(0, Math.min(Math.trunc(at) || 0, pages - 1)) }
+  const volume = { id, series: info?.series ?? names.series, number: info?.number ?? names.number, title: info?.title ?? '', pages, rtl: info?.rtl ?? folderSays(path), at: Math.max(0, Math.min(Math.trunc(at) || 0, pages - 1)) }
   return {
     volume,
     trouble,
+    /** How many files it has besides pages: a ZIP of anything at all is not a comic. */
+    strangers: comic.strangers,
     /** @param {number} number from 0 */
     async page(number) {
       const bytes = await comic.page(number)

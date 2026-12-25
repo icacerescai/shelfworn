@@ -59,7 +59,7 @@ async function range(file, from, length) {
   return bytes
 }
 
-/** What the central directory at the end of a ZIP says it holds. @param {string} path @returns {Promise<Packed[]>} */
+/** What the central directory at the end of a ZIP says it holds. @param {string} path @returns {Promise<{ entries: Packed[], strangers: number }>} */
 async function archive(path) {
   const file = await open(path, 'r')
   try {
@@ -80,7 +80,7 @@ async function archive(path) {
     const directory = await range(file, offset, length)
     /** @type {Packed[]} */
     const entries = []
-    let at = 0
+    let [at, strangers] = [0, 0]
     for (let i = 0; i < count; i++) {
       if (at + 46 > length || directory.readUInt32LE(at) !== 0x02014b50) fail('invalid_zip')
       const n = directory.readUInt16LE(at + 28)
@@ -98,11 +98,11 @@ async function archive(path) {
         if (unpacked > 1 << 20 && unpacked > packed * LIMITS.ratio) fail('zip_bomb')
         if (local + 30 + n + packed > offset) fail('invalid_zip')
         entries.push({ name, method, crc: directory.readUInt32LE(at + 16), packed, unpacked, local, raw })
-      }
+      } else if (!name.endsWith('/') && !skipped(name)) strangers++
       at = next
     }
     if (at !== length) fail('invalid_zip')
-    return entries
+    return { entries, strangers }
   } finally {
     await file.close()
   }
@@ -200,7 +200,8 @@ async function loose(/** @type {Loose} */ entry, /** @type {number} */ most) {
 /** Opens a CBZ or a folder of pictures. `page` reads that page and no other. @param {string} path */
 export async function openComic(path) {
   const isFolder = (await stat(path)).isDirectory()
-  const entries = (isFolder ? await folder(path) : await archive(path)).sort(ordered)
+  const { entries: found, strangers } = isFolder ? { entries: await folder(path), strangers: 0 } : await archive(path)
+  const entries = found.sort(ordered)
   const pages = entries.filter((entry) => PICTURE.test(entry.name))
   if (!pages.length) fail('no_pages')
   // The nearest to the top, where there are several.
@@ -208,6 +209,8 @@ export async function openComic(path) {
   const read = (/** @type {Packed | Loose} */ entry, /** @type {number} */ most) => ('path' in entry ? loose(entry, most) : unpack(path, entry, most))
   return {
     pages: pages.map((entry) => entry.name),
+    /** Files that are neither pages nor what is always left out. */
+    strangers,
     /** @param {number} number from 0 */
     async page(number) {
       if (!Number.isInteger(number) || number < 0 || number >= pages.length) fail('page_not_found')

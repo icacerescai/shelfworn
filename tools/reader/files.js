@@ -1,5 +1,5 @@
 // The worker that opens the picked files: asked for a file, it says what volume it is; asked for a page, it gives it.
-import { openVolume } from '../../../server/library/comics/volume.mjs'
+import { openVolume } from '../../server/library/comics/volume.mjs'
 import { put } from './picked.js'
 
 /** @type {Map<string, Awaited<ReturnType<typeof openVolume>>>} */

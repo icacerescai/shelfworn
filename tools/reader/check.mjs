@@ -1,4 +1,4 @@
-// node src/reader/trial/check.mjs [left|right|phone|desk|kept|own ...]: the built trial page, tried with real touch events, keys and
+// node tools/reader/check.mjs [left|right|phone|desk|kept|own ...]: the built trial page, tried with real touch events, keys and
 // a made-up controller. One hidden Chrome at a time, without the graphics card.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
@@ -11,7 +11,7 @@ import sharp from 'sharp'
 import { DESK, openTrial, PHONE, wait } from './browser.mjs'
 import { zipOf } from './zip.mjs'
 
-const FOLDER = fileURLToPath(new URL('../../../dist/reader', import.meta.url))
+const FOLDER = fileURLToPath(new URL('../../dist/reader', import.meta.url))
 const pageFile = (/** @type {string} */ id, /** @type {number} */ n) => join(FOLDER, 'pages', id, `${String(n).padStart(3, '0')}.webp`)
 /** @typedef {Awaited<ReturnType<typeof openTrial>>} Trial */
 let done = 0

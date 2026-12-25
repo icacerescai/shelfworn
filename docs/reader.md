@@ -5,8 +5,8 @@ Comics and manga, with pages that follow the finger. Nothing in the app calls it
 ## Try it
 
 ```
-node src/reader/trial/build.mjs     # dist/reader
-node src/reader/trial/serve.mjs     # says the address for this PC and for a phone on the same network
+node tools/reader/build.mjs     # dist/reader
+node tools/reader/serve.mjs     # says the address for this PC and for a phone on the same network
 ```
 
 `dist/reader/reader-in-one-file.html` has everything inside (48 MB). Send it to the phone and open it with Chrome. The first time, Windows may ask whether other devices can reach Node.
@@ -49,9 +49,9 @@ three.js was not needed: there is one mesh and one shader.
 
 ```
 node --test "test/reader-*.test.mjs"
-node src/reader/trial/check.mjs [left|right|phone|desk|kept|own]   # real touch events, in a hidden Chrome
-node src/reader/trial/measure.mjs [manga|comic]
-node src/reader/trial/strips.mjs [phone|desk|video] [manga|comic]  # dist/reader-strips
+node tools/reader/check.mjs [left|right|phone|desk|kept|own]   # real touch events, in a hidden Chrome
+node tools/reader/measure.mjs [manga|comic]
+node tools/reader/strips.mjs [phone|desk|video] [manga|comic]  # dist/reader-strips
 ```
 
 ## For whoever joins the parts

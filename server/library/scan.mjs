@@ -146,10 +146,10 @@ async function walk(root, look, stopped) {
 /**
  * Goes through a folder and all inside it.
  * @param {string} root
- * @param {{ onFolder?: (files: number) => void, stopped?: () => boolean, marks?: typeof marksOf, folders?: string[] }} [how] `folders`: all the ones chosen
+ * @param {{ onFolder?: (files: number) => void, stopped?: () => boolean, marks?: typeof marksOf, folders?: string[], kind?: (path: string) => FileRecord['kind'] | null }} [how] `folders`: all the ones chosen; `kind`: which files are wanted, by their names
  * @returns {Promise<{ files: FileRecord[], closed: string[], away: boolean, skipped?: string[] }>} `skipped`: links outside the chosen folders; `away`: the folder itself is not there
  */
-export async function scanFolder(root, { onFolder = () => {}, stopped = () => false, marks = marksOf, folders = [root] } = {}) {
+export async function scanFolder(root, { onFolder = () => {}, stopped = () => false, marks = marksOf, folders = [root], kind: kindIs = kindOf } = {}) {
   /** @type {FileRecord[]} */
   const files = []
   /** @type {string[]} */
@@ -171,7 +171,7 @@ export async function scanFolder(root, { onFolder = () => {}, stopped = () => fa
     const links = []
     await Promise.all(inside.map(async (entry) => {
       const path = join(dir, entry.name)
-      const kind = kindOf(path)
+      const kind = kindIs(path)
       if (entry.isDirectory()) return void (SKIP.test(entry.name) || dirs.push(path))
       // OneDrive's files and folders look like links: only what they are says it.
       if (!kind && !entry.isSymbolicLink()) return

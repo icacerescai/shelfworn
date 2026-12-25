@@ -98,7 +98,7 @@ test('a folder of pictures is one volume', async () => {
   const path = join(root, 'Folder Series/Volume 3')
   assert.deepEqual((await openComic(path)).pages, ['2.png', '10.png', 'extra/1.png'])
   const { volume, page, trouble } = await openVolume(path, 'a', 99)
-  assert.deepEqual(volume, { id: 'a', series: 'Folder Series', number: 3, title: 'Night', pages: 3, rtl: false, at: 2 })
+  assert.deepEqual(volume, { id: 'a', series: 'Folder Series', number: 3, title: 'Night', pages: 3, rtl: null, at: 2 })
   assert.equal(trouble, null)
   assert.deepEqual((await page(0)).bytes, art.png)
 })
@@ -117,7 +117,8 @@ test('ComicInfo.xml says what the volume is, over its names', async () => {
   const { volume } = await openVolume(await book(zip([['1.png', art.png], ['in/ComicInfo.xml', xml(inside)]]), 'Other v09.cbz'), 'b')
   assert.deepEqual(volume, { id: 'b', series: 'A & B é📖', number: 2, title: '<Three> & so', pages: 1, rtl: true, at: 0 })
   assert.equal(comicInfo(Buffer.from('\uFEFF<ComicInfo><Series>ñ</Series></ComicInfo>', 'utf16le')).series, 'ñ')
-  assert.equal(comicInfo(xml('<Manga>Yes</Manga>')).rtl, false)
+  for (const [says, rtl] of /** @type {const} */ ([['Yes', null], ['Unknown', null], ['No', false], ['YesAndRightToLeft', true]])) assert.equal(comicInfo(xml(`<Manga>${says}</Manga>`)).rtl, rtl, says)
+  assert.equal(comicInfo(xml('')).rtl, null)
   assert.equal(comicInfo(xml('<Number>Annual 1</Number>')).number, null)
 })
 

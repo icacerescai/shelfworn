@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createApp } from './app.mjs'
 import { freeOnCard } from './card.mjs'
+import { openComics } from './library/comics/shelf.mjs'
 import { openLibrary } from './library/library.mjs'
 import { createLrclib } from './library/lrclib.mjs'
 import { createOnline } from './library/online.mjs'
@@ -38,13 +39,15 @@ const { shrink } = outside ? await import('./shrink.mjs') : { shrink: undefined 
 void freeOnCard() // wakes the card, so the page has its answer sooner
 // Somebody who had B-Side already said where the music is.
 const library = await openLibrary({ before: join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
-const app = createApp(library, { output, onWindows, library, choose: chooseFolder })
+const comics = await openComics()
+const app = createApp(library, { output, onWindows, library, comics, choose: chooseFolder })
 if (outside) {
   const away = createApp(library, { outside, shrink })
   away.on('error', (error) => console.error(`Nobody can come from outside: ${error.message}`))
   away.listen(PORT + 1, '127.0.0.1', () => console.log(`For ${outside}: http://127.0.0.1:${PORT + 1}/`))
 }
 void library.refresh().catch(console.error)
+void comics.refresh()
 library.watch()
 library.complete(createOnline())
 library.useLyrics(createLrclib())
