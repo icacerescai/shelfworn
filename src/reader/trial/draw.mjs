@@ -147,9 +147,11 @@ function panel(b, r, c, n) {
 const TONES = new Map([[0xcc, [11, 2.7]], [0x88, [11, 4.2]]])
 /** Prints the greys as dots, as a manga is. @param {Buffer} pixels one byte each @param {number} width */
 function dots(pixels, width) {
+  const greys = Uint8Array.from(pixels)
   for (let i = 0; i < pixels.length; i++) {
     const tone = TONES.get(pixels[i])
-    if (!tone) continue
+    // Between two inks there are greys too, and those are no tone.
+    if (!tone || (greys[i - 1] !== greys[i] && greys[i + 1] !== greys[i])) continue
     const [apart, size] = tone
     const [x, y] = [i % width, Math.floor(i / width)]
     const across = (((x + y) * Math.SQRT1_2) % apart) - apart / 2

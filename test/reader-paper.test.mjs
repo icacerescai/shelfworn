@@ -50,5 +50,5 @@ test('no two pages sound the same', () => {
 test('it is quieter than music, which is at about -14 dB', () => {
   // The loudest stretch of a turn, at the loudest it is played and the volume it comes with.
   const most = 0.2 * 0.58 * LOUD * 0.6 ** 2
-  assert.ok(20 * Math.log10(most) < -30, `${20 * Math.log10(most)} dB`)
+  assert.ok(20 * Math.log10(most) < -26, `${20 * Math.log10(most)} dB`)
 })

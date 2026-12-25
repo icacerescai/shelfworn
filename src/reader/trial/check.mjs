@@ -393,8 +393,8 @@ const PARTS = {
         await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(86))
         await t.rest()
         await t.touch.tap(20, 400)
-        assert.equal((await t.rest()).page, 87)
-        await wait(150)
+        assert.equal((await t.state()).page, 87)
+        await wait(60) // the page is still in the air
         await t.close(true)
         await check('the app is killed just after a page is turned, and it opens at that page', async () => {
           t = await openTrial(FOLDER, { profile })
@@ -406,7 +406,9 @@ const PARTS = {
           await wait(2500) // the small pages of the whole book, meanwhile
           const { drawn } = await t.rest()
           await wait(1500)
-          assert.equal((await t.state()).drawn, drawn)
+          const s = await t.state()
+          assert.equal(s.drawn, drawn)
+          assert.equal(s.sound, 'suspended', 'the sound is awake with nothing to say')
         })
         await check('few pages are in memory, and the next ones are ready', async () => {
           const { memory } = await t.rest()

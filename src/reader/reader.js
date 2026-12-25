@@ -15,6 +15,7 @@ import { fill, WORDS } from './words.js'
 
 const ORDINARY = 1.42 // a page's height by its width, until one is known
 const EDGE = 0.055 // of a page: the most the pages on one side are thick
+const AIR = 0.975 // of the screen's height that two pages take: a page that is lifted needs somewhere to go
 const BAR = 3500 // milliseconds that the bar stays
 const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
 
@@ -45,7 +46,17 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   into.append(root)
 
   const mode = { sound: tastes.sound, light: tastes.light }
-  const paper = createPaper({ context: audio, volume: () => mode.sound })
+  const paper = createPaper({
+    context: audio, volume: () => mode.sound,
+    pieces: (rate) => new Promise((done) => {
+      const own = worker()
+      own.onmessage = ({ data }) => {
+        done(data)
+        own.terminate()
+      }
+      own.postMessage({ rate })
+    })
+  })
   const stack = createStack({
     still, halfway: () => (two ? 0 : 0.5),
     landed: () => { if (handled) paper.lies(); handled = false },
@@ -89,7 +100,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   function room() {
     if (!two) return { one: /** @type {[number, number]} */ ([canvas.width, canvas.height]), double: /** @type {[number, number]} */ ([canvas.width, canvas.height]) }
     const half = Math.floor(canvas.width / 2 / (1 + EDGE))
-    return { one: /** @type {[number, number]} */ ([half, canvas.height]), double: /** @type {[number, number]} */ ([half * 2, canvas.height]) }
+    const tall = Math.round(canvas.height * AIR)
+    return { one: /** @type {[number, number]} */ ([half, tall]), double: /** @type {[number, number]} */ ([half * 2, tall]) }
   }
   /** How large a page is seen. @param {number} n */
   function sizeOf(n) {
@@ -280,8 +292,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     closer.back(still())
     going = to
     handled = false
-    if (stack.turn(to)) paper.turn()
-    else if (to > 0) bar?.come()
+    if (stack.turn(to)) {
+      paper.turn()
+      keep() // before it lies down: the app may be killed at any moment
+    } else if (to > 0) bar?.come()
     wake()
   }
   /** The page that was asked for, while there is nothing of it to show yet. @type {number | null} */
@@ -359,6 +373,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     },
     release(vx) {
       stack.release((way * vx) / pageWide())
+      keep()
       wake()
     },
     edge() {

@@ -55,13 +55,16 @@ uniform vec2 kinds; // of the front and the back: -2 none, -1 its own picture, o
 uniform vec4 frontBox, backBox;
 uniform vec4 parts;
 uniform vec4 shade; // where the shadow of the page above begins, how it leans, how dark, and to which side
-uniform vec4 look; // light, two pages, through, flat
+uniform vec3 look; // light, two pages, through
+uniform vec2 empty; // how much is seen of paper with nothing on it, and of what is left round a picture that is smaller
 uniform vec3 room;
 uniform float way, proportion;
 out vec4 colour;
 vec4 print(sampler2D own, float kind, vec4 box, vec2 part, float turned) {
   vec2 at = (paper - box.xy) / box.zw;
-  if (kind < -1.5 || at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) return vec4(room, 0.0);
+  // The very edge of the paper can come out a hair past it, and it is still paper.
+  if (kind < -1.5 || any(lessThan(at, vec2(-0.004))) || any(greaterThan(at, vec2(1.004)))) return vec4(room, kind < -1.5 ? -1.0 : 0.0);
+  at = clamp(at, 0.0, 1.0);
   if (turned * way < 0.0) at.x = 1.0 - at.x; // the spine is at the right of that side
   at.x = part.x + at.x * part.y;
   return vec4(kind < -0.5 ? texture(own, at).rgb : texture(small, vec3(at, kind)).rgb, 1.0);
@@ -80,19 +83,20 @@ void main() {
     ink = print(back, kinds.y, backBox, parts.zw, -1.0);
     lit = mix(0.42, 1.0, smoothstep(0.0, 1.0, -facing));
   }
-  if (ink.a < 0.5 && look.w > 0.5) discard;
+  float solid = ink.a > 0.5 ? 1.0 : ink.a < -0.5 ? empty.x : empty.y;
+  if (solid <= 0.0) discard;
   if (shade.z > 0.0) {
     float away = (over - shade.x - shade.y * (paper.y - 0.5) * proportion) * shade.w;
     lit *= 1.0 - shade.z * exp(-max(away, 0.0) * 8.0);
   }
   if (look.y > 0.5) lit *= 1.0 - 0.3 * look.x * exp(-paper.x * 22.0); // down into the spine
   vec3 warm = mix(vec3(1.0), vec3(0.8, 0.68, 0.5), look.x);
-  colour = vec4(ink.a > 0.5 ? ink.rgb * lit * warm : room * lit, 1.0);
+  colour = vec4(ink.a > 0.5 ? ink.rgb * lit * warm : room * lit, solid);
 }`
 
 const EDGES = `#version 300 es
 precision highp float;
-uniform vec4 look;
+uniform vec3 look;
 uniform vec4 stripe; // left, right, in pixels of the canvas; how many; which side
 out vec4 colour;
 void main() {
@@ -179,6 +183,8 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     ;['front', 'back', 'small'].forEach((name, i) => gl.uniform1i(bent.at[name], i))
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
     return { bent, edges, mesh, square, corners: corners.length }
   }
   kit = make()
@@ -235,7 +241,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
         gl.bindVertexArray(square)
         gl.uniform2f(edges.at.screen, canvas.width, canvas.height)
         gl.uniform3f(edges.at.closer, closer.size, closer.x, closer.y)
-        gl.uniform4f(edges.at.look, light, 0, 0, 0)
+        gl.uniform3f(edges.at.look, light, 0, 0)
         thick.forEach((many, i) => {
           if (many < 0.5) return
           const right = i === 1 === way > 0
@@ -254,13 +260,18 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
       gl.uniform1f(bent.at.proportion, height / width)
       gl.uniform3f(bent.at.room, ...room)
       const bends = leaves.map((leaf) => ({ ...leaf, from: fromFor(leaf.edge, leaf.along) }))
+      // From the ones underneath to the ones on top: what lies flat, and then each side from the table up.
+      const above = (/** @type {typeof bends[number]} */ l) => (Math.abs(l.edge) >= 1 ? -2 : -Math.abs(l.edge))
+      const upwards = [...bends].sort((a, b) => above(a) - above(b))
       const inAir = bends.filter((l) => l.edge > -1 && l.edge < 1)
-      for (const leaf of bends) {
+      for (const leaf of upwards) {
         const { edge, along, tilt, hold, from, front, back: behind, through, order } = leaf
         const flat = edge >= 1 || edge <= -1
         gl.uniform4f(bent.at.bend, from, along, tilt, hold)
         gl.uniform1f(bent.at.order, order)
-        gl.uniform4f(bent.at.look, light, two ? 1 : 0, through ? 1 : 0, flat ? 1 : 0)
+        gl.uniform3f(bent.at.look, light, two ? 1 : 0, through ? 1 : 0)
+        // Under a smaller picture the next page may be larger: it comes into sight as this one is lifted, and not at once.
+        gl.uniform2f(bent.at.empty, flat ? 0 : 1, flat ? 0 : Math.min(1, Math.max(0, (Math.abs(edge) - 0.78) / 0.2)))
         const kind = (/** @type {Side | null} */ side) => (!side ? -2 : side.print.tex ? -1 : side.print.layer ?? -2)
         gl.uniform2f(bent.at.kinds, kind(front), kind(behind))
         gl.uniform4f(bent.at.frontBox, ...(front?.box ?? /** @type {const} */ ([0, 0, 1, 1])))
@@ -272,11 +283,11 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
           gl.bindTexture(gl.TEXTURE_2D, side.print.tex)
         })
         // The shadow on what lies flat, of the nearest page above it.
-        const above = edge >= 1 ? inAir[inAir.length - 1] : edge <= -1 ? inAir[0] : null
-        if (above) {
-          const reaches = edge >= 1 ? reach(above.from, above.along) : Math.min(0, pointAt(1, above.from, above.along).x)
-          const high = 1 - Math.abs(above.edge)
-          gl.uniform4f(bent.at.shade, reaches, above.tilt, 0.5 * Math.min(1, high * 2.2), edge >= 1 ? 1 : -1)
+        const over = edge >= 1 ? inAir[inAir.length - 1] : edge <= -1 ? inAir[0] : null
+        if (over) {
+          const reaches = edge >= 1 ? reach(over.from, over.along) : Math.min(0, pointAt(1, over.from, over.along).x)
+          const high = 1 - Math.abs(over.edge)
+          gl.uniform4f(bent.at.shade, reaches, over.tilt, 0.5 * Math.min(1, high * 2.2), edge >= 1 ? 1 : -1)
         } else gl.uniform4f(bent.at.shade, 0, 0, 0, 1)
         gl.drawElements(gl.TRIANGLES, corners, gl.UNSIGNED_SHORT, 0)
       }

@@ -106,24 +106,28 @@ export function makePaper(rate) {
 }
 
 /** How loud paper is at its most, before its own volume: under music, and not over it. */
-export const LOUD = 0.55
+export const LOUD = 0.9
 const SLEEPS = 1500 // milliseconds of silence after which the sound is let go of
+const LATE = 350 // milliseconds after which a sound that was not ready is not worth making
 const CLOSEST = 0.011 // seconds between one page and the next one that is heard
 
 /**
- * @param {{ context: () => BaseAudioContext, volume: () => number, later?: typeof setTimeout }} how `context`: asked for with the first touch, as a browser lets no sound before; `volume`: from 0 to 1
+ * @param {{ context: () => BaseAudioContext, volume: () => number, pieces?: (rate: number) => Promise<Pieces>, later?: typeof setTimeout }} how `pieces`: works them out somewhere else, as it takes the page's time; `context`: asked for with the first touch, as a browser lets no sound before; `volume`: from 0 to 1
  */
-export function createPaper({ context: ask, volume, later = setTimeout }) {
+export function createPaper({ context: ask, volume, pieces: work = async (rate) => makePaper(rate), later = setTimeout }) {
   /** @type {{ context: BaseAudioContext, out: GainNode, buffers: Record<string, AudioBuffer[]>, rustle: { gain: GainNode, tone: BiquadFilterNode } } | null} */
   let made = null
   /** @type {any} */
   let sleeping = null
   let [turned, last] = [0, 0]
 
-  function make() {
-    if (made) return made
+  /** @type {Promise<void> | null} */
+  let making = null
+  /** What was asked for before the pieces were there, and until when it is worth hearing. @type {{ act: () => void, until: number } | null} */
+  let late = null
+  async function make() {
     const context = ask()
-    const pieces = makePaper(context.sampleRate)
+    const pieces = await work(context.sampleRate)
     const buffer = (/** @type {Float32Array<ArrayBuffer>} */ data) => {
       const one = context.createBuffer(1, data.length, context.sampleRate)
       one.copyToChannel(data, 0)
@@ -137,13 +141,18 @@ export function createPaper({ context: ask, volume, later = setTimeout }) {
     loop.connect(tone).connect(gain).connect(out)
     loop.start()
     made = { context, out, rustle: { gain, tone }, buffers: { turns: pieces.turns.map(buffer), flicks: pieces.flicks.map(buffer), open: [buffer(pieces.open)], close: [buffer(pieces.close)] } }
-    return made
+    if (late && performance.now() < late.until) late.act()
+    late = null
   }
   /** Ready to sound, or nothing if it is off. */
   function awake() {
     const loud = volume()
     if (loud <= 0) return null
-    const on = make()
+    const on = made
+    if (!on) {
+      making ??= make().catch(() => {})
+      return null
+    }
     if (sleeping) clearTimeout(sleeping)
     sleeping = null
     const context = /** @type {AudioContext} */ (on.context)
@@ -161,7 +170,10 @@ export function createPaper({ context: ask, volume, later = setTimeout }) {
   /** @param {string} name @param {number} loud @param {number} [rate] @param {number} [at] */
   function play(name, loud, rate = 1, at = 0) {
     const on = awake()
-    if (!on) return
+    if (!on) {
+      late = { act: () => play(name, loud, rate), until: performance.now() + LATE }
+      return
+    }
     const all = on.buffers[name]
     const source = new AudioBufferSourceNode(on.context, { buffer: all[turned++ % all.length], playbackRate: rate })
     const gain = new GainNode(on.context, { gain: loud })
@@ -180,7 +192,7 @@ export function createPaper({ context: ask, volume, later = setTimeout }) {
       const { context, rustle } = made
       if (speed > 0.02) awake()
       const how = min(1, speed / 7)
-      rustle.gain.gain.setTargetAtTime(speed > 0.02 ? 0.05 + 0.4 * pow(how, 0.7) : 0, context.currentTime, speed > 0.02 ? 0.018 : 0.03)
+      rustle.gain.gain.setTargetAtTime(speed > 0.02 ? 0.08 + 0.55 * pow(how, 0.7) : 0, context.currentTime, speed > 0.02 ? 0.018 : 0.03)
       rustle.tone.frequency.setTargetAtTime(900 + 5200 * how, context.currentTime, 0.02)
     },
     /** A page lies down after a hand let it go. */
