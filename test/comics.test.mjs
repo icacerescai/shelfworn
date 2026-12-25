@@ -120,6 +120,8 @@ test('ComicInfo.xml says what the volume is, over its names', async () => {
   for (const [says, rtl] of /** @type {const} */ ([['Yes', null], ['Unknown', null], ['No', false], ['YesAndRightToLeft', true]])) assert.equal(comicInfo(xml(`<Manga>${says}</Manga>`)).rtl, rtl, says)
   assert.equal(comicInfo(xml('')).rtl, null)
   assert.equal(comicInfo(xml('<Number>Annual 1</Number>')).number, null)
+  assert.deepEqual([comicInfo(xml('<Writer> Ana Ruiz </Writer><Year>1998</Year>')).author, comicInfo(xml('<Year>1998</Year>')).year], ['Ana Ruiz', 1998])
+  assert.deepEqual([comicInfo(xml('<Year>-1</Year>')).year, comicInfo(xml('<Year>98</Year>')).year, comicInfo(xml('')).author], [null, null, null])
 })
 
 test('hostile XML is named, evaluates nothing, and does not keep anyone from reading', async () => {

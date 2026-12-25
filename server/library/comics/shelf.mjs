@@ -9,15 +9,15 @@ import { isStray, scanFolder } from '../scan.mjs'
 import { ComicError } from './pages.mjs'
 import { openVolume } from './volume.mjs'
 
-/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string }} Shelved a volume as the shelf has it; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, author?: string, year?: number }} Shelved a volume as the shelf has it; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
 /**
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number }[] }} Status
  *   `others`: files of comics in formats that are not opened yet, and ZIPs with more than pictures; `broken`: those that are CBZ by name and cannot be read; `cloud`: those that are not on this device
  */
-/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, trouble?: 'other' | 'broken' }} Known */
+/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, trouble?: 'other' | 'broken' }} Known */
 
-const READER = 1 // what is read of a file; another number reads all again
+const READER = 2 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const COMIC = /^\.(cbz|zip)$/i
@@ -60,7 +60,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder } = {}
   const open = new Map()
 
   /** @param {string} path @param {Known} it @returns {Shelved | null} */
-  const shelved = (path, it) => (it.trouble || !it.pages ? null : { id: idOf(path), series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null, mark: `${it.size}-${it.mtime}` })
+  const shelved = (path, it) => (it.trouble || !it.pages ? null : { id: idOf(path), series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null, mark: `${it.size}-${it.mtime}`, ...(it.author ? { author: it.author } : {}), ...(it.year ? { year: it.year } : {}) })
   /** @param {{ path: string, size: number, mtime: number }[]} files */
   function build(files) {
     const next = files.flatMap((f) => {
@@ -77,9 +77,9 @@ export async function openComics({ data = dataFolder(), scan = scanFolder } = {}
   async function look({ path, size, mtime }) {
     const zip = extname(path).toLowerCase() === '.zip'
     try {
-      const { volume: { series, number, title, pages, rtl }, strangers } = await openVolume(path, '')
+      const { volume: { series, number, title, pages, rtl, author, year }, strangers } = await openVolume(path, '')
       if (zip && strangers) return { size, mtime, trouble: 'other' }
-      return { size, mtime, series, number, title, pages, rtl }
+      return { size, mtime, series, number, title, pages, rtl, author, year }
     } catch (error) {
       if (!(error instanceof ComicError)) return null
       return { size, mtime, trouble: zip || error.code === 'unsupported_format' ? 'other' : 'broken' }

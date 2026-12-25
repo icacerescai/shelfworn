@@ -45,7 +45,7 @@ const TEXT = /[^<]+/y
 /** `YesAndRightToLeft` and `No` say which way it is read. `Yes` alone, `Unknown` or nothing do not. */
 const DIRECTION = new Map([['YesAndRightToLeft', true], ['No', false]])
 
-/** The four things wanted of ComicInfo.xml, read in one pass and nothing evaluated. `rtl` is null when it does not say. @param {Uint8Array} bytes */
+/** The six things wanted of ComicInfo.xml, read in one pass and nothing evaluated. `rtl` is null when it does not say. @param {Uint8Array} bytes */
 export function comicInfo(bytes) {
   const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8'
   const bad = () => new ComicError('invalid_xml')
@@ -102,10 +102,11 @@ export function comicInfo(bytes) {
   const read = (/** @type {string} */ name) => fields.get(name)?.trim().slice(0, 300) || null
   const number = read('Number') ?? ''
   // "Annual 1" or "½" is no number to put in order: the names are asked then.
-  return { series: read('Series'), number: /^\d+(\.\d+)?$/.test(number) ? Number(number) : null, title: read('Title'), rtl: DIRECTION.get(read('Manga') ?? '') ?? null }
+  const year = read('Year') ?? ''
+  return { series: read('Series'), number: /^\d+(\.\d+)?$/.test(number) ? Number(number) : null, title: read('Title'), rtl: DIRECTION.get(read('Manga') ?? '') ?? null, author: read('Writer'), year: /^[12]\d{3}$/.test(year) ? Number(year) : null }
 }
 
-/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, at: number }} Volume `rtl`: right to left; null when neither the file nor its folders say, and the person has to */
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, at: number, author?: string, year?: number }} Volume `rtl`: right to left; null when neither the file nor its folders say, and the person has to; `author` and `year` are there when the file says them */
 
 /**
  * Opens a volume. `id`, and `at`, the page where the person left off, are the caller's to keep.
@@ -124,7 +125,7 @@ export async function openVolume(path, id, at = 0) {
   }
   const pages = comic.pages.length
   /** @type {Volume} */
-  const volume = { id, series: info?.series ?? names.series, number: info?.number ?? names.number, title: info?.title ?? '', pages, rtl: info?.rtl ?? folderSays(path), at: Math.max(0, Math.min(Math.trunc(at) || 0, pages - 1)) }
+  const volume = { id, series: info?.series ?? names.series, number: info?.number ?? names.number, title: info?.title ?? '', pages, rtl: info?.rtl ?? folderSays(path), at: Math.max(0, Math.min(Math.trunc(at) || 0, pages - 1)), ...(info?.author ? { author: info.author } : {}), ...(info?.year ? { year: info.year } : {}) }
   return {
     volume,
     trouble,
