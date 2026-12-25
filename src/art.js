@@ -184,19 +184,22 @@ export function discPrint(cover, album, size, part) {
 }
 
 /**
- * The ink that reads on what is already printed along an arc, and a fine edge of the other tone for
- * where the cover changes under the letters.
+ * The ink that reads on what is already printed along an arc, and a fine edge of the other tone only
+ * if the cover changes under the letters enough to lose them: round a small letter it greys the ink.
  * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {number} r @param {number} from its middle, in radians @param {number} share of the way round
  */
 function inkOn(g, size, r, from, share) {
-  let sum = 0
   const looks = 48
-  for (let i = 0; i < looks; i++) {
+  const tones = Array.from({ length: looks }, (_, i) => {
     const a = from + (i / (looks - 1) - 0.5) * share * Math.PI * 2
     const d = g.getImageData(Math.round(size / 2 + r * Math.cos(a)), Math.round(size / 2 + r * Math.sin(a)), 1, 1).data
-    sum += luma([d[0], d[1], d[2]])
-  }
-  return sum / looks > 0.5 ? { ink: 'rgba(18,18,20,.92)', edge: 'rgba(255,255,255,.45)' } : { ink: 'rgba(255,255,255,.94)', edge: 'rgba(0,0,0,.45)' }
+    return luma([d[0], d[1], d[2]])
+  })
+  const dark = tones.reduce((a, b) => a + b) / looks > 0.5
+  const lost = tones.some((tone) => (dark ? tone < 0.4 : tone > 0.6))
+  return dark
+    ? { ink: 'rgba(18,18,20,.92)', edge: lost ? 'rgba(255,255,255,.45)' : undefined }
+    : { ink: 'rgba(255,255,255,.94)', edge: lost ? 'rgba(0,0,0,.45)' : undefined }
 }
 
 /**
