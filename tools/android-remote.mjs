@@ -103,6 +103,8 @@ try {
   assert.equal(phone.index, 1)
   ok('a disc is taken out, opened, and its second track played')
 
+  // The order is heard before the page is told that it plays: until then the key would ask for the disc again.
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 10000 })
   await press('MediaPlayPause')
   await heard('pause')
   await press('MediaPlayPause')
