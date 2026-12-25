@@ -435,7 +435,26 @@ try {
   await until(async () => { const s = await state(); return s.out && s.list === 4 }, 'a tap takes a disc out')
   await wait(2500)
   await shot('05-out')
-  await buttonsCome('05b-buttons')
+  /** @type {string[]} */
+  const bad = []
+  await buttonsCome('05b-buttons').catch((e) => bad.push(String(e)))
+  for (const [day, soon] of /** @type {[string, number][]} */ ([['second', 0], ['third', 6000]])) {
+    await shell(`am force-stop ${APP}`)
+    await until(async () => !(await shell(`pidof ${APP}`).catch(() => '')).trim(), 'it closes')
+    await start()
+    await connect()
+    await until(async () => (await state()).shown, 'the shelf', 60000)
+    await wait(3000 + soon)
+    await tap(await front())
+    await until(async () => (await state()).out, 'a disc out')
+    console.log('   ', day, JSON.stringify(await page('cds.glimpses?.() ?? null')))
+    await buttonsCome(`05c-${day}`).catch((e) => bad.push(day + ' ' + e))
+    await tap(await front())
+    await wait(2500)
+    await shot(`05d-${day}-lid`)
+  }
+  assert.deepEqual(bad, [])
+  process.exit()
   ok('with a disc out, a tap brings back the buttons that had left')
   const turnCase = async (/** @type {string} */ lid) => {
     await page(startTurn)
