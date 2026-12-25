@@ -120,7 +120,7 @@ export async function openPage({ width, height, gpu, query = '', ask = silentDj,
     await before?.(page)
     await page.goto(`${outside ? `https://${outside}` : `http://127.0.0.1:${port}`}/?${outside || /\blight\b|\bauto\b/.test(query) ? '' : 'full&'}${query}`)
     if (first) return { page, close, port, way, pid: Number(browser.process()?.pid) }
-    await Promise.race([broken, page.waitForFunction(() => /** @type {any} */ (window).cds, { timeout: 60000 })])
+    await Promise.race([broken, page.waitForFunction(() => /** @type {any} */ (window).cds && /** @type {any} */ (window).cds.begun !== false, { timeout: 60000 })]) // an older page does not say
     await page.evaluate(() => /** @type {any} */ (window).cds.freeze(true))
   } catch (error) {
     await close()

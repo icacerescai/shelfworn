@@ -88,11 +88,11 @@ export function windowOn(mix, aspect, phone) {
 /**
  * Where the middle of a case is in a view's picture at size 1, from -1 to 1 across and down to up: the one `o` places from
  * the one in front, with the picture `side` rows down. @param {View} view @param {number} aspect @param {boolean} phone
- * @param {number} [o] @param {number} [side] @returns {[number, number]}
+ * @param {number} [o] @param {number} [side] @param {[number, number, number]} [chance] that case's own: some lie a little aside @returns {[number, number]}
  */
-export function spotOf(view, aspect, phone, o = 0, side = 0) {
+export function spotOf(view, aspect, phone, o = 0, side = 0, chance = [0.5, 0.5, 0.5]) {
   const { wide, x, back } = windowOn(only(view.id), aspect, phone)
-  const { position } = view.place(o, { chance: [0.5, 0.5, 0.5], slot: 0, side })
+  const { position } = view.place(o, { chance, slot: 0, side })
   const high = halfTan(lensFor(view.fov, aspect, wide)) * (back - position.z)
   return [position.x / high / aspect + x, position.y / high]
 }
