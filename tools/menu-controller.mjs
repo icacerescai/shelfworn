@@ -248,10 +248,12 @@ try {
     if (shots) await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-tutorial-step1.png` })
     await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
 
-    await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
+    await page.tap('#more')
+    await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open)
+    const tabHandles = await page.$$('#menu .section-tab')
     for (let i = 0; i < 3; i++) {
-      await page.$$eval('#menu .section-tab', (tabs, n) => /** @type {HTMLElement} */ (tabs[n]).click(), i)
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await tabHandles[i].tap()
+      await new Promise((resolve) => setTimeout(resolve, 160))
       const fit = await page.$eval('#menu', (e) => ({ ov: e.scrollWidth - e.clientWidth, blur: getComputedStyle(e).backdropFilter }))
       assert.ok(fit.ov <= 1, `phone 360px overflow on ${lang} tab ${i}`)
       assert.equal(fit.blur, 'none', 'phone menu uses flat smoked glass with no blur')
@@ -259,16 +261,18 @@ try {
         await page.evaluate(() => /** @type {any} */ (window).cds.render())
         await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-${['music', 'look', 'help'][i]}.png` })
         if (i === 1) {
-          await page.$eval('#menu [data-sub=video]', (e) => /** @type {HTMLElement} */ (e).click())
+          await page.$eval('#menu [data-sub=video]', (e) => e.scrollIntoView({ block: 'center' }))
+          await page.tap('#menu [data-sub=video]')
           await new Promise((resolve) => setTimeout(resolve, 120))
           await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-video-l2.png` })
-          await page.$eval('#menu .video-fine .sub-back', (e) => /** @type {HTMLElement} */ (e).click())
+          await page.tap('#menu .video-fine .sub-back')
         }
         if (i === 2) {
-          await page.$eval('#menu [data-sub=controls]', (e) => /** @type {HTMLElement} */ (e).click())
+          await page.$eval('#menu [data-sub=controls]', (e) => e.scrollIntoView({ block: 'center' }))
+          await page.tap('#menu [data-sub=controls]')
           await new Promise((resolve) => setTimeout(resolve, 120))
           await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-controls-l2.png` })
-          await page.$eval('#menu .help-controls .sub-back', (e) => /** @type {HTMLElement} */ (e).click())
+          await page.tap('#menu .help-controls .sub-back')
         }
       }
     }
@@ -279,14 +283,17 @@ try {
     // 320px narrow Spanish + landscape Spanish checks & shots.
     await page.evaluate(() => /** @type {any} */ (window).cds.speak('es'))
     await page.setViewport({ width: 320, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.render() })
-    await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
-    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
-    await new Promise((resolve) => setTimeout(resolve, 160))
+    await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.hud.come(60000); /** @type {any} */ (window).cds.render() })
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await page.tap('#more')
+    await (await page.$$('#menu .section-tab'))[1].tap()
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    await page.evaluate(() => /** @type {any} */ (window).cds.render())
     await page.screenshot({ path: 'shots/menu/phone-es-320x640-look.png' })
     await page.setViewport({ width: 800, height: 360, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
     await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.render() })
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    await page.evaluate(() => /** @type {any} */ (window).cds.render())
     await page.screenshot({ path: 'shots/menu/phone-es-800x360-landscape-look.png' })
     await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
   }

@@ -440,7 +440,7 @@ body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter:
   #menu input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8.5px; }
 
   /* Level 2 Video grids: 48dp targets and non-occluding hint on touch. */
-  #menu .video > .choice { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  #menu .video > .choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   #menu .setting[data-setting="scale"] .choice,
   #menu .setting[data-setting="shine"] .choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   #menu .setting[data-setting="aa"] .choice,
@@ -488,7 +488,6 @@ body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter:
   /* 320 px narrow phone + long Spanish strings: prevent clipping or horizontal overflow. */
   #menu { padding-inline: 10px; font-size: 14px; }
   #menu .sections .section-tab { font-size: 13px; padding-inline: 4px; }
-  #menu .video > .choice { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #menu .now-jump span { display: none; }
 }
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
