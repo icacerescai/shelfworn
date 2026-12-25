@@ -65,9 +65,9 @@ function harness(initial = {}) {
       state.zoom = Math.max(1, Math.min(4.5, state.zoom * times))
       log.push(`zoomBy:${times.toFixed(2)}`)
     },
-    zoomOut: () => {
+    zoomNormal: () => {
       state.zoom = 1
-      log.push('zoomOut')
+      log.push('zoomNormal')
     },
     moveZoom: (dx, dy) => {
       state.zoomX += dx
@@ -133,14 +133,14 @@ test('tap on shelf case chooses it; tap on empty toggles HUD; double-tap jumps t
   gestures.up({ id: 3, x: 185, y: 105, time: 270 })
   assert.ok(log.includes('goToSounding'))
 
-  // Double-tap empty space while zoomed -> zoomOut
+  // Double-tap empty space while zoomed -> normal size
   state.zoom = 2.2
   log.length = 0
   gestures.down({ id: 4, x: 180, y: 100, time: 1000 })
   gestures.up({ id: 4, x: 180, y: 100, time: 1020 })
   gestures.down({ id: 5, x: 182, y: 102, time: 1120 })
   gestures.up({ id: 5, x: 182, y: 102, time: 1140 })
-  assert.ok(log.includes('zoomOut'))
+  assert.ok(log.includes('zoomNormal'))
   assert.equal(state.zoom, 1)
 })
 

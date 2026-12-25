@@ -5,8 +5,9 @@ import { Euler, MathUtils, Quaternion } from 'three'
 /**
  * The case being placed: its album's own chances, three numbers from 0 to 1 that never change, the
  * number of its place in the row, how far the hand has pulled the picture down, in rows,
- * and which row it is in when that does not come from the offset.
- * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean }} Which
+ * and which row it is in when that does not come from the offset. `wider`: how many times more than at normal size is
+ * seen, 1 if nothing is said: what ends out of the picture ends that much farther.
+ * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number }} Which
  */
 /**
  * Where a text stands on a case, in the case's own centimetres: the point of the line it is written on,
@@ -31,6 +32,8 @@ import { Euler, MathUtils, Quaternion } from 'three'
  *   rows?: number,
  *   guide?: Spot[],
  *   whole?: boolean,
+ *   across?: number,
+ *   deep?: number,
  * }} View
  *   `fov`: the lens, its vertical angle; `reach`: cases drawn before and after the one in focus, past
  *   which they are off screen; `short`: the same for light drawing, if it is another; `pull`: places moved per pixel of drag, across and down; `arrive`: the
@@ -39,10 +42,23 @@ import { Euler, MathUtils, Quaternion } from 'three'
  *   the cases' top walls hold back their light; `rows`: they lie in rows of this
  *   many, dragged both ways, and `pull` down is in rows
  *   `guide`: where the group's letter or year stands on the first case of each, the best place first; `whole`: the
- *   case in focus is seen from side to side on a phone too, from further back
+ *   case in focus is seen from side to side on a phone too, from further back; `across`: its rows end, this far to each
+ *   side of the middle for each centimetre of distance: a window is not made to see past it; `deep`: its row goes away from the eye: more cases
+ *   each side, beyond the share of what more is seen, for each time more
  */
 
 export const DEG = MathUtils.DEG2RAD
+
+/**
+ * How many cases are drawn before and after the one in focus. @param {View} view @param {boolean} [light] whether the drawing is the light one
+ * @param {number} [wider] how many times more than at normal size is seen @returns {[number, number]}
+ */
+export const reachOf = (view, light, wider = 1) => {
+  const [before, after] = (light && view.short) || view.reach
+  const more = (/** @type {number} */ n) => Math.ceil(n * wider + (view.deep ?? 0) * (wider - 1))
+  return [more(before), more(after)]
+}
+
 /** @type {(x: number, y: number, z: number, order?: import('three').EulerOrder) => Quaternion} */
 export const turn = (x, y, z, order = 'XYZ') => new Quaternion().setFromEuler(new Euler(x * DEG, y * DEG, z * DEG, order))
 

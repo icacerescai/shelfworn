@@ -89,13 +89,20 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   /** @typedef {import('../android/web/bridge.js').Song} Song */
   const phone = {
     /** Every order, in turn. @type {string[]} */
-    heard: [], kept: /** @type {string[]} */ ([]), picker: true, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
+    heard: [],
+    /** While set, an order to play is done only once it says so: the real one gets the songs ready first, and what comes meanwhile finds what was there before. @type {Promise<unknown> | null} */
+    ready: null,
+    /** The sound is on its way: what Android says between taking an order and being heard. */
+    loading: false,
+    /** An order to play is taken and then comes to nothing: its song cannot be read, or Android does not let it sound. @type {'unreadable' | 'refused' | null} */
+    fails: null,
+    kept: /** @type {string[]} */ ([]), picker: true, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
     albumId: /** @type {string | null} */ (null), songs: /** @type {Song[]} */ ([]), index: 0, playing: false, at: 0, since: 0,
     /** The disc: whether it can be reached, whether it is held, and the seconds each movement of the hand was. */
     reached: false, held: false, tape: 100, turns: /** @type {number[]} */ ([]),
     place: () => phone.held ? phone.at : phone.at + (phone.playing ? (performance.now() - phone.since) / 1000 : 0),
-    now: () => ({ playing: phone.playing, albumId: phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
-    move(/** @type {Partial<{ index: number, playing: boolean, at: number }>} */ to) {
+    now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
+    move(/** @type {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} */ to) {
       Object.assign(phone, { at: phone.place(), ...to, since: performance.now() })
       void tellPage({ event: 'now', ...phone.now() })
     }
@@ -107,12 +114,21 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     if (how.do === 'choose') return phone.picker ? { path: FOLDER } : { path: null, picker: false }
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {
-      Object.assign(phone, { albumId: how.album.id, songs: how.tracks, playing: false })
-      phone.move({ index: how.index, at: how.at, playing: !how.paused })
+      const start = () => {
+        const { fails } = phone
+        Object.assign(phone, { albumId: how.album.id, songs: how.tracks, playing: false })
+        phone.move({ index: how.index, at: how.at, playing: !how.paused && !fails, loading: !how.paused && Boolean(fails) })
+        if (fails) setTimeout(() => {
+          phone.move({ loading: false })
+          if (fails === 'unreadable') void tellPage({ event: 'trouble', what: 'failed', trackId: how.tracks[how.index].id })
+        }, 150)
+        return {}
+      }
+      return phone.ready ? phone.ready.then(start) : start()
     }
     if (how.do === 'artwork') phone.artwork = how.jpeg
-    if (how.do === 'pause') phone.move({ playing: false })
-    if (how.do === 'resume') phone.move({ playing: true })
+    if (how.do === 'pause') phone.move({ playing: false, loading: false })
+    if (how.do === 'resume') phone.move({ playing: true, loading: false })
     if (how.do === 'skip') phone.move({ index: Math.max(0, Math.min(phone.songs.length - 1, phone.index + how.by)), at: 0 })
     if (how.do === 'seek') phone.move({ at: how.at })
     if (how.do === 'ready') phone.reached = how.on
@@ -145,7 +161,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
   await page.exposeFunction('orderOfThePage', async (/** @type {string} */ text) => {
     const how = JSON.parse(text)
-    await tellPage({ id: how.id, ok: obey(how) })
+    await tellPage({ id: how.id, ok: await obey(how) })
   })
   await page.evaluateOnNewDocument(() => {
     sessionStorage.setItem('signed', '1')
@@ -161,5 +177,5 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     server.closeAllConnections()
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
-  return { page, phone, port, lookups, wrong, tellPage, close }
+  return { page, phone, port, lookups, wrong, tellPage, close, pid: Number(browser.process()?.pid) }
 }

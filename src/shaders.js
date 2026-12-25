@@ -512,7 +512,8 @@ void main() {
     + texture2D(uSharp, vUv + vec2(o.x, -o.y)).rgb + texture2D(uSharp, vUv + vec2(-o.x, o.y)).rgb);
   vec3 soft = texture2D(uSoft, vUv).rgb;
 #endif
-  vec2 whole = (vUv * 2.0 - 1.0 - uZoom.yz) / uZoom.x; // this point in the picture without the zoom
+  // This point in the picture without the zoom. Farther than normal the picture is all there is: its edges are the screen's.
+  vec2 whole = uZoom.x < 1.0 ? vUv * 2.0 - 1.0 : (vUv * 2.0 - 1.0 - uZoom.yz) / uZoom.x;
   float d = length(whole * vec2(0.80, 1.0));
   float mist = uMist * smoothstep(0.86, 1.22, d);
   // Mostly inside the case's own outline: the room around it stays black.

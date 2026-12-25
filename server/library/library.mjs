@@ -6,7 +6,7 @@ import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/prom
 import { isAbsolute, join, normalize } from 'node:path'
 import { imageDimensions, imageType } from '../images.mjs'
 import { parseCue, textOf } from './cue.mjs'
-import { completed, identify, lacks, wants } from './identify.mjs'
+import { completed, findDiscArt, identify, lacks, wants } from './identify.mjs'
 import { askable } from './lrclib.mjs'
 import { bestOf, lyricsIn, MOST } from './lyrics.mjs'
 import { buildModel, discsOf, isIn, pathKey } from './model.mjs'
@@ -25,10 +25,11 @@ import { readLyrics, readPicture, readTags } from './tags.mjs'
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[] }[] }} Status
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
  *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about
- * @typedef {{ asked: number, about: string, found: import('./identify.mjs').Found | null, cover: boolean, mediumChecked?: boolean, medium?: boolean }} Answer about one disc
+ * @typedef {{ asked: number, about: string, found: import('./identify.mjs').Found | null, cover: boolean, mediumChecked?: boolean, mediumVersion?: number, medium?: boolean }} Answer about one disc
  */
 
 const READER = 3 // what the reader finds in a file; another number reads all again
+const MEDIUM_VERSION = 2 // release-group CD disc art lookup: discs checked under an older version without art get one new look
 const AT_ONCE = 6 // files read at the same time
 /** @type {Record<string, string>} */
 const TYPES = { FLAC: 'audio/flac', MP3: 'audio/mpeg', AAC: 'audio/mp4', ALAC: 'audio/mp4', Vorbis: 'audio/ogg', Opus: 'audio/ogg', WAV: 'audio/wav', AIFF: 'audio/aiff' }
@@ -187,6 +188,7 @@ function cleanAnswer(a) {
   if (!Number.isFinite(out.asked)) out.asked = 0
   if (typeof out.about !== 'string') out.about = ''
   for (const key of ['cover', 'medium', 'mediumChecked']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
+  if ('mediumVersion' in out && (!Number.isInteger(out.mediumVersion) || out.mediumVersion < 1)) delete out.mediumVersion
   if (a.found !== null && a.found !== undefined) {
     const f = a.found
     if (!f || typeof f !== 'object' || Array.isArray(f)) out.found = null
@@ -463,6 +465,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
 
   /** What a disc is asked about by: when it changes, the answer is another. @param {import('./model.mjs').Disc} d */
   const aboutOf = (d) => `${d.artist}|${d.title}|${d.tracks.map((t) => `${Math.round(t.seconds)}:${t.file.tags?.releaseId ?? ''}`).join(' ')}|${Object.values(lacks(d)).map(Number).join('')}`
+  /** Whether a disc's medium art needs a lookup: never checked, saved before release-group CD validation, or a negative due for its monthly retry. @param {Answer | undefined} was @param {number} now */
+  const mediumDue = (was, now) => !was?.mediumChecked || (was.mediumVersion ?? 1) < MEDIUM_VERSION || (!was.medium && now - was.asked > AGAIN)
   /** The discs to ask about, those without names first. Complete discs are only asked about when the classic skin needs their disc art. */
   function toAsk(hasMedia = false) {
     const now = Date.now()
@@ -473,7 +477,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const needArt = hasMedia && wantedMedia.has(d.id)
       if (!needMeta && !needArt) return false
       const metaDue = needMeta && (!was || was.about !== aboutOf(d) || (now - was.asked > AGAIN && (!was.found || (!was.cover && lacks(d).cover))))
-      const artDue = needArt && (!was || !was.mediumChecked || (now - was.asked > AGAIN && !was.medium))
+      const artDue = needArt && mediumDue(was, now)
       return metaDue || artDue
     })
     return some.sort((a, b) => Number(lacks(b).names) - Number(lacks(a).names))
@@ -490,7 +494,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       if (!was) continue
       const metaLater = wants(d) && (!was.found || (!was.cover && lacks(d).cover))
       const artLater = hasMedia && wantedMedia.has(d.id) && !was.medium
-      if (metaLater || artLater) earliest = Math.min(earliest, Math.max(1, was.asked + AGAIN - now + 1))
+      if (metaLater || artLater) earliest = Math.min(earliest, artLater && mediumDue(was, now) ? 1 : Math.max(1, was.asked + AGAIN - now + 1))
     }
     return earliest
   }
@@ -523,11 +527,12 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     })
     void (async () => {
       let rest = REST
+      const hasMedia = Boolean(out.medium || out.media)
       while (on) {
-        const list = online && phase === 'ready' ? toAsk(Boolean(out.medium)) : []
+        const list = online && phase === 'ready' ? toAsk(hasMedia) : []
         asking = list.length
         if (!list.length) {
-          await restUntil(nextDue(Boolean(out.medium)))
+          await restUntil(nextDue(hasMedia))
           continue
         }
         let built = performance.now()
@@ -548,7 +553,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
           try {
             const was = answers.get(disc.id)
             const needMeta = wants(disc)
-            const needArt = Boolean(out.medium) && wantedMedia.has(disc.id)
+            const needArt = hasMedia && wantedMedia.has(disc.id)
             const ids = [...new Set(disc.tracks.flatMap((t) => {
               const id = t.file.tags?.releaseId
               return id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ? [id.toLowerCase()] : []
@@ -558,7 +563,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
               if (halted()) throw new Away('cancelled')
               return out.ask(path, signal)
             }
-            const fresh = needMeta || (needArt && !tagged && !was?.found?.release)
+            const fresh = needMeta || (needArt && !tagged && !was?.found?.release && !was?.found?.group)
               ? await identify(disc, ask, Boolean(needArt && !tagged))
               : null
             // A new search can fail even though an earlier version saved a good answer.
@@ -566,14 +571,39 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
             if (halted()) break
             const bytes = needMeta && found && lacks(disc).cover ? await out.picture(found.art, signal) : null
             if (halted()) break
-            const release = tagged ?? found?.release
-            // A case of two discs shows each its own image, when the archive has one for each.
-            const [medium = null, second = null] = needArt && release && out.medium ? (out.media ? await out.media(release, new Set(disc.tracks.map((t) => t.disc)).size === 2 ? 2 : 1, signal) : [await out.medium(release, signal)].flatMap((m) => (m ? [m] : []))) : []
+            // Look up CD disc art from the matched release first, then other CD editions in its release group.
+            const oldPositive = Boolean(needArt && was?.medium && (was.mediumVersion ?? 1) < MEDIUM_VERSION)
+            const oldSource = oldPositive ? (tagged ?? was?.found?.release ?? null) : null
+            const artResult = needArt && hasMedia
+              ? await findDiscArt(disc, { tagged, found }, ask, (release, most, meta) => {
+                if (halted()) throw new Away('cancelled')
+                return out.media
+                  ? out.media(release, most, signal, meta)
+                  : out.medium ? out.medium(release, signal).then((m) => (m ? [m] : [])) : Promise.resolve([])
+              }, { oldSource })
+              : { media: [], matchedNonCd: false }
             if (halted()) break
-            if (medium) {
+            const [medium = null, second = null] = artResult.media
+            const gotMedium = Boolean(medium || second)
+            let hasMedium = gotMedium
+            let mediumChanged = false
+            if (gotMedium) {
               await mkdir(MEDIA, { recursive: true })
-              await saveBytes(join(MEDIA, disc.id), medium)
+              if (medium) await saveBytes(join(MEDIA, disc.id), medium)
+              else if (oldPositive) await rm(join(MEDIA, disc.id), { force: true })
               if (second) await saveBytes(join(MEDIA, `${disc.id}.2`), second)
+              else if (oldPositive) await rm(join(MEDIA, `${disc.id}.2`), { force: true })
+              mediumChanged = true
+            } else if (oldPositive) {
+              if (artResult.matchedNonCd) {
+                await rm(join(MEDIA, disc.id), { force: true })
+                await rm(join(MEDIA, `${disc.id}.2`), { force: true })
+                hasMedium = false
+                mediumChanged = true
+              } else {
+                // Keep previously saved picture(s) unless the old source is known not to be a CD.
+                hasMedium = true
+              }
             }
             if (bytes) {
               await mkdir(COVERS, { recursive: true })
@@ -585,9 +615,13 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
               about: aboutOf(disc),
               found,
               cover: Boolean(bytes) || Boolean(was?.cover && found && found.group === was.found?.group),
-              ...(needArt ? { mediumChecked: true, medium: Boolean(medium) } : was?.mediumChecked ? { mediumChecked: true, medium: Boolean(was.medium) } : {})
+              ...(needArt
+                ? { mediumChecked: true, mediumVersion: MEDIUM_VERSION, medium: hasMedium }
+                : was?.mediumChecked
+                  ? { mediumChecked: true, ...(Number.isFinite(was.mediumVersion) ? { mediumVersion: was.mediumVersion } : {}), medium: Boolean(was.medium) }
+                  : {})
             })
-            news ||= Boolean(found || medium)
+            news ||= Boolean(found || mediumChanged)
             rest = REST
           } catch (error) {
             if (halted()) break
@@ -637,12 +671,13 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     async discArt(id, disc = 1) {
       if (!discs.has(id) || !online) return null
       const was = answers.get(id)
-      if (!was?.mediumChecked || (!was.medium && Date.now() - was.asked > AGAIN)) {
+      if (mediumDue(was, Date.now())) {
         wantedMedia.add(id)
         wakeComplete()
-        return null
+        // Keep showing any previously saved picture while an upgrade re-check runs in the background.
+        if (!was?.medium) return null
       }
-      if (!was.medium) return null
+      if (!was?.medium) return null
       const bytes = await picture(join(MEDIA, disc === 2 ? `${id}.2` : id)).catch(() => null)
       const type = bytes && imageDimensions(bytes) && imageType(bytes)
       return type ? { bytes, type } : null

@@ -50,7 +50,7 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any setting an
 
 ## The cases
 
-**Two skins**, in *Appearance*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own art when the Cover Art Archive has it, and is plain silver otherwise. [More about skins](skins.md).
+**Two skins**, in *Appearance*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own official CD art when the Cover Art Archive has it — checking other CD editions of the same album when the matched edition has none, never vinyl, cassettes or DVDs — and is plain silver otherwise (including on a double album whenever which disc an image belongs to is not certain). [More about skins](skins.md).
 
 **Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or change disc with L2/R2 (LT/RT) on a gamepad.
 
@@ -113,7 +113,7 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 - It reports nothing to anybody.
 - What it knows of your discs is kept in `%LOCALAPPDATA%\Shelfworn`. The next time it opens at once, and reads only what changed.
 
-**What it looks for on the internet, if you want.** On a new installation it is off until you turn it on in *Music folders*; when upgrading from 0.1.0, Shelfworn asks before making any online lookup. Then, if a disc has no track names, year or front cover, it asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). It asks about one disc at a time. The privacy policy describes what each request can contain. It uses the answer only when it is sure which disc it is. The same switch also looks for lyrics, with [LRCLIB](https://lrclib.net), but only for a track that has none in its file or in an .lrc beside it, and only when you play it: it says the artist, the title, the album and the length of that track. Synced lyrics work like an .lrc. It never replaces what you have, and does not write it in your files. You can switch it off again there. [Privacy](privacy.md).
+**What it looks for on the internet, if you want.** On a new installation it is off until you turn it on in *Music folders*; when upgrading from 0.1.0, Shelfworn asks before making any online lookup. Then, if a disc has no track names, year or front cover, it asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). When you use the *Classic* skin, it also downloads official CD disc art locally for the discs you look at (checking other CD editions in the same MusicBrainz release group when the matched edition has none). It asks about one disc at a time. The privacy policy describes what each request can contain. It uses the answer only when it is sure which disc it is. The same switch also looks for lyrics, with [LRCLIB](https://lrclib.net), but only for a track that has none in its file or in an .lrc beside it, and only when you play it: it says the artist, the title, the album and the length of that track. Synced lyrics work like an .lrc. It never replaces what you have, and does not write it in your files. You can switch it off again there. [Privacy](privacy.md).
 
 ## What it plays
 

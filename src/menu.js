@@ -454,7 +454,7 @@ export function createMenu(opener, panel, page) {
     const zoomPct = `${Math.round(zoom * 100)}%`
     if (sizeValue.textContent !== zoomPct) sizeValue.textContent = zoomPct
     setDisabled(b('farther'), !canOut)
-    setDisabled(b('normal'), !now.zoomed && Math.abs(zoom - 1) < 0.01)
+    setDisabled(b('normal'), now.zoom === undefined ? !now.zoomed : Math.abs(zoom - 1) < 0.005)
 
     b('full').hidden = !now.canFill
     b('folders').hidden = !now.folders
@@ -749,6 +749,7 @@ export function createMenu(opener, panel, page) {
   return {
     open,
     openSection,
+    draw,
     close: () => panel.close(),
     padLabels: () => (padId === null ? null : controllerLabels(padId)),
     /** @param {Words} to */

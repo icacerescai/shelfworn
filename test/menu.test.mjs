@@ -36,7 +36,10 @@ test('CSS limits the fuchsia block to one per screen inside the menu and avoids 
   assert.doesNotMatch(css, /#menu :is\(\.choice button, \.tile\)\[aria-pressed="true"\] span::before/)
   assert.doesNotMatch(css, /#menu \.wide\[aria-pressed="true"\] span::before/)
   // White focus border suppresses the fuchsia block on the focused section tab.
-  assert.match(css, /#menu \.section-tab\[aria-current="page"\]:focus span::before\s*\{\s*visibility:\s*hidden/)
+  assert.match(css, /#menu \.section-tab\[aria-current="page"\]:focus-visible span::before/)
+  assert.match(css, /body\.controller-connected #menu \.section-tab\[aria-current="page"\]:focus span::before\s*\{\s*visibility:\s*hidden/)
+  // While #menu is open, #views suppresses its fuchsia block so only one appears on screen.
+  assert.match(css, /body:has\(#menu\[open\]\) #views button\[aria-pressed="true"\]::before\s*\{\s*visibility:\s*hidden/)
   // Flat smoked glass without live blur on Android / simple glass.
   assert.match(css, /body\.simple-glass #menu/)
   assert.match(css, /backdrop-filter:\s*none/)
@@ -406,6 +409,71 @@ test('every section, second level, size control, tutorial trigger and Back focus
     assert.equal(videoFine.hidden, true)
     assert.equal(h.doc.activeElement, openVideo)
     assert.equal(h.panel.dispatchEvent({ type: 'cancel', cancelable: true }), true)
+  } finally {
+    h.restore()
+  }
+})
+
+test('Size control keeps Farther enabled at normal size down to the view limit, shows saved size, and resets with Normal size', () => {
+  const h = makeHarness()
+  let zoom = 1
+  const farthest = 0.55
+  /** @type {string[]} */
+  const called = []
+  try {
+    const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
+      act: {
+        before() {}, play() {}, after() {}, locate() {}, mute() {},
+        closer() { zoom = Math.min(3.5, zoom * 1.25); called.push('closer') },
+        farther() { zoom = Math.max(farthest, zoom * 0.8); called.push('farther') },
+        normal() { zoom = 1; called.push('normal') },
+        full() {}, first() {}, groupBefore() {}, groupAfter() {}, last() {}, guides() {},
+        folders() {}, keys() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}
+      },
+      video: { choose() {}, set() {} },
+      changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
+      gamepad() {}, camera() {}, seek() {}, volume() {}, touchVolume() {}, order() {}, speak() {},
+      now: () => ({
+        playing: false, sounds: '', place: null, seeks: false, level: 0.8, muted: false,
+        video: { preset: 'auto', values: { scale: 1, aa: 2, glass: 'full', shine: 'soft', shadows: 'off', detail: 6, cap: 0 }, picked: 'high', shape: true },
+        zoom, canZoomOut: zoom > farthest + 0.001, zoomed: zoom !== 1 || farthest < 1,
+        full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1,
+        lyrics: null, folders: false, reports: false, language: 'en'
+      })
+    })
+    menu.speak(WORDS.en)
+    menu.openSection('look')
+
+    const sizeOut = h.panel.findAll((e) => e.dataset.act === 'farther')[0]
+    const sizeReset = h.panel.findAll((e) => e.dataset.act === 'normal')[0]
+    const sizeReadout = h.panel.findAll((e) => e.classList.contains('size-value'))[0]
+    assert.equal(sizeOut.getAttribute('aria-label'), 'Farther')
+    assert.equal(sizeReset.getAttribute('aria-label'), 'Normal size')
+
+    // At normal size (100%), Farther stays enabled because the view allows going farther; Normal is disabled.
+    assert.equal(sizeReadout.textContent, '100%')
+    assert.equal(sizeOut.disabled, false)
+    assert.equal(sizeReset.disabled, true)
+
+    // Stepping farther updates the saved-size readout and enables Normal size.
+    sizeOut.click()
+    assert.equal(sizeReadout.textContent, '80%')
+    assert.equal(sizeOut.disabled, false)
+    assert.equal(sizeReset.disabled, false)
+
+    // Reaching the view limit disables Farther while keeping Normal size enabled.
+    zoom = farthest
+    menu.draw()
+    assert.equal(sizeReadout.textContent, '55%')
+    assert.equal(sizeOut.disabled, true)
+    assert.equal(sizeReset.disabled, false)
+
+    // Normal size invokes the normal action and returns to 100%.
+    sizeReset.click()
+    assert.equal(called.at(-1), 'normal')
+    assert.equal(sizeReadout.textContent, '100%')
+    assert.equal(sizeOut.disabled, false)
+    assert.equal(sizeReset.disabled, true)
   } finally {
     h.restore()
   }

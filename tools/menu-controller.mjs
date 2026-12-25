@@ -158,8 +158,13 @@ try {
   await pad(13)
   assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu .main')), 'D-pad down enters Music options')
 
-  // Look & Video: Size control + Movement sounds slider + Level 2 Fine-tune video + Circle Back to Level 1.
+  // Look & Video: Size control (closer, farther below 100%, and normal reset) + Movement sounds + Level 2 Fine-tune.
   await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
+  assert.equal(await page.$eval('#menu [data-act=farther]', (e) => /** @type {HTMLButtonElement} */ (e).disabled), false, 'Farther is enabled at normal size')
+  await page.$eval('#menu [data-act=farther]', (e) => /** @type {HTMLElement} */ (e).click())
+  assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ < 1), 'Size - goes farther than normal')
+  await page.$eval('#menu [data-act=normal]', (e) => /** @type {HTMLElement} */ (e).click())
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ), 1, 'Size Normal resets from farther')
   await page.$eval('#menu [data-act=closer]', (e) => /** @type {HTMLElement} */ (e).click())
   assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ > 1), 'Size + zooms in')
   await page.$eval('#menu [data-act=normal]', (e) => /** @type {HTMLElement} */ (e).click())
