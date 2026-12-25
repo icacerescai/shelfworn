@@ -55,8 +55,8 @@ try {
   const rest = await page.evaluate(() => /** @type {any} */ (window).swipe.rows.at(-1))
   assert.ok(rest.cases > 0, 'nothing on the shelf')
 
-  /** The painter of now. */
-  const painting = () => /** @type {import('puppeteer-core').WebWorker} */ (page.workers().find((w) => w.url().endsWith('/painter.js')))
+  /** Does it in each painter. @param {(slow: number) => void} what @param {number} [slow] */
+  const inEach = (what, slow = 0) => Promise.all(page.workers().filter((w) => w.url().endsWith('/painter.js')).map((w) => w.evaluate(what, slow)))
   // Chrome slows a page down, but not its workers: the painter waits by itself, for as long as a slower one would work.
   const inPainter = (/** @type {number} */ slow) => {
     const send = self.postMessage.bind(self)
@@ -79,15 +79,14 @@ try {
       }
     })
   }
-  const painter = painting()
-  await painter.evaluate(inPainter, slow)
+  await inEach(inPainter, slow)
   const cdp = await page.createCDPSession()
   if (slow) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow })
   const touch = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number[]} */ ...xs) => void cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x) => ({ x, y: 480 })) })
 
   for (let run = 0; run < Number(values.runs); run++) {
     const way = run % 2 ? -1 : 1
-    if (!slow) await painter.evaluate(() => /** @type {any} */ (self).hold())
+    if (!slow) await inEach(() => /** @type {any} */ (self).hold())
     const from = await page.evaluate(() => {
       const { cds, swipe } = /** @type {any} */ (window)
       swipe.rows.length = 0
@@ -108,7 +107,7 @@ try {
     if (!slow) {
       await page.waitForFunction(() => Math.abs(/** @type {any} */ (window).cds.state.scroll - /** @type {any} */ (window).cds.state.goal) < 0.01, { timeout: 60000 })
       await wait(500)
-      await painter.evaluate(() => /** @type {any} */ (self).release())
+      await inEach(() => /** @type {any} */ (self).release())
     }
     await page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
     await wait(300) // the picture that has them
@@ -158,7 +157,7 @@ try {
     assert.ok(!shown, 'the prints were made all the same')
     const none = rows.filter((cases) => !cases).length
     assert.equal(none, 0, `the shelf was black as the app opened: ${none} of ${rows.length} pictures`)
-    await painting().evaluate(() => /** @type {any} */ (self).release())
+    await inEach(() => /** @type {any} */ (self).release())
     await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
     console.log(`ok  with no print made in time, the app opened on ${rows.at(-1)} cases, in each of ${rows.length} pictures`)
   }

@@ -3,7 +3,8 @@
 // nothing kept, and the second.
 //
 //   node tools/first-covers.mjs [--shots]                    the check: on the second start none is waiting, and
-//                                                       a print that was kept wrong is made right
+//                                                       a print that was kept wrong is made right; nor after
+//                                                       another order and another look
 //   node tools/first-covers.mjs --stages [--runs 5] [--page folder] [--undrawn] [--each]
 //        measures, and says where the time goes. `--undrawn`: no pictures once the cases are known, since here the processor
 //        draws them, a few each second, and what goes to the card goes with them; a phone has a card for that. First starts only
@@ -109,6 +110,27 @@ try {
     const lit = await page.evaluate((id) => /** @type {any} */ (window).cds.skins.get(id).skin.print.image.data.some((/** @type {number} */ v) => v > 0), id)
     assert.ok(lit, 'and it is still black')
     console.log('third start: a print kept wrong was made right, and no other was touched')
+    await page.evaluate(() => {
+      const { cds } = /** @type {any} */ (window)
+      cds.nextOrder()
+      cds.skin.set('classic')
+    })
+    // Until what is kept is all of the new look, and no more comes.
+    let had = ''
+    for (let left = 30; left; left--) {
+      await new Promise((resolve) => setTimeout(resolve, 700))
+      const now = await page.evaluate(async () => {
+        const db = await new Promise((resolve) => { const asked = indexedDB.open('prints'); asked.onsuccess = () => resolve(asked.result) })
+        const all = await new Promise((resolve) => { const asked = db.transaction('prints').objectStore('prints').getAll(); asked.onsuccess = () => resolve(asked.result) })
+        db.close()
+        return /** @type {any} */ (window).cds.ready() && all.every((/** @type {any} */ kept) => kept.skin === 'classic') ? all.map((/** @type {any} */ kept) => kept.sum).join() : ''
+      })
+      if (now && now === had) break
+      had = now
+    }
+    const { waiting, cases } = await start('fourth')
+    assert.equal(waiting, 0, `after another order and look, ${waiting} of ${cases} cases are waiting`)
+    console.log(`fourth start: after another order and look, none of ${cases} cases waiting`)
   }
 } finally {
   await close()

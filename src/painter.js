@@ -3,6 +3,7 @@
 import { discLook } from './skin.js'
 import { loadFaces } from './lettering.js'
 import { laps } from './stages.js'
+import { keeper, keepOnly, readKept, sumOf } from './kept.js'
 import { blankCover, discArtPrint, discPrint, frontPrint, silverDisc, spineLabel, trackList } from './art.js'
 
 /** @typedef {import('./art.js').Album} Album */
@@ -45,10 +46,24 @@ function still(c) {
   return { data, width, height }
 }
 
-const faces = loadFaces()
+/** @type {Album} */
+const NOBODY = { id: '', title: 'A', artist: 'a', year: null, tracks: 0, hasCover: false }
+// A worker's first picture with lettering waits for the page's own thread, which is soon busy with the shelf. Now it is not.
+const faces = loadFaces().then(() => void spineLabel(blankCover(NOBODY), NOBODY, 32))
 
-addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[] }>} */ { data }) => {
-  const { job, album, least, most, label, titles, quiet, wide, small = false, skin = 'translucent', discs } = data
+/** Lets go of each picture as it is sent: they are not copied. @param {import('./kept.js').Prints} prints */
+const given = ({ print, print2, front, spine }) => [print, print2, front, spine].flatMap((p) => (p ? [p.data.buffer] : []))
+
+addEventListener('message', async (/** @type {MessageEvent<{ job: number, kept: true } | { only: string[] } | { album: Album }>} */ { data }) => {
+  if ('album' in data) return
+  if ('only' in data) return keepOnly(data.only).catch(() => {})
+  await readKept((id, kept) => postMessage({ job: data.job, more: true, id, kept }, { transfer: given(kept) })).catch(() => {})
+  postMessage({ job: data.job })
+})
+/** `keeps`: whether it is one of those kept for another day; `sum`: what the one on the case adds up to, if it is from another day; `unseen`: it is only to be kept. */
+addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[], keeps?: boolean, sum?: number, unseen?: boolean }>} */ { data }) => {
+  if (!data.album) return
+  const { job, album, least, most, label, titles, quiet, wide, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false } = data
   const { lap, took } = laps()
   await faces
   lap('faces')
@@ -80,5 +95,13 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   }
   lap('prints')
   const [print, print2 = null] = prints
-  postMessage({ job, print, print2, front, spine, native, blind, took }, { transfer: [...prints, front, spine].flatMap((p) => (p ? [p.data.buffer] : [])) })
+  const made = { print, print2, front, spine, native }
+  if (keeps && !blind) {
+    const now = sumOf(made)
+    if (now === sum) return postMessage({ job, same: true, took })
+    await keeper().then((keep) => keep(album.id, { ...made, skin, size: most, sum: now })).catch(() => {})
+    lap('keep')
+  }
+  if (unseen) return postMessage({ job })
+  postMessage({ job, ...made, blind, took }, { transfer: given(made) })
 })

@@ -204,6 +204,8 @@ function installPage() {
     EventSource: class { close() {} },
     Worker: class extends EventTarget {
       postMessage(/** @type {any} */ data) {
+        // Nothing is kept from another day: that is answered at once, without the made-up clock, as the page starts with it.
+        if (!data.album) return void queueMicrotask(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job } })))
         const px = { data: new Uint8ClampedArray(4), width: 1, height: 1 }
         setTimer(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job, print: px, print2: null, front: px, spine: px, native: 1, blind: false } })), 0)
       }

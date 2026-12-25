@@ -1,5 +1,5 @@
 // What a cover does not bring is made from it: the disc's print and the worn paper of the spine.
-// Everything is drawn in memory and sent to the graphics card; nothing is saved.
+// Everything is drawn in memory and sent to the graphics card. Those seen as the app opens are kept: src/kept.js.
 import { drawing } from './frame.js'
 import { FACES } from './lettering.js'
 import { listLayout, numbersOn, PRINT } from './tracklist.js'
