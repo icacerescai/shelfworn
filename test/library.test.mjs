@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, truncate, utimes, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, truncate, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
@@ -12,6 +12,7 @@ import { countDiscs, farEnd, findFolders, scanFolder } from '../server/library/s
 import { readPicture, readTags } from '../server/library/tags.mjs'
 import { programs } from '../server/programs.mjs'
 import { apeFile, dffFile, dsfFile, flacFile, id3Tag, JPEG } from '../tools/made.mjs'
+import { moved } from '../tools/tidy.mjs'
 
 /** @type {string[]} */
 const made = []
@@ -237,14 +238,14 @@ test('the next time it opens with what it knew, and reads only what changed', as
   assert.equal(second.tracks(ids[1])[0].title, 'Newer name')
 
   // Its disk is not connected: nothing is lost, and it says why it does not sound.
-  await rename(music, `${music}-gone`)
+  await moved(music, `${music}-gone`)
   const third = await openLibrary({ data, read })
   await third.refresh()
   assert.deepEqual(third.albums.map((a) => a.id), ids)
   assert.equal(third.status().folders[0].trouble, 'away')
   assert.equal(third.tracks(ids[1])[0].trouble, 'away')
   assert.equal((await third.audio(third.tracks(ids[1])[0].id))?.missing, 'away')
-  await rename(`${music}-gone`, music)
+  await moved(`${music}-gone`, music)
   await third.refresh()
   assert.equal(third.tracks(ids[1])[0].trouble, null)
   assert.equal(reads, 4)
@@ -265,7 +266,7 @@ test('a disk that goes and comes back while it is open', async () => {
   await until(library)
   const ids = library.albums.map((a) => a.id)
   const troubles = () => ids.map((id) => library.tracks(id)[0].trouble)
-  await rename(music, `${music}-gone`)
+  await moved(music, `${music}-gone`)
   await library.look()
   assert.deepEqual(troubles(), ['away', null])
   assert.deepEqual(library.status().folders.map((f) => f.trouble), ['away', null])
@@ -274,14 +275,14 @@ test('a disk that goes and comes back while it is open', async () => {
   await writeFile(join(`${music}-gone`, 'Ana/Tres/1.flac'), flacFile({ title: 'Three' }))
   await library.look()
   assert.equal(library.albums.length, 2)
-  await rename(`${music}-gone`, music)
+  await moved(`${music}-gone`, music)
   await library.look()
   await until(library)
   assert.deepEqual(troubles(), [null, null])
   assert.equal(library.albums.length, 3)
 
   // It goes in the middle of being gone through: what was seen until then is not all there is.
-  await rename(music, `${music}-gone`)
+  await moved(music, `${music}-gone`)
   assert.deepEqual(await scanFolder(music), { files: [], closed: [], away: true })
 })
 
@@ -569,7 +570,7 @@ test('watch rests while paused and looks once immediately on return', async (t) 
   // Unpaused watch works as before (Android / local server default).
   const watch = library.watch(25)
   t.after(watch)
-  await rename(music, `${music}-gone`)
+  await moved(music, `${music}-gone`)
   for (let i = 0; i < 40 && library.status().folders[0].trouble !== 'away'; i++) await new Promise((r) => setTimeout(r, 15))
   assert.equal(library.status().folders[0].trouble, 'away')
 
@@ -577,7 +578,7 @@ test('watch rests while paused and looks once immediately on return', async (t) 
   watch.pause()
   await mkdir(join(`${music}-gone`, 'Ana/Dos'), { recursive: true })
   await writeFile(join(`${music}-gone`, 'Ana/Dos/1.flac'), flacFile({ title: 'Two' }))
-  await rename(`${music}-gone`, music)
+  await moved(`${music}-gone`, music)
   const scansBefore = scans
   await new Promise((r) => setTimeout(r, 100))
   assert.equal(scans, scansBefore, 'zero scans while watch is paused')

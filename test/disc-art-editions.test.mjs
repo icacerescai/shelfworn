@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -11,6 +11,7 @@ import { openLibrary } from '../server/library/library.mjs'
 import { buildModel } from '../server/library/model.mjs'
 import { Away, createOnline, discNumberOf, pickMediumImages } from '../server/library/online.mjs'
 import { flacFile, JPEG } from '../tools/made.mjs'
+import { tidy } from '../tools/tidy.mjs'
 
 /** Deterministic MusicBrainz-like UUID for a fixture name. @param {string} name */
 const uuid = (name) => createHash('md5').update(name).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')
@@ -140,7 +141,7 @@ async function writeAlbum(root, folder, tracks, { artist = 'Ana', album = 'Hours
 
 test('another CD edition in the release group supplies disc art, preferring matched, then same format/discs/tracks, then the rest', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-editions-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   await writeAlbum(music, 'Ana/Hours', LENGTHS.map((seconds, i) => ({ title: TITLES[i], seconds })))
 
@@ -170,12 +171,11 @@ test('another CD edition in the release group supplies disc art, preferring matc
   await library.setOnline(true)
   while (library.status().phase !== 'ready') await pause()
   const album = library.albums[0]
-  const stop = library.complete(net.online, { wait: () => pause() })
-  t.after(stop)
+  const stop = running(library.complete(net.online, { wait: () => pause() }))
 
   assert.equal(await library.discArt(album.id), null)
   for (let i = 0; i < 300 && !(await library.discArt(album.id)); i++) await pause()
-  stop()
+  await stop()
 
   assert.deepEqual((await library.discArt(album.id))?.bytes, exactImg, 'uses the best-fitting CD edition from the release group')
   assert.ok(!net.caaReleases.includes(vinyl.id), 'vinyl edition is never asked at Cover Art Archive')
@@ -198,7 +198,7 @@ test('non-CD formats (vinyl, cassette, DVD, Blu-ray, digital, mixed CD+DVD) and 
 
   // End-to-end: release group with only Vinyl, Cassette, DVD, Digital, and CD+DVD produces zero CAA requests and leaves the disc plain.
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-noncd-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   const vinylRel = release('only-vinyl', { media: [{ format: '12" Vinyl' }], caa: { artwork: true, count: 6, front: true, back: true } })
   const tapeRel = release('only-tape', { media: [{ format: 'Cassette' }], caa: { artwork: true, count: 6, front: true, back: true } })
@@ -218,12 +218,11 @@ test('non-CD formats (vinyl, cassette, DVD, Blu-ray, digital, mixed CD+DVD) and 
   await library.setOnline(true)
   while (library.status().phase !== 'ready') await pause()
   const album = library.albums[0]
-  const stop = library.complete(net.online, { wait: () => pause() })
-  t.after(stop)
+  const stop = running(library.complete(net.online, { wait: () => pause() }))
 
   await library.discArt(album.id)
   await waitFound(library, join(dir, 'data'), (s) => Boolean(s?.discs?.[album.id]?.mediumChecked))
-  stop()
+  await stop()
 
   assert.equal(await library.discArt(album.id), null)
   assert.equal(library.albums[0].hasDiscArt, false)
@@ -291,7 +290,7 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
 
   // End-to-end: 2-CD album skips a 1-CD edition and an uncertain 2-CD edition, taking a properly labeled 2-CD edition.
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-double-editions-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   const matched = release('double-matched', {
     title: 'Twice',
@@ -354,12 +353,11 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
   await library.setOnline(true)
   while (library.status().phase !== 'ready') await pause()
   const album = library.albums[0]
-  const stop = library.complete(net.online, { wait: () => pause() })
-  t.after(stop)
+  const stop = running(library.complete(net.online, { wait: () => pause() }))
 
   await library.discArt(album.id, 1)
   for (let i = 0; i < 300 && !(await library.discArt(album.id, 2)); i++) await pause()
-  stop()
+  await stop()
 
   assert.deepEqual((await library.discArt(album.id, 1))?.bytes, img1, 'disc 1 receives CD 1 art from labelled edition')
   assert.deepEqual((await library.discArt(album.id, 2))?.bytes, img2, 'disc 2 receives CD 2 art from labelled edition')
@@ -369,7 +367,7 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
 
   // Double album whose only 2-CD edition has two unlabelled Medium images stays plain silver on both discs.
   const dirUnlabelled = await mkdtemp(join(tmpdir(), 'shelfworn-double-unlabelled-'))
-  t.after(() => rm(dirUnlabelled, { recursive: true, force: true }))
+  const runningUnlabelled = tidy(t, dirUnlabelled)
   const onlyUnlabelled = release('only-unlabelled-2cd', {
     title: 'Mystery',
     group: 'g-mystery',
@@ -395,19 +393,18 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
   await libU.setFolders([join(dirUnlabelled, 'music')])
   await libU.setOnline(true)
   while (libU.status().phase !== 'ready') await pause()
-  const stopU = libU.complete(netUnlabelled.online, { wait: () => pause() })
-  t.after(stopU)
+  const stopU = runningUnlabelled(libU.complete(netUnlabelled.online, { wait: () => pause() }))
   const uId = libU.albums[0].id
   await libU.discArt(uId, 1)
   await waitFound(libU, join(dirUnlabelled, 'data'), (s) => s?.discs?.[uId]?.mediumVersion === 2)
-  stopU()
+  await stopU()
   assert.equal(await libU.discArt(uId, 1), null, 'unlabelled 2-CD edition leaves disc 1 plain')
   assert.equal(await libU.discArt(uId, 2), null, 'unlabelled 2-CD edition leaves disc 2 plain')
   assert.equal(libU.albums[0].hasDiscArt, false)
 
   // Partial double: only disc 2 is explicitly labeled -> disc 1 stays plain, disc 2 shows its own art.
   const dir2 = await mkdtemp(join(tmpdir(), 'shelfworn-double-partial-'))
-  t.after(() => rm(dir2, { recursive: true, force: true }))
+  const running2 = tidy(t, dir2)
   const partialRel = release('double-partial', {
     title: 'HalfDouble',
     group: 'g-halfdouble',
@@ -431,11 +428,10 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
   await lib2.setFolders([join(dir2, 'music')])
   await lib2.setOnline(true)
   while (lib2.status().phase !== 'ready') await pause()
-  const stop2 = lib2.complete(net2.online, { wait: () => pause() })
-  t.after(stop2)
+  const stop2 = running2(lib2.complete(net2.online, { wait: () => pause() }))
   await lib2.discArt(lib2.albums[0].id, 1)
   for (let i = 0; i < 300 && !(await lib2.discArt(lib2.albums[0].id, 2)); i++) await pause()
-  stop2()
+  await stop2()
   assert.equal(await lib2.discArt(lib2.albums[0].id, 1), null, 'uncertain/missing disc 1 stays plain silver')
   assert.deepEqual((await lib2.discArt(lib2.albums[0].id, 2))?.bytes, only2, 'certain disc 2 gets its own art')
 })
@@ -447,7 +443,7 @@ test('no result caches cleanly and the per-album request limit caps Cover Art Ar
   assert.equal(caaExtras({ 'cover-art-archive': { artwork: true, count: 1, front: false, back: false } }), 1)
 
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-limit-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   // 20 CD editions with extra CAA images (e.g. booklets) but NO Medium art, plus 5 front-only editions.
   const many = Array.from({ length: 20 }, (_, i) =>
@@ -467,13 +463,12 @@ test('no result caches cleanly and the per-album request limit caps Cover Art Ar
   await library.setOnline(true)
   while (library.status().phase !== 'ready') await pause()
   const album = library.albums[0]
-  const stop = library.complete(net.online, { wait: () => pause() })
-  t.after(stop)
+  const stop = running(library.complete(net.online, { wait: () => pause() }))
 
   await library.discArt(album.id)
   await waitFound(library, join(dir, 'data'), (s) => Boolean(s?.discs?.[album.id]?.mediumChecked))
   await pause(40)
-  stop()
+  await stop()
 
   assert.equal(await library.discArt(album.id), null)
   assert.equal(net.caaReleases.length, MAX_MEDIUM_EDITIONS, `capped at ${MAX_MEDIUM_EDITIONS} CAA edition checks per album`)
@@ -495,7 +490,7 @@ test('no result caches cleanly and the per-album request limit caps Cover Art Ar
 
 test('discs checked before the update without a result get exactly one new look on demand without blocking startup', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-recheck-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   const data = join(dir, 'data')
   await writeAlbum(music, 'Ana/FoundNow', LENGTHS.map((seconds, i) => ({ title: TITLES[i], seconds })), { album: 'FoundNow' })
@@ -535,8 +530,7 @@ test('discs checked before the update without a result get exactly one new look 
   })
 
   const library = await openLibrary({ data })
-  const stop = library.complete(net.online, { wait: () => pause() })
-  t.after(stop)
+  const stop = running(library.complete(net.online, { wait: () => pause() }))
   // Startup with Translucent skin (never calling discArt) must make zero requests.
   await pause(50)
   assert.deepEqual(net.urls, [], 'startup does not re-check disc art until Classic requests it')
@@ -553,12 +547,12 @@ test('discs checked before the update without a result get exactly one new look 
   assert.equal(await library.discArt(stillNone.id), null)
   await pause(50)
   assert.equal(net.urls.length, callsAfterOneLook, 'a still-missing disc gets only one new look after the update')
-  stop()
+  await stop()
 })
 
 test('Android shared library bundle performs the same release-group CD disc art lookup', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-android-art-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const bundle = join(dir, 'library.mjs')
   await bundleLibrary(join(process.cwd(), 'test/fixtures/android-library.js'), bundle)
   const phone = await import(pathToFileURL(bundle).href)
@@ -603,20 +597,19 @@ test('Android shared library bundle performs the same release-group CD disc art 
   await lib.setFolders(['/Music'])
   await lib.setOnline(true)
   while (lib.status().phase !== 'ready') await pause()
-  const stop = lib.complete(net.online, { wait: () => pause() })
-  t.after(stop)
+  const stop = running(lib.complete(net.online, { wait: () => pause() }))
 
   const id = lib.albums[0].id
   assert.equal(await lib.discArt(id), null)
   for (let i = 0; i < 300 && !(await lib.discArt(id)); i++) await pause()
-  stop()
+  await stop()
 
   assert.deepEqual(Buffer.from((await lib.discArt(id)).bytes), art)
 })
 
 test('switching online lookups off mid-fallback aborts immediately without fetching further editions', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-abort-art-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   const matched = release('ab-matched', { caa: { artwork: true, count: 3, front: true, back: true } })
   const sibling = release('ab-sibling', { caa: { artwork: true, count: 5, front: true, back: true } })
@@ -645,8 +638,7 @@ test('switching online lookups off mid-fallback aborts immediately without fetch
   await library.setFolders([music])
   await library.setOnline(true)
   while (library.status().phase !== 'ready') await pause()
-  const stop = library.complete(gatedOnline, { wait: () => pause() })
-  t.after(stop)
+  const stop = running(library.complete(gatedOnline, { wait: () => pause() }))
 
   const id = library.albums[0].id
   await library.discArt(id)
@@ -654,7 +646,7 @@ test('switching online lookups off mid-fallback aborts immediately without fetch
   await library.setOnline(false)
   releaseGate()
   await pause(60)
-  stop()
+  await stop()
 
   assert.ok(!base.caaReleases.includes(sibling.id), 'sibling edition must never be queried after setOnline(false)')
   assert.equal(await library.discArt(id), null)
@@ -668,7 +660,7 @@ test('old positive art gets one gradual re-check: kept meanwhile, replaced with 
   assert.equal(isKnownNonCdRelease(null), false)
 
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-old-positives-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   const data = join(dir, 'data')
   const mediaDir = join(data, 'media')
@@ -781,8 +773,7 @@ test('old positive art gets one gradual re-check: kept meanwhile, replaced with 
   })
 
   const library = await openLibrary({ data })
-  const stop = library.complete(gatedOnline, { wait: () => pause() })
-  t.after(stop)
+  const stop = running(library.complete(gatedOnline, { wait: () => pause() }))
 
   // Startup without Classic asking must make zero network requests.
   await pause(50)
@@ -832,5 +823,5 @@ test('old positive art gets one gradual re-check: kept meanwhile, replaced with 
   await library.setOnline(true)
   assert.deepEqual((await library.discArt(aBusy.id, 1))?.bytes, oldTape1, 'toggling offline never deletes saved disc 1')
   assert.deepEqual((await library.discArt(aBusy.id, 2))?.bytes, oldTape2, 'toggling offline never deletes saved disc 2')
-  stop()
+  await stop()
 })

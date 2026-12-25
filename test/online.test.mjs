@@ -4,12 +4,13 @@ import { mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'no
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { after, test } from 'node:test'
+import { test } from 'node:test'
 import { identify, plain } from '../server/library/identify.mjs'
 import { openLibrary } from '../server/library/library.mjs'
 import { buildModel } from '../server/library/model.mjs'
 import { AGENT, Away, createOnline } from '../server/library/online.mjs'
 import { flacFile, JPEG } from '../tools/made.mjs'
+import { tidy } from '../tools/tidy.mjs'
 
 /** An id as theirs, always the same for a name. @param {string} name */
 const id = (name) => createHash('md5').update(name).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')
@@ -206,9 +207,9 @@ test('an answer that is too long, or that never ends, is left half way', async (
   await assert.rejects(ask('slow/x'), Away)
 })
 
-test('nothing is looked for on the internet until the person turns it on', async () => {
+test('nothing is looked for on the internet until the person turns it on', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-default-'))
-  after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   await mkdir(join(dir, 'music/Ana/Hours'), { recursive: true })
   await writeFile(join(dir, 'music/Ana/Hours/Track 01.flac'), flacFile({}, { seconds: 90 }))
   const asked = /** @type {string[]} */ ([])
@@ -218,19 +219,19 @@ test('nothing is looked for on the internet until the person turns it on', async
   assert.equal(library.status().online, false, 'new, it is off')
   await library.setFolders([join(dir, 'music')])
   while (library.status().phase !== 'ready') await wait(5)
-  const stop = library.complete(out, { wait: () => wait(5) })
+  const stop = running(library.complete(out, { wait: () => wait(5) }))
   await wait(60)
   assert.deepEqual(asked, [], 'and nothing leaves')
   assert.equal(JSON.parse(await readFile(join(dir, 'data/settings.json'), 'utf8')).online, false)
   assert.equal((await openLibrary({ data: join(dir, 'data') })).status().online, false, 'it stays off the next time')
   await library.setOnline(true)
   assert.equal((await openLibrary({ data: join(dir, 'data') })).status().online, true, 'and what the person chose, stays')
-  stop()
+  await stop()
 })
 
 test('the collection is filled in on its own, its files untouched, and it can be switched off', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-online-'))
-  after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const put = async (/** @type {string} */ name, /** @type {Buffer} */ body) => {
     await mkdir(dirname(join(dir, name)), { recursive: true })
     await writeFile(join(dir, name), body)
@@ -264,8 +265,7 @@ test('the collection is filled in on its own, its files untouched, and it can be
     return { ...album, names: from.tracks(album.id).map((t) => t.title) }
   }
   const before = library.albums
-  const stop = library.complete(out, quick)
-  t.after(stop)
+  const stop = running(library.complete(out, quick))
   await wait(60)
   assert.deepEqual(library.albums, before, 'without internet it is as it was')
   reachable = true
@@ -293,12 +293,11 @@ test('the collection is filled in on its own, its files untouched, and it can be
   const asked = mb.asked.length
   await wait(40)
   assert.equal(mb.asked.length, asked, 'nothing is asked twice')
-  stop()
+  await stop()
 
   const again = await openLibrary({ data: join(dir, 'data') })
   assert.deepEqual(of('Hours', again).names, TITLES, 'it is there the next time, with no internet')
-  const stopAgain = again.complete(out, quick)
-  t.after(stopAgain)
+  const stopAgain = running(again.complete(out, quick))
   await wait(40)
   assert.equal(mb.asked.length, asked)
   await again.setOnline(false)
@@ -308,7 +307,7 @@ test('the collection is filled in on its own, its files untouched, and it can be
   await wait(40)
   assert.equal(mb.asked.length, asked, 'switched off, nothing leaves')
   assert.equal((await openLibrary({ data: join(dir, 'data') })).status().online, false)
-  stopAgain()
+  await stopAgain()
   assert.equal((await stat(join(dir, 'music/Ana/Hours/Track 01.flac'))).mtimeMs, was.mtimeMs)
   assert.deepEqual(await readdir(join(dir, 'music/Ana/Hours')), ['Track 01.flac', 'Track 02.flac', 'Track 03.flac', 'Track 04.flac'])
   assert.equal(pictures, 2)
@@ -354,7 +353,7 @@ test('turning lookups off aborts in-flight requests and stops queued cover/redir
   // 2. End-to-end library.setOnline(false): if lookups are turned off while identify() is in-flight,
   // no Cover Art Archive picture download may start afterwards.
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-cancel-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   await mkdir(join(dir, 'music/Ana/Hours'), { recursive: true })
   for (const [i, seconds] of LENGTHS.entries()) {
     await writeFile(join(dir, `music/Ana/Hours/Track 0${i + 1}.flac`), flacFile({ artist: 'Ana', album: 'Hours' }, { seconds }))
@@ -382,8 +381,7 @@ test('turning lookups off aborts in-flight requests and stops queued cover/redir
   await library.setFolders([join(dir, 'music')])
   await library.setOnline(true)
   while (library.status().phase !== 'ready') await wait(5)
-  const stop = library.complete(out, { wait: () => wait(5) })
-  t.after(stop)
+  running(library.complete(out, { wait: () => wait(5) }))
   await started
   await library.setOnline(false)
   releaseAsk()
@@ -395,7 +393,7 @@ test('turning lookups off aborts in-flight requests and stops queued cover/redir
 
 test('a legacy answer survives an unsuccessful new lookup', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-legacy-answer-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   const data = join(dir, 'data')
   await mkdir(join(music, 'Ana', 'Hours'), { recursive: true })
@@ -407,9 +405,9 @@ test('a legacy answer survives an unsuccessful new lookup', async (t) => {
   while (first.status().phase !== 'ready') await pause()
   const id = first.albums[0].id
   const good = pretend([edition('a')])
-  const stop = first.complete({ ask: good.ask, picture: async () => JPEG }, { wait: pause })
+  const stop = running(first.complete({ ask: good.ask, picture: async () => JPEG }, { wait: pause }))
   while (!first.albums[0].hasCover) await pause()
-  stop()
+  await stop()
   const foundPath = join(data, 'found.json')
   let saved
   for (let i = 0; i < 100; i++) {
@@ -423,8 +421,7 @@ test('a legacy answer survives an unsuccessful new lookup', async (t) => {
   const next = await openLibrary({ data })
   await next.refresh()
   const requests = []
-  const stopNext = next.complete({ ask: async (path) => (requests.push(path), { releases: [] }), picture: async () => null }, { wait: pause })
-  t.after(stopNext)
+  running(next.complete({ ask: async (path) => (requests.push(path), { releases: [] }), picture: async () => null }, { wait: pause }))
   for (let i = 0; i < 100 && !requests.length; i++) await pause()
   assert.ok(requests.length, 'the changed lookup key triggered a new lookup')
   for (let i = 0; i < 100; i++) {
@@ -441,7 +438,7 @@ test('a legacy answer survives an unsuccessful new lookup', async (t) => {
 
 test('0.1.0 libraries wait for an online decision and remember either answer', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-consent-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
+  const running = tidy(t, root)
   for (const oldOnline of [true, false]) {
     const data = join(root, String(oldOnline))
     const music = join(root, `music-${oldOnline}`)
@@ -458,12 +455,12 @@ test('0.1.0 libraries wait for an online decision and remember either answer', a
     assert.equal(library.status().online, false)
     assert.equal(library.status().needsOnlineConsent, true)
     const requests = /** @type {string[]} */ ([])
-    const stop = library.complete({ ask: async (path) => (requests.push(path), {}), picture: async () => null }, { wait: () => new Promise((resolve) => setTimeout(resolve, 5)) })
+    const stop = running(library.complete({ ask: async (path) => (requests.push(path), {}), picture: async () => null }, { wait: () => new Promise((resolve) => setTimeout(resolve, 5)) }))
     library.useLyrics(async (track) => (requests.push(track.title), null))
     await library.lyrics(library.tracks(library.albums[0].id)[0].id)
     await new Promise((resolve) => setTimeout(resolve, 60))
     assert.deepEqual(requests, [], 'metadata, artwork and lyrics do not leave before a decision')
-    stop()
+    await stop()
     const reopened = await openLibrary({ data })
     assert.equal(reopened.status().needsOnlineConsent, true, 'closing without a decision asks again')
     await reopened.setOnline(oldOnline)
@@ -478,7 +475,7 @@ test('0.1.0 libraries wait for an online decision and remember either answer', a
 
 test('missing or damaged legacy indexes cannot enable lookups without a 0.2.0 decision', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-consent-broken-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
+  const running = tidy(t, root)
   for (const index of ['damaged', 'missing', 'current']) for (const oldOnline of [true, false]) {
     const data = join(root, `${index}-${oldOnline}`)
     const music = join(root, `music-${index}-${oldOnline}`)
@@ -493,12 +490,12 @@ test('missing or damaged legacy indexes cannot enable lookups without a 0.2.0 de
     assert.equal(library.status().needsOnlineConsent, true, `${index}, online ${oldOnline}`)
     await library.refresh()
     const sent = /** @type {string[]} */ ([])
-    const stop = library.complete({ ask: async (path) => (sent.push(path), {}), picture: async () => null }, { wait: () => new Promise((resolve) => setTimeout(resolve, 5)) })
+    const stop = running(library.complete({ ask: async (path) => (sent.push(path), {}), picture: async () => null }, { wait: () => new Promise((resolve) => setTimeout(resolve, 5)) }))
     library.useLyrics(async (track) => (sent.push(track.title), null))
     await library.lyrics(library.tracks(library.albums[0].id)[0].id)
     await new Promise((resolve) => setTimeout(resolve, 60))
     assert.deepEqual(sent, [], 'no metadata or lyric requests before a decision')
-    stop()
+    await stop()
     await library.setOnline(oldOnline)
     await rm(join(data, 'library.json'), { force: true })
     const answered = await openLibrary({ data })
@@ -521,7 +518,7 @@ test('missing or damaged legacy indexes cannot enable lookups without a 0.2.0 de
 
 test('complete sleeps when idle, wakes for new discs, and schedules 30-day retries without 3 s polling', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'shelfworn-complete-idle-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  const running = tidy(t, dir)
   const music = join(dir, 'music')
   const data = join(dir, 'data')
   await mkdir(join(music, 'Ana', 'Hours'), { recursive: true })
@@ -539,8 +536,7 @@ test('complete sleeps when idle, wakes for new discs, and schedules 30-day retri
   while (library.status().phase !== 'ready') await pause(5)
 
   // 1. Offline: zero timers scheduled while sleeping.
-  const stopOffline = library.complete(out, { wait: async (ms) => { waits.push(ms); await pause(5) } })
-  t.after(stopOffline)
+  const stopOffline = running(library.complete(out, { wait: async (ms) => { waits.push(ms); await pause(5) } }))
   await pause(60)
   assert.equal(waits.length, 0, 'offline complete schedules zero waits')
 
@@ -557,20 +553,19 @@ test('complete sleeps when idle, wakes for new discs, and schedules 30-day retri
   await mkdir(secondDir, { recursive: true })
   for (const [i, seconds] of LENGTHS.entries()) await writeFile(join(secondDir, `Track 0${i + 1}.flac`), flacFile({ artist: 'Beto', album: 'Nights' }, { seconds }))
   let secondAsked = 0
-  stopOffline()
-  const stopNew = library.complete({
+  await stopOffline()
+  const stopNew = running(library.complete({
     ask: async () => { secondAsked++; return { releases: [] } },
     picture: async () => null
   }, {
     wait: async (ms) => { waits.push(ms); await new Promise(() => {}) }
-  })
-  t.after(stopNew)
+  }))
   await library.refresh()
   for (let i = 0; i < 100 && secondAsked === 0; i++) await pause(5)
   assert.ok(secondAsked > 0, 'new disc from refresh wakes complete')
   for (let i = 0; i < 100 && waits.length === waitsAfterDone; i++) await pause(5)
   assert.ok((waits.at(-1) ?? 0) > 24 * 3600 * 1000, `30-day retry wait is long, not 3 s: ${waits.at(-1)}`)
-  stopNew()
+  await stopNew()
 
   // 4. A negative answer that becomes due at 30 days is retried automatically.
   const foundPath = join(data, 'found.json')
@@ -582,12 +577,41 @@ test('complete sleeps when idle, wakes for new discs, and schedules 30-day retri
   const reopened = await openLibrary({ data })
   await reopened.refresh()
   let retried = 0
-  const stopDue = reopened.complete({
+  const stopDue = running(reopened.complete({
     ask: async () => { retried++; return { releases: [] } },
     picture: async () => null
-  })
-  t.after(stopDue)
+  }))
   for (let i = 0; i < 100 && retried === 0; i++) await pause(10)
   assert.ok(retried > 0, 'disc due after 30 days is retried on schedule')
-  stopDue()
+  await stopDue()
+})
+
+test('stopping the lookups says when they have ended: their last save is made, and nothing is written after', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'shelfworn-stopped-'))
+  const running = tidy(t, dir)
+  await mkdir(join(dir, 'music/Ana/Hours'), { recursive: true })
+  for (const [i, seconds] of LENGTHS.entries()) await writeFile(join(dir, `music/Ana/Hours/Track 0${i + 1}.flac`), flacFile({ artist: 'Ana', album: 'Hours' }, { seconds }))
+  const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  let answer = () => {}
+  let asked = () => {}
+  const out = {
+    ask: () => new Promise((resolve) => { asked(); answer = () => resolve({ releases: [] }) }),
+    picture: async () => null
+  }
+  const library = await openLibrary({ data: join(dir, 'data') })
+  await library.setFolders([join(dir, 'music')])
+  await library.setOnline(true)
+  while (library.status().phase !== 'ready') await wait(5)
+  const question = new Promise((resolve) => { asked = () => resolve(undefined) })
+  const stop = running(library.complete(out, { wait: () => wait(5) }))
+  await question
+  let ended = false
+  const stopped = stop().then(() => { ended = true })
+  await wait(20)
+  assert.equal(ended, false, 'a question is still out, and what follows it may be saved')
+  answer()
+  await stopped
+  const written = await readdir(join(dir, 'data'))
+  assert.ok(written.includes('found.json'), 'the last save is made by then')
+  assert.deepEqual(written.filter((name) => name.endsWith('.new')), [])
 })
