@@ -487,6 +487,24 @@ try {
   assert.deepEqual(lookups, [], 'it looked something up')
   assert.deepEqual(wrong, [], 'the page complained')
   ok('nothing was looked up on the internet, and the page had nothing to complain of')
+
+  // With lookups on and nobody to reach, it waits, and Android's word that there is a connection sets it going at once.
+  await page.evaluate(() => {
+    /** @type {HTMLElement} */ (document.getElementById('to-music')).click()
+  })
+  await page.waitForSelector('#music[open] #online')
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('online')).click())
+  await page.waitForFunction(() => document.getElementById('asking')?.textContent?.startsWith('Esperando conexión'), { timeout: 15000 })
+  const quiet = async () => {
+    for (let last = -1; last !== lookups.length; await wait(3000)) last = lookups.length
+    return lookups.length
+  }
+  const tries = await quiet()
+  assert.ok(tries > 0, 'it did not try')
+  await tellPage({ event: 'connected' })
+  await wait(1000)
+  assert.ok(lookups.length > tries, 'it kept resting with a connection')
+  ok(`lookups wait for a connection (${tries} tries) and go on within a second of Android saying there is one`)
 } catch (error) {
   await shot('failed')
   console.error({ wrong, last: phone.heard.slice(-8) })

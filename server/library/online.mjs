@@ -186,6 +186,8 @@ export function sizesOf(images, url) {
 export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
   /** Each service at its own pace. @type {Record<'musicbrainz' | 'archive', { last: number, line: ReturnType<typeof createLine> }>} */
   const lanes = { musicbrainz: { last: -Infinity, line: createLine() }, archive: { last: -Infinity, line: createLine() } }
+  /** The pictures that failed once. @type {Set<string>} */
+  const slow = new Set()
   /** Goes where it is sent, as long as it is theirs; or else there is nothing. @param {string} url @param {RequestInit} how @param {Service} service @param {AbortSignal} [signal] @returns {Promise<{ res: Response, moves: number }>} */
   async function follow(url, how, service, signal) {
     if (signal?.aborted) throw new Away('cancelled')
@@ -251,12 +253,25 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
       for (const url of urls) {
         /** @type {Buffer | null} */
         let picture = null
-        // A smaller one is taken when there is no larger, never because the larger failed: that one is asked for again later.
+        /** @type {Away | null} */
+        let failed = null
         for (const size of url ? sizesOf(images, url) : []) {
-          const { ok, bytes } = await polite('archive', size, 'image/*', signal)
-          picture = ok && bytes && imageType(bytes) ? bytes : null
+          if (failed && size === url) break // the largest is no answer to one that takes too long
+          try {
+            const { ok, bytes } = await polite('archive', size, 'image/*', signal)
+            picture = ok && bytes && imageType(bytes) ? bytes : null
+          } catch (error) {
+            if (!(error instanceof Away) || error.why || signal?.aborted) throw error
+            failed = error
+            // The first time it is left for later, as it may be the service's bad moment; the second, a smaller one is better than none.
+            if (!slow.has(size)) {
+              slow.add(size)
+              throw error
+            }
+          }
           if (picture) break
         }
+        if (failed && !picture) throw failed
         found.push(picture)
       }
       return found.some(Boolean) ? found : []

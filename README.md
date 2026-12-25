@@ -64,7 +64,7 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 ## Your files stay yours
 
-Your music files are never changed or uploaded; optional online lookups of names, covers and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
+Your music files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
 
 ## What it plays
 

@@ -77,17 +77,24 @@ test('with nobody looking, every disc gets its names, its cover, what is printed
 
 test('the disc is asked for at 1200 pixels, at 500 when there is no such one, and whole only when there is neither', async () => {
   const release = idOf('Hours')
-  /** @param {RegExp | null} missing @param {RegExp | null} [stuck] */
-  const asked = async (missing, stuck = null) => {
+  /** @param {RegExp | null} missing @param {RegExp | null} [stuck] @param {number} [times] */
+  const asked = async (missing, stuck = null, times = 1) => {
     const services = createServices([{ artist: 'Ana', title: 'Hours' }])
     Object.assign(services.now, { missing, stuck })
-    const got = await createOnline({ get: services.get, wait: async () => {} }).media(release, 1, undefined, { discs: 1 }).catch(() => null)
+    const online = createOnline({ get: services.get, wait: async () => {} })
+    let got = null
+    for (let i = 0; i < times; i++) {
+      services.asked.length = 0
+      got = await online.media(release, 1, undefined, { discs: 1 }).catch(() => null)
+    }
     return [services.asked.slice(1).map((url) => url.split('/').pop()), got ? got[0]?.subarray(JPEG.length).toString() : 'later']
   }
   assert.deepEqual(await asked(null), [['1-1200.jpg'], '1-1200.jpg'])
   assert.deepEqual(await asked(/-1200/), [['1-1200.jpg', '1-500.jpg'], '1-500.jpg'])
   assert.deepEqual(await asked(/-\d+\.jpg/), [['1-1200.jpg', '1-500.jpg', '1.jpg'], '1.jpg'])
-  assert.deepEqual(await asked(null, /-1200/), [['1-1200.jpg'], 'later'], 'one that fails is asked for again another time, not taken smaller for good')
+  assert.deepEqual(await asked(null, /-1200/), [['1-1200.jpg'], 'later'], 'one that fails is asked for again another time')
+  assert.deepEqual(await asked(null, /-1200/, 2), [['1-1200.jpg', '1-500.jpg'], '1-500.jpg'], 'and one that fails again is taken smaller')
+  assert.deepEqual(await asked(null, /-\d+\.jpg/, 2), [['1-1200.jpg', '1-500.jpg'], 'later'], 'never larger')
 })
 
 test('with no connection it says that it waits, and goes on as soon as there is one', async (t) => {

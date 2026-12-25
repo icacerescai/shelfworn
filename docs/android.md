@@ -51,11 +51,12 @@ What goes wrong has a status and a body of `{ "error": … }`:
 | --- | --- | --- |
 | `gone` | 404 | there is no such file |
 | `closed` | 403 | Android does not let it be read, or it is outside the folders chosen |
-| `away` | 503 | its storage is not there: an SD card that was taken out |
+| `away` | 503 | its storage is not there: an SD card that was taken out. Of a lookup, nobody could be reached |
+| `slow` | 504 | only of a lookup: the service was reached, and its answer did not come whole |
 | `bad` | 400 | the request makes no sense |
 | `failed` | 500 | anything else |
 
-`/native/ask` is only used when the person turned lookups on, by the same code as on the PC. The app takes only `https`, on the usual port, and the hosts `musicbrainz.org`, `coverartarchive.org`, `archive.org` with those under it, and `lrclib.net`; what it checks is what it connects to. It sends the name of the program, as on the PC, and `accept` (`json` or `image`), and nothing else: no cookie, no page it comes from. It follows no redirect: the page's half does, with its own rules. The answer is always 200, because a WebView does not take a 3xx from an app: what the service said is in `x-status`, `x-location` and `x-retry-after`. With no connection it is `away`. An answer longer than the PC would take (2 MiB from `lrclib.net`, 12 MiB from the others) is not held: `x-status` says 413, and the page goes on to the next one, since asking again would bring the same.
+`/native/ask` is only used when the person turned lookups on, by the same code as on the PC. The app takes only `https`, on the usual port, and the hosts `musicbrainz.org`, `coverartarchive.org`, `archive.org` with those under it, and `lrclib.net`; what it checks is what it connects to. It sends the name of the program, as on the PC, and `accept` (`json` or `image`), and nothing else: no cookie, no page it comes from. It follows no redirect: the page's half does, with its own rules. The answer is always 200, because a WebView does not take a 3xx from an app: what the service said is in `x-status`, `x-location` and `x-retry-after`. With no connection it is `away`, and all the lookups of that service rest; `slow` is only that answer, and the rest go on. An answer longer than the PC would take (2 MiB from `lrclib.net`, 12 MiB from the others) is not held: `x-status` says 413, and the page goes on to the next one, since asking again would bring the same.
 
 ### Messages, with the page only
 
@@ -88,6 +89,9 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `insets` | the room the system's bars and the camera take, in CSS pixels |
 | `back` | the Back button or its gesture. The page goes one step back, or asks to `leave` |
 | `menu` | a remote's menu key, or its OK held down: the menu opens, or closes |
+| `connected` | there is a connection to the internet, and there was none, or it is another. The page hears it as a browser's `online`, and the lookups that rested go on |
+
+With the app hidden, nothing stops the lookups: they go on for as long as Android lets the app live, which is while music plays, and usually not long without it. The page stops asking how they go and draws nothing. If Android ends the app, the next time it is opened they go on from where they were, since what is left is worked out from what is kept.
 
 ### What the page counts on
 

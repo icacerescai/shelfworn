@@ -9,9 +9,9 @@ export const idOf = (name) => createHash('md5').update(name).digest('hex').repla
 /** A picture that can be told from the others. @param {string} name */
 export const pictureOf = (name) => Buffer.concat([JPEG, Buffer.from(name)])
 
-/** @typedef {{ artist: string, title: string, discs?: number, full?: boolean }} Made `full`: its files say all there is to say, and have a cover */
+/** @typedef {{ artist: string, title: string, discs?: number, full?: boolean, songs?: number }} Made `songs`: of each disc, four when missing; `full`: its files say all there is to say, and have a cover */
 
-const SONGS = ['Dawn', 'Noon', 'Dusk', 'Night']
+const songsOf = (/** @type {Made} */ { songs = 4 }) => Array.from({ length: songs }, (_, i) => ['Dawn', 'Noon', 'Dusk', 'Night'][i] ?? `Song ${i + 1}`)
 const seconds = (/** @type {Made} */ m, /** @type {number} */ disc, /** @type {number} */ i) => 100 + ((m.title.length * 13 + disc * 31 + i * 47) % 200)
 
 /** Puts its files in a folder. @param {string} music @param {Made} m */
@@ -19,8 +19,8 @@ export async function rip(music, m) {
   for (let disc = 1; disc <= (m.discs ?? 1); disc++) {
     const at = join(music, m.artist, m.title, ...(m.discs ? [`CD ${disc}`] : []))
     await mkdir(at, { recursive: true })
-    for (const [i, title] of SONGS.entries()) {
-      await writeFile(join(at, `0${i + 1}.flac`), flacFile({ artist: m.artist, album: m.title, title, number: i + 1, disc, ...(m.full === false ? {} : { year: 1975, picture: JPEG }) }, { seconds: seconds(m, disc, i) }))
+    for (const [i, title] of songsOf(m).entries()) {
+      await writeFile(join(at, `${String(i + 1).padStart(2, '0')}.flac`), flacFile({ artist: m.artist, album: m.title, title, number: i + 1, disc, ...(m.full === false ? {} : { year: 1975, picture: JPEG }) }, { seconds: seconds(m, disc, i) }))
     }
   }
 }
@@ -42,9 +42,9 @@ export function createServices(made) {
     delay: async () => {}
   }
   const release = (/** @type {Made} */ m) => ({
-    id: idOf(m.title), title: m.title, 'artist-credit': [{ name: m.artist }], 'track-count': SONGS.length * (m.discs ?? 1), 'cover-art-archive': { artwork: true, count: 3, front: true, back: false },
+    id: idOf(m.title), title: m.title, 'artist-credit': [{ name: m.artist }], 'track-count': songsOf(m).length * (m.discs ?? 1), 'cover-art-archive': { artwork: true, count: 3, front: true, back: false },
     'release-group': { id: idOf(`g ${m.title}`), title: m.title, 'first-release-date': '1975', 'artist-credit': [{ name: m.artist }] },
-    media: Array.from({ length: m.discs ?? 1 }, (_, d) => ({ format: 'CD', 'track-count': SONGS.length, tracks: SONGS.map((title, i) => ({ title, length: seconds(m, d + 1, i) * 1000 })) }))
+    media: Array.from({ length: m.discs ?? 1 }, (_, d) => ({ format: 'CD', 'track-count': songsOf(m).length, tracks: songsOf(m).map((title, i) => ({ title, length: seconds(m, d + 1, i) * 1000 })) }))
   })
   const ART = 'https://coverartarchive.org/release'
   /** @param {string} url @returns {Response} */
