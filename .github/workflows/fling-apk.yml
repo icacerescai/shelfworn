@@ -1,6 +1,6 @@
 name: fling apk
 
-# Not to be merged. Unsigned release APKs to look for what keeps the buttons away, and each on a telephone.
+# Not to be merged. Unsigned release APKs to find on a telephone what keeps the buttons away.
 on:
   push:
     branches: [icacerescai/fast-fling-apk]
@@ -14,9 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { which: main, from: 9ab6e53a731d06f4be5e480a7cb7a5df812f9766 }
-          - { which: sliders, from: 0129154 }
           - { which: all, from: HEAD }
+          - { which: sliders, from: '0129154' }
+          - { which: noglimpses, from: HEAD }
+          - { which: copies, from: HEAD }
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -24,35 +25,16 @@ jobs:
         with: { persist-credentials: false, fetch-depth: 0 }
       - name: The page as it was there
         if: matrix.from != 'HEAD'
-        run: rm -r src && git checkout ${{ matrix.from }} -- src && ls src | wc -l
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
-      - name: Start a telephone
-        timeout-minutes: 6
-        run: bash android/telephone.sh start
+        run: rm -r src && git checkout ${{ matrix.from }} -- src
+      - run: node look.mjs ${{ matrix.which }}
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/gradle
       - name: Build
         working-directory: android
         run: ./gradlew --console=plain :app:assembleRelease
-      - run: cp android/app/build/outputs/apk/release/app-release-unsigned.apk shelfworn-${{ matrix.which }}-unsigned.apk
+      - run: cp android/app/build/outputs/apk/release/app-release-unsigned.apk shelfworn-look-${{ matrix.which }}-unsigned.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: shelfworn-${{ matrix.which }}
-          path: shelfworn-${{ matrix.which }}-unsigned.apk
+          name: look-${{ matrix.which }}
+          path: shelfworn-look-${{ matrix.which }}-unsigned.apk
           if-no-files-found: error
-      - name: Wait for the telephone
-        timeout-minutes: 8
-        run: bash android/telephone.sh ready
-      - name: The buttons
-        run: |
-          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
-          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$RUNNER_TEMP/release.apk" shelfworn-*-unsigned.apk
-          node tools/android-device.mjs --app dev.shelfworn.app --part music --discs 45 "$RUNNER_TEMP/release.apk"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ always() }}
-        with:
-          name: seen-${{ matrix.which }}
-          path: shots/
-          if-no-files-found: ignore
