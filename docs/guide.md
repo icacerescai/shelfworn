@@ -21,7 +21,7 @@ You need Android 8 or newer. So far it has been tried on few real phones.
 2. If Android asks, allow your browser to install apps, and go back.
 3. Open Shelfworn and choose the folder your music is in. It reads that folder and nothing else. Looking things up on the internet is off unless you turn it on.
 
-Tap a case to take it out, and again to open it. Tap the bottom edge of the screen to bring the buttons. Two fingers change the size, and on a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in the menu, under *Help*. To update, open the new file: your folder and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
+Tap a case to take it out, and again to open it. Tap the bottom edge of the screen to bring the buttons. Drag with one finger to go along the discs, at any size. Two fingers change the size and move the picture, and on a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in the menu, under *Help*. To update, open the new file: your folder and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
 
 **On a TV with Android**, the remote is enough. The arrows go along the discs, OK takes one out, opens it and plays the track you are on, and Back goes one step back. Hold OK, or press the menu key, for the menu. Many TVs have no way to choose a folder, and there Shelfworn cannot reach your music yet.
 
@@ -99,6 +99,8 @@ Click a case to take it out, click it again to open it, and click its lid to clo
 ### Size
 
 You can go closer than normal size, or farther, to see more discs at once. Shelfworn remembers one size for the collection and another for a case you took out. Closer than normal is not kept.
+
+However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag.
 
 ### Gamepad
 

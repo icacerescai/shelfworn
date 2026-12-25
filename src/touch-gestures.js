@@ -25,6 +25,7 @@ export const FLING_WINDOW_MS = 80
  *   width: number,
  *   height: number,
  *   pull: [number, number],
+ *   heavy: [number, number], // how many times farther the finger goes than at normal size, across and down
  *   rows: number
  * }} GestureView
  * @typedef {{
@@ -44,7 +45,7 @@ export const FLING_WINDOW_MS = 80
  *   onEdge: (y: number) => boolean,
  *   hudBring: () => void,
  *   goToSounding: () => void,
- *   zoomBy: (times: number, nx: number, ny: number) => void,
+ *   zoomBy: (times: number, nx: number, ny: number) => number, // how much of it was done: it has its limits
  *   zoomNormal: () => void,
  *   moveZoom: (dx: number, dy: number) => void,
  *   orbit: (dx: number, dy: number, dt: number) => void,
@@ -177,8 +178,9 @@ export function createTouchGestures(hooks) {
       if (pinch.zooming && Math.abs(scale - 1) > 0.002) {
         const nx = (now.x / Math.max(1, v.width)) * 2 - 1
         const ny = 1 - (now.y / Math.max(1, v.height)) * 2
-        hooks.zoomBy(scale, nx, ny)
-        pinch.dist = now.dist
+        // Two fingers that take the picture along move one after the other. What a limit cut off as the first went is
+        // not there to be taken back as the second follows.
+        pinch.dist *= hooks.zoomBy(scale, nx, ny)
       }
       const mdx = now.x - pinch.x
       const mdy = now.y - pinch.y
@@ -226,17 +228,12 @@ export function createTouchGestures(hooks) {
 
     moved = true
     hooks.dragging(true)
-    if (!v.chosen && v.zoom > 1) {
-      hooks.moveZoom((2 * dx) / Math.max(1, v.width), (-2 * dy) / Math.max(1, v.height))
-      hooks.wake()
-      return
-    }
     if (v.chosen) {
       hooks.orbit(dx, dy, dt)
     } else {
-      const scale = pullScale(v.width)
-      const amount = dx * v.pull[0] * scale + (v.rows ? 0 : dy * v.pull[1])
-      const sideDelta = v.rows ? dy * v.pull[1] : 0
+      const [across, down] = [(dx * v.pull[0] * pullScale(v.width)) / v.heavy[0], (dy * v.pull[1]) / v.heavy[1]]
+      const amount = across + (v.rows ? 0 : down)
+      const sideDelta = v.rows ? down : 0
       hooks.scroll(amount, sideDelta, false)
     }
     hooks.wake()
@@ -287,8 +284,8 @@ export function createTouchGestures(hooks) {
     if (moved) {
       if (v.chosen) {
         if (rested) hooks.stopInertia()
-      } else if (v.zoom <= 1) {
-        // Apply shelf momentum fling on quick flicks, or settle immediately if resting.
+      } else {
+        // Apply shelf momentum fling on quick flicks, or settle immediately if resting. It takes as many discs at any size.
         const { vx, vy } = velocity(time)
         if (Math.hypot(vx, vy) >= FLING_MIN_V && !hooks.still?.()) {
           const scale = pullScale(v.width)

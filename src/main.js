@@ -6,8 +6,8 @@ import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, normalIn, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, viewOf, windowOn } from './layouts.js'
-import { FARTHEST, farthestIn, remembered, seenBy, settled, slack } from './zoom.js'
+import { albumAt, CLOSE_UP, lensAt, normalIn, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, spotOf, strideOf, viewOf, windowOn } from './layouts.js'
+import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, ORDERS, placeOncePerGroup } from './order.js'
 import { askOnlineConsent, fill, forVersion, libraryNow, openMusic } from './library.js'
 import { askUntil, stuckPanel } from './start.js'
@@ -32,7 +32,7 @@ import { stand, touch } from './standing.js'
 import { createTouches } from './touches.js'
 import { keepUnderBar } from './strip.js'
 import { mayStay } from './clear.js'
-import { createTouchGestures } from './touch-gestures.js'
+import { createTouchGestures, pullScale } from './touch-gestures.js'
 import { listLayout, rowAt, rowAtTouch } from './tracklist.js'
 import { VIEWS } from './views/index.js'
 import { easeOut, ENTER, GUIDE } from './views/pose.js'
@@ -716,6 +716,21 @@ function moveZoom(x, y, softly = false) {
   wake()
 }
 
+/** While the discs go by, the picture goes along so that the one in front is in sight, whatever moves them. */
+function keepFront() {
+  if (state.chosen || zoom.toZ === normalSize() || fingers.pinching()) return
+  const [x, y] = spotOf(viewOf(state.view), aspect(), handheld)
+  Object.assign(zoom, { toX: bringing(x, zoom.toZ, zoom.toX), toY: bringing(y, zoom.toZ, zoom.toY) })
+  holdZoom()
+  nearSoon()
+}
+/** How many times farther than at normal size a hand goes now, across and down. @param {number} [scale] what a pixel across takes, against the view's own @returns {[number, number]} */
+function heavy(scale = 1) {
+  const view = viewOf(state.view)
+  const [across, down] = strideOf(view, aspect(), handheld)
+  return [heavier(zoom.z, (across * canvas.clientWidth) / 2, view.pull[0] * scale), heavier(zoom.z, (down * canvas.clientHeight) / 2, view.pull[1])]
+}
+
 /** Of the view that has them, also while going to another. */
 const ROWS = Math.max(0, ...VIEWS.map((v) => v.rows ?? 0))
 /** Turned while it is close, a case turns about what is being looked at: that point of it stays where it is in the picture. @type {{ point: [number, number, number], x: number, y: number } | null} */
@@ -783,10 +798,12 @@ function closestAt(places = []) {
 /**
  * Brings the picture closer, or further, about a point of it. @param {number} times @param {number} x @param {number} y from -1 to 1
  * @param {boolean} [held] by fingers, which it follows at once
+ * @returns {number} how much of `times` there was room for
  */
 function zoomBy(times, x, y, held = false) {
   const page = [((x + 1) / 2) * canvas.clientWidth, ((1 - y) / 2) * canvas.clientHeight]
   const under = stage.pick(placed, page[0], page[1])
+  const was = zoom.asked
   zoom.asked = Math.max(farthest(), Math.min(Math.max(zoom.toZ, closestAt([under])), zoom.asked * times))
   const to = settled(zoom.asked, normalSize())
   zoom.toX = x - ((x - zoom.toX) * to) / zoom.toZ
@@ -797,6 +814,7 @@ function zoomBy(times, x, y, held = false) {
   keepSize(held)
   nearSoon()
   wake()
+  return zoom.asked / was
 }
 
 /**
@@ -924,6 +942,7 @@ function step(/** @type {number} */ dt) {
       state.fade = 1
     }
   }
+  if (state.scroll !== state.goal || state.side) keepFront()
   // With less motion, what is on its way is there.
   state.scroll = restful.matches ? state.goal : toward(state.scroll, state.goal, 9, dt)
   if (!hand.down) state.side = restful.matches ? 0 : toward(state.side, 0, 9, dt)
@@ -1899,7 +1918,7 @@ const fingers = createTouchGestures({
   still: () => restful.matches,
   view: () => ({
     chosen: state.chosen !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, zoom: zoom.toZ, normal: normalSize(), busy: Boolean(state.then),
-    width: canvas.clientWidth, height: canvas.clientHeight, pull: viewOf(state.view).pull, rows: viewOf(state.view).rows ?? 0
+    width: canvas.clientWidth, height: canvas.clientHeight, pull: viewOf(state.view).pull, heavy: heavy(pullScale(canvas.clientWidth)), rows: viewOf(state.view).rows ?? 0
   }),
   pick: (x, y) => stage.pick(placed, x, y),
   onList: (x, y) => listUnder(x, y) !== null,
@@ -2021,7 +2040,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dt = Math.max(0.004, (performance.now() - hand.at) / 1000)
   Object.assign(hand, { x: e.clientX, y: e.clientY, at: performance.now(), far: hand.far + Math.hypot(dx, dy) })
   const c = state.chosen
-  if (hand.moves || (!c && zoom.toZ > 1)) {
+  if (hand.moves) {
     canvas.classList.toggle('dragging', zoom.toZ > 1)
     return moveZoom((2 * dx) / canvas.clientWidth, (-2 * dy) / canvas.clientHeight)
   }
@@ -2031,7 +2050,9 @@ canvas.addEventListener('pointermove', (e) => {
   if (c) turnCase(dx, dy, dt, canvas.clientHeight)
   else {
     const { pull, rows } = viewOf(state.view)
-    goAlong(dx * pull[0] + (rows ? 0 : dy * pull[1]), rows ? dy * pull[1] : 0)
+    const [across, down] = heavy()
+    const [x, y] = [(dx * pull[0]) / across, (dy * pull[1]) / down]
+    goAlong(x + (rows ? 0 : y), rows ? y : 0)
   }
   wake()
 })
@@ -2100,7 +2121,8 @@ function byFingers(/** @type {WheelEvent} */ e) {
 canvas.addEventListener('wheel', (e) => {
   if (e.ctrlKey) return
   e.preventDefault()
-  if (byFingers(e) && zoom.toZ > 1) return moveZoom((-2 * e.deltaX) / canvas.clientWidth, (2 * e.deltaY) / canvas.clientHeight)
+  // On the shelf they go along it, as a wheel does: many a mouse turns as finely as they do.
+  if (byFingers(e) && state.chosen && zoom.toZ > 1) return moveZoom((-2 * e.deltaX) / canvas.clientWidth, (2 * e.deltaY) / canvas.clientHeight)
   const d = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 30 : 1)
   if (!state.chosen) return scrollBy(Math.max(-3, Math.min(3, d * 0.0085)))
   if (readOn(d < 0 ? -1 : 1, Math.abs(d) * 0.022)) return

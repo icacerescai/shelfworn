@@ -14,6 +14,7 @@ function harness(initial = {}) {
     width: 360,
     height: 800,
     pull: /** @type {[number, number]} */ ([-0.0048, 0]),
+    heavy: /** @type {[number, number]} */ ([1, 1]),
     rows: 0,
     goal: 0,
     side: 0,
@@ -44,6 +45,7 @@ function harness(initial = {}) {
       width: state.width,
       height: state.height,
       pull: state.pull,
+      heavy: state.heavy,
       rows: state.rows
     }),
     pick: () => state.picked,
@@ -66,8 +68,10 @@ function harness(initial = {}) {
     hudBring: () => void log.push('hudBring'),
     goToSounding: () => void log.push('goToSounding'),
     zoomBy: (times) => {
+      const was = state.zoom
       state.zoom = Math.max(1, Math.min(4.5, state.zoom * times))
       log.push(`zoomBy:${times.toFixed(2)}`)
+      return state.zoom / was
     },
     zoomNormal: () => {
       state.zoom = state.normal
@@ -255,12 +259,36 @@ test('pinch-to-zoom rolls back brief 1-finger move, pans zoomed case with 2 fing
   assert.ok(!log.includes('toggleLid'))
 })
 
-test('1-finger drag pans when zoomed on shelf, orbits when zoomed on a chosen case', () => {
-  const shelf = harness({ chosen: false, zoom: 2 })
-  shelf.gestures.down({ id: 1, x: 180, y: 400, time: 0 })
-  shelf.gestures.move({ id: 1, x: 220, y: 420, time: 20 })
-  assert.ok(shelf.state.zoomX > 0)
-  assert.equal(shelf.state.goal, 0)
+test('one finger goes along the discs at any size, and flings them as at normal size; two move the picture', () => {
+  const swipe = (/** @type {object} */ how) => {
+    const { state, gestures } = harness(how)
+    gestures.down({ id: 1, x: 300, y: 400, time: 0 })
+    for (let i = 1; i <= 5; i++) gestures.move({ id: 1, x: 300 - i * 40, y: 400, time: i * 12 })
+    const dragged = state.goal
+    gestures.up({ id: 1, x: 100, y: 400, time: 70 })
+    return { dragged, flung: state.goal - dragged, state }
+  }
+  const normal = swipe({})
+  const closer = swipe({ zoom: 2, heavy: [2, 1] })
+  assert.equal(closer.state.zoomX, 0, 'one finger moved the picture')
+  assert.ok(Math.abs(closer.dragged - normal.dragged / 2) < 1e-9, `the finger took ${closer.dragged} discs, and ${normal.dragged} at normal size`)
+  assert.ok(normal.flung > 0.5 && Math.abs(closer.flung - normal.flung) < 1e-9, `the fling took ${closer.flung}, and ${normal.flung} at normal size`)
+
+  const two = harness({ zoom: 2 })
+  two.gestures.down({ id: 1, x: 140, y: 400, time: 0 })
+  two.gestures.down({ id: 2, x: 220, y: 400, time: 10 })
+  for (const id of [1, 2]) two.gestures.move({ id, x: id * 80 + 100, y: 440, time: 30 })
+  assert.ok(two.state.zoomX > 0 && two.state.zoomY < 0, 'two fingers did not move the picture')
+  assert.equal(two.state.goal, 0, 'two fingers moved the shelf')
+
+  // At the closest there is, whichever finger the page hears of first.
+  for (const order of [[1, 2], [2, 1]]) {
+    const { state, gestures } = harness({ zoom: 4.5 })
+    gestures.down({ id: 1, x: 140, y: 400, time: 0 })
+    gestures.down({ id: 2, x: 220, y: 400, time: 10 })
+    for (let k = 1; k <= 3; k++) for (const id of order) gestures.move({ id, x: 60 + id * 80 + k * 20, y: 400, time: 10 + k * 16 })
+    assert.ok(Math.abs(state.zoom - 4.5) < 1e-9, `the picture they took along went from 4.5 to ${state.zoom}`)
+  }
 
   const disc = harness({ chosen: true, zoom: 2 })
   disc.gestures.down({ id: 1, x: 180, y: 400, time: 0 })

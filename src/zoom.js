@@ -28,6 +28,19 @@ export const slack = (size, farthest) => (size >= 1 ? size - 1 : Math.max(0, Mat
 /** How many times more than at normal size is seen, from the middle to an edge. @param {{ z: number, x: number, y: number }} zoom */
 export const seenBy = ({ z, x, y }) => (z < 1 ? (1 + Math.max(Math.abs(x), Math.abs(y))) / z : 1)
 
+/**
+ * How many times farther than at normal size a hand goes for one disc more, with the picture this close. The disc in front
+ * goes farther on the screen too, and stays under the hand: never past it if it did not go past it at normal size. A way
+ * that the picture does not go, as across a crate, takes no more than it did.
+ * @param {number} size @param {number} stride how many pixels the one in front goes for one more, at size 1 @param {number} pull how many discs the hand takes with each pixel, at size 1
+ */
+export const heavier = (size, stride, pull) => Math.max(1, Math.min(size, size * stride * Math.abs(pull)))
+
+/** How far from the middle the disc in front may be while they go by, in half pictures. */
+const NEARLY = 0.25
+/** Where the closer picture goes so that the disc in front is near its middle: no farther than it takes. @param {number} at where it is, in that picture at size 1 @param {number} size @param {number} moved where the picture is */
+export const bringing = (at, size, moved) => Math.max(-NEARLY - at * size, Math.min(NEARLY - at * size, moved))
+
 /** The person's size, as it was written down: 1 or farther. Null if they have none. @param {string | null} text */
 export const remembered = (text) => {
   const size = Number(text)

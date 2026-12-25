@@ -85,6 +85,24 @@ export function windowOn(mix, aspect, phone) {
   return { wide: 0, x: -share(mix, (v) => of.get(v.id)?.x ?? 0) / aspect, back: share(mix, (v) => of.get(v.id)?.back ?? 0) }
 }
 
+/**
+ * Where the middle of a case is in a view's picture at size 1, from -1 to 1 across and down to up: the one `o` places from
+ * the one in front, with the picture `side` rows down. @param {View} view @param {number} aspect @param {boolean} phone
+ * @param {number} [o] @param {number} [side] @returns {[number, number]}
+ */
+export function spotOf(view, aspect, phone, o = 0, side = 0) {
+  const { wide, x, back } = windowOn(only(view.id), aspect, phone)
+  const { position } = view.place(o, { chance: [0.5, 0.5, 0.5], slot: 0, side })
+  const high = halfTan(lensFor(view.fov, aspect, wide)) * (back - position.z)
+  return [position.x / high / aspect + x, position.y / high]
+}
+/** How far the one in front goes across that picture for one disc more, and up or down it for one more, or for one row more. @param {View} view @param {number} aspect @param {boolean} phone @returns {[number, number]} */
+export function strideOf(view, aspect, phone) {
+  const between = (/** @type {[number, number]} */ a, /** @type {[number, number]} */ b, /** @type {0 | 1} */ way) => Math.abs(a[way] - b[way])
+  const [before, after] = [spotOf(view, aspect, phone, -0.5), spotOf(view, aspect, phone, 0.5)]
+  return [between(before, after, 0), view.rows ? between(spotOf(view, aspect, phone, 0, -0.5), spotOf(view, aspect, phone, 0, 0.5), 1) : between(before, after, 1)]
+}
+
 /** How much of each view there is in the picture: one of them 1 at rest, shared while it changes. By the views' ids. @typedef {Record<string, number>} Mix */
 
 /** @param {string} [id] @returns {Mix} */

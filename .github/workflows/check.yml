@@ -102,6 +102,9 @@ jobs:
       - run: node tools/clearance.mjs
       - run: node tools/still.mjs
       - run: node tools/contrast.mjs
+      # The disc of 0.3.2 is made from its own source.
+      - run: git fetch --depth 1 origin tag v0.3.2
+      - run: node tools/rim.mjs
 
   page-hand:
     needs: plan
@@ -126,6 +129,22 @@ jobs:
           path: shots/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Closer than normal the discs still go by, with a finger and with what a PC has.
+  page-closer:
+    needs: plan
+    if: needs.plan.outputs.page == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [phone, pc]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - run: node tools/closer.mjs --only ${{ matrix.on }}
 
   # What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a job of its own.
   page-trouble:
@@ -198,7 +217,7 @@ jobs:
 
   # One answer for all of it. What was left out is what the plan left out.
   all:
-    needs: [plan, quick, site, page-keys, page-looks, page-hand, page-trouble, program, upgrade, android]
+    needs: [plan, quick, site, page-keys, page-looks, page-hand, page-closer, page-trouble, program, upgrade, android]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

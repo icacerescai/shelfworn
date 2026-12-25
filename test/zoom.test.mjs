@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { lensFor, normalIn, only, reachOf, UPRIGHT, windowOn } from '../src/layouts.js'
+import { lensFor, normalIn, only, reachOf, spotOf, strideOf, UPRIGHT, windowOn } from '../src/layouts.js'
 import { VIEWS } from '../src/views/index.js'
 import { DEG } from '../src/views/pose.js'
-import { FARTHEST, farthestIn, remembered, seenBy, settled, slack } from '../src/zoom.js'
+import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from '../src/zoom.js'
 
 /** A telephone upright, both sizes, and on its side, and the PC's window. */
 const WINDOWS = [{ name: '360x800', aspect: 360 / 800, phone: true }, { name: '412x915', aspect: 412 / 915, phone: true }, { name: '915x412', aspect: 915 / 412, phone: true }, { name: '1280x720', aspect: 1280 / 720, phone: false }]
@@ -76,4 +76,36 @@ test('farther than normal the picture moves only while nothing is seen that is n
     assert.ok(seenBy({ z: size, x, y: 0 }) <= 1 / FARTHEST + 1e-9 && x <= 1 - size + 1e-9, String(size))
   }
   assert.equal(seenBy({ z: 3, x: 2, y: 2 }), 1)
+})
+
+test('closer, a disc follows the hand as it does at normal size, or better, and never takes a longer way than that', () => {
+  for (const { name, aspect, phone } of WINDOWS) {
+    const [width, height] = name.split('x').map(Number)
+    for (const view of VIEWS) {
+      const stride = strideOf(view, aspect, phone)
+      const pixels = [(stride[0] * width) / 2, (stride[1] * height) / 2]
+      view.pull.forEach((pull, way) => {
+        if (!pull) return
+        /** What the disc goes on the screen for each pixel of the hand. */
+        const follows = (/** @type {number} */ size) => (size * pixels[way] * Math.abs(pull)) / heavier(size, pixels[way], pull)
+        for (let size = 1; size <= 4.5; size += 0.25) {
+          const what = `${view.id} at ${size}, ${name}, ${way ? 'down' : 'across'}`
+          assert.ok(follows(size) >= follows(1) - 1e-9, `${what}: it falls behind`)
+          assert.ok(follows(size) <= Math.max(1, follows(1)) + 1e-9, `${what}: it runs before the hand`)
+        }
+      })
+    }
+  }
+  assert.equal(heavier(0.6, 100, 0.005), 1, 'farther than normal has its own way')
+})
+
+test('the disc in front is brought near the middle of a closer picture, and one that is there is left alone', () => {
+  for (const { aspect, phone } of WINDOWS) for (const view of VIEWS) for (const at of spotOf(view, aspect, phone)) for (const size of [1.2, 2, 3.5]) {
+    for (const moved of [-2, 0, 2]) {
+      const to = bringing(at, size, moved)
+      assert.ok(Math.abs(at * size + to) <= 0.25 + 1e-9)
+      assert.equal(bringing(at, size, to), to)
+    }
+  }
+  assert.equal(bringing(0.05, 2, 0), 0)
 })

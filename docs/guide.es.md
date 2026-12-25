@@ -21,7 +21,7 @@ Necesitás Android 8 o posterior. Por ahora se probó en pocos teléfonos reales
 2. Si Android pregunta, permití que tu navegador instale apps, y volvé.
 3. Abrí Shelfworn y elegí la carpeta donde está tu música. Lee esa carpeta y nada más. Buscar cosas en internet viene apagado salvo que lo actives.
 
-Tocá una caja para sacarla, y otra vez para abrirla. Tocá el borde de abajo de la pantalla para traer los botones. Dos dedos cambian el tamaño, y en un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en el menú, en *Ayuda*. Para actualizar, abrí el archivo nuevo: tu carpeta y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
+Tocá una caja para sacarla, y otra vez para abrirla. Tocá el borde de abajo de la pantalla para traer los botones. Arrastrá con un dedo para recorrer los discos, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen, y en un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en el menú, en *Ayuda*. Para actualizar, abrí el archivo nuevo: tu carpeta y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
 
 **En una TV con Android** alcanza con el control remoto. Las flechas recorren los discos, OK saca uno, lo abre y reproduce el tema en el que estás, y Atrás vuelve un paso. Con OK apretado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu música.
 
@@ -99,6 +99,8 @@ Hacé clic en una caja para sacarla, otra vez para abrirla, y en su tapa para ce
 ### Tamaño
 
 Podés acercarte más que el tamaño normal, o alejarte para ver más discos a la vez. Shelfworn recuerda un tamaño para la colección y otro para la caja que sacaste. Más cerca que lo normal no se guarda.
+
+Por más cerca que estés, arrastrar, la rueda, el touchpad, las flechas y el control recorren los discos como siempre, y la imagen mantiene a la vista el que está adelante. Para mover la imagen, mantené `Ctrl` y arrastrá.
 
 ### Gamepad
 
