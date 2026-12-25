@@ -23,7 +23,8 @@ import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
 import { createGlass } from './glass.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
-import { createMenu } from './menu.js'
+import { createMenu, icon } from './menu.js'
+import { createTutorial, isExistingUser, STEPS as TUTORIAL_STEPS } from './tutorial.js'
 import { stand, touch } from './standing.js'
 import { createTouches } from './touches.js'
 import { keepUnderBar } from './strip.js'
@@ -150,6 +151,7 @@ let quality = (() => {
 let gap = every(values.cap)
 let capped = cadence(values.cap)
 stage.look(values)
+document.body.classList.toggle('simple-glass', values.glass === 'simple')
 const beams = createBeams(stage.renderer)
 const glass = createGlass(stage.renderer, () => again(), { clear: light })
 /** Makes the picture's buffers for the window and the quality of now, or for less when the card has no room. */
@@ -1260,6 +1262,7 @@ function speak(to) {
   for (const b of $('languages').children) b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).lang === to))
   $('note').textContent = said()
   menu.speak(words)
+  drawTutorial()
   for (const e of document.querySelectorAll('#guides .gone')) e.remove()
   // For the server, which has a page of its own when the library cannot be read.
   document.cookie = `language=${to}; max-age=31536000; samesite=strict`
@@ -1512,7 +1515,10 @@ function toggleLid() {
   const c = state.chosen
   if (!c) return
   c.opening = !c.opening
-  if (c.opening) tellQuiet(c)
+  if (c.opening) {
+    tellQuiet(c)
+    tutorial.done('open')
+  }
   controls()
   wake()
 }
@@ -1575,6 +1581,7 @@ const player = createPlayer(output, {
       if (albumId === snake.awaits) wakeSnake()
       snake.awaits = null
     }
+    if (playing) tutorial.done('play')
     controls()
     wake()
     if (!document.hidden) void lyrics.follow(trackId)
@@ -1669,7 +1676,7 @@ function ringTo(x, y, first = false) {
 
 // --- Nothing on screen but the discs ------------------------------------------------------------------
 
-const CONTROLS = '#views, #close-up, #fresh, #more'
+const CONTROLS = '#views, #close-up, #fresh, #more, #help-button'
 const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element && e.closest(CONTROLS) !== null
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
@@ -1707,7 +1714,11 @@ addEventListener('keydown', (e) => {
   if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come()
 })
 const greeting = remember('seen') ? undefined : FIRST
-void signature?.over.then(() => hud.come(greeting)) // there is nothing to find under the signature
+if (remember('tutorial') === null && isExistingUser(remember)) remember('tutorial', 'existing')
+void signature?.over.then(() => {
+  hud.come(greeting)
+  tutorial.start({ manual: false, hasDiscs: albums.length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
+}) // there is nothing to find under the signature
 // On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
 const hint = document.getElementById('hint')
 if (hint) hint.hidden = !handheld || !albums.length || remember('hint') === 'seen'
@@ -1743,6 +1754,7 @@ function settleSoon() {
 }
 function scrollBy(/** @type {number} */ amount) {
   state.goal += amount
+  checkBrowseTutorial()
   settleSoon()
   wake()
 }
@@ -2008,12 +2020,16 @@ const browse = (/** @type {1 | -1} */ by) => {
   const c = state.chosen
   if (c?.opening) moveBy(by * 5)
   else if (c) choose(state.goal + by)
-  else state.goal = Math.round(state.goal) + by
+  else {
+    state.goal = Math.round(state.goal) + by
+    checkBrowseTutorial()
+  }
 }
-/** One step back: out of the zoom, then the lid, then to the shelf. @returns {boolean} whether there was one */
+/** One step back: out of the zoom, then the lid, then to the shelf, then skip the tutorial if shown. @returns {boolean} whether there was one */
 function stepBack() {
   if (state.chosen?.opening && zoom.toZ <= 1) toggleLid()
   else if (state.chosen || zoom.toZ > 1) KEY.Escape.act()
+  else if (tutorial.skip()) return true
   else return false
   return true
 }
@@ -2041,7 +2057,7 @@ const KEY = {
   'Ctrl ArrowUp': { act: () => moveZoom(0, -0.3, true), held: true },
   'Ctrl ArrowDown': { act: () => moveZoom(0, 0.3, true), held: true },
   Enter: { act: enter },
-  Escape: { act: () => (zoom.toZ > 1 ? zoomOut() : leave()) },
+  Escape: { act: () => (zoom.toZ > 1 ? zoomOut() : state.chosen ? leave() : void tutorial.skip()) },
   '+': { act: () => zoomKey(1.25), held: true },
   '=': { act: () => zoomKey(1.25), held: true }, // where + needs Shift, the same key without it
   '-': { act: () => zoomKey(0.8), held: true },
@@ -2060,7 +2076,12 @@ const KEY = {
   n: { act: goToSounding },
   l: { act: toggleLyrics },
   g: { act: () => void verses.focus(0) },
-  o: { act: () => menu.open() },
+  o: {
+    act() {
+      document.body.classList.add('menu-instant')
+      menu.open()
+    }
+  },
   s: { act: nextOrder },
   h: {
     act() {
@@ -2145,7 +2166,17 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
       showHelp()
     },
     touches: () => void turnTouches(),
-    report: () => void report()
+    report: () => void report(),
+    tutorial() {
+      tutorial.start({ manual: true, hasDiscs: albums.length > 0, blocked: false })
+      hud.come()
+    }
+  },
+  onOpen() {
+    tutorial.done('menu')
+  },
+  onPadChange() {
+    drawTutorial()
   },
   seek: (at) => void player.seek(at).then(wake),
   volume: setVolume,
@@ -2161,10 +2192,83 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
+      zoom: zoom.toZ, zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
     }
   }
 })
+$('menu').addEventListener('close', () => document.body.classList.remove('menu-instant'))
+
+const helpButton = document.getElementById('help-button')
+if (helpButton) {
+  helpButton.append(icon('help'))
+  helpButton.addEventListener('click', () => menu.openSection('help'))
+}
+
+const tutorialEl = document.getElementById('tutorial')
+let tutorialOrigin = 0
+const tutorial = createTutorial({
+  read: (key) => remember(key),
+  write: (key, value) => void remember(key, value),
+  changed(step) {
+    if (step === 0) tutorialOrigin = state.goal
+    if (step === 3) hud.come(FIRST)
+    drawTutorial()
+  }
+})
+function checkBrowseTutorial() {
+  if (tutorial.step() === 0 && Math.abs(state.goal - tutorialOrigin) >= 0.8) tutorial.done('browse')
+}
+/** Renders the compact four-step tutorial pill when active. */
+function drawTutorial() {
+  if (!tutorialEl) return
+  const step = tutorial.step()
+  const active = step !== null && !away
+  tutorialEl.hidden = !active
+  tutorialEl.classList.toggle('step-menu', active && step === TUTORIAL_STEPS.length - 1)
+  document.body.classList.toggle('tutorial-menu', active && step === TUTORIAL_STEPS.length - 1)
+  if (!active || !words) return
+  if (!tutorialEl.firstElementChild) {
+    const dots = document.createElement('div')
+    dots.className = 'tut-dots'
+    for (let i = 0; i < TUTORIAL_STEPS.length; i++) {
+      const dash = document.createElement('span')
+      dash.className = 'tut-dash'
+      dots.append(dash)
+    }
+    const count = document.createElement('span')
+    count.className = 'tut-count'
+    dots.append(count)
+    const skipBtn = document.createElement('button')
+    skipBtn.type = 'button'
+    skipBtn.className = 'tut-skip'
+    skipBtn.addEventListener('click', () => tutorial.skip())
+    const top = document.createElement('div')
+    top.className = 'tut-top'
+    top.append(dots, skipBtn)
+    const msg = document.createElement('p')
+    msg.className = 'tut-msg'
+    tutorialEl.append(top, msg)
+  }
+  const dashes = tutorialEl.querySelectorAll('.tut-dash')
+  dashes.forEach((d, i) => {
+    d.classList.toggle('done', i < step)
+    d.classList.toggle('now', i === step)
+  })
+  const count = tutorialEl.querySelector('.tut-count')
+  if (count) count.textContent = `${step + 1} / ${TUTORIAL_STEPS.length}`
+  const skipBtn = tutorialEl.querySelector('.tut-skip')
+  if (skipBtn) skipBtn.textContent = step === TUTORIAL_STEPS.length - 1 ? words.tutorial_done : words.tutorial_skip
+  const pad = menu.padLabels()
+  const mode = pad ? 'pad' : touched ? 'touch' : 'pointer'
+  const key = /** @type {keyof typeof words} */ (`tutorial_${TUTORIAL_STEPS[step]}_${mode}`)
+  let text = words[key] ?? ''
+  if (pad) {
+    const [play] = pad.extra.split(' ')
+    text = text.replaceAll('{accept}', pad.accept).replace('{play}', play).replace('{menu}', pad.menu)
+  }
+  const msg = tutorialEl.querySelector('.tut-msg')
+  if (msg) msg.textContent = text
+}
 
 // Any touch calms Serpent, and does nothing else; so do Escape and Enter. The other keys do their own too, and
 // those of the music leave it there: paused, it rests.
@@ -2479,7 +2583,7 @@ $('to-music').addEventListener('click', () => {
 Object.assign(window, {
   cds: {
     state, albums, frames, stage, glass, report, skins, show, choose, leave, toggleLid, wake, bringClose,
-    turnTouches, toggleLyrics, lyrics, stepBack,
+    turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
     freeze(/** @type {boolean} */ on) {
       frozen = on
       if (!on) wake()
@@ -2512,6 +2616,7 @@ function applyVideo() {
   remember('video', writeVideo(video))
   values = valuesOf(video, stage.card, weak)
   stage.look(values)
+  document.body.classList.toggle('simple-glass', values.glass === 'simple')
   glass.setClear(values.glass === 'simple')
   // As it would be drawn after starting again: the buffers of the other kind, and the prints of their size.
   if (!away && stage.setLight(lightWith(values))) {

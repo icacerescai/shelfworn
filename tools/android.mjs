@@ -84,12 +84,17 @@ try {
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length), Number(values.discs))
   await wait(1200)
   await shot('shelf')
-  const inWay = await page.evaluate(({ top, bottom }) => ['#views', '#more'].filter((id) => {
+  const inWay = await page.evaluate(({ top, bottom }) => ['#views', '#more', '#help-button'].filter((id) => {
     const r = /** @type {Element} */ (document.querySelector(id)).getBoundingClientRect()
     return r.top < top || r.bottom > innerHeight - bottom || r.left < 0 || r.right > innerWidth
   }), INSETS)
   assert.deepEqual(inWay, [], 'under the bars')
-  ok(`${values.discs} discs of a chosen folder are on the shelf, and the controls keep clear of the bars`)
+  const helpBox = await page.$eval('#help-button', (e) => e.getBoundingClientRect())
+  assert.ok(helpBox.width >= 48 && helpBox.height >= 48, 'help trigger is at least 48dp on phone')
+  assert.equal(await page.$eval('#tutorial', (e) => /** @type {HTMLElement} */ (e).hidden), false, 'first-run tutorial appears once discs load')
+  await page.tap('#tutorial .tut-skip')
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden)
+  ok(`${values.discs} discs of a chosen folder are on the shelf, tutorial skips cleanly, and the controls keep clear of the bars`)
 
   /** What says how to bring the controls, and whether they are there. */
   const hint = () => page.evaluate(() => {
@@ -450,6 +455,8 @@ try {
   await until((s) => s.menu, 'the menu')
   await wait(400)
   await shot('menu')
+  const mobileGlass = await page.$eval('#menu', (e) => getComputedStyle(e).backdropFilter)
+  assert.equal(mobileGlass, 'none', 'Android menu uses flat smoked glass with no live blur')
   await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu .language [data-key="es"]')).click())
   await until((s) => s.language === 'es', 'in Spanish')
   assert.match(await page.$eval('#menu .menu-keys', (e) => e.textContent ?? ''), /Dos dedos/)
@@ -457,7 +464,24 @@ try {
   await until(() => phone.opened.length === 1, 'a page outside')
   await pressBack()
   await until((s) => !s.menu, 'Back closes the menu')
-  ok('on its side, the menu, both languages, and a page outside goes to the browser')
+  // Check 320 px portrait width with long Spanish strings: zero horizontal overflow inside #menu.
+  await page.setViewport({ width: 320, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  await wait(300)
+  await page.evaluate(() => /** @type {any} */ (document.getElementById('more')).click())
+  await until((s) => s.menu, 'menu at 320px')
+  for (let i = 0; i < 3; i++) {
+    await page.$$eval('#menu .section-tab', (tabs, n) => /** @type {HTMLElement} */ (tabs[n]).click(), i)
+    await wait(120)
+    const overflow = await page.$eval('#menu', (e) => {
+      const box = e.getBoundingClientRect()
+      const pages = /** @type {HTMLElement} */ (e.querySelector('.menu-pages'))
+      return { panel: e.scrollWidth - e.clientWidth, pages: pages.scrollWidth - pages.clientWidth, right: box.right - innerWidth }
+    })
+    assert.ok(overflow.panel <= 1 && overflow.pages <= 1 && overflow.right <= 1, `320px overflow on tab ${i}: ${JSON.stringify(overflow)}`)
+  }
+  await pressBack()
+  await until((s) => !s.menu, 'Back closes 320px menu')
+  ok('on its side, at 320px in Spanish, the menu, both languages, and a page outside goes to the browser')
 
   assert.deepEqual(lookups, [], 'it looked something up')
   assert.deepEqual(wrong, [], 'the page complained')

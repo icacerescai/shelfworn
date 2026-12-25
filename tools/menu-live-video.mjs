@@ -36,10 +36,12 @@ try {
     return c.now.playing && (c.player.position()?.at ?? 0) > 0.1
   }, { timeout: 30000 })
   await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
-  await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[2]).click())
+  await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
   /** @type {[string, string[]][]} */
   const groups = [['preset', ['ultra', 'low']], ['glass', ['full', 'simple']]]
-  for (const [setting, values] of groups) for (const value of values) {
+  for (const [setting, values] of groups) {
+    if (setting === 'glass') await page.click('#menu [data-sub=video]')
+    for (const value of values) {
     const before = await page.evaluate(() => /** @type {any} */ (window).cds.player.position().at)
     await page.click(`#menu [data-setting=${setting}] [data-key="${value}"]`)
     await page.waitForFunction((previous) => {
@@ -48,11 +50,12 @@ try {
     }, { timeout: 15000 }, before).catch((error) => { throw new Error(`music stopped after ${setting} ${value}: ${error.message.split('\n')[0]}`) })
     const state = await page.evaluate(() => {
       const w = /** @type {any} */ (window)
-      return { open: document.querySelector('#menu')?.hasAttribute('open'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.key, chosen: w.beforeVideo.chosen === w.cds.state.chosen, caseOpen: w.cds.state.chosen?.opening, view: w.cds.state.view === w.beforeVideo.view, values: w.cds.video, glass: w.cds.video.glass, overlay: w.cds.glass.isClear() }
+      return { open: document.querySelector('#menu')?.hasAttribute('open'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.key, chosen: w.beforeVideo.chosen === w.cds.state.chosen, caseOpen: w.cds.state.chosen?.opening, view: w.cds.state.view === w.beforeVideo.view, values: w.cds.video, glass: w.cds.video.glass, overlay: w.cds.glass.isClear(), simpleClass: document.body.classList.contains('simple-glass') }
     })
     assert.deepEqual([state.open, state.focus, state.chosen, state.caseOpen, state.view], [true, value, true, true, true], `${setting} ${value}`)
     if (setting !== 'preset') assert.equal(String(state.values[setting]), value, `${setting} is applied`)
     assert.equal(state.overlay, state.glass === 'simple')
+    assert.equal(state.simpleClass, state.glass === 'simple')
     // The cases are drawn, and the report says they are, as they would be after starting again.
     const drawing = await page.evaluate(async () => {
       const w = /** @type {any} */ (window)
@@ -68,8 +71,9 @@ try {
     const simple = state.glass === 'simple'
     assert.deepEqual([drawing.said, drawing.modest], [simple ? 'light' : 'full', simple], `${setting} ${value}: reported and drawn as glass ${state.glass}`)
     assert.equal(drawing.light, simple, `${setting} ${value}: buffers made for glass ${state.glass}`)
+    }
   }
-  await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
+  await page.click('#menu .video-fine .sub-back')
   for (const skin of ['classic', 'translucent', 'classic']) {
     const before = await page.evaluate(() => /** @type {any} */ (window).cds.player.position().at)
     await page.click(`#menu .appearance [data-key=${skin}]`)
