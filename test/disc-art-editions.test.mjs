@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import { bundleLibrary } from '../android/web/build.mjs'
-import { caaExtras, findDiscArt, isCdFormat, isCdRelease, MAX_MEDIUM_EDITIONS, rankCdEditions } from '../server/library/identify.mjs'
+import { caaExtras, findDiscArt, isCdFormat, isCdRelease, isKnownNonCdRelease, MAX_MEDIUM_EDITIONS, rankCdEditions } from '../server/library/identify.mjs'
 import { openLibrary } from '../server/library/library.mjs'
 import { buildModel } from '../server/library/model.mjs'
-import { createOnline, discNumberOf, pickMediumImages } from '../server/library/online.mjs'
+import { Away, createOnline, discNumberOf, pickMediumImages } from '../server/library/online.mjs'
 import { flacFile, JPEG } from '../tools/made.mjs'
 
 /** Deterministic MusicBrainz-like UUID for a fixture name. @param {string} name */
@@ -17,6 +17,16 @@ const uuid = (name) => createHash('md5').update(name).digest('hex').replace(/^(.
 /** Distinct valid JPEG buffers so tests can tell disc 1, disc 2 and different editions apart. @param {number} tag */
 const jpeg = (tag) => Buffer.concat([JPEG, Buffer.from([tag])])
 const pause = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms))
+/** Waits until the background lookup finishes and `found.json` satisfies `done`, without hammering `found.json` on Windows during atomic renames. @param {Awaited<ReturnType<typeof openLibrary>>} library @param {string} data @param {(saved: any) => boolean} done */
+async function waitFound(library, data, done) {
+  for (let i = 0; i < 200; i++) {
+    await pause(25)
+    if (library.status().asking > 0) continue
+    const saved = await readFile(join(data, 'found.json'), 'utf8').then(JSON.parse).catch(() => null)
+    if (done(saved)) return saved
+  }
+  return await readFile(join(data, 'found.json'), 'utf8').then(JSON.parse).catch(() => null)
+}
 
 const LENGTHS = [201, 184, 322, 95]
 const TITLES = ['Dawn', 'Noon', 'Dusk', 'Night']
@@ -212,11 +222,7 @@ test('non-CD formats (vinyl, cassette, DVD, Blu-ray, digital, mixed CD+DVD) and 
   t.after(stop)
 
   await library.discArt(album.id)
-  for (let i = 0; i < 300; i++) {
-    const saved = await readFile(join(dir, 'data/found.json'), 'utf8').then(JSON.parse).catch(() => null)
-    if (saved?.discs?.[album.id]?.mediumChecked) break
-    await pause()
-  }
+  await waitFound(library, join(dir, 'data'), (s) => Boolean(s?.discs?.[album.id]?.mediumChecked))
   stop()
 
   assert.equal(await library.discArt(album.id), null)
@@ -228,12 +234,34 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
   // Comment and disc-title parser checks.
   assert.equal(discNumberOf('CD 1'), 1)
   assert.equal(discNumberOf('disc2'), 2)
+  assert.equal(discNumberOf('Disc One'), 1)
+  assert.equal(discNumberOf('Disc Two'), 2)
+  assert.equal(discNumberOf('Volume I'), 1)
+  assert.equal(discNumberOf('Volume II'), 2)
+  assert.equal(discNumberOf('Book 1'), 1)
+  assert.equal(discNumberOf('Book 2'), 2)
   assert.equal(discNumberOf('Disc 1 of 2'), 1)
   assert.equal(discNumberOf('Disc 2/2'), 2)
   assert.equal(discNumberOf('Disc 1 & Disc 2'), null)
   assert.equal(discNumberOf('Disc 3'), 0)
   assert.equal(discNumberOf('Left', ['Left', 'Right']), 1)
   assert.equal(discNumberOf('Right', ['Left', 'Right']), 2)
+
+  // Two unlabelled Medium images on a 2-CD release cannot be trusted to be in upload order: leave plain.
+  assert.deepEqual(pickMediumImages([
+    { types: ['Medium'], comment: '', image: 'https://archive.org/maybe-d2.jpg' },
+    { types: ['Medium'], comment: '', image: 'https://archive.org/maybe-d1.jpg' }
+  ], 2, { discs: 2 }), [])
+
+  // Unlabelled multi-disc fallback for a 1-CD album is also left plain; explicit Disc 1 is accepted.
+  assert.deepEqual(pickMediumImages([
+    { types: ['Medium'], comment: '', image: 'https://archive.org/a.jpg' },
+    { types: ['Medium'], comment: '', image: 'https://archive.org/b.jpg' }
+  ], 1, { discs: 2 }), [])
+  assert.deepEqual(pickMediumImages([
+    { types: ['Medium'], comment: 'Disc 2', image: 'https://archive.org/b.jpg' },
+    { types: ['Medium'], comment: 'Disc 1', image: 'https://archive.org/a.jpg' }
+  ], 1, { discs: 2 }), ['https://archive.org/a.jpg'])
 
   // Reversed CAA order with explicit comments maps each to its own disc.
   assert.deepEqual(pickMediumImages([
@@ -283,6 +311,11 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
     media: [{ format: 'CD', trackCount: 2 }, { format: 'CD', trackCount: 2 }],
     caa: { artwork: true, count: 9, front: true, back: true }
   })
+  const unlabelledPair = release('double-unlabelled-pair', {
+    title: 'Twice',
+    media: [{ format: 'CD', trackCount: 2 }, { format: 'CD', trackCount: 2 }],
+    caa: { artwork: true, count: 8, front: true, back: true }
+  })
   const labeled = release('double-labeled', {
     title: 'Twice',
     media: [{ format: 'CD', trackCount: 2 }, { format: 'CD', trackCount: 2 }],
@@ -297,9 +330,16 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
 
   const img1 = jpeg(31)
   const img2 = jpeg(32)
-  const net = fixedNetwork([matched, singleCd, uncertain, labeled], {
+  const net = fixedNetwork([matched, singleCd, uncertain, unlabelledPair, labeled], {
     [singleCd.id]: { images: [{ types: ['Medium'], image: 'https://archive.org/1cd.jpg' }], files: { 'https://archive.org/1cd.jpg': jpeg(90) } },
     [uncertain.id]: { images: [{ types: ['Medium'], comment: '', image: 'https://archive.org/ambiguous.jpg' }], files: { 'https://archive.org/ambiguous.jpg': jpeg(91) } },
+    [unlabelledPair.id]: {
+      images: [
+        { types: ['Medium'], comment: '', image: 'https://archive.org/swapped-d2.jpg' },
+        { types: ['Medium'], comment: '', image: 'https://archive.org/swapped-d1.jpg' }
+      ],
+      files: { 'https://archive.org/swapped-d2.jpg': jpeg(92), 'https://archive.org/swapped-d1.jpg': jpeg(93) }
+    },
     [labeled.id]: {
       images: [
         { types: ['Medium'], comment: 'CD 2', image: 'https://archive.org/disc2.jpg' },
@@ -321,10 +361,49 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
   for (let i = 0; i < 300 && !(await library.discArt(album.id, 2)); i++) await pause()
   stop()
 
-  assert.deepEqual((await library.discArt(album.id, 1))?.bytes, img1, 'disc 1 receives CD 1 art')
-  assert.deepEqual((await library.discArt(album.id, 2))?.bytes, img2, 'disc 2 receives CD 2 art')
+  assert.deepEqual((await library.discArt(album.id, 1))?.bytes, img1, 'disc 1 receives CD 1 art from labelled edition')
+  assert.deepEqual((await library.discArt(album.id, 2))?.bytes, img2, 'disc 2 receives CD 2 art from labelled edition')
+  assert.ok(net.caaReleases.includes(unlabelledPair.id), 'unlabelled 2-CD pair was inspected and skipped')
   assert.ok(!net.caaReleases.includes(singleCd.id), '1-CD edition is never used for a 2-CD album')
   assert.ok(!net.caaReleases.includes(matched.id), 'extras===0 matched release skips CAA')
+
+  // Double album whose only 2-CD edition has two unlabelled Medium images stays plain silver on both discs.
+  const dirUnlabelled = await mkdtemp(join(tmpdir(), 'shelfworn-double-unlabelled-'))
+  t.after(() => rm(dirUnlabelled, { recursive: true, force: true }))
+  const onlyUnlabelled = release('only-unlabelled-2cd', {
+    title: 'Mystery',
+    group: 'g-mystery',
+    media: [{ format: 'CD', trackCount: 2 }, { format: 'CD', trackCount: 2 }],
+    caa: { artwork: true, count: 4, front: true, back: true }
+  })
+  await writeAlbum(join(dirUnlabelled, 'music'), 'Ana/Mystery', [
+    { disc: 1, title: 'A', seconds: 120, releaseId: onlyUnlabelled.id },
+    { disc: 1, title: 'B', seconds: 140, releaseId: onlyUnlabelled.id },
+    { disc: 2, title: 'C', seconds: 160, releaseId: onlyUnlabelled.id },
+    { disc: 2, title: 'D', seconds: 180, releaseId: onlyUnlabelled.id }
+  ], { album: 'Mystery' })
+  const netUnlabelled = fixedNetwork([onlyUnlabelled], {
+    [onlyUnlabelled.id]: {
+      images: [
+        { types: ['Medium'], comment: '', image: 'https://archive.org/u1.jpg' },
+        { types: ['Medium'], comment: '', image: 'https://archive.org/u2.jpg' }
+      ],
+      files: { 'https://archive.org/u1.jpg': jpeg(61), 'https://archive.org/u2.jpg': jpeg(62) }
+    }
+  })
+  const libU = await openLibrary({ data: join(dirUnlabelled, 'data') })
+  await libU.setFolders([join(dirUnlabelled, 'music')])
+  await libU.setOnline(true)
+  while (libU.status().phase !== 'ready') await pause()
+  const stopU = libU.complete(netUnlabelled.online, { wait: () => pause() })
+  t.after(stopU)
+  const uId = libU.albums[0].id
+  await libU.discArt(uId, 1)
+  await waitFound(libU, join(dirUnlabelled, 'data'), (s) => s?.discs?.[uId]?.mediumVersion === 2)
+  stopU()
+  assert.equal(await libU.discArt(uId, 1), null, 'unlabelled 2-CD edition leaves disc 1 plain')
+  assert.equal(await libU.discArt(uId, 2), null, 'unlabelled 2-CD edition leaves disc 2 plain')
+  assert.equal(libU.albums[0].hasDiscArt, false)
 
   // Partial double: only disc 2 is explicitly labeled -> disc 1 stays plain, disc 2 shows its own art.
   const dir2 = await mkdtemp(join(tmpdir(), 'shelfworn-double-partial-'))
@@ -392,11 +471,7 @@ test('no result caches cleanly and the per-album request limit caps Cover Art Ar
   t.after(stop)
 
   await library.discArt(album.id)
-  for (let i = 0; i < 300; i++) {
-    const saved = await readFile(join(dir, 'data/found.json'), 'utf8').then(JSON.parse).catch(() => null)
-    if (saved?.discs?.[album.id]?.mediumChecked) break
-    await pause()
-  }
+  await waitFound(library, join(dir, 'data'), (s) => Boolean(s?.discs?.[album.id]?.mediumChecked))
   await pause(40)
   stop()
 
@@ -414,7 +489,7 @@ test('no result caches cleanly and the per-album request limit caps Cover Art Ar
     async () => { calls++; return [] },
     { maxEditions: 3 }
   )
-  assert.deepEqual(none, [])
+  assert.deepEqual(none, { media: [], matchedNonCd: false })
   assert.equal(calls, 3)
 })
 
@@ -473,11 +548,7 @@ test('discs checked before the update without a result get exactly one new look 
 
   // Classic asks for StillNone: gets one new look, finds nothing, records mediumVersion: 2 and does not re-ask.
   assert.equal(await library.discArt(stillNone.id), null)
-  for (let i = 0; i < 300; i++) {
-    const saved = await readFile(join(data, 'found.json'), 'utf8').then(JSON.parse).catch(() => null)
-    if (saved?.discs?.[stillNone.id]?.mediumVersion === 2) break
-    await pause()
-  }
+  await waitFound(library, data, (s) => s?.discs?.[stillNone.id]?.mediumVersion === 2)
   const callsAfterOneLook = net.urls.length
   assert.equal(await library.discArt(stillNone.id), null)
   await pause(50)
@@ -587,4 +658,179 @@ test('switching online lookups off mid-fallback aborts immediately without fetch
 
   assert.ok(!base.caaReleases.includes(sibling.id), 'sibling edition must never be queried after setOnline(false)')
   assert.equal(await library.discArt(id), null)
+})
+
+test('old positive art gets one gradual re-check: kept meanwhile, replaced with CD art, removed only when known non-CD, and never lost offline or busy (including disc 2)', async (t) => {
+  assert.equal(isKnownNonCdRelease(release('kn-vinyl', { media: [{ format: '12" Vinyl' }] })), true)
+  assert.equal(isKnownNonCdRelease(release('kn-mixed', { media: [{ format: 'CD' }, { format: 'DVD-Video' }] })), true)
+  assert.equal(isKnownNonCdRelease(release('kn-cd', { media: [{ format: 'CD' }] })), false)
+  assert.equal(isKnownNonCdRelease(release('kn-blank', { media: [{ format: '' }] })), false)
+  assert.equal(isKnownNonCdRelease(null), false)
+
+  const dir = await mkdtemp(join(tmpdir(), 'shelfworn-old-positives-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const music = join(dir, 'music')
+  const data = join(dir, 'data')
+  const mediaDir = join(data, 'media')
+
+  // 1. Old vinyl positive -> replaced by CD art from release group (single disc).
+  await writeAlbum(music, 'Ana/ReplaceMe', LENGTHS.map((seconds, i) => ({ title: TITLES[i], seconds })), { album: 'ReplaceMe' })
+  // 2. Old cassette double positive -> replaced by CD disc 1 only -> old cassette disc 2 must be removed.
+  await writeAlbum(music, 'Ana/ReplaceDouble', [
+    { disc: 1, title: 'D1A', seconds: 120 }, { disc: 1, title: 'D1B', seconds: 140 },
+    { disc: 2, title: 'D2A', seconds: 160 }, { disc: 2, title: 'D2B', seconds: 180 }
+  ], { album: 'ReplaceDouble' })
+  // 3. Old cassette double positive, NO CD art anywhere, old source known Cassette -> BOTH disc 1 and disc 2 removed.
+  await writeAlbum(music, 'Ana/RemoveNonCd', [
+    { disc: 1, title: 'R1A', seconds: 120 }, { disc: 1, title: 'R1B', seconds: 140 },
+    { disc: 2, title: 'R2A', seconds: 160 }, { disc: 2, title: 'R2B', seconds: 180 }
+  ], { album: 'RemoveNonCd' })
+  // 4. Old CD double positive, NO replacement art found -> old source is CD, so BOTH disc 1 and disc 2 stay.
+  await writeAlbum(music, 'Ana/KeepCd', [
+    { disc: 1, title: 'K1A', seconds: 120 }, { disc: 1, title: 'K1B', seconds: 140 },
+    { disc: 2, title: 'K2A', seconds: 160 }, { disc: 2, title: 'K2B', seconds: 180 }
+  ], { album: 'KeepCd' })
+  // 5. Old vinyl double positive while service is busy (Away) -> BOTH disc 1 and disc 2 stay untouched.
+  await writeAlbum(music, 'Ana/BusyKeep', [
+    { disc: 1, title: 'B1A', seconds: 120 }, { disc: 1, title: 'B1B', seconds: 140 },
+    { disc: 2, title: 'B2A', seconds: 160 }, { disc: 2, title: 'B2B', seconds: 180 }
+  ], { album: 'BusyKeep' })
+
+  const seed = await openLibrary({ data })
+  await seed.setFolders([music])
+  await seed.setOnline(true)
+  while (seed.status().phase !== 'ready') await pause()
+  const byTitle = (/** @type {string} */ title) => {
+    const a = seed.albums.find((x) => x.title === title)
+    assert.ok(a, title)
+    return a
+  }
+  const [aReplace, aReplaceDbl, aRemove, aKeep, aBusy] = ['ReplaceMe', 'ReplaceDouble', 'RemoveNonCd', 'KeepCd', 'BusyKeep'].map(byTitle)
+
+  // MusicBrainz fixtures for each album.
+  const rRepOld = release('rep-vinyl', { title: 'ReplaceMe', group: 'g-rep', media: [{ format: '12" Vinyl' }] })
+  const rRepCd = release('rep-cd', { title: 'ReplaceMe', group: 'g-rep', media: [{ format: 'CD' }], caa: { artwork: true, count: 4, front: true, back: true } })
+
+  const rDblOld = release('rdbl-tape', { title: 'ReplaceDouble', group: 'g-rdbl', media: [{ format: 'Cassette', trackCount: 2 }, { format: 'Cassette', trackCount: 2 }] })
+  const rDblCd = release('rdbl-cd', { title: 'ReplaceDouble', group: 'g-rdbl', media: [{ format: 'CD', trackCount: 2 }, { format: 'CD', trackCount: 2 }], caa: { artwork: true, count: 4, front: true, back: true } })
+
+  const rRemOld = release('rem-tape', { title: 'RemoveNonCd', group: 'g-rem', media: [{ format: 'Cassette', trackCount: 2 }, { format: 'Cassette', trackCount: 2 }] })
+  const rRemCdEmpty = release('rem-cd', { title: 'RemoveNonCd', group: 'g-rem', media: [{ format: 'CD', trackCount: 2 }, { format: 'CD', trackCount: 2 }], caa: { artwork: true, count: 1, front: true, back: false } })
+
+  const rKeepOld = release('keep-cd', { title: 'KeepCd', group: 'g-keep', media: [{ format: 'CD', trackCount: 2 }, { format: 'CD', trackCount: 2 }], caa: { artwork: true, count: 4, front: true, back: true } })
+
+  const rBusyOld = release('busy-vinyl', { title: 'BusyKeep', group: 'g-busy', media: [{ format: '12" Vinyl', trackCount: 2 }, { format: '12" Vinyl', trackCount: 2 }] })
+
+  // Seed pre-update saved images and found.json (mediumChecked: true, medium: true, NO mediumVersion).
+  const oldVinyl = jpeg(101)
+  const oldTape1 = jpeg(102)
+  const oldTape2 = jpeg(103)
+  const oldCd1 = jpeg(104)
+  const oldCd2 = jpeg(105)
+  const newCd = jpeg(201)
+  const newDblCd1 = jpeg(202)
+  await mkdir(mediaDir, { recursive: true })
+  await writeFile(join(mediaDir, aReplace.id), oldVinyl)
+  await writeFile(join(mediaDir, aReplaceDbl.id), oldTape1)
+  await writeFile(join(mediaDir, `${aReplaceDbl.id}.2`), oldTape2)
+  await writeFile(join(mediaDir, aRemove.id), oldTape1)
+  await writeFile(join(mediaDir, `${aRemove.id}.2`), oldTape2)
+  await writeFile(join(mediaDir, aKeep.id), oldCd1)
+  await writeFile(join(mediaDir, `${aKeep.id}.2`), oldCd2)
+  await writeFile(join(mediaDir, aBusy.id), oldTape1)
+  await writeFile(join(mediaDir, `${aBusy.id}.2`), oldTape2)
+
+  const recent = Date.now() - 1000
+  /** @param {ReturnType<typeof release>} rel */
+  const oldEntry = (rel) => ({
+    asked: recent, about: 'legacy', cover: false, mediumChecked: true, medium: true,
+    found: { release: rel.id, group: rel['release-group'].id, artist: 'Ana', title: rel.title, year: 1981, tracks: {}, art: [] }
+  })
+  await writeFile(join(data, 'found.json'), JSON.stringify({
+    discs: {
+      [aReplace.id]: oldEntry(rRepOld),
+      [aReplaceDbl.id]: oldEntry(rDblOld),
+      [aRemove.id]: oldEntry(rRemOld),
+      [aKeep.id]: oldEntry(rKeepOld),
+      [aBusy.id]: oldEntry(rBusyOld)
+    }
+  }))
+
+  let gateResolve = () => {}
+  let startedResolve = () => {}
+  const replaceStarted = new Promise((resolve) => { startedResolve = () => resolve(undefined) })
+  const replaceGate = new Promise((resolve) => { gateResolve = () => resolve(undefined) })
+  let busyMode = false
+
+  const base = fixedNetwork([rRepOld, rRepCd, rDblOld, rDblCd, rRemOld, rRemCdEmpty, rKeepOld, rBusyOld], {
+    [rRepCd.id]: { images: [{ types: ['Medium'], image: 'https://archive.org/new-cd.jpg' }], files: { 'https://archive.org/new-cd.jpg': newCd } },
+    [rDblCd.id]: { images: [{ types: ['Medium'], comment: 'Disc 1', image: 'https://archive.org/new-d1.jpg' }], files: { 'https://archive.org/new-d1.jpg': newDblCd1 } },
+    [rKeepOld.id]: { images: [{ types: ['Front'], image: 'https://archive.org/front.jpg' }] }
+  })
+  const gatedOnline = createOnline({
+    wait: async () => {},
+    get: async (input, init) => {
+      const url = String(input)
+      if (busyMode) throw new Away('service busy')
+      if (url.includes(`release-group=${rRepOld['release-group'].id}`)) {
+        startedResolve()
+        await replaceGate
+      }
+      return base.get(input, init)
+    }
+  })
+
+  const library = await openLibrary({ data })
+  const stop = library.complete(gatedOnline, { wait: () => pause() })
+  t.after(stop)
+
+  // Startup without Classic asking must make zero network requests.
+  await pause(50)
+  assert.deepEqual(base.urls, [], 'old positives are not re-checked on startup until Classic asks')
+
+  // 1. Asking for ReplaceMe keeps showing the old saved picture while the re-check is in-flight, then replaces it.
+  assert.deepEqual((await library.discArt(aReplace.id))?.bytes, oldVinyl, 'saved picture stays visible when re-check is queued')
+  await replaceStarted
+  assert.deepEqual((await library.discArt(aReplace.id))?.bytes, oldVinyl, 'saved picture stays visible while re-check is in-flight')
+  gateResolve()
+  await waitFound(library, data, (s) => s?.discs?.[aReplace.id]?.mediumVersion === 2)
+  assert.deepEqual((await library.discArt(aReplace.id))?.bytes, newCd, 'old vinyl picture is replaced by official CD art')
+  const urlsAfterReplace = base.urls.length
+  await library.discArt(aReplace.id)
+  await pause(40)
+  assert.equal(base.urls.length, urlsAfterReplace, 'upgraded positive is not re-checked a second time')
+
+  // 2. Asking for ReplaceDouble (disc 2) keeps showing old disc 2 meanwhile, then replaces disc 1 and removes old cassette disc 2.
+  assert.deepEqual((await library.discArt(aReplaceDbl.id, 2))?.bytes, oldTape2)
+  await waitFound(library, data, (s) => s?.discs?.[aReplaceDbl.id]?.mediumVersion === 2)
+  assert.deepEqual((await library.discArt(aReplaceDbl.id, 1))?.bytes, newDblCd1, 'disc 1 replaced by CD art')
+  assert.equal(await library.discArt(aReplaceDbl.id, 2), null, 'old cassette disc 2 removed when new CD art only covers disc 1')
+
+  // 3. RemoveNonCd: old Cassette+Cassette source with no CD art anywhere -> both disc 1 and disc 2 are removed.
+  assert.deepEqual((await library.discArt(aRemove.id, 1))?.bytes, oldTape1)
+  await waitFound(library, data, (s) => s?.discs?.[aRemove.id]?.mediumVersion === 2)
+  assert.equal(await library.discArt(aRemove.id, 1), null, 'known non-CD disc 1 removed when no CD art exists')
+  assert.equal(await library.discArt(aRemove.id, 2), null, 'known non-CD disc 2 removed when no CD art exists')
+  assert.equal(library.albums.find((a) => a.id === aRemove.id)?.hasDiscArt, false)
+
+  // 4. KeepCd: old CD source with no replacement found -> both disc 1 and disc 2 are kept.
+  assert.deepEqual((await library.discArt(aKeep.id, 2))?.bytes, oldCd2)
+  await waitFound(library, data, (s) => s?.discs?.[aKeep.id]?.mediumVersion === 2)
+  assert.deepEqual((await library.discArt(aKeep.id, 1))?.bytes, oldCd1, 'old CD disc 1 is kept when no replacement is found')
+  assert.deepEqual((await library.discArt(aKeep.id, 2))?.bytes, oldCd2, 'old CD disc 2 is kept when no replacement is found')
+  assert.equal(library.albums.find((a) => a.id === aKeep.id)?.hasDiscArt, true)
+
+  // 5. Busy service (Away) and offline never lose saved pictures (disc 1 or disc 2).
+  busyMode = true
+  assert.deepEqual((await library.discArt(aBusy.id, 1))?.bytes, oldTape1)
+  assert.deepEqual((await library.discArt(aBusy.id, 2))?.bytes, oldTape2)
+  await pause(60)
+  assert.deepEqual((await library.discArt(aBusy.id, 1))?.bytes, oldTape1, 'busy service never loses saved disc 1')
+  assert.deepEqual((await library.discArt(aBusy.id, 2))?.bytes, oldTape2, 'busy service never loses saved disc 2')
+  await library.setOnline(false)
+  await pause(40)
+  await library.setOnline(true)
+  assert.deepEqual((await library.discArt(aBusy.id, 1))?.bytes, oldTape1, 'toggling offline never deletes saved disc 1')
+  assert.deepEqual((await library.discArt(aBusy.id, 2))?.bytes, oldTape2, 'toggling offline never deletes saved disc 2')
+  stop()
 })

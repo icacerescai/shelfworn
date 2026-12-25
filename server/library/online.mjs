@@ -13,8 +13,10 @@ const MOVES = 5 // times an answer can be somewhere else
 const isTheirs = ({ protocol, host }) => protocol === 'https:' && /^(musicbrainz\.org|coverartarchive\.org|([\w-]+\.)*archive\.org)$/.test(host)
 const BUSY = 6 // times it is asked again when they say they are busy
 const NON_DISC_COMMENT = /\b(?:matrix|runout|run-out|underside|data\s*side|playing\s*side|mirror\s*band|back\s*of\s*(?:disc|cd)|dvd|blu-?ray|bd|vinyl|lp|cassette|tape|side\s*[a-d])\b/i
-const DISC_LABEL = /(?:^|[\s([\-–—.,:])(?:cd|dis[ck]|disco|medium|media|part)\s*#?\s*0*(\d{1,2})(?:\s*(?:of|\/)\s*\d+)?(?=$|[\s)\]\-–—.,:])/gi
+const DISC_LABEL = /(?:^|[\s([\-–—.,:])(?:cd|dis[ck]|disco|medium|media|part|vol(?:ume)?\.?|book)\s*#?\s*(0*\d{1,2}|one|two|three|iii|ii|i)(?:\s*(?:of|\/)\s*\d+)?(?=$|[\s)\]\-–—.,:])/gi
 const BARE_DISC = /^#?0*(\d{1,2})(?:\s*(?:of|\/)\s*\d+)?$/i
+/** @type {Record<string, number>} */
+const WORD_DISC = { one: 1, i: 1, two: 2, ii: 2, three: 3, iii: 3 }
 
 /**
  * Which disc (1 or 2) a Cover Art Archive image comment names, 0 if it explicitly names another disc (3+), or null when unspecified or ambiguous.
@@ -25,7 +27,10 @@ export function discNumberOf(comment, titles = []) {
   if (!text) return null
   /** @type {Set<number>} */
   const nums = new Set()
-  for (const match of text.matchAll(DISC_LABEL)) nums.add(Number(match[1]))
+  for (const match of text.matchAll(DISC_LABEL)) {
+    const token = match[1].toLowerCase()
+    nums.add(WORD_DISC[token] ?? Number(token))
+  }
   if (!nums.size) {
     const bare = BARE_DISC.exec(text)
     if (bare) nums.add(Number(bare[1]))
@@ -48,7 +53,10 @@ export function discNumberOf(comment, titles = []) {
 
 /**
  * Picks Cover Art Archive URLs for CD disc faces only, mapping disc 1 and disc 2 reliably for double albums.
- * Returns `[]` when no suitable image is present or when disc assignment for a double is uncertain.
+ * Multi-disc editions require explicit disc identification (comments or MusicBrainz disc titles): visual inspection of
+ * 15 real 2-CD releases with two unlabelled Medium images found 14 in order and 1 swapped (Outkast, f90abdc3), so
+ * archive upload order cannot be assumed reliable. Unlabelled multi-disc images are left plain so another labelled
+ * edition can supply art or the disc stays plain silver.
  * @param {unknown} images @param {number} [need] 1 or 2 @param {{ discs?: number, titles?: string[] }} [info]
  * @returns {(string | null)[]}
  */
@@ -72,15 +80,13 @@ export function pickMediumImages(images, need = 2, { discs = need, titles = [] }
     const first = eligible.find((c) => c.label === 1)
     if (first) return [first.url]
     if (discs === 1) return eligible[0] ? [eligible[0].url] : []
-    // On a multi-disc edition fallback for a single-disc album, accept slot 0 only when the image count matches the edition's disc count.
-    return clean.length === discs && clean[0].label === null ? [clean[0].url] : []
+    // On a multi-disc edition fallback for a single-disc album, require an explicit disc 1 label rather than trusting upload order.
+    return []
   }
   if (discs < 2) return []
   const d1 = clean.find((c) => c.label === 1)?.url ?? null
   const d2 = clean.find((c) => c.label === 2)?.url ?? null
-  if (d1 || d2) return [d1, d2]
-  if (discs === 2 && clean.length === 2 && clean.every((c) => c.label === null)) return [clean[0].url, clean[1].url]
-  return []
+  return d1 || d2 ? [d1, d2] : []
 }
 
 /** The service does not answer, or there is no internet: nothing was learnt, and it is asked again later. */

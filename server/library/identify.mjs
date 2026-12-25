@@ -174,6 +174,13 @@ const foundIn = (release, group, tracks) => {
 export const isCdFormat = (format) => typeof format === 'string' && CD_FORMAT.test(format.trim())
 /** Whether every medium of a MusicBrainz release is a CD, so a Medium image cannot come from a bonus DVD, vinyl or cassette. @param {any} release */
 export const isCdRelease = (release) => Array.isArray(release?.media) && release.media.length > 0 && release.media.every((/** @type {any} */ m) => isCdFormat(m?.format))
+/**
+ * Whether a MusicBrainz release is explicitly known to include a non-CD medium (vinyl, cassette, DVD, Blu-ray, digital, etc.).
+ * Missing releases or blank formats return false so previously saved art is never removed without proof.
+ * @param {any} release
+ */
+export const isKnownNonCdRelease = (release) =>
+  Boolean(isId(release?.id) && Array.isArray(release?.media) && release.media.some((/** @type {any} */ m) => typeof m?.format === 'string' && m.format.trim() !== '' && !isCdFormat(m.format)))
 /** @param {any[]} media */
 const formatKey = (media) => media.map((m) => String(m?.format ?? '').trim().toLowerCase()).join('|')
 
@@ -240,20 +247,22 @@ export function rankCdEditions(editions, want) {
 /**
  * Finds official CD disc artwork for a disc: prefers its matched release, then other CD editions in the same MusicBrainz release group.
  * Bounded to at most `maxEditions` Cover Art Archive release lookups per album.
+ * When `oldSource` is given (re-checking previously saved art), `matchedNonCd` reports whether that old release is known not to be a CD.
  * @param {Disc} disc
  * @param {{ tagged?: string, found?: Found | null }} info
  * @param {Ask} ask
  * @param {(release: string, need: number, meta?: { discs: number, titles: string[] }) => Promise<(Buffer | null)[]>} fetchMedia
- * @param {{ maxEditions?: number }} [how]
- * @returns {Promise<(Buffer | null)[]>}
+ * @param {{ maxEditions?: number, oldSource?: string | null }} [how]
+ * @returns {Promise<{ media: (Buffer | null)[], matchedNonCd: boolean }>}
  */
-export async function findDiscArt(disc, info, ask, fetchMedia, { maxEditions = MAX_MEDIUM_EDITIONS } = {}) {
+export async function findDiscArt(disc, info, ask, fetchMedia, { maxEditions = MAX_MEDIUM_EDITIONS, oldSource = null } = {}) {
   const { discTracks } = discsOf(disc.tracks)
   const trackCounts = discTracks ?? [disc.tracks.length]
   const need = trackCounts.length === 2 ? 2 : 1
   const matchedId = info.tagged ?? info.found?.release ?? null
   let groupId = info.found?.group && isId(info.found.group) ? info.found.group : null
   let matchedRelease = !info.tagged && info.found ? matchedReleases.get(info.found) ?? null : null
+  let oldSourceRelease = oldSource && matchedRelease?.id === oldSource ? matchedRelease : null
 
   let checked = 0
   /** @type {Set<string>} */
@@ -288,10 +297,11 @@ export async function findDiscArt(disc, info, ask, fetchMedia, { maxEditions = M
     const rel = await ask(`release/${matchedId}?inc=media+release-groups`)
     if (isId(rel?.id)) {
       matchedRelease = rel
+      if (oldSource && rel.id === oldSource) oldSourceRelease = rel
       if (!groupId && isId(rel['release-group']?.id)) groupId = rel['release-group'].id
     } else if (info.tagged && !groupId) {
       await tryEdition({ id: info.tagged, discs: need, titles: [] })
-      return best
+      return { media: best, matchedNonCd: false }
     }
   }
 
@@ -302,7 +312,7 @@ export async function findDiscArt(disc, info, ask, fetchMedia, { maxEditions = M
       format: isCdRelease(matchedRelease) ? formatKey(matchedRelease.media) : null,
       discTracks: trackCounts
     })
-    if (first.length && await tryEdition(first[0])) return best
+    if (first.length && await tryEdition(first[0])) return { media: best, matchedNonCd: isKnownNonCdRelease(oldSourceRelease) }
   }
 
   // Otherwise check the other CD editions in the same release group, best fitting first.
@@ -310,14 +320,22 @@ export async function findDiscArt(disc, info, ask, fetchMedia, { maxEditions = M
     const { releases = [] } = await ask(`release?release-group=${groupId}&inc=media&limit=100`)
     if (Array.isArray(releases) && releases.length) {
       if (!matchedRelease && matchedId) matchedRelease = releases.find((/** @type {any} */ r) => r?.id === matchedId) ?? null
+      if (!oldSourceRelease && oldSource) oldSourceRelease = releases.find((/** @type {any} */ r) => r?.id === oldSource) ?? null
       const matchedFormat = matchedRelease && isCdRelease(matchedRelease) ? formatKey(matchedRelease.media) : null
       for (const candidate of rankCdEditions(releases, { matched: matchedId, format: matchedFormat, discTracks: trackCounts })) {
         if (checked >= maxEditions) break
-        if (await tryEdition(candidate)) return best
+        if (await tryEdition(candidate)) return { media: best, matchedNonCd: isKnownNonCdRelease(oldSourceRelease) }
       }
     }
   }
-  return best
+
+  // When re-checking an old positive and no replacement CD art was found, verify whether the old release itself was non-CD
+  // (in case a >100-edition release group omitted it from the first page).
+  if (!best.length && oldSource && isId(oldSource) && !oldSourceRelease) {
+    const rel = await ask(`release/${oldSource}?inc=media`)
+    if (isId(rel?.id)) oldSourceRelease = rel
+  }
+  return { media: best, matchedNonCd: isKnownNonCdRelease(oldSourceRelease) }
 }
 
 /** A disc with what was found where it had nothing: what its own files say always stays. @param {Disc} disc @param {Found | null | undefined} found @returns {Disc} */
