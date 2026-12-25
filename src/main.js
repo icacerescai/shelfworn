@@ -1715,10 +1715,12 @@ addEventListener('keydown', (e) => {
 })
 const greeting = remember('seen') ? undefined : FIRST
 if (remember('tutorial') === null && isExistingUser(remember)) remember('tutorial', 'existing')
-void signature?.over.then(() => {
+const startAfterIntro = () => {
   hud.come(greeting)
   tutorial.start({ manual: false, hasDiscs: albums.length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
-}) // there is nothing to find under the signature
+}
+if (signature) void signature.over.then(startAfterIntro)
+else queueMicrotask(startAfterIntro) // also when signature was skipped (after folder setup or reduced motion)
 // On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
 const hint = document.getElementById('hint')
 if (hint) hint.hidden = !handheld || !albums.length || remember('hint') === 'seen'

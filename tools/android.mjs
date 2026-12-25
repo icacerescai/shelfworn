@@ -89,8 +89,8 @@ try {
     return r.top < top || r.bottom > innerHeight - bottom || r.left < 0 || r.right > innerWidth
   }), INSETS)
   assert.deepEqual(inWay, [], 'under the bars')
-  const helpBox = await page.$eval('#help-button', (e) => e.getBoundingClientRect())
-  assert.ok(helpBox.width >= 48 && helpBox.height >= 48, 'help trigger is at least 48dp on phone')
+  const helpBox = await page.$eval('#help-button', (e) => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height } })
+  assert.ok(helpBox.width >= 48 && helpBox.height >= 48, `help trigger is at least 48dp on phone (${JSON.stringify(helpBox)})`)
   assert.equal(await page.$eval('#tutorial', (e) => /** @type {HTMLElement} */ (e).hidden), false, 'first-run tutorial appears once discs load')
   await page.tap('#tutorial .tut-skip')
   await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden)

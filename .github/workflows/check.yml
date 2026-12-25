@@ -114,8 +114,15 @@ jobs:
       - run: node tools/scratch.mjs
       - run: node tools/swipe.mjs
       - run: node tools/opening.mjs
-      - run: node tools/android.mjs
+      - run: node tools/android.mjs --shots
       - run: node tools/android-remote.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-page-captures
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The same in the program itself.
   program:
