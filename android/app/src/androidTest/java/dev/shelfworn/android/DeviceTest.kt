@@ -167,15 +167,17 @@ class DeviceTest {
         val broken = File(context.cacheDir, "instrumented-broken.wav").apply { writeBytes(ByteArray(4096) { 7 }) }
         val wav = File(context.cacheDir, "instrumented-next.wav").apply { writeBytes(TestDocuments.wav()) }
         val controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync().get(15, TimeUnit.SECONDS)
-        var told = false
+        var toldAt = -1
         try {
             main {
-                controller.addListener(object : Player.Listener { override fun onPlayerError(error: PlaybackException) { told = true } })
+                controller.addListener(object : Player.Listener { override fun onPlayerError(error: PlaybackException) { toldAt = controller.currentMediaItemIndex } })
                 controller.setMediaItems(listOf(broken, wav).map { MediaItem.fromUri(Uri.fromFile(it)) }); controller.prepare(); controller.play()
             }
             waitUntil { var sounds = false; main { sounds = controller.currentMediaItemIndex == 1 && controller.isPlaying }; sounds }
-            // And the activity still hears of it, to say which song it was.
-            waitUntil { var heard = false; main { heard = told }; heard }
+            // And the activity still hears of it, while the song that failed is the current one: it says which it was.
+            var at = -1
+            waitUntil { main { at = toldAt }; at >= 0 }
+            assertEquals(0, at)
         } finally {
             main { controller.stop(); controller.clearMediaItems(); controller.release() }
             broken.delete()

@@ -46,8 +46,13 @@ class PlaybackService : MediaSessionService() {
                 override fun onPlayerError(error: PlaybackException) {
                     val path = currentMediaItem?.mediaId?.let { songPaths[it] }
                     if (path != null && MusicFiles(this@PlaybackService).storageAway(path)) pause()
-                    // An error leaves the player stopped: it is made ready again, or the next song would not sound.
-                    else if (hasNextMediaItem()) { seekToNextMediaItem(); prepare() }
+                    // An error leaves the player stopped: it is made ready again, or the next song would not sound. Only
+                    // after the session has said the error, which it does a turn later: going on first would take it back,
+                    // and the activity would not hear which song it was.
+                    else if (hasNextMediaItem()) {
+                        val later = android.os.Handler(applicationLooper)
+                        later.post { later.post { if (playerError === error) { seekToNextMediaItem(); prepare() } } }
+                    }
                 }
             })
         }
