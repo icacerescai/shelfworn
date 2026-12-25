@@ -916,12 +916,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   const sending = []
   /**
    * Gives a texture to the card in parts, as `feed` is called: whole, a large one holds the picture back.
-   * @param {DataTexture} texture @returns {Promise<void>} once it can be drawn, or was thrown away
+   * @param {DataTexture} texture @param {boolean} [first] before the ones that wait @returns {Promise<void>} once it can be drawn, or was thrown away
    */
-  const send = (texture) => new Promise((done) => {
+  const send = (texture, first = false) => new Promise((done) => {
     texture.source.dataReady = false
     const one = { texture, on: null, gone: 0, done }
-    sending.push(one)
+    if (first) sending.unshift(one)
+    else sending.push(one)
     texture.addEventListener('dispose', () => {
       if (sending.includes(one)) sending.splice(sending.indexOf(one), 1)
       done()

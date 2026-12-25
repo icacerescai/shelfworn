@@ -103,6 +103,9 @@ jobs:
       - run: node tools/clearance.mjs
       - run: node tools/still.mjs
       - run: node tools/contrast.mjs
+      - run: node tools/sliders.mjs
+      - run: node tools/fling.mjs
+      - run: node tools/fling.mjs --discs 500 --skin classic
       # The disc of 0.3.2 is made from its own source.
       - run: git fetch --depth 1 origin tag v0.3.2
       - run: node tools/rim.mjs

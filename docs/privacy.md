@@ -2,7 +2,7 @@
 
 Shelfworn plays the music files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports, no updates check.
 
-The finished pictures of up to 24 discs, the ones you see as the app opens, are kept in the app's own storage on this device, so that they are there at once the next day. They are made again from your covers each time, and those of discs that are no longer seen first are deleted.
+The finished pictures of up to 24 discs, the ones you see as the app opens, are kept in the app's own storage on this device, so that they are there at once the next day. On a phone, a small picture of each disc is kept there too, up to 2,000 of them. They are made again from your covers each time, and those of discs that are no longer seen first are deleted.
 
 The program shows its pages from your own PC (`127.0.0.1`, which only your PC can reach) and, apart from what follows, makes no connection to anywhere.
 
