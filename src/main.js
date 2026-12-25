@@ -785,7 +785,7 @@ function moveZoom(x, y, softly = false) {
 /** While the discs go by, the picture goes along so that the one in front is in sight, whatever moves them. */
 function keepFront() {
   if (state.chosen || zoom.toZ === normalSize() || fingers.pinching()) return
-  const [x, y] = spotOf(viewOf(state.view), aspect(), handheld)
+  const [x, y] = spotOf(viewOf(state.view), aspect(), handheld, 0, 0, chances.get(rows.album(Math.round(state.goal))?.id ?? ''))
   Object.assign(zoom, { toX: bringing(x, zoom.toZ, zoom.toX), toY: bringing(y, zoom.toZ, zoom.toY) })
   holdZoom()
   nearSoon()

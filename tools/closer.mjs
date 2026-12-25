@@ -17,7 +17,7 @@ const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(r
 /** With pictures to look at it checks nothing. */
 const CHECKED = values.shots ? [] : VIEWS.filter(({ id }) => !values.views || values.views.split(',').includes(id))
 /** How far from the middle the disc in front may rest, in half pictures. */
-const NEAR = 0.35
+const NEAR = 0.27
 /** @type {string[]} */
 const wrong = []
 if (values.shots) await mkdir('shots/closer', { recursive: true })
