@@ -72,6 +72,12 @@ const addresses = {
     b.onLoad({ filter: /\.(js|css)$/ }, async ({ path }) => (path.includes('node_modules') ? undefined : { contents: readdress(await readFile(path, 'utf8')), loader: path.endsWith('.css') ? 'css' : 'js' }))
   }
 }
+// The faces, before the painter is built: it asks for them by their address, and the site keeps each under static/.
+// The page's own first, because '/font/x' is also the end of '/static/font/x', which by then has its own name.
+for (const [path, file] of /** @type {[string, string][]} */ ([['/static/font/schibsted-grotesk.woff2', '/font/schibsted-grotesk.woff2'], ...FILES.map(([, at]) => [at, at])])) {
+  const bytes = await readFile(join(ROOT, 'public', file))
+  assets.set(path, { bytes, to: signed(path.startsWith('/static/') ? path : `/static${path}`, bytes), used: false })
+}
 const [painter, listen] = await Promise.all(['src/painter.js', 'src/players/listen.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [addresses] })).outputFiles[0]))
 for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/painter.js', painter.contents],
@@ -79,15 +85,8 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
-  ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))],
-  ['/static/font/schibsted-grotesk.woff2', await readFile(join(ROOT, 'public/font/schibsted-grotesk.woff2'))]
+  ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
-// The discs' lettering, which the painter asks for where the app has them; the site keeps every face under static/.
-// After the line above: '/font/x' is also the end of '/static/font/x', which by then has its own name.
-for (const [, path] of FILES) {
-  const bytes = await readFile(join(ROOT, 'public', path))
-  assets.set(path, { bytes, to: signed(`/static${path}`, bytes), used: false })
-}
 // The page of a lost address asks for the font by the name it has now.
 const lostStyle = Buffer.from(readdress(await readFile(join(WEB, '404.css'), 'utf8')))
 assets.set('/404.css', { bytes: lostStyle, to: signed('/404.css', lostStyle), used: false })
