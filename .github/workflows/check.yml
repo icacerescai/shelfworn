@@ -94,6 +94,7 @@ jobs:
       - run: node tools/menu-live-video.mjs
       - run: node tools/clearance.mjs
       - run: node tools/still.mjs
+      - run: node tools/contrast.mjs
 
   page-hand:
     needs: plan
