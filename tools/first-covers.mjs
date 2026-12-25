@@ -5,6 +5,7 @@
 //   node tools/first-covers.mjs [--shots]                    the check: on the second start none is waiting, and
 //                                                       a print that was kept wrong is made right; nor after
 //                                                       another order and another look
+//   node tools/first-covers.mjs [--stages] --lookups                  the same with the lookups on, which start with the app
 //   node tools/first-covers.mjs --stages [--runs 5] [--page folder] [--undrawn] [--each]
 //        measures, and says where the time goes. `--undrawn`: no pictures once the cases are known, since here the processor
 //        draws them, a few each second, and what goes to the card goes with them; a phone has a card for that. First starts only
@@ -12,17 +13,18 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 
-const { values } = parseArgs({ options: { shots: { type: 'boolean' }, stages: { type: 'boolean' }, runs: { type: 'string', default: '1' }, page: { type: 'string' }, skin: { type: 'string', default: 'translucent' }, undrawn: { type: 'boolean' }, each: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { shots: { type: 'boolean' }, stages: { type: 'boolean' }, runs: { type: 'string', default: '1' }, page: { type: 'string' }, skin: { type: 'string', default: 'translucent' }, undrawn: { type: 'boolean' }, lookups: { type: 'boolean' }, each: { type: 'boolean' } } })
 if (values.stages) process.env.STAGES = '1' // before the page is built, so that it has its log
 const { openPhone } = await import('./made-phone.mjs')
 if (values.shots) await mkdir('shots/first-covers', { recursive: true })
-const { page, port, wrong, close } = await openPhone({ discs: 45, cover: 1400, reading: 40, given: values.page })
+const { page, port, wrong, lookups, close } = await openPhone({ discs: 45, cover: 1400, reading: 40, internet: 600, given: values.page })
 const middle = (/** @type {number[]} */ all) => all.sort((a, b) => a - b)[all.length >> 1]
 try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
   await page.waitForSelector('#folders input')
+  if (values.lookups) await page.$eval('#online', (box) => /** @type {HTMLInputElement} */ (box).click())
   await page.tap('#done')
   await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds), { timeout: 60000 })
   await page.evaluate((skin) => {
@@ -99,6 +101,8 @@ try {
     const parts = [...new Set(prints.flatMap((p) => Object.keys(p)))].filter((k) => !['asked', 'painted', 'sent', 'in'].includes(k))
     console.log(`  a print, in the middle: ${parts.map((k) => `${k} ${middle(prints.map((p) => p[k] ?? 0))}`).join(', ')}; painted ${middle(prints.map((p) => p.painted - p.asked))} after being asked for, on the card ${middle(prints.map((p) => p.sent - p.painted))} after that`)
   }
+  if (values.lookups) console.log(`${lookups.length} lookups went out meanwhile`)
+  assert.equal(lookups.length > 0, Boolean(values.lookups), 'lookups')
   assert.deepEqual(wrong, [], 'the page complained')
   assert.ok(all.second.every((r) => r.cases > 4), 'nothing in sight')
   if (!values.stages) assert.deepEqual(all.second.map((r) => r.waiting), all.second.map(() => 0), 'on the second start there are cases waiting for their covers')

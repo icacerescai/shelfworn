@@ -81,6 +81,7 @@ jobs:
       - run: node tools/menu-controller.mjs --shots
       - run: node tools/help-fits.mjs
       - run: node tools/double-motion.mjs
+      - run: node tools/first-covers.mjs --lookups
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:
