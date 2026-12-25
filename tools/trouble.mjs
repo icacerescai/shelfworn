@@ -242,6 +242,8 @@ async function foldersStuck(/** @type {'en' | 'es'} */ language = 'en', /** @typ
     await page.waitForSelector('#stuck[open]', { timeout: SOON })
     await says(page, '#stuck-says', words.failed_reading)
     await says(page, '#stuck-leave', words.back)
+    // It lies over the discs, so it needs the dark glass of the notices to be read over a bright one.
+    assert.equal(await page.$eval('#stuck', (e) => getComputedStyle(e).backgroundColor), 'rgba(17, 14, 21, 0.82)', 'nothing dark behind what is said')
     await shot(page, 'folders-unread')
     await page.click('#stuck-leave')
     await page.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: SOON })

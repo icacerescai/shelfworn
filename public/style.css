@@ -183,7 +183,7 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #stu
 #stuck, #lookup-consent { font-size: max(var(--ui), 0.9375rem); }
 /* The first one is long: that there is more of it has to show. */
 #music { scrollbar-width: thin; }
-#stuck { width: min(26rem, 92vw); }
+#stuck { width: min(26rem, 92vw); background: rgb(17 14 21 / 0.82); }
 #stuck-says { margin: 0; text-align: center; }
 @media (min-width: 60rem) {
   #help { width: min(54em, 94vw); padding-block: 1em; }
