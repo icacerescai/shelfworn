@@ -26,11 +26,13 @@ function harness(initial = {}) {
     disc: -1,
     inRing: false,
     edge: 720, // from where down the bottom edge begins
+    still: false,
     ...initial
   }
   /** @type {string[]} */
   const log = []
   const gestures = createTouchGestures({
+    still: () => state.still,
     view: () => ({
       chosen: state.chosen,
       opening: state.opening,
@@ -166,6 +168,16 @@ test('shelf swipe scales for 360dp width, flings even on slow phones, and does n
   const stopped = rest.state.goal
   rest.gestures.up({ id: 1, x: 180, y: 400, time: 250 })
   assert.equal(rest.state.goal, stopped)
+
+  // With the system's less motion a quick flick goes no farther than the finger did.
+  const less = harness({ width: 360, pull: [-0.0048, 0], still: true })
+  less.gestures.down({ id: 1, x: 280, y: 400, time: 0 })
+  less.gestures.move({ id: 1, x: 200, y: 400, time: 100 })
+  less.gestures.move({ id: 1, x: 120, y: 400, time: 200 })
+  const lifted = less.state.goal
+  less.gestures.up({ id: 1, x: 120, y: 400, time: 220 })
+  assert.equal(less.state.goal, lifted)
+  assert.equal(less.log.at(-1), 'scroll:settle')
 })
 
 test('a swipe whose moves never came is still a swipe, not a tap on the case under it', () => {

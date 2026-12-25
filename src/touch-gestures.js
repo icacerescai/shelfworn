@@ -48,6 +48,7 @@ export const FLING_WINDOW_MS = 80
  *   moveZoom: (dx: number, dy: number) => void,
  *   orbit: (dx: number, dy: number, dt: number) => void,
  *   stopInertia: () => void,
+ *   still?: () => boolean, // the system asks for less motion: no fling
  *   scroll: (amount: number, sideDelta: number, settle: boolean) => void,
  *   ringStart: (x: number, y: number) => void,
  *   ringMove: (x: number, y: number) => void,
@@ -288,7 +289,7 @@ export function createTouchGestures(hooks) {
       } else if (v.zoom <= 1) {
         // Apply shelf momentum fling on quick flicks, or settle immediately if resting.
         const { vx, vy } = velocity(time)
-        if (Math.hypot(vx, vy) >= FLING_MIN_V) {
+        if (Math.hypot(vx, vy) >= FLING_MIN_V && !hooks.still?.()) {
           const scale = pullScale(v.width)
           const flingMs = 180
           const fdx = vx * flingMs

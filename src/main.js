@@ -529,6 +529,12 @@ function drawBeams() {
 /** Returns whether any case is still on its way to the view. */
 function travel(/** @type {number} */ dt) {
   clock += dt
+  // With the system's less motion, a change of view is made at once.
+  if (restful.matches) {
+    const changes = rows.step(dt) || mix[state.view] !== 1
+    if (changes) settleView()
+    return changes
+  }
   const goal = only(state.view)
   let far = 0
   const next = { ...mix }
@@ -904,12 +910,13 @@ function step(/** @type {number} */ dt) {
     if (state.fade === 0) {
       state.then()
       state.then = null
-      state.since = 0
+      state.since = restful.matches ? 60 : 0
       state.fade = 1
     }
   }
-  state.scroll = toward(state.scroll, state.goal, 9, dt)
-  if (!hand.down) state.side = toward(state.side, 0, 9, dt)
+  // With less motion, what is on its way is there.
+  state.scroll = restful.matches ? state.goal : toward(state.scroll, state.goal, 9, dt)
+  if (!hand.down) state.side = restful.matches ? 0 : toward(state.side, 0, 9, dt)
   keepPin()
   if (stepSnake(dt)) moving = true
   if (travel(dt)) moving = true
@@ -924,8 +931,8 @@ function step(/** @type {number} */ dt) {
   }
   const goal = c.opening ? 1 : 0
   moving ||= c.open !== goal
-  c.open = toward(c.open, goal, 7.5, dt)
-  if (!hand.down && Math.abs(c.dyaw) + Math.abs(c.dpitch) > 0.002) {
+  c.open = restful.matches ? goal : toward(c.open, goal, 7.5, dt)
+  if (!restful.matches && !hand.down && Math.abs(c.dyaw) + Math.abs(c.dpitch) > 0.002) {
     c.yaw += c.dyaw * dt
     c.pitch += c.dpitch * dt
     c.dyaw *= Math.exp(-3.2 * dt)
@@ -1864,6 +1871,7 @@ function endRing(/** @type {boolean} */ seeks) {
 }
 /** What fingers do. A mouse and a pen have their own way, below. */
 const fingers = createTouchGestures({
+  still: () => restful.matches,
   view: () => ({
     chosen: state.chosen !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, zoom: zoom.toZ, busy: Boolean(state.then),
     width: canvas.clientWidth, height: canvas.clientHeight, pull: viewOf(state.view).pull, rows: viewOf(state.view).rows ?? 0
@@ -2122,7 +2130,11 @@ function stepBack() {
 }
 const turn = (/** @type {number} */ yaw, /** @type {number} */ pitch) => {
   pinHere()
-  if (state.chosen) Object.assign(state.chosen, yaw ? { dyaw: yaw } : { dpitch: pitch })
+  const c = state.chosen
+  if (!c) return
+  // With less motion there is no spin to die away: each press, or repeat of a held key, is one step.
+  if (restful.matches) Object.assign(c, { yaw: c.yaw + yaw / 14, pitch: c.pitch + pitch / 14 })
+  else Object.assign(c, yaw ? { dyaw: yaw } : { dpitch: pitch })
 }
 
 /**
@@ -2777,7 +2789,7 @@ zoomRest(true)
 menu.draw()
 wake()
 void signature?.over.then(() => {
-  state.since = 0
+  state.since = restful.matches ? 60 : 0
   wake()
   void bringTouches()
 })
