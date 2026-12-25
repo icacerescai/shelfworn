@@ -45,7 +45,7 @@ test('an album with CD 1 and CD 2 is one case with two discs, and each disc play
     // The page asks for the discs' art with `?disc=`: each has its own, or the second has none.
     const stop = library.complete({ ask: async () => ({}), picture: async () => null, medium: async () => JPEG, media: async (_, most) => [JPEG, Buffer.from(JPEG)].slice(0, most) }, { wait: pause })
     for (let i = 0; i < 300 && (!(await library.discArt(twice.id, 2)) || library.status().asking); i++) await pause()
-    stop()
+    await stop()
     assert.deepEqual((await library.discArt(twice.id, 1))?.bytes, JPEG)
     assert.deepEqual((await library.discArt(twice.id, 2))?.bytes, JPEG)
 

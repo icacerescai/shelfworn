@@ -41,7 +41,7 @@ test('nested selections, tagged discs, symbols, lyrics, and cached medium art', 
     const stop = library.complete({ ask: async () => ({}), picture: async () => null, medium: async (id) => (asked = id, JPEG) }, { wait: pause })
     for (let i = 0; i < 300 && (!(await library.discArt(id)) || library.status().asking); i++) await pause()
     await pause()
-    stop()
+    await stop()
     assert.equal(asked, release)
     assert.deepEqual((await library.discArt(id))?.bytes, JPEG)
     const again = await openLibrary({ data: join(root, 'data') })

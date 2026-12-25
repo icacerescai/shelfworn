@@ -501,10 +501,13 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
 
   /**
    * Looks for what the files do not say, one disc after another, for as long as the program is open.
-   * @param {Omit<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'> & Partial<Pick<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'>>} out @param {{ wait?: (ms: number) => Promise<void> }} [how] @returns {() => void} to stop
+   * @param {Omit<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'> & Partial<Pick<ReturnType<typeof import('./online.mjs').createOnline>, 'medium' | 'media'>>} out @param {{ wait?: (ms: number) => Promise<void> }} [how]
+   * @returns {() => Promise<void>} to stop: it settles when the lookups have ended, and nothing more of theirs is written
    */
   function complete(out, { wait } = {}) {
     let on = true
+    /** Ends this one's rest: `wakeComplete` is the latest to rest, which may be another's. */
+    let rouse = () => {}
     const restUntil = (/** @type {number} */ ms) => new Promise((resolve) => {
       /** @type {ReturnType<typeof setTimeout> | null} */
       let timer = null
@@ -516,7 +519,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         if (wakeComplete === done) wakeComplete = () => {}
         resolve(undefined)
       }
-      wakeComplete = done
+      wakeComplete = rouse = done
       if (!Number.isFinite(ms)) return
       const delay = Math.min(ms, LONG_WAIT)
       if (wait) void wait(delay).then(done)
@@ -525,7 +528,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         timer.unref()
       }
     })
-    void (async () => {
+    const ended = (async () => {
       let rest = REST
       const hasMedia = Boolean(out.medium || out.media)
       while (on) {
@@ -643,6 +646,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       onlineAbort.abort()
       onlineAbort = new AbortController()
       wakeComplete()
+      rouse()
+      return ended
     }
   }
 

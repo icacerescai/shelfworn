@@ -78,8 +78,9 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       if (data.session !== session || !tape) return
       const before = current(tape).index
       tape.played = data.played
-      tape.rate = data.rate
-      tape.scratching = data.scratching
+      // Once paused, how the disc moves is what pause() leaves it at. A report the reel sent before it heard of that
+      // can be read after, and the disc would be in a hand, going backwards, until the next one.
+      if (!tape.paused) Object.assign(tape, { rate: data.rate, scratching: data.scratching })
       const sounding = !data.done && !data.starved
       if (data.done) tape = null
       if (!tape || sounding !== tape.sounding || current(tape).index !== before) {
