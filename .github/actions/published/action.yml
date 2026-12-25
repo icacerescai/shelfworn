@@ -2,7 +2,7 @@ name: Published
 description: A file of a published release, from the cache. A download counts as somebody taking the app, so it is fetched only when the cache has none. Its SHA-256, pinned in tools/published.json, is checked every time.
 inputs:
   release:
-    description: Its tag, as in tools/published.json.
+    description: Its name in tools/published.json, which is its tag unless that says another.
     required: true
 outputs:
   path:
@@ -19,7 +19,7 @@ runs:
           const { RELEASE } = process.env, pin = require("./tools/published.json")[RELEASE]
           if (!pin) throw new Error(`tools/published.json has no ${RELEASE}`)
           const path = `${require("node:os").homedir()}/.shelfworn-published/${RELEASE}/${pin.file}`.replaceAll("\\", "/")
-          console.log(`file=${pin.file}\nsha256=${pin.sha256}\npath=${path}`)
+          console.log(`tag=${pin.tag ?? RELEASE}\nfile=${pin.file}\nsha256=${pin.sha256}\npath=${path}`)
         ' >> "$GITHUB_OUTPUT"
     # Keyed by the pin too: another pin is another file. Only main's cache is seen by every branch: see published.yml.
     - id: kept
@@ -29,10 +29,10 @@ runs:
         key: published-${{ inputs.release }}-${{ steps.pin.outputs.sha256 }}
     - if: steps.kept.outputs.cache-hit != 'true'
       shell: bash
-      env: { RELEASE: '${{ inputs.release }}', NAME: '${{ steps.pin.outputs.file }}', TO: '${{ steps.pin.outputs.path }}' }
+      env: { TAG: '${{ steps.pin.outputs.tag }}', NAME: '${{ steps.pin.outputs.file }}', TO: '${{ steps.pin.outputs.path }}' }
       run: |
         mkdir -p "$(dirname "$TO")"
-        curl -fsSL --retry 3 -o "$TO" "https://github.com/icacerescai/shelfworn/releases/download/$RELEASE/$NAME"
+        curl -fsSL --retry 3 -o "$TO" "https://github.com/icacerescai/shelfworn/releases/download/$TAG/$NAME"
     - shell: bash
       env: { SHA256: '${{ steps.pin.outputs.sha256 }}', AT: '${{ steps.pin.outputs.path }}' }
       run: echo "$SHA256  $AT" | sha256sum -c

@@ -160,7 +160,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['0.1.0', '0.3.0']
+        from: ['0.1.0', '0.3.0', '0.3.2']
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

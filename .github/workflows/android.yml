@@ -110,7 +110,8 @@ jobs:
         include:
           - { part: shelf, discs: 500 }
           - { part: music, discs: 30 }
-          - { part: update, discs: 30 }
+          - { part: update, discs: 30, over: v0.3.1-android }
+          - { part: update, discs: 30, over: v0.3.2-apk }
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -134,7 +135,7 @@ jobs:
       - uses: ./.github/actions/published
         if: matrix.part == 'update'
         id: published
-        with: { release: v0.3.1-android }
+        with: { release: '${{ matrix.over }}' }
       - name: The app itself
         env: { PUBLISHED: '${{ steps.published.outputs.path }}' }
         run: |
@@ -164,7 +165,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:
-          name: android-device-${{ matrix.part }}
+          name: android-device-${{ matrix.part }}${{ matrix.over && format('-{0}', matrix.over) }}
           path: shots/
           if-no-files-found: ignore
           retention-days: 14

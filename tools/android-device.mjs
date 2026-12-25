@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
 import { aroundDisc, discNow } from './hand.mjs'
-import { soundingFlac, wavFile, wordsFile } from './made.mjs'
+import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { startTurn } from './android-turn.mjs'
 
 const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' }, over: { type: 'string' } } })
@@ -277,9 +277,26 @@ try {
       const is = await shell(`dumpsys package ${APP}`)
       return { code: Number(/versionCode=(\d+)/.exec(is)?.[1]), name: /versionName=(\S+)/.exec(is)?.[1] }
     }
-    const knows = () => page(() => ({ discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id), language: localStorage.getItem('language'), touches: localStorage.getItem('touch-volume') }))
-    await page(() => { localStorage.setItem('language', 'es'); localStorage.setItem('touch-volume', '0.25') })
-    const [older, known] = [await installed(), await knows()]
+    const knows = () => page(() => ({ discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id), language: localStorage.getItem('language'), touches: localStorage.getItem('touch-volume'), order: /** @type {any} */ (window).cds.rows.by() }))
+    await page(() => { localStorage.setItem('language', 'es'); localStorage.setItem('touch-volume', '0.25'); localStorage.setItem('order', 'year') })
+    // What lookups had saved for a disc without a cover, without asking anybody.
+    const looked = await page(async (/** @type {number[]} */ jpeg) => {
+      const { id } = /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => !a.hasCover)
+      const found = { discs: { [id]: { asked: Date.now(), about: '', cover: true, mediumChecked: true, medium: false, found: { artist: '', title: '', year: 2002, group: 'legacy', release: null, art: [], tracks: {} } } } }
+      await new Promise((/** @type {(is?: any) => void} */ done, failed) => {
+        const asked = indexedDB.open('shelfworn', 1)
+        asked.onerror = () => failed(asked.error)
+        asked.onsuccess = () => {
+          const change = asked.result.transaction('files', 'readwrite')
+          change.objectStore('files').put(JSON.stringify(found), '/data/found.json')
+          change.objectStore('files').put(new Uint8Array(jpeg), `/data/covers/${id}`)
+          change.oncomplete = done
+          change.onerror = change.onabort = () => failed(change.error)
+        }
+      })
+      return id
+    }, [...JPEG])
+    const [older, known] = [await installed(), { ...await knows(), order: 'year' }]
     await shell('input keyevent 3')
     await wait(8000) // Chromium writes down what a page keeps every few seconds
     await shell('logcat -c')
@@ -291,13 +308,14 @@ try {
     await connect()
     await until(async () => (await state()).shown, 'the shelf, after the update', 60000)
     assert.deepEqual(await knows(), known)
+    assert.ok(await page(async (/** @type {string} */ id) => /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.id === id)?.hasCover && (await fetch(`/api/cover/${id}`)).ok, looked), 'the cover that was looked up is gone')
     assert.equal((await state()).dialog, '', 'it asks for something again')
     assert.equal(await page(() => Boolean(document.getElementById('tutorial')?.hidden)), true, 'existing users are not forced into the tutorial on update')
     assert.equal(await page(() => Boolean(document.getElementById('help-button'))), true, 'existing users still get the ? help button')
     assert.equal(await page('document.documentElement.lang'), 'es')
     await wait(3000)
     await shot('04-updated')
-    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs and the settings`)
+    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up`)
   }
 
   // --- The hand --------------------------------------------------------------------------------------------

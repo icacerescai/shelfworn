@@ -1,5 +1,5 @@
 # Never run this against a person's installation: it removes the installed program afterwards.
-param([Parameter(Mandatory)] [string] $Installer, [Parameter(Mandatory)] [string] $Published, [ValidateSet('0.1.0', '0.2.0', '0.3.0')] [string] $From = '0.1.0')
+param([Parameter(Mandatory)] [string] $Installer, [Parameter(Mandatory)] [string] $Published, [ValidateSet('0.1.0', '0.2.0', '0.3.0', '0.3.2')] [string] $From = '0.1.0')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:RUNNER_TEMP) { throw 'Only for a disposable GitHub Actions runner' }
 $data = Join-Path $env:LOCALAPPDATA 'Shelfworn'

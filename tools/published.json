@@ -2,5 +2,7 @@
   "v0.1.0": { "file": "Shelfworn-Setup.exe", "sha256": "c7b4aa20073a6e22b447354409fdff420ef110fa069323d4c8e6f16e2a18aae7" },
   "v0.2.0": { "file": "Shelfworn-Setup.exe", "sha256": "f58856c71d961f42587bbb6448b8b00b86759ee0ca9e2bcab1489096047a74bb" },
   "v0.3.0": { "file": "Shelfworn-Setup.exe", "sha256": "21c69414effc8ab0c2c6f715d494533be13c6660497bc06f3447356661e29f6a" },
-  "v0.3.1-android": { "file": "Shelfworn-Android.apk", "sha256": "1725ec35ff1b96fffbf0e5794705056849e89c70140ed401ca9d253b590095b6" }
+  "v0.3.2": { "file": "Shelfworn-Setup.exe", "sha256": "2a0ac12e2e682692ebc76664b2d70d01475addc7cb5df747fe49664e7f0a38d1" },
+  "v0.3.1-android": { "file": "Shelfworn-Android.apk", "sha256": "1725ec35ff1b96fffbf0e5794705056849e89c70140ed401ca9d253b590095b6" },
+  "v0.3.2-apk": { "tag": "v0.3.2", "file": "Shelfworn-Android.apk", "sha256": "a15ea6407168476ee5d5677e53216b1d6c253a232b5515e07f5207af158face0" }
 }
