@@ -179,6 +179,7 @@ async function telephone() {
 
     await page.$eval('#more', (e) => /** @type {HTMLButtonElement} */ (e).click())
     await page.waitForSelector('#menu[open]')
+    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click()) // the section with the size
     assert.deepEqual(await sizes(), ['Normal size'], 'the menu at normal size')
     assert.deepEqual(await sizes('Farther'), [], 'the menu a step farther')
     assert.deepEqual(await sizes('Farther'), ['Farther'], 'the menu at the farthest')

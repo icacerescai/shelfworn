@@ -95,14 +95,17 @@ try {
   await press(10); await press(10)
   assert.equal(await cds((c) => c.zoom.toZ), 1, 'L3 goes back')
 
-  // 3. Another group, from the menu.
+  // 3. Another group via keyboard and Letters, years toggle from the menu.
   const goal = await cds((c) => c.state.goal)
+  await page.keyboard.press('PageDown')
+  await wait(400)
+  assert.notEqual(await cds((c) => c.state.goal), goal, 'PageDown goes to the next group')
   await page.click('#more')
   await page.$eval('#menu .section-tab', (e) => /** @type {HTMLElement} */ (e).click())
-  await page.$eval('#menu .tiles button[aria-label="Next group"]', (e) => /** @type {HTMLElement} */ (e).click())
+  const guidesBefore = await cds((c) => c.guides.on)
+  await page.$eval('#menu [data-act="guides"]', (e) => /** @type {HTMLElement} */ (e).click())
+  assert.notEqual(await cds((c) => c.guides.on), guidesBefore, 'Letters, years toggles from the menu')
   await page.keyboard.press('Escape')
-  await wait(400)
-  assert.notEqual(await cds((c) => c.state.goal), goal, 'the menu goes to the next group')
   assert.equal(await page.$eval('#menu .ends', (s) => [...s.querySelectorAll('button')].filter((b) => !b.hidden && /Quit/.test(b.textContent ?? '')).length), 0, 'a page in a browser has nothing to quit')
   console.log('keyboard and pad: menu key, lyric lines, close-up movement and groups passed')
 } finally { await close() }

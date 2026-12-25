@@ -1,13 +1,14 @@
 ﻿import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { SECTIONS, nextSection, controllerLabels, createMenu } from '../src/menu.js'
 import { WORDS } from '../src/words.js'
 import { KEYS, PRESETS } from '../src/video.js'
 
-test('sections stay in order and wrap both ways', () => {
-  assert.deepEqual(SECTIONS, ['music', 'appearance', 'video', 'help'])
-  assert.equal(nextSection(0, -1), 3)
-  assert.equal(nextSection(3, 1), 0)
+test('sections stay in order (Music, Look & Video, Help) and wrap both ways', () => {
+  assert.deepEqual(SECTIONS, ['music', 'look', 'help'])
+  assert.equal(nextSection(0, -1), 2)
+  assert.equal(nextSection(2, 1), 0)
 })
 
 test('controller vendors select the right button labels', () => {
@@ -16,15 +17,36 @@ test('controller vendors select the right button labels', () => {
   assert.deepEqual(controllerLabels('unknown'), { left: 'L', right: 'R', accept: '1', back: '2', extra: '3 4', menu: 'Menu', view: '9', stickLeft: 'L3', stickRight: 'R3' })
 })
 
-test('each section and video hint has words in both languages', () => {
+test('each section, second level, size control and video hint has words in both languages', () => {
+  const needed = [
+    ...SECTIONS.map((name) => `section_${name}`),
+    ...KEYS.map((name) => `video_${name}_hint`),
+    'menu_size', 'menu_fine_video', 'menu_fine_video_sub', 'menu_guide', 'menu_guide_sub',
+    'menu_controls', 'menu_back_section', 'tutorial_label', 'tutorial_skip', 'tutorial_done'
+  ]
   for (const words of Object.values(WORDS)) {
-    for (const key of SECTIONS.map((name) => `section_${name}`).concat(KEYS.map((name) => `video_${name}_hint`))) {
-      assert.ok(/** @type {Record<string, string>} */ (words)[key]?.trim(), key)
-    }
+    for (const key of needed) assert.ok(/** @type {Record<string, string>} */ (words)[key]?.trim(), key)
   }
 })
 
-test('menu polling stops while hidden, paused or off the music section, and keeps gamepad hints working', () => {
+test('CSS limits the fuchsia block to one per screen inside the menu and avoids live blur on coarse/simple glass', () => {
+  const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8')
+  // Inside #menu, only the open section tab uses the fuchsia marker.
+  assert.match(css, /#menu \.section-tab\[aria-current="page"\] span::before/)
+  assert.doesNotMatch(css, /#menu :is\(\.choice button, \.tile\)\[aria-pressed="true"\] span::before/)
+  assert.doesNotMatch(css, /#menu \.wide\[aria-pressed="true"\] span::before/)
+  // White focus border suppresses the fuchsia block on the focused section tab.
+  assert.match(css, /#menu \.section-tab\[aria-current="page"\]:focus-visible span::before/)
+  assert.match(css, /body\.controller-connected #menu \.section-tab\[aria-current="page"\]:focus span::before\s*\{\s*visibility:\s*hidden/)
+  // While #menu is open, #views suppresses its fuchsia block so only one appears on screen.
+  assert.match(css, /body:has\(#menu\[open\]\) #views button\[aria-pressed="true"\]::before\s*\{\s*visibility:\s*hidden/)
+  // Flat smoked glass without live blur on Android / simple glass.
+  assert.match(css, /body\.simple-glass #menu/)
+  assert.match(css, /backdrop-filter:\s*none/)
+})
+
+/** Minimal DOM harness for menu unit tests. */
+function makeHarness() {
   const saved = {
     window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement,
     HTMLInputElement: globalThis.HTMLInputElement, Element: globalThis.Element, addEventListener: globalThis.addEventListener,
@@ -35,7 +57,6 @@ test('menu polling stops while hidden, paused or off the music section, and keep
   /** @type {Map<number, () => void>} */
   const intervals = new Map()
   let nextId = 0
-  let intervalTicks = 0
   let intervalCreated = 0
   const docEvents = new EventTarget()
   const winEvents = new EventTarget()
@@ -66,19 +87,26 @@ test('menu polling stops while hidden, paused or off the music section, and keep
       this.attributes = new Map()
       /** @type {Map<string, Function[]>} */
       this._listeners = new Map()
+      this.focused = false
       const classes = new Set()
+      this._classes = classes
       this.classList = {
-        add: (/** @type {string} */ c) => classes.add(c),
-        remove: (/** @type {string} */ c) => classes.delete(c),
-        contains: (/** @type {string} */ c) => classes.has(c),
+        add: (/** @type {string[]} */ ...cs) => { for (const c of cs) classes.add(c); this._syncClass() },
+        remove: (/** @type {string[]} */ ...cs) => { for (const c of cs) classes.delete(c); this._syncClass() },
+        contains: (/** @type {string} */ c) => classes.has(c) || this.className.split(/\s+/).includes(c),
         toggle: (/** @type {string} */ c, /** @type {boolean} */ f) => {
-          const on = f === undefined ? !classes.has(c) : Boolean(f)
+          const on = f === undefined ? !this.classList.contains(c) : Boolean(f)
           if (on) classes.add(c)
           else classes.delete(c)
+          this._syncClass()
           return on
         }
       }
       this.style = { setProperty() {} }
+    }
+    _syncClass() {
+      const merged = new Set([...this.className.split(/\s+/).filter(Boolean), ...this._classes])
+      for (const c of [...merged]) if (!this._classes.has(c) && !this.className.split(/\s+/).includes(c)) merged.delete(c)
     }
     get firstElementChild() { return this.children[0] ?? null }
     get firstChild() { return this.children[0] ?? (this.textContent ? { textContent: this.textContent } : null) }
@@ -107,7 +135,7 @@ test('menu polling stops while hidden, paused or off the music section, and keep
     matches(sel) {
       return sel.split(',').some((part) => {
         const s = part.trim()
-        if (s === '.section-tab') return this.classList.contains('section-tab') || this.className.split(' ').includes('section-tab')
+        if (s === '.section-tab') return this.classList.contains('section-tab')
         if (s === '.choice button') return this.tagName === 'BUTTON'
         return false
       })
@@ -115,12 +143,30 @@ test('menu polling stops while hidden, paused or off the music section, and keep
     /** @param {string} type @param {Function} fn */
     addEventListener(type, fn) { this._listeners.set(type, [...(this._listeners.get(type) ?? []), fn]) }
     /** @param {any} ev */
-    dispatchEvent(ev) { for (const fn of this._listeners.get(ev.type) ?? []) fn(ev); return true }
-    click() { this.dispatchEvent({ type: 'click', target: this, detail: 1, preventDefault() {} }) }
+    dispatchEvent(ev) {
+      let prevented = false
+      const event = Object.assign(ev, { preventDefault() { prevented = true; ev.defaultPrevented = true } })
+      for (const fn of this._listeners.get(ev.type) ?? []) fn(event)
+      return !prevented
+    }
+    click() { this.dispatchEvent({ type: 'click', target: this, detail: 1 }) }
     showModal() { this.open = true }
     close() { this.open = false; this.dispatchEvent({ type: 'close' }) }
-    focus() {}
-    blur() {}
+    focus() { doc.activeElement = this; this.focused = true }
+    blur() { if (doc.activeElement === this) doc.activeElement = null; this.focused = false }
+    /** @param {any} node @returns {boolean} */
+    contains(node) { return node === this || this.children.some((c) => c instanceof FakeElement && c.contains(node)) }
+    /** @param {(e: FakeElement) => boolean} fn @returns {FakeElement[]} */
+    findAll(fn) {
+      /** @type {FakeElement[]} */
+      const out = []
+      for (const c of this.children) {
+        if (!(c instanceof FakeElement)) continue
+        if (fn(c)) out.push(c)
+        out.push(...c.findAll(fn))
+      }
+      return out
+    }
     /** @param {string} sel @returns {any} */
     querySelector(sel) {
       if (sel === '.hint') return this.children.find((c) => c?.className === 'hint') ?? null
@@ -136,6 +182,7 @@ test('menu polling stops while hidden, paused or off the music section, and keep
   const body = new FakeElement('body')
   const opener = new FakeElement('button', 'more')
   const panel = new FakeElement('dialog', 'menu')
+  /** @type {any} */
   const doc = {
     hidden: false,
     activeElement: null,
@@ -151,7 +198,7 @@ test('menu polling stops while hidden, paused or off the music section, and keep
     removeEventListener: docEvents.removeEventListener.bind(docEvents)
   }
   const fakeWindow = {
-    shelfworn: { version: '0.3.1' },
+    shelfworn: { version: '0.3.2' },
     setInterval: (/** @type {() => void} */ fn) => {
       const id = ++nextId
       intervalCreated++
@@ -168,16 +215,24 @@ test('menu polling stops while hidden, paused or off the music section, and keep
     observe() { this.connected = true }
     disconnect() { this.connected = false }
   }
+  Object.assign(globalThis, {
+    window: fakeWindow, document: doc, HTMLElement: FakeElement, HTMLInputElement: FakeElement, Element: FakeElement,
+    addEventListener: fakeWindow.addEventListener, matchMedia: () => ({ matches: false }),
+    setInterval: fakeWindow.setInterval, clearInterval: fakeWindow.clearInterval,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+    MutationObserver: FakeMutationObserver,
+    localStorage: { getItem: () => null, setItem() {} }
+  })
+  return {
+    FakeElement, doc, body, opener, panel, views, docEvents, winEvents, intervals, observers,
+    get intervalCreated() { return intervalCreated },
+    restore: () => Object.assign(globalThis, saved)
+  }
+}
 
+test('menu polling stops while hidden, paused or off the music section, and keeps gamepad hints working', () => {
+  const h = makeHarness()
   try {
-    Object.assign(globalThis, {
-      window: fakeWindow, document: doc, HTMLElement: FakeElement, HTMLInputElement: FakeElement, Element: FakeElement,
-      addEventListener: fakeWindow.addEventListener, matchMedia: () => ({ matches: false }),
-      setInterval: fakeWindow.setInterval, clearInterval: fakeWindow.clearInterval,
-      requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
-      MutationObserver: FakeMutationObserver,
-      localStorage: { getItem: () => null, setItem() {} }
-    })
     const state = {
       playing: false,
       sounds: 'Album · Artist',
@@ -186,6 +241,7 @@ test('menu polling stops while hidden, paused or off the music section, and keep
       level: 0.8,
       muted: false,
       video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
+      zoom: 1,
       zoomed: false,
       full: false,
       canFill: true,
@@ -200,8 +256,8 @@ test('menu polling stops while hidden, paused or off the music section, and keep
     }
     let nowCalls = 0
     const noop = () => {}
-    const menu = createMenu(/** @type {any} */ (opener), /** @type {any} */ (panel), {
-      act: /** @type {any} */ (Object.fromEntries(['before', 'play', 'after', 'locate', 'mute', 'closer', 'farther', 'normal', 'full', 'first', 'groupBefore', 'groupAfter', 'last', 'guides', 'folders', 'keys', 'touches', 'lyrics', 'report', 'quit'].map((k) => [k, noop]))),
+    const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
+      act: /** @type {any} */ (Object.fromEntries(['before', 'play', 'after', 'locate', 'mute', 'closer', 'farther', 'normal', 'full', 'first', 'groupBefore', 'groupAfter', 'last', 'guides', 'folders', 'keys', 'touches', 'lyrics', 'report', 'quit', 'tutorial'].map((k) => [k, noop]))),
       video: { choose: noop, set: noop },
       changeView: noop, lyricsFocus: () => false, lyricsChoose: () => false,
       gamepad: noop, camera: noop, seek: noop, volume: noop, touchVolume: noop, order: noop, speak: noop,
@@ -209,52 +265,289 @@ test('menu polling stops while hidden, paused or off the music section, and keep
     })
     menu.speak(WORDS.en)
 
-    // 1. Open menu while paused on Music section: 0 intervals armed.
     menu.open()
-    assert.equal(panel.open, true)
-    assert.equal(intervals.size, 0, 'paused menu on Music section starts no interval')
+    assert.equal(h.panel.open, true)
+    assert.equal(h.intervals.size, 0, 'paused menu on Music section starts no interval')
 
-    // 2. Gamepad connected while menu is open still updates prompts and section arrows.
     const padEvent = Object.assign(new Event('gamepadconnected'), { gamepad: { id: 'Vendor: 054c' } })
-    winEvents.dispatchEvent(padEvent)
-    const prompts = panel.children[2]
-    const tabs = panel.children[0]
+    h.winEvents.dispatchEvent(padEvent)
+    const tabs = h.panel.children[0]
+    const prompts = h.panel.children[2]
     assert.equal(prompts.hidden, false, 'gamepad prompt shows while menu is open')
     assert.ok(tabs.children[0].textContent.includes('L1'), 'section arrow shows pad label')
 
-    // 3. Re-open while playing on Music section: 1 interval armed, ticks while visible.
     menu.close()
     state.playing = true
     menu.open()
-    assert.equal(intervals.size, 1, 'playing menu on Music section arms one interval')
-    const tick = () => { for (const fn of [...intervals.values()]) { intervalTicks++; fn() } }
-    tick()
-    assert.equal(intervalTicks, 1)
+    assert.equal(h.intervals.size, 1, 'playing menu on Music section arms one interval')
+    let ticks = 0
+    for (const fn of [...h.intervals.values()]) { ticks++; fn() }
+    assert.equal(ticks, 1)
 
-    // 4. Switching to Appearance / Video / Help stops the interval; back to Music resumes it.
-    tabs.children[2].click() // Appearance (index 1)
-    assert.equal(intervals.size, 0, 'Appearance section clears interval')
-    tabs.children[3].click() // Video (index 2, picked already set)
-    assert.equal(intervals.size, 0, 'Video section with picked preset clears interval')
-    tabs.children[1].click() // Music (index 0)
-    assert.equal(intervals.size, 1, 'returning to Music section while playing re-arms interval')
+    // Switching to Look & Video (index 1) or Help (index 2) clears interval; back to Music resumes it.
+    tabs.children[2].click()
+    assert.equal(h.intervals.size, 0, 'Look & Video section with picked preset clears interval')
+    tabs.children[3].click()
+    assert.equal(h.intervals.size, 0, 'Help section clears interval')
+    tabs.children[1].click()
+    assert.equal(h.intervals.size, 1, 'returning to Music section while playing re-arms interval')
 
-    // 5. Hiding the page clears the interval; returning redraws and re-arms it.
-    doc.hidden = true
-    docEvents.dispatchEvent(new Event('visibilitychange'))
-    assert.equal(intervals.size, 0, 'hidden page clears menu interval')
+    h.doc.hidden = true
+    h.docEvents.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(h.intervals.size, 0, 'hidden page clears menu interval')
     const callsBeforeShow = nowCalls
-    doc.hidden = false
-    docEvents.dispatchEvent(new Event('visibilitychange'))
+    h.doc.hidden = false
+    h.docEvents.dispatchEvent(new Event('visibilitychange'))
     assert.ok(nowCalls > callsBeforeShow, 'returning to visibility redraws menu')
-    assert.equal(intervals.size, 1, 'returning to visibility re-arms playing menu interval')
+    assert.equal(h.intervals.size, 1, 'returning to visibility re-arms playing menu interval')
 
-    // 6. Closing clears interval and disconnects #fresh observer.
     menu.close()
-    assert.equal(intervals.size, 0)
-    assert.ok(observers.every((o) => !o.connected))
-    assert.ok(intervalCreated >= 1)
+    assert.equal(h.intervals.size, 0)
+    assert.ok(h.observers.every((o) => !o.connected))
+    assert.ok(h.intervalCreated >= 1)
   } finally {
-    Object.assign(globalThis, saved)
+    h.restore()
+  }
+})
+
+test('every section, second level, size control, tutorial trigger and Back focus restoration work cleanly', () => {
+  const h = makeHarness()
+  try {
+    /** @type {string[]} */
+    const called = []
+    const state = {
+      playing: false,
+      sounds: 'Glass Horizon · Amber Signal',
+      place: { at: 40, of: 200 },
+      seeks: true,
+      level: 0.75,
+      muted: false,
+      video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
+      zoom: 1.25,
+      zoomed: true,
+      full: false,
+      canFill: true,
+      order: 'artist',
+      guides: true,
+      touches: true,
+      touchLevel: 0.8,
+      lyrics: true,
+      folders: true,
+      reports: true,
+      language: 'en'
+    }
+    const act = /** @type {any} */ (Object.fromEntries(
+      ['before', 'play', 'after', 'locate', 'mute', 'closer', 'farther', 'normal', 'full', 'first', 'groupBefore', 'groupAfter', 'last', 'guides', 'folders', 'keys', 'touches', 'lyrics', 'report', 'quit', 'tutorial']
+        .map((k) => [k, () => void called.push(k)])
+    ))
+    const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
+      act,
+      video: { choose: (p) => void called.push(`preset:${p}`), set: (k, v) => void called.push(`set:${k}:${v}`) },
+      changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
+      gamepad() {}, camera() {}, seek() {}, volume() {}, touchVolume() {}, order: (by) => void called.push(`order:${by}`), speak: (l) => void called.push(`lang:${l}`),
+      now: () => state
+    })
+    menu.speak(WORDS.en)
+
+    // Open directly to Help (used by the "?" button on the shelf).
+    menu.openSection('help')
+    assert.equal(h.panel.open, true)
+    const tabs = h.panel.children[0].findAll((/** @type {any} */ e) => e.classList.contains('section-tab'))
+    assert.equal(tabs.length, 3)
+    assert.equal(tabs[2].getAttribute('aria-current'), 'page')
+    assert.equal(h.doc.activeElement, tabs[2], 'opening Help focuses the Help tab')
+
+    // Help second level: Keys & controls opens, Back / cancel returns to Help level 1 and restores focus.
+    const openControls = h.panel.findAll((e) => e.dataset.sub === 'controls')[0]
+    assert.ok(openControls, 'Help has second-level trigger for Controls')
+    openControls.click()
+    const helpControls = h.panel.findAll((e) => e.classList.contains('help-controls'))[0]
+    assert.equal(helpControls.hidden, false)
+    const controlsBack = helpControls.findAll((e) => e.classList.contains('sub-back'))[0]
+    assert.equal(h.doc.activeElement, controlsBack, 'entering second level focuses Back header')
+
+    // Canceling dialog (Escape / Android Back) exits second level instead of closing the menu.
+    const closedOnCancel = h.panel.dispatchEvent({ type: 'cancel', cancelable: true })
+    assert.equal(closedOnCancel, false, 'cancel from second level is intercepted')
+    assert.equal(helpControls.hidden, true)
+    assert.equal(h.panel.open, true)
+    assert.equal(h.doc.activeElement, openControls, 'leaving second level restores focus to trigger')
+
+    // Tutorial repeat trigger in Help closes the menu and calls tutorial().
+    const guideBtn = h.panel.findAll((e) => e.dataset.act === 'tutorial')[0]
+    assert.ok(guideBtn, 'Help has Interactive guide button')
+    guideBtn.click()
+    assert.equal(h.panel.open, false)
+    assert.ok(called.includes('tutorial'))
+
+    // Look & Video: compact Size control calls farther, closer, normal, and Fine-tune opens Level 2 video settings.
+    menu.openSection('look')
+    assert.equal(tabs[1].getAttribute('aria-current'), 'page')
+    const sizeOut = h.panel.findAll((e) => e.dataset.act === 'farther')[0]
+    const sizeIn = h.panel.findAll((e) => e.dataset.act === 'closer')[0]
+    const sizeReset = h.panel.findAll((e) => e.dataset.act === 'normal')[0]
+    const sizeReadout = h.panel.findAll((e) => e.classList.contains('size-value'))[0]
+    assert.ok(sizeOut && sizeIn && sizeReset && sizeReadout)
+    assert.equal(sizeReadout.textContent, '125%')
+    sizeOut.click()
+    sizeIn.click()
+    sizeReset.click()
+    assert.deepEqual(called.slice(-3), ['farther', 'closer', 'normal'])
+
+    const openVideo = h.panel.findAll((e) => e.dataset.sub === 'video')[0]
+    assert.ok(openVideo, 'Look & Video has second-level trigger for Fine-tune video')
+    openVideo.click()
+    const videoFine = h.panel.findAll((e) => e.classList.contains('video-fine'))[0]
+    assert.equal(videoFine.hidden, false)
+    const cap30 = videoFine.findAll((e) => e.dataset.key === '30')[0]
+    assert.ok(cap30, 'all granular video settings exist in second level')
+    cap30.click()
+    assert.equal(called.at(-1), 'set:cap:30')
+
+    // Exiting video second level restores focus to Fine-tune trigger, and second cancel allows dialog close.
+    assert.equal(h.panel.dispatchEvent({ type: 'cancel', cancelable: true }), false)
+    assert.equal(videoFine.hidden, true)
+    assert.equal(h.doc.activeElement, openVideo)
+    assert.equal(h.panel.dispatchEvent({ type: 'cancel', cancelable: true }), true)
+  } finally {
+    h.restore()
+  }
+})
+
+// Normal is 1, or 0.8 on a phone held upright: the readout is the real size either way.
+for (const [normal, at, farther] of /** @type {const} */ ([[1, '100%', '80%'], [0.8, '80%', '64%']])) test(`Size control keeps Farther enabled at normal size ${at} down to the view limit, shows saved size, and resets with Normal size`, () => {
+  const h = makeHarness()
+  let zoom = /** @type {number} */ (normal)
+  const [farthest, closest] = [0.55, 3.5]
+  /** @type {string[]} */
+  const called = []
+  try {
+    const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
+      act: {
+        before() {}, play() {}, after() {}, locate() {}, mute() {},
+        closer() { zoom = Math.min(closest, zoom * 1.25); called.push('closer') },
+        farther() { zoom = Math.max(farthest, zoom * 0.8); called.push('farther') },
+        normal() { zoom = normal; called.push('normal') },
+        full() {}, first() {}, groupBefore() {}, groupAfter() {}, last() {}, guides() {},
+        folders() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}
+      },
+      video: { choose() {}, set() {} },
+      changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
+      gamepad() {}, camera() {}, seek() {}, volume() {}, touchVolume() {}, order() {}, speak() {},
+      now: () => ({
+        playing: false, sounds: '', place: null, seeks: false, level: 0.8, muted: false,
+        video: { preset: 'auto', values: { scale: 1, aa: 2, glass: 'full', shine: 'soft', shadows: 'off', detail: 6, cap: 0 }, picked: 'high', shape: true },
+        zoom, canZoomOut: zoom > farthest + 0.001, canZoomIn: zoom < closest - 0.001, zoomed: zoom !== normal,
+        full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1,
+        lyrics: null, folders: false, reports: false, language: 'en'
+      })
+    })
+    menu.speak(WORDS.en)
+    menu.openSection('look')
+
+    const sizeOut = h.panel.findAll((e) => e.dataset.act === 'farther')[0]
+    const sizeIn = h.panel.findAll((e) => e.dataset.act === 'closer')[0]
+    const sizeReset = h.panel.findAll((e) => e.dataset.act === 'normal')[0]
+    const sizeReadout = h.panel.findAll((e) => e.classList.contains('size-value'))[0]
+    assert.equal(sizeOut.getAttribute('aria-label'), 'Farther')
+    assert.equal(sizeReset.getAttribute('aria-label'), 'Normal size')
+
+    // At normal size, Farther stays enabled because the view allows going farther; Normal is disabled.
+    assert.equal(sizeReadout.textContent, at)
+    assert.equal(sizeOut.disabled, false)
+    assert.equal(sizeReset.disabled, true)
+
+    // Stepping farther updates the saved-size readout and enables Normal size.
+    sizeOut.click()
+    assert.equal(sizeReadout.textContent, farther)
+    assert.equal(sizeOut.disabled, false)
+    assert.equal(sizeReset.disabled, false)
+
+    // Reaching the view limit disables Farther while keeping Normal size enabled, and the focus on it moves on.
+    zoom = farthest
+    sizeOut.focus()
+    menu.draw()
+    assert.equal(sizeReadout.textContent, '55%')
+    assert.equal(sizeOut.disabled, true)
+    assert.equal(sizeReset.disabled, false)
+    assert.equal(h.doc.activeElement, sizeIn, 'focus left on a greyed button')
+
+    // At the closest, Closer greys instead.
+    zoom = closest
+    sizeIn.focus()
+    menu.draw()
+    assert.deepEqual([sizeIn.disabled, sizeOut.disabled, sizeReset.disabled], [true, false, false])
+    assert.equal(h.doc.activeElement, sizeOut)
+
+    // Normal size invokes the normal action and returns there.
+    sizeReset.click()
+    assert.equal(called.at(-1), 'normal')
+    assert.equal(sizeReadout.textContent, at)
+    assert.equal(sizeOut.disabled, false)
+    assert.equal(sizeReset.disabled, true)
+  } finally {
+    h.restore()
+  }
+})
+
+test('every action the page offers in createMenu has a labeled control in the menu, and shelf jumps keep the menu open', () => {
+  const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  const menuCall = mainSource.slice(mainSource.indexOf('createMenu('))
+  const start = menuCall.indexOf('{', menuCall.search(/\bact:\s*\{/))
+  assert.ok(start >= 0, 'createMenu act block found in src/main.js')
+  // Walk with balanced braces so nested method bodies are skipped and every top-level key in act: { ... } is collected.
+  let depth = 0
+  let flat = ''
+  for (let i = start + 1; i < menuCall.length; i++) {
+    const ch = menuCall[i]
+    if (ch === '{') { depth++; continue }
+    if (ch === '}') {
+      if (depth === 0) break
+      depth--
+      continue
+    }
+    if (depth === 0) flat += ch
+  }
+  const offered = [...flat.matchAll(/(?:^|[,;\n])\s*([a-zA-Z_$][\w$]*)\s*(?::|\()/g)].map((m) => m[1])
+  assert.ok(offered.length >= 20, `parsed ${offered.length} page actions: ${offered.join(', ')}`)
+
+  const h = makeHarness()
+  /** @type {string[]} */
+  const called = []
+  try {
+    const act = Object.fromEntries(offered.map((name) => [name, () => called.push(name)]))
+    const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
+      act: /** @type {any} */ (act),
+      video: { choose() {}, set() {} },
+      changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
+      gamepad() {}, camera() {}, seek() {}, volume() {}, touchVolume() {}, order() {}, speak() {},
+      now: () => ({
+        playing: false, sounds: 'Album · Artist', place: null, seeks: false, level: 0.8, muted: false,
+        video: { preset: 'auto', values: { scale: 1, aa: 2, glass: 'full', shine: 'soft', shadows: 'off', detail: 6, cap: 0 }, picked: 'high', shape: true },
+        zoom: 1, canZoomOut: true, zoomed: true,
+        full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1,
+        lyrics: false, folders: true, reports: true, language: 'en'
+      })
+    })
+
+    for (const [lang, words] of Object.entries(WORDS)) {
+      menu.speak(words)
+      const missing = offered.filter((name) => h.panel.findAll((e) => e.dataset.act === name).length === 0)
+      assert.deepEqual(missing, [], `every offered action has a control in #menu (${lang})`)
+      for (const name of offered) {
+        const control = h.panel.findAll((e) => e.dataset.act === name)[0]
+        assert.ok(control.getAttribute('aria-label')?.trim(), `${name} has accessible label in ${lang}`)
+      }
+    }
+
+    menu.open()
+    for (const jump of ['first', 'groupBefore', 'groupAfter', 'last']) {
+      const btn = h.panel.findAll((e) => e.dataset.act === jump)[0]
+      btn.click()
+      assert.equal(h.panel.open, true, `${jump} keeps the menu open`)
+    }
+    assert.deepEqual(called, ['first', 'groupBefore', 'groupAfter', 'last'])
+  } finally {
+    h.restore()
   }
 })

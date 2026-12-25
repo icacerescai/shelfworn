@@ -292,6 +292,8 @@ try {
     await until(async () => (await state()).shown, 'the shelf, after the update', 60000)
     assert.deepEqual(await knows(), known)
     assert.equal((await state()).dialog, '', 'it asks for something again')
+    assert.equal(await page(() => Boolean(document.getElementById('tutorial')?.hidden)), true, 'existing users are not forced into the tutorial on update')
+    assert.equal(await page(() => Boolean(document.getElementById('help-button'))), true, 'existing users still get the ? help button')
     assert.equal(await page('document.documentElement.lang'), 'es')
     await wait(3000)
     await shot('04-updated')
@@ -537,6 +539,12 @@ try {
     await shell(BACK)
     await until(async () => !(await state()).out, 'Back puts the disc on the shelf')
     await wait(1200)
+    // If the first-run tutorial pill is still waiting on step 4 (open menu), Back dismisses it before leaving.
+    if (await page(() => Boolean(/** @type {any} */ (window).cds?.tutorial?.active()))) {
+      await shell(BACK)
+      await until(async () => !(await page(() => Boolean(/** @type {any} */ (window).cds?.tutorial?.active()))), 'Back skips the tutorial')
+      await wait(400)
+    }
     const top = () => shell('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"')
     await shell(BACK)
     await until(async () => !(await top()).includes(APP), 'Back leaves')

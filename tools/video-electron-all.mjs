@@ -54,7 +54,7 @@ try {
     assert.ok(await page.evaluate(() => /** @type {any} */ (window).chosenBefore?.opening), 'no case is open')
     await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing && (/** @type {any} */ (window).cds.player.position()?.at ?? 0) > 0.1, { timeout: 30000 })
     await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
-    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[2]).click())
+    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
     await new Promise((resolve) => setTimeout(resolve, 1500))
     const initial = await page.evaluate(() => ({ at: /** @type {any} */ (window).cds.player.position().at, href: location.href, dry: /** @type {any} */ (window).dry }))
     /** @type {any[]} */
@@ -94,6 +94,7 @@ try {
       results.push({ group, value, before, after })
     }
     for (const preset of ['auto', 'low', 'medium', 'high', 'ultra', 'auto']) { await sample('preset', preset); await page.screenshot({ path: `${out}/preset-${preset}.png` }) }
+    await page.$eval('#menu [data-sub="video"]', (e) => /** @type {HTMLElement} */ (e).click())
     for (const key of KEYS) {
       const choices = CHOICES[key].map(String)
       for (const value of [...choices, choices[0]]) await sample(key, value)
