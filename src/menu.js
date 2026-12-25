@@ -21,7 +21,7 @@ export function controllerLabels(id) {
 /**
  * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, reports: boolean, language: string }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'keys' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial'} Act
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
@@ -37,6 +37,8 @@ const ICONS = {
   closer: 'M12 6v12M6 12h12', farther: 'M6 12h12',
   normal: 'M5 8V5h3M16 5h3v3M19 16v3h-3M8 19H5v-3M9.5 9.5h5v5h-5z',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', small: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
+  first: 'M19 6l-7 6 7 6M12 12H20M6 5v14', groupBefore: 'M17 6l-6 6 6 6M10 6l-6 6 6 6',
+  groupAfter: 'M7 6l6 6-6 6M14 6l6 6-6 6', last: 'M5 6l7 6-7 6M12 12H4M18 5v14',
   quit: 'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
@@ -234,6 +236,7 @@ export function createMenu(opener, panel, page) {
   const volRow = make('div', 'line vol-row', button('mute', 'round'), level, volSays)
   const orderLabel = make('p', 'sec-label')
   const order = choice(['artist', 'album', 'year'], page.order)
+  const jumpRow = make('div', 'jump-row', button('first', 'jump-btn'), button('groupBefore', 'jump-btn'), button('groupAfter', 'jump-btn'), button('last', 'jump-btn'))
   const guidesState = make('span', 'row-state')
   const guidesBtn = button('guides', 'row-action', guidesState)
   const refresh = make('button', 'row-action refresh-btn')
@@ -242,7 +245,7 @@ export function createMenu(opener, panel, page) {
   const quitBtn = button('quit', 'row-action quit-btn')
   main.append(
     make('section', 'play-block', nowRow, seek, transportRow, volRow),
-    make('section', 'shelf-block', orderLabel, order, guidesBtn),
+    make('section', 'shelf-block', orderLabel, order, jumpRow, guidesBtn),
     make('section', 'ends', refresh, foldersBtn, quitBtn)
   )
 
@@ -438,6 +441,11 @@ export function createMenu(opener, panel, page) {
     shape('mute', now.muted || !now.level ? 'mute' : 'loud', now.muted ? words.menu_unmute : words.menu_mute, '')
     shape('lyrics', 'lyrics', words.menu_lyrics)
     shape('guides', 'guides', words.menu_guides)
+    for (const act of /** @type {const} */ (['first', 'groupBefore', 'groupAfter', 'last'])) {
+      const label = words[/** @type {'menu_first'} */ (`menu_${act}`)]
+      shape(act, act, label, '')
+      if (b(act).title !== label) b(act).title = label
+    }
     shape('folders', 'folders', words.menu_folders)
     shape('quit', 'quit', words.menu_quit)
     shape('farther', 'farther', words.menu_farther, '')
@@ -507,6 +515,7 @@ export function createMenu(opener, panel, page) {
     say(videoBackCrumb, words.section_look)
     say(guideTitle, words.menu_guide)
     say(guideSub, words.menu_guide_sub)
+    if (guideBtn.getAttribute('aria-label') !== `${words.menu_guide} · ${words.menu_guide_sub}`) guideBtn.setAttribute('aria-label', `${words.menu_guide} · ${words.menu_guide_sub}`)
     say(controlsTitle, words.menu_controls)
     say(controlsBackTitle, words.menu_controls)
     say(controlsBackCrumb, words.section_help)

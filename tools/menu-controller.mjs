@@ -157,6 +157,12 @@ try {
   assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Music')
   await pad(13)
   assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu .main')), 'D-pad down enters Music options')
+  for (const jump of ['first', 'groupBefore', 'groupAfter', 'last']) {
+    const label = await page.$eval(`#menu [data-act=${jump}]`, (e) => e.getAttribute('aria-label'))
+    assert.ok(label?.trim(), `${jump} has accessible label`)
+    await page.$eval(`#menu [data-act=${jump}]`, (e) => /** @type {HTMLElement} */ (e).click())
+    assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true, `${jump} keeps menu open`)
+  }
 
   // Look & Video: Size control (closer, farther below 100%, and normal reset) + Movement sounds + Level 2 Fine-tune.
   await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
@@ -207,7 +213,12 @@ try {
         assert.equal(selected.filter((item) => item.marker === 'rgb(224, 86, 143)' && item.current === 'page').length, 1)
         assert.ok(selected.filter((item) => item.current !== 'page').every((item) => item.marker !== 'rgb(224, 86, 143)'))
         assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), mode === 'keyboard')
-        if (shots) {
+        if (i === 0) {
+        const jumpBoxes = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { act: /** @type {HTMLElement} */ (e).dataset.act, w: r.width, h: r.height } }))
+        assert.equal(jumpBoxes.length, 4, 'four shelf jump buttons in Music')
+        assert.ok(jumpBoxes.every((b) => b.w >= 48 && b.h >= 48), `jump targets >= 48px on phone (${JSON.stringify(jumpBoxes)})`)
+      }
+      if (shots) {
           await page.evaluate(() => /** @type {any} */ (window).cds.render())
           await page.screenshot({ path: `shots/menu/desk-${lang}-${['music', 'look', 'help'][i]}-${mode}.png` })
         }
@@ -262,6 +273,11 @@ try {
       const fit = await page.$eval('#menu', (e) => ({ ov: e.scrollWidth - e.clientWidth, blur: getComputedStyle(e).backdropFilter }))
       assert.ok(fit.ov <= 1, `phone 360px overflow on ${lang} tab ${i}`)
       assert.equal(fit.blur, 'none', 'phone menu uses flat smoked glass with no blur')
+      if (i === 0) {
+        const jumpBoxes = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { act: /** @type {HTMLElement} */ (e).dataset.act, w: r.width, h: r.height } }))
+        assert.equal(jumpBoxes.length, 4, 'four shelf jump buttons in Music')
+        assert.ok(jumpBoxes.every((b) => b.w >= 48 && b.h >= 48), `jump targets >= 48px on phone (${JSON.stringify(jumpBoxes)})`)
+      }
       if (shots) {
         await page.evaluate(() => /** @type {any} */ (window).cds.render())
         await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-${['music', 'look', 'help'][i]}.png` })
@@ -285,22 +301,40 @@ try {
     await menuClosed()
   }
   if (shots) {
-    // 320px narrow Spanish + landscape Spanish checks & shots.
-    await page.evaluate(() => /** @type {any} */ (window).cds.speak('es'))
-    await page.setViewport({ width: 320, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.hud.come(60000); /** @type {any} */ (window).cds.render() })
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    await page.tap('#more')
-    await (await page.$$('#menu .section-tab'))[1].tap()
-    await new Promise((resolve) => setTimeout(resolve, 450))
-    await page.evaluate(() => /** @type {any} */ (window).cds.render())
-    await page.screenshot({ path: 'shots/menu/phone-es-320x640-look.png' })
-    await page.setViewport({ width: 800, height: 360, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.render() })
-    await new Promise((resolve) => setTimeout(resolve, 450))
-    await page.evaluate(() => /** @type {any} */ (window).cds.render())
-    await page.screenshot({ path: 'shots/menu/phone-es-800x360-landscape-look.png' })
-    await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
+    // 320px narrow + 800x360 landscape Music and Look captures in EN and ES.
+    for (const lang of ['en', 'es']) {
+      await page.evaluate((l) => /** @type {any} */ (window).cds.speak(l), lang)
+      await page.setViewport({ width: 320, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+      await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.hud.come(60000); /** @type {any} */ (window).cds.render() })
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      await page.tap('#more')
+      await (await page.$$('#menu .section-tab'))[0].tap()
+      await new Promise((resolve) => setTimeout(resolve, 450))
+      const narrowJumps = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height } }))
+      assert.ok(narrowJumps.every((b) => b.w >= 48 && b.h >= 48), `320px jump targets >= 48px (${lang}: ${JSON.stringify(narrowJumps)})`)
+      await page.evaluate(() => /** @type {any} */ (window).cds.render())
+      await page.screenshot({ path: `shots/menu/phone-${lang}-320x640-music.png` })
+      if (lang === 'es') {
+        await (await page.$$('#menu .section-tab'))[1].tap()
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        await page.evaluate(() => /** @type {any} */ (window).cds.render())
+        await page.screenshot({ path: 'shots/menu/phone-es-320x640-look.png' })
+        await (await page.$$('#menu .section-tab'))[0].tap()
+      }
+      await page.setViewport({ width: 800, height: 360, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+      await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.render() })
+      await new Promise((resolve) => setTimeout(resolve, 450))
+      await page.evaluate(() => /** @type {any} */ (window).cds.render())
+      await page.screenshot({ path: `shots/menu/phone-${lang}-800x360-landscape-music.png` })
+      if (lang === 'es') {
+        await (await page.$$('#menu .section-tab'))[1].tap()
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        await page.evaluate(() => /** @type {any} */ (window).cds.render())
+        await page.screenshot({ path: 'shots/menu/phone-es-800x360-landscape-look.png' })
+      }
+      await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
+      await menuClosed()
+    }
   }
   console.log('ok  menu sections, second levels, single fuchsia mark, Size control, tutorial and "?" trigger passed')
 } finally {

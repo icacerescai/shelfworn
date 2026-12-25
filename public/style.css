@@ -253,6 +253,11 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music)[open
 #menu .ends .row-action:not(.refresh-btn) { flex: 1 1 auto; width: auto; }
 #menu .ends .quit-btn { flex: 0 0 auto; color: var(--ash); border-left: 1px solid rgb(245 235 221 / 0.14); border-radius: 0 0.72em 0.72em 0; padding-left: 0.75em; }
 
+/* Compact shelf jump row in Music */
+#menu .jump-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35em; margin: 0.45em 0 0.3em; }
+#menu .jump-btn { height: 2.35em; padding: 0; display: grid; place-items: center; color: var(--cream); background: rgb(245 235 221 / 0.08); box-shadow: inset 0 0 0 1px rgb(245 235 221 / 0.16); border-radius: 0.65em; }
+#menu .jump-btn svg { width: 1.15em; height: 1.15em; }
+
 /* Compact Size control in Look & Video */
 #menu .size-row { display: flex; align-items: center; gap: 0.35em; }
 #menu .size-step { width: 2.5em; height: 2.35em; padding: 0; display: grid; place-items: center; background: rgb(245 235 221 / 0.08); box-shadow: inset 0 0 0 1px rgb(245 235 221 / 0.16); }
@@ -347,7 +352,7 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
 #first-languages[hidden] { display: none; }
 #first-languages button[aria-pressed="true"] { text-decoration: underline; text-decoration-color: var(--pink); text-decoration-thickness: 0.2em; text-underline-offset: 0.3em; }
 @media (hover: hover) and (pointer: fine) {
-  #menu .row-action:hover, #menu .now-row:hover, #menu .tbtn:hover, #menu .size-step:hover, #menu .size-reset:hover, #menu .sub-back:hover { background: rgb(245 235 221 / 0.12); }
+  #menu .row-action:hover, #menu .now-row:hover, #menu .tbtn:hover, #menu .jump-btn:hover, #menu .size-step:hover, #menu .size-reset:hover, #menu .sub-back:hover { background: rgb(245 235 221 / 0.12); }
 }
 
 /* Phone and touch layout fixes: strictly under @media (pointer: coarse) so desktop PC is unchanged. */
@@ -433,7 +438,8 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
   body:not(.controller-connected) #menu .sections .section-arrow { display: none; }
   #menu .sections { gap: 4px; margin-bottom: 8px; padding-bottom: 8px; }
   #menu .sections .section-tab { flex: 1 1 auto; min-height: 48px; min-width: 48px; padding: 12px 6px; font-size: 14px; }
-  #menu .tbtn, #menu .round, #menu .size-step { min-width: 48px; min-height: 48px; }
+  #menu .tbtn, #menu .round, #menu .jump-btn, #menu .size-step { min-width: 48px; min-height: 48px; }
+  #menu .jump-btn { height: 48px; }
   #menu .chip, #menu .size-reset, #menu .row-action, #menu .now-row, #menu .sub-back { min-height: 48px; }
   #menu .choice button { min-height: 48px; font-size: 14px; }
   #menu .touch-slider-row { padding: 0 4px 4px 0; }

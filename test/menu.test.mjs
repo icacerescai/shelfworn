@@ -428,7 +428,7 @@ test('Size control keeps Farther enabled at normal size down to the view limit, 
         farther() { zoom = Math.max(farthest, zoom * 0.8); called.push('farther') },
         normal() { zoom = 1; called.push('normal') },
         full() {}, first() {}, groupBefore() {}, groupAfter() {}, last() {}, guides() {},
-        folders() {}, keys() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}
+        folders() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}
       },
       video: { choose() {}, set() {} },
       changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
@@ -474,6 +474,68 @@ test('Size control keeps Farther enabled at normal size down to the view limit, 
     assert.equal(sizeReadout.textContent, '100%')
     assert.equal(sizeOut.disabled, false)
     assert.equal(sizeReset.disabled, true)
+  } finally {
+    h.restore()
+  }
+})
+
+test('every action the page offers in createMenu has a labeled control in the menu, and shelf jumps keep the menu open', () => {
+  const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  const menuCall = mainSource.slice(mainSource.indexOf('createMenu('))
+  const start = menuCall.indexOf('{', menuCall.search(/\bact:\s*\{/))
+  assert.ok(start >= 0, 'createMenu act block found in src/main.js')
+  // Walk with balanced braces so nested method bodies are skipped and every top-level key in act: { ... } is collected.
+  let depth = 0
+  let flat = ''
+  for (let i = start + 1; i < menuCall.length; i++) {
+    const ch = menuCall[i]
+    if (ch === '{') { depth++; continue }
+    if (ch === '}') {
+      if (depth === 0) break
+      depth--
+      continue
+    }
+    if (depth === 0) flat += ch
+  }
+  const offered = [...flat.matchAll(/(?:^|[,;\n])\s*([a-zA-Z_$][\w$]*)\s*(?::|\()/g)].map((m) => m[1])
+  assert.ok(offered.length >= 20, `parsed ${offered.length} page actions: ${offered.join(', ')}`)
+
+  const h = makeHarness()
+  /** @type {string[]} */
+  const called = []
+  try {
+    const act = Object.fromEntries(offered.map((name) => [name, () => called.push(name)]))
+    const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
+      act: /** @type {any} */ (act),
+      video: { choose() {}, set() {} },
+      changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
+      gamepad() {}, camera() {}, seek() {}, volume() {}, touchVolume() {}, order() {}, speak() {},
+      now: () => ({
+        playing: false, sounds: 'Album · Artist', place: null, seeks: false, level: 0.8, muted: false,
+        video: { preset: 'auto', values: { scale: 1, aa: 2, glass: 'full', shine: 'soft', shadows: 'off', detail: 6, cap: 0 }, picked: 'high', shape: true },
+        zoom: 1, canZoomOut: true, zoomed: true,
+        full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1,
+        lyrics: false, folders: true, reports: true, language: 'en'
+      })
+    })
+
+    for (const [lang, words] of Object.entries(WORDS)) {
+      menu.speak(words)
+      const missing = offered.filter((name) => h.panel.findAll((e) => e.dataset.act === name).length === 0)
+      assert.deepEqual(missing, [], `every offered action has a control in #menu (${lang})`)
+      for (const name of offered) {
+        const control = h.panel.findAll((e) => e.dataset.act === name)[0]
+        assert.ok(control.getAttribute('aria-label')?.trim(), `${name} has accessible label in ${lang}`)
+      }
+    }
+
+    menu.open()
+    for (const jump of ['first', 'groupBefore', 'groupAfter', 'last']) {
+      const btn = h.panel.findAll((e) => e.dataset.act === jump)[0]
+      btn.click()
+      assert.equal(h.panel.open, true, `${jump} keeps the menu open`)
+    }
+    assert.deepEqual(called, ['first', 'groupBefore', 'groupAfter', 'last'])
   } finally {
     h.restore()
   }

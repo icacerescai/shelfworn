@@ -2227,10 +2227,6 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
       menu.close()
       $('to-music').click()
     },
-    keys() {
-      menu.close()
-      showHelp()
-    },
     touches: () => void turnTouches(),
     report: () => void report(),
     tutorial() {
