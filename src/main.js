@@ -2801,11 +2801,15 @@ $('to-music').addEventListener('click', () => {
   void openMusic(words, atFirst?.version ?? 0)
 })
 
+/** The first picture is on its way. */
+let begun = false
 // For tools/: put the page in a state, stop the clock, draw one picture.
 Object.assign(window, {
   cds: {
     state, albums, frames, stage, glass, report, skins, show, choose, leave, toggleLid, wake, bringClose,
     turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
+    /** Before this there is nothing to stop. */
+    get begun() { return begun },
     freeze(/** @type {boolean} */ on) {
       frozen = on
       if (!on) wake()
@@ -2904,19 +2908,19 @@ async function measure() {
 let lastMeasure = null
 
 speak(language)
-await Promise.all([askRoom(), stage.compile()])
+await Promise.all([askRoom(), stage.compile(), Promise.race([readBefore, new Promise((resolve) => setTimeout(resolve, 1500))])])
 fit()
 stage.warm()
 void askPace()
 void measure()
 // Before the first picture, which keeps the page busy for a while: the painters work meanwhile.
-await Promise.race([readBefore, new Promise((resolve) => setTimeout(resolve, 1500))])
 const worn = wearKept()
 // Under the signature they are in their places, with nothing to draw; they come in as it leaves.
 state.since = 60
 zoomRest(true)
 menu.draw()
 wake()
+begun = true
 void signature?.over.then(() => {
   reached('signature left')
   state.since = restful.matches ? 60 : 0
