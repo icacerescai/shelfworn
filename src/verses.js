@@ -9,6 +9,13 @@ const MIDDLE = 0.44 // of its height, where the line that is sung goes
 const START = 0.14 // and where the first one is, when the person moves them
 const EDGE = 0.2 // of its height, where they fade above and below
 const FAINT = 0.4
+/** And the ones not sung while the person looks for one: they are being read. */
+const BROWSED = 0.75
+/** Seconds without a finger before timed words go back to the line that is sung. */
+export const WAIT = 4
+const DOUBLE_TAP = 300 // milliseconds between the two taps that go back at once
+const SLOP = 10 // pixels a finger may stray and still be a tap
+const GLIDE = 325 // milliseconds in which a thrown roll loses two thirds of its speed
 
 /** How much there is of something that fades between two values. */
 const between = (/** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ v) => {
@@ -27,9 +34,10 @@ export const seenAt = (middle, facing) => between(0.26, 0.5, -facing.dot(middle)
 /**
  * Where the words go: how far up, and how much of each line near them is seen.
  * @param {Rows} rows @param {number} room how tall it is @param {number} up what is above it @param {number} lit the line that is sung; -2 when nobody knows
+ * @param {number} [faint] how much of a line that is not sung
  * @returns {{ line: number, seen: number }[]}
  */
-export function seenIn(rows, room, up, lit) {
+export function seenIn(rows, room, up, lit, faint = FAINT) {
   /** @type {{ line: number, seen: number }[]} */
   const all = []
   // The lines go down the page: the first that is in it is found by halves.
@@ -42,7 +50,7 @@ export function seenIn(rows, room, up, lit) {
   for (let line = from; line < rows.length && rows[line].top < up + room; line++) {
     const { top, tall } = rows[line]
     const edge = Math.min(top - up, up + room - top - tall) / room
-    const seen = between(-0.02, EDGE, edge) * (lit === -2 || lit === line ? 1 : FAINT)
+    const seen = between(-0.02, EDGE, edge) * (lit === -2 || lit === line ? 1 : faint)
     if (seen > 0.01) all.push({ line, seen })
   }
   return all
@@ -65,60 +73,143 @@ export function createVerses(beside, seek, canSeek) {
   let rows = []
   /** @type {Map<number, number>} */
   let seen = new Map()
-  /** How far the person moved them, in centimetres (or px when stacked). */
-  let moved = 0
+  /**
+   * Where the person put them, in the units of `scale`: what is above the box. Null when they have not: timed words are
+   * then with the song, and the others at their first line.
+   * @type {number | null}
+   */
+  let hand = null
+  let up = 0 // pixels of the roll above the box, as last drawn
   let refit = 0
+  let back = 0 // the wait to go back to the sung line
+  let coast = 0 // the picture of a throw that comes next
+  let tap = 0 // a first tap, waiting to know whether it is one of two
 
-  // Touch vertical scroll for unsynced lyrics so dragging words scrolls them instead of spinning the case.
-  /** @type {{ id: number, x: number, y: number, startX: number, startY: number, locked: boolean } | null} */
+  /** @type {{ id: number, x: number, y: number, locked: boolean, trail: { y: number, time: number }[] } | null} */
   let drag = null
+  /** Whether the last touch moved them: the click that ends it is not one. */
+  let dragged = false
+  const stop = () => {
+    clearTimeout(back)
+    clearTimeout(tap)
+    cancelAnimationFrame(coast)
+    back = tap = coast = 0
+    box.classList.remove('held')
+  }
+  /** With the song again, or at the first line. */
+  function follow() {
+    stop()
+    hand = null
+    settle()
+  }
+  /** Nothing moves them now: timed words go back after a while. */
+  function rest() {
+    box.classList.remove('held')
+    clearTimeout(back)
+    if (shown?.times && hand !== null) back = window.setTimeout(follow, WAIT * 1000)
+  }
+  /** Moves them so many pixels up the page. @param {number} by */
+  function take(by) {
+    if (!scale) return
+    hand = (up + by) / scale
+    settle()
+  }
+  /** What a finger leaves them with when it goes while moving. @param {number} speed pixels a millisecond, up the page */
+  function throwOn(speed) {
+    let last = performance.now()
+    const step = () => {
+      const now = performance.now()
+      const ms = Math.min(48, now - last)
+      last = now
+      const before = up
+      take(speed * ms)
+      speed *= Math.exp(-ms / GLIDE)
+      if (Math.abs(speed) < 0.05 || (ms > 4 && Math.abs(up - before) < 0.01)) return rest()
+      coast = requestAnimationFrame(step)
+    }
+    coast = requestAnimationFrame(step)
+  }
+
+  /**
+   * How fast a finger was going as it left, in pixels a millisecond up the page: none if it had stopped. A busy phone
+   * can bring fewer than two moves in the last tenth of a second: the two last ones say it then.
+   * @param {{ y: number, time: number }[]} trail @param {number} now
+   */
+  function speedOf(trail, now) {
+    const last = trail[trail.length - 1]
+    const recent = trail.filter((p) => last.time - p.time < 100)
+    const first = recent.length > 1 ? recent[0] : trail.at(-2)
+    if (!first || now - last.time > 90 || last.time - first.time < 4) return 0
+    return Math.max(-4, Math.min(4, (first.y - last.y) / (last.time - first.time)))
+  }
+
+  // A finger on the words moves them, and nothing else: not the case, the shelf nor the song.
   box.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || !shown || shown.times || !box.classList.contains('on')) return
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, locked: false }
+    // A mouse's click is no finger's: whatever the last touch did, it counts.
+    if (e.pointerType !== 'touch') return void (dragged = false)
+    if (drag || !shown || !box.classList.contains('on')) return
+    // A finger that catches a throw stops it, and chooses nothing.
+    dragged = coast !== 0
+    cancelAnimationFrame(coast)
+    clearTimeout(back)
+    coast = 0
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, locked: false, trail: [{ y: e.clientY, time: e.timeStamp }] }
   })
   box.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return
-    const dy = e.clientY - drag.y
     if (!drag.locked) {
-      const tx = Math.abs(e.clientX - drag.startX)
-      const ty = Math.abs(e.clientY - drag.startY)
-      if (Math.hypot(tx, ty) < 10) return
-      if (tx > ty * 1.5) { drag = null; return }
+      const across = Math.abs(e.clientX - drag.x)
+      const along = Math.abs(e.clientY - drag.y)
+      if (Math.hypot(across, along) < SLOP) return
+      dragged = true
+      if (across > along * 1.5) return
       drag.locked = true
+      clearTimeout(tap)
+      tap = 0
       box.setPointerCapture?.(e.pointerId)
+      // From where they are seen, which on the way back to the sung line is not yet where they go.
+      up = -parseFloat(getComputedStyle(roll).translate.split(' ')[1] ?? '0') || 0
+      box.classList.add('held')
     }
-    drag.x = e.clientX
-    drag.y = e.clientY
     e.stopPropagation()
-    if (scale > 0) {
-      moved -= dy / scale
-      settle()
-    }
+    // The first move takes what the finger went before it was known to be a drag.
+    const last = drag.trail.length > 1 ? drag.trail[drag.trail.length - 1].y : drag.y
+    drag.trail.push({ y: e.clientY, time: e.timeStamp })
+    if (drag.trail.length > 8) drag.trail.shift()
+    take(last - e.clientY)
   })
-  const stopDrag = (/** @type {PointerEvent} */ e) => { if (drag && e.pointerId === drag.id) drag = null }
-  box.addEventListener('pointerup', stopDrag)
-  box.addEventListener('pointercancel', stopDrag)
+  for (const what of /** @type {const} */ (['pointerup', 'pointercancel'])) {
+    box.addEventListener(what, (e) => {
+      if (!drag || e.pointerId !== drag.id) return
+      const { locked, trail } = drag
+      drag = null
+      const speed = locked && what === 'pointerup' ? speedOf(trail, e.timeStamp) : 0
+      if (Math.abs(speed) > 0.3 && !matchMedia('(prefers-reduced-motion: reduce)').matches) throwOn(speed)
+      else rest()
+    })
+  }
 
   const lines = () => /** @type {HTMLCollectionOf<HTMLElement>} */ (roll.children)
   function settle() {
     if (!shown || !scale) return
     const room = stacked ? (box.clientHeight || 280) : ROOM.height * scale
     const last = rows[rows.length - 1]
-    let up = 0
-    if (shown.times) {
-      const row = rows[Math.max(0, lit)]
-      up = row ? row.top + row.tall / 2 - room * MIDDLE : 0
-    } else {
-      const limit = (last ? last.top + last.tall : 0) / scale - (room / scale) * (1 - 2 * START)
-      moved = Math.max(0, Math.min(moved, Math.max(0, limit)))
-      up = moved * scale - room * START
+    const middle = (/** @type {Rows[number] | undefined} */ row) => (row ? row.top + row.tall / 2 - room * MIDDLE : 0)
+    if (hand === null) up = shown.times ? middle(rows[Math.max(0, lit)]) : -room * START
+    else {
+      // As far as the song would take them, or for words without times, until the last is well inside.
+      const from = shown.times ? middle(rows[0]) : -room * START
+      const to = shown.times ? middle(last) : (last ? last.top + last.tall : 0) - room * (1 - START)
+      up = Math.max(from, Math.min(hand * scale, Math.max(from, to)))
+      hand = up / scale
     }
     roll.style.translate = `0 ${Math.round(-up)}px`
-    const now = new Map(seenIn(rows, room, up, shown.times ? lit : -2).map((r) => [r.line, r.seen]))
-    for (const line of seen.keys()) if (!now.has(line)) { lines()[line].style.opacity = ''; lines()[line].style.pointerEvents = '' }
+    const now = new Map(seenIn(rows, room, up, shown.times ? lit : -2, hand === null ? FAINT : BROWSED).map((r) => [r.line, r.seen]))
+    for (const line of seen.keys()) if (!now.has(line)) { lines()[line].style.opacity = ''; lines()[line].style.pointerEvents = ''; lines()[line].classList.remove('seen') }
     for (const [line, much] of now) if (seen.get(line) !== much) {
       lines()[line].style.opacity = much.toFixed(2)
       lines()[line].style.pointerEvents = shown.times && canSeek() && much > 0.1 ? 'auto' : ''
+      lines()[line].classList.add('seen')
     }
     seen = now
   }
@@ -143,14 +234,25 @@ export function createVerses(beside, seek, canSeek) {
         if (lyrics.times && canSeek()) {
           line.classList.add('seek-line')
           line.tabIndex = -1
-          line.addEventListener('click', () => {
-            const at = lineTime(lyrics, index)
-            if (shown === lyrics && box.classList.contains('on') && canSeek() && at !== null) seek(at)
+          line.addEventListener('click', (e) => {
+            // `detail` is 0 for a key or a pad, which no finger's movement is about.
+            if ((e.detail && dragged) || !((seen.get(index) ?? 0) > 0.1)) return
+            const go = () => {
+              const at = lineTime(lyrics, index)
+              if (shown !== lyrics || !box.classList.contains('on') || !canSeek() || at === null) return
+              follow()
+              seek(at)
+            }
+            if (hand === null || !e.detail) return go()
+            // While they are looked through, two taps go back to the sung line, and one goes to the tapped one.
+            if (tap) return follow()
+            tap = window.setTimeout(go, DOUBLE_TAP)
           })
         }
         return line
       }))
-      ;[shown, lit, moved] = [lyrics, -1, 0]
+      stop()
+      ;[shown, lit, hand, drag] = [lyrics, -1, null, null]
       seen = new Map()
       box.classList.toggle('unsynced', !lyrics.times)
       measure()
@@ -179,18 +281,23 @@ export function createVerses(beside, seek, canSeek) {
     },
     /** The person moves them. @param {number} by in lines */
     move(by) {
-      moved += by * (stacked ? 26 : ROOM.letters * 1.5)
-      settle()
+      cancelAnimationFrame(coast)
+      box.classList.remove('held')
+      coast = 0
+      take(by * (stacked ? 26 : ROOM.letters * 1.5 * scale))
     },
     /** How much of them there is. @param {number} much */
     show(much) {
       box.style.opacity = much.toFixed(3)
       box.classList.toggle('on', much > 0)
+      // Put away, they are with the song again when they come back.
+      if (much <= 0 && shown?.times && hand !== null) follow()
     },
     /** Portrait screen-space stacked layout below the spinning case. */
     placeStacked() {
       if (!stacked) {
         stacked = true
+        follow() // their sizes are others now
         clearTimeout(refit)
         box.classList.add('stacked')
         Object.assign(box.style, { transform: '', width: '', fontSize: '' })
@@ -208,6 +315,7 @@ export function createVerses(beside, seek, canSeek) {
     place(plane) {
       if (stacked) {
         stacked = false
+        follow()
         box.classList.remove('stacked')
         scale = 0
       }
