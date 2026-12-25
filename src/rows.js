@@ -18,15 +18,16 @@ export const ENDLESS = 72
 /**
  * @template {import('./order.js').Named} T @param {T[]} albums @param {import('./order.js').Order} first
  * @param {boolean} [once] each is seen once: a row that is not long enough to go round has two ends
+ * @param {(id: string) => number} [used] when each was last used: it is asked as a row is put in order, and not again until the next
  */
-export function createRows(albums, first, once = false) {
+export function createRows(albums, first, once = false, used = () => 0) {
   const n = albums.length
   const ends = once && n < ENDLESS
   const half = Math.floor(n / 2)
   let made = 0
   /** @returns {Layer<T>} */
   const layer = (/** @type {import('./order.js').Order} */ by) => {
-    const row = ordered(albums, by)
+    const row = ordered(albums, by, used)
     return { id: made++, by, row, at: new Map(row.map((a, i) => [a.id, i])), base: 0, shift: 0, share: 0, speed: 0 }
   }
   let layers = [{ ...layer(first), share: 1 }]
@@ -41,6 +42,8 @@ export function createRows(albums, first, once = false) {
 
   return {
     by: () => now().by,
+    /** Whether putting them in their order again would move any: something was used since. */
+    outdated: () => ordered(albums, now().by, used).some((a, i) => a !== now().row[i]),
     row: () => now().row,
     /** Whether it has two ends, and does not go round. */
     ends,

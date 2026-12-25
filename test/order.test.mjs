@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { groups, ordered, ORDERS, placeOncePerGroup, sought } from '../src/order.js'
+import { COMIC_ORDERS, groups, orderFor, ordered, orderSays, ORDERS, placeOncePerGroup, sought } from '../src/order.js'
+import { WORDS } from '../src/words.js'
 import { createRows, ENDLESS } from '../src/rows.js'
 import { VIEWS } from '../src/views/index.js'
 import { reachOf } from '../src/views/pose.js'
@@ -16,7 +17,7 @@ test('articles, accents and signs do not change where a name is', () => {
 
 test('each order has its ties settled, whatever the order they come in', () => {
   const all = [disc('a', 'B', 'Two', 1990), disc('b', 'B', 'One', 1990), disc('c', 'A', 'Two', 1990), disc('d', 'A', 'Two', null), disc('e', 'A', 'Two', 1990), disc('f', 'A', 'Disc 10', 1980), disc('g', 'A', 'Disc 2', 1980)]
-  const right = { artist: 'gfcedba', album: 'gfbceda', year: 'gfcebad' }
+  const right = { artist: 'gfcedba', album: 'gfbceda', year: 'gfcebad', recent: 'gfcedba' }
   for (const by of ORDERS) for (const list of [all, [...all].reverse()]) assert.equal(ids(ordered(list, by)), right[by], by)
 })
 
@@ -145,3 +146,46 @@ test('opened in any order, the disc in focus is the one in focus', () => {
     }
   }
 })
+
+test('by when they were used the latest goes first, and what never was follows in the first order', () => {
+  const all = [disc('a', 'D', 'One'), disc('b', 'C', 'One'), disc('c', 'B', 'One'), disc('d', 'A', 'One')]
+  const used = /** @type {Record<string, number>} */ ({ a: 5, c: 9 })
+  assert.equal(ids(ordered(all, 'recent', (id) => used[id] ?? 0)), 'cadb')
+  assert.equal(ids(ordered(all, 'artist', (id) => used[id] ?? 0)), 'dcba', 'the other orders do not ask')
+  assert.deepEqual(groups(ordered(all, 'recent'), 'recent'), [null, null, null, null])
+})
+
+test('volumes go by series, by author with the unsigned last, and by the year they say', () => {
+  const volume = (/** @type {string} */ id, /** @type {string} */ series, /** @type {string} */ author, /** @type {number | null} */ year, n = 1) => ({ id, title: `${series} ${n}`, artist: series, year: null, volume: { author, year } })
+  const all = [volume('a', 'Zed', 'Ana', 2001), volume('b', 'Yet', '', 1990, 10), volume('c', 'Yet', '', null, 2), volume('d', 'Xat', 'Bo', 1999)]
+  assert.equal(ids(ordered(all, 'artist')), 'dcba')
+  assert.equal(ids(ordered(all, 'author')), 'adcb')
+  assert.equal(ids(ordered(all, 'year')), 'bdac')
+  assert.deepEqual(groups(ordered(all, 'author'), 'author').map((g) => g && 'letter' in g && g.letter), ['A', 'B', '#', null])
+  assert.deepEqual(groups(ordered(all, 'year'), 'year').map((g) => g && 'year' in g && g.year), [1990, 1999, 2001, null])
+})
+
+test('each medium has its orders, each of them said in both languages, and an order it has not gives its first', () => {
+  assert.equal(orderFor('author'), 'artist')
+  assert.equal(orderFor('author', COMIC_ORDERS), 'author')
+  assert.equal(orderFor('album', COMIC_ORDERS), 'artist')
+  assert.equal(orderFor(null), 'artist')
+  for (const [medium, orders] of /** @type {const} */ ([['music', ORDERS], ['comics', COMIC_ORDERS], ['all', ORDERS]])) {
+    for (const by of orders) for (const words of Object.values(WORDS)) assert.ok(/** @type {Record<string, string>} */ (words)[orderSays(by, medium)], `${medium} ${by}`)
+  }
+})
+
+test('a row by use stays as it is until it is put in order again', () => {
+  const all = [disc('a', 'A', 'One'), disc('b', 'B', 'One'), disc('c', 'C', 'One')]
+  const used = /** @type {Record<string, number>} */ ({})
+  const rows = createRows(all, 'recent', true, (id) => used[id] ?? 0)
+  assert.equal(rows.outdated(), false)
+  used.c = 1
+  assert.equal(ids(rows.row()), 'abc', 'nothing moves under the hand')
+  assert.equal(rows.outdated(), true)
+  const moved = rows.change('recent', 1)
+  assert.equal(rows.album(1 + moved).id, 'b', 'the one in front stays')
+  assert.equal(ids(rows.row()), 'cab')
+  assert.equal(rows.outdated(), false)
+})
+
