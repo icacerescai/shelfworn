@@ -1,10 +1,11 @@
 // Original made-up cover, spine, flap, and interior page artwork for manga volumes, comics, and companion CDs.
 // Zero published works, zero external images, zero marks of others. Deterministic per volume id.
-import { seeded, spineColours } from '../art.js'
-import { FACES } from '../lettering.js'
-import { kindOf, wearOf } from './metrics.js'
+import { seeded, spineColours } from '../../src/art.js'
+import { FACES } from '../../src/lettering.js'
+import { drawPageBlock } from '../../src/volume/dress.js'
+import { kindOf, wearOf } from '../../src/volume/metrics.js'
 
-/** @typedef {import('./metrics.js').Volume} Volume */
+/** @typedef {import('../../src/volume/metrics.js').Volume} Volume */
 /** @typedef {{ image: HTMLCanvasElement | OffscreenCanvas, width: number, height: number }} PagePicture */
 
 /**
@@ -790,56 +791,6 @@ export function drawComicInsideCover(volume) {
 }
 
 /**
- * Draws the fine striated paper block edge texture (fore-edge, top, bottom) with subtle yellowing.
- * @param {Volume} volume
- * @param {number} [w]
- * @param {number} [h]
- */
-export function drawPageBlock(volume, w = 256, h = 512) {
-  const { c, g } = makeCanvas(w, h)
-  const wear = wearOf(volume.id)
-  const rand = seeded(`${volume.id}:pages`)
-  const sheets = Math.max(16, Math.min(180, Math.round(volume.pages / 2)))
-
-  // Base cream paper with subtle deterministic yellowing
-  const yMix = wear.yellowing
-  const r0 = Math.round(244 - yMix * 16)
-  const g0 = Math.round(237 - yMix * 26)
-  const b0 = Math.round(220 - yMix * 48)
-  g.fillStyle = `rgb(${r0},${g0},${b0})`
-  g.fillRect(0, 0, w, h)
-
-  // Fine sheet lines running vertically along UV.x (thickness axis)
-  const lineCount = Math.min(w, Math.max(24, sheets))
-  for (let i = 0; i < lineCount; i++) {
-    const x = (i / lineCount) * w
-    const shade = (rand() - 0.5) * 24
-    const dark = i % 16 === 0 ? -18 : 0 // signature gathering shadow every 16 leaves
-    const rr = Math.max(0, Math.min(255, r0 + shade + dark))
-    const gg = Math.max(0, Math.min(255, g0 + shade * 0.95 + dark))
-    const bb = Math.max(0, Math.min(255, b0 + shade * 0.85 + dark))
-    g.fillStyle = `rgb(${Math.round(rr)},${Math.round(gg)},${Math.round(bb)})`
-    g.fillRect(x, 0, Math.max(1, w / lineCount), h)
-  }
-
-  // Subtle air/light yellowing gradient towards outer exposed edges (top/bottom of paper block)
-  const edgeGrad = g.createLinearGradient(0, 0, 0, h)
-  edgeGrad.addColorStop(0, `rgba(196,158,92,${0.12 + yMix * 0.24})`)
-  edgeGrad.addColorStop(0.15, 'rgba(196,158,92,0)')
-  edgeGrad.addColorStop(0.85, 'rgba(196,158,92,0)')
-  edgeGrad.addColorStop(1, `rgba(196,158,92,${0.14 + yMix * 0.26})`)
-  g.fillStyle = edgeGrad
-  g.fillRect(0, 0, w, h)
-
-  // Tiny paper fibre grain
-  for (let i = 0; i < 40; i++) {
-    g.fillStyle = `rgba(145,120,82,${0.04 + rand() * 0.08})`
-    g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 4 + rand() * 18)
-  }
-  return c
-}
-
-/**
  * Draws an original made-up interior page (B&W inked manga page or full-color comic page)
  * fulfilling the shared PageSource contract `{ image, width, height }`.
  * @param {Volume} volume
@@ -969,17 +920,28 @@ export function drawInteriorPage(volume, pageIndex, width = 512) {
   return { image: c, width, height }
 }
 
-/**
- * Creates a PageSource conforming to the shared contract `(id, page) => { image, width, height }`.
- * @param {Volume[]} volumes
- */
-export function createMockPageSource(volumes) {
-  const byId = new Map(volumes.map((v) => [v.id, v]))
-  /** @param {string} id @param {number} page @returns {PagePicture} */
-  return (id, page) => {
-    const v = byId.get(id) ?? SAMPLE_VOLUMES[0]
-    return drawInteriorPage(v, page)
+/** A sample all drawn: its cover, and what else it wears. @param {Volume} volume @param {number} wide pixels of its cover */
+export function madeUp(volume, wide) {
+  const front = drawFrontCover(volume, wide)
+  return {
+    frontCover: front,
+    dress: {
+      back: drawBackCover(volume, Math.round(wide * 0.72)),
+      spine: drawSpine(volume, front, Math.max(96, Math.round(wide * 0.25))),
+      block: drawPageBlock(volume, 256, 384),
+      inside: kindOf(volume) === 'comic' ? drawComicInsideCover(volume) : solidCanvas('#ece4d4'),
+      flap: drawFlap(volume),
+      page: drawInteriorPage(volume, volume.at, wide).image
+    }
   }
+}
+
+/** @param {string} css */
+function solidCanvas(css) {
+  const { c, g } = makeCanvas(16, 16)
+  g.fillStyle = css
+  g.fillRect(0, 0, 16, 16)
+  return c
 }
 
 /**

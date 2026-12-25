@@ -6,7 +6,7 @@ import { lensFor, only, windowOn } from '../../src/layouts.js'
 import { VIEWS } from '../../src/views/index.js'
 import { DEG } from '../../src/views/pose.js'
 import { CD_SIZE, halfExtentsOf, metricsOf } from '../../src/volume/metrics.js'
-import { SAMPLE_VOLUMES } from '../../src/volume/artwork.js'
+import { SAMPLE_VOLUMES } from './artwork.js'
 
 /**
  * @typedef {{

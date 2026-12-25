@@ -1,10 +1,11 @@
 // What a real volume wears: its own cover, and for what no file has, such as a spine, plain paper in the cover's colours
 // with its series and its number. Nothing is made up: no text that the person's volume does not have.
-import { spineColours } from '../art.js'
-import { drawPageBlock } from './artwork.js'
+import { seeded, spineColours } from '../art.js'
+import { wearOf } from './metrics.js'
 
 /** @typedef {import('./metrics.js').Volume} Volume */
-/** @typedef {{ spine: HTMLCanvasElement, back: HTMLCanvasElement, inside: HTMLCanvasElement, block: HTMLCanvasElement }} Dress */
+/** @typedef {HTMLCanvasElement | OffscreenCanvas} Canvas */
+/** `flap` and `page`: when they are not as the back and the inside. @typedef {{ spine: Canvas, back: Canvas, inside: Canvas, block: Canvas, flap?: Canvas, page?: Canvas }} Dress */
 
 const css = (/** @type {number[]} */ c) => `rgb(${c.map(Math.round).join(',')})`
 /** @param {number} width @param {number} height */
@@ -77,6 +78,56 @@ function spineOf(volume, front, { height, thickness }, pixels) {
   return { spine: c, paper }
 }
 
+/**
+ * Draws the fine striated paper block edge texture (fore-edge, top, bottom) with subtle yellowing.
+ * @param {Volume} volume
+ * @param {number} [w]
+ * @param {number} [h]
+ */
+export function drawPageBlock(volume, w = 256, h = 512) {
+  const { c, g } = sheet(w, h)
+  const wear = wearOf(volume.id)
+  const rand = seeded(`${volume.id}:pages`)
+  const sheets = Math.max(16, Math.min(180, Math.round(volume.pages / 2)))
+
+  // Base cream paper with subtle deterministic yellowing
+  const yMix = wear.yellowing
+  const r0 = Math.round(244 - yMix * 16)
+  const g0 = Math.round(237 - yMix * 26)
+  const b0 = Math.round(220 - yMix * 48)
+  g.fillStyle = `rgb(${r0},${g0},${b0})`
+  g.fillRect(0, 0, w, h)
+
+  // Fine sheet lines running vertically along UV.x (thickness axis)
+  const lineCount = Math.min(w, Math.max(24, sheets))
+  for (let i = 0; i < lineCount; i++) {
+    const x = (i / lineCount) * w
+    const shade = (rand() - 0.5) * 24
+    const dark = i % 16 === 0 ? -18 : 0 // signature gathering shadow every 16 leaves
+    const rr = Math.max(0, Math.min(255, r0 + shade + dark))
+    const gg = Math.max(0, Math.min(255, g0 + shade * 0.95 + dark))
+    const bb = Math.max(0, Math.min(255, b0 + shade * 0.85 + dark))
+    g.fillStyle = `rgb(${Math.round(rr)},${Math.round(gg)},${Math.round(bb)})`
+    g.fillRect(x, 0, Math.max(1, w / lineCount), h)
+  }
+
+  // Subtle air/light yellowing gradient towards outer exposed edges (top/bottom of paper block)
+  const edgeGrad = g.createLinearGradient(0, 0, 0, h)
+  edgeGrad.addColorStop(0, `rgba(196,158,92,${0.12 + yMix * 0.24})`)
+  edgeGrad.addColorStop(0.15, 'rgba(196,158,92,0)')
+  edgeGrad.addColorStop(0.85, 'rgba(196,158,92,0)')
+  edgeGrad.addColorStop(1, `rgba(196,158,92,${0.14 + yMix * 0.26})`)
+  g.fillStyle = edgeGrad
+  g.fillRect(0, 0, w, h)
+
+  // Tiny paper fibre grain
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = `rgba(145,120,82,${0.04 + rand() * 0.08})`
+    g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 4 + rand() * 18)
+  }
+  return c
+}
+
 /** The edges of the pages, one for all that are about as thick: nobody tells one from another. @type {Map<number, HTMLCanvasElement>} */
 const blocks = new Map()
 /** @param {Volume} volume */
@@ -84,7 +135,7 @@ function blockOf(volume) {
   const many = Math.max(16, Math.min(360, Math.round(volume.pages / 60) * 60))
   const was = blocks.get(many)
   if (was) return was
-  const made = /** @type {HTMLCanvasElement} */ (drawPageBlock({ ...volume, id: `pages ${many}`, pages: many }, 128, 128))
+  const made = drawPageBlock({ ...volume, id: `pages ${many}`, pages: many }, 128, 128)
   blocks.set(many, made)
   return made
 }

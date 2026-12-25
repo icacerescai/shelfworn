@@ -11,9 +11,16 @@ android {
         versionCode 6
         versionName new groovy.json.JsonSlurper().parse(file('../../package.json')).version
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        manifestPlaceholders = [label: 'Shelfworn']
+        buildConfigField 'boolean', 'WEB_DEBUG', 'false'
     }
     // Nothing is shrunk: the page calls the bridge, and Android the service, by their names.
-    buildTypes { debug { applicationIdSuffix '.debug' }; release { minifyEnabled false; shrinkResources false } }
+    buildTypes {
+        debug { applicationIdSuffix '.debug'; buildConfigField 'boolean', 'WEB_DEBUG', 'true' }
+        release { minifyEnabled false; shrinkResources false }
+        // As the one that is released, but beside it on the telephone, and its page can be looked at from a PC: only to be tried.
+        trial { initWith release; applicationIdSuffix '.trial'; versionNameSuffix '-trial'; manifestPlaceholders = [label: 'Shelfworn trial']; buildConfigField 'boolean', 'WEB_DEBUG', 'true'; matchingFallbacks = ['release'] }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildFeatures { buildConfig true }
     // The reader of the disc runs in the tests of this PC too, where Android's own calls do nothing.

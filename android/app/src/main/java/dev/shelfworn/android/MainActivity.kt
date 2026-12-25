@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setupWebView() {
-        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        if (BuildConfig.WEB_DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false

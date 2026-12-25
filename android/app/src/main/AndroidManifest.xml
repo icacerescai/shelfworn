@@ -11,7 +11,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <!-- So that it can be asked whether there is anything that chooses a folder. -->
     <queries><intent><action android:name="android.intent.action.OPEN_DOCUMENT_TREE" /></intent></queries>
-    <application android:label="Shelfworn" android:icon="@drawable/ic_launcher" android:banner="@drawable/tv_banner" android:allowBackup="false" android:dataExtractionRules="@xml/no_copies" android:usesCleartextTraffic="false" android:theme="@style/AppTheme">
+    <application android:label="${label}" android:icon="@drawable/ic_launcher" android:banner="@drawable/tv_banner" android:allowBackup="false" android:dataExtractionRules="@xml/no_copies" android:usesCleartextTraffic="false" android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
         </activity>

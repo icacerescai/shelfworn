@@ -20,7 +20,7 @@ import { createVolumeObject } from './volume/volume.js'
 /** What stands in the row for a volume: named as a disc is, so that it is sorted with them. @typedef {Album & { volume: Shelved }} Item */
 /** The lens and the window it is seen through. @typedef {{ fov: number, aspect: number }} Eye */
 /** @typedef {ReturnType<typeof createVolumeObject>} VolumeObject */
-/** @typedef {{ object: VolumeObject, scene: Scene, box: Box3, open: Box3, rtl: boolean, paper: HTMLCanvasElement, used: number }} Made `paper`: what it has inside while it is shut */
+/** @typedef {{ object: VolumeObject, scene: Scene, box: Box3, open: Box3, rtl: boolean, paper: import('./volume/dress.js').Canvas, used: number }} Made `paper`: what it has inside while it is shut */
 /**
  * One that is out of the row, or on its way. `at`: the page it opens at; `front`: it waits in front, shut, for what is not
  * known yet; `print`: the pages it is open at, for its paper.
@@ -139,7 +139,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const size = metricsOf(it)
     const front = frontOf(cover, WIDE, size.height / size.width, it.rtl)
     const dress = dressOf(it, front, size, Math.round(WIDE * 1.4))
-    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, coverWidth: WIDE, frontCover: front, dress })
+    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, frontCover: front, dress })
     const scene = new Scene()
     scene.matrixWorldAutoUpdate = false
     object.group.matrixAutoUpdate = false

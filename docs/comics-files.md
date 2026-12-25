@@ -18,12 +18,10 @@ A `ComicError` with one of these as its `code`: `invalid_zip`, `truncated`, `uns
 
 ## Not yet
 
-- Nothing in the app calls it: no route, no scan of the shelf.
-- Not tried on a telephone.
+- Not tried on a real telephone.
 - No ZIP64 (over 4 GiB or 65,534 files), no ZIP with something in front of it.
 - `width` and `height` are as stored: a rotation said by EXIF or AVIF swaps them on screen. An AVIF gives the largest size it declares.
 - Names that are not UTF-8 show wrong letters; their numbers still order them.
-- This file would go into the Windows installer, which takes all of `server/`.
 
 ## CBR, CB7 and PDF (not done)
 

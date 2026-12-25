@@ -1,8 +1,8 @@
 # The open book
 
-Comics and manga, with pages that follow the finger. Nothing in the app calls it yet: it has a trial page of its own.
+Comics and manga, with pages that follow the finger. A volume taken out of the shelf opens in it: [comics.md](comics.md) says how. It also has a trial page of its own.
 
-## Try it
+## Try it alone
 
 ```
 node tools/reader/build.mjs     # dist/reader
@@ -54,10 +54,10 @@ node tools/reader/measure.mjs [manga|comic]
 node tools/reader/strips.mjs [phone|desk|video] [manga|comic]  # dist/reader-strips
 ```
 
-## For whoever joins the parts
+## What it is given
 
 - `picture(id, n)` gives `{ blob, width, height }`. The size is read again from the picture, so it may be 0.
 - `left(at)` is called at each turn, with the page to be kept as `at`. The last page means finished, and it then opens at the first.
-- `turned(rtl)` is the person's word on the direction. Keep it for the series and give it back as `rtl`.
-- `unsure: true` asks for the direction over the first page. A volume with `rtl: false` may be a comic or a file that does not say: the two need to be told apart where the file is read.
+- `turned(rtl)` is the person's word on the direction, for the whole series.
+- `closed(last)` has the last picture and where each page was, so that the volume can take its place.
 - `music` is `{ playing, title, toggle }`.

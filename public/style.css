@@ -365,6 +365,9 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
 #tutorial .tut-msg { margin: 0; font-size: 0.86em; font-weight: 500; color: #fff; line-height: 1.35; }
 
 #music, #comics { background: rgb(17 14 21 / 0.97); }
+/* The first time it stands over the panel of the music, which is not to be seen through it. */
+#comics { background: rgb(17 14 21); }
+body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
 #path, #comics .add input { border: 1px solid rgb(245 235 221 / 0.35); }
 #first-languages { display: flex; justify-content: center; gap: 1em; }
 #first-languages[hidden] { display: none; }

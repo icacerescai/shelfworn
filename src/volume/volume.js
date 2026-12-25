@@ -1,7 +1,6 @@
 // Builds a complete, articulated, disposable 3D Volume object (manga tankōbon or stapled comic)
-// from the shared contract `{ id, series, number, title, pages, rtl, at }` + optional PageSource.
+// from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
 import { CanvasTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace } from 'three'
-import { drawBackCover, drawComicInsideCover, drawFlap, drawFrontCover, drawInteriorPage, drawPageBlock, drawSpine } from './artwork.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from './geometry.js'
 import { createCoverMaterial, createPaperMaterial, createStapleMaterial } from './materials.js'
 import { metricsOf, wearOf } from './metrics.js'
@@ -9,8 +8,6 @@ import { metricsOf, wearOf } from './metrics.js'
 /**
  * @typedef {import('./metrics.js').Volume} Volume
  * @typedef {import('./metrics.js').VolumeMetrics} VolumeMetrics
- * @typedef {import('./artwork.js').PagePicture} PagePicture
- * @typedef {(id: string, page: number) => PagePicture | Promise<PagePicture>} PageSource
  */
 
 /**
@@ -21,8 +18,8 @@ import { metricsOf, wearOf } from './metrics.js'
  *   metrics: VolumeMetrics,
  *   triangles: number,
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
- *   setPage: (picture: PagePicture | HTMLCanvasElement) => void,
- *   setInside: (picture: HTMLCanvasElement, page?: boolean) => void,
+ *   setPage: (picture: import('./dress.js').Canvas) => void,
+ *   setInside: (picture: import('./dress.js').Canvas, page?: boolean) => void,
  *   setFocus: (much: number) => void,
  *   dispose: () => void
  * }} VolumeObject
@@ -44,34 +41,18 @@ function makeTexture(source, anisotropy) {
 }
 
 /**
- * Builds a tiny solid-colour canvas texture for inner cover board / endpaper.
- * @param {string} css
- */
-function solidCanvas(css) {
-  const c = typeof document !== 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(16, 16)
-  c.width = 16
-  c.height = 16
-  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'))
-  g.fillStyle = css
-  g.fillRect(0, 0, 16, 16)
-  return c
-}
-
-/**
  * Creates a complete 3D manga volume or stapled comic ready for placement in Shelfworn's 6 views
  * and smooth articulated opening into the reader. Every GPU resource created is released by `dispose()`.
  * @param {Volume} volume
  * @param {{
  *   room: import('three').Texture,
  *   anisotropy?: number,
- *   coverWidth?: number,
- *   pageSource?: PageSource,
- *   frontCover?: HTMLCanvasElement | OffscreenCanvas,
- *   dress?: import('./dress.js').Dress
- * }} options `dress`: what the rest of a real volume wears; without it everything is drawn, made up
+ *   frontCover: import('./dress.js').Canvas,
+ *   dress: import('./dress.js').Dress
+ * }} options `dress`: what the rest of it wears
  * @returns {VolumeObject}
  */
-export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 512, pageSource, frontCover: givenCover, dress }) {
+export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, dress }) {
   const metrics = metricsOf(volume)
   const wear = wearOf(volume.id)
   const group = new Group()
@@ -88,21 +69,11 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
   const trackMat = (/** @type {import('three').ShaderMaterial} */ m) => (materials.push(m), m)
   const trackTex = (/** @type {import('three').Texture} */ t) => (textures.push(t), t)
 
-  // Generate or adopt cover, back, spine, page block, and initial first page textures
-  const frontCanvas = givenCover ?? drawFrontCover(volume, coverWidth)
-  const backCanvas = dress?.back ?? drawBackCover(volume, Math.round(coverWidth * 0.72))
-  const spineCanvas = dress?.spine ?? drawSpine(volume, frontCanvas, Math.max(96, Math.round(coverWidth * 0.25)))
-  const pageBlockCanvas = dress?.block ?? drawPageBlock(volume, 256, 384)
-  const initialPage = dress ? { image: dress.inside, width: 4, height: 4 } : pageSource ? pageSource(volume.id, volume.at) : drawInteriorPage(volume, volume.at, coverWidth)
-
-  const frontTex = trackTex(makeTexture(frontCanvas, anisotropy))
-  const backTex = trackTex(makeTexture(backCanvas, anisotropy))
-  const spineTex = trackTex(makeTexture(spineCanvas, anisotropy))
-  const blockTex = trackTex(makeTexture(pageBlockCanvas, anisotropy))
-  let pageTex = makeTexture(
-    initialPage instanceof Promise ? drawInteriorPage(volume, volume.at, Math.round(coverWidth * 0.5)).image : initialPage.image,
-    anisotropy
-  )
+  const frontTex = trackTex(makeTexture(frontCover, anisotropy))
+  const backTex = trackTex(makeTexture(dress.back, anisotropy))
+  const spineTex = trackTex(makeTexture(dress.spine, anisotropy))
+  const blockTex = trackTex(makeTexture(dress.block, anisotropy))
+  let pageTex = makeTexture(dress.page ?? dress.inside, anisotropy)
 
   const frontPivot = new Group()
   frontPivot.name = 'frontPivot'
@@ -131,7 +102,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
 
   if (isComic) {
     const g = createComicGeometry(metrics)
-    const innerTex = trackTex(makeTexture(dress?.inside ?? drawComicInsideCover(volume), anisotropy))
+    const innerTex = trackTex(makeTexture(dress.inside, anisotropy))
     const innerMat = trackMat(createPaperMaterial({ room, map: innerTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const stapleMat = trackMat(createStapleMaterial(room))
     insideMat = innerMat
@@ -152,8 +123,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
     group.add(frontPivot)
   } else {
     const g = createMangaGeometry(metrics)
-    const boardTex = trackTex(makeTexture(solidCanvas('#ece4d4'), 1))
-    const flapTex = trackTex(makeTexture(dress?.back ?? drawFlap(volume), anisotropy))
+    const boardTex = trackTex(makeTexture(dress.inside, 1))
+    const flapTex = trackTex(makeTexture(dress.flap ?? dress.back, anisotropy))
     const boardMat = trackMat(createPaperMaterial({ room, map: boardTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const flapMat = trackMat(createCoverMaterial({ room, map: flapTex, gloss: 0.25, wide: 0.32, sheen: wear.sheen * 0.85, wear: wear.edgeWear, openSign: metrics.openSign }))
     insideMat = boardMat
@@ -179,27 +150,23 @@ export function createVolumeObject(volume, { room, anisotropy = 4, coverWidth = 
 
   let disposed = false
 
-  /** Replaces the interior first page picture (e.g. when async PageSource resolves). @param {PagePicture | HTMLCanvasElement} picture */
+  /** Replaces the interior first page picture . @param {import('./dress.js').Canvas} picture */
   function setPage(picture) {
     if (disposed) return
     // Another size needs another texture: the card keeps the room of the first.
     pageTex.dispose()
-    pageTex = makeTexture(/** @type {HTMLCanvasElement} */ ('image' in picture ? picture.image : picture), anisotropy)
+    pageTex = makeTexture(picture, anisotropy)
     pageMat.uniforms.uMap.value = pageTex
   }
   /** What the inside of the cover shows: the page already read, when it is open at two. @type {import('three').Texture | null} */
   let insideTex = null
-  /** @param {HTMLCanvasElement} picture @param {boolean} [page] it is a page, which the flap would cover */
+  /** @param {import('./dress.js').Canvas} picture @param {boolean} [page] it is a page, which the flap would cover */
   function setInside(picture, page = false) {
     if (disposed) return
     insideTex?.dispose()
     insideTex = makeTexture(picture, anisotropy)
     insideMat.uniforms.uMap.value = insideTex
     if (flap) flap.visible = !page
-  }
-
-  if (initialPage instanceof Promise) {
-    void initialPage.then((pic) => setPage(pic))
   }
 
   /**

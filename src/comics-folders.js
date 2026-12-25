@@ -191,7 +191,7 @@ function createPanel() {
     const chosen = lines.filter((l) => l.on).map((l) => l.path)
     const same = !busy && chosen.length === saved.length && chosen.every((p, i) => p === saved[i])
     saved = chosen
-    if (same) return void follow(++turn, true).then(() => { 
+    if (same) return void follow(++turn, true).then(() => {
       // Read already, what was left out and why: now they are only wanted.
       if (!dialog.open || busy || !volumes) return
       dialog.close()
@@ -211,7 +211,8 @@ function createPanel() {
     async open(to, then) {
       [words, how] = [to, then]
       const mine = ++turn
-      busy = false
+      // Until the server says which folders there are: one put in before would be lost.
+      busy = true
       for (const [e, key] of /** @type {[HTMLElement, keyof Words][]} */ ([[title, 'where_comics'], [choose, 'choose_folder'], [browse, 'browse_folders'], [use, 'browse_add'], [shut, 'browse_close'], [again, 'read_again'], [done, 'comics_show'], [only, 'comics_only_read']])) e.textContent = words[key]
       path.placeholder = words.comics_folder_or_write
       path.setAttribute('aria-label', words.comics_folder_or_write)
@@ -222,7 +223,11 @@ function createPanel() {
       dialog.showModal()
       const told = await comicsNow().catch(() => null)
       if (mine !== turn) return
-      if (!told) return void (says.textContent = words.comics_failed)
+      busy = false
+      if (!told) {
+        draw()
+        return void (says.textContent = words.comics_failed)
+      }
       saved = told.folders.map((f) => f.path)
       take(told)
       if (told.folders.length) return follow(mine, false)

@@ -3,7 +3,7 @@
 import { BoxGeometry, CanvasTexture, Color, Euler, Group, LinearFilter, Mesh, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three'
 import { lensFor, only, reachOf, windowOn } from '../../src/layouts.js'
 import { VIEWS } from '../../src/views/index.js'
-import { createMockPageSource, SAMPLE_DISCS, SAMPLE_VOLUMES } from '../../src/volume/artwork.js'
+import { madeUp, SAMPLE_DISCS, SAMPLE_VOLUMES } from './artwork.js'
 import { auditSixViews } from './audit.js'
 import { createCoverMaterial } from '../../src/volume/materials.js'
 import { beginClose, beginOpen, createOpenState, evaluateOpenPose, stepOpen } from '../../src/volume/motion.js'
@@ -21,7 +21,6 @@ const capBody = /** @type {HTMLElement} */ (document.getElementById('cap-body'))
 const capMeta = /** @type {HTMLElement} */ (document.getElementById('cap-meta'))
 
 const stage = createVolumeStage(canvas)
-const pageSource = createMockPageSource(SAMPLE_VOLUMES)
 const glbParts = await loadCaseGlb('/models/case.glb')
 
 /** @type {(() => void)[]} */
@@ -114,11 +113,11 @@ for (const b of modeBar.querySelectorAll('button')) {
 function buildHero() {
   clearScene()
   const portrait = canvas.clientWidth < canvas.clientHeight
-  const mangaRtl = createVolumeObject(SAMPLE_VOLUMES[0], { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 640, pageSource })
-  const mangaThick = createVolumeObject(SAMPLE_VOLUMES[6], { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 512, pageSource })
-  const mangaLtr = createVolumeObject(SAMPLE_VOLUMES[4], { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 512, pageSource })
-  const comic = createVolumeObject(SAMPLE_VOLUMES[1], { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 640, pageSource })
-  const comicThick = createVolumeObject(SAMPLE_VOLUMES[7], { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 512, pageSource })
+  const mangaRtl = createVolumeObject(SAMPLE_VOLUMES[0], { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(SAMPLE_VOLUMES[0], 640) })
+  const mangaThick = createVolumeObject(SAMPLE_VOLUMES[6], { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(SAMPLE_VOLUMES[6], 512) })
+  const mangaLtr = createVolumeObject(SAMPLE_VOLUMES[4], { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(SAMPLE_VOLUMES[4], 512) })
+  const comic = createVolumeObject(SAMPLE_VOLUMES[1], { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(SAMPLE_VOLUMES[1], 640) })
+  const comicThick = createVolumeObject(SAMPLE_VOLUMES[7], { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(SAMPLE_VOLUMES[7], 512) })
   const all = [mangaRtl, mangaThick, mangaLtr, comic, comicThick]
   for (const o of all) disposers.push(() => o.dispose())
   totalTriangles = all.reduce((s, o) => s + o.triangles, 0)
@@ -288,7 +287,7 @@ function buildSixView() {
       totalTriangles += 180
     } else {
       const vol = SAMPLE_VOLUMES[entry.idx % SAMPLE_VOLUMES.length]
-      const obj = createVolumeObject(vol, { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 384, pageSource })
+      const obj = createVolumeObject(vol, { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(vol, 384) })
       obj.group.position.copy(pose.position)
       obj.group.quaternion.copy(pose.quaternion)
       root.add(obj.group)
@@ -345,7 +344,7 @@ function buildOpenScene() {
       totalTriangles += 180
     } else {
       const nVol = SAMPLE_VOLUMES[(o + 6) % SAMPLE_VOLUMES.length]
-      const nObj = createVolumeObject(nVol, { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 384, pageSource })
+      const nObj = createVolumeObject(nVol, { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(nVol, 384) })
       nObj.group.position.copy(pose.position)
       nObj.group.quaternion.copy(pose.quaternion)
       // Orient RTL shelf neighbors spine-out for visual clarity during the take-out demonstration
@@ -358,7 +357,7 @@ function buildOpenScene() {
     }
   }
 
-  activeOpenObj = createVolumeObject(vol, { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 640, pageSource })
+  activeOpenObj = createVolumeObject(vol, { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(vol, 640) })
   disposers.push(() => activeOpenObj?.dispose())
   root.add(activeOpenObj.group)
   totalTriangles += activeOpenObj.triangles
@@ -541,7 +540,7 @@ function buildSeriesProposal() {
   b1.add(box100)
 
   // Vol. 1 cover front peeking alongside the slipcase spine + pink bookmark ribbon peeking over top
-  const vol1 = createVolumeObject(SAMPLE_VOLUMES[0], { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 256, pageSource })
+  const vol1 = createVolumeObject(SAMPLE_VOLUMES[0], { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(SAMPLE_VOLUMES[0], 256) })
   vol1.group.position.set(1.25, 0, 2.15)
   vol1.group.rotation.set(0.08, -0.34, 0)
   disposers.push(() => vol1.dispose())
@@ -552,7 +551,7 @@ function buildSeriesProposal() {
   ribbon1.rotation.set(0.15, -0.34, -0.08)
   b1.add(ribbon1)
 
-  const otherManga = createVolumeObject(SAMPLE_VOLUMES[2], { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 256, pageSource })
+  const otherManga = createVolumeObject(SAMPLE_VOLUMES[2], { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(SAMPLE_VOLUMES[2], 256) })
   otherManga.group.position.set(8.6, 0, -1.5)
   otherManga.group.rotation.set(0, -1.25, 0)
   disposers.push(() => otherManga.dispose())
@@ -588,7 +587,7 @@ function buildSeriesProposal() {
     const num = 40 + k
     const isCurrent = num === 42
     const vData = { ...SAMPLE_VOLUMES[11], id: `manga-kiri-${num}`, number: num, pages: 184 + ((num * 17) % 48) }
-    const obj = createVolumeObject(vData, { room: stage.room, anisotropy: stage.anisotropy, coverWidth: 256, pageSource })
+    const obj = createVolumeObject(vData, { room: stage.room, anisotropy: stage.anisotropy, ...madeUp(vData, 256) })
     const x = (k - 2.5) * 3.15
     obj.group.position.set(x, isCurrent ? 1.4 : 0, isCurrent ? 6.2 : -Math.abs(k - 2.5) * 1.1)
     obj.group.rotation.set(0.06, isCurrent ? -0.28 : -1.24 + (k - 2.5) * 0.06, 0)
