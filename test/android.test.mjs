@@ -186,7 +186,7 @@ test('the page made for Android asks for nothing outside, and carries the licenc
   const html = await readFile(join(web, 'index.html'), 'utf8')
   assert.match(html, /content-security-policy" content="default-src 'none'/)
   assert.doesNotMatch(html, /importmap|https?:\/\//)
-  for (const file of ['src/main.js', 'src/painter.js', 'library.js', 'models/case.glb', 'models/double.glb', 'font/schibsted-grotesk.woff2']) assert.ok((await stat(join(web, file))).size > 1000, file)
+  for (const file of ['src/main.js', 'src/painter.js', 'library.js', 'models/case.glb', 'models/double.glb', 'font/schibsted-grotesk.woff2', 'font/literata-latin.woff2']) assert.ok((await stat(join(web, file))).size > 1000, file)
   const licences = await readFile(join(web, 'licences.txt'), 'utf8')
   assert.ok(licences.startsWith(`Shelfworn ${version}\n`))
   for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/]) assert.match(licences, what)

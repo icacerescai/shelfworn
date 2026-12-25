@@ -1,6 +1,7 @@
 // What a cover does not bring is made from it: the disc's print and the worn paper of the spine.
 // Everything is drawn in memory and sent to the graphics card; nothing is saved.
 import { drawing } from './frame.js'
+import { FACES } from './lettering.js'
 import { listLayout, numbersOn, PRINT } from './tracklist.js'
 
 /** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
@@ -68,14 +69,6 @@ function coverColours(cover) {
   return spineColours(g.getImageData(0, 0, 48, 48).data)
 }
 
-const FACES = [
-  '700 {s}px "Arial Narrow", Arial, sans-serif',
-  '600 {s}px Georgia, "Yu Mincho", serif',
-  '500 {s}px "Consolas", "MS Gothic", monospace',
-  '800 {s}px "Segoe UI", "Yu Gothic UI", sans-serif',
-  '600 {s}px "Franklin Gothic Medium", "Arial Narrow", sans-serif'
-]
-
 /** What chance decides about one album's lettering, always the same. @param {string} id */
 function chances(id) {
   const random = seeded(id)
@@ -142,9 +135,10 @@ export function blankCover(album) {
   g.fillRect(0, 0, 512, 512)
   g.fillStyle = `hsl(${hue} 30% 82%)`
   g.textAlign = 'center'
-  g.font = '700 44px "Segoe UI", sans-serif'
+  const { face } = chances(album.id)
+  g.font = face.replace('{s}', '44')
   g.fillText(album.title, 256, 120, 440)
-  g.font = '400 30px "Segoe UI", sans-serif'
+  g.font = face.replace('{s}', '30')
   g.fillText(album.artist, 256, 420, 440)
   return c
 }
@@ -160,59 +154,83 @@ function onDisc(cover) {
 }
 const LOOKED_AT = 400
 
+// The sizes are against TINY, the finest print of a pressed disc, which on a telephone comes to some 4 pixels and cannot
+// be read in any face: what says which record it is goes at 2.4 of it, and the rest of the small print at 1.7.
+const TINY = 0.0118
+const NAMED = 2.4
+const SMALL = 1.7
+/** How far from the middle the rim's print goes, against the disc's width: far enough in that NAMED letters stay on it. */
+const RIM = 0.462
+
 /**
- * The disc's printed side: the cover, cut to a circle by the mesh, plus the line of tiny print
- * every disc carries round its edge.
+ * The disc's printed side: the cover, cut to a circle by the mesh, plus the print every disc
+ * carries round its edge: the names along the top and the rest along the bottom.
  * @param {CanvasImageSource & { width: number, height: number }} cover @param {Album} album @param {number} size
  * @param {{ number: number, tracks: number }} [part] which CD of a double case it is, and how many tracks it has
  */
-export function discPrint(cover, album, size, times = 1, part) {
+export function discPrint(cover, album, size, part) {
   const { c, g } = canvas(size, size)
   const { x, y, side } = onDisc(cover)
   g.imageSmoothingQuality = 'high'
   g.drawImage(cover, x, y, side, side, 0, 0, size, size)
   const tracks = part?.tracks ?? album.tracks
-  const line = `${album.artist} · ${album.title}${part ? ` · CD ${part.number}` : ''}${album.year ? ` · ${album.year}` : ''} · ${tracks} ${tracks === 1 ? 'track' : 'tracks'} · Compact Disc Digital Audio`.toUpperCase()
-  const r = size * 0.474
-  const d = g.getImageData(Math.floor(size * 0.03), Math.floor(size * 0.35), Math.floor(size * 0.05), Math.floor(size * 0.3)).data
-  let sum = 0
-  for (let i = 0; i < d.length; i += 4) sum += luma([d[i], d[i + 1], d[i + 2]])
-  g.fillStyle = sum / (d.length / 4) > 0.5 ? 'rgba(20,20,20,.5)' : 'rgba(255,255,255,.5)'
-  printAround(g, size, line, r, times)
+  const names = `${album.artist} · ${album.title}${part ? ` · CD ${part.number}` : ''}`.toUpperCase()
+  const rest = `${album.year ? `${album.year} · ` : ''}${tracks} ${tracks === 1 ? 'track' : 'tracks'} · Compact Disc Digital Audio`.toUpperCase()
+  const { face } = chances(album.id)
+  const r = size * RIM
+  printAround(g, size, names, r, { face, ...inkOn(g, size, r, -Math.PI / 2, 0.6), scale: NAMED, most: 0.6 })
+  printAround(g, size, rest, r, { face, ...inkOn(g, size, r, Math.PI / 2, 0.34), from: Math.PI / 2, flip: true, scale: SMALL, most: 0.34 })
   return c
 }
 
 /**
- * Tiny print round a disc's rim, whole however long the line is: `times` runs of it, each in the middle of its share of the way round.
- * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {string} line @param {number} r @param {number} times
- * @param {{ from?: number, scale?: number, flip?: boolean, most?: number }} [how] `from`: where its middle is, in radians; `scale`: the size of the letters, against the print on a cover's disc; `most`: the share of its run it may take
+ * The ink that reads on what is already printed along an arc, and a fine edge of the other tone for
+ * where the cover changes under the letters.
+ * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {number} r @param {number} from its middle, in radians @param {number} share of the way round
  */
-function printAround(g, size, line, r, times, { from = -Math.PI / 2, scale = 1, flip = false, most = 0.94 } = {}) {
+function inkOn(g, size, r, from, share) {
+  let sum = 0
+  const looks = 48
+  for (let i = 0; i < looks; i++) {
+    const a = from + (i / (looks - 1) - 0.5) * share * Math.PI * 2
+    const d = g.getImageData(Math.round(size / 2 + r * Math.cos(a)), Math.round(size / 2 + r * Math.sin(a)), 1, 1).data
+    sum += luma([d[0], d[1], d[2]])
+  }
+  return sum / looks > 0.5 ? { ink: 'rgba(18,18,20,.92)', edge: 'rgba(255,255,255,.45)' } : { ink: 'rgba(255,255,255,.94)', edge: 'rgba(0,0,0,.45)' }
+}
+
+/**
+ * Print round a disc's rim, whole however long the line is, in the middle of its run.
+ * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {string} line @param {number} r
+ * @param {{ face: string, ink: string, edge?: string, from?: number, scale?: number, flip?: boolean, most?: number }} how `face`: the record's own lettering; `from`: where its middle is, in radians; `scale`: the size of the letters, against TINY; `most`: the share of the way round it may take; `edge`: a fine line round each letter
+ */
+function printAround(g, size, line, r, { face, ink, edge, from = -Math.PI / 2, scale = 1, flip = false, most = 0.94 }) {
   g.textAlign = 'center'
   const spread = (/** @type {number} */ px) => {
-    g.font = `600 ${px}px "Segoe UI", sans-serif`
-    return [...line].map((ch) => (g.measureText(ch).width + px * 0.22) / r)
+    g.font = face.replace('{s}', String(px))
+    return [...line].map((ch) => (g.measureText(ch).width + px * 0.16) / r)
   }
-  // Whole, however long the names are: `times` runs, each in the middle of its share of the rim.
-  const share = (Math.PI * 2) / times
-  const natural = size * 0.0118 * scale
+  const natural = size * TINY * scale
   const turns = spread(natural).reduce((a, b) => a + b, 0)
-  const steps = spread(natural * Math.min(1, (share * most) / turns))
+  const px = natural * Math.min(1, (Math.PI * 2 * most) / turns)
+  const steps = spread(px)
   const arc = steps.reduce((a, b) => a + b, 0)
+  g.fillStyle = ink
+  if (edge) Object.assign(g, { strokeStyle: edge, lineWidth: px * 0.18, lineJoin: 'round' })
   // `flip`: along the bottom, where upright letters run the other way round.
   const way = flip ? -1 : 1
-  for (let k = 0; k < times; k++) {
-    let a = from + k * share - way * (arc / 2)
-    ;[...line].forEach((ch, i) => {
-      a += (way * steps[i]) / 2
-      g.save()
-      g.translate(size / 2 + r * Math.cos(a), size / 2 + r * Math.sin(a))
-      g.rotate(a + (flip ? -Math.PI / 2 : Math.PI / 2))
-      g.fillText(ch, 0, 0)
-      g.restore()
-      a += (way * steps[i]) / 2
-    })
-  }
+  let a = from - way * (arc / 2)
+  ;[...line].forEach((ch, i) => {
+    a += (way * steps[i]) / 2
+    g.save()
+    g.translate(size / 2 + r * Math.cos(a), size / 2 + r * Math.sin(a))
+    g.rotate(a + (flip ? -Math.PI / 2 : Math.PI / 2))
+    // The middle of a capital on the circle, along the top and along the bottom alike.
+    if (edge) g.strokeText(ch, 0, px * 0.35)
+    g.fillText(ch, 0, px * 0.35)
+    g.restore()
+    a += (way * steps[i]) / 2
+  })
 }
 
 /** The booklet's front: the cover, the largest square of it that there is, in the middle. @param {CanvasImageSource & { width: number, height: number }} cover @param {number} size */
@@ -292,11 +310,10 @@ export function silverDisc(album, size, number = 0) {
     g.fillStyle = sheen
     g.fillRect(0, 0, size, size)
   }
-  g.fillStyle = 'rgba(28,30,34,.82)'
-  printAround(g, size, album.title.toUpperCase(), size * 0.375, 1, { scale: 3.4, most: 0.55 })
-  printAround(g, size, `${album.artist}${number ? ` · CD ${number}` : ''}`.toUpperCase(), size * 0.375, 1, { from: Math.PI / 2, scale: 2.2, flip: true, most: 0.55 })
-  g.fillStyle = 'rgba(28,30,34,.5)'
-  printAround(g, size, 'COMPACT DISC DIGITAL AUDIO', size * 0.474, 1, { from: 0 })
+  const how = { face: chances(album.id).face, ink: 'rgba(28,30,34,.88)' }
+  printAround(g, size, album.title.toUpperCase(), size * 0.375, { ...how, scale: 3.4, most: 0.55 })
+  printAround(g, size, `${album.artist}${number ? ` · CD ${number}` : ''}`.toUpperCase(), size * 0.375, { ...how, scale: NAMED, from: Math.PI / 2, flip: true, most: 0.55 })
+  printAround(g, size, 'COMPACT DISC DIGITAL AUDIO', size * RIM, { ...how, scale: SMALL, from: 0 })
   return c
 }
 
@@ -488,7 +505,8 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
       const blot = cloud(u / 7, v / 7) * 0.5 + cloud(u / 2.6 + 5, v / 2.6) * 0.5
       const flake = Math.max(0, blot - 0.62) * 4.2 * wear
       const thin = 1 - 0.32 * wear * cloud(u / 80 + 3, v / 55 + 9)
-      d[i + 1] = d[i] * Math.max(0.08, thin - flake)
+      // Worn ink is paler, never gone: a hole in a small letter is more to look at than the letter.
+      d[i + 1] = d[i] * Math.max(0.62, thin - flake)
     }
   }
   g.putImageData(img, 0, 0)

@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
 import { build } from 'esbuild'
 import sharp from 'sharp'
+import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
 import { SAYS } from './app/words.js'
 
@@ -81,6 +82,12 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))],
   ['/static/font/schibsted-grotesk.woff2', await readFile(join(ROOT, 'public/font/schibsted-grotesk.woff2'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
+// The discs' lettering, which the painter asks for where the app has them; the site keeps every face under static/.
+// After the line above: '/font/x' is also the end of '/static/font/x', which by then has its own name.
+for (const [, path] of FILES) {
+  const bytes = await readFile(join(ROOT, 'public', path))
+  assets.set(path, { bytes, to: signed(`/static${path}`, bytes), used: false })
+}
 // The page of a lost address asks for the font by the name it has now.
 const lostStyle = Buffer.from(readdress(await readFile(join(WEB, '404.css'), 'utf8')))
 assets.set('/404.css', { bytes: lostStyle, to: signed('/404.css', lostStyle), used: false })
@@ -133,7 +140,9 @@ await Promise.all([
     await mkdir(dirname(join(DIST, to)), { recursive: true })
     await writeFile(join(DIST, to), bytes)
   }),
-  mkdir(join(DIST, 'static/font'), { recursive: true }).then(() => cp(join(ROOT, 'public/font/OFL.txt'), join(DIST, 'static/font/OFL.txt'))),
+  mkdir(join(DIST, 'static/font'), { recursive: true }).then(async () => {
+    for (const file of (await readdir(join(ROOT, 'public/font'))).filter((name) => name.endsWith('.txt'))) await cp(join(ROOT, 'public/font', file), join(DIST, 'static/font', file))
+  }),
   cp(join(WEB, 'static/favicon.ico'), join(DIST, 'favicon.ico')),
   readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`),
