@@ -44,7 +44,7 @@ export const FLING_WINDOW_MS = 80
  *   hudBring: () => void,
  *   goToSounding: () => void,
  *   zoomBy: (times: number, nx: number, ny: number) => void,
- *   zoomOut: () => void,
+ *   zoomNormal: () => void,
  *   moveZoom: (dx: number, dy: number) => void,
  *   orbit: (dx: number, dy: number, dt: number) => void,
  *   stopInertia: () => void,
@@ -180,7 +180,7 @@ export function createTouchGestures(hooks) {
       }
       const mdx = now.x - pinch.x
       const mdy = now.y - pinch.y
-      if ((mdx || mdy) && hooks.view().zoom > 1) {
+      if ((mdx || mdy) && hooks.view().zoom !== 1) {
         hooks.moveZoom((2 * mdx) / Math.max(1, v.width), (-2 * mdy) / Math.max(1, v.height))
       }
       pinch.x = now.x
@@ -328,7 +328,7 @@ export function createTouchGestures(hooks) {
       missedX = x
       missedY = y
       if (isDouble) {
-        if (v.zoom > 1) hooks.zoomOut()
+        if (v.zoom !== 1) hooks.zoomNormal()
         else hooks.goToSounding()
       } else if (low) hooks.hudBring()
       else hooks.hudTap()

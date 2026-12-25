@@ -6,6 +6,7 @@ import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
 import { albumAt, CLOSE_UP, lensAt, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, viewOf, windowOn } from './layouts.js'
+import { FARTHEST, farthestIn, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, ORDERS, placeOncePerGroup } from './order.js'
 import { askOnlineConsent, fill, forVersion, libraryNow, openMusic } from './library.js'
 import { headset } from './players/headset.js'
@@ -273,14 +274,19 @@ async function makeNext() {
   if (entry.skin) freeSkin(entry.skin)
   Object.assign(entry, { skin: made, style, size, busy: false })
   making--
+  trimSkins()
+  if (wanted.includes(album)) wake()
+  void makeNext()
+}
+
+/** Lets go of what is past the number kept and out of the picture: those not seen for longest. */
+function trimSkins() {
   for (const [id, old] of [...skins].sort((a, b) => a[1].used - b[1].used)) {
     if (skins.size <= KEEP) break
     if (!old.skin || old.busy || wanted.some((a) => a.id === id)) continue
     freeSkin(old.skin)
     skins.delete(id)
   }
-  if (wanted.includes(album)) wake()
-  void makeNext()
 }
 
 // The person's choice of skin, for every view, or of the prints' size: what is on the screen is made again, one case after another.
@@ -387,8 +393,8 @@ const hand = { down: false, moves: false, rings: false, x: 0, y: 0, far: 0, at: 
 const keyboard = { used: false, glow: 0, repeats: false }
 /** The marks round the disc: each shows until a moment, and then goes by itself. */
 const gauge = { track: 0, trackShows: 0, trackUntil: 0, volume: 0, volumeShows: 0, volumeUntil: 0 }
-/** The picture's size and place, and where they are going. */
-const zoom = { z: 1, x: 0, y: 0, toZ: 1, toX: 0, toY: 0 }
+/** The picture's size and place, and where they are going. `asked`: the size the hand asks for, before it stops at normal. */
+const zoom = { z: 1, x: 0, y: 0, toZ: 1, toX: 0, toY: 0, asked: 1 }
 const sound = { level: Math.min(1, Math.max(0, Number(remember('volume') ?? 0.8) || 0)), muted: false }
 /** Where in the track the arrows are taking the disc, before it gets there. @type {number | null} */
 let seeking = null
@@ -444,7 +450,7 @@ function wakeSnake() {
   if (!serpent.here()) snake.head = at
   snake.on = true
   beams.warm()
-  zoomOut()
+  zoomRest()
   wake()
 }
 function calmSnake() {
@@ -654,7 +660,7 @@ function stepZoom(dt) {
 
 /** The picture never shows what is outside of it, and there is always some case in its middle. */
 function holdZoom() {
-  const most = zoom.toZ - 1
+  const most = slack(zoom.toZ, farthest())
   const [x0, y0, x1, y1] = stage.extent(placed)
   const within = (/** @type {number} */ v, /** @type {number} */ from, /** @type {number} */ to) =>
     Math.max(-most, -Math.max(0, to) * zoom.toZ, Math.min(most, -Math.min(0, from) * zoom.toZ, v))
@@ -684,11 +690,11 @@ let pin = null
 function keepPin() {
   const c = state.chosen
   const turning = c && ((hand.down && !hand.moves) || c.dyaw !== 0 || c.dpitch !== 0)
-  if (!turning || zoom.toZ === 1 || zoom.z !== zoom.toZ || !placed[0]) pin = null
+  if (!turning || zoom.toZ <= 1 || zoom.z !== zoom.toZ || !placed[0]) pin = null
 }
 /** Before the case turns. */
 function pinHere() {
-  if (pin || zoom.toZ === 1 || zoom.z !== zoom.toZ || !placed[0]) return
+  if (pin || zoom.toZ <= 1 || zoom.z !== zoom.toZ || !placed[0]) return
   const point = stage.lookedAt(placed[0])
   if (!point) return
   const at = stage.inPicture(placed[0], point)
@@ -713,26 +719,66 @@ function closest(cases) {
   return Math.max(handheld ? 1.4 : 1.6, Math.min(CLOSEST, ...cases.map((p) => (print(p) * COARSE) / stage.discAt(p).size)))
 }
 
-/** Brings the picture closer, or further, about a point of it. @param {number} times @param {number} x @param {number} y from -1 to 1 */
-function zoomBy(times, x, y) {
+/** The words of a song are beside its case, and not under it: the two are one thing that already fills the window. */
+const wordsBeside = () => Boolean(state.chosen?.reading) && !reading().stacked
+/** The farthest it goes now: a view's own, or the one case close up, which with words beside it goes no farther than normal. */
+const farthest = () => (!state.chosen ? farthestIn(viewOf(state.view), aspect()) : wordsBeside() ? 1 : FARTHEST)
+/** The person has a size for the collection and another for the case taken out. */
+const sizeKey = () => (state.chosen ? 'case-size' : 'size')
+
+/** What is still to be written down of the person's size. @type {[string, string] | null} */
+let unkept = null
+let keepTimer = 0
+function keep() {
+  clearTimeout(keepTimer)
+  if (unkept) remember(...unkept)
+  unkept = null
+}
+function restingSize() {
+  keep()
+  return Math.max(farthest(), remembered(remember(sizeKey())))
+}
+
+/**
+ * Brings the picture closer, or further, about a point of it. @param {number} times @param {number} x @param {number} y from -1 to 1
+ * @param {boolean} [held] by fingers, which it follows at once
+ */
+function zoomBy(times, x, y, held = false) {
   const page = [((x + 1) / 2) * canvas.clientWidth, ((1 - y) / 2) * canvas.clientHeight]
   const under = stage.pick(placed, page[0], page[1])
   const front = state.chosen ? 0 : slots.indexOf(Math.round(state.goal))
   const most = closest([...new Set([under, front])].flatMap((i) => placed[i] ?? []))
-  const to = Math.max(1, Math.min(Math.max(zoom.toZ, most), zoom.toZ * times))
+  zoom.asked = Math.max(farthest(), Math.min(Math.max(zoom.toZ, most), zoom.asked * times))
+  const to = settled(zoom.asked)
   zoom.toX = x - ((x - zoom.toX) * to) / zoom.toZ
   zoom.toY = y - ((y - zoom.toY) * to) / zoom.toZ
-  zoom.toZ = to < 1.01 ? 1 : to
+  zoom.toZ = to
   holdZoom()
+  if (held) Object.assign(zoom, { z: zoom.toZ, x: zoom.toX, y: zoom.toY })
+  keepSize()
   nearSoon()
   wake()
 }
 
-/** @param {boolean} [atOnce] in the dark, between one thing and the next */
-function zoomOut(atOnce = false) {
-  Object.assign(zoom, { toZ: 1, toX: 0, toY: 0 }, atOnce ? { z: 1, x: 0, y: 0 } : {})
+/** A size that is not closer is the person's once the hand rests there. Closer is for looking at something, and ends with it. */
+function keepSize() {
+  clearTimeout(keepTimer)
+  // Where it can go no farther than normal, normal says nothing of what the person likes.
+  unkept = zoom.toZ <= 1 && farthest() < 1 ? [sizeKey(), String(zoom.toZ)] : null
+  if (unkept) keepTimer = window.setTimeout(keep, 300)
+}
+
+/** To the person's size, in the middle. @param {boolean} [atOnce] in the dark, between one thing and the next */
+function zoomRest(atOnce = false) {
+  const size = restingSize()
+  Object.assign(zoom, { toZ: size, toX: 0, toY: 0, asked: size }, atOnce ? { z: size, x: 0, y: 0 } : {})
   nearSoon()
   wake()
+}
+/** To normal size, which is the person's from then on. */
+function zoomNormal() {
+  unkept = farthest() < 1 ? [sizeKey(), '1'] : null
+  zoomRest()
 }
 
 let nearTimer = 0
@@ -740,6 +786,7 @@ let nearTimer = 0
 function nearSoon() {
   clearTimeout(nearTimer)
   nearTimer = window.setTimeout(() => {
+    trimSkins()
     void lookNear()
     void fineList()
   }, 260)
@@ -819,6 +866,7 @@ function turnDiscs(dt) {
   return how
 }
 
+let besideWords = false
 /** Moves everything but the discs on by dt seconds. Returns whether anything is still moving. */
 function step(/** @type {number} */ dt) {
   state.since += dt
@@ -843,6 +891,10 @@ function step(/** @type {number} */ dt) {
   const c = state.chosen
   if (!c) return moving
   if (stepLyrics(c, dt)) moving = true
+  if (wordsBeside() !== besideWords) {
+    besideWords = !besideWords
+    if (zoom.toZ <= 1) zoomRest()
+  }
   const goal = c.opening ? 1 : 0
   moving ||= c.open !== goal
   c.open = toward(c.open, goal, 7.5, dt)
@@ -864,9 +916,10 @@ function step(/** @type {number} */ dt) {
  * @type {Map<string, number>}
  */
 const held = new Map()
-function rowFor(/** @type {string} */ key, /** @type {number} */ o) {
+function rowFor(/** @type {string} */ key, /** @type {number} */ o, /** @type {number} */ wider) {
   if (!trail.length || !ROWS) return undefined
-  const row = held.get(key) ?? Math.round(Math.max(-18, Math.min(18, o)) / ROWS)
+  const most = Math.ceil(18 * wider)
+  const row = held.get(key) ?? Math.round(Math.max(-most, Math.min(most, o)) / ROWS)
   held.set(key, row)
   return row
 }
@@ -921,7 +974,7 @@ let clearing = false
 function keepClear(c) {
   if (zoom.toZ > 1) return void (c.kept = null)
   const rect = canvas.getBoundingClientRect()
-  const lowest = () => rect.top + ((1 - stage.extent(placed.slice(0, 1))[1]) / 2) * rect.height
+  const lowest = () => rect.top + ((1 - (stage.extent(placed.slice(0, 1))[1] * zoom.z + zoom.y)) / 2) * rect.height
   const top = controlsTop()
   let low = lowest()
   const was = c.kept ?? null
@@ -974,7 +1027,9 @@ function arrange() {
   if (serpent.here()) return arrangeSnake()
   const seen = VIEWS.filter(({ id: v }) => v === state.view || mix[v] !== 0 || trail.some((s) => s.mix[v] !== 0))
   // While the order changes the reach is always the same, so no disc on its way is left out, or let in, half way.
-  const [before, after] = [0, 1].map((side) => Math.max(...(rows.changing() ? VIEWS : seen).map((v) => reachOf(v, light)[side])))
+  // Farther than normal more of the row comes into the picture, from the start of the way there.
+  const wider = Math.max(seenBy(zoom), seenBy({ z: zoom.toZ, x: zoom.toX, y: zoom.toY }))
+  const [before, after] = [0, 1].map((side) => Math.max(...(rows.changing() ? VIEWS : seen).map((v) => reachOf(v, light, wider)[side])))
   const fov = lensAt(mix)
   if (!trail.length) held.clear()
   const beside = (viewOf(state.view).rows ?? 0) * state.side
@@ -986,7 +1041,9 @@ function arrange() {
   const posed = new Map(handheld ? inReach.map((each) => [each, poseOf(each)]) : [])
   if (handheld) stage.lookFrom(shelfView())
   // A phone's window is narrow: it loads what is seen through it, or soon will be, and not all in reach.
-  const nearest = handheld ? byFocus.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), 0.3)) : byFocus
+  // What soon could be seen is a margin round the picture: in the cases' size, which farther off is smaller.
+  const margin = 0.3 * Math.min(1, zoom.z)
+  const nearest = handheld ? byFocus.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), margin)) : byFocus
   wanted = [...new Set([...(snake.on ? inSnake() : []), ...nearest.map(({ album }) => album)])]
   void makeNext()
   const waiting = new Set(handheld ? nearest : [])
@@ -997,7 +1054,7 @@ function arrange() {
     const pose = poseAmong(
       at.map((l) => ({
         share: shares[l.layer] ?? 0,
-        pose: () => poseBetween(parts, l.o, state.since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o) })
+        pose: () => poseBetween(parts, l.o, state.since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider })
       })),
       chance[0]
     )
@@ -1307,7 +1364,7 @@ function show(/** @type {string} */ view) {
   if (view !== state.view) touches.did('view')
   state.view = view
   state.goal = Math.round(state.goal)
-  zoomOut()
+  zoomRest()
   controls()
   wake()
 }
@@ -1331,10 +1388,10 @@ function orderBy(by) {
 /** Brings one album's case close. @param {Album} album @param {Partial<Chosen>} [pose] */
 function bringClose(album, pose) {
   putBack()
-  zoomOut(true)
   /** @type {Chosen} */
   const c = { album, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, opening: false, reading: 0, words: 0, ...pose }
   state.chosen = c
+  zoomRest(true)
   if (showsWords()) c.reading = 1 // it comes to its place already
   controls()
   return Promise.all([printClose(c), printList(c)])
@@ -1503,7 +1560,7 @@ function leave() {
   touches.did('back')
   cut(() => {
     putBack()
-    zoomOut(true)
+    zoomRest(true)
     controls()
   })
 }
@@ -1812,8 +1869,8 @@ const fingers = createTouchGestures({
     hud.come(TOUCH_STAY)
   },
   goToSounding,
-  zoomBy,
-  zoomOut: () => zoomOut(),
+  zoomBy: (times, x, y) => zoomBy(times, x, y, true),
+  zoomNormal,
   moveZoom: (x, y) => moveZoom(x, y),
   orbit: (dx, dy, dt) => turnCase(dx, dy, dt, Math.min(canvas.clientWidth, canvas.clientHeight)),
   stopInertia() {
@@ -1861,10 +1918,12 @@ function turnCase(dx, dy, dt, across) {
 }
 /** Takes the shelf with the hand. @param {number} along in discs @param {number} down in rows @param {boolean} [settles] whether it comes to rest at a disc: not under a finger that stays on it */
 function goAlong(along, down, settles = true) {
-  scrollBy(along)
+  // Farther off the cases are smaller under the hand: as far a way takes more of them.
+  const smaller = Math.min(1, zoom.z)
+  scrollBy(along / smaller)
   if (!settles) clearTimeout(settle)
   if (!down) return
-  state.side += down
+  state.side += down / smaller
   if (Math.abs(state.side) > 0.5) changeRow(Math.sign(state.side))
 }
 
@@ -1924,9 +1983,10 @@ canvas.addEventListener('pointerup', (e) => {
   if (!clicked || state.then) return
   const i = stage.pick(placed, e.clientX, e.clientY)
   if (i < 0) {
-    // Twice on nothing: to the disc that sounds.
-    if (e.timeStamp - hand.missed < 450) goToSounding()
-    else hud.come(LONGER)
+    // Twice on nothing: back to normal size, or at it, to the disc that sounds.
+    if (e.timeStamp - hand.missed >= 450) hud.come(LONGER)
+    else if (zoom.toZ !== 1) zoomNormal()
+    else goToSounding()
     hand.missed = e.timeStamp
     return
   }
@@ -2000,8 +2060,10 @@ function enter() {
   else toggleLid()
 }
 
-/** The keys zoom about the case in front, or the middle of the one close up. @param {number} times */
+/** The keys zoom about the case in front, or the middle of the one close up; farther than normal, about the middle. They stop at normal. @param {number} times */
 function zoomKey(times) {
+  if ((zoom.asked - 1) * (zoom.asked * times - 1) < 0) times = 1 / zoom.asked
+  if (zoom.asked * times <= 1) return zoomBy(times, 0, 0)
   const front = placed[slots.indexOf(Math.round(state.goal))]
   const { x, y } = state.chosen || !front ? { x: 0, y: 0 } : stage.discAt(front)
   zoomBy(times, Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)))
@@ -2044,11 +2106,11 @@ const KEY = {
   'Ctrl ArrowUp': { act: () => moveZoom(0, -0.3, true), held: true },
   'Ctrl ArrowDown': { act: () => moveZoom(0, 0.3, true), held: true },
   Enter: { act: enter },
-  Escape: { act: () => (zoom.toZ > 1 ? zoomOut() : leave()) },
+  Escape: { act: () => (zoom.toZ > 1 ? zoomRest() : leave()) },
   '+': { act: () => zoomKey(1.25), held: true },
   '=': { act: () => zoomKey(1.25), held: true }, // where + needs Shift, the same key without it
   '-': { act: () => zoomKey(0.8), held: true },
-  0: { act: () => zoomOut() },
+  0: { act: zoomNormal },
   ' ': { act: playOrPause },
   MediaPlayPause: { act: playOrPause },
   '.': { act: () => skip(1) },
@@ -2136,7 +2198,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   },
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: goToSounding, mute: KEY.m.act,
-    closer: KEY['+'].act, farther: KEY['-'].act, normal: () => zoomOut(), full: KEY.f.act,
+    closer: KEY['+'].act, farther: KEY['-'].act, normal: zoomNormal, full: KEY.f.act,
     quit: () => /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit?.(),
     first: KEY.Home.act, last: KEY.End.act, groupBefore: () => goToGroup(-1), groupAfter: () => goToGroup(1), guides: KEY.h.act, lyrics: toggleLyrics,
     folders() {
@@ -2164,7 +2226,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoomed: zoom.toZ > 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
+      zoomed: zoom.toZ !== 1 || farthest() < 1, full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
     }
   }
 })
@@ -2257,6 +2319,8 @@ let still = 0
 /** The window changed its size, or its screen. Its shape is followed at once; the buffers wait until it is still. */
 function reshape() {
   stage.reshape()
+  // A window of another shape may go farther, or not as far.
+  if (zoom.toZ <= 1 && restingSize() !== zoom.toZ) zoomRest(true)
   clearTimeout(still)
   still = window.setTimeout(async () => {
     const now = still
@@ -2582,6 +2646,7 @@ void askPace()
 void measure()
 // Under the signature they are in their places, with nothing to draw; they come in as it leaves.
 state.since = 60
+zoomRest(true)
 wake()
 void signature?.over.then(() => {
   state.since = 0
