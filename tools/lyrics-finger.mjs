@@ -19,6 +19,9 @@ const PHONE = { width: 360, height: 800, deviceScaleFactor: 1, isMobile: true, h
 const { page, close } = await openPage({ ...PHONE, gpu: Boolean(values.gpu), query: 'light&sharp=0.2', collection: /** @type {any} */ ({ ...pretendCollection(12), lyrics: async (/** @type {string} */ id) => SONGS[id] }) })
 try {
   await page.setViewport(PHONE)
+  // Said here: some machines that run this ask for less movement, and then nothing thrown glides.
+  const motion = (/** @type {'reduce' | 'no-preference'} */ value) => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value }])
+  await motion('no-preference')
   await page.reload()
   await page.waitForFunction('window.cds?.shown()', { timeout: 60000 })
   const is = (/** @type {string} */ what, ms = 25000) => page.waitForFunction(what, { timeout: ms })
@@ -154,13 +157,22 @@ try {
   const top = await still()
   // Thrown: with the times of its movements said, or a busy machine makes a slow finger of a fast one.
   const cdp = await page.createCDPSession()
-  const from = await onWords()
-  const start = Date.now() / 1000
-  const says = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number} */ after, up = 0) =>
-    cdp.send('Input.dispatchTouchEvent', { type, timestamp: start + after, touchPoints: type === 'touchEnd' ? [] : [{ x: from.x, y: from.y - up }] })
-  await Promise.all([says('touchStart', 0), ...[1, 2, 3, 4, 5, 6].map((i) => says('touchMove', i * 0.016, i * 33)), says('touchEnd', 0.11)])
+  async function fling() {
+    const from = await onWords()
+    const start = Date.now() / 1000
+    const says = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number} */ after, up = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, timestamp: start + after, touchPoints: type === 'touchEnd' ? [] : [{ x: from.x, y: from.y - up }] })
+    await Promise.all([says('touchStart', 0), ...[1, 2, 3, 4, 5, 6].map((i) => says('touchMove', i * 0.016, i * 33)), says('touchEnd', 0.11)])
+  }
+  await motion('reduce')
+  await fling()
+  const put = await still()
+  assert.ok(put.up > top.up + 150 && put.up < top.up + 230, `asked to move less, ${top.up} to ${put.up}`)
+  step('where less movement is asked for, they stay where the finger left them')
+  await motion('no-preference')
+  await fling()
   const thrown = await still()
-  assert.ok(thrown.up > top.up + 350, `thrown from ${top.up}, they stopped at ${thrown.up}`)
+  assert.ok(thrown.up > put.up + 350, `thrown from ${put.up}, they stopped at ${thrown.up}`)
   assert.equal(thrown.rest, top.rest)
   await wait(4600)
   assert.ok(near((await read()).up, thrown.up), 'words without times went back by themselves')
