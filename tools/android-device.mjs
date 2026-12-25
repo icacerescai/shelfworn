@@ -308,7 +308,17 @@ try {
     await connect()
     await until(async () => (await state()).shown, 'the shelf, after the update', 60000)
     assert.deepEqual(await knows(), known)
-    assert.ok(await page(async (/** @type {string} */ id) => /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.id === id)?.hasCover && (await fetch(`/api/cover/${id}`)).ok, looked), 'the cover that was looked up is gone')
+    assert.equal(await page((/** @type {string} */ id) => /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.id === id)?.hasCover, looked), true, 'what was looked up is forgotten')
+    // As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js.
+    assert.equal(await page((/** @type {string} */ id) => new Promise((done) => {
+      const api = new BroadcastChannel('api')
+      api.onmessage = ({ data }) => {
+        if (data.answer !== 'the check') return
+        api.close()
+        done(data.status)
+      }
+      api.postMessage({ ask: 'the check', url: `/api/cover/${id}`, method: 'GET', body: '' })
+    }), looked), 200, 'the cover that was looked up is gone')
     assert.equal((await state()).dialog, '', 'it asks for something again')
     assert.equal(await page(() => Boolean(document.getElementById('tutorial')?.hidden)), true, 'existing users are not forced into the tutorial on update')
     assert.equal(await page(() => Boolean(document.getElementById('help-button'))), true, 'existing users still get the ? help button')
