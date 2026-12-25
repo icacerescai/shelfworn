@@ -218,7 +218,15 @@ try {
       await menuClosed()
       await page.evaluate(() => { document.body.classList.remove('quiet'); /** @type {any} */ (window).cds.hud.come(60000); /** @type {any} */ (window).cds.render() })
       await page.waitForFunction(() => Number(getComputedStyle(/** @type {Element} */ (document.querySelector('#more'))).opacity) > 0.98, { timeout: 10000 })
-      if (shots && mode === 'keyboard') await page.screenshot({ path: `shots/menu/desk-${lang}-closed-help-trigger.png` })
+      if (shots && mode === 'keyboard') {
+        await page.screenshot({ path: `shots/menu/desk-${lang}-closed-help-trigger.png` })
+        if (lang === 'es') {
+          await page.evaluate(() => { /** @type {any} */ (window).cds.tutorial.start({ manual: true, hasDiscs: true, blocked: false }); /** @type {any} */ (window).cds.render() })
+          await new Promise((resolve) => setTimeout(resolve, 120))
+          await page.screenshot({ path: 'shots/menu/es-1280x720-tutorial-step1.png' })
+          await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
+        }
+      }
       if (mode === 'keyboard') await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
     }
   }
@@ -226,7 +234,9 @@ try {
   // 6. Phone captures (360x800 portrait, 320x640 narrow, 800x360 landscape) in EN and ES.
   await setPad(null)
   await page.setViewport({ width: 360, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-  await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.render() })
+  // Flipping hasTouch reloads the page in Chromium; wait for window.cds to finish loading.
+  await page.waitForFunction(() => /** @type {any} */ (window).cds?.ready?.(), { timeout: 60000 })
+  await page.evaluate((v) => { /** @type {any} */ (window).shelfworn = { version: v }; /** @type {any} */ (window).cds.freeze(true); /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.render() }, version)
   await new Promise((resolve) => setTimeout(resolve, 350))
   for (const lang of ['en', 'es']) {
     await page.evaluate((l) => /** @type {any} */ (window).cds.speak(l), lang)
@@ -248,6 +258,18 @@ try {
       if (shots) {
         await page.evaluate(() => /** @type {any} */ (window).cds.render())
         await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-${['music', 'look', 'help'][i]}.png` })
+        if (i === 1) {
+          await page.$eval('#menu [data-sub=video]', (e) => /** @type {HTMLElement} */ (e).click())
+          await new Promise((resolve) => setTimeout(resolve, 120))
+          await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-video-l2.png` })
+          await page.$eval('#menu .video-fine .sub-back', (e) => /** @type {HTMLElement} */ (e).click())
+        }
+        if (i === 2) {
+          await page.$eval('#menu [data-sub=controls]', (e) => /** @type {HTMLElement} */ (e).click())
+          await new Promise((resolve) => setTimeout(resolve, 120))
+          await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-controls-l2.png` })
+          await page.$eval('#menu .help-controls .sub-back', (e) => /** @type {HTMLElement} */ (e).click())
+        }
       }
     }
     await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())

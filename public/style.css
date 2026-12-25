@@ -246,6 +246,7 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music)[open
 #menu .row-action svg:last-child { width: 1.05em; height: 1.05em; color: var(--ash); }
 #menu .guide-btn { background: rgb(245 235 221 / 0.08); box-shadow: inset 0 0 0 1px rgb(245 235 221 / 0.14); margin-bottom: 0.35em; }
 #menu .ends { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35em; }
+#menu section.ends:not(:has(> :not([hidden]))) { display: none; }
 #menu .ends .refresh-btn { flex: 1 0 100%; background: rgb(245 235 221 / 0.12); justify-content: center; font-weight: 600; }
 #menu .ends .row-action:not(.refresh-btn) { flex: 1 1 auto; width: auto; }
 #menu .ends .quit-btn { flex: 0 0 auto; color: var(--ash); border-left: 1px solid rgb(245 235 221 / 0.14); border-radius: 0 0.72em 0.72em 0; padding-left: 0.75em; }
@@ -307,6 +308,8 @@ body.controller-connected #menu .section-tab[aria-current="page"]:focus span::be
 body.controller-connected #help-button { right: calc(2.6vh + 3.55em + 6.4em); }
 body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #close-up, #more, #help-button) { opacity: 1; pointer-events: auto; }
 body:has(#menu[open]) #views .view-pad-hint { display: none; }
+/* Keep strictly one fuchsia block per screen: while #menu is open, hide #views's mark. */
+body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: hidden; }
 
 /* --- 4-step teach-by-doing tutorial pill (no backdrop dimming) --- */
 #tutorial {
