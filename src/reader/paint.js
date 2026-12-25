@@ -119,6 +119,9 @@ void main() {
 /** What is around the book. @param {number} light @returns {[number, number, number]} */
 export const roomOf = (light) => /** @type {[number, number, number]} */ ([0.055, 0.052, 0.05].map((v, i) => v + ([0.1, 0.066, 0.036][i] - v) * light))
 
+/** Milliseconds a volume that was closed takes to be in its place, and some more. */
+const BACK = 2000
+
 /** @param {HTMLCanvasElement} canvas @param {{ smooth?: boolean, layers: number, lost?: () => void, back?: () => void }} how `layers`: for how many small pages there has to be room */
 export function createPainter(canvas, { smooth = false, layers, lost, back }) {
   const gl = /** @type {WebGL2RenderingContext} */ (canvas.getContext('webgl2', { alpha: false, antialias: smooth, powerPreference: 'low-power' }))
@@ -292,7 +295,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
         gl.drawElements(gl.TRIANGLES, corners, gl.UNSIGNED_SHORT, 0)
       }
     },
-    /** Lets go of the card. */
-    end: () => gl.getExtension('WEBGL_lose_context')?.loseContext()
+    /** Lets go of the card, once the volume is back in its place: on a telephone that stops the page for a quarter of a second. */
+    end: () => void setTimeout(() => gl.getExtension('WEBGL_lose_context')?.loseContext(), BACK)
   }
 }

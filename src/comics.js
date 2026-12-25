@@ -50,7 +50,7 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 
 /**
  * @param {{
- *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'anisotropy'>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
+ *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'anisotropy' | 'size'>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
  *   music: () => import('./reader/reader.js').Music | null, turned: () => void, covered: (on: boolean) => void, failed: (text: () => string) => void
  * }} page `stage`: it is only asked for once there is something to draw; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does
  */
@@ -405,9 +405,11 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   }
   /** The reader is closed: the volume has its last picture, is where the reader was, and goes back. @param {Out} o @param {import('./reader/reader.js').Last} last */
   function closed(o, { canvas, at, rtl, before, after }) {
+    // Not with more pixels than the shelf is drawn with: on a telephone copying them all takes longer than the book does to shut.
+    const k = Math.min(1, stage().size.x / canvas.width)
     const cut = (/** @type {import('./reader/reader.js').Rect | null} */ r) => {
       if (!r || r.width < 2 || r.height < 2) return null
-      const paper = Object.assign(document.createElement('canvas'), { width: Math.round(r.width), height: Math.round(r.height) })
+      const paper = Object.assign(document.createElement('canvas'), { width: Math.round(r.width * k), height: Math.round(r.height * k) })
       paper.getContext('2d')?.drawImage(canvas, r.x, r.y, r.width, r.height, 0, 0, paper.width, paper.height)
       return paper
     }
