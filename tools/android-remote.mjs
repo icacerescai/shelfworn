@@ -147,6 +147,50 @@ try {
   await heard('resume')
   await knows(true)
 
+  // What was asked for does not come: Android takes the order and then cannot read the song, or refuses to sound (another
+  // app keeps the sound, or something stops it at once). Nothing is on its way, and the key asks for the music again.
+  await press('ArrowUp')
+  await until((s) => s.over === 1, 'back up the tracks')
+  for (const fails of /** @type {const} */ (['unreadable', 'refused'])) {
+    phone.fails = fails
+    phone.heard.length = 0
+    await press('Enter')
+    await heard('play')
+    await until(() => !phone.loading, 'the start has failed')
+    await wait(200)
+    await knows(false)
+    phone.fails = null
+    await press('MediaPlayPause')
+    await heard('resume')
+    await knows(true)
+  }
+  ok('a disc that fails before it is heard, or is refused, is asked to sound again')
+
+  // After a skip, or a song that cannot be read, Android is getting the next one: the key is about that one.
+  /** The sound stops while the next song is got. */
+  const stalls = async () => {
+    phone.move({ playing: false, loading: true })
+    await knows(false)
+  }
+  await stalls()
+  phone.move({ index: 3 })
+  await tellPage({ event: 'trouble', what: 'failed', trackId: phone.songs[2].id })
+  await press('MediaPlayPause')
+  await heard('pause')
+  await knows(false)
+  await press('MediaPlayPause')
+  await heard('resume')
+  await knows(true)
+  // Their drive goes while it is being got: nothing comes any more.
+  await stalls()
+  phone.move({ loading: false })
+  await tellPage({ event: 'trouble', what: 'away', trackId: phone.songs[3].id })
+  await wait(200)
+  await press('MediaPlayPause')
+  await heard('resume')
+  await knows(true)
+  ok('while the next song is on its way the key pauses it, and once nothing is, asks for the music')
+
   await press('MediaTrackNext')
   await heard('skip')
   await press('MediaTrackPrevious')

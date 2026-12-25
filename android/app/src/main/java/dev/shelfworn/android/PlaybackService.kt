@@ -46,7 +46,8 @@ class PlaybackService : MediaSessionService() {
                 override fun onPlayerError(error: PlaybackException) {
                     val path = currentMediaItem?.mediaId?.let { songPaths[it] }
                     if (path != null && MusicFiles(this@PlaybackService).storageAway(path)) pause()
-                    else if (hasNextMediaItem()) seekToNextMediaItem()
+                    // An error leaves the player stopped: it is made ready again, or the next song would not sound.
+                    else if (hasNextMediaItem()) { seekToNextMediaItem(); prepare() }
                 }
             })
         }

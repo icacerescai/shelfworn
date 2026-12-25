@@ -28,7 +28,7 @@ import { directPlayer } from './direct.js'
  *   in a position, `tapeAt` is seconds that go on from song to song, for the disc's picture, and `session` is another after a jump: then the hand has lost the disc;
  *   `loudness` is the decibels of what comes out now, above 2 kHz; `ear` listens to it, in `n` bands, where the sound passes through the page;
  *   `ownsVolume`: it has a volume before the page says one, and tells it with `heard`;
- *   `coming`: the disc asked to play and not heard yet, where that takes a while; `pause` holds it back (`held`) and `resume` lets it sound
+ *   `coming`: the disc whose sound is on its way, where that takes a while; `held`: a `pause` meanwhile holds it back, and `resume` lets it sound
  */
 
 /** @typedef {{ far?: boolean }} Where `far`: the music comes over a telephone's connection, which comes and goes */

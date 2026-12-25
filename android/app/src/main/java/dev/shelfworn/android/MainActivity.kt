@@ -247,7 +247,9 @@ class MainActivity : ComponentActivity() {
         val extra = song?.mediaMetadata?.extras
         // The player may still be on its way to the song the disc is in: what the page said of it does meanwhile.
         val of = c?.duration?.takeIf { it > 0 && song?.mediaId == c.currentMediaItem?.mediaId }?.let { it / 1000.0 } ?: extra?.getDouble("seconds") ?: 0.0
-        return JSONObject().put("playing", held != null || c?.isPlaying ?: false).put("albumId", extra?.getString("albumId") ?: JSONObject.NULL)
+        // Told to sound and not there yet. A song that cannot be read, a refused start and a stop all end it.
+        val loading = held == null && c != null && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING && c.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        return JSONObject().put("playing", held != null || c?.isPlaying ?: false).put("loading", loading).put("albumId", extra?.getString("albumId") ?: JSONObject.NULL)
             .put("trackId", song?.mediaId ?: JSONObject.NULL).put("at", held?.seconds ?: ((c?.currentPosition ?: 0L) / 1000.0))
             .put("of", of)
     }
@@ -343,7 +345,7 @@ class MainActivity : ComponentActivity() {
                     if (t.has("to")) clip.setEndPositionMs((t.getDouble("to") * 1000).toLong())
                     MediaItem.Builder().setUri(e.uri).setMediaId(t.getString("id")).setMediaMetadata(metadata).setClippingConfiguration(clip.build()).build()
                 }
-                runOnUiThread { try { val c = player(); c.setMediaItems(items, index, (at * 1000).toLong()); c.prepare(); c.playWhenReady = !paused; reply(proxy, id, JSONObject()) } catch (_: Exception) { fail(proxy, id, "failed") } }
+                runOnUiThread { try { val c = player(); c.setMediaItems(items, index, (at * 1000).toLong()); c.prepare(); c.playWhenReady = !paused; emitNow(); reply(proxy, id, JSONObject()) } catch (_: Exception) { fail(proxy, id, "failed") } }
             } catch (_: Exception) { runOnUiThread { fail(proxy, id, "failed") } }
         }
     }

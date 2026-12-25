@@ -13,6 +13,8 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.webkit.WebView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ActivityScenario
@@ -104,6 +106,15 @@ class DeviceTest {
                     main { said = everything(controller.currentMediaItem!!.toBundle()) }
                     assertTrue("The bundle was not read: $said", "albumId" in said)
                     assertFalse(said, "track.wav" in said || path in said)
+                    // What the page goes by once an order to play is answered: the music sounds, or is on its way.
+                    js("window.__said=[]; window.__old=android.onmessage; android.onmessage=(m)=>{window.__said.push(JSON.parse(m.data));window.__old(m)}; true")
+                    js("android.postMessage(JSON.stringify({id:918275,do:'play',album:{id:'b',title:'B',artist:'C'},tracks:[{id:'t2',title:'T',path:${JSONObject.quote(song)},seconds:1}],index:0,at:0,paused:false})); true")
+                    waitUntil { js("window.__said.some((m)=>m.id===918275)") == "true" }
+                    val before = "window.__said.slice(0,window.__said.findIndex((m)=>m.id===918275)).filter((m)=>m.event==='now').at(-1)"
+                    assertEquals("true", js("Boolean($before && $before.albumId==='b' && ($before.playing || $before.loading))"))
+                    // Stopped, nothing is on its way.
+                    main { controller.stop() }
+                    waitUntil { js("(()=>{const m=window.__said.filter((m)=>m.event==='now').at(-1); return m.playing===false && m.loading===false})()") == "true" }
                 } finally { main { controller.stop(); controller.clearMediaItems(); controller.release() } }
                 try { files.resolve("$path/../private"); fail("Traversal was accepted") } catch (_: SecurityException) { }
                 try { files.resolve("/another/folder"); fail("Unselected path was accepted") } catch (_: SecurityException) { }
@@ -148,6 +159,26 @@ class DeviceTest {
             focus?.let { audio.abandonAudioFocusRequest(it) }
             device.wakeUp()
             main { controller.stop(); controller.release() }
+            wav.delete()
+        }
+    }
+
+    @Test fun aSongThatCannotBeReadIsLeftBehindAndTheNextOneSounds() {
+        val broken = File(context.cacheDir, "instrumented-broken.wav").apply { writeBytes(ByteArray(4096) { 7 }) }
+        val wav = File(context.cacheDir, "instrumented-next.wav").apply { writeBytes(TestDocuments.wav()) }
+        val controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync().get(15, TimeUnit.SECONDS)
+        var told = false
+        try {
+            main {
+                controller.addListener(object : Player.Listener { override fun onPlayerError(error: PlaybackException) { told = true } })
+                controller.setMediaItems(listOf(broken, wav).map { MediaItem.fromUri(Uri.fromFile(it)) }); controller.prepare(); controller.play()
+            }
+            waitUntil { var sounds = false; main { sounds = controller.currentMediaItemIndex == 1 && controller.isPlaying }; sounds }
+            // And the activity still hears of it, to say which song it was.
+            waitUntil { var heard = false; main { heard = told }; heard }
+        } finally {
+            main { controller.stop(); controller.clearMediaItems(); controller.release() }
+            broken.delete()
             wav.delete()
         }
     }
