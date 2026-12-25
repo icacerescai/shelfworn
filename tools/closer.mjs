@@ -92,6 +92,7 @@ function watch(page, where) {
 async function telephone() {
   const { page, port, wrong: said, close } = await openPhone({ discs: 45 })
   await page.setViewport({ width: 360, height: 800, deviceScaleFactor: values.shots ? 2 : 1, isMobile: true, hasTouch: true })
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then nothing is thrown
   try {
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
