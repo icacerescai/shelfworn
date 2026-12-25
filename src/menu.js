@@ -65,6 +65,56 @@ export function icon(name) {
 }
 const clock = (/** @type {number} */ s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
+/** Pixels a finger goes before it is known where to. */
+const SLOP = 8
+/**
+ * A slider under a finger. The browser takes it to where the finger lands, though it only came to scroll the menu. Here
+ * that waits until it is known: sideways it moves, up or down it stays, and a tap takes it there as the finger leaves.
+ * To be called before anybody else listens to it.
+ * @param {HTMLInputElement} e
+ */
+function underFinger(e) {
+  /** `was`: what it said; `landed`: what the browser made of where the finger came down. @type {{ x: number, y: number, was: string, landed: string | null, goes: 'nowhere' | 'aside' | 'along' } | null} */
+  let finger = null
+  /** @param {string} value */
+  const say = (value) => {
+    e.value = value
+    e.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  e.addEventListener('touchstart', ({ touches: [{ clientX: x, clientY: y }] }) => { finger = { x, y, was: e.value, landed: null, goes: 'nowhere' } }, { passive: true })
+  e.addEventListener('touchmove', ({ touches: [{ clientX, clientY }] }) => {
+    if (finger?.goes !== 'nowhere') return
+    const [across, down] = [Math.abs(clientX - finger.x), Math.abs(clientY - finger.y)]
+    if (Math.max(across, down) >= SLOP) finger.goes = across > down ? 'aside' : 'along'
+  }, { passive: true })
+  // The menu scrolls: the finger is the browser's from here on.
+  e.addEventListener('pointercancel', () => {
+    if (!finger) return
+    const { was, goes } = finger
+    if (goes === 'aside') say(was)
+    finger.goes = 'along'
+  })
+  for (const what of ['touchend', 'touchcancel']) {
+    e.addEventListener(what, () => {
+      const mine = finger
+      if (what === 'touchend' && mine?.goes === 'nowhere' && mine.landed !== null) {
+        mine.goes = 'aside'
+        say(mine.landed)
+      }
+      setTimeout(() => { if (finger === mine) finger = null }) // the browser says its last word right after this
+    }, { passive: true })
+  }
+  for (const what of ['input', 'change']) {
+    e.addEventListener(what, (event) => {
+      if (!finger || finger.goes === 'aside') return
+      finger.landed ??= e.value
+      e.value = finger.was
+      event.stopImmediatePropagation()
+    })
+  }
+  return e
+}
+
 /** @param {HTMLElement} opener the button that opens it @param {HTMLDialogElement} panel @param {Page} page */
 export function createMenu(opener, panel, page) {
   /** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {string} [cls] @param {...Node} inside */
@@ -99,7 +149,7 @@ export function createMenu(opener, panel, page) {
     buttons.set(act, { e, svg, says, shape: '' })
     return e
   }
-  const slider = (/** @type {number} */ max, /** @type {number} */ step) => Object.assign(make('input'), { type: 'range', min: '0', max: String(max), step: String(step) })
+  const slider = (/** @type {number} */ max, /** @type {number} */ step) => underFinger(Object.assign(make('input'), { type: 'range', min: '0', max: String(max), step: String(step) }))
   const [at, of] = [make('span', 'time'), make('span', 'time')]
   const place = slider(1, 0.001)
   const level = slider(1, 0.01)

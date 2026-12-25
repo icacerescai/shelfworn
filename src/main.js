@@ -34,6 +34,7 @@ import { createTouches } from './touches.js'
 import { keepUnderBar } from './strip.js'
 import { mayStay } from './clear.js'
 import { keepNone } from './kept.js'
+import { createGlimpses, madeOf } from './glimpses.js'
 import { createPainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
 import { listLayout, rowAt, rowAtTouch } from './tracklist.js'
@@ -109,7 +110,7 @@ const handheld = touched && Math.min(screen.width, screen.height) <= 600
 /** Painters, and prints ordered at once: each has its next one, for the page is busy at times and cannot give it. */
 const PAINTERS = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1))
 const AT_ONCE = PAINTERS * 2
-const KEEP = handheld ? 20 : 72 // skins kept on the graphics card; the ones not seen for longest go first
+const KEEP = handheld ? 18 : 72 // skins kept on the graphics card; the ones not seen for longest go first
 
 /** The video settings: what was said, and for this card what they come to. */
 let video = readVideo(remember('video'))
@@ -161,6 +162,7 @@ const stage = await createStage(canvas, {
   given() {
     clearTimeout(unanswered)
     notices.gone('card')
+    glimpses?.drop() // only the card had them
     fit()
     wake()
   }
@@ -239,7 +241,7 @@ const skins = new Map()
 let wanted = []
 let making = 0
 
-/** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin, keeps?: boolean, sum?: number, unseen?: boolean }) => Promise<import('./kept.js').Prints & { blind: boolean, same?: boolean, took: Record<string, number> }>} */
+/** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin, keeps?: boolean, sum?: number, unseen?: boolean, of?: string }, glimpsed?: (glimpse: import('./glimpses.js').Glimpse | null) => void) => Promise<import('./kept.js').Prints & { blind: boolean, same?: boolean, took: Record<string, number> }>} */
 const paint = painters.order
 /** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number] }>} */
 const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count) })
@@ -252,9 +254,17 @@ const isStale = (album) => {
   return !entry || ((entry.style !== getSkin() || entry.size !== LIST_PRINT || entry.sum !== undefined) && !entry.busy)
 }
 
+/** Where a phone's cases in sight are when nothing moves, from the one in front, the nearest first. @type {number[]} */
+let atRest = []
+/** Whether a phone's shelf is on its way somewhere: what it goes past is gone before it is painted. */
+const passing = () => handheld && Math.abs(state.goal - state.scroll) > 1
 /** The next album to paint: one on screen, or else one that soon could be, while there is room. */
 function nextToPaint() {
-  const seen = wanted.find((album) => !skins.has(album.id)) ?? wanted.find(isStale)
+  if (passing()) {
+    const there = atRest.map((o) => rows.album(Math.round(state.goal) + o)).find((album) => !skins.has(album.id))
+    if (there) return there
+  }
+  const seen = wanted.find((album) => !skins.has(album.id) && !(passing() && glimpses?.of(album.id))) ?? wanted.find(isStale)
   if (seen || skins.size >= Math.min(KEEP, albums.length)) return seen
   const centre = Math.round(state.goal)
   for (let k = 0; k <= albums.length; k++) {
@@ -271,9 +281,9 @@ let feeding = false
 /** Under the signature nobody sees a picture that is late. */
 let covered = Boolean(signature)
 void signature?.over.then(() => { covered = false })
-/** Gives a texture to the card a little with each picture, and faster when there are none. @param {import('three').DataTexture} texture */
-function send(texture) {
-  const sent = stage.send(texture)
+/** Gives a texture to the card a little with each picture, and faster when there are none. @param {import('three').DataTexture} texture @param {boolean} [first] before the ones that wait */
+function send(texture, first) {
+  const sent = stage.send(texture, first)
   const rest = () => {
     feeding = stage.feed(running && !document.hidden && !covered ? 0 : RESTING)
     if (feeding) setTimeout(rest, 4)
@@ -296,7 +306,9 @@ async function makeSkin(album, size, spineWide, style = getSkin(), sum) {
   const asked = sinceStart()
   const keeps = size === LIST_PRINT && atStart().includes(album)
   if (keeps) keptIn.set(album.id, `${style} ${size}`)
-  const made = await paint(album, { least: size, most: size, label: spineWide, skin: style, keeps, sum })
+  // The app opens first; what is painted later leaves its glimpse too.
+  const of = !covered && glimpses?.wants(album) ? madeOf(album) : undefined
+  const made = await paint(album, { least: size, most: size, label: spineWide, skin: style, keeps, sum, of }, (glimpse) => glimpses?.made(album, glimpse, style, of ?? ''))
   if (made.same) return /** @type {any} */ (null)
   const painted = sinceStart()
   const skin = await skinFrom(made, made.blind)
@@ -350,9 +362,9 @@ async function wearKept() {
 }
 
 async function makeNext() {
-  if (unread || making >= AT_ONCE || document.hidden) return
+  if (unread || making >= (passing() ? PAINTERS : AT_ONCE) || document.hidden) return
   const album = nextToPaint()
-  if (!album) return void (making || keepStart())
+  if (!album) return void (making || keepStart().then(tendGlimpses))
   // One from another day is there to be seen: it is made again when nobody waits for anything.
   if (skins.get(album.id)?.sum !== undefined && (covered || making)) return
   making++
@@ -384,6 +396,7 @@ function trimSkins() {
 
 // The person's choice of skin, for every view, or of the prints' size: what is on the screen is made again, one case after another.
 function paintAgain() {
+  glimpses?.again()
   dropReady()
   dropNear(() => false)
   const c = state.chosen
@@ -445,6 +458,39 @@ const flat = (r, g, b) => skinTexture({ data: new Uint8ClampedArray([r, g, b, 25
  * without it there was nothing on the screen.
  */
 const plain = { translucent: { print: flat(74, 72, 82), label: flat(196, 190, 178), native: 4096 }, classic: { print: flat(205, 208, 213), label: flat(60, 58, 66), front: flat(74, 72, 82), native: 4096 } }
+/** And what they wear of their own, small, once it was made: src/glimpses.js. */
+const glimpses = handheld && !away ? createGlimpses({
+  albums,
+  at: rows.album,
+  look: getSkin,
+  list: () => painters.glimpsesOf(albums.map((a) => a.id)),
+  read: painters.glimpses,
+  make: (album, skin) => new Promise((resolve) => void painters.order(album, { least: 256, most: 256, label: 0, skin, of: madeOf(album), glimpse: true }, resolve)),
+  /** @returns {Promise<Skin>} */
+  async wear({ cover, spine }, look) {
+    const [front, label] = [cover, spine].map((pixels) => skinTexture(pixels, stage.anisotropy))
+    const sizes = [cover, spine].map(({ width, height }) => ({ data: null, width, height }))
+    await Promise.all([front, label].map((t) => send(t, true)))
+    // The card has them: what is here would only take the same again.
+    for (const [k, t] of [front, label].entries()) t.source.data = sizes[k]
+    return look === 'classic' ? { ...plain.classic, front, label } : { ...plain.translucent, print: front, label }
+  },
+  free(skin) {
+    for (const t of [skin.front ?? skin.print, skin.label]) t.dispose()
+  },
+  changed(album) {
+    if (album && wanted.includes(album) && !skins.get(album.id)?.skin) wake()
+    void makeNext()
+  }
+}) : null
+/** What a phone's case wears until its own print is there. @param {Album} album @returns {Skin} */
+const meanwhile = (album) => glimpses?.of(album.id) ?? plain[getSkin()]
+/** The app has opened: the first covers are there, or it is in sight. */
+let opened = false
+function tendGlimpses() {
+  opened ||= !unread && (!covered || (wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin)))
+  if (opened && !document.hidden) glimpses?.tend(state.goal, !covered && !making && !hand.down && state.scroll === state.goal)
+}
 
 // --- What is on screen ------------------------------------------------------------------------------
 
@@ -1129,7 +1175,7 @@ function arrange() {
   slots = []
   const c = state.chosen
   if (c) {
-    const skin = skinOf(c.album) ?? (handheld ? plain[getSkin()] : null)
+    const skin = skinOf(c.album) ?? (handheld ? meanwhile(c.album) : null)
     if (!skin) return
     const come = easeOut(state.since / 0.85)
     const o = c.open
@@ -1175,7 +1221,9 @@ function arrange() {
   const nearest = handheld ? byFocus.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), margin)) : byFocus
   wanted = [...new Set([...(snake.on ? inSnake() : []), ...nearest.map(({ album }) => album)])]
   if (!state.scroll && !state.goal && state.view === VIEWS[0].id) for (const { slot } of nearest) first.add(slot)
+  if (handheld && state.scroll === state.goal) atRest = nearest.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), 0)).map(({ slot }) => slot - Math.round(state.goal))
   void makeNext()
+  tendGlimpses()
   const waiting = new Set(handheld ? nearest : [])
   /** Where a case goes. @param {(typeof inReach)[number]} each */
   function poseOf({ album, at }) {
@@ -1196,7 +1244,7 @@ function arrange() {
   for (const each of inReach) {
     const { album, slot } = each
     const { id } = album
-    const skin = skinOf(album) ?? (waiting.has(each) ? plain[getSkin()] : null)
+    const skin = skinOf(album) ?? (waiting.has(each) ? meanwhile(album) : null)
     if (!skin) continue
     const pose = posed.get(each) ?? poseOf(each)
     // In the views the volume shows on the disc that sounds, or else on the one in front.
@@ -1508,6 +1556,7 @@ function orderBy(by) {
   touches.did('order')
   const sounding = state.chosen ? -1 : placed.findIndex((p) => p.seen && p.album === now.albumId)
   const moved = rows.change(by, slots[sounding] ?? Math.round(state.goal))
+  glimpses?.again()
   if (state.chosen) rows.settle()
   state.scroll += moved
   state.goal += moved
@@ -2670,6 +2719,7 @@ function shedHidden() {
   }
   dropNear(() => false)
   dropReady()
+  glimpses?.drop()
   stage.shed?.()
 }
 document.addEventListener('visibilitychange', () => {
@@ -2721,6 +2771,7 @@ async function drawAgain() {
     if (ready?.album.id === fresh.id) dropReady()
     if (c && c === state.chosen && c.album.id === fresh.id) void printClose(c)
   }
+  glimpses?.again()
   if (folders.away.size) return
   for (const [id, entry] of skins) {
     const [old, album] = [entry.skin, known.get(id)]
@@ -2835,6 +2886,8 @@ Object.assign(window, {
       const cases = placed.filter((p) => p.seen)
       return { cases: cases.length, own: cases.filter((p) => skins.get(p.album)?.skin).length }
     },
+    /** The small ones: how many there are, and whether there is nothing left to do. */
+    glimpses: () => glimpses?.state(state.goal) ?? null,
     /** And so does every other there is room for. */
     ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
     /** The skin of the cases, and a way to change it, for the tools. */

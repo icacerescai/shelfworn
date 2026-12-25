@@ -160,6 +160,18 @@ const sample = (from) => {
   return [folders, folders.flatMap((f) => [`${f}/01.flac`, `${f}/02.flac`])]
 }
 
+/** With a disc out and the buttons gone, a finger at the bottom brings them. It is a real touch: `input tap` can reach the page as no kind of pointer. */
+async function buttonsCome() {
+  const buttons = () => page(() => ({ shown: /** @type {any} */ (window).cds.hud.shown(), opacity: Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('more'))).opacity), x: innerWidth / 2, y: innerHeight - 12 }))
+  const { x, y } = await until(async () => { const b = await buttons(); return !b.shown && b.opacity === 0 && b }, 'the buttons to leave')
+  await page(() => addEventListener('pointerdown', (e) => { /** @type {any} */ (window).finger = e.pointerType }, { capture: true, once: true }))
+  for (const type of ['touchStart', 'touchEnd']) line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] } }))
+  await wait(1200)
+  const { shown, opacity } = await buttons()
+  assert.equal(await page('window.finger'), 'touch', 'what the page got was no touch')
+  assert.ok(shown && opacity === 1, 'a tap at the bottom did not bring the buttons')
+}
+
 await rm(SHOTS, { recursive: true, force: true })
 await mkdir(SHOTS, { recursive: true })
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-device-'))
@@ -252,6 +264,12 @@ try {
   const reading = performance.now()
   await tap(await middle('#done'))
   await wait(2500)
+  // On a slow machine a tap can last so long that it selects a word instead.
+  if (await page(() => String(getSelection()))) {
+    await page(() => getSelection()?.removeAllRanges())
+    await tap(await middle('#done'))
+    await wait(2500)
+  }
   await shot('03-reading')
   let listing = 0
   await until(async () => {
@@ -407,6 +425,8 @@ try {
   await until(async () => { const s = await state(); return s.out && s.list === 4 }, 'a tap takes a disc out')
   await wait(2500)
   await shot('05-out')
+  await buttonsCome()
+  ok('with a disc out, a tap brings back the buttons that had left')
   const turnCase = async (/** @type {string} */ lid) => {
     await page(startTurn)
     const y = Math.round(high * 0.6)

@@ -3,8 +3,8 @@
 import { discLook } from './skin.js'
 import { loadFaces } from './lettering.js'
 import { laps } from './stages.js'
-import { keeper, keepOnly, readKept, sumOf } from './kept.js'
-import { blankCover, discArtPrint, discPrint, frontPrint, silverDisc, spineLabel, trackList } from './art.js'
+import { glimpsesOf, keepGlimpse, keeper, keepOnly, readGlimpse, readKept, sumOf } from './kept.js'
+import { blankCover, discArtPrint, discPrint, frontPrint, glimpseOf, silverDisc, spineLabel, trackList } from './art.js'
 
 /** @typedef {import('./art.js').Album} Album */
 
@@ -54,16 +54,45 @@ const faces = loadFaces().then(() => void spineLabel(blankCover(NOBODY), NOBODY,
 /** Lets go of each picture as it is sent: they are not copied. @param {import('./kept.js').Prints} prints */
 const given = ({ print, print2, front, spine }) => [print, print2, front, spine].flatMap((p) => (p ? [p.data.buffer] : []))
 
-addEventListener('message', async (/** @type {MessageEvent<{ job: number, kept: true } | { only: string[] } | { album: Album }>} */ { data }) => {
+/** Makes an album's glimpse and keeps it. @param {ImageBitmap | OffscreenCanvas} image @param {Album} album @param {string} of @param {import('./skin.js').Skin} look @returns {Promise<import('./glimpses.js').Glimpse>} */
+async function glimpse(image, album, of, look) {
+  const made = glimpseOf(image, album)
+  const pack = async (/** @type {OffscreenCanvas} */ c) => (await c.convertToBlob({ type: 'image/webp', quality: 0.8 })).arrayBuffer()
+  const [disc, front, spine] = await Promise.all([made.disc, made.front, made.spine].map(pack))
+  await keepGlimpse(album.id, { of, disc, front, spine }).catch(() => {})
+  return { cover: still(look === 'classic' ? made.front : made.disc), spine: still(made.spine) }
+}
+/** @param {ArrayBuffer} packed @returns {Promise<Pixels>} */
+async function unpacked(packed) {
+  const image = await createImageBitmap(new Blob([packed]))
+  const c = new OffscreenCanvas(image.width, image.height)
+  c.getContext('2d', { willReadFrequently: true })?.drawImage(image, 0, 0)
+  image.close()
+  return still(c)
+}
+/** @param {{ cover: Pixels, spine: Pixels }} made */
+const both = ({ cover, spine }) => [cover.data.buffer, spine.data.buffer]
+
+addEventListener('message', async (/** @type {MessageEvent<{ job: number, kept: true } | { only: string[] } | { album: Album } | { job: number, glimpsesOf: string[] } | { job: number, glimpses: { id: string, of: string }[], look: import('./skin.js').Skin }>} */ { data }) => {
   if ('album' in data) return
+  if ('glimpsesOf' in data) return postMessage({ job: data.job, ids: await glimpsesOf(data.glimpsesOf).catch(() => []) })
+  if ('glimpses' in data) {
+    await Promise.all(data.glimpses.map(async ({ id, of }) => {
+      const packed = await readGlimpse(id)
+      if (packed?.of !== of) return
+      const [cover, spine] = await Promise.all([data.look === 'classic' ? packed.front : packed.disc, packed.spine].map(unpacked))
+      postMessage({ job: data.job, more: true, id, glimpse: { cover, spine } }, { transfer: both({ cover, spine }) })
+    }).map((one) => one.catch(() => {})))
+    return postMessage({ job: data.job })
+  }
   if ('only' in data) return keepOnly(data.only).catch(() => {})
   await readKept((id, kept) => postMessage({ job: data.job, more: true, id, kept }, { transfer: given(kept) })).catch(() => {})
   postMessage({ job: data.job })
 })
-/** `keeps`: whether it is one of those kept for another day; `sum`: what the one on the case adds up to, if it is from another day; `unseen`: it is only to be kept. */
-addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[], keeps?: boolean, sum?: number, unseen?: boolean }>} */ { data }) => {
+/** `keeps`: whether it is one of those kept for another day; `sum`: what the one on the case adds up to, if it is from another day; `unseen`: it is only to be kept; `of`: its glimpse is to be made too, once the print is on its way, of that; `glimpse`: and nothing else is. */
+addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[], keeps?: boolean, sum?: number, unseen?: boolean, of?: string, glimpse?: boolean }>} */ { data }) => {
   if (!data.album) return
-  const { job, album, least, most, label, titles, quiet, wide, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false } = data
+  const { job, album, least, most, label, titles, quiet, wide, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false, of } = data
   const { lap, took } = laps()
   await faces
   lap('faces')
@@ -73,6 +102,12 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
     const ink = still(list)
     return postMessage({ job, ink, lengths, vivid }, { transfer: [ink.data.buffer] })
   }
+  /** The last word of this job. */
+  const lastly = async () => {
+    const made = blind || of === undefined ? null : await glimpse(image, album, of, skin).catch(() => null)
+    postMessage({ job, glimpse: made }, { transfer: made ? both(made) : [] })
+  }
+  if (data.glimpse) return lastly()
   const size = Math.max(least, Math.min(most, image.width, image.height))
   // A double case holds two discs, each with its own print: one of a single disc has one.
   const numbers = album.discs === 2 ? [1, 2] : [0]
@@ -98,10 +133,14 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   const made = { print, print2, front, spine, native }
   if (keeps && !blind) {
     const now = sumOf(made)
-    if (now === sum) return postMessage({ job, same: true, took })
+    if (now === sum) {
+      postMessage({ job, same: true, took, more: of !== undefined })
+      return of === undefined ? undefined : lastly()
+    }
     await keeper().then((keep) => keep(album.id, { ...made, skin, size: most, sum: now })).catch(() => {})
     lap('keep')
   }
   if (unseen) return postMessage({ job })
-  postMessage({ job, ...made, blind, took }, { transfer: given(made) })
+  postMessage({ job, ...made, blind, took, more: of !== undefined }, { transfer: given(made) })
+  if (of !== undefined) await lastly()
 })

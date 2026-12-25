@@ -248,6 +248,17 @@ export function frontPrint(cover, size) {
   return c
 }
 
+/** A cover seen from afar, in pixels, and its spine. */
+const GLIMPSE = { cover: 128, spine: 24 }
+/** An album as it is worn until its own print is made: the cover as each look shows it, and the spine. @param {CanvasImageSource & { width: number, height: number }} cover @param {Album} album */
+export function glimpseOf(cover, album) {
+  const { c: disc, g } = canvas(GLIMPSE.cover, GLIMPSE.cover)
+  const { x, y, side } = onDisc(cover)
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(cover, x, y, side, side, 0, 0, GLIMPSE.cover, GLIMPSE.cover)
+  return { disc, front: frontPrint(cover, GLIMPSE.cover), spine: spineLabel(cover, album, GLIMPSE.spine) }
+}
+
 /**
  * Where a picture of a disc has the disc: a scan has the paper round it, and the paper is the colour of its corners.
  * The square that holds what is not paper, from 0 to 1 of the picture. Pure, so node --test can check it.
