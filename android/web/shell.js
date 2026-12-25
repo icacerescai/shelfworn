@@ -7,9 +7,10 @@ const leave = () => void tell('leave').catch(() => {})
 function back() {
   const dialog = [.../** @type {NodeListOf<HTMLDialogElement>} */ (document.querySelectorAll('dialog[open]'))].at(-1)
   if (dialog) {
-    // With no disc to go back to, the panel of the folders does not let itself be closed.
+    // One that does not let itself be closed took the step itself, as the menu from its second level, or has no disc
+    // behind it to go back to, as the panel of the folders the first time.
     if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
-    else leave()
+    else if (!pageNow()) leave()
   } else if (!pageNow()?.stepBack()) leave()
 }
 listen((told) => told.event === 'back' && back())

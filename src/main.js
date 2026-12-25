@@ -1678,7 +1678,8 @@ const player = createPlayer(output, {
   },
   changed({ playing, albumId, trackId }) {
     if (now.playing === playing && now.albumId === albumId && now.trackId === trackId) return
-    if (playing && !now.playing) for (const what of OVER_WHEN_IT_SOUNDS) notices.gone(`player ${what}`)
+    const began = playing && !now.playing
+    if (began) for (const what of OVER_WHEN_IT_SOUNDS) notices.gone(`player ${what}`)
     Object.assign(now, { playing, albumId, trackId })
     const album = albums.find((a) => a.id === albumId)
     if (album && isDouble(album) && trackId && !trackDisc.has(trackId)) void learnDiscs(album.id)
@@ -1686,7 +1687,8 @@ const player = createPlayer(output, {
       if (albumId === snake.awaits) wakeSnake()
       snake.awaits = null
     }
-    if (playing) tutorial.done('play')
+    // The next song comes by itself: only at its own step does another one count.
+    if (began || (playing && TUTORIAL_STEPS[tutorial.step() ?? -1] === 'play')) tutorial.done('play')
     controls()
     wake()
     if (!document.hidden) void lyrics.follow(trackId)
@@ -1822,11 +1824,13 @@ addEventListener('keydown', (e) => {
   if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come()
 })
 const greeting = remember('seen') ? undefined : FIRST
+/** Away from the PC, and on the website, there is no guide. */
+const hasGuide = !away
 const existingUser = isExistingUser(remember)
 if (remember('tutorial') === null && existingUser) remember('tutorial', 'existing')
 void signature?.over.then(() => {
   hud.come(greeting) // there is nothing to find under the signature
-  tutorial.start({ manual: false, hasDiscs: albums.length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
+  tutorial.start({ manual: false, hasDiscs: hasGuide && albums.length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
 })
 // On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
 const hint = document.getElementById('hint')
@@ -2286,7 +2290,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     touches: () => void turnTouches(),
     report: () => void report(),
     tutorial() {
-      tutorial.start({ manual: true, hasDiscs: albums.length > 0, blocked: false })
+      tutorial.start({ manual: true, hasDiscs: hasGuide && albums.length > 0, blocked: false })
       hud.come()
     }
   },
@@ -2310,7 +2314,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, language
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
     }
   }
 })
@@ -2341,7 +2345,7 @@ function checkBrowseTutorial() {
 function drawTutorial() {
   if (!tutorialEl) return
   const step = tutorial.step()
-  const active = step !== null && !away
+  const active = step !== null
   tutorialEl.hidden = !active
   tutorialEl.classList.toggle('step-menu', active && step === TUTORIAL_STEPS.length - 1)
   document.body.classList.toggle('tutorial-menu', active && step === TUTORIAL_STEPS.length - 1)

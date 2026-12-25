@@ -3,7 +3,7 @@
 /** @type {[string, string][]} */
 const GESTURES = [
   ['touch_drag', 'touch_drag_does'], ['touch_tap', 'touch_tap_does'], ['touch_track', 'touch_track_does'], ['touch_ring', 'touch_ring_does'],
-  ['touch_turn', 'touch_turn_does'], ['touch_pinch', 'touch_pinch_does'], ['touch_edge', 'touch_edge_does'], ['touch_empty', 'touch_empty_does'], ['touch_twice', 'touch_twice_does'], ['touch_back', 'touch_back_does'],
+  ['touch_turn', 'touch_turn_does'], ['touch_pinch', 'touch_pinch_does'], ['touch_edge', 'touch_edge_does'], ['touch_empty', 'touch_empty_does'], ['touch_twice', 'touch_twice_does'], ['touch_words', 'touch_words_does'], ['touch_back', 'touch_back_does'],
   ['remote_tracks', 'remote_tracks_does'], ['remote_menu', 'remote_menu_does']
 ]
 /** @param {unknown} _keys @param {Record<string, string>} words */
