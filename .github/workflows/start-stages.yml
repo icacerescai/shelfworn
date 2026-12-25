@@ -1,0 +1,58 @@
+name: start stages
+
+# Not to be merged. Two APKs that say in Android's log how long each part of a start takes: as main is, and with the first
+# discs' prints kept. Unsigned.
+on:
+  push:
+    branches: [icacerescai/covers-first-screen-apk]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    strategy:
+      matrix:
+        which: [before, after]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: { STAGES: '1' }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: The page as it was, with only the log
+        if: matrix.which == 'before'
+        run: git checkout "$(git log --diff-filter=A --format=%H -1 -- src/stages.js)" -- src && git rm -q --cached src/kept.js src/painters.js && rm src/kept.js src/painters.js && git status --short
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleRelease
+      - name: It carries the log
+        run: |
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk "shelfworn-stages-${{ matrix.which }}-unsigned.apk"
+          unzip -p shelfworn-stages-*.apk assets/web/src/main.js | grep -c 'stages print'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: shelfworn-stages-${{ matrix.which }}
+          path: shelfworn-stages-*.apk
+          if-no-files-found: error
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - name: And it can be read there
+        run: |
+          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16) adb="$ANDROID_HOME/platform-tools/adb"
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$RUNNER_TEMP/it.apk" shelfworn-stages-*.apk
+          "$adb" install "$RUNNER_TEMP/it.apk"
+          "$adb" logcat -c
+          "$adb" shell monkey -p dev.shelfworn.app -c android.intent.category.LAUNCHER 1
+          for _ in $(seq 40); do sleep 2; "$adb" logcat -d -s chromium | grep stages && exit 0; done
+          "$adb" logcat -d | grep -i 'shelfworn\|chromium' | tail -40
+          exit 1
