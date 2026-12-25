@@ -1,7 +1,7 @@
 // Which published disc one of the collection is, so what its files do not say can be filled in. It is
 // asked to MusicBrainz by artist and title, and believed only when the lengths of the tracks agree,
 // or when there is a single disc of that artist with that title. In doubt, it is none.
-import { keyOf, VARIOUS, written } from './model.mjs'
+import { discsOf, keyOf, VARIOUS, written } from './model.mjs'
 import { clip } from './tags.mjs'
 
 /** @typedef {import('./model.mjs').Disc} Disc */
@@ -18,6 +18,11 @@ const TOLERANCE = 5 // seconds a track's length can be off: another pressing has
 const AVERAGE = 2.5
 const LOOKED = 4 // editions whose tracks are looked at before giving up
 const SEARCHED = 10 // when only its title is known
+export const MAX_MEDIUM_EDITIONS = 6 // editions asked at the Cover Art Archive per album before giving up
+/** MusicBrainz medium formats that are compact discs (and CD-sized optical audio discs): never vinyl, cassette, DVD or Blu-ray. */
+const CD_FORMAT = /^(?:(?:enhanced |copy control |mixed mode |blu-spec |hq|uhq|shm-|mini-|8cm )?cd(?:-r|\+g|2)?|hdcd|(?:hybrid |shm-)?sacd)$/i
+/** Matched MusicBrainz release objects kept in memory alongside their `Found` result, avoiding a redundant lookup. @type {WeakMap<Found, any>} */
+const matchedReleases = new WeakMap()
 
 /** Words that tell an edition, not a disc. */
 const EDITION = /\s*[([][^()[\]]*\b(?:remaster(?:ed|izado)?|deluxe|expanded|anniversary|aniversario|edition|edici[oó]n|version|bonus|reissue|mono|stereo|disc|cd|explicit|\d{2}[-/ ]?\d{2,3})\b[^()[\]]*[)\]]\s*$/i
@@ -156,10 +161,164 @@ export async function identify(disc, ask, needRelease = false) {
 }
 
 /** @param {any} release @param {any} group @param {Found['tracks']} tracks @returns {Found} */
-const foundIn = (release, group, tracks) => ({
-  release: release?.id ?? null, group: group.id, artist: clip(credited((release ?? group)['artist-credit'])), title: clip(group.title), year: yearOf(group), tracks,
-  art: [`${ART}/release-group/${group.id}/front-1200`, ...(release?.['cover-art-archive']?.front ? [`${ART}/release/${release.id}/front-1200`] : [])]
-})
+const foundIn = (release, group, tracks) => {
+  const found = {
+    release: release?.id ?? null, group: group.id, artist: clip(credited((release ?? group)['artist-credit'])), title: clip(group.title), year: yearOf(group), tracks,
+    art: [`${ART}/release-group/${group.id}/front-1200`, ...(release?.['cover-art-archive']?.front ? [`${ART}/release/${release.id}/front-1200`] : [])]
+  }
+  if (release) matchedReleases.set(found, release)
+  return found
+}
+
+/** Whether a MusicBrainz medium format string describes a CD (never vinyl, cassette, DVD, Blu-ray or digital). @param {unknown} format */
+export const isCdFormat = (format) => typeof format === 'string' && CD_FORMAT.test(format.trim())
+/** Whether every medium of a MusicBrainz release is a CD, so a Medium image cannot come from a bonus DVD, vinyl or cassette. @param {any} release */
+export const isCdRelease = (release) => Array.isArray(release?.media) && release.media.length > 0 && release.media.every((/** @type {any} */ m) => isCdFormat(m?.format))
+/** @param {any[]} media */
+const formatKey = (media) => media.map((m) => String(m?.format ?? '').trim().toLowerCase()).join('|')
+
+/**
+ * How many Cover Art Archive images a release has beyond its front and back covers, or null when MusicBrainz did not report a count.
+ * Negative means darkened or zero artwork.
+ * @param {any} release @returns {number | null}
+ */
+export function caaExtras(release) {
+  const caa = release?.['cover-art-archive']
+  if (!caa || typeof caa !== 'object') return null
+  if (caa.darkened === true || caa.artwork === false || caa.count === 0) return -1
+  if (!Number.isFinite(caa.count)) return null
+  return caa.count - (caa.front ? 1 : 0) - (caa.back ? 1 : 0)
+}
+
+/**
+ * Filters MusicBrainz releases to CD-only editions that may carry Medium art, ordered with the matched release first,
+ * then editions with the same format, disc count and track count, then the rest.
+ * @param {any[]} editions
+ * @param {{ matched?: string | null, format?: string | null, discTracks: number[] }} want
+ * @returns {{ id: string, discs: number, titles: string[] }[]}
+ */
+export function rankCdEditions(editions, want) {
+  const need = want.discTracks.length === 2 ? 2 : 1
+  const totalTracks = want.discTracks.reduce((a, b) => a + b, 0)
+  /** @type {Set<string>} */
+  const seen = new Set()
+  /** @type {{ id: string, discs: number, titles: string[], tier: number, sameTotal: number, extras: number, count: number }[]} */
+  const scored = []
+  for (const r of Array.isArray(editions) ? editions : []) {
+    if (!isId(r?.id) || seen.has(r.id) || !isCdRelease(r)) continue
+    seen.add(r.id)
+    if (need === 2 && r.media.length < 2) continue
+    const extras = caaExtras(r)
+    if (extras !== null && extras <= 0) continue
+    const isMatched = r.id === want.matched ? 0 : 1
+    const sameDiscs = r.media.length === want.discTracks.length ? 0 : 1
+    const sameFormat = want.format
+      ? (formatKey(r.media) === want.format ? 0 : 1)
+      : (r.media.every((/** @type {any} */ m) => m.format.trim().toLowerCase() === 'cd') ? 0 : 1)
+    const sameTracks = sameDiscs === 0 && r.media.every((/** @type {any} */ m, /** @type {number} */ i) => (m['track-count'] ?? m.tracks?.length) === want.discTracks[i]) ? 0 : 1
+    const sameTotal = r.media.reduce((/** @type {number} */ s, /** @type {any} */ m) => s + (m['track-count'] ?? m.tracks?.length ?? 0), 0) === totalTracks ? 0 : 1
+    const tier = isMatched === 0 ? 0
+      : sameFormat === 0 && sameDiscs === 0 && sameTracks === 0 ? 1
+        : sameDiscs === 0 && sameTracks === 0 ? 2
+          : sameDiscs === 0 && sameFormat === 0 ? 3
+            : sameDiscs === 0 ? 4
+              : 5
+    scored.push({
+      id: r.id,
+      discs: r.media.length,
+      titles: r.media.map((/** @type {any} */ m) => (typeof m?.title === 'string' ? m.title.trim() : '')),
+      tier,
+      sameTotal,
+      extras: extras ?? 0,
+      count: Number.isFinite(r['cover-art-archive']?.count) ? r['cover-art-archive'].count : 0
+    })
+  }
+  scored.sort((a, b) => a.tier - b.tier || a.sameTotal - b.sameTotal || b.extras - a.extras || b.count - a.count)
+  return scored.map(({ id, discs, titles }) => ({ id, discs, titles }))
+}
+
+/**
+ * Finds official CD disc artwork for a disc: prefers its matched release, then other CD editions in the same MusicBrainz release group.
+ * Bounded to at most `maxEditions` Cover Art Archive release lookups per album.
+ * @param {Disc} disc
+ * @param {{ tagged?: string, found?: Found | null }} info
+ * @param {Ask} ask
+ * @param {(release: string, need: number, meta?: { discs: number, titles: string[] }) => Promise<(Buffer | null)[]>} fetchMedia
+ * @param {{ maxEditions?: number }} [how]
+ * @returns {Promise<(Buffer | null)[]>}
+ */
+export async function findDiscArt(disc, info, ask, fetchMedia, { maxEditions = MAX_MEDIUM_EDITIONS } = {}) {
+  const { discTracks } = discsOf(disc.tracks)
+  const trackCounts = discTracks ?? [disc.tracks.length]
+  const need = trackCounts.length === 2 ? 2 : 1
+  const matchedId = info.tagged ?? info.found?.release ?? null
+  let groupId = info.found?.group && isId(info.found.group) ? info.found.group : null
+  let matchedRelease = !info.tagged && info.found ? matchedReleases.get(info.found) ?? null : null
+
+  let checked = 0
+  /** @type {Set<string>} */
+  const tried = new Set()
+  /** @type {(Buffer | null)[]} */
+  let best = []
+
+  /** @param {{ id: string, discs: number, titles: string[] }} candidate @returns {Promise<boolean>} true when all needed discs are found */
+  async function tryEdition(candidate) {
+    if (checked >= maxEditions || tried.has(candidate.id)) return false
+    tried.add(candidate.id)
+    checked++
+    const got = await fetchMedia(candidate.id, need, { discs: candidate.discs, titles: candidate.titles })
+    if (need === 1) {
+      if (got[0]) {
+        best = [got[0]]
+        return true
+      }
+      return false
+    }
+    const [d1 = null, d2 = null] = got
+    if (d1 && d2) {
+      best = [d1, d2]
+      return true
+    }
+    if ((d1 || d2) && !best.length) best = [d1, d2]
+    return false
+  }
+
+  // A release ID read from file tags (or a saved release without its group) needs one MusicBrainz lookup to check its format and find its release group.
+  if (!matchedRelease && matchedId && isId(matchedId) && (info.tagged || !groupId)) {
+    const rel = await ask(`release/${matchedId}?inc=media+release-groups`)
+    if (isId(rel?.id)) {
+      matchedRelease = rel
+      if (!groupId && isId(rel['release-group']?.id)) groupId = rel['release-group'].id
+    } else if (info.tagged && !groupId) {
+      await tryEdition({ id: info.tagged, discs: need, titles: [] })
+      return best
+    }
+  }
+
+  // Try the matched release directly when we already have its metadata, saving a release-group lookup on a hit.
+  if (matchedRelease) {
+    const first = rankCdEditions([matchedRelease], {
+      matched: matchedRelease.id,
+      format: isCdRelease(matchedRelease) ? formatKey(matchedRelease.media) : null,
+      discTracks: trackCounts
+    })
+    if (first.length && await tryEdition(first[0])) return best
+  }
+
+  // Otherwise check the other CD editions in the same release group, best fitting first.
+  if (groupId && isId(groupId) && checked < maxEditions) {
+    const { releases = [] } = await ask(`release?release-group=${groupId}&inc=media&limit=100`)
+    if (Array.isArray(releases) && releases.length) {
+      if (!matchedRelease && matchedId) matchedRelease = releases.find((/** @type {any} */ r) => r?.id === matchedId) ?? null
+      const matchedFormat = matchedRelease && isCdRelease(matchedRelease) ? formatKey(matchedRelease.media) : null
+      for (const candidate of rankCdEditions(releases, { matched: matchedId, format: matchedFormat, discTracks: trackCounts })) {
+        if (checked >= maxEditions) break
+        if (await tryEdition(candidate)) return best
+      }
+    }
+  }
+  return best
+}
 
 /** A disc with what was found where it had nothing: what its own files say always stays. @param {Disc} disc @param {Found | null | undefined} found @returns {Disc} */
 export function completed(disc, found) {
