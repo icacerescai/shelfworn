@@ -61,7 +61,7 @@ try {
       const cases = args[0].filter((/** @type {any} */ p) => p.seen)
       const plain = cases.filter((/** @type {any} */ { skin }) => (skin.front ?? skin.print).image.width === 1).length
       const { cases: all, own } = cds.inSight()
-      seen.pictures.push({ t: performance.now(), cases: cases.length, plain, own: own === all, at: cds.state.scroll })
+      seen.pictures.push({ t: performance.now(), cases: cases.length, plain, own: own === all, front: [0, 1, 2].every((o) => cds.skins.get(cds.rows.album(Math.round(cds.state.goal) + o).id)?.skin) })
     }
   })
   const cdp = await page.createCDPSession()
@@ -91,7 +91,8 @@ try {
   const most = Math.max(...pictures.map((/** @type {any} */ p) => p.plain))
   const late = pictures.findLast((/** @type {any} */ p) => !p.own)
   const all = Math.max(0, Math.round((late?.t ?? last) - last))
-  console.log(`${values.discs} albums, ${values.skin}: ${Math.abs(end - start).toFixed(0)} discs went by in ${pictures.length} pictures; ${grey.length} of them had grey cases, ${most} at most of ${Math.max(...pictures.map((/** @type {any} */ p) => p.cases))}; the last grey one ${grey.length ? Math.round(grey.at(-1).t - last) : '-'} ms after the last fling, and all had their own print after ${all} ms`)
+  const front = Math.max(0, Math.round((pictures.findLast((/** @type {any} */ p) => !p.front)?.t ?? last) - last))
+  console.log(`${values.discs} albums, ${values.skin}: ${Math.abs(end - start).toFixed(0)} discs went by in ${pictures.length} pictures; ${grey.length} of them had grey cases, ${most} at most of ${Math.max(...pictures.map((/** @type {any} */ p) => p.cases))}; the last grey one ${grey.length ? Math.round(grey.at(-1).t - last) : '-'} ms after the last fling, the three in front had their own print after ${front} ms, and all after ${all} ms`)
   assert.deepEqual(wrong, [], 'the page complained')
   assert.ok(Math.abs(end - start) >= ENOUGH - 1 && pictures.length > 10, 'the shelf hardly moved')
   if (!values.measure) {
