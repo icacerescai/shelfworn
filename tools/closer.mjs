@@ -100,15 +100,16 @@ async function telephone() {
     await page.tap('#done')
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 })
     const cdp = await page.createCDPSession()
-    /** Fingers that go from some points to others, with times of their own: here a picture takes longer than a flick. @param {[number, number][]} from @param {[number, number][]} to @param {number} ms */
+    /** Fingers that go from some points to others, in the time a hand takes. @param {[number, number][]} from @param {[number, number][]} to @param {number} ms */
     async function fingers(from, to, ms) {
-      const began = Date.now() / 1000
       const STEPS = 6
-      const at = (/** @type {number} */ k) => from.map(([x, y], id) => ({ id, x: x + (to[id][0] - x) * k, y: y + (to[id][1] - y) * k }))
       const send = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number} */ k) =>
-        cdp.send('Input.dispatchTouchEvent', { type, timestamp: began + (k * ms) / 1000, touchPoints: type === 'touchEnd' ? [] : at(k) })
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : from.map(([x, y], id) => ({ id, x: x + (to[id][0] - x) * k, y: y + (to[id][1] - y) * k })) })
       const sent = [send('touchStart', 0)]
-      for (let i = 1; i <= STEPS; i++) sent.push(send('touchMove', i / STEPS))
+      for (let i = 1; i <= STEPS; i++) {
+        await wait(ms / STEPS)
+        sent.push(send('touchMove', i / STEPS))
+      }
       if (from.length > 1) await wait(200) // Chrome hands a page its moves with its pictures, few here
       await Promise.all([...sent, send('touchEnd', 1)])
     }
