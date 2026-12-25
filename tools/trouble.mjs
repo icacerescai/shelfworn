@@ -1,7 +1,7 @@
 // When something fails the person is told what, and what to do, and what matters does not go by unseen. In a hidden
 // browser with no graphics card, over made-up discs, with the server or the files made to fail.
 //
-//   node tools/trouble.mjs [--only start,dialog,notices,focus,contrast,text,motion] [--shots]
+//   node tools/trouble.mjs [--only start,dialog,notices,list,focus,contrast,text,motion] [--shots]
 //   --shots leaves every message at 360x800 and 1280x720, in Spanish and English, in shots/trouble/
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -737,11 +737,11 @@ const CHECKS = {
   notices: [
     ['quiet tracks are said until closed by touch, keys, controller or Back', () => quietTracks()],
     ['on a phone too', () => quietTracks('es', { width: 360, height: 800 })],
-    ['a track list that cannot be read is said, and opening the disc again asks again', () => listStuck()],
     ['a folder that went is said until it is back or the notice is closed', () => folderAway()],
     ['a track that cannot sound stays said', () => playerTrouble()],
     ['it covers neither the guide nor the buttons', besideGuide]
   ],
+  list: [['a track list that cannot be read is said, and opening the disc again asks again', () => listStuck()]],
   focus: [['the keys on the collection are marked, a click is not', focusMark]],
   contrast: [['notes read over a bright cover', legibleNotes]],
   text: [['no first dialog has text under 13 px, and it scrolls', smallPrint]],

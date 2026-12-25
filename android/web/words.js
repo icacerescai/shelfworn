@@ -50,7 +50,12 @@ export const OWN = {
     remote_tracks: 'Remote: up and down',
     remote_tracks_does: 'Choose a track of the open case',
     remote_menu: 'Remote: hold OK',
-    remote_menu_does: 'This menu'
+    remote_menu_does: 'This menu',
+    // Where there is no finger there is a remote.
+    tutorial_browse_pointer: 'Press ← → to browse your discs',
+    tutorial_open_pointer: 'Press OK to take out a case, and OK again to open it',
+    tutorial_play_pointer: 'Pick a track with ↑ ↓ and press OK to play it',
+    tutorial_menu_pointer: 'Hold OK to open the menu: sort, case style & help'
   },
   es: {
     collection: 'Colección de CDs',
@@ -98,7 +103,11 @@ export const OWN = {
     remote_tracks: 'Control remoto: arriba y abajo',
     remote_tracks_does: 'Elegir un tema de la caja abierta',
     remote_menu: 'Control remoto: mantener OK',
-    remote_menu_does: 'Este menú'
+    remote_menu_does: 'Este menú',
+    tutorial_browse_pointer: 'Apretá ← → para recorrer tus discos',
+    tutorial_open_pointer: 'Apretá OK para sacar una caja, y otra vez para abrirla',
+    tutorial_play_pointer: 'Elegí un tema con ↑ ↓ y apretá OK para reproducirlo',
+    tutorial_menu_pointer: 'Mantené apretado OK para abrir el menú: orden, cajas y ayuda'
   }
 }
 export const WORDS = { en: { ...PC.en, ...OWN.en }, es: { ...PC.es, ...OWN.es } }

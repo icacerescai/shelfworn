@@ -391,7 +391,7 @@ const chances = new Map(albums.map(({ id }) => {
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
  * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
  *   wide: number, vivid: [number, number, number], mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard
- * @typedef {{ album: Album, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, yaw: number, pitch: number, dyaw: number, dpitch: number,
+ * @typedef {{ album: Album, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
  *   open: number, opening: boolean, reading: number, words: number }} Chosen `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
 const state = {
@@ -1492,11 +1492,17 @@ function takeReady(album) {
   return made
 }
 
-async function printList(/** @type {Chosen} */ c) {
-  const res = await fetch(`/api/tracks/${c.album.id}`)
+/** Prints the list inside the lid. One that cannot be read is said while the lid is open, and asked for again as it opens. @param {Chosen} c */
+async function printList(c) {
+  if (c.list || c.listing) return
+  c.listing = true
   /** @type {List['tracks']} */
-  const tracks = res.ok ? await res.json() : []
-  if (!tracks.length) return
+  const tracks = await answer(`/api/tracks/${c.album.id}`).catch((error) => (console.error(error), []))
+  if (!tracks.length) {
+    c.listing = false
+    if (state.chosen === c && c.opening) notices.wrong('list', () => words.list_failed)
+    return
+  }
   const { ink, lengths, vivid } = await paintList(c.album, tracks)
   const sheet = maskTexture(ink, stage.anisotropy)
   // On a phone after the case has come: under its lid nobody misses it, and its texture is the largest.
@@ -1519,6 +1525,7 @@ function putBack() {
   state.chosen?.list?.ink.dispose()
   state.chosen = null
   notices.gone('quiet')
+  notices.gone('list')
 }
 
 function choose(/** @type {number} */ slot) {
@@ -1616,7 +1623,11 @@ function toggleLid() {
   if (!c) return
   c.opening = !c.opening
   tellQuiet(c)
-  if (c.opening) tutorial.done('open')
+  notices.gone('list')
+  if (c.opening) {
+    void printList(c)
+    tutorial.done('open')
+  }
   controls()
   wake()
 }
