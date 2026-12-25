@@ -138,7 +138,8 @@ dialog { color: var(--cream); }
 :is(#views, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip):is(:hover, :focus-visible, [aria-pressed="true"]) span { color: #fff; }
 /* The brand mark sits once per screen: on the active view when closed, and only on the open section tab inside #menu. */
 #views button[aria-pressed="true"]::before { content: ""; position: absolute; width: 0.99em; height: 0.25em; margin: -0.42em 0 0 0.05em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
-#note.word { background: none; box-shadow: none; }
+/* What is said has to be read over a white cover too: the flat dark glass of the menu, under short words and long. */
+#note { background: rgb(17 14 21 / 0.82); }
 #close-up :is(svg, span), #more svg, #help-button svg, #menu :is(.tbtn, .round, .row-action, .chip, .size-step) svg { transition: transform 0.14s var(--quick); }
 #close-up button:active :is(svg, span), #more:active svg, #help-button:active svg, #menu :is(.tbtn, .round, .row-action, .chip, .size-step):active svg { transform: scale(0.94); }
 #menu[open] { transform-origin: 100% 0; animation: unfold 0.18s var(--quick); }
