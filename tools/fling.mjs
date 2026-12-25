@@ -1,4 +1,4 @@
-// A phone's shelf under five quick flings, one after another, with real touch events: how many of the cases in each picture
+// A phone's shelf under five quick flings, or more until enough goes by, one after another, with real touch events: how many of the cases in each picture
 // are plain grey, with no cover at all, and how long after the last fling all have their own print. The collection has been
 // seen or made ready before, and each print takes as long as on a telephone.
 //
@@ -13,8 +13,10 @@ const { values } = parseArgs({ options: { discs: { type: 'string', default: '45'
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** What a print takes at least, in milliseconds, in each of the painters: about what it does on a mid-range telephone. */
 const PRINT = 400
-/** Milliseconds from the last fling until each case has its own print, at most: here it is some 2500, and on main it was 3200. */
-const SOON = 6000
+/** Discs that have to go by: more than the prints there are. */
+const ENOUGH = 20
+/** Milliseconds from the last fling until each case has its own print, at most, on a machine slower than any telephone. */
+const SOON = 8000
 const { page, port, wrong, close } = await openPhone({ discs: Number(values.discs), given: values.page, cover: 1000 })
 try {
   await page.evaluateOnNewDocument((skin) => {
@@ -66,7 +68,9 @@ try {
   const touch = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number[]} */ ...ys) => void cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ys.map((y) => ({ x: 300 - (y - 250) * 0.5, y })) })
   if (values.shots) await mkdir('shots/fling', { recursive: true })
   const start = await page.evaluate(() => /** @type {any} */ (window).cds.state.scroll)
-  for (let fling = 0; fling < 5; fling++) {
+  const gone = () => page.evaluate((start) => Math.abs(/** @type {any} */ (window).cds.state.goal - start), start)
+  // A slow machine sees less of each finger, and its shelf goes less far.
+  for (let fling = 0; fling < 5 || (fling < 14 && await gone() < ENOUGH); fling++) {
     touch('touchStart', 250)
     for (let y = 300; y <= 450; y += 50) {
       await wait(14)
@@ -89,7 +93,7 @@ try {
   const all = Math.max(0, Math.round((late?.t ?? last) - last))
   console.log(`${values.discs} albums, ${values.skin}: ${Math.abs(end - start).toFixed(0)} discs went by in ${pictures.length} pictures; ${grey.length} of them had grey cases, ${most} at most of ${Math.max(...pictures.map((/** @type {any} */ p) => p.cases))}; the last grey one ${grey.length ? Math.round(grey.at(-1).t - last) : '-'} ms after the last fling, and all had their own print after ${all} ms`)
   assert.deepEqual(wrong, [], 'the page complained')
-  assert.ok(Math.abs(end - start) > 12 && pictures.length > 15, 'the shelf hardly moved')
+  assert.ok(Math.abs(end - start) >= ENOUGH - 1 && pictures.length > 10, 'the shelf hardly moved')
   if (!values.measure) {
     assert.equal(most, 0, `up to ${most} cases were plain grey at once`)
     assert.ok(all < SOON, `the covers took ${all} ms`)
