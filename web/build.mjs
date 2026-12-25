@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
 import { build } from 'esbuild'
 import sharp from 'sharp'
+import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
 import { SAYS } from './app/words.js'
 
@@ -71,6 +72,12 @@ const addresses = {
     b.onLoad({ filter: /\.(js|css)$/ }, async ({ path }) => (path.includes('node_modules') ? undefined : { contents: readdress(await readFile(path, 'utf8')), loader: path.endsWith('.css') ? 'css' : 'js' }))
   }
 }
+// The faces, before the painter is built: it asks for them by their address, and the site keeps each under static/.
+// The page's own first, because '/font/x' is also the end of '/static/font/x', which by then has its own name.
+for (const [path, file] of /** @type {[string, string][]} */ ([['/static/font/schibsted-grotesk.woff2', '/font/schibsted-grotesk.woff2'], ...FILES.map(([, at]) => [at, at])])) {
+  const bytes = await readFile(join(ROOT, 'public', file))
+  assets.set(path, { bytes, to: signed(path.startsWith('/static/') ? path : `/static${path}`, bytes), used: false })
+}
 const [painter, listen] = await Promise.all(['src/painter.js', 'src/players/listen.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [addresses] })).outputFiles[0]))
 for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/painter.js', painter.contents],
@@ -78,8 +85,7 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
-  ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))],
-  ['/static/font/schibsted-grotesk.woff2', await readFile(join(ROOT, 'public/font/schibsted-grotesk.woff2'))]
+  ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
 // The page of a lost address asks for the font by the name it has now.
 const lostStyle = Buffer.from(readdress(await readFile(join(WEB, '404.css'), 'utf8')))
@@ -133,7 +139,9 @@ await Promise.all([
     await mkdir(dirname(join(DIST, to)), { recursive: true })
     await writeFile(join(DIST, to), bytes)
   }),
-  mkdir(join(DIST, 'static/font'), { recursive: true }).then(() => cp(join(ROOT, 'public/font/OFL.txt'), join(DIST, 'static/font/OFL.txt'))),
+  mkdir(join(DIST, 'static/font'), { recursive: true }).then(async () => {
+    for (const file of (await readdir(join(ROOT, 'public/font'))).filter((name) => name.endsWith('.txt'))) await cp(join(ROOT, 'public/font', file), join(DIST, 'static/font', file))
+  }),
   cp(join(WEB, 'static/favicon.ico'), join(DIST, 'favicon.ico')),
   readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`),

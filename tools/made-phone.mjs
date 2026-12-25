@@ -14,8 +14,8 @@ import { flacFile, wordsFile } from './made.mjs'
 export const FOLDER = '/Internal storage/Music'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
 
-/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number }} [how] `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `scale`: the screen's pixels for each of the page's */
-export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0 } = {}) {
+/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, names?: (i: number) => string[] }} [how] `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
+export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-android-'))
   const [web, music, profile] = ['web', 'Music', 'profile'].map((name) => join(root, name))
 
@@ -31,7 +31,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     else await cp(join(drawn, covers[i % covers.length]), join(dir, 'cover.webp'))
     await writeFile(join(dir, '01.lrc'), wordsFile(true))
     await writeFile(join(dir, '02.lrc'), wordsFile(false))
-    for (let n = 1; n <= 9; n++) await writeFile(join(dir, `0${n}.flac`), flacFile({ artist: `Artist ${i % 17}`, album: `Album ${i}`, title: `Song ${n}`, number: n, year: 1970 + (i % 50) }, { seconds: 180 }))
+    for (let n = 1; n <= 9; n++) await writeFile(join(dir, `0${n}.flac`), flacFile({ artist: names(i)[0], album: names(i)[1], title: `Song ${n}`, number: n, year: 1970 + (i % 50) }, { seconds: 180 }))
   })])
 
   // --- The Android half, made up -----------------------------------------------------------------------------

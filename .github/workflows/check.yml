@@ -101,6 +101,7 @@ jobs:
       - run: node tools/menu-live-video.mjs
       - run: node tools/clearance.mjs
       - run: node tools/still.mjs
+      - run: node tools/contrast.mjs
 
   page-hand:
     needs: plan
@@ -116,6 +117,7 @@ jobs:
       - run: node tools/opening.mjs
       - run: node tools/android.mjs --shots
       - run: node tools/android-remote.mjs
+      - run: node tools/lyrics-finger.mjs
       - run: node tools/zoom.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}

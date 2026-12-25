@@ -53,6 +53,9 @@ const OTHERS = [
   ['B-Side, its tag reader and its rules to work out the discs', 'server/library/LICENSE'],
   ['FidelityFX Super Resolution 1, its idea to stretch', 'licenses/fsr1.txt'],
   ['Schibsted Grotesk', 'public/font/OFL.txt'],
+  ['Atkinson Hyperlegible', 'public/font/OFL-atkinson-hyperlegible.txt'],
+  ['Literata', 'public/font/OFL-literata.txt'],
+  ['Inter', 'public/font/OFL-inter.txt'],
   ['AndroidX, Media3, Guava, Kotlin and what they bring (Copyright The Android Open Source Project, The Guava Authors, JetBrains s.r.o. and contributors)', 'licenses/apache-2.0.txt']
 ]
 async function licences() {

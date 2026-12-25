@@ -135,6 +135,8 @@ How long a telephone takes from the finger to the sound, only it can say. In the
 
 `src/touch-gestures.js` says what fingers do, for any page that is touched and not only this one; a mouse, a pen, the keys and a gamepad do not go through it. Back goes one step at a time: it closes what is open over the page, then takes the zoom out, shuts the lid, puts the disc back on the shelf, and leaves with the music on. With no folder chosen yet, it leaves.
 
+The lyrics are the one exception, because they are words on the page and not part of the picture: `src/verses.js` moves them under a finger, and a quick throw glides on. Meanwhile they stop following the song. Four seconds after the last touch they go back to the line being sung, and two taps take them there at once. One tap on a line still moves the song there. Words with no times stay where they were left. `node tools/lyrics-finger.mjs` tries all of it.
+
 On a small screen the picture is framed for the hand: upright, the open case stands with the lyrics under it on its side, the case fills the height. `restIn` and `readIn` in `src/layouts.js` say how. The six views are the PC's own, seen through a tall window: nothing in them is bent or brought together, the window is before the case in focus, and what does not fit stays outside. Arc, Crate and Floor stand back a little, so that case is whole. That is `windowOn`; `node tools/views-beside.mjs --gpu` draws both side by side.
 
 The controls hide by themselves. A tap on the bottom edge always brings them, with a case under it or not, and until that has been done once a line says so.

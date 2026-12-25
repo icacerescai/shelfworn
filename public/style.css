@@ -34,11 +34,13 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #guides span.on:hover { color: var(--cream); }
 .quiet #guides span { cursor: none; }
 /* The words of a song, in the plane of its case: no box, and each line as bright as src/verses.js says. */
-#lyrics { position: fixed; left: 0; top: 0; height: 0; pointer-events: none; transform-origin: 0 0; visibility: hidden; font: 600 1rem / 1.36 var(--letters); letter-spacing: -0.012em; text-rendering: geometricPrecision; color: var(--cream); }
+#lyrics { position: fixed; left: 0; top: 0; height: 0; pointer-events: none; transform-origin: 0 0; visibility: hidden; font: 600 1rem / 1.36 var(--letters); letter-spacing: -0.012em; text-rendering: geometricPrecision; color: var(--cream); touch-action: none; }
 #lyrics.on { visibility: visible; }
 #lyrics > div { transition: translate 0.6s cubic-bezier(0.3, 0.1, 0.2, 1); }
 #lyrics p { margin: 0; padding: 0.07em 0; text-wrap: balance; overflow-wrap: anywhere; opacity: 0; transition: opacity 0.4s; }
 #lyrics p:empty { height: 0.75em; }
+/* Under a finger, or thrown by one, they go with it at once. */
+#lyrics.held :is(div, p) { transition: none; }
 #lyrics p.seek-line { cursor: pointer; }
 #lyrics p.seek-line:hover { color: white; text-shadow: 0 0 0.2em rgb(255 255 255 / 0.4); }
 #lyrics p.seek-line:focus { outline: 2px solid var(--cream); outline-offset: 3px; }
@@ -377,7 +379,10 @@ body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter:
     mask-image: linear-gradient(180deg, transparent 0%, #000 15%, #000 85%, transparent 100%);
   }
   #lyrics.stacked p.seek-line { min-height: 48px; padding: 10px 4px; display: flex; align-items: center; }
-  #lyrics.on.unsynced { pointer-events: auto; touch-action: none; }
+  /* A finger that begins on the words is theirs, also between two lines. */
+  #lyrics.stacked.on, #lyrics.on.unsynced { pointer-events: auto; }
+  /* Beside the case they have no box to cut them: the lines that are not seen take nothing from it. */
+  #lyrics.on:not(.stacked) p:not(.seen) { pointer-events: none; }
   #add { gap: 10px; }
   #choose, #browse { flex: 1 1 120px; min-height: 48px; }
   #path { flex: 1 0 100%; min-height: 48px; padding: 12px 16px; }

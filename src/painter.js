@@ -1,6 +1,7 @@
 // A worker: turns a cover into the disc's print and the spine's label away from the page's own
 // thread, so a case coming into view never holds a frame back.
 import { discLook } from './skin.js'
+import { loadFaces } from './lettering.js'
 import { blankCover, discArtPrint, discPrint, frontPrint, silverDisc, spineLabel, trackList } from './art.js'
 
 /** @typedef {import('./art.js').Album} Album */
@@ -39,8 +40,11 @@ function still(c) {
   return { data, width, height }
 }
 
+const faces = loadFaces()
+
 addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[] }>} */ { data }) => {
   const { job, album, least, most, label, titles, quiet, wide, small = false, skin = 'translucent', discs } = data
+  await faces
   const { image, native, blind = false } = await cover(album, most, small).catch(() => ({ image: blankCover(album), native: 4096, blind: false }))
   if (titles) {
     const { list, lengths, vivid } = trackList(image, album, titles, wide, quiet, discs)
@@ -64,7 +68,7 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
       art?.close()
     }
   } else {
-    for (const number of numbers) prints.push(still(discPrint(image, album, size, 1, number ? { number, tracks: album.discTracks?.[number - 1] ?? album.tracks } : undefined)))
+    for (const number of numbers) prints.push(still(discPrint(image, album, size, number ? { number, tracks: album.discTracks?.[number - 1] ?? album.tracks } : undefined)))
   }
   const [print, print2 = null] = prints
   postMessage({ job, print, print2, front, spine, native, blind }, { transfer: [...prints, front, spine].flatMap((p) => (p ? [p.data.buffer] : [])) })

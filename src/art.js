@@ -1,6 +1,7 @@
 // What a cover does not bring is made from it: the disc's print and the worn paper of the spine.
 // Everything is drawn in memory and sent to the graphics card; nothing is saved.
 import { drawing } from './frame.js'
+import { FACES } from './lettering.js'
 import { listLayout, numbersOn, PRINT } from './tracklist.js'
 
 /** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
@@ -23,9 +24,28 @@ const css = (/** @type {Rgb} */ c, a = 1) => `rgba(${c.map(Math.round).join(',')
 /** @type {(a: Rgb, b: Rgb, t: number) => Rgb} */
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 
+const linear = (/** @type {number} */ v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+const lightness = (/** @type {Rgb} */ c) => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2])
+/** How well two tones are told apart, from 1 to 21, as WCAG 2 counts it. */
+export const contrast = (/** @type {Rgb} */ a, /** @type {Rgb} */ b) => {
+  const [low, high] = [lightness(a), lightness(b)].sort((x, y) => x - y)
+  return (high + 0.05) / (low + 0.05)
+}
+/** What a spine's ink has against its paper: more than the 4.5 asked for, since the paper is mottled and the ink worn. */
+const INKED = 6
+/** And what paper has against the far ink, so that a colour can pass on it and still be a colour. */
+const PAPER = 11
+/** The colour, taken towards black or white until it reads on the paper: it keeps its hue on the way. */
+function readable(/** @type {Rgb} */ colour, /** @type {Rgb} */ paper) {
+  const end = /** @type {Rgb} */ (contrast(paper, [0, 0, 0]) > contrast(paper, [255, 255, 255]) ? [0, 0, 0] : [255, 255, 255])
+  let c = colour
+  for (let t = 1; t <= 20 && contrast(c, paper) < INKED; t++) c = mix(colour, end, t / 20)
+  return c
+}
+
 /**
  * The spine's paper and ink, from the cover's pixels: the paper is the cover's most common tone,
- * faded; the ink is its most vivid colour when that reads on the paper, else plain dark or light.
+ * faded; the ink is its most vivid colour, darkened or lightened as far as it takes to read on the paper.
  * @param {Uint8ClampedArray} data RGBA
  * @returns {{ paper: Rgb, ink: Rgb, second: Rgb }}
  */
@@ -45,14 +65,18 @@ export function spineColours(data) {
   const common = tones[0].c
   const dark = luma(common) < 0.42
   // Old paper is never pure black nor pure white.
-  const paper = dark ? mix(mix(common, [34, 34, 32], 0.6), [60, 58, 54], 0.25) : mix(mix(common, [196, 191, 180], 0.6), [150, 146, 136], 0.15)
+  let paper = dark ? mix(mix(common, [34, 34, 32], 0.6), [60, 58, 54], 0.25) : mix(mix(common, [196, 191, 180], 0.6), [150, 146, 136], 0.15)
+  // Middling paper leaves room for black or white only.
+  for (let i = 0; i < 20 && contrast(paper, dark ? [255, 255, 255] : [0, 0, 0]) < PAPER; i++) paper = mix(paper, dark ? [0, 0, 0] : [255, 255, 255], 0.05)
   const plain = /** @type {Rgb} */ (dark ? [214, 210, 200] : [52, 50, 48])
   const total = data.length / 4
-  const vivid = tones
-    .filter((x) => x.n > total * 0.004 && Math.max(...x.c) - Math.min(...x.c) > 90 && Math.abs(luma(mix(x.c, plain, 0.2)) - luma(paper)) >= 0.3)
-    .sort((a, b) => (Math.max(...b.c) - Math.min(...b.c)) * Math.log(b.n) - (Math.max(...a.c) - Math.min(...a.c)) * Math.log(a.n))[0]
-  const ink = vivid ? mix(vivid.c, plain, 0.2) : plain
-  return { paper, ink, second: plain }
+  const vivids = tones
+    .filter((x) => x.n > total * 0.004 && Math.max(...x.c) - Math.min(...x.c) > 90)
+    .sort((a, b) => (Math.max(...b.c) - Math.min(...b.c)) * Math.log(b.n) - (Math.max(...a.c) - Math.min(...a.c)) * Math.log(a.n))
+  // One that already stands apart from the paper keeps most of itself on the way: a yellow on cream would end up brown.
+  const vivid = vivids.find((x) => Math.abs(luma(mix(x.c, plain, 0.2)) - luma(paper)) >= 0.3) ?? vivids[0]
+  const second = readable(plain, paper)
+  return { paper, ink: vivid ? readable(mix(vivid.c, plain, 0.2), paper) : second, second }
 }
 
 /** @param {number} w @param {number} h */
@@ -68,14 +92,6 @@ function coverColours(cover) {
   return spineColours(g.getImageData(0, 0, 48, 48).data)
 }
 
-const FACES = [
-  '700 {s}px "Arial Narrow", Arial, sans-serif',
-  '600 {s}px Georgia, "Yu Mincho", serif',
-  '500 {s}px "Consolas", "MS Gothic", monospace',
-  '800 {s}px "Segoe UI", "Yu Gothic UI", sans-serif',
-  '600 {s}px "Franklin Gothic Medium", "Arial Narrow", sans-serif'
-]
-
 /** What chance decides about one album's lettering, always the same. @param {string} id */
 function chances(id) {
   const random = seeded(id)
@@ -85,7 +101,7 @@ function chances(id) {
     top: random() < 0.62,
     block: 0.15 + random() * 0.1,
     swatch: [random(), random()],
-    face: FACES[Math.floor(random() * FACES.length)],
+    faces: FACES[Math.floor(random() * FACES.length)],
     artistFirst: random() < 0.7,
     upper: random() < 0.45
   }
@@ -142,9 +158,10 @@ export function blankCover(album) {
   g.fillRect(0, 0, 512, 512)
   g.fillStyle = `hsl(${hue} 30% 82%)`
   g.textAlign = 'center'
-  g.font = '700 44px "Segoe UI", sans-serif'
+  const { faces } = chances(album.id)
+  g.font = faces.large.replace('{s}', '44')
   g.fillText(album.title, 256, 120, 440)
-  g.font = '400 30px "Segoe UI", sans-serif'
+  g.font = faces.small.replace('{s}', '30')
   g.fillText(album.artist, 256, 420, 440)
   return c
 }
@@ -160,59 +177,102 @@ function onDisc(cover) {
 }
 const LOOKED_AT = 400
 
+// The sizes are against TINY, the finest print of a pressed disc, which on a telephone comes to some 4 pixels and cannot
+// be read in any face: what says which record it is goes at 2.4 of it, and the rest of the small print at 1.7.
+const TINY = 0.0118
+const NAMED = 2.4
+const SMALL = 1.7
+/** How far from the middle the rim's print goes, against the disc's width: far enough in that NAMED letters stay on it. */
+const RIM = 0.462
+
 /**
- * The disc's printed side: the cover, cut to a circle by the mesh, plus the line of tiny print
- * every disc carries round its edge.
+ * The disc's printed side: the cover, cut to a circle by the mesh, plus the print every disc
+ * carries round its edge: the names along the top and the rest along the bottom.
  * @param {CanvasImageSource & { width: number, height: number }} cover @param {Album} album @param {number} size
  * @param {{ number: number, tracks: number }} [part] which CD of a double case it is, and how many tracks it has
  */
-export function discPrint(cover, album, size, times = 1, part) {
+export function discPrint(cover, album, size, part) {
   const { c, g } = canvas(size, size)
   const { x, y, side } = onDisc(cover)
   g.imageSmoothingQuality = 'high'
   g.drawImage(cover, x, y, side, side, 0, 0, size, size)
   const tracks = part?.tracks ?? album.tracks
-  const line = `${album.artist} · ${album.title}${part ? ` · CD ${part.number}` : ''}${album.year ? ` · ${album.year}` : ''} · ${tracks} ${tracks === 1 ? 'track' : 'tracks'} · Compact Disc Digital Audio`.toUpperCase()
-  const r = size * 0.474
-  const d = g.getImageData(Math.floor(size * 0.03), Math.floor(size * 0.35), Math.floor(size * 0.05), Math.floor(size * 0.3)).data
-  let sum = 0
-  for (let i = 0; i < d.length; i += 4) sum += luma([d[i], d[i + 1], d[i + 2]])
-  g.fillStyle = sum / (d.length / 4) > 0.5 ? 'rgba(20,20,20,.5)' : 'rgba(255,255,255,.5)'
-  printAround(g, size, line, r, times)
+  const names = `${album.artist} · ${album.title}${part ? ` · CD ${part.number}` : ''}`.toUpperCase()
+  const rest = `${album.year ? `${album.year} · ` : ''}${tracks} ${tracks === 1 ? 'track' : 'tracks'} · Compact Disc Digital Audio`.toUpperCase()
+  const face = chances(album.id).faces.small
+  const r = size * RIM
+  printAround(g, size, names, r, { face, scale: NAMED, most: 0.6 })
+  printAround(g, size, rest, r, { face, from: Math.PI / 2, flip: true, scale: SMALL, most: 0.34 })
   return c
 }
 
+const DARK = /** @type {Rgb} */ ([16, 16, 18])
+const LIGHT = /** @type {Rgb} */ ([250, 250, 248])
 /**
- * Tiny print round a disc's rim, whole however long the line is: `times` runs of it, each in the middle of its share of the way round.
- * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {string} line @param {number} r @param {number} times
- * @param {{ from?: number, scale?: number, flip?: boolean, most?: number }} [how] `from`: where its middle is, in radians; `scale`: the size of the letters, against the print on a cover's disc; `most`: the share of its run it may take
+ * The ink for print laid over a picture, along an arc: dark or light, whichever reads on more of what is under it. Where
+ * some of it would not, a quiet band of the picture's own tone is laid under the words first. An outline would not do:
+ * round letters this small it greys them.
+ * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {number} r @param {number} px the height of the letters
+ * @param {number} from the arc's middle, in radians @param {number} arc its length, in radians
  */
-function printAround(g, size, line, r, times, { from = -Math.PI / 2, scale = 1, flip = false, most = 0.94 } = {}) {
+function inkFor(g, size, r, px, from, arc) {
+  const looks = 96
+  /** @type {Rgb[]} */
+  const under = []
+  for (let i = 0; i < looks; i++) {
+    const a = from + (i / (looks - 1) - 0.5) * arc
+    for (const off of [-0.4, 0, 0.4]) {
+      const d = g.getImageData(Math.round(size / 2 + (r + off * px) * Math.cos(a)), Math.round(size / 2 + (r + off * px) * Math.sin(a)), 1, 1).data
+      under.push([d[0], d[1], d[2]])
+    }
+  }
+  const reads = (/** @type {Rgb} */ ink) => under.filter((tone) => contrast(ink, tone) >= 4.8).length
+  const ink = reads(DARK) >= reads(LIGHT) ? DARK : LIGHT
+  if (reads(ink) < under.length) {
+    const mean = /** @type {Rgb} */ ([0, 1, 2].map((k) => under.reduce((sum, tone) => sum + tone[k], 0) / under.length))
+    const band = mix(mean, ink === DARK ? [255, 255, 255] : [0, 0, 0], 0.8)
+    // No stronger than the worst of what is under it asks for.
+    let much = 0.35
+    while (much < 0.9 && !under.every((tone) => contrast(ink, mix(tone, band, much)) >= 4.8)) much += 0.05
+    g.strokeStyle = css(band, much)
+    g.lineWidth = px * 1.5
+    g.beginPath()
+    g.arc(size / 2, size / 2, r, from - arc / 2 - px / r, from + arc / 2 + px / r)
+    g.stroke()
+  }
+  return css(ink)
+}
+
+/**
+ * Print round a disc's rim, whole however long the line is, in the middle of its run.
+ * @param {OffscreenCanvasRenderingContext2D} g @param {number} size @param {string} line @param {number} r
+ * @param {{ face: string, ink?: string, from?: number, scale?: number, flip?: boolean, most?: number }} how `face`: the record's own lettering; `ink`: its colour, or none for it to be chosen from what it goes over; `from`: where its middle is, in radians; `scale`: the size of the letters, against TINY; `most`: the share of the way round it may take
+ */
+function printAround(g, size, line, r, { face, ink, from = -Math.PI / 2, scale = 1, flip = false, most = 0.94 }) {
   g.textAlign = 'center'
   const spread = (/** @type {number} */ px) => {
-    g.font = `600 ${px}px "Segoe UI", sans-serif`
-    return [...line].map((ch) => (g.measureText(ch).width + px * 0.22) / r)
+    g.font = face.replace('{s}', String(px))
+    return [...line].map((ch) => (g.measureText(ch).width + px * 0.16) / r)
   }
-  // Whole, however long the names are: `times` runs, each in the middle of its share of the rim.
-  const share = (Math.PI * 2) / times
-  const natural = size * 0.0118 * scale
+  const natural = size * TINY * scale
   const turns = spread(natural).reduce((a, b) => a + b, 0)
-  const steps = spread(natural * Math.min(1, (share * most) / turns))
+  const px = natural * Math.min(1, (Math.PI * 2 * most) / turns)
+  const steps = spread(px)
   const arc = steps.reduce((a, b) => a + b, 0)
+  g.fillStyle = ink ?? inkFor(g, size, r, px, from, arc)
   // `flip`: along the bottom, where upright letters run the other way round.
   const way = flip ? -1 : 1
-  for (let k = 0; k < times; k++) {
-    let a = from + k * share - way * (arc / 2)
-    ;[...line].forEach((ch, i) => {
-      a += (way * steps[i]) / 2
-      g.save()
-      g.translate(size / 2 + r * Math.cos(a), size / 2 + r * Math.sin(a))
-      g.rotate(a + (flip ? -Math.PI / 2 : Math.PI / 2))
-      g.fillText(ch, 0, 0)
-      g.restore()
-      a += (way * steps[i]) / 2
-    })
-  }
+  let a = from - way * (arc / 2)
+  ;[...line].forEach((ch, i) => {
+    a += (way * steps[i]) / 2
+    g.save()
+    g.translate(size / 2 + r * Math.cos(a), size / 2 + r * Math.sin(a))
+    g.rotate(a + (flip ? -Math.PI / 2 : Math.PI / 2))
+    // The middle of a capital on the circle, along the top and along the bottom alike.
+    g.fillText(ch, 0, px * 0.35)
+    g.restore()
+    a += (way * steps[i]) / 2
+  })
 }
 
 /** The booklet's front: the cover, the largest square of it that there is, in the middle. @param {CanvasImageSource & { width: number, height: number }} cover @param {number} size */
@@ -292,11 +352,11 @@ export function silverDisc(album, size, number = 0) {
     g.fillStyle = sheen
     g.fillRect(0, 0, size, size)
   }
-  g.fillStyle = 'rgba(28,30,34,.82)'
-  printAround(g, size, album.title.toUpperCase(), size * 0.375, 1, { scale: 3.4, most: 0.55 })
-  printAround(g, size, `${album.artist}${number ? ` · CD ${number}` : ''}`.toUpperCase(), size * 0.375, 1, { from: Math.PI / 2, scale: 2.2, flip: true, most: 0.55 })
-  g.fillStyle = 'rgba(28,30,34,.5)'
-  printAround(g, size, 'COMPACT DISC DIGITAL AUDIO', size * 0.474, 1, { from: 0 })
+  const { faces } = chances(album.id)
+  const how = { face: faces.small, ink: 'rgba(28,30,34,.88)' }
+  printAround(g, size, album.title.toUpperCase(), size * 0.375, { ...how, face: faces.large, scale: 3.4, most: 0.55 })
+  printAround(g, size, `${album.artist}${number ? ` · CD ${number}` : ''}`.toUpperCase(), size * 0.375, { ...how, scale: NAMED, from: Math.PI / 2, flip: true, most: 0.55 })
+  printAround(g, size, 'COMPACT DISC DIGITAL AUDIO', size * RIM, { ...how, scale: SMALL, from: 0 })
   return c
 }
 
@@ -309,7 +369,7 @@ export function silverDisc(album, size, number = 0) {
 export function spineLabel(cover, album, w = 128) {
   const k = w / 128 // the same wear at any size
   const h = Math.round(w * 10.5)
-  const { random, top, block: share, swatch: [acrossCover, downCover], face, artistFirst, upper } = chances(album.id)
+  const { random, top, block: share, swatch: [acrossCover, downCover], faces: { small: face }, artistFirst, upper } = chances(album.id)
   const { paper, ink, second } = coverColours(cover)
   const { c, g } = canvas(w, h)
   g.fillStyle = css(paper)
@@ -355,11 +415,17 @@ export function spineLabel(cover, album, w = 128) {
   let x = start
   text.forEach((t, i) => {
     g.font = face.replace('{s}', String(px * (i ? 0.84 : 1)))
-    g.fillStyle = css(i ? second : ink, 0.88)
+    g.fillStyle = css(i ? second : ink)
     g.fillText(t, x, 0)
     x += g.measureText(t).width + px * 0.6
   })
   g.restore()
+  // Where the words are, down the spine and across it: there the paper is calmer and the ink has not flaked.
+  const near = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ soft) => {
+    const t = Math.max(0, Math.min(1, 1 - Math.max(low - v, v - high) / (soft * k)))
+    return t * t * (3 - 2 * t)
+  }
+  const lettered = Float64Array.from({ length: w }, (_, xx) => near(xx, w / 2 - px * 0.6, w / 2 + px * 0.6, 20))
 
   // Wear, as a change of each pixel: fibres, ink that flaked off, and grey, rubbed edges.
   const img = g.getImageData(0, 0, w, h)
@@ -373,6 +439,7 @@ export function spineLabel(cover, album, w = 128) {
   const [wide, small, rubbed, broad, ragged] = [(/** @type {number} */ u) => u / 9, (/** @type {number} */ u) => u / 3.2 + 7, (/** @type {number} */ u) => u / 11 + 3, (/** @type {number} */ u) => u / 30 + 2, (/** @type {number} */ u) => torn[0] + u / 4].map((at) => cloud(us.map(at)))
   for (let y = 0; y < h; y++) {
     const v = y / k
+    const along = near(y, start, x - px * 0.6, 90)
     const [wides, smalls, rubs, broads, tears] = [wide(v / 9), small(v / 3.2), rubbed(v / 34 + 11), broad(v / 46 + 5), ragged(torn[1] + v / 5)]
     for (let xx = 0; xx < w; xx++) {
       const i = (y * w + xx) * 4
@@ -382,8 +449,9 @@ export function spineLabel(cover, album, w = 128) {
       const edge = Math.min(u, (w - 1) / k - u, v * 1.2, ((h - 1) / k - v) * 1.2)
       const rub = Math.max(0, 1 - edge / (2 + 20 * rubs[xx] ** 2))
       const flake = Math.max(0, blot - 0.74) * 2.2
-      const fade = Math.min(0.85, rub * 0.75 + flake)
-      const grain = 1 + fine * 0.16 + (blot - 0.5) * 0.3 + (broads[xx] - 0.5) * 0.6
+      const calm = 1 - 0.8 * along * lettered[xx]
+      const fade = calm * Math.min(0.85, rub * 0.75 + flake)
+      const grain = 1 + calm * (fine * 0.16 + (blot - 0.5) * 0.3 + (broads[xx] - 0.5) * 0.6)
       for (let k = 0; k < 3; k++) px8[i + k] = (px8[i + k] * (1 - fade) + worn[k] * fade) * grain
       const tear = 1.2 + 3.4 * tears[xx]
       px8[i + 3] = Math.max(0, Math.min(1, (Math.min(v, (h - 1) / k - v) - tear * 1.6) / 1.5, (Math.min(u, (w - 1) / k - u) - tear * 0.35 + 0.8) / 1.2)) * 255
@@ -392,7 +460,7 @@ export function spineLabel(cover, album, w = 128) {
   g.putImageData(img, 0, 0)
   g.globalCompositeOperation = 'source-atop'
   for (let crease = 0; crease < 13; crease++) {
-    g.strokeStyle = `rgba(${light ? '90,84,74' : '190,186,176'},${0.08 + random() * 0.2})`
+    g.strokeStyle = `rgba(${light ? '90,84,74' : '190,186,176'},${0.06 + random() * 0.12})`
     g.lineWidth = (0.6 + random()) * k
     const y = random() * h
     const xx = random() < 0.5 ? 0 : w
@@ -435,7 +503,7 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
   g.fillStyle = '#000'
   g.fillRect(0, 0, c.width, c.height)
   g.textBaseline = 'middle'
-  const { random, face } = chances(album.id)
+  const { random, faces: { small: face } } = chances(album.id)
   const fontAt = (/** @type {number} */ cmHigh) => (g.font = face.replace('{s}', (cmHigh * cm).toFixed(1)))
   const digits = String(Math.max(...numbers, 1)).length
   const lengths = rows.map((row, i) => {
@@ -488,7 +556,8 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
       const blot = cloud(u / 7, v / 7) * 0.5 + cloud(u / 2.6 + 5, v / 2.6) * 0.5
       const flake = Math.max(0, blot - 0.62) * 4.2 * wear
       const thin = 1 - 0.32 * wear * cloud(u / 80 + 3, v / 55 + 9)
-      d[i + 1] = d[i] * Math.max(0.08, thin - flake)
+      // Worn ink is paler, never gone: a hole in a small letter is more to look at than the letter.
+      d[i + 1] = d[i] * Math.max(0.62, thin - flake)
     }
   }
   g.putImageData(img, 0, 0)
