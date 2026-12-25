@@ -17,6 +17,7 @@ import { parseArgs, promisify } from 'node:util'
 import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { startTurn } from './android-turn.mjs'
+import sharp from 'sharp'
 
 const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' }, over: { type: 'string' } } })
 if (!apk) throw new Error('which APK?')
@@ -158,6 +159,33 @@ const times = async (folders, songs) => {
 const sample = (from) => {
   const folders = Array.from({ length: 30 }, (_, n) => n + from).map((i) => `Artist ${String(i % 97).padStart(2, '0')}/${1960 + (i % 60)} - Album ${i}`)
   return [folders, folders.flatMap((f) => [`${f}/01.flac`, `${f}/02.flac`])]
+}
+
+/** With a disc out and the buttons gone, a tap at the bottom brings them: the page says so, and they are on the screen. @param {string} name */
+async function buttonsCome(name) {
+  const buttons = () => page(() => {
+    const e = /** @type {HTMLElement} */ (document.getElementById('more'))
+    const { x, y, width, height } = e.getBoundingClientRect()
+    return { shown: /** @type {any} */ (window).cds.hud.shown(), opacity: Number(getComputedStyle(e).opacity), box: { x, y, width, height }, high: innerHeight, wide: innerWidth }
+  })
+  /** How bright the brightest of the menu's button is on the screen. */
+  const seen = async () => {
+    const { box } = await buttons()
+    const picture = sharp(await adb('exec-out', 'screencap', '-p'))
+    const { width = 0 } = await picture.metadata()
+    const { channels } = await picture.extract({ left: Math.min(width - 2, Math.round((box.x + box.width * 0.3) * scale)), top: Math.round((box.y + box.height * 0.3) * scale), width: Math.max(2, Math.round(box.width * 0.4 * scale)), height: Math.max(2, Math.round(box.height * 0.4 * scale)) }).greyscale().stats()
+    return channels[0].max
+  }
+  await until(async () => { const b = await buttons(); return !b.shown && b.opacity === 0 }, 'the buttons to leave')
+  await wait(1000)
+  const [gone, { wide, high }] = [await seen(), await buttons()]
+  await shot(`${name}-gone`)
+  await tap({ x: wide / 2, y: high - 12 })
+  await wait(1200)
+  const [says, there] = [await buttons(), await seen()]
+  await shot(`${name}-back`)
+  console.log(`    the menu's button: ${JSON.stringify({ gone, there, says })}`)
+  assert.ok(says.shown && says.opacity === 1, 'a tap at the bottom did not bring the buttons')
 }
 
 await rm(SHOTS, { recursive: true, force: true })
@@ -407,6 +435,8 @@ try {
   await until(async () => { const s = await state(); return s.out && s.list === 4 }, 'a tap takes a disc out')
   await wait(2500)
   await shot('05-out')
+  await buttonsCome('05b-buttons')
+  ok('with a disc out, a tap brings back the buttons that had left')
   const turnCase = async (/** @type {string} */ lid) => {
     await page(startTurn)
     const y = Math.round(high * 0.6)

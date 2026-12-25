@@ -28,7 +28,7 @@ try {
   await page.tap('#choose')
   await page.waitForSelector('#folders input')
   await page.tap('#done')
-  await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 30000 })
+  await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
   // A build that makes nothing ready has nothing to wait for.
   const from = performance.now()
   await page.waitForFunction(() => /** @type {any} */ (window).cds.glimpses?.()?.done ?? true, { timeout: 60000 })
@@ -40,6 +40,7 @@ try {
     /** @type {Map<number, number>} */
     const since = new Map()
     let free = 0
+    let queue = Promise.resolve()
     self.addEventListener('message', ({ data }) => { if (data.album) since.set(data.job, performance.now()) })
     // One after another, as they are made: the next starts when the one before is out.
     Object.assign(self, { postMessage: (/** @type {any} */ said, /** @type {any} */ how) => {
@@ -47,7 +48,8 @@ try {
       if (began === undefined) return send(said, how)
       if (began) free = Math.max(free, began, performance.now() - least) + least
       since.set(said.job, 0) // what this job says after its print waits behind it, and takes no more
-      setTimeout(() => send(said, how), free - performance.now())
+      const at = free
+      queue = queue.then(() => new Promise((resolve) => setTimeout(resolve, at - performance.now()))).then(() => send(said, how)) // in their order
     } })
   }, PRINT)))
   await page.evaluate(() => {
