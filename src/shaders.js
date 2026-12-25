@@ -75,14 +75,14 @@ void main() {
 }`
 
 const COMMON = /* glsl */ `
-varying vec3 vLocal;
+varying highp vec3 vLocal;
 // Where the piece really is in a pixel: at the pixel's middle, a bevel that only touches it would be facing anywhere, and shine.
 centroid varying vec3 vNormalLocal;
 centroid varying vec3 vNormalWorld;
 varying vec3 vTurns;    // the normal at the pixel's middle: only to know how much it turns from one to the next
-varying vec3 vWorld;
-varying vec2 vUv;
-varying vec3 vEye;
+varying highp vec3 vWorld;
+varying highp vec2 vUv;
+varying highp vec3 vEye;
 uniform float uClose;   // 0 in the four views, 1 with one case close up
 
 // How much of [from, to] a soft window around x sees. Widening it keeps the total light.
@@ -278,6 +278,12 @@ void main() {
 }
 
 /**
+ * Before GLASS, for a telephone's card, which works out half as many digits twice as fast: enough for light, and what says
+ * where a thing is keeps them all. Hairlines too faint for a screen to show are let be.
+ */
+export const HALF = 'precision mediump float;\nprecision mediump samplerCube;\n#define HAIR 0.03\n'
+
+/**
  * The plastic, drawn twice per piece: first `LINES`, added on top of what is there, so the far
  * bevels show; then the surface itself, which bends what lies behind it (a copy of the picture so
  * far) and adds its reflections. `FACE`: for the large flat faces, most of a case's pixels, where
@@ -286,11 +292,14 @@ void main() {
 export const GLASS = {
   vertexShader: VERTEX,
   fragmentShader: COMMON + /* glsl */ `
+#ifndef HAIR
+#define HAIR 0.0
+#endif
 varying float vEdged;
 uniform sampler2D uBehind;
 uniform sampler2D uHairlines;
-uniform vec2 uSize;
-uniform vec2 uDisc;
+uniform highp vec2 uSize;
+uniform highp vec2 uDisc;
 uniform float uBend;    // how far the picture behind shifts, in picture heights
 uniform float uTint;
 uniform float uDim;     // how much the top and bottom walls hold back: a row of them seen from above would burn out
@@ -380,7 +389,7 @@ void main() {
   col += plate * uBooklet * vec3(0.96, 0.98, 1.0) * room(refl, 0.35) * 0.025;
   // Hairlines only light up when the light runs across them.
   vec3 hair = texture2D(uHairlines, vLocal.xy / 9.0 + 0.31).rgb;
-  if (plate * hair.b > 0.0) {
+  if (plate * hair.b > HAIR) {
     vec2 across = hair.rg * 2.0 - 1.0;
     vec3 leaned = normalize(n + 0.32 * vec3(across, 0.0));
     float caught = room(reflect(-v, leaned), 0.15) + 0.10;
@@ -495,6 +504,8 @@ uniform vec2 uTexel;
 uniform float uFade;
 uniform float uMist;
 uniform vec3 uZoom;      // how much closer, and how far the picture has moved
+uniform vec2 uPart;      // how much of uSharp has the picture, from its first corner
+uniform vec2 uLast;      // and the middle of its last pixel
 ${GRAIN}
 vec3 toScreen(vec3 c) {
   vec3 rolled = 0.75 + 0.25 * (1.0 - exp(-(c - 0.75) * 2.2));
@@ -504,7 +515,7 @@ vec3 toScreen(vec3 c) {
 void main() {
 #ifdef PHONE
   // Never more pixels than the canvas has, so one look is enough.
-  vec3 sharp = texture2D(uSharp, vUv).rgb;
+  vec3 sharp = texture2D(uSharp, min(vUv * uPart, uLast)).rgb;
   vec3 soft = uMist > 0.0 ? texture2D(uSoft, vUv).rgb : vec3(0.0);
 #else
   vec2 o = uTexel * 0.5;

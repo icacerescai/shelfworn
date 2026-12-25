@@ -221,10 +221,14 @@ let levels = away ? handheld ? PHONE : LIGHT : ladder(values).map((level) => vid
 const fixed = query.has('sharp') ? { ...levels[0], sharp: Number(query.get('sharp')) } : null
 /** Quality stepping and starting level for the current video settings. */
 const mode = () => qualityMode({ values, preset: video.preset, away, levels: levels.length })
-let quality = (() => {
+/** Where a telephone's card that could not keep up is written down, by its name: the next day it starts there. */
+const LEAST = 'least'
+function newQuality() {
   const { start, modest } = mode()
-  return createQuality(levels.length, start, modest)
-})()
+  const known = handheld && video.preset === 'auto' && remember(LEAST) === stage.card
+  return createQuality(levels.length, known ? levels.length - 1 : start, modest, handheld)
+}
+let quality = newQuality()
 /** Milliseconds between two pictures at most, 0 for as many as the screen has. */
 let gap = every(values.cap)
 let capped = cadence(values.cap)
@@ -1482,7 +1486,12 @@ function frame(/** @type {number} */ t) {
   stage.feed(MOVING)
   // Only whole pictures say what the card can do, and not the first after a rest.
   const was = quality.level()
-  if (!owed && lastWhole && calm <= 2 && !(handheld && worked > WORKS && t - lastWhole < worked * 2.2) && quality.frame(t - lastWhole, t)) owed = quality.level() < was ? t + finerWaits : t
+  if (!owed && lastWhole && calm <= 2 && !(handheld && worked > WORKS && t - lastWhole < worked * 2.2) && quality.frame(t - lastWhole, t)) {
+    owed = quality.level() < was ? t + finerWaits : t
+    // The next one up is tried now and then, and holds for as long as nothing hard is asked: it is no proof.
+    const above = levels.length - 1 - quality.level()
+    if (handheld && above !== 1) remember(LEAST, above ? '' : stage.card)
+  }
   // On a phone it is often the page that is late, with many cases to tell the card about: fewer pixels would only be uglier.
   worked = performance.now() - from
   if (handheld) makeReady()
@@ -3148,8 +3157,8 @@ function applyVideo() {
   quality.screen(Math.max(screenMs, gap))
   if (!away) {
     levels = ladder(values).map((level) => video.preset === 'auto' ? level : { ...level, fullSize: true })
-    const { start, modest } = mode()
-    quality = createQuality(levels.length, start, modest)
+    remember(LEAST, '')
+    quality = newQuality()
     quality.screen(Math.max(screenMs, gap))
     void askRoom()
   }

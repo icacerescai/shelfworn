@@ -12,9 +12,9 @@ import { around, inLayers, touch } from './layers.js'
 import { lensFor, standBack } from './layouts.js'
 import { fineness, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
-import { ROOM, BEFORE, BLUR, FINISH, GLASS, RIBBON, SOLID, STRETCH } from './shaders.js'
+import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SOLID, STRETCH } from './shaders.js'
 import { onItsSide, PRINT } from './tracklist.js'
-import { createWaking, SOON } from './waking.js'
+import { createHaste, createWaking, SOON } from './waking.js'
 import { showDiscGauge, showFrontSpineLabel, showSideSpineLabel } from './case-display.js'
 
 /** Where the disc lies in the model, in centimetres (blender/case.py). */
@@ -175,7 +175,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     material.dispose()
   }
 
+  /** The pixels of the picture being drawn, and those the buffers were made for: `size` is less while a weak card draws what moves. */
   const size = new Vector2(1, 1)
+  const whole = new Vector2(1, 1)
   const zoomPixels = new Vector2(1, 1)
   const shared = {
     uClose: { value: 0 },
@@ -197,9 +199,10 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   }
   const solid = (/** @type {string} */ fragmentShader, extra = {}, side = /** @type {import('three').Side} */ (DoubleSide)) =>
     new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader, uniforms: { ...shared, ...extra }, blending: NoBlending, side })
+  const PLASTIC = phone ? { ...GLASS, fragmentShader: HALF + GLASS.fragmentShader } : GLASS
   const glass = (/** @type {number} */ tint, { lines = false, face = false } = {}) =>
     new ShaderMaterial({
-      ...GLASS,
+      ...(lines ? PLASTIC : GLASS),
       uniforms: { ...shared, uTint: { value: tint } },
       side: DoubleSide,
       
@@ -211,7 +214,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** It lets through what is already there instead of bending it, so nothing has to be averaged for it: in the views, and close up for cases too small for their bends to be seen. */
   const plain = (/** @type {number} */ tint, face = false) =>
     new ShaderMaterial({
-      ...GLASS, uniforms: { ...shared, uTint: { value: tint } }, defines: { PLAIN: 1, ...(face ? { FACE: 1 } : {}) }, side: DoubleSide, forceSinglePass: true,
+      ...PLASTIC, uniforms: { ...shared, uTint: { value: tint } }, defines: { PLAIN: 1, ...(face ? { FACE: 1 } : {}) }, side: DoubleSide, forceSinglePass: true,
       transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: SrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor
     })
   /**
@@ -300,6 +303,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       body: {
         ...looks(body, 0.1, caseMatrix, baseEdges),
         few: group([[facesOf(simple, false), glass(0, { lines: true })], baseEdges], caseMatrix),
+        /** With rings of fewer triangles, for a telephone that cannot keep up. */
+        coarse: phone ? looks(merged('base', 'tray', 'rings_few', 'hub', 'inner'), 0.1, caseMatrix, baseEdges) : null,
         /** Without the rings in the corners, which have half of all its triangles: for a case too far to show them. */
         far: looks(simple, 0.1, caseMatrix, baseEdges)
       },
@@ -312,6 +317,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       return {
         ...looks(merged('tray_a', 'rings_a', 'hub_a', 'inner_a'), 0.1, leafMatrix, edges),
         few: group([[facesOf(simpler, false), glass(0, { lines: true })], edges], leafMatrix),
+        coarse: phone ? looks(merged('tray_a', 'rings_few_a', 'hub_a', 'inner_a'), 0.1, leafMatrix, edges) : null,
         far: looks(simpler, 0.1, leafMatrix, edges)
       }
     }
@@ -448,14 +454,14 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return { scene: new Scene().add(mesh), uniforms }
   }
   const blur = pass(BLUR, { uFrom: { value: null }, uStep: { value: new Vector2() } })
-  const finish = pass(phone ? { ...FINISH, fragmentShader: `#define PHONE\n${FINISH.fragmentShader}` } : FINISH, { uSharp: { value: fine.shown.texture }, uSoft: { value: softA.texture }, uTexel: { value: new Vector2() }, uFade: { value: 1 }, uMist: { value: 1 }, uZoom: { value: new Vector3(1, 0, 0) } })
+  const finish = pass(phone ? { ...FINISH, fragmentShader: `#define PHONE\n${FINISH.fragmentShader}` } : FINISH, { uSharp: { value: fine.shown.texture }, uSoft: { value: softA.texture }, uTexel: { value: new Vector2() }, uFade: { value: 1 }, uMist: { value: 1 }, uZoom: { value: new Vector3(1, 0, 0) }, uPart: { value: new Vector2(1, 1) }, uLast: { value: new Vector2(1, 1) } })
   // The finished picture, where the screen has more pixels than are drawn.
   const finished = new WebGLRenderTarget(1, 1, { depthBuffer: false })
   const stretch = pass(STRETCH, { uFrom: { value: finished.texture }, uDrawn: { value: size }, uEdge: { value: 0.5 }, uSimply: { value: false } })
   let stretched = false
 
   // Puts back what was behind a case, as much as the case is gone.
-  const before = new ShaderMaterial({ ...BEFORE, uniforms: { uBefore: { value: fine.shown.texture }, uSize: { value: size }, uGone: { value: 0 } }, depthTest: false, depthWrite: false, transparent: true, blending: NormalBlending })
+  const before = new ShaderMaterial({ ...BEFORE, uniforms: { uBefore: { value: fine.shown.texture }, uSize: { value: whole }, uGone: { value: 0 } }, depthTest: false, depthWrite: false, transparent: true, blending: NormalBlending })
   const veil = new Scene().add(Object.assign(new Mesh(full, before), { frustumCulled: false }))
 
   lightRoom()
@@ -470,6 +476,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let room = 0
   /** Whether the rings in the corners go without their lines. */
   let fewer = false
+  /** How many of the pixels, each way, while the shelf moves: under 1 on a telephone that cannot keep up, whose rings have fewer triangles too. */
+  let moving = 1
+  const haste = createHaste()
+  /** Whether the last picture had only those. */
+  let hasty = false
   /** The video settings that are drawn, and not made. */
   const looked = { haze: true, detail: 0 }
   /**
@@ -523,10 +534,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
    * Makes the buffers for the window as it is now, unless they already are. Heavy: once the window is still.
    * @param {import('./quality.js').Level} level @returns {boolean} false when the card has no room for them
    */
-  function resize({ sharp, samples: wished, clear = false, fullSize = false }) {
+  function resize({ sharp, samples: wished, clear = false, fullSize = false, moving: part = 1 }) {
     const samples = Math.min(wished, most)
     reshape()
     fewer = clear
+    moving = phone ? part : 1
     const ratio = light ? Math.min(phone ? 3 : 2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1
     const w = canvas.clientWidth || 1
     const h = canvas.clientHeight || 1
@@ -536,7 +548,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     quickFailed = false
     const own = (w * h * ratio * ratio) / 1e6
     const k = fineness(own, sharp, fullSize)
-    size.set(Math.round(w * ratio * k), Math.round(h * ratio * k))
+    whole.set(Math.round(w * ratio * k), Math.round(h * ratio * k))
+    size.copy(whole)
     // The canvas has the screen's pixels whatever the level. On a weak card the page itself stretches it.
     const shows = ratio * (light ? Math.min(1, k) : shownOf(own))
     stretched = !light && k < shownOf(own)
@@ -697,7 +710,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       const print = c.tall ? listOnItsSide : listPrint
       if (list && !inside) renderer.render(print, camera)
       if (small || (piece === pieces.lid && !close)) {
-        const drawn = /** @type {{ hollow: import('three').Scene, plain: import('three').Scene }} */ (far && piece !== pieces.lid ? /** @type {any} */ (piece).far : piece)
+        const { far: simple, coarse } = /** @type {any} */ (piece)
+        const drawn = /** @type {{ hollow: import('three').Scene, plain: import('three').Scene }} */ ((far && simple) || (moving < 1 && coarse) || piece)
         renderer.render(drawn.hollow, camera)
         renderer.render(drawn.plain, camera)
       } else {
@@ -762,6 +776,15 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     // Only what moves can be light: nobody sees it then. What stands still is always whole.
     const far = howFar(cases, view.zoom)
     lightness = view.live && !light && !quickFailed && !turned ? waking.next(performance.now(), far) : 0
+    const haze = !view.close && looked.haze
+    const hurries = haste.next(far) && moving < 1 && Boolean(view.live) && !view.close && !haze
+    // What was drawn with fewer pixels is not there to be drawn over.
+    if (hurries || hasty) turned = undefined
+    hasty = hurries
+    size.copy(whole)
+    if (hasty) size.multiplyScalar(moving).round()
+    finish.uniforms.uPart.value.copy(size).divide(whole)
+    finish.uniforms.uLast.value.copy(size).subScalar(0.5).divide(whole)
     if (lightness > 1 && !quick) {
       quick = createCanvas(true)
       while (gl.getError() !== gl.NO_ERROR);
@@ -775,6 +798,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       }
     }
     on = lightness > 1 && quick ? quick : fine
+    on.target.viewport.set(0, 0, size.x, size.y)
     shared.uBehind.value = on.copy.texture
     finish.uniforms.uSharp.value = before.uniforms.uBefore.value = on.shown.texture
     stretch.uniforms.uSimply.value = lightness > 0
@@ -829,7 +853,6 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     if (lightness === 2) for (let i = 0; i < CALLS; i++) keepBehind([0, 0, size.x, size.y])
     keepBehind(changed ?? [0, 0, size.x, size.y], on.shown)
     if (phone) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]) // nor are the tiles kept: the next picture starts empty
-    const haze = !view.close && looked.haze
     if (haze) {
       const { uFrom, uStep } = blur.uniforms
       const run = (/** @type {WebGLRenderTarget} */ from, /** @type {WebGLRenderTarget} */ to, /** @type {number} */ x, /** @type {number} */ y) => {
@@ -845,6 +868,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     finish.uniforms.uMist.value = haze ? 1 : 0
     finish.uniforms.uFade.value = view.fade
     show()
+    size.copy(whole)
     if (lightness) watch(lightness)
   }
 
@@ -889,7 +913,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** @param {NonNullable<typeof models.double>} m */
   const groupsOf = (m) => [
     m.solids, m.disc, ...(m.leafDisc ? [m.leafDisc] : []),
-    ...Object.values(m.pieces).flatMap((p) => (p ? [p.lines, p.few, p.surface, p.plain, p.hollow, ...('far' in p ? [p.far.hollow, p.far.plain] : [])] : []))
+    ...Object.values(m.pieces).flatMap((p) => (p ? [p.lines, p.few, p.surface, p.plain, p.hollow, ...('far' in p ? [p.far.hollow, p.far.plain] : []), ...('coarse' in p && p.coarse ? [p.coarse.hollow, p.coarse.plain] : [])] : []))
   ]
   const groups = [...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, listPrint, gaugePrint, ...(models.double ? [gaugeHung, gaugeLow] : [])]
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
@@ -1121,5 +1145,5 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return ready
   }
 
-  return { room: roomMap.texture, prepare, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 }
+  return { room: roomMap.texture, prepare, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty }
 }

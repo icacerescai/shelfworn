@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createWaking } from '../src/waking.js'
+import { createHaste, createWaking } from '../src/waking.js'
 
 /** Moves for some pictures at sixty a second. @param {ReturnType<typeof createWaking>} w @param {{ now: number }} clock @param {number} n @param {(step: number, i: number) => boolean} soon */
 const move = (w, clock, n, soon) => Array.from({ length: n }, (_, i) => {
@@ -42,4 +42,19 @@ test('a movement that slows down is whole from there to its end, though it goes 
   go(0.2)
   clock.now += 5000
   assert.equal(go(1.2), 3)
+})
+
+test('what moves is hasty from its first picture, and whole again soon after it stops', () => {
+  const haste = createHaste()
+  assert.equal(haste.next(0), false, 'a still shelf is whole')
+  assert.ok([5, 9, 30].every((far) => haste.next(far)))
+  assert.deepEqual([0.2, 0.1, 0].map((far) => haste.next(far)), [true, true, false])
+  assert.equal(haste.next(0), false)
+})
+
+test('a hand that slows down for a moment, or hardly moves, does not change how it is drawn', () => {
+  const haste = createHaste()
+  assert.equal(haste.next(1.4), false, 'so slow that the eye looks at it: it stays whole')
+  haste.next(6)
+  assert.ok([0.5, 0.3, 3, 0.8, 0.2, 2, 1.3, 1.1].every((far) => haste.next(far)))
 })

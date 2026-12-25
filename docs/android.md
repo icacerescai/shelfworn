@@ -159,8 +159,12 @@ A telephone draws in tiles, and each copy made in the middle of a picture sends 
 - While the shelf is on its way somewhere, what will be in front where it stops is painted before what it goes past.
 - The finer print of the case in focus is made as the shelf comes to rest. The track list waits until the case has come out.
 - A sharper picture waits until nothing moves, and one that is late because of the page, not of the graphics, does not make it coarser: that would be uglier and no faster.
+- The plastic is most of what a picture costs, so its light is worked out with half as many digits (`HALF` in `src/shaders.js`). Nobody can see the difference.
+- A card that cannot keep up at the level before the last goes to the last one. There, what moves has 0.7 of the pixels each way, in a corner of the same buffers, and is whole again three pictures after it stops. The rings in the corners of the cases have 1,904 triangles instead of 8,720. The phone remembers it for the next day, and tries the level above again every four minutes.
 
 `node tools/fling.mjs` throws the shelf five times, and fails if a case is ever plain. `node tools/phone-smooth.mjs --integrated` measures it with a slowed processor: the time between pictures, what each one asks of the graphics and what is sent to them. `--page` measures another build of the page beside it.
+
+`node tools/android-smooth.mjs` drags the shelf of a real phone, in a debug or trial app that is open there, and fails if the discs take more than 20 ms a picture. `--page` tries another build of the page in that app, with no APK. On a Redmi Note 8 (Adreno 610) with 57 discs in Cascade, a picture took 25 to 26 ms before the last two points above, and takes 17.
 
 `node tools/first-covers.mjs` counts the cases that are still waiting for their covers as the app opens, the first time and the second; with `--stages` it says how long each part took. An APK built with `STAGES=1` in the environment says the same to Android's own log: `adb logcat -s chromium | grep stages`.
 

@@ -1,5 +1,7 @@
 // The video settings: what is drawn and how finely, kept from one day to the next, and the preset a PC gets
 // the first time. Pure: node --test can check it. What each setting does is the stage's and the page's.
+import { LIGHT } from './quality.js'
+
 /** @typedef {{ scale: number, aa: number, glass: 'full' | 'simple', shine: 'off' | 'soft' | 'full', shadows: 'off' | 'on', detail: number, cap: number }} Values */
 /** @typedef {'low' | 'medium' | 'high' | 'ultra'} Preset */
 /** @typedef {{ preset: Preset | 'auto' | 'custom', values: Values, picked: Preset | null, card: string }} Settings `picked`: what Automatic chose for `card`, once it measured */
@@ -52,6 +54,8 @@ export function ladder({ scale, aa, glass }) {
     if (next.sharp >= last.sharp && next.samples >= last.samples) continue
     all.push((last = next))
   }
+  const least = LIGHT[LIGHT.length - 1]
+  if (clear && last.sharp === least.sharp && last.samples === least.samples) last.moving = least.moving
   return all
 }
 

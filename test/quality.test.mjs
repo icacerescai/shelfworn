@@ -183,6 +183,22 @@ test('a PC with no card of its own is not taken in by its first pictures: the fi
   assert.equal(q.level(), 0)
 })
 
+test('a phone that needs the last level stays there, though it keeps up: the others stumble, and it tries them once in a while', () => {
+  const pace = (/** @type {number} */ level) => (level === LIGHT.length - 1 ? 16.7 : 28)
+  const [q, clock] = [createQuality(LIGHT.length, 3, true, true), start()]
+  play(q, 2, pace, clock)
+  assert.equal(q.level(), LIGHT.length - 1)
+  const { changes } = clock
+  play(q, 200, pace, clock)
+  assert.equal(clock.changes, changes, 'three minutes of smooth pictures and not one that stumbles')
+  play(q, 60, () => 16.7, clock)
+  assert.ok(q.level() < LIGHT.length - 1, 'a card that was only busy is not left there')
+
+  const [known, later] = [createQuality(LIGHT.length, LIGHT.length - 1, true, true), start()]
+  play(known, 200, pace, later)
+  assert.equal(later.changes, 0, 'and the next day it starts there')
+})
+
 test('on a screen of 144 a second it is sharp again once it moves evenly, though it does not fill the screen', () => {
   const [q, clock] = [createQuality(LIGHT.length, 3, true), start()]
   q.screen(1000 / 144)
