@@ -291,11 +291,12 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music)[open
 #menu input::-webkit-slider-runnable-track { height: 0.24em; border-radius: 1em; background: linear-gradient(90deg, var(--cream) var(--part, 0%), rgb(255 255 255 / 0.24) var(--part, 0%)); }
 #menu input::-webkit-slider-thumb { appearance: none; width: 0.95em; height: 0.95em; margin-top: -0.35em; border-radius: 50%; background: var(--cream); }
 #menu :focus-visible { outline: 2px solid var(--cream); outline-offset: 1px; }
-#menu button:focus, #menu input:focus { outline: 2px solid var(--cream); outline-offset: 1px; }
+body.controller-connected #menu :is(button, input):focus,
 body.controller-connected dialog :is(button, input, select, a):focus { outline: 2px solid var(--cream); outline-offset: 2px; }
 body.controller-connected #choose { display: none; }
 /* Rule: white focus border suppresses the fuchsia block on the open section tab so they never clash. */
-#menu .section-tab[aria-current="page"]:focus span::before { visibility: hidden; }
+#menu .section-tab[aria-current="page"]:focus-visible span::before,
+body.controller-connected #menu .section-tab[aria-current="page"]:focus span::before { visibility: hidden; }
 #menu .menu-prompts { flex: none; margin: 0.55em 0 0; padding: 0.45em 0 0; border-top: 1px solid rgb(245 235 221 / 0.14); text-align: center; font-size: 0.72em; color: var(--cream); }
 
 /* Controller hints outside menu */
@@ -324,6 +325,7 @@ body:has(#menu[open]) #views .view-pad-hint { display: none; }
   -webkit-backdrop-filter: blur(10px);
   box-shadow: var(--edge), 0 8px 24px rgb(0 0 0 / 0.34);
   text-shadow: 0 1px 2px rgb(10 8 14 / 0.85);
+  pointer-events: none;
 }
 body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter: none; -webkit-backdrop-filter: none; }
 #tutorial[hidden] { display: none; }
@@ -333,7 +335,7 @@ body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter:
 #tutorial .tut-dash.done { background: rgb(245 235 221 / 0.58); }
 #tutorial .tut-dash.now { width: 1.35em; background: var(--cream); }
 #tutorial .tut-count { margin-left: 0.3em; font-size: 0.7em; color: var(--ash); font-variant-numeric: tabular-nums; }
-#tutorial .tut-skip { padding: 0.25em 0.55em; border-radius: 0.5em; font-size: 0.76em; color: var(--ash); touch-action: manipulation; }
+#tutorial .tut-skip { padding: 0.25em 0.55em; border-radius: 0.5em; font-size: 0.76em; color: var(--ash); touch-action: manipulation; pointer-events: auto; }
 #tutorial .tut-skip:hover, #tutorial .tut-skip:focus-visible { color: #fff; background: rgb(245 235 221 / 0.12); }
 #tutorial .tut-msg { margin: 0; font-size: 0.86em; font-weight: 500; color: #fff; line-height: 1.35; }
 
@@ -421,9 +423,6 @@ body.simple-glass #tutorial { background: rgb(17 14 21 / 0.84); backdrop-filter:
 
   /* Hide HUD behind open #menu at all viewport heights. */
   body:has(#menu[open]) :is(#views, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
-
-  body:not(.controller-connected) #menu :is(button, input):focus:not(:focus-visible) { outline: none; }
-  body:not(.controller-connected) #menu .section-tab[aria-current="page"]:focus span::before { visibility: visible; }
 
   /* Menu touch targets (>= 48dp), section bar, and sliders. */
   body:not(.controller-connected) #menu .sections .section-arrow { display: none; }

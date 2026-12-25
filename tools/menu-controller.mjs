@@ -70,8 +70,10 @@ try {
   await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.active()), false, 'opening menu finishes step 4')
   assert.equal(await page.evaluate(() => localStorage.getItem('tutorial')), 'done')
+  await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
+  await menuClosed()
 
-  // 2. Lyrics unit-on-page check (preserved from existing CI).
+  // 2. Lyrics unit-on-page check (preserved from existing CI; runs with modal dialog closed).
   const lyricCheck = await page.evaluate(async () => {
     const { createVerses } = await import(/** @type {string} */ ('/src/verses.js'))
     const { Vector3 } = await import(/** @type {string} */ ('three'))
@@ -99,6 +101,7 @@ try {
   assert.deepEqual(lyricCheck, { clickable: true, focused: true, activated: true, chosen: [12, 2], plain: false, plainFocus: false })
 
   // 3. Single fuchsia block per screen: only on open section tab, never on selected choices inside #menu.
+  await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
   const activeStyle = await page.$eval('#menu .section-tab[aria-current=page]', (e) => {
     const style = getComputedStyle(e)
     const marker = getComputedStyle(/** @type {Element} */ (e.firstElementChild), '::before')
