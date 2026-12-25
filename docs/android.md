@@ -81,7 +81,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 
 | `event` | When |
 | --- | --- |
-| `now` | what sounds, or whether it does, changed, or it moved to another second. The page counts the time in between |
+| `now` | what sounds, or whether it does or is about to, changed, or it moved to another second. The page counts the time in between. `loading`: it was told to sound and is not there yet; play/pause then pauses it |
 | `trouble` | a song could not be played: it goes on with the next one. When its storage went (`away`) it stays there, paused |
 | `scratch` | sixty times a second, from the grab until the music is as before: where the disc is, as it is heard, and how fast it goes, signed. The last one has `on: false`, whoever ended it |
 | `volume` | it was changed with the telephone's buttons |

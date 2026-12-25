@@ -1591,10 +1591,13 @@ if (!player.ownsVolume) player.volume(sound.level)
 
 /** With a case close up, its album; anywhere else whatever was sounding, or else the album in front. */
 function playOrPause() {
-  const albumId = state.chosen?.album.id ?? now.albumId ?? rows.album(Math.round(state.goal)).id
-  const pauses = now.playing && albumId === now.albumId
+  // A disc asked for and not heard yet: the press is about it, not about what the page was last told sounds.
+  const coming = player.coming?.()
+  const albumId = state.chosen?.album.id ?? coming?.albumId ?? now.albumId ?? rows.album(Math.round(state.goal)).id
+  const asked = coming?.albumId === albumId ? coming : null
+  const pauses = asked ? !asked.held : now.playing && albumId === now.albumId
   if (!pauses) touches.did('play')
-  if (albumId !== now.albumId) void player.play(albumId)
+  if (!asked && albumId !== now.albumId) void player.play(albumId)
   else void (pauses ? player.pause() : player.resume())
   if (pauses) touches.did('pause') // the music is gone already: it is heard as in silence
 }

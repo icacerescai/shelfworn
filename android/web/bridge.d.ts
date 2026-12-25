@@ -21,7 +21,7 @@ export type Song = {
   to?: number
 }
 /** The truth and not the wish: `playing` is sound coming out. `at` and `of` are seconds of the track, when it was sent */
-export type Now = { playing: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
+export type Now = { playing: boolean, loading: boolean, albumId: string | null, trackId: string | null, at: number, of: number }
 export type Insets = { top: number, right: number, bottom: number, left: number }
 export type Hello = {
   version: string

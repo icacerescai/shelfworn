@@ -32,6 +32,14 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
   let songs = new Map()
   /** Each order to play leaves the ones before behind. */
   let turn = 0
+  /**
+   * The order to play that Android has not answered yet: its disc, and whether it was told meanwhile to stay quiet.
+   * Android gets the songs ready first, and a `pause` that comes then reaches what was there before them. Once it has
+   * answered, `now` says itself whether the sound is on its way, and nothing is remembered here: a song that cannot be
+   * read, a start that is refused and a stop all end it there.
+   * @type {{ albumId: string, held: boolean } | null}
+   */
+  let asking = null
   const fails = () => trouble('failed')
   const at = () => Math.min(now.of, now.at + (now.playing ? (performance.now() - since) / 1000 : 0))
   const { place, ...scratch } = createScratch(() => now.playing, at)
@@ -64,8 +72,14 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
   return {
     ...scratch,
     ownsVolume: true,
+    coming: () => asking ?? (now.loading && now.albumId ? { albumId: now.albumId, held: false } : null),
     async play(albumId, trackId) {
       const mine = ++turn
+      const wanted = { albumId, held: false }
+      asking = wanted
+      const answered = () => {
+        if (asking === wanted) asking = null
+      }
       const [res, albums] = await Promise.all([fetch(`/api/songs/${albumId}`), fetch('/api/albums').then((r) => r.json())])
       /** @type {Track[]} */
       const all = res.ok ? await res.json() : []
@@ -73,24 +87,36 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
       const tracks = all.filter((t) => !t.trouble)
       const asked = all.find((t) => t.id === trackId)
       const not = asked?.trouble ? asked : tracks.length ? null : all[0]
+      if (not?.trouble || !all.length) answered()
       if (not?.trouble) return trouble(not.trouble, not.title, not.codec)
       if (!all.length) return trouble('no_tracks')
       songs = new Map(tracks.map((t) => [t.id, t]))
       const { title, artist } = albums.find((/** @type {{ id: string }} */ a) => a.id === albumId) ?? { title: '', artist: '' }
       const index = Math.max(0, tracks.findIndex((t) => t.id === trackId))
       try {
+        const paused = wanted.held
         await tell('play', {
-          album: { id: albumId, title, artist }, index, at: 0, paused: false,
+          album: { id: albumId, title, artist }, index, at: 0, paused,
           tracks: tracks.map(({ id, title, path, seconds, from, to }) => ({ id, title, path, seconds, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) }))
         })
+        // A press while Android was getting the songs ready reached what was there before them.
+        if (mine === turn && wanted.held !== paused) await tell(wanted.held ? 'pause' : 'resume')
+        answered()
       } catch {
+        answered()
         return fails()
       }
       const jpeg = await jpegOf(albumId).catch(() => null)
       if (mine === turn) await tell('artwork', { albumId, jpeg }).catch(() => {})
     },
-    pause: () => tell('pause').then(() => {}, fails),
-    resume: () => tell('resume').then(() => {}, fails),
+    pause: () => {
+      if (asking) asking.held = true
+      return tell('pause').then(() => {}, fails)
+    },
+    resume: () => {
+      if (asking) asking.held = false
+      return tell('resume').then(() => {}, fails)
+    },
     skip: (by) => tell('skip', { by }).then(() => {}, fails),
     volume: (level) => void tell('volume', { level }).catch(() => {}),
     seek: (at) => tell('seek', { at }).then(() => {}, fails),
