@@ -168,6 +168,10 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(245 235 221 / 
 body.simple-glass #menu { background: rgb(17 14 21 / 0.82); backdrop-filter: none; -webkit-backdrop-filter: none; }
 body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music)[open]) :is(#views, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
 #help, #music { font-size: min(var(--big), 3.6vw); border-radius: 1.5em; scrollbar-width: none; }
+/* What failed is never smaller than 15 px. */
+#stuck { font-size: max(var(--ui), 0.9375rem); }
+#stuck { width: min(26rem, 92vw); }
+#stuck-says { margin: 0; text-align: center; }
 @media (min-width: 60rem) {
   #help { width: min(54em, 94vw); padding-block: 1em; }
   #keys { display: grid; grid-template: "music discs" auto "music views" 1fr "window views" auto "last last" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 1.4em 3em; }
@@ -472,7 +476,7 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
   #first-languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 8px; left: 16px; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
   #folders label { min-height: 52px; padding: 10px 6px; gap: 0 12px; }
   #folders input, #look-up input { width: 22px; height: 22px; }
-  #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no { min-height: 48px; min-width: 96px; padding: 12px 18px; }
+  #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button { min-height: 48px; min-width: 96px; padding: 12px 18px; }
   #browse-list button { min-height: 48px; padding: 12px 14px; }
 }
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {

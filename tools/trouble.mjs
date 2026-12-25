@@ -20,6 +20,7 @@ const SOON = 20000
 const report = console.error
 console.error = (...what) => void (/made to fail|Failed to load resource/.test(String(what.join(' '))) || report(...what))
 /** @typedef {keyof typeof WORDS.en} Key */
+/** @typedef {{ width?: number, height?: number }} Size */
 
 /**
  * A collection and its folders, and what of them fails now. `broken.albums`: the list cannot be read, and so on.
@@ -151,7 +152,7 @@ async function shot(page, name) {
 
 // --- 1. Start-up ------------------------------------------------------------------------------------------------
 
-async function startFails(/** @type {'en' | 'es'} */ language = 'en', size = {}) {
+async function startFails(/** @type {'en' | 'es'} */ language = 'en', /** @type {Size} */ size = {}) {
   for (const what of ['config', 'albums', 'library']) {
     const it = madeUp()
     it.broken[what] = true
@@ -180,7 +181,7 @@ async function startFails(/** @type {'en' | 'es'} */ language = 'en', size = {})
   }
 }
 
-async function startSlow(/** @type {'en' | 'es'} */ language = 'en', size = {}) {
+async function startSlow(/** @type {'en' | 'es'} */ language = 'en', /** @type {Size} */ size = {}) {
   const it = madeUp()
   const { page, words, booted, release, waiting, close } = await open(it, { language, early: true, held: /^\/api\/albums$/, ...size })
   try {
@@ -226,7 +227,7 @@ async function startSigned() {
 }
 
 /** The menu's "Music folders" asks the library before it opens. */
-async function foldersStuck(/** @type {'en' | 'es'} */ language = 'en', size = {}) {
+async function foldersStuck(/** @type {'en' | 'es'} */ language = 'en', /** @type {Size} */ size = {}) {
   const it = madeUp()
   const { page, words, close } = await open(it, { language, ...size })
   try {
@@ -252,7 +253,7 @@ async function foldersStuck(/** @type {'en' | 'es'} */ language = 'en', size = {
 
 // --- 2. The folder dialog ---------------------------------------------------------------------------------------
 
-async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', size = {}) {
+async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type {Size} */ size = {}) {
   const it = madeUp()
   const { page, words, close } = await open(it, { language, ...size })
   try {
@@ -290,7 +291,7 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', size = {}
 }
 
 /** A choice about lookups that cannot be saved is said, not left as a button that does nothing. */
-async function consentFails(/** @type {'en' | 'es'} */ language = 'en', size = {}) {
+async function consentFails(/** @type {'en' | 'es'} */ language = 'en', /** @type {Size} */ size = {}) {
   const it = madeUp({ consent: true })
   it.broken.online = true
   const { page, words, close } = await open(it, { language, early: true, ...size })
@@ -333,7 +334,7 @@ const passes = (page) => page.evaluate(() => {
   return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.id
 })
 
-async function quietTracks(/** @type {'en' | 'es'} */ language = 'en', size = {}) {
+async function quietTracks(/** @type {'en' | 'es'} */ language = 'en', /** @type {Size} */ size = {}) {
   const it = madeUp()
   Object.assign(it.quiet, { trouble: 'unreadable', of: 2 })
   const { page, words, close } = await open(it, { language, ...size })
@@ -384,7 +385,7 @@ async function quietTracks(/** @type {'en' | 'es'} */ language = 'en', size = {}
   }
 }
 
-async function folderAway(/** @type {'en' | 'es'} */ language = 'en', size = {}) {
+async function folderAway(/** @type {'en' | 'es'} */ language = 'en', /** @type {Size} */ size = {}) {
   const it = madeUp()
   const { page, words, close } = await open(it, { language, ...size })
   const gone = words.folder_gone.replace('{path}', 'D:\\Music')
@@ -419,7 +420,7 @@ async function folderAway(/** @type {'en' | 'es'} */ language = 'en', size = {})
 }
 
 /** A track that will not sound, said by the player. */
-async function playerTrouble(/** @type {'en' | 'es'} */ language = 'en', size = {}) {
+async function playerTrouble(/** @type {'en' | 'es'} */ language = 'en', /** @type {Size} */ size = {}) {
   const it = madeUp()
   const { page, words, close } = await open(it, { language, ...size })
   try {
@@ -519,9 +520,11 @@ async function contrast(page, kind) {
   await sheet.evaluate((e) => /** @type {Element} */ (e).remove())
   const { width: w, height: h } = seen
   const away = new Uint8Array(w * h).fill(9)
+  /** @type {number[]} */
   let edge = []
   for (let p = 0; p < w * h; p++) if (letters.light[p] < 0.6) { away[p] = 0; edge.push(p) }
   for (let step = 1; step <= 4; step++) {
+    /** @type {number[]} */
     const next = []
     for (const p of edge) for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < w * h && away[q] > step) { away[q] = step; next.push(q) }
     edge = next
@@ -693,7 +696,7 @@ if (values.shots) {
     for (const language of /** @type {const} */ (['es', 'en'])) {
       shots = `shots/trouble/${width}x${height}-${language}`
       await mkdir(shots, { recursive: true })
-      for (const [name, take] of /** @type {[string, (language: 'en' | 'es', size: object) => Promise<unknown>][]} */ (each)) {
+      for (const [name, take] of /** @type {[string, (language: 'en' | 'es', size: Size) => Promise<unknown>][]} */ (each)) {
         await take(language, { width, height })
         console.log(`shot ${width}x${height} ${language} ${name}`)
       }

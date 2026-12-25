@@ -81,7 +81,8 @@ function installDom() {
     ['music-says', 'p'], ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'],
     ['again', 'button'], ['done', 'button'], ['look', 'button'], ['reading', 'progress'],
     ['asking', 'small'], ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'],
-    ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['add', 'form']
+    ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
+    ['stuck', 'dialog'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button']
   ]) makeEl(tag, id)
 
   const g = /** @type {any} */ (globalThis)

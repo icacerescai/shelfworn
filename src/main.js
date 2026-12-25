@@ -9,6 +9,7 @@ import { albumAt, CLOSE_UP, lensAt, only, poseAmong, poseBetween, readIn, REST, 
 import { FARTHEST, farthestIn, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, ORDERS, placeOncePerGroup } from './order.js'
 import { askOnlineConsent, fill, forVersion, libraryNow, openMusic } from './library.js'
+import { askUntil, stuckPanel } from './start.js'
 import { headset } from './players/headset.js'
 import { createPlayer } from './players/player.js'
 import { createQuality, finest, isModest, LIGHT, needs, PHONE } from './quality.js'
@@ -44,25 +45,38 @@ import { decadeIn, KEYS, languageFor, LANGUAGES, WORDS } from './words.js'
 const query = new URLSearchParams(location.search)
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const canvas = /** @type {HTMLCanvasElement} */ ($('stage'))
-const answer = async (/** @type {string} */ what) => (await fetch(what)).json()
-const config = /** @type {Promise<{ output: string, away: boolean, library: boolean, lyrics?: boolean, about?: { version: string, windows?: string, android?: string } }>} */ (answer('/api/config'))
-/** How the collection is; null away from the PC, where its folders cannot be touched. */
-const library = config.then((c) => (c.library ? libraryNow() : null))
-const [albums, { output, away, lyrics: canRead = false }, atFirst] = /** @type {[Album[], Awaited<typeof config>, Awaited<typeof library>]} */ (await Promise.all([answer(`/api/albums?n=${query.get('n') ?? 'all'}`), config, library]))
-if (!away) new EventSource('/api/alive') // the server stops by itself when the last window closes
+/** @param {string} what @param {AbortSignal} [signal] */
+const answer = async (what, signal) => {
+  const res = await fetch(what, { signal })
+  if (!res.ok) throw new Error(`${what}: ${res.status}`)
+  return res.json()
+}
 let language = languageFor(remember('language') ?? navigator.language)
 let words = WORDS[language]
-if (atFirst?.needsOnlineConsent) {
-  // Let the introductory picture finish before a decision is shown over it.
+document.documentElement.lang = language
+/** Lifts the signature, and waits until it has gone: what is to be decided or said is not shown over it. */
+async function uncovered() {
   signature?.ready()
   await signature?.over
   const intro = document.getElementById('signature')
   if (intro) await Promise.all(intro.getAnimations().map((animation) => animation.finished.catch(() => {})))
+}
+/** @typedef {{ output: string, away: boolean, library: boolean, lyrics?: boolean, about?: { version: string, windows?: string, android?: string } }} Config */
+/** The discs, how this is, and how the collection is: null away from the PC, where its folders cannot be touched. */
+const [albums, config, atFirst] = /** @type {[Album[], Config, import('./library.js').Status | null]} */ (await askUntil(async (signal) => {
+  const config = /** @type {Promise<Config>} */ (answer('/api/config', signal))
+  const got = await Promise.all([answer(`/api/albums?n=${query.get('n') ?? 'all'}`, signal), config, config.then((c) => (c.library ? libraryNow(signal) : null))])
+  if (!Array.isArray(got[0])) throw new Error('no list of albums')
+  return got
+}, stuckPanel({ says: { slow: words.start_slow, failed: words.start_failed, again: words.start_again }, again: words.retry, uncovered })))
+const { output, away, lyrics: canRead = false } = config
+if (!away) new EventSource('/api/alive') // the server stops by itself when the last window closes
+if (atFirst?.needsOnlineConsent) {
+  await uncovered()
   await askOnlineConsent(words, atFirst)
 }
 if (!albums.length) {
   // Nothing to show yet: where the music is comes first, and then the page starts again.
-  document.documentElement.lang = language
   signature?.ready()
   await signature?.over
   if (atFirst) await openMusic(words, null)
@@ -1612,7 +1626,7 @@ let lastTrouble = null
  */
 async function report() {
   const build = /** @type {{ shelfworn?: { build?: string | null } }} */ (window).shelfworn?.build
-  const address = reportAddress({ ...(await config).about, build, card: stage.card, light, discs: albums.length, track: lastTrouble }, words)
+  const address = reportAddress({ ...config.about, build, card: stage.card, light, discs: albums.length, track: lastTrouble }, words)
   window.open(address, '_blank', 'noopener')
   say(() => words.report_opened, 6000)
   return address
@@ -2357,7 +2371,7 @@ addEventListener('keydown', (e) => {
 })
 
 addEventListener('keydown', (e) => {
-  if (document.querySelector('#music[open], #menu[open]')) return
+  if (document.querySelector('#music[open], #menu[open], #stuck[open]')) return
   if (help.open) {
     if (e.key !== '?') return
     e.preventDefault()

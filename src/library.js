@@ -2,6 +2,7 @@
 // how the reading goes, and what is wrong with any of them.
 
 import { createDirectionRepeater, watchControllers } from './controller-input.js'
+import { askUntil, stuckPanel } from './start.js'
 import { LANGUAGES, WORDS } from './words.js'
 
 /** @typedef {import('../server/library/library.mjs').Status} Status */
@@ -14,13 +15,14 @@ const consent = /** @type {HTMLDialogElement} */ ($('lookup-consent'))
 const path = /** @type {HTMLInputElement} */ ($('path'))
 const online = /** @type {HTMLInputElement} */ ($('online'))
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
-/** @param {string} what */
-async function ask(what, body = {}) {
-  const res = await fetch(`/api/library${what}`, { method: 'POST', body: JSON.stringify(body) })
+/** @param {string} what @param {object} [body] @param {AbortSignal} [signal] */
+async function ask(what, body = {}, signal) {
+  const res = await fetch(`/api/library${what}`, { method: 'POST', body: JSON.stringify(body), signal })
   if (!res.ok) throw new Error(`${what}: ${res.status}`)
   return res.json()
 }
-export const libraryNow = () => /** @type {Promise<Status>} */ (ask(''))
+/** @param {AbortSignal} [signal] */
+export const libraryNow = (signal) => /** @type {Promise<Status>} */ (ask('', {}, signal))
 
 /** Ask once after a 0.1.0 upgrade. Closing leaves lookups off and asks again next time.
  * @param {Words} text @param {Status | null} status */
@@ -106,7 +108,8 @@ function firstController(time) {
   const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
   const directions = firstDirections.read(pressed, pad?.axes ?? [], time)
   const hit = (/** @type {number} */ i) => pressed[i] && !firstHeld[i]
-  const activeDialog = consent.open ? consent : dialog
+  const stuck = /** @type {HTMLDialogElement | null} */ (document.getElementById('stuck'))
+  const activeDialog = stuck?.open ? stuck : consent.open ? consent : dialog
   if (activeDialog.open) {
     if (hit(1)) {
       if (activeDialog.dispatchEvent(new Event('cancel', { cancelable: true }))) activeDialog.close()
@@ -207,7 +210,11 @@ export async function openMusic(to, version) {
   $('look').hidden = true
   $('reading').hidden = true
   busy = false
-  const status = await libraryNow()
+  const status = await askUntil(libraryNow, stuckPanel({
+    says: { slow: words.folders_slow, failed: words.failed_reading, again: words.start_again }, again: words.retry,
+    leave: version === null ? undefined : words.back // with no collection behind it there is nothing to go back to
+  }))
+  if (!status || mine !== turn) return
   // They were read while the signature played.
   if (version === null && status.phase === 'ready' && status.discs) return location.reload()
   online.checked = status.online

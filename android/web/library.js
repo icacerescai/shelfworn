@@ -4,6 +4,7 @@ import { openLibrary } from '../../server/library/library.mjs'
 import { createOnline } from '../../server/library/online.mjs'
 import { serve } from './calls.js'
 import { DATA, trouble, use } from './node/fs-promises.js'
+import { keptOnce } from './once.js'
 import { store } from './store.js'
 
 URL.parse ??= (/** @type {string | URL} */ url, /** @type {string | URL | undefined} */ base) => {
@@ -49,14 +50,15 @@ const out = async (url, { headers, signal } = {}) => {
 
 /** The formats this telephone can play. */
 const plays = new Set(new URLSearchParams(location.search).get('formats')?.split(','))
-const opening = openLibrary({ data: DATA, find: async () => [] }).then((library) => {
+const opened = keptOnce(() => openLibrary({ data: DATA, find: async () => [] }).then((library) => {
   void library.refresh().catch(console.error)
   library.watch()
   library.complete(createOnline({ get: out }))
   library.useLyrics(createLrclib({ get: out }))
   return library
-})
-/** @typedef {Awaited<typeof opening>} Library */
+}))
+void opened().catch(console.error) // before the page asks
+/** @typedef {Awaited<ReturnType<typeof opened>>} Library */
 
 /** A disc's tracks. The PC plays some formats that a telephone may not. @param {Library} library @param {string} id */
 const tracksOf = (library, id) => library.tracks(id).map((t) => (t.trouble || plays.has(t.codec) ? t : { ...t, trouble: 'format' }))
@@ -64,7 +66,7 @@ const tracksOf = (library, id) => library.tracks(id).map((t) => (t.trouble || pl
 const picture = (image) => (image ? { body: new Blob([/** @type {Uint8Array<ArrayBuffer>} */ (image.bytes)], { type: image.type }) } : { status: 404, body: '{"error":"no cover"}' })
 
 serve(async ({ url, body }) => {
-  const library = await opening
+  const library = await opened()
   const { pathname, searchParams } = new URL(url, location.origin)
   const [, , what, id = ''] = pathname.split('/')
   const say = (/** @type {unknown} */ answer) => ({ body: JSON.stringify(answer) })
