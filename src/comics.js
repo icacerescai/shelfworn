@@ -462,6 +462,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     out = mine
     beginTake(mine.state)
     mine.lands = false
+    paper.holds(item.volume)
     paper.out(heard())
     moved()
     wake()

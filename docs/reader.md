@@ -27,7 +27,7 @@ node tools/reader/serve.mjs     # says the address for this PC and for a phone o
 - `sheet.js`: how paper bends. It never stretches.
 - `stack.js`: the sheets as they move. `hand.js`: what fingers mean. `closer.js`: going closer.
 - `paint.js`: draws it. `pages.js` and `decode.js`: the few pages in memory, opened in two workers.
-- `paper.js`: the sound, out of recordings of real books. `takes.js` says where each take is in `public/paper/pages.mp3`.
+- `paper.js`: the sound, out of recordings of real books. `takes.js` says where each take is in `public/paper/soft.mp3` and `crisp.mp3`.
 - `pace.js`: what is given up when a page cannot keep up: first the effects, then some of the pixels while it moves.
 - `keep.js`: where each volume was left. In IndexedDB, as Chrome holds back what localStorage is told.
 - `reader.js`: puts them together. `openReader` is the only door.
@@ -48,9 +48,11 @@ The table around the book is drawn last, so that the card leaves out what the bo
 node tools/reader/sounds.mjs    # needs ffmpeg
 ```
 
-It cuts three sets out of CC0 recordings into `dist/sounds/`: `soft`, `heavy` and `crisp`. Each has its takes as files, and `all.mp3` with a whole reading, to choose by ear. `WIRED` in it says which one goes to the app; run it again after changing it. [licences.md](licences.md) has whose the recordings in the app are.
+It cuts two sets out of CC0 recordings: `soft` for a volume of 400 pages or more, and `crisp` for a smaller one (`soundOf` in `book.js`). Each goes to its file in `public/paper/`, and only the one of the volume in hand is loaded. `dist/sounds/` gets the takes of each as files, and `all.mp3` with a whole reading, to hear them. [licences.md](licences.md) has whose the recordings are.
 
-What made the old sound a newspaper was its height: its middle was at 5400 Hz, with 44% of it over 5000. The pages of real books are between 1400 and 3100, and those here have about 1% over 5000.
+Each kind of `crisp` take is made as loud to the ear (the weighting of ITU-R BS.1770) as that kind of `soft`.
+
+What made the old sound a newspaper was its height: its middle was at 5400 Hz, with 44% of it over 5000. The pages of real books are between 1400 and 3100. `soft` has about 1% over 5000, and `crisp` about 3%.
 
 A tap or a flick is a quick take. A page let go of slowly is a slow one, joined where that page is loudest; one that is almost down only lies down. The page in the hand is a loop that follows its speed. No take comes twice in a row.
 

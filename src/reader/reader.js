@@ -30,7 +30,7 @@ const pace = createPace()
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
- *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: () => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean
+ *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean
  * }} how `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
@@ -55,6 +55,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const mode = { sound: tastes.sound, light: tastes.light }
   /** Of whoever has the volume in the hand, who also opens and shuts it; or its own. */
   const paper = lent ?? createPaper({ context: () => new AudioContext({ latencyHint: 'interactive' }), volume: () => mode.sound, takes: sounds })
+  paper.holds(volume)
   const stack = createStack({
     still, halfway: () => (two ? 0 : 0.5),
     landed: () => { if (handled) paper.lies(); handled = false },

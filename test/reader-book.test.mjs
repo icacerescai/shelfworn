@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { openingsOf, openingWith, placeOf, sidesOf, startOf, wanted } from '../src/reader/book.js'
+import { openingsOf, openingWith, placeOf, sidesOf, soundOf, startOf, wanted } from '../src/reader/book.js'
 
 const seen = (/** @type {import('../src/reader/book.js').Opening[]} */ all) => all.map(({ before, after }) => [before, after])
+
+test('a volume of 400 pages or more, or of text, sounds soft, and any other, or one nobody counted, sounds crisp', () => {
+  assert.deepEqual([400, 1200].map((pages) => soundOf({ pages })), ['soft', 'soft'])
+  assert.deepEqual([399, 32, 0, null, undefined].map((pages) => soundOf({ pages })), Array(5).fill('crisp'))
+  assert.equal(soundOf({ pages: 90, text: true }), 'soft')
+})
 
 test('one page at a time, every page is an opening', () => {
   assert.deepEqual(seen(openingsOf(3)), [[null, 0], [null, 1], [null, 2]])
