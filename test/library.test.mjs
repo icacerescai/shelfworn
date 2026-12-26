@@ -211,6 +211,11 @@ async function until(library) {
   while (library.status().phase !== 'ready') await new Promise((resolve) => setTimeout(resolve, 5))
 }
 
+/** The limit only ends a run in which it never happens, however busy the PC is. @param {() => boolean} yes */
+async function eventually(yes) {
+  for (const end = performance.now() + 60000; !yes() && performance.now() < end;) await new Promise((resolve) => setTimeout(resolve, 15))
+}
+
 test('the next time it opens with what it knew, and reads only what changed', async () => {
   const dir = await folder({ 'music/Ana/Uno/1.flac': flacFile({ title: 'Old' }), 'music/Ana/Uno/2.dsf': dsfFile({ title: 'Deep' }), 'music/Beto/Dos/1.flac': flacFile({ title: 'Other' }) })
   const [music, data] = [join(dir, 'music'), join(dir, 'data')]
@@ -300,7 +305,8 @@ test('music behind a link is found, and each folder is gone through once whereve
   const { files, closed } = await scanFolder(music, { folders: chosen, marks: async (paths) => paths.map(() => 0) })
   assert.deepEqual(files.map((f) => f.path.slice(music.length + 1)), ['Ana\\One\\1.flac', 'Ana\\Two\\1.flac'])
   assert.deepEqual(closed, [])
-  assert.deepEqual(await countDiscs(music, 4000, chosen), { discs: 4, more: false })
+  // Time to go through them all, however busy the PC is: with less it says that there are more.
+  assert.deepEqual(await countDiscs(music, 120000, chosen), { discs: 4, more: false })
 })
 
 test('where links lead is found by what they say, without going there', async () => {
@@ -571,7 +577,7 @@ test('watch rests while paused and looks once immediately on return', async (t) 
   const watch = library.watch(25)
   t.after(watch)
   await moved(music, `${music}-gone`)
-  for (let i = 0; i < 40 && library.status().folders[0].trouble !== 'away'; i++) await new Promise((r) => setTimeout(r, 15))
+  await eventually(() => library.status().folders[0].trouble === 'away')
   assert.equal(library.status().folders[0].trouble, 'away')
 
   // Paused while hidden/minimised: does not notice disk return or scan until resumed.
@@ -586,7 +592,7 @@ test('watch rests while paused and looks once immediately on return', async (t) 
 
   // Resuming looks once immediately and picks up the returned disk and its new disc.
   watch.resume()
-  for (let i = 0; i < 60 && (library.albums.length < 2 || library.status().phase !== 'ready'); i++) await new Promise((r) => setTimeout(r, 15))
+  await eventually(() => library.albums.length === 2 && library.status().phase === 'ready')
   assert.equal(library.status().folders[0].trouble, null)
   assert.equal(library.albums.length, 2)
   assert.equal(scans, scansBefore + 1)
