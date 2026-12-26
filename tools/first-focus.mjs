@@ -12,7 +12,10 @@ import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
 import { plugPad, pulsePad } from './pad.mjs'
 
-for (const [screen, width, height, mobile] of [['desktop', 1280, 800, false], ['phone', 393, 780, true]]) {
+/** @type {[string, number, number, boolean][]} */
+const SCREENS = [['desktop', 1280, 800, false], ['phone', 393, 780, true]]
+
+for (const [screen, width, height, mobile] of SCREENS) {
   for (const language of ['en', 'es']) {
     const data = await mkdtemp(join(tmpdir(), 'shelfworn-focus-'))
     const library = await openLibrary({ data, before: '', find: async () => [] })
@@ -42,7 +45,7 @@ for (const [screen, width, height, mobile] of [['desktop', 1280, 800, false], ['
 }
 
 // Music already on the PC: the keys go to what confirms it, and one press shows it.
-for (const [screen, width, height, mobile] of [['desktop', 1280, 800, false], ['phone', 393, 780, true]]) {
+for (const [screen, width, height, mobile] of SCREENS) {
   for (const [language, by] of [['en', 'keyboard'], ['es', 'controller']]) {
     const data = await mkdtemp(join(tmpdir(), 'shelfworn-focus-'))
     const music = join(data, 'Music')
