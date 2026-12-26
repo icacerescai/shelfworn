@@ -226,13 +226,19 @@ export async function openEpub(path) {
       fxlImages.push(img)
     }
     if (allImages && fxlImages.length) {
+      const fxlSignals = [title, firstTagText(opfXml, 'subject'), firstTagText(opfXml, 'type'), firstTagText(opfXml, 'description')].join(' ')
+      const looksBookFxl = !rtl && !/\b(?:manga|comics?|graphic\s+novel|bande\s+dessin|historieta|manhwa|manhua)\b/i.test(fxlSignals) &&
+        /\b(?:novel|fiction|children|picture\s+book|textbook|non-?fiction|manual|essay|biography|atlas|catalog)\b/i.test(fxlSignals)
+      /** @type {import('./common.mjs').VolumeKind} */
+      const fxlKind = looksBookFxl ? 'book' : 'comic'
       return {
         format: 'epub',
         mode: 'pages',
-        book: !rtl,
+        kind: fxlKind,
+        book: fxlKind === 'book',
         pages: fxlImages.length,
         strangers: 0,
-        info: async () => ({ title: title || null, author: author || null, year, rtl: rtl ?? false, book: !rtl, language }),
+        info: async () => ({ title: title || null, author: author || null, year, rtl: rtl ?? false, kind: fxlKind, book: fxlKind === 'book', language }),
         async page(number) {
           if (!Number.isInteger(number) || number < 0 || number >= fxlImages.length) fail('page_not_found')
           const bytes = await zip.read(fxlImages[number], LIMITS.page)
@@ -257,11 +263,12 @@ export async function openEpub(path) {
   return {
     format: 'epub',
     mode: 'text',
+    kind: 'book',
     book: true,
     pages: estimatedPages,
     chapters: spine.length,
     strangers: 0,
-    info: async () => ({ title: title || null, author: author || null, year, rtl: rtl ?? false, book: true, language }),
+    info: async () => ({ title: title || null, author: author || null, year, rtl: rtl ?? false, kind: 'book', book: true, language }),
     cover: async () => (coverPath && bookImageMime(coverPath) ? zip.read(coverPath, LIMITS.page) : null),
     toc: getToc,
     async chapter(index) {

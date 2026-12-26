@@ -107,7 +107,18 @@ export function comicInfo(bytes) {
   return { series: read('Series'), number: /^\d+(\.\d+)?$/.test(number) ? Number(number) : null, title: read('Title'), rtl: DIRECTION.get(read('Manga') ?? '') ?? null, author: read('Writer'), year: /^[12]\d{3}$/.test(year) ? Number(year) : null }
 }
 
-/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, at: number, author?: string, year?: number, format?: import('./common.mjs').FormatId, mode?: import('./common.mjs').BookMode, book?: boolean }} Volume `rtl`: right to left; null when neither the file nor its folders say, and the person has to; `author` and `year` are there when the file says them */
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, at: number, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, format?: import('./common.mjs').FormatId, mode?: import('./common.mjs').BookMode, book?: boolean }} Volume `kind`: `'comic'` or `'book'`; `rtl`: right to left; null when neither the file nor its folders say, and the person has to; `author` and `year` are there when the file says them */
+
+const COMIC_FOLDER = /(?:^|[\\/])(?:comics?|manga|manhwa|manhua|historietas?|bd|bande\s+dessin[eé]e?)(?:[\\/]|$)/i
+
+/** Resolves the default volume kind (`'comic'` or `'book'`) from format, mode, metadata, and folder cues. @param {import('./common.mjs').BookSource} source @param {import('./common.mjs').BookMetadata | null} info @param {string} path @returns {import('./common.mjs').VolumeKind} */
+function defaultKindOf(source, info, path) {
+  if (source.format === 'cbz' || source.format === 'cbr' || source.format === 'cb7' || source.format === 'cbt' || source.format === 'folder') return 'comic'
+  if (source.format === 'epub' && source.mode === 'text') return 'book'
+  const hinted = source.kind ?? info?.kind ?? (source.book || info?.book ? 'book' : 'comic')
+  if (hinted === 'book' && (source.format === 'pdf' || source.format === 'epub') && COMIC_FOLDER.test(path)) return 'comic'
+  return hinted
+}
 
 /**
  * Opens any supported reading file through the common format layer. `id`, and `at`, the page where the person left off, are the caller's to keep.
@@ -131,14 +142,15 @@ export async function openBook(path, id, at = 0) {
     trouble = error.code
   }
   const pages = source.pages
-  const isBook = Boolean(source.book || info?.book)
+  const kind = defaultKindOf(source, info, path)
+  const isBook = kind === 'book'
   const series = info?.series ?? (isBook ? (info?.title || names.series) : names.series)
   const number = isBook ? (info?.number ?? null) : (info?.number ?? names.number)
   const title = info?.title ?? ''
   const rtl = info?.rtl !== undefined && info?.rtl !== null ? info.rtl : (isBook ? false : folderSays(path))
   /** @type {Volume} */
   const volume = {
-    id, series, number, title, pages, rtl,
+    id, series, number, title, pages, rtl, kind,
     at: Math.max(0, Math.min(Math.trunc(at) || 0, Math.max(0, pages - 1))),
     ...(info?.author ? { author: info.author } : {}),
     ...(info?.year ? { year: info.year } : {}),
@@ -152,6 +164,7 @@ export async function openBook(path, id, at = 0) {
     volume,
     format: source.format,
     mode: source.mode,
+    kind,
     book: isBook,
     language,
     chapters: source.chapters ?? 0,

@@ -113,6 +113,9 @@ async function ofComics(what, id, n, rest, how, search) {
     return 'bytes' in page ? { body: /** @type {Uint8Array<ArrayBuffer>} */ (page.bytes), type: page.type } : { status: 422, body: JSON.stringify({ error: page.code }) }
   }
   if (id === 'folders') await comics.setFolders(how.folders)
+  else if (id === 'kind') {
+    if (!(await comics.setKind(how.id, how.kind))) return { status: 400, body: '{"error":"invalid kind"}' }
+  }
   else if (id === 'refresh') void comics.refresh()
   else if (!id) comics.glance()
   else return { status: 404, body: '{"error":"not found"}' }

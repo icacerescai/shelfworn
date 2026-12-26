@@ -107,7 +107,7 @@ export function rangeOf(range, size) {
  * @param {(bytes: Buffer, side: number) => Promise<{ bytes: Buffer, type: string }>} [options.shrink]
  * @param {number} [options.coverTimeout] maximum wait for a cover read
  * @param {typeof browseFolders} [options.folderBrowser] @param {typeof farEnd} [options.folderTarget]
- * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'readRange' | 'bookMeta' | 'bookChapter' | 'bookResource' | 'progress'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
+ * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'setKind' | 'readRange' | 'bookMeta' | 'bookChapter' | 'bookResource' | 'progress'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
  */
 export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, comics, choose = async () => null, coverTimeout = SLOW, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
   let windows = 0
@@ -201,6 +201,9 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         const body = await sent(65536)
         if (body === TOO_LARGE) return send(413, { error: 'too large' })
         if (path === '/api/comics/folders') await comics.setFolders(body.folders)
+        else if (path === '/api/comics/kind') {
+          if (!comics.setKind || !(await comics.setKind(body.id, body.kind))) return send(400, { error: 'invalid kind' })
+        }
         else if (path === '/api/comics/refresh') void comics.refresh()
         else if (path === '/api/comics') comics.glance()
         else return send(404, { error: 'not found' })

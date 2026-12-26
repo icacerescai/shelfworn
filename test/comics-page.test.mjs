@@ -9,7 +9,7 @@ Object.assign(globalThis, { document: any, window: any, requestAnimationFrame: (
 const { folderSays } = await import('../src/comics-folders.js')
 const { itemOf, kindOf } = await import('../src/comics.js')
 
-const volume = { id: 'a', series: 'Night Tram', number: /** @type {number | null} */ (3), title: 'Last Car', pages: 180, rtl: /** @type {boolean | null} */ (true), at: 0, mark: '1' }
+const volume = { id: 'a', series: 'Night Tram', number: /** @type {number | null} */ (3), title: 'Last Car', pages: 180, rtl: /** @type {boolean | null} */ (true), at: 0, mark: '1', kind: /** @type {'comic' | 'book'} */ ('comic') }
 
 test('a volume is named by its series and its number, or by its title when it has none', () => {
   assert.equal(itemOf(volume).title, 'Night Tram 3')

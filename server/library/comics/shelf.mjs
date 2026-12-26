@@ -11,15 +11,15 @@ import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
 import { unpackProgressOf } from './unpack-cache.mjs'
 import { openBook } from './volume.mjs'
 
-/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `kind` is `'comic'` or `'book'`; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
 /**
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number }[] }} Status
  *   `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
  */
-/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large' }} Known */
+/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large' }} Known */
 
-const READER = 5 // what is read of a file; another number reads all again
+const READER = 6 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
@@ -98,12 +98,22 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   /** What was read of the files, one after another: an app that is closed half way goes on from here. */
   const keepKnown = () => (keeping = keeping.catch(() => {}).then(() => save(index, { reader: READER, files: Object.fromEntries(known) })))
   await mkdir(data, { recursive: true })
-  let folders = cleanFolders((await load(settings))?.folders)
+  const savedSettings = await load(settings)
+  let folders = cleanFolders(savedSettings?.folders)
+  /** User kind overrides (`'comic' | 'book'`) by volume ID, kept in settings without ever modifying the original file. @type {Map<string, import('./common.mjs').VolumeKind>} */
+  const kinds = new Map(
+    savedSettings?.kinds && typeof savedSettings.kinds === 'object'
+      ? Object.entries(savedSettings.kinds).filter(([, v]) => v === 'comic' || v === 'book')
+      : []
+  )
+  const saveSettings = () => save(settings, { folders, ...(kinds.size ? { kinds: Object.fromEntries(kinds) } : {}) })
   const kept = await load(index)
   /** By path. @type {Map<string, Known>} */
   let known = new Map(kept?.reader === READER && kept.files && typeof kept.files === 'object' ? Object.entries(kept.files) : [])
   /** @type {Shelved[]} */
   let volumes = []
+  /** Last scanned file list so user kind overrides rebuild the shelf immediately. @type {{ path: string, size: number, mtime: number }[]} */
+  let lastFiles = []
   /** Where each one is. @type {Map<string, { path: string, size: number, mtime: number }>} */
   let places = new Map()
   /** @type {Map<string, Partial<Status['folders'][number]>>} */
@@ -115,9 +125,22 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   const open = new Map()
 
   /** @param {string} path @param {Known} it @returns {Shelved | null} */
-  const shelved = (path, it) => (it.trouble || !it.pages ? null : { id: idOf(path), series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null, mark: `${it.size}-${it.mtime}`, ...(it.author ? { author: it.author } : {}), ...(it.year ? { year: it.year } : {}), ...(it.mode ? { mode: it.mode } : {}), ...(it.book ? { book: it.book } : {}) })
+  const shelved = (path, it) => {
+    if (it.trouble || !it.pages) return null
+    const id = idOf(path)
+    const kind = kinds.get(id) ?? it.kind ?? (it.book ? 'book' : 'comic')
+    return {
+      id, series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null,
+      mark: `${it.size}-${it.mtime}`, kind,
+      ...(it.author ? { author: it.author } : {}),
+      ...(it.year ? { year: it.year } : {}),
+      ...(it.mode ? { mode: it.mode } : {}),
+      ...(kind === 'book' ? { book: true } : {})
+    }
+  }
   /** @param {{ path: string, size: number, mtime: number }[]} files */
   function build(files) {
+    lastFiles = files
     const next = files.flatMap((f) => {
       const it = known.get(f.path)
       return it && it.size === f.size && it.mtime === f.mtime ? shelved(f.path, it) ?? [] : []
@@ -133,9 +156,9 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     const ext = extname(path).toLowerCase()
     const looseZip = ext === '.zip' || ext === '.rar' || ext === '.7z'
     try {
-      const { volume: { series, number, title, pages, rtl, author, year, mode, book }, strangers } = await openBook(path, '')
+      const { volume: { series, number, title, pages, rtl, kind, author, year, mode, book }, strangers } = await openBook(path, '')
       if (looseZip && strangers) return { size, mtime, trouble: 'other' }
-      return { size, mtime, series, number, title, pages, rtl, author, year, ...(mode ? { mode } : {}), ...(book ? { book } : {}) }
+      return { size, mtime, series, number, title, pages, rtl, kind, author, year, ...(mode ? { mode } : {}), ...(book ? { book } : {}) }
     } catch (error) {
       if (!(error instanceof ComicError)) return null
       if (isProtectedError(error)) return { size, mtime, trouble: 'protected' }
@@ -246,8 +269,18 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     async setFolders(said) {
       folders = cleanFolders(said)
       troubles = new Map()
-      await save(settings, { folders })
+      await saveSettings()
       void refresh()
+    },
+    /** Lets the person override a volume's kind (`'comic'` or `'book'`, or `null` to reset to the file's default) and persists it in settings without modifying the original file. @param {string} id @param {import('./common.mjs').VolumeKind | null} kind */
+    async setKind(id, kind) {
+      if (typeof id !== 'string' || !id || id.length > 64) return false
+      if (kind !== 'comic' && kind !== 'book' && kind !== null) return false
+      if (kind === null) kinds.delete(id)
+      else kinds.set(id, kind)
+      await saveSettings()
+      build(lastFiles)
+      return true
     },
     /** One page, from 0; null when there is no such volume or page. For text books, page 0 returns the embedded cover if present. @param {string} id @param {number} n @returns {Promise<{ bytes: Buffer, type: string } | null>} */
     async page(id, n) {

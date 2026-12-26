@@ -193,7 +193,8 @@ export async function openPdf(path) {
   /** @type {number} */
   let numPages = 0
   /** @type {import('./common.mjs').BookMetadata} */
-  const meta = { book: true }
+  const meta = { kind: 'book', book: true }
+  let comicSignals = ''
   try {
     const { size } = await fh.stat()
     if (size < 16) fail('invalid_pdf')
@@ -414,19 +415,31 @@ export async function openPdf(path) {
       const title = await readField('Title')
       const author = await readField('Author')
       const created = await readField('CreationDate')
+      const subject = await readField('Subject')
+      const keywords = await readField('Keywords')
+      const creator = await readField('Creator')
+      const producer = await readField('Producer')
       if (title) meta.title = title
       if (author) meta.author = author
       const yr = pdfYear(created)
       if (yr) meta.year = yr
+      comicSignals = [title, subject, keywords, creator, producer].filter(Boolean).join(' ')
     }
   } finally {
     await fh.close()
   }
 
+  const isComicPdf = meta.rtl === true || /\b(?:manga|comics?|cbz|cbr|kcc|kindle\s*comic|hakuneko|tachiyomi|graphic\s+novel|bande\s+dessin|historieta|manhwa|manhua)\b/i.test(comicSignals)
+  /** @type {import('./common.mjs').VolumeKind} */
+  const kind = isComicPdf ? 'comic' : 'book'
+  meta.kind = kind
+  meta.book = kind === 'book'
+
   return {
     format: 'pdf',
     mode: 'pdf',
-    book: true,
+    kind,
+    book: kind === 'book',
     pages: numPages,
     strangers: 0,
     info: async () => meta
