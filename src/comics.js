@@ -143,6 +143,14 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     })
   }
 
+  /** A failed worker must not hide a perfectly good cover. @param {Shelved} volume */
+  async function safeMarks(volume) {
+    try { return await marksOf(volume) } catch (error) {
+      console.warn(String(error))
+      return { data: new Uint8ClampedArray(4), width: 1, height: 1 }
+    }
+  }
+
   // --- The volumes, made as they come near ---------------------------------------------------------------------
   /** @type {Map<string, Made>} */
   const objects = new Map()
@@ -164,7 +172,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   /** Makes one now, if it is not there or is not as it should be. @param {Item} item */
   async function fit(item) {
     if (objects.has(item.id) && !isStale(item)) return
-    const [cover, marks] = await Promise.all([coverOf(item.volume), marksOf(item.volume)]).catch(() => [null, null])
+    const [cover, marks] = await Promise.all([coverOf(item.volume), safeMarks(item.volume)]).catch(() => [null, null])
     if (cover && marks) put(item.id, make(item, cover, !handheld, marks))
     cover?.close()
     wake()
@@ -275,7 +283,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     coming.add(item.id)
     void bring()
     try {
-      const [cover, marks] = await Promise.all([coverOf(item.volume), marksOf(item.volume)])
+      const [cover, marks] = await Promise.all([coverOf(item.volume), safeMarks(item.volume)])
       waiting.set(item.id, { cover, item, marks })
       wake()
     } catch (error) {
