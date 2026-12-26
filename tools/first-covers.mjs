@@ -41,7 +41,8 @@ try {
       const cover = document.getElementById('signature')
       const { cds } = w
       if (undrawn && !still && cds?.inSight().cases > 4) cds.freeze(still = true)
-      if (cds && !w.seen.left && (!cover || cover.style.pointerEvents === 'none')) {
+      // Where it is cut short, as on a computer without a card, it can leave a moment before the first picture: that is the one to look at.
+      if (cds && !w.seen.left && (!cover || cover.style.pointerEvents === 'none') && cds.inSight().cases) {
         const { own, cases } = cds.inSight()
         Object.assign(w.seen, { left: performance.now(), waiting: cases - own, cases, worn: new Map([...cds.skins].filter(([, e]) => e.skin).map(([id, e]) => [id, e.skin])) })
       }
