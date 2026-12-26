@@ -504,10 +504,7 @@ void main() {
     // Light scuffs on the outer faces, stronger toward handling edges so the cover stays readable.
     vec2 edgeFrac = abs(vLocal.xy) / vec2(7.1, 6.2);
     float perim = smoothstep(0.25, 0.96, max(edgeFrac.x, edgeFrac.y));
-    float scuff = smoothstep(1.0 - uWear * 0.92, 1.0 - uWear * 0.92 + 0.38, wtex.a) * uWear * (0.35 + 0.65 * perim);
-    float scuffLit = room(refl, 0.55) * (0.040 + 0.068 * (1.0 - facing)) + 0.006 * (1.0 - facing);
-    col += outerFace * scuff * vec3(0.95, 0.94, 0.92) * scuffLit * mix(1.0, 0.85, uClose);
-    through *= 1.0 - outerFace * scuff * 0.06;
+    float scuff = outerFace * smoothstep(1.0 - uWear * 0.92, 1.0 - uWear * 0.92 + 0.38, wtex.a) * uWear * (0.35 + 0.65 * perim);
     // Slightly rubbed corners and outer edges.
     float ex = smoothstep(5.7, 7.08, abs(vLocal.x));
     float ey = smoothstep(4.9, 6.18, abs(vLocal.y));
@@ -515,9 +512,16 @@ void main() {
     float cornerRub = ex * ey * (0.45 + 0.55 * rubNoise) * uWear;
     float rimRub = max(ex, ey) * (0.25 + 0.75 * rubNoise) * uWear;
     float onOuter = max(outerFace, 1.0 - plate);
-    float edgeFrost = onOuter * (cornerRub * 0.92 + rimRub * (0.24 + 0.50 * (1.0 - plate))) * (0.28 + 0.72 * room(refl, 0.58));
-    col += vec3(0.95, 0.94, 0.91) * edgeFrost * mix(0.105, 0.082, uClose);
-    through *= 1.0 - clamp(onOuter * (cornerRub * 0.12 + rimRub * 0.055 * (1.0 - plate)), 0.0, 0.15);
+    float rubWeight = onOuter * (cornerRub * 0.92 + rimRub * (0.24 + 0.50 * (1.0 - plate)));
+    if (scuff + rubWeight > 0.002) {
+      float broadRoom = room(refl, 0.56);
+      float scuffLit = broadRoom * (0.040 + 0.068 * (1.0 - facing)) + 0.006 * (1.0 - facing);
+      col += scuff * vec3(0.95, 0.94, 0.92) * scuffLit * mix(1.0, 0.85, uClose);
+      through *= 1.0 - scuff * 0.06;
+      float edgeFrost = rubWeight * (0.28 + 0.72 * broadRoom);
+      col += vec3(0.95, 0.94, 0.91) * edgeFrost * mix(0.105, 0.082, uClose);
+      through *= 1.0 - clamp(onOuter * (cornerRub * 0.12 + rimRub * 0.055 * (1.0 - plate)), 0.0, 0.15);
+    }
   }
 #endif
 #ifdef PLAIN
