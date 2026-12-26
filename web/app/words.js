@@ -2,6 +2,7 @@
 
 /** @typedef {'en' | 'es'} Language */
 const en = {
+  enter_what: 'Your music and comics, on a 3D shelf.',
   enter: 'Tap it. It makes a sound.',
   tabs: 'Shelfworn',
   collection_tab: 'Collection',
@@ -81,6 +82,7 @@ const en = {
 }
 /** @type {Record<keyof typeof en, string>} */
 const es = {
+  enter_what: 'Tu música y tus cómics, en un estante 3D.',
   enter: 'Tocala. Suena.',
   tabs: 'Shelfworn',
   collection_tab: 'Colección',

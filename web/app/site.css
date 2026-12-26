@@ -32,12 +32,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #enter:active { opacity: 1; }
 #enter:focus-visible { outline: none; }
 #enter:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
-#enter-says { font-size: 1.0625rem; opacity: 0; transition: opacity 0.6s; }
-#enter.ready #enter-says { opacity: 1; }
+.enter-copy { display: grid; justify-items: center; gap: 0.45rem; padding: 0 1.5rem; text-align: center; opacity: 0; transition: opacity 0.6s; }
+#enter-what { color: var(--cream); font-size: 1.0625rem; font-weight: 500; letter-spacing: -0.01em; }
+#enter-says { color: var(--ash); font-size: 0.9375rem; }
+#enter.ready .enter-copy { opacity: 1; }
 #enter.gone { pointer-events: none; }
 /* The box and its words go out where they are, before the signature begins. It goes nowhere: its sway would keep a
    browser from moving it any other way, and it would jump. */
-#enter.gone :is(.box, #enter-says) { opacity: 0; transition: opacity 0.14s; }
+#enter.gone :is(.box, .enter-copy) { opacity: 0; transition: opacity 0.14s; }
 /* The brand's own: always lying 7 degrees up, about four times as long as it is high. */
 .box { display: block; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); transform: rotate(-7deg); }
 #enter .box { animation: waits 3.4s ease-in-out infinite; }
