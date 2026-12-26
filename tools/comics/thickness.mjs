@@ -1,6 +1,6 @@
-// node tools/comics/thickness.mjs: captures 4, 24, 60, 200 and 450 page volumes in shots/thickness/
+// node tools/comics/thickness.mjs [folder of free comics]: captures 4, 24, 60, 200 and 450 page volumes in shots/thickness/
 // across shelf, hand (front, spine, turned) and open views at 360x780 (lowest level) and desktop,
-// and tests picking a thin 4-page leaflet directly in the Shelf view plus the free comics in libres.
+// and tests picking a thin 4-page leaflet directly in the Shelf view, plus the free comics of that folder.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
@@ -15,7 +15,7 @@ import { openApp, settled, wait } from './app.mjs'
 const OUT = 'shots/thickness'
 const PAGES_DIR = fileURLToPath(new URL('../../dist/reader/pages', import.meta.url))
 const FIXTURE_DIR = fileURLToPath(new URL('../../dist/thickness-comics', import.meta.url))
-const LIBRES_DIR = 'C:/Users/isaia/AppData/Roaming/orca/chat-scratch/7dd16e78e1146b022869e5494fd45ea5/libres'
+const LIBRES_DIR = process.argv[2]
 const COUNTS = [4, 24, 60, 200, 450]
 
 /** Generates our made-up 4, 24, 60, 200 and 450 page volumes (manga + coated comic) once. */
@@ -191,7 +191,7 @@ for (const [place, width, height, mobile] of /** @type {[string, number, number,
 }
 
 // Verify free comics in libres (includes the 4-page manga Go Go! Encyclopedia Girls + Pepper&Carrot issues)
-if (await stat(LIBRES_DIR).catch(() => null)) {
+if (LIBRES_DIR) {
   const app = await openApp({ discs: 4, width: 1280, height: 800, mobile: false, gpu: 'integrated', folders: [LIBRES_DIR] })
   const { page } = app
   const until = async (/** @type {(s: any) => boolean} */ fn, ms = 30000) => {
