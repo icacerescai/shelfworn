@@ -44,7 +44,7 @@ function Remove-ProfileDirectory([string] $Path) {
     } catch { }
 }
 
-Remove-OwnedFiles $rootPath ("^(?:settings|library|found)\.json${suffix}$")
+Remove-OwnedFiles $rootPath ("^(?:settings|library|found|comics|comics-index)\.json${suffix}$")
 foreach ($folder in @('covers', 'media', 'lyrics')) {
     $path = [IO.Path]::Combine($rootPath, $folder)
     if (-not (Is-OrdinaryDirectory $path)) { continue }
