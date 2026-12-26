@@ -6,6 +6,8 @@
 
 <p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
+<p align="center"><sub>Shelfworn es gratis. Si te acompaña, <a href="https://github.com/sponsors/icacerescai">podés apoyarla</a>.</sub></p>
+
 ## 1. Sacá uno
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/1-take-es-dark.svg"><img src="docs/readme/1-take-es-light.svg" width="100%" alt="Las cajas pasan en una pila. Una es elegida: viene cerca, sola, y se gira para ver su lomo."></picture>

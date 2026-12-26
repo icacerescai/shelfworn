@@ -13,7 +13,8 @@ body { color: var(--cream); font: 400 1rem/1.5 'Schibsted Grotesk', system-ui, s
 .no-script { position: relative; z-index: 10; max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem; background: #000; }
 .no-script a { color: var(--cream); }
 body:has(.no-script) { overflow: auto; }
-body:has(.no-script) #enter { display: none; }
+body:has(.no-script) #door { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 ::selection { color: #241a30; background: var(--cream); }
 button { color: var(--ash); transition: color 0.2s, opacity 0.16s; touch-action: manipulation; }
 button:hover { color: var(--cream); background: none; }
@@ -28,23 +29,32 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #signature, #pieces { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #signature { display: grid; place-items: center; }
 #signature > div { width: min(92vw, 62rem); aspect-ratio: 1400 / 420; transform-origin: 50% 40%; will-change: transform; }
-#enter { position: fixed; inset: 0; width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 2.6rem; padding: 0; border-radius: 0; cursor: pointer; transition: color 0.3s; }
+#door { position: fixed; inset: 0; }
+#enter { position: fixed; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; padding: 0; border-radius: 0; cursor: pointer; }
 #enter:active { opacity: 1; }
 #enter:focus-visible { outline: none; }
 #enter:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
-.enter-copy { display: grid; justify-items: center; gap: 0.45rem; padding: 0 1.5rem; text-align: center; opacity: 0; transition: opacity 0.6s; }
-#enter-what { color: var(--cream); font-size: 1.0625rem; font-weight: 500; letter-spacing: -0.01em; }
-#enter-says { color: var(--ash); font-size: 0.9375rem; }
-#enter.ready .enter-copy { opacity: 1; }
+/* The brand's own pink piece: lying 7 degrees up, tactile 3D lower lip, calm alive beat, answering like a key anywhere on the page. */
+.box { position: relative; display: grid; place-items: center; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(0 0 0 / 0.55); transform: rotate(-7deg); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
+#enter .box { animation: door-beat 3.2s ease-in-out infinite; }
+#enter .box-word { color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; transition: opacity 0.09s; }
+#enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(0 0 0 / 0.55); }
+#enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(0 0 0 / 0.5); }
+/* Goes out right where it is without jumping, losing its word on the way. */
 #enter.gone { pointer-events: none; }
-/* The box and its words go out where they are, before the signature begins. It goes nowhere: its sway would keep a
-   browser from moving it any other way, and it would jump. */
-#enter.gone :is(.box, .enter-copy) { opacity: 0; transition: opacity 0.14s; }
-/* The brand's own: always lying 7 degrees up, about four times as long as it is high. */
-.box { display: block; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); transform: rotate(-7deg); }
-#enter .box { animation: waits 3.4s ease-in-out infinite; }
-#enter.gone .box { animation-play-state: paused; }
-@keyframes waits { 50% { transform: translateY(-5px) rotate(-7.8deg); } }
+#enter.gone .box { opacity: 0; animation-play-state: paused; transition: opacity 0.14s 0.06s; }
+#enter.gone .box-word { opacity: 0; }
+@keyframes door-beat { 0%, 100% { transform: rotate(-7deg) scale(1); } 45% { transform: rotate(-7deg) scale(1.038); } }
+
+/* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */
+#door-sound { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); right: calc(var(--side) - 0.7rem); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--ash); cursor: pointer; transition: color 0.2s, opacity 0.14s; }
+#door-sound:hover { color: var(--cream); }
+#door-sound svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#door-sound .icon-off { display: none; }
+#door-sound[aria-pressed='true'] .icon-on { display: none; }
+#door-sound[aria-pressed='true'] .icon-off { display: block; }
+#door.gone #door-sound { opacity: 0; pointer-events: none; }
+.arriving #door-sound { visibility: hidden; opacity: 0; pointer-events: none; }
 
 /* The tabs are words, and the one that is out has the box on its first letter, as in the row of the views. */
 #tabs { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); left: var(--side); right: calc(var(--side) + 2.5rem); display: flex; margin: 0 -0.6rem; font-size: var(--ui); transition: opacity 0.6s; }
@@ -135,6 +145,16 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 .page .main b, #today h4 b { padding: 0.22em 0.5em; border-radius: 0.2em; color: #241a30; background: var(--pink); font-size: 0.82em; font-weight: 700; transform: rotate(-3deg); }
 #today h4 b { display: inline-block; margin-left: 0.3em; line-height: 1.2; }
+.page .after-download { margin: 0.15em 0 1.05em; padding: 0.45em 0 0.45em 0.85em; border-left: 2px solid rgb(245 235 221 / 0.32); color: var(--cream); font-size: max(0.9375rem, 0.94em); line-height: 1.45; }
+.page .after-download[hidden] { display: none; }
+.page .after-download a { color: var(--cream); font-weight: 600; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+.page .free-ways { margin: 1.15em 0 0.4em; }
+.page .free-ways h3 { margin: 0 0 0.5em; }
+.page .free-way { display: flex; flex-direction: column; gap: 0.15em; padding: 0.55em 0; border-top: 1px solid var(--line); }
+.page .free-way:last-child { border-bottom: 1px solid var(--line); }
+.page .free-name { color: var(--cream); font-weight: 600; letter-spacing: -0.015em; }
+.page .free-desc { color: var(--ash); font-weight: 400; font-size: max(0.9375rem, 0.92em); line-height: 1.4; }
+.page .foot-support[hidden] { display: none; }
 
 /* In a wide window what does not fit on the lid fades at its foot. */
 @media (min-aspect-ratio: 4/5) {
@@ -163,7 +183,7 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 
 /* Flat: no 3D here. The same discs, as a list. */
 .flat { overflow: auto; height: auto; }
-.flat #stage, .flat #note, .flat #enter, .flat #more, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
+.flat #stage, .flat #note, .flat #door, .flat #more, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
 .flat #tabs { position: static; margin: 0; padding: 0.5rem 0.65rem 0; }
 .flat .page, .flat #plain { position: static; visibility: visible; opacity: 1; transform: none; width: auto; max-width: 44rem; max-height: none; margin: 0 auto; padding: 2rem 1.25rem; mask: none; -webkit-mask: none; }
 #plain ul { padding: 0; list-style: none; }
