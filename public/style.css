@@ -458,6 +458,7 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
     border-radius: 16px;
     font-size: 16px;
   }
+  #tutorial .tut-count { font-size: 12px; }
   #tutorial .tut-skip { min-height: 48px; min-width: 48px; padding: 12px 10px; margin: -10px -8px -10px 0; font-size: 13px; }
   #tutorial .tut-msg { font-size: 14.5px; }
 
@@ -518,6 +519,10 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   #menu .video > .choice button { min-height: 48px; min-width: 44px; padding-inline: 2px; font-size: 13.5px; }
   #menu .video-hint { position: static; min-height: 0; margin-top: 8px; padding: 6px 4px; background: transparent; }
 
+  /* No label under 12 px on phone. */
+  #menu :is(.sec-label, .sounds, .time, .row-action .time, .row-action .row-sub, .row-action .row-state, .sub-crumb, .setting .name, .video-hint, .about-foot, .about-foot .help-intro, .now-jump, .menu-keys dl, .menu-prompts, .says.tag, .sections .section-arrow) { font-size: 12px; }
+  #menu :is(.chip, .size-reset, .taste-name, .help-intro) { font-size: 12.5px; }
+
   /* Help tab links legible on dark surface with touch-sized tap area. */
   #menu .menu-help a { display: inline-block; padding: 14px 0; }
   #menu .menu-help .about-line a { min-width: 44px; padding: 14px 4px; text-align: center; }
@@ -531,6 +536,10 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   #first-languages button[aria-pressed="true"] { color: var(--cream); text-decoration: none; }
   #first-languages button[aria-pressed="true"]::after, #languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 8px; left: 16px; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
   #to-music button { min-height: 48px; padding: 12px 18px; }
+  #help { padding: 1.1em 1.5em 1em; }
+  #help #about { margin: 0.2em 0 0.75em; }
+  #help #keys dl { gap: 0.32em 0.9em; }
+  #help #languages { margin-top: 0.75em; }
   #folders label, #comics .folders label { min-height: 52px; padding: 10px 6px; gap: 0 12px; }
   #folders input, #look-up input, #comics .folders input { width: 22px; height: 22px; }
   #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #music-retry, #to-comics, #comics .row button { min-height: 48px; min-width: 96px; padding: 12px 18px; }
@@ -578,11 +587,16 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
     inset: var(--from-top) var(--pad-right) calc(var(--pad-bottom) + 4px) auto;
     width: min(390px, calc(100vw - var(--pad-left) - var(--pad-right) - 16px));
     max-height: calc(100dvh - var(--from-top) - var(--pad-bottom) - 8px);
-    padding: 10px 14px;
+    padding: 8px 14px;
     border-radius: 18px;
-    font-size: 14.5px;
+    font-size: 15.5px;
     transform-origin: 100% 0;
   }
+  #menu .sheet-bar { height: 12px; margin: -4px 0 4px; }
+  #menu .shows { margin-bottom: 4px; padding: 2px; }
+  #menu .shows button { min-height: 44px; padding: 8px 6px; }
+  #menu .sections { margin-bottom: 4px; padding-bottom: 4px; }
+  #menu .sections .section-tab { min-height: 44px; padding: 8px 6px; }
   #music, #comics { padding: 10px 20px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
   #music .logo { width: 1.6em; height: 1.6em; margin-bottom: 0.2em; }
   #first-languages { margin: 0.15em 0; }
