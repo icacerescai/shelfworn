@@ -11,7 +11,7 @@ For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bit
 
 **The code is written with AI.** All of it is here, if you prefer to read it first.
 
-To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs as well. Your music stays as it is either way.
+To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs and comics as well. Your files stay as they are either way.
 
 ### On Android
 
