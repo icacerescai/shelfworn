@@ -339,8 +339,8 @@ export function createMenu(opener, panel, page) {
   const wornState = make('span', 'row-state')
   const wornName = make('span')
   const wornSwitch = make('button', 'row-action worn-switch', wornName, wornState)
-  const wornRow = tasteRow(slider(2, 1))
-  const wornNow = () => page.now().worn ?? { on: true, level: 1 }
+  const wornRow = tasteRow(slider(1, 0.5))
+  const wornNow = () => page.now().worn ?? { on: true, level: 0.5 }
   wornSwitch.addEventListener('click', () => { page.wear?.({ ...wornNow(), on: !wornNow().on }); draw() })
   wornRow.input.addEventListener('input', () => { page.wear?.({ ...wornNow(), level: Number(wornRow.input.value) }); draw() })
 
@@ -675,15 +675,15 @@ export function createMenu(opener, panel, page) {
       if (input.getAttribute('aria-label') !== reads[which]) input.setAttribute('aria-label', reads[which])
       sits(input, says, level, level, level ? `${Math.round(level * 100)}%` : reads.off)
     }
-    const worn = now.worn ?? { on: true, level: 1 }
+    const worn = now.worn ?? { on: true, level: 0.5 }
     say(wornName, words.menu_worn)
     pressed(wornSwitch, worn.on)
     say(wornState, worn.on ? words.video_on : words.video_off)
     wornRow.e.hidden = !worn.on
-    const much = words[/** @type {'worn_1'} */ (`worn_${worn.level}`)]
+    const much = words[/** @type {'worn_1'} */ (`worn_${worn.level * 2}`)]
     say(wornRow.name, words.menu_worn_level)
     if (wornRow.input.getAttribute('aria-label') !== words.menu_worn_level) wornRow.input.setAttribute('aria-label', words.menu_worn_level)
-    sits(wornRow.input, wornRow.says, worn.level, worn.level / 2, much)
+    sits(wornRow.input, wornRow.says, worn.level, worn.level, much)
     say(caseLabel, words.menu_case_style)
     say(sizeLabel, words.menu_size)
     say(videoLabel, words.menu_video_quality)

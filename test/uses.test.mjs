@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createListening, createReading, createUses, DWELT, LISTENED, MOST, STRETCH } from '../src/uses.js'
+import { createListening, createReading, createUses, DWELT, LISTENED, MOST, STRETCH, wornFrom } from '../src/uses.js'
 
 /** A device that keeps what it is told, and a clock moved by hand. */
 function device() {
@@ -114,4 +114,12 @@ test('the time the page is out of sight is not time reading', () => {
   it.pass(1)
   eyes.close()
   assert.equal(uses.of('v')?.pages, 1)
+})
+
+test('the shelf shows its use, as it would be, until the person says otherwise, and what they said is kept', () => {
+  assert.deepEqual(wornFrom(null), { on: true, level: 0.5 })
+  assert.deepEqual(wornFrom('not the setting'), { on: true, level: 0.5 })
+  assert.deepEqual(wornFrom(JSON.stringify({ on: false, level: 1 })), { on: false, level: 1 })
+  assert.deepEqual(wornFrom(JSON.stringify({ on: true, level: 0 })), { on: true, level: 0 })
+  assert.deepEqual(wornFrom(JSON.stringify({ level: 7 })), { on: true, level: 0.5 })
 })

@@ -569,7 +569,7 @@ test('what is under the medium follows it: its controls, its orders and its fold
       playing: true, sounds: 'Album · Artist', place: null, seeks: false, level: 0.8, muted: false,
       video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
       zoom: 1, zoomed: false, full: false, canFill: true, order: 'artist', view: 'wave', guides: false, touches: true, touchLevel: 1,
-      lyrics: false, folders: true, comics: true, medium: 'music', collection: 'music', tastes: { light: 0.35, sound: 0 }, worn: { on: true, level: 1 }, reports: true, language: 'en'
+      lyrics: false, folders: true, comics: true, medium: 'music', collection: 'music', tastes: { light: 0.35, sound: 0 }, worn: { on: true, level: 0.5 }, reports: true, language: 'en'
     })
     const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
       act: /** @type {any} */ ({ play: () => void called.push('play') }),

@@ -55,14 +55,14 @@ export function createUses({ read, write, now = Date.now }) {
   }
 }
 
-/** Whether the shelf shows its use, and how much: 0 not at all, 1 as it would be, 2 a lot. @typedef {{ on: boolean, level: 0 | 1 | 2 | number }} Worn */
+/** Whether the shelf shows its use, and how much: 0 not at all, 0.5 as it would be, 1 a lot. The scale is that of the look. @typedef {{ on: boolean, level: number }} Worn */
 /** The setting as it was kept: on and as it would be until the person says otherwise. @param {string | null} kept @returns {Worn} */
 export function wornFrom(kept) {
   try {
     const { on, level } = JSON.parse(kept ?? '{}')
-    return { on: on !== false, level: [0, 1, 2].includes(level) ? level : 1 }
+    return { on: on !== false, level: [0, 0.5, 1].includes(level) ? level : 0.5 }
   } catch {
-    return { on: true, level: 1 }
+    return { on: true, level: 0.5 }
   }
 }
 
