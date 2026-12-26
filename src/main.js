@@ -42,6 +42,7 @@ import { listLayout, rowAt, rowAtTouch } from './tracklist.js'
 import { VIEWS } from './views/index.js'
 import { easeOut, ENTER, GUIDE } from './views/pose.js'
 import { decadeIn, KEYS, languageFor, LANGUAGES, WORDS } from './words.js'
+import { createWear } from './worn.js'
 
 /** @typedef {import('./art.js').Album} Album */
 /** @typedef {import('./stage.js').Placed} Placed */
@@ -1337,6 +1338,7 @@ function shelfView() {
 /** @param {boolean} [onlyDiscs] when nothing else moved since the last picture */
 function render(onlyDiscs = false) {
   arrange()
+  applyWear(placed)
   if (serpent.here()) {
     stage.draw(placed, { fov: lens(serpent.room()), wide: 0, fade: 1, close: 0, bend: 0, dim: 0, flat: 1, zoom: WHOLE, live: running })
     drawBeams()
@@ -3096,6 +3098,26 @@ $('to-music').addEventListener('click', () => {
   void openMusic(words, atFirst?.version ?? 0)
 })
 
+/** Wear state and debug handle (`?wear=0..1` or `cds.wear`): kept in one place so branches join easily. */
+const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')) : null })
+/** Stamps per-case wear onto `placed` before `stage.draw`: O(1) no-op when wear is off. @param {(Placed & { album: string })[]} list */
+function applyWear(list) {
+  if (!wear.active()) return
+  for (const item of list) {
+    if (item.book) continue
+    const w = wear.of(item.album)
+    if (w > 0) {
+      item.wear = w
+      item.wearSeed = wear.seed(item.album)
+    }
+  }
+}
+function redrawWear() {
+  if (wear.active()) void stage.prepareWear()
+  if (frozen) render()
+  else wake()
+}
+
 /** The first picture is on its way. */
 let begun = false
 // For tools/: put the page in a state, stop the clock, draw one picture.
@@ -3135,7 +3157,17 @@ Object.assign(window, {
     /** And so does every other there is room for. */
     ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
     /** The skin of the cases, and a way to change it, for the tools. */
-    skin: { get: getSkin, set: setSkin }
+    skin: { get: getSkin, set: setSkin },
+    /** Debug and settings hook for case wear (`0..1`): `set`, `setFor`, `get`, `level`, `use`, `clear`. */
+    wear: {
+      set: (/** @type {number | null} */ v) => { const out = wear.set(v); redrawWear(); return out },
+      setFor: (/** @type {string} */ id, /** @type {number | null} */ v) => { const out = wear.setFor(id, v); redrawWear(); return out },
+      get: (/** @type {string | undefined} */ id) => wear.get(id),
+      level: (/** @type {number | undefined} */ v) => { const out = wear.level(v); if (v !== undefined) redrawWear(); return out },
+      use: (/** @type {string} */ id, /** @type {import('./worn.js').Use | null} */ u) => { const out = wear.use(id, u); redrawWear(); return out },
+      clear: () => { wear.clear(); redrawWear() },
+      active: () => wear.active()
+    }
   }
 })
 
