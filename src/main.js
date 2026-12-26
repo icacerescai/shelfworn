@@ -634,22 +634,29 @@ const aspect = () => (canvas.clientWidth || 1) / (canvas.clientHeight || 1)
  * @type {{ on: boolean, head: number, ear: ReturnType<NonNullable<import('./players/player.js').Player['ear']>>, awaits: string | null }}
  */
 const snake = { on: false, head: 0, ear: null, awaits: null }
+/** Discs in the current row, for the serpent when the shelf has volumes too. */
+const snakeDiscs = () => rows.row().filter((item) => !volumeOf(item))
 /** Who is in it, from the lowest notes to the highest. The row goes round, so a small collection fills it too. */
-const inSnake = () => Array.from({ length: serpent.room().n }, (_, k) => rows.album(snake.head + k))
+const inSnake = () => {
+  const list = snakeDiscs()
+  return Array.from({ length: serpent.room().n }, (_, k) => list[albumAt(snake.head + k, list.length)])
+}
 /** Each cover's own colour, by its album. @type {Map<string, [number, number, number]>} */
 const colours = new Map()
 
 /** It comes with what sounds; in silence, it puts on the disc in front and comes with it. */
 function callSnake() {
-  if (snake.on || snake.awaits || state.chosen || restful.matches || !player.ear || collection !== 'music') return
+  if (snake.on || snake.awaits || state.chosen || restful.matches || !player.ear || collection === 'comics') return
   if (now.playing) return wakeSnake()
-  const { id } = rows.album(Math.round(state.goal))
+  const item = rows.album(Math.round(state.goal))
+  if (volumeOf(item)) return
+  const { id } = item
   snake.awaits = id
   void (id === now.albumId ? player.resume() : player.play(id))
 }
 function wakeSnake() {
-  const at = rows.placeOf(now.albumId)
-  if (snake.on || state.chosen || collection !== 'music' || !now.playing || at < 0 || restful.matches || !player.ear) return
+  const at = snakeDiscs().findIndex((a) => a.id === now.albumId)
+  if (snake.on || state.chosen || collection === 'comics' || !now.playing || at < 0 || restful.matches || !player.ear) return
   // If it is still on its way back, it is the same snake.
   if (!serpent.here()) snake.head = at
   snake.on = true
@@ -2655,7 +2662,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: away && (going ?? collection) === 'all' ? 'music' : going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
     }
   }
 })
@@ -3315,7 +3322,23 @@ let begun = false
 Object.assign(window, {
   cds: {
     state, albums, frames, stage, glass, report, skins, show, choose, leave, toggleLid, wake, bringClose,
-    showCollection, uses, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
+    showCollection,
+    /** Brings made-up volumes onto the shelf alongside the discs without fading or moving the focused item. @param {import('./comics.js').Item['volume'][]} shelf */
+    async joinComics(shelf) {
+      await bringComics(shelf)
+      if (!hasComics() || collection !== 'music') return
+      const front = rows.album(Math.round(state.goal))?.id ?? null
+      const delta = state.goal - state.scroll
+      collection = 'all'
+      fillRow()
+      const at = rows.placeOf(front)
+      state.goal = at < 0 ? 0 : at
+      state.scroll = state.goal - delta
+      drawMedia()
+      menu.draw()
+      wake()
+    },
+    uses, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
     /** Before this there is nothing to stop. */
     get begun() { return begun },
     freeze(/** @type {boolean} */ on) {

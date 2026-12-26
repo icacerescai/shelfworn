@@ -27,13 +27,15 @@ Everything the site shows or plays, who made it, and under which licence. The pa
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 Public Domain Mark 1.0: https://creativecommons.org/publicdomain/mark/1.0/
 
-## Covers
+## Covers and sample comics
 
-All of them were drawn by code for this site (`web/tools/covers.mjs`). They are not the covers those albums were published with. The musicians did not make, ask for or approve them.
+All disc covers were drawn by code for this site (`web/tools/covers.mjs`). They are not the covers those albums were published with. The musicians did not make, ask for or approve them.
 
-## Sounds of the signature and of the cases
+The three sample comics and manga (*Solar Kiln*, *Kiri no Machi*, and *Orbital Drift*) and their interior pages are invented works drawn by code (`tools/volume/artwork.js`, `tools/reader/draw.mjs`, and `web/tools/comics.mjs`).
 
-Recordings from Freesound, all of them CC0 1.0. A person opened the eight original pages on 2026-12-18 and each one says Creative Commons 0.
+## Sounds of the signature, the cases and the paper
+
+Recordings from Freesound, all of them CC0 1.0.
 
 | By | Page |
 |---|---|
@@ -45,6 +47,8 @@ Recordings from Freesound, all of them CC0 1.0. A person opened the eight origin
 | snapssound | https://freesound.org/s/535552/ |
 | AviZiv | https://freesound.org/s/504512/ |
 | Stratocube | https://freesound.org/s/456281/ |
+| exterminat | https://freesound.org/s/164806/ |
+| qubodup | https://freesound.org/s/822563/ |
 
 ## The rest
 

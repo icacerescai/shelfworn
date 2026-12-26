@@ -151,6 +151,29 @@ $('other').addEventListener('click', () => {
   }, () => showFlat())
 })
 
+/** @type {Promise<void> | null} */
+let comicsJoined = null
+/** Loads the three made-up volumes strictly after the entrance and splices them onto the shelf once idle. @param {any} cds */
+function joinComicsLater(cds) {
+  if (comicsJoined) return
+  comicsJoined = (async () => {
+    const res = await fetch('/api/comics')
+    if (!res.ok) return
+    /** @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic', mark: string, samplePages: string[] }[]} */
+    const list = await res.json()
+    /** @type {Record<string, string[]>} */
+    const pagesMap = {}
+    for (const v of list) pagesMap[v.id] = v.samplePages
+    Object.assign(globalThis, { __webComicPages: pagesMap })
+    const shelf = list.map(({ id, series, number, title, pages, rtl, kind, mark }) => ({ id, series, number, title, pages, rtl, kind, mark }))
+    const waitFree = async () => {
+      while (cds.state.chosen || cds.state.then) await new Promise((r) => setTimeout(r, 250))
+    }
+    await waitFree()
+    await cds.joinComics(shelf)
+  })().catch(() => { comicsJoined = null })
+}
+
 // --- Coming in --------------------------------------------------------------------------------------
 
 $('enter').addEventListener('click', async () => {
@@ -174,6 +197,8 @@ $('enter').addEventListener('click', async () => {
   const asked = location.hash.slice(1)
   history.replaceState(null, '', location.pathname + location.search)
   if (isPage(asked)) setTimeout(() => pages.go(asked), 1300)
+  // Bring the sample comics after the entrance transition settles so the first view stays light and crisp.
+  setTimeout(() => joinComicsLater(cds), isPage(asked) ? 2600 : still.matches ? 250 : 1050)
 }, { once: true })
 // Who asked for less movement gets another view at once, not its cases flying there.
 $('views').addEventListener('click', (e) => {

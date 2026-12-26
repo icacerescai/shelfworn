@@ -106,7 +106,7 @@ export function createPages(cds) {
   let next = null
   /** Once nothing is on its way, what was asked for meanwhile. */
   function settle() {
-    if (!next || state.then) return
+    if (!next || state.then || cds.comics?.holds()) return
     const tab = next
     next = null
     go(tab)
@@ -145,11 +145,18 @@ export function createPages(cds) {
   /** Takes a page's case out, or puts back whatever is out. @param {string} tab */
   function go(tab) {
     if (state.then) return void (next = tab)
+    if (cds.comics?.holds()) {
+      cds.stepBack()
+      if (tab !== 'collection') next = tab
+      return
+    }
     if (tab === 'collection') return cds.leave()
     if (state.chosen?.album.id === tab) return
-    const n = cds.albums.length
+    const at = cds.rows.placeOf(tab)
+    if (at < 0) return cds.showCollection('all', tab, true)
+    const n = cds.rows.row().length
     const from = Math.round(state.goal)
-    const ahead = (((cds.rows.placeOf(tab) - from) % n) + n) % n
+    const ahead = (((at - from) % n) + n) % n
     cds.choose(from + (ahead > n / 2 ? ahead - n : ahead))
   }
   $('tabs').addEventListener('click', (e) => {

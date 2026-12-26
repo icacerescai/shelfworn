@@ -67,7 +67,10 @@ const en = {
   music_from: 'Music: {licence}',
   music_many: 'Music credits',
 
-  plain: 'This browser cannot draw the cases in 3D, so here are the same discs, flat.',
+  plain: 'This browser cannot draw the 3D shelf, so here are the same discs and comics, flat.',
+  plain_comics: 'Comics and manga',
+  plain_open: 'Preview sample pages',
+  plain_close: 'Hide pages',
   silent: 'This sample is silent'
 }
 /** @type {Record<keyof typeof en, string>} */
@@ -137,7 +140,10 @@ const es = {
   music_from: 'Música: {licence}',
   music_many: 'Créditos de la música',
 
-  plain: 'Este navegador no puede dibujar las cajas en 3D, así que acá están los mismos discos, planos.',
+  plain: 'Este navegador no puede dibujar el estante en 3D, así que acá están los mismos discos y cómics, planos.',
+  plain_comics: 'Cómics y manga',
+  plain_open: 'Ver páginas de muestra',
+  plain_close: 'Ocultar páginas',
   silent: 'Esta muestra no tiene música'
 }
 /** @type {Record<Language, typeof en>} */
