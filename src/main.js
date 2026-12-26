@@ -1255,6 +1255,8 @@ function keepClear(c) {
   }
   c.kept = { yaw: c.yaw, pitch: c.pitch, low }
 }
+/** Moments of the shelf's coming in, in seconds. */
+const COMING_IN = [0, 0.25, 0.5]
 function arrange() {
   placed = []
   slots = []
@@ -1308,7 +1310,10 @@ function arrange() {
   // A phone's window is narrow: it loads what is seen through it, or soon will be, and not all in reach.
   // What soon could be seen is a margin round the picture: in the cases' size, which farther off is smaller.
   const margin = 0.3 * Math.min(1, zoom.z)
-  const nearest = handheld ? byFocus.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), margin)) : byFocus
+  const soon = (/** @type {(typeof inReach)[number]} */ each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), margin)
+  // Under the signature there is time for those that will only pass as the shelf comes in, after the others.
+  const passes = handheld && covered && !restful.matches ? byFocus.filter((each) => !soon(each) && COMING_IN.some((t) => stage.inFrame(poseOf(each, t), 0))) : []
+  const nearest = handheld ? [...byFocus.filter(soon), ...passes] : byFocus
   wanted = [...new Set([...(snake.on ? inSnake() : []), ...nearest.flatMap(({ album }) => (volumeOf(album) ? [] : [album]))])]
   if (comics && collection !== 'music') comics.want([...new Set(nearest.flatMap(({ album }) => volumeOf(album) ?? []))])
   if (!state.scroll && !state.goal && state.view === VIEWS[0].id) for (const { slot } of nearest) first.add(slot)
@@ -1326,8 +1331,8 @@ function arrange() {
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
     aside = out * Math.max(20, nearest - comics.depth() + 14)
   }
-  /** Where a case goes. @param {(typeof inReach)[number]} each */
-  function poseOf({ album, at }) {
+  /** Where a case goes. @param {(typeof inReach)[number]} each @param {number} [since] */
+  function poseOf({ album, at }, since = state.since) {
     const { mix: parts, shares } = pastFor(at.reduce((sum, { o, share }) => sum + share * Math.min(12, Math.abs(o)), 0))
     const chance = chances.get(album.id) ?? [0.5, 0.5, 0.5]
     const volume = volumeOf(album)
@@ -1335,7 +1340,7 @@ function arrange() {
     const pose = poseAmong(
       at.map((l) => ({
         share: shares[l.layer] ?? 0,
-        pose: () => poseBetween(parts, l.o, state.since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
+        pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
       })),
       chance[0]
     )
