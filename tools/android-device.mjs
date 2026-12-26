@@ -345,7 +345,7 @@ try {
     await wait(3000)
     await shot('04-updated')
     // By artist again, for what follows: the disc to listen to comes first there.
-    await page('void cds.nextOrder()')
+    await page("void (() => { for (let i = 0; i < 5 && cds.rows.by() !== 'artist'; i++) cds.nextOrder() })()")
     await until(async () => (await page('cds.rows.by()')) === 'artist' && (await state()).shown, 'the shelf by artist', 60000)
     ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up`)
   }

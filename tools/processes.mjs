@@ -3,13 +3,14 @@ import { spawn } from 'node:child_process'
 
 /** Megabytes that each kind of process has for itself, five times a second, and the seconds of processor of all of them. @param {number} pid the browser's */
 export function watchProcesses(pid) {
+  // One that is ending no longer says what it was: it is not to be taken for the browser's own.
   /** @type {Record<string, number>} */
   let now = {}
   /** @type {Record<string, number>} */
   let peak = {}
   let cpu = 0
   if (process.platform !== 'win32') return { now: () => now, peak: () => peak, cpu: () => cpu, anew() {}, end() {} }
-  const script = `while($true){ $all=Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | ? { $_.ParentProcessId -eq ${pid} -or $_.ProcessId -eq ${pid} }; $t=0; foreach($p in $all){ $t+=$p.KernelModeTime+$p.UserModeTime; $k= if($p.CommandLine -match '--type=([a-z-]+)'){ $Matches[1] } else {'browser'}; "$k $([int]($p.PageFileUsage/1024))" }; "-- $t"; Start-Sleep -Milliseconds 200 }`
+  const script = `while($true){ $all=Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | ? { $_.ParentProcessId -eq ${pid} -or $_.ProcessId -eq ${pid} }; $t=0; foreach($p in $all){ $t+=$p.KernelModeTime+$p.UserModeTime; $k= if($p.ProcessId -eq ${pid}){'browser'} elseif($p.CommandLine -match '--type=([a-z-]+)'){ $Matches[1] } else {'leaving'}; "$k $([int]($p.PageFileUsage/1024))" }; "-- $t"; Start-Sleep -Milliseconds 200 }`
   const asks = spawn('powershell.exe', ['-NoProfile', '-Command', script], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
   let [left, next] = ['', /** @type {Record<string, number>} */ ({})]
   asks.stdout.on('data', (some) => {

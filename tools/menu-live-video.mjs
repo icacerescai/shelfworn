@@ -74,9 +74,11 @@ try {
     }
   }
   await page.click('#menu .video-fine .sub-back')
+  // How the cases look is with the shelf.
+  await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[0]).click())
   for (const skin of ['classic', 'translucent', 'classic']) {
     const before = await page.evaluate(() => /** @type {any} */ (window).cds.player.position().at)
-    await page.click(`#menu .appearance [data-key=${skin}]`)
+    await page.click(`#menu .case-block [data-key=${skin}]`)
     await page.waitForFunction((wanted, previous) => {
       const w = /** @type {any} */ (window)
       const cds = w.cds

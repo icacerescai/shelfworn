@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { COMICS, openPhone } from '../made-phone.mjs'
-import { watchProcesses } from '../processes.mjs'
+import { countCard, watchProcesses } from '../processes.mjs'
 import { addStrange, makeHeavy, unmake } from './heavy.mjs'
 
 const { values } = parseArgs({ options: { folder: { type: 'string' }, page: { type: 'string' } } })
@@ -32,6 +32,9 @@ try {
   const it = await openPhone({ discs: 60, scale: 2, comics, given: values.page })
   const memory = watchProcesses(it.pid)
   const { page } = it
+  await page.evaluateOnNewDocument(countCard)
+  /** Megabytes of the graphics card for what is drawn on, whatever is on it. */
+  const targets = () => page.evaluate(() => /** @type {any} */ (window).cardHas().targets)
   const state = () => page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
     return { ...cds.comics?.state(), shown: Boolean(cds.shown()), collection: cds.collection }
@@ -107,13 +110,20 @@ try {
     const names = await page.evaluate(() => /** @type {any} */ (window).cds.comics.items.map((/** @type {any} */ i) => i.title))
     assert.equal(names.filter((/** @type {string} */ n) => n.startsWith('The Heavy')).length, VOLUMES)
 
+    const shelf = await targets()
     await page.evaluate(() => {
       const { comics } = /** @type {any} */ (window).cds
       comics.take(comics.items[0], 0)
     })
     await until((s) => s.holds === 'hand' && s.out.phase === 'held', 'the volume in the hand')
+    await wait(1500) // it is drawn once more as it comes to rest, at its best
+    const held = await targets()
     await page.evaluate(() => /** @type {any} */ (window).cds.comics.open())
     await until((s) => s.holds === 'reading', 'the reader')
+    await wait(1500) // the reader covers the shelf once it has opened
+    const read = await targets()
+    console.log(`what is drawn on takes ${shelf} MB of the card on the shelf, ${held} with a volume in the hand and ${read} while it is read`)
+    assert.ok(read <= shelf, 'under the reader there is still what the volume was drawn on')
     const all = await until((s) => s.reader?.memory.small === 220, 'the small pages', 60)
     console.log(`a volume open: all its 220 small pages ${all} s later, MB: ${JSON.stringify(memory.now())}`)
     for (const [kind, most] of /** @type {const} */ ([['browser', APP], ['renderer', CEILING]])) {
