@@ -132,40 +132,43 @@ export function drawPageBlock(volume, w = 256, h = 512) {
   const rand = seeded(`${volume.id}:pages`)
   const sheets = Math.max(16, Math.min(180, Math.round(volume.pages / 2)))
 
-  // Base cream paper with subtle deterministic yellowing
+  // Base warm uncoated cream paper with subtle deterministic yellowing
   const yMix = wear.yellowing
-  const r0 = Math.round(244 - yMix * 16)
-  const g0 = Math.round(237 - yMix * 26)
-  const b0 = Math.round(220 - yMix * 48)
+  const r0 = Math.round(238 - yMix * 16)
+  const g0 = Math.round(230 - yMix * 26)
+  const b0 = Math.round(212 - yMix * 46)
   g.fillStyle = `rgb(${r0},${g0},${b0})`
   g.fillRect(0, 0, w, h)
 
   // Fine sheet lines running vertically along UV.x (thickness axis)
-  const lineCount = Math.min(w, Math.max(24, sheets))
+  const lineCount = Math.min(w, Math.max(36, Math.round(sheets * 1.25)))
+  const step = w / lineCount
   for (let i = 0; i < lineCount; i++) {
-    const x = (i / lineCount) * w
-    const shade = (rand() - 0.5) * 24
-    const dark = i % 16 === 0 ? -18 : 0 // signature gathering shadow every 16 leaves
-    const rr = Math.max(0, Math.min(255, r0 + shade + dark))
-    const gg = Math.max(0, Math.min(255, g0 + shade * 0.95 + dark))
-    const bb = Math.max(0, Math.min(255, b0 + shade * 0.85 + dark))
+    const x = i * step
+    const shade = (rand() - 0.5) * 44
+    const leaf = i % 2 === 0 ? 7 : -9
+    const dark = i % 16 === 0 ? -34 : i % 8 === 0 ? -12 : 0 // signature gathering shadow every 16 leaves
+    const rr = Math.max(0, Math.min(255, r0 + shade + leaf + dark))
+    const gg = Math.max(0, Math.min(255, g0 + shade * 0.94 + leaf + dark * 1.04))
+    const bb = Math.max(0, Math.min(255, b0 + shade * 0.86 + leaf + dark * 1.10))
     g.fillStyle = `rgb(${Math.round(rr)},${Math.round(gg)},${Math.round(bb)})`
-    g.fillRect(x, 0, Math.max(1, w / lineCount), h)
+    g.fillRect(x, 0, Math.max(1, Math.ceil(step)), h)
   }
 
   // Subtle air/light yellowing gradient towards outer exposed edges (top/bottom of paper block)
   const edgeGrad = g.createLinearGradient(0, 0, 0, h)
-  edgeGrad.addColorStop(0, `rgba(196,158,92,${0.12 + yMix * 0.24})`)
-  edgeGrad.addColorStop(0.15, 'rgba(196,158,92,0)')
-  edgeGrad.addColorStop(0.85, 'rgba(196,158,92,0)')
-  edgeGrad.addColorStop(1, `rgba(196,158,92,${0.14 + yMix * 0.26})`)
+  edgeGrad.addColorStop(0, `rgba(182,146,86,${0.16 + yMix * 0.24})`)
+  edgeGrad.addColorStop(0.16, 'rgba(182,146,86,0)')
+  edgeGrad.addColorStop(0.84, 'rgba(182,146,86,0)')
+  edgeGrad.addColorStop(1, `rgba(182,146,86,${0.18 + yMix * 0.26})`)
   g.fillStyle = edgeGrad
   g.fillRect(0, 0, w, h)
 
-  // Tiny paper fibre grain
-  for (let i = 0; i < 40; i++) {
-    g.fillStyle = `rgba(145,120,82,${0.04 + rand() * 0.08})`
-    g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 4 + rand() * 18)
+  // Subtle longitudinal trim variation so the stack reads as cut paper sheets rather than flat bars
+  for (let i = 0; i < 90; i++) {
+    const shade = rand() < 0.5 ? 'rgba(92,78,56,' : 'rgba(255,250,240,'
+    g.fillStyle = `${shade}${(0.05 + rand() * 0.09).toFixed(3)})`
+    g.fillRect(rand() * w, rand() * h, 1 + rand() * 1.5, 10 + rand() * 44)
   }
   return c
 }
@@ -177,7 +180,7 @@ function blockOf(volume) {
   const many = Math.max(16, Math.min(360, Math.round(volume.pages / 60) * 60))
   const was = blocks.get(many)
   if (was) return was
-  const made = drawPageBlock({ ...volume, id: `pages ${many}`, pages: many }, 128, 128)
+  const made = drawPageBlock({ ...volume, id: `pages ${many}`, pages: many }, 256, 256)
   blocks.set(many, made)
   return made
 }

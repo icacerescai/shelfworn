@@ -17,34 +17,38 @@ export function triangleCount(geo) {
 }
 
 /**
- * Builds a quad with explicit positions, normals, uvs, and optional bend factor.
+ * Builds a quad with explicit positions, normals, uvs, optional bend factor, and optional outward AA pad directions.
  * @param {number[][]} pts 4 corners in CCW order [bl, br, tr, tl]
  * @param {number[]} n [nx, ny, nz]
  * @param {number[][]} uvs 4 [u, v] pairs
  * @param {number[]} [bends] 4 bend factors [0..1]
+ * @param {number[][]} [pads] 4 [px, py, pz] outward local pad directions
  */
-function buildQuadGeo(pts, n, uvs, bends = [0, 0, 0, 0]) {
+function buildQuadGeo(pts, n, uvs, bends = [0, 0, 0, 0], pads = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]) {
   const geo = new BufferGeometry()
   const pos = []
   const nor = []
   const uv = []
   const bend = []
+  const pad = []
   for (let i = 0; i < 4; i++) {
     pos.push(pts[i][0], pts[i][1], pts[i][2])
     nor.push(n[0], n[1], n[2])
     uv.push(uvs[i][0], uvs[i][1])
     bend.push(bends[i])
+    pad.push(pads[i][0], pads[i][1], pads[i][2])
   }
   geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
   geo.setAttribute('normal', new Float32BufferAttribute(nor, 3))
   geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geo.setAttribute('aBend', new Float32BufferAttribute(bend, 1))
+  geo.setAttribute('aPad', new Float32BufferAttribute(pad, 3))
   geo.setIndex([0, 1, 2, 0, 2, 3])
   return geo
 }
 
 /**
- * Merges a list of simple indexed BufferGeometries sharing position, normal, uv, aBend attributes.
+ * Merges a list of simple indexed BufferGeometries sharing position, normal, uv, aBend, aPad attributes.
  * @param {BufferGeometry[]} list
  */
 function mergeSimple(list) {
@@ -52,6 +56,7 @@ function mergeSimple(list) {
   const normals = []
   const uvs = []
   const bends = []
+  const pads = []
   const indices = []
   let offset = 0
   for (const g of list) {
@@ -59,11 +64,13 @@ function mergeSimple(list) {
     const n = g.getAttribute('normal')
     const u = g.getAttribute('uv')
     const b = g.getAttribute('aBend')
+    const d = g.getAttribute('aPad')
     for (let i = 0; i < p.count; i++) {
       positions.push(p.getX(i), p.getY(i), p.getZ(i))
       normals.push(n.getX(i), n.getY(i), n.getZ(i))
       uvs.push(u.getX(i), u.getY(i))
       bends.push(b ? b.getX(i) : 0)
+      pads.push(d ? d.getX(i) : 0, d ? d.getY(i) : 0, d ? d.getZ(i) : 0)
     }
     const idx = g.getIndex()
     if (idx) {
@@ -79,6 +86,7 @@ function mergeSimple(list) {
   out.setAttribute('normal', new Float32BufferAttribute(normals, 3))
   out.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
   out.setAttribute('aBend', new Float32BufferAttribute(bends, 1))
+  out.setAttribute('aPad', new Float32BufferAttribute(pads, 3))
   out.setIndex(indices)
   return out
 }
@@ -102,14 +110,16 @@ function buildSoftCover({ width, height, thickness, spineSide, bevel, front, hin
   const nor = []
   const uv = []
   const bend = []
+  const pad = []
   const idx = []
 
-  // Profile steps along width (from spine hinge t=0 to fore-edge t=1, plus tiny wrapped lip)
+  // Profile steps along width (from spine hinge t=0 to fore-edge t=1, with a crisp 2mm folded jacket lip at the fore-edge)
   const xs = []
   for (let i = 0; i <= segsX; i++) {
     const t = i / segsX
     // Closer together by the spine
     const u = i === segsX ? 1 : t < 0.15 ? t * 0.55 : t
+    if (i === segsX) xs.push(0.982)
     xs.push(u)
   }
   // Soft rounded top/bottom margin steps
@@ -124,13 +134,14 @@ function buildSoftCover({ width, height, thickness, spineSide, bevel, front, hin
       const ux = xs[i]
       const x = xStart + dir * (ux * width)
       const edgeX = i === xs.length - 1 ? 1 : 0
-      const drop = (edgeX ? bevel * 0.75 : 0) + (edgeY ? bevel * 0.75 : 0)
+      const padX = i === 0 ? -dir : i === xs.length - 1 ? dir : 0
+      const drop = (edgeX ? bevel * 0.65 : 0) + (edgeY ? bevel * 0.65 : 0)
       const z = zFace + zSign * -drop
 
-      // Smoothly tilted normal at the soft jacket edges
-      const nx = edgeX * dir * 0.52
-      const ny = edgeY * 0.52
-      const nz = zSign * (1 - 0.15 * (Math.abs(edgeX) + Math.abs(edgeY)))
+      // Crisp folded paper jacket bevel along the outer 2mm lip
+      const nx = edgeX * dir * 0.40
+      const ny = edgeY * 0.40
+      const nz = zSign * (1 - 0.10 * (Math.abs(edgeX) + Math.abs(edgeY)))
       const len = Math.hypot(nx, ny, nz) || 1
       pos.push(x, y, z)
       nor.push(nx / len, ny / len, nz / len)
@@ -141,6 +152,7 @@ function buildSoftCover({ width, height, thickness, spineSide, bevel, front, hin
         : (spineSide === -1 ? 1 - ux : ux)
       uv.push(coverU, vy)
       bend.push(ux)
+      pad.push(padX, edgeY, 0)
     }
   }
 
@@ -165,6 +177,7 @@ function buildSoftCover({ width, height, thickness, spineSide, bevel, front, hin
   geo.setAttribute('normal', new Float32BufferAttribute(nor, 3))
   geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geo.setAttribute('aBend', new Float32BufferAttribute(bend, 1))
+  geo.setAttribute('aPad', new Float32BufferAttribute(pad, 3))
   geo.setIndex(idx)
   return geo
 }
@@ -187,12 +200,14 @@ function buildMangaSpine(m) {
   const nor = []
   const uv = []
   const bend = []
+  const pad = []
   const idx = []
 
   for (let j = 0; j <= segsY; j++) {
     const vy = j / segsY
     const y = -halfH + vy * m.height
     const capTilt = j === 0 ? -0.25 : j === segsY ? 0.25 : 0
+    const padY = j === 0 ? -1 : j === segsY ? 1 : 0
     for (let i = 0; i <= segsZ; i++) {
       // u = 0..1 from visual left to visual right when looking straight at the spine:
       // For LTR (s = -1), looking from -X: -Z is left (u=0), +Z is right (u=1).
@@ -203,15 +218,16 @@ function buildMangaSpine(m) {
       const z = zNorm * halfD
       const x = s * (halfW + Math.cos(angle) * bulge)
 
-      // Smooth rounded spine normal
-      let nx = s * Math.cos(angle * 0.82)
-      let nz = Math.sin(angle * 0.82) * (s === -1 ? 1 : -1)
+      // Smooth rounded spine normal turning cleanly into front and back shoulders
+      let nx = s * Math.cos(angle * 0.88)
+      let nz = Math.sin(angle * 0.88) * (s === -1 ? 1 : -1)
       let ny = capTilt
       const len = Math.hypot(nx, ny, nz) || 1
       pos.push(x, y, z)
       nor.push(nx / len, ny / len, nz / len)
       uv.push(u, vy)
       bend.push(0)
+      pad.push(0, padY, i === 0 || i === segsZ ? zNorm : 0)
     }
   }
 
@@ -232,6 +248,7 @@ function buildMangaSpine(m) {
   geo.setAttribute('normal', new Float32BufferAttribute(nor, 3))
   geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geo.setAttribute('aBend', new Float32BufferAttribute(bend, 1))
+  geo.setAttribute('aPad', new Float32BufferAttribute(pad, 3))
   geo.setIndex(idx)
   return geo
 }
@@ -259,33 +276,41 @@ function buildPageBlock(m) {
 
   const quads = []
 
-  // Fore-edge (facing `dir` along X)
+  // Fore-edge (facing `dir` along X): uv.x = 0 at front (z1, tucked behind frontCover), uv.x = 1 at back (z0, outer silhouette)
   if (dir > 0) {
     quads.push(buildQuadGeo(
       [[xFore, yBot, z1], [xFore, yBot, z0], [xFore, yTop, z0], [xFore, yTop, z1]],
       [1, 0, 0],
-      [[0, 0], [1, 0], [1, 1], [0, 1]]
+      [[0, 0], [1, 0], [1, 1], [0, 1]],
+      [0, 0, 0, 0],
+      [[0, -1, 0], [0, -1, -1], [0, 1, -1], [0, 1, 0]]
     ))
   } else {
     quads.push(buildQuadGeo(
       [[xFore, yBot, z0], [xFore, yBot, z1], [xFore, yTop, z1], [xFore, yTop, z0]],
       [-1, 0, 0],
-      [[0, 0], [1, 0], [1, 1], [0, 1]]
+      [[1, 0], [0, 0], [0, 1], [1, 1]],
+      [0, 0, 0, 0],
+      [[0, -1, -1], [0, -1, 0], [0, 1, 0], [0, 1, -1]]
     ))
   }
 
-  // Top edge (facing +Y): sheet lines run along Z (mapped to uv.x)
+  // Top edge (facing +Y): sheet lines run along Z (uv.x = 0 at front z1, uv.x = 1 at back z0)
   quads.push(buildQuadGeo(
     [[x0, yTop, z1], [x1, yTop, z1], [x1, yTop, z0], [x0, yTop, z0]],
     [0, 1, 0],
-    [[0, 0], [0, 1], [1, 1], [1, 0]]
+    [[0, 0], [0, 1], [1, 1], [1, 0]],
+    [0, 0, 0, 0],
+    [[-1, 0, 0], [1, 0, 0], [1, 0, -1], [-1, 0, -1]]
   ))
 
-  // Bottom edge (facing -Y): sheet lines run along Z (mapped to uv.x)
+  // Bottom edge (facing -Y): sheet lines run along Z (uv.x = 0 at front z1, uv.x = 1 at back z0)
   quads.push(buildQuadGeo(
     [[x0, yBot, z0], [x1, yBot, z0], [x1, yBot, z1], [x0, yBot, z1]],
     [0, -1, 0],
-    [[1, 0], [1, 1], [0, 1], [0, 0]]
+    [[1, 0], [1, 1], [0, 1], [0, 0]],
+    [0, 0, 0, 0],
+    [[-1, 0, -1], [1, 0, -1], [1, 0, 0], [-1, 0, 0]]
   ))
 
   return mergeSimple(quads)
@@ -442,6 +467,7 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
   const nor = []
   const uv = []
   const bend = []
+  const pad = []
   const idx = []
 
   const zAt = (/** @type {number} */ u, /** @type {number} */ v) => {
@@ -458,10 +484,12 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
   for (let j = 0; j <= segsY; j++) {
     const v = j / segsY
     const y = -halfH + v * height
+    const padY = behind ? 0 : j === 0 ? -1 : j === segsY ? 1 : 0
     for (let i = 0; i <= segsX; i++) {
       const u = i / segsX
       const x = xStart + dir * (u * width)
       const z = zAt(u, v)
+      const padX = behind ? 0 : i === 0 ? -dir : i === segsX ? dir : 0
 
       // Analytic finite-difference tangent normals so glossy highlights glide smoothly over the curve!
       const eps = 0.01
@@ -479,6 +507,7 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
       nor.push(nx / len, ny / len, nz / len)
       uv.push((front !== behind) === (spineSide === -1) ? u : 1 - u, v)
       bend.push(u)
+      pad.push(padX, padY, 0)
     }
   }
 
@@ -502,6 +531,7 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
   geo.setAttribute('normal', new Float32BufferAttribute(nor, 3))
   geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geo.setAttribute('aBend', new Float32BufferAttribute(bend, 1))
+  geo.setAttribute('aPad', new Float32BufferAttribute(pad, 3))
   geo.setIndex(idx)
   return geo
 }
@@ -523,11 +553,13 @@ function buildComicSpine(m) {
   const nor = []
   const uv = []
   const bend = []
+  const pad = []
   const idx = []
 
   for (let j = 0; j <= segsY; j++) {
     const v = j / segsY
     const y = -halfH + v * m.height
+    const padY = j === 0 ? -1 : j === segsY ? 1 : 0
     for (let i = 0; i <= segsZ; i++) {
       const u = i / segsZ
       const zNorm = s === -1 ? -1 + 2 * u : 1 - 2 * u
@@ -541,6 +573,7 @@ function buildComicSpine(m) {
       nor.push(nx / len, 0, nz / len)
       uv.push(u, v)
       bend.push(0)
+      pad.push(0, padY, i === 0 || i === segsZ ? zNorm : 0)
     }
   }
 
@@ -560,6 +593,7 @@ function buildComicSpine(m) {
   geo.setAttribute('normal', new Float32BufferAttribute(nor, 3))
   geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geo.setAttribute('aBend', new Float32BufferAttribute(bend, 1))
+  geo.setAttribute('aPad', new Float32BufferAttribute(pad, 3))
   geo.setIndex(idx)
   return geo
 }
@@ -640,10 +674,10 @@ export function createComicGeometry(m) {
   return { spine, staples, frontCover, innerCover, backCover, pageBlock, firstPage }
 }
 
-/** How far round a volume its shadow goes, in centimetres. */
-const SHADE = 1.3
+/** How far round a volume its soft contact shadow reaches, in centimetres. */
+const SHADE = 2.6
 /**
- * The rim of the shadow a volume leaves on what is behind it: from under its back, where it is dark, out to where nothing of it is left.
+ * The rim of the shadow a volume leaves on what is behind it: deep right behind its edge, tapering smoothly out to nothing.
  * @param {VolumeMetrics} m
  */
 export function createShadowGeometry(m) {
@@ -654,14 +688,20 @@ export function createShadowGeometry(m) {
   const dark = []
   /** @type {number[]} */
   const idx = []
-  // Round each corner in three steps, and straight from one to the next.
+  // Round each corner in three steps, with a tight contact rim and a soft penumbra beyond it.
   const round = [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].flatMap(([sx, sy, q]) => [0, 1, 2, 3].map((k) => ({ sx, sy, turn: (q + k / 3) * (Math.PI / 2) })))
   for (const { sx, sy, turn } of round) {
-    pos.push(sx * (x - 0.3), sy * (y - 0.3), z, sx * x + Math.cos(turn) * 0.32 * SHADE, sy * y + Math.sin(turn) * 0.32 * SHADE, z, sx * x + Math.cos(turn) * SHADE, sy * y + Math.sin(turn) * SHADE, z)
-    dark.push(1, 0.52, 0)
+    const [cx, cy] = [Math.cos(turn), Math.sin(turn)]
+    pos.push(
+      sx * (x - 0.45), sy * (y - 0.45), z,
+      sx * x + cx * 0.20 * SHADE, sy * y + cy * 0.20 * SHADE, z,
+      sx * x + cx * 0.56 * SHADE, sy * y + cy * 0.56 * SHADE, z,
+      sx * x + cx * SHADE, sy * y + cy * SHADE, z
+    )
+    dark.push(1, 0.70, 0.28, 0)
   }
-  for (let i = 0; i < round.length; i++) for (const k of [0, 1]) {
-    const [a, b] = [i * 3 + k, ((i + 1) % round.length) * 3 + k]
+  for (let i = 0; i < round.length; i++) for (const k of [0, 1, 2]) {
+    const [a, b] = [i * 4 + k, ((i + 1) % round.length) * 4 + k]
     idx.push(a, a + 1, b + 1, a, b + 1, b)
   }
   const geo = new BufferGeometry()

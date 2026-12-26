@@ -52,3 +52,10 @@ dependencies {
     androidTestImplementation 'androidx.test:core:1.7.0'
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
 }
+
+// The trial has its own version name; release and debug keep the published package version.
+androidComponents {
+    onVariants(selector().withBuildType('trial')) { variant ->
+        variant.outputs.each { output -> output.versionName.set('0.5.0-trial') }
+    }
+}

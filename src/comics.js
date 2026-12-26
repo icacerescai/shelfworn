@@ -189,7 +189,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const size = metricsOf(it)
     const outside = outsideOf(it, cover, { ...size, thickness: thickInRow(size) }, WIDE)
     const inside = insideOf(it, outside.paper)
-    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, wearPixels: marks, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back } })
+    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back } })
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
       const alone = new Scene()
       alone.matrixWorldAutoUpdate = false
@@ -799,6 +799,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     return {
       scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : it.box, out: Boolean(o), top: it.object.metrics.height / 2 - 6.2,
       setWear: (much) => it.object.setWear(much),
+      setView: (localEye, softPad) => it.object.setView(localEye, softPad),
       setFocus(much) {
         pose()
         it.object.setFocus(much)

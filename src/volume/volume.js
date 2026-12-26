@@ -26,6 +26,7 @@ import { metricsOf, wearOf } from './metrics.js'
  *   setHeld: (on: boolean) => void,
  *   setWear: (much: number) => void,
  *   setFocus: (much: number) => void,
+ *   setView: (localEye: import('three').Vector3, softPad: number) => void,
  *   dispose: () => void
  * }} VolumeObject `shadow`: what it leaves on the thing behind it, drawn once those are; `setCover`: its cover anew, with other pixels; `setFine`: with all that is only seen from near; `setHeld`: in the hand, at its own size, where a comic's staples are seen
  */
@@ -55,11 +56,12 @@ function makeTexture(source, anisotropy) {
  *   fine?: boolean,
  *   frontCover: import('./dress.js').Canvas,
  *   wearPixels?: import('../worn.js').VolumeWearPixels,
+ *   screen?: import('three').Vector2,
  *   dress: import('./dress.js').Dress
  * }} options `dress`: what the rest of it wears
  * @returns {VolumeObject}
  */
-export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels }) {
+export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen }) {
   const metrics = metricsOf(volume)
   const wear = wearOf(volume.id)
   const group = new Group()
@@ -95,13 +97,13 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   // A stapled comic is glossy; the jacket of a manga is soft; a bound book is between both.
   const gloss = { comic: 0.82, book: 0.55, manga: 0.3 }[metrics.kind]
   const { width, height, thickness, openSign } = metrics
-  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), wearMap: wearTexture }
+  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), wearMap: wearTexture, ...(screen ? { screen } : {}) }
 
   const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isComic ? 0.55 : 1 }))
   const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isComic ? 0.55 : 1 }))
   const spineMat = trackMat(createCoverMaterial({ ...card, map: outside.spine, size: [thickness, height], rounded: true }))
-  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [width / 2, height / 2, Math.max(0.06, thickness / 2 - 0.03)], openSign, fine }))
-  const pageMat = trackMat(createPaperMaterial({ room, map: pageTex, gutterSide: metrics.spineSide, openSign, fine }))
+  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, Math.max(0.06, thickness / 2 - 0.055)], openSign, fine, ...(screen ? { screen } : {}) }))
+  const pageMat = trackMat(createPaperMaterial({ room, map: pageTex, gutterSide: metrics.spineSide, openSign, fine, ...(screen ? { screen } : {}) }))
 
   /** @type {import('three').ShaderMaterial[]} */
   const flexMaterials = [frontMat]
@@ -116,6 +118,14 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   let flap = null
   /** @type {Mesh | null} */
   let staples = null
+  /** @type {Mesh} */
+  let frontMesh
+  /** @type {Mesh} */
+  let backMesh
+  /** @type {Mesh} */
+  let spineMesh
+  /** @type {Mesh} */
+  let blockMesh
 
   if (isComic) {
     const g = createComicGeometry(metrics)
@@ -126,9 +136,10 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     flexMaterials.push(innerMat)
     flattenMaterials.push(innerMat)
 
-    group.add(new Mesh(trackGeo(g.spine), spineMat))
-    group.add(new Mesh(trackGeo(g.backCover), backMat))
-    group.add(new Mesh(trackGeo(g.pageBlock), blockMat))
+    spineMesh = new Mesh(trackGeo(g.spine), spineMat)
+    backMesh = new Mesh(trackGeo(g.backCover), backMat)
+    blockMesh = new Mesh(trackGeo(g.pageBlock), blockMat)
+    group.add(spineMesh, backMesh, blockMesh)
     staples = new Mesh(trackGeo(g.staples), stapleMat)
     staples.visible = false
     group.add(staples)
@@ -137,7 +148,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.add(firstPageMesh)
 
     frontPivot.position.set(metrics.hingeX, 0, 0)
-    frontPivot.add(new Mesh(trackGeo(g.frontCover), frontMat))
+    frontMesh = new Mesh(trackGeo(g.frontCover), frontMat)
+    frontPivot.add(frontMesh)
     frontPivot.add(new Mesh(trackGeo(g.innerCover), innerMat))
     group.add(frontPivot)
   } else {
@@ -150,20 +162,26 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     flexMaterials.push(boardMat, flapMat)
     flattenMaterials.push(boardMat, flapMat)
 
-    group.add(new Mesh(trackGeo(g.spine), spineMat))
-    group.add(new Mesh(trackGeo(g.backCover), backMat))
-    group.add(new Mesh(trackGeo(g.pageBlock), blockMat))
-    group.add(new Mesh(trackGeo(g.backFlap), flapMat))
+    spineMesh = new Mesh(trackGeo(g.spine), spineMat)
+    backMesh = new Mesh(trackGeo(g.backCover), backMat)
+    blockMesh = new Mesh(trackGeo(g.pageBlock), blockMat)
+    const backFlapMesh = new Mesh(trackGeo(g.backFlap), flapMat)
+    backFlapMesh.renderOrder = -1
+    group.add(spineMesh, backMesh, blockMesh, backFlapMesh)
     firstPageMesh = new Mesh(trackGeo(g.firstPage), pageMat)
     firstPageMesh.visible = false
     group.add(firstPageMesh)
 
     frontPivot.position.set(metrics.hingeX, 0, metrics.thickness / 2)
-    frontPivot.add(new Mesh(trackGeo(g.frontCover), frontMat))
+    frontMesh = new Mesh(trackGeo(g.frontCover), frontMat)
+    frontPivot.add(frontMesh)
     frontPivot.add(new Mesh(trackGeo(g.innerBoard), boardMat))
     flap = new Mesh(trackGeo(g.flap), flapMat)
+    flap.renderOrder = -1
     frontPivot.add(flap)
-    frontPivot.add(new Mesh(trackGeo(g.edgeCap), flapMat))
+    const capMesh = new Mesh(trackGeo(g.edgeCap), flapMat)
+    capMesh.renderOrder = -1
+    frontPivot.add(capMesh)
     group.add(frontPivot)
   }
 
@@ -242,6 +260,19 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     for (const material of [frontMat, backMat, spineMat]) material.uniforms.uVolumeWear.value = Math.max(0, Math.min(1, much))
   }
 
+  /** Orders the outer faces back-to-front relative to the eye and toggles analytical edge AA when MSAA is off. @param {import('three').Vector3} localEye @param {number} softPad */
+  function setView(localEye, softPad) {
+    const pad = Math.abs(frontPivot.rotation.y) < 0.01 ? softPad : 0
+    for (const m of [frontMat, backMat, spineMat, blockMat]) m.uniforms.uSoftPad.value = pad
+    const faces = /** @type {[Mesh, number][]} */ ([
+      [frontMesh, localEye.z],
+      [backMesh, -localEye.z],
+      [spineMesh, localEye.x * metrics.spineSide],
+      [blockMesh, -localEye.x * metrics.spineSide + Math.abs(localEye.y) * 0.25]
+    ]).sort((a, b) => a[1] - b[1])
+    for (let i = 0; i < faces.length; i++) faces[i][0].renderOrder = i
+  }
+
   const triangles = geometries.reduce((sum, geo) => sum + triangleCount(geo), 0)
 
   function dispose() {
@@ -255,5 +286,5 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.clear()
   }
 
-  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setCover, setFine, setHeld, setFocus, setWear, dispose }
+  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setCover, setFine, setHeld, setFocus, setWear, setView, dispose }
 }

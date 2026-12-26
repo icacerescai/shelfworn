@@ -27,6 +27,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
   let failQuick = false
   let quickAttempts = 0
   let pendingError = 0
+  let lastSamples = 0
 
   const gl = {
     RENDERBUFFER: 1, FRAMEBUFFER: 2, READ_FRAMEBUFFER: 3, DRAW_FRAMEBUFFER: 4,
@@ -42,13 +43,14 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     createRenderbuffer: () => ({}),
     deleteRenderbuffer() {},
     bindRenderbuffer() {},
-    renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ _samples, /** @type {number} */ format) {
+    renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ samples, /** @type {number} */ format) {
+      if (format === R11F_G11F_B10F || format === RGBA16F) lastSamples = samples
       if (format === R11F_G11F_B10F) {
         quickAttempts++
         if (failQuick) pendingError = OUT_OF_MEMORY
       }
     },
-    getRenderbufferParameter: () => 4,
+    getRenderbufferParameter: () => lastSamples,
     framebufferRenderbuffer() {},
     checkFramebufferStatus: () => (pendingError ? 0 : FRAMEBUFFER_COMPLETE),
     getError() { const e = pendingError; pendingError = 0; return e },
@@ -259,6 +261,39 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.equal(width(false, 3), dragWidth, 'a drag after the trip keeps its own resolution')
     phone.resize({ sharp: 0.5, samples: 0 })
     assert.deepEqual(counts(true), whole, 'higher levels keep the plastic')
+
+    // A single volume held alone in the hand renders at full resolution with MSAA once still,
+    // stays fast on the low buffer while moving, and releases the crisp buffer back on the shelf.
+    const { Box3, Group, Scene } = await import('three')
+    let lastSoftPad = -1
+    const fakeBook = {
+      scene: new Scene(), group: new Group(), shadow: new Scene(), shade: new Group(),
+      box: new Box3(new Vector3(-6, -9, -1), new Vector3(6, 9, 1)), top: 2, out: true,
+      setWear() {}, setFocus() {},
+      setView(/** @type {import('three').Vector3} */ _eye, /** @type {number} */ softPad) { lastSoftPad = softPad }
+    }
+    const bookAt = (/** @type {number} */ x, out = true) => [{ position: new Vector3(x, 0, -40), quaternion: new Quaternion(), skin, open: 0, spin: 0, book: { ...fakeBook, out } }]
+    phone.resize({ sharp: 0.42, samples: 0, clear: true })
+    // On the low shelf (samples 0), analytical edge AA is active.
+    phone.draw(bookAt(0, false), { ...view, live: false, dusk: 0 })
+    assert.ok(lastSoftPad > 0, 'low-level shelf enables analytical edge AA')
+    assert.equal(phone.videoState().solo, false)
+    // While moving in the hand (alone + live + far > 0), keep the low buffer for smoothness and request a crisp frame once still.
+    phone.draw(bookAt(0, true), { ...view, live: true, dusk: 1 })
+    phone.draw(bookAt(2, true), { ...view, live: true, dusk: 1 })
+    assert.equal(phone.videoState().solo, false, 'moving held volume stays on the fast low buffer')
+    assert.equal(phone.light(), true, 'requests a crisp full-res frame once motion settles')
+    assert.ok(lastSoftPad > 0, 'moving low-res hand frame keeps smooth analytical edges')
+    // Once still in the hand, draw at full resolution with MSAA and disable soft-edge expansion.
+    phone.draw(bookAt(2, true), { ...view, live: true, dusk: 1 })
+    assert.equal(phone.videoState().solo, true, 'still held volume draws at full resolution with MSAA')
+    assert.ok(phone.videoState().soloSamples > 0, 'still held volume uses MSAA')
+    assert.equal(lastSoftPad, 0, 'crisp MSAA hand pass uses native hardware smoothing')
+    assert.equal(phone.light(), false, 'no extra frame requested after crisp solo draw')
+    // Returning to the shelf releases the solo buffer.
+    phone.draw(bookAt(0, false), { ...view, live: false, dusk: 0 })
+    assert.equal(phone.videoState().solo, false)
+    assert.equal(phone.videoState().soloSamples, 0)
   } finally {
     hooks.deregister()
     g.window = savedWindow

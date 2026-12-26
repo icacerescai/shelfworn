@@ -227,5 +227,15 @@ test('a volume carries its prepared use marks on all outside materials and can r
   assert.ok(outer.every((m) => m.uniforms.uVolumeWear.value === 1))
   book.setWear(0)
   assert.ok(outer.every((m) => m.uniforms.uVolumeWear.value === 0))
+
+  // Face ordering and analytical edge AA follow eye direction and disable while the cover swings open.
+  book.setView(new Vector3(0, 0, 40), 1)
+  assert.ok(outer.every((m) => m.uniforms.uSoftPad.value === 1), 'closed volume enables analytical edge AA at low level')
+  book.setOpen(0.4)
+  book.setView(new Vector3(0, 0, 40), 1)
+  assert.ok(outer.every((m) => m.uniforms.uSoftPad.value === 0), 'opening cover disables edge expansion')
+  book.setOpen(0)
+  book.setView(new Vector3(0, 0, 40), 0)
+  assert.ok(outer.every((m) => m.uniforms.uSoftPad.value === 0), 'MSAA passes zero softPad')
   book.dispose()
 })

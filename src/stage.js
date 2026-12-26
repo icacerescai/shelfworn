@@ -64,7 +64,7 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number }} List its lines that stand out: `lit`, three at most; `mark` underlines the third
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
- * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, top: number, out: boolean, setWear: (much: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `top`: how far its upper edge is over a case's; `out`: it is out of the row, over the rest
+ * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, top: number, out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `top`: how far its upper edge is over a case's; `out`: it is out of the row, over the rest
  * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number] }} Placed `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
  */
 
@@ -522,6 +522,20 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let quick = light ? null : createCanvas(true)
   /** Whether recreating `quick` failed at the current size and light mode: never retried until either changes. */
   let quickFailed = false
+  /** For a single held volume at rest: full resolution with smoothing even when the shelf runs at a low level. @type {ReturnType<typeof createCanvas> | null} */
+  let solo = null
+  let soloFailed = false
+  let soloDrawn = false
+  let soloPending = false
+  const soloSize = new Vector2(1, 1)
+  let soloShows = 1
+  let soloSamples = 0
+  let soloNeeded = false
+  let baseShows = 1
+  let baseW = 1
+  let baseH = 1
+  const baseTexel = new Vector2()
+  const zero = new Vector2(0, 0)
   /** The one being drawn on. */
   let on = fine
   const blurred = () => new WebGLRenderTarget(1, 1, { ...picture(), depthBuffer: false })
@@ -579,7 +593,23 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   }
 
   /** Gives back the light buffer kept only for waking from rest; made again on the next movement that wants it. */
+  function dropSolo() {
+    if (!solo) return
+    if (on === solo) on = fine
+    solo.dispose()
+    solo = null
+    soloDrawn = false
+  }
+  function setCanvasScale(/** @type {number} */ shows) {
+    const pw = Math.floor(baseW * shows)
+    const ph = Math.floor(baseH * shows)
+    if (renderer.domElement.width !== pw || renderer.domElement.height !== ph) {
+      renderer.setPixelRatio(shows)
+      renderer.setSize(baseW, baseH, false)
+    }
+  }
   function shed() {
+    dropSolo()
     if (!quick) return
     if (on === quick) on = fine
     quick.dispose()
@@ -593,6 +623,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   function setLight(next) {
     if (next === light) return false
     light = next
+    dropSolo()
+    soloFailed = false
     for (const c of quick ? [fine, quick] : [fine]) c.dispose()
     for (const t of [softA, half, softB]) t.dispose()
     fine = createCanvas()
@@ -632,17 +664,23 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     if (lost || wanted === made) return true
     made = wanted
     quickFailed = false
+    dropSolo()
+    soloFailed = false
     const own = (w * h * ratio * ratio) / 1e6
     const k = fineness(own, sharp, fullSize)
     whole.set(Math.round(w * ratio * k), Math.round(h * ratio * k))
     size.copy(whole)
     // The canvas has the screen's pixels whatever the level. On a weak card the page itself stretches it.
     const shows = ratio * (light ? Math.min(1, k) : shownOf(own))
+    baseShows = shows
+    baseW = w
+    baseH = h
+    const fullK = fineness(own, 1, false)
+    soloSize.set(Math.round(w * ratio * fullK), Math.round(h * ratio * fullK))
+    soloShows = ratio * (light ? Math.min(1, fullK) : shownOf(own))
+    soloSamples = Math.min(4, most)
     stretched = !light && k < shownOf(own)
-    if (renderer.domElement.width !== Math.floor(w * shows) || renderer.domElement.height !== Math.floor(h * shows)) {
-      renderer.setPixelRatio(shows)
-      renderer.setSize(w, h, false)
-    }
+    setCanvasScale(shows)
     // A slower frame must not let a pinch go past what the print can show when the
     // phone draws at full quality again. Keep the PC's existing drawing dimensions.
     if (phone) zoomPixels.set(w, h).multiplyScalar(ratio * fineness(own, 1)).floor()
@@ -653,11 +691,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     if (asks) while (gl.getError() !== gl.NO_ERROR); // not ours
     let full = !fine.resize(size.x, size.y, samples, asks)
     if (quick && !quick.resize(size.x, size.y, 2, asks)) full = true
+    soloNeeded = fine.samples < soloSamples || whole.x < soloSize.x || whole.y < soloSize.y
     half.setSize(Math.round((540 * w) / h), 540)
     softA.setSize(Math.round((270 * w) / h), 270)
     softB.setSize(Math.round((270 * w) / h), 270)
     // With a pixel for each of the canvas's, there is nothing to average.
-    finish.uniforms.uTexel.value.set(1 / size.x, 1 / size.y).multiplyScalar(k > 1 ? 1 : 0)
+    baseTexel.set(1 / size.x, 1 / size.y).multiplyScalar(k > 1 ? 1 : 0)
+    finish.uniforms.uTexel.value.copy(baseTexel)
     // Only the lack of memory counts: after the card comes back, letting go of what it had is an error too.
     if (asks) for (let e = gl.getError(); e !== gl.NO_ERROR; e = gl.getError()) full ||= e === gl.OUT_OF_MEMORY
     room = full ? 0 : Math.max(room, size.x * size.y * samples)
@@ -671,6 +711,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     made = ''
     room = 0
     quickFailed = false
+    dropSolo()
+    soloFailed = false
     fine.again()
     quick?.again()
     lightRoom()
@@ -764,6 +806,10 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     if (c.book) {
       c.book.setWear(c.wear ?? 0)
       c.book.setFocus(c.focus ?? 0)
+      if (c.book.setView) {
+        const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
+        c.book.setView(localEye, on.samples === 0 ? 1.0 : 0)
+      }
       c.book.group.matrix.copy(caseMatrix)
       c.book.scene.updateMatrixWorld(true)
       return renderer.render(c.book.scene, camera)
@@ -809,13 +855,18 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean, lean: boolean, far: boolean }} Seen `lean`: not one of the nearest, drawn without the plastic's own lines; `far`: too small for the rings in its corners to be seen: it is drawn without them */
   /**
    * Draws a case, the matrices set for it. It stops where its plastic bends what is behind: the picture so
-   * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst @param {boolean} spareBody
+   * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst @param {boolean} spareBody @param {boolean} hurries
    */
-  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst, spareBody) {
+  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst, spareBody, hurries) {
     // `shown` is free until the end: the picture without this case waits there.
     if (fade < 1) keepBehind(rect, on.shown)
+    if (c.book) {
+      if (!hurries) shade(c)
+      printed(c, close)
+      return
+    }
     if (!printedFirst) printed(c, close)
-    if (c.bare || c.book) return
+    if (c.bare) return
     const { pieces } = modelFor(c)
     const fromFront = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).z > 0
     // Seen from inside, the ink lies on the plastic; from outside, the plastic covers it.
@@ -902,19 +953,44 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     // Only what moves can be light: nobody sees it then. What stands still is always whole.
     const far = howFar(cases, view.zoom)
     lightness = view.live && !light && !quickFailed && !turned ? waking.next(performance.now(), far) : 0
-    const haze = !view.close && looked.haze
     const dusk = view.dusk ?? 0
-    const alone = dusk > 0.996
+    const alone = dusk > 0.996 && cases.some((c) => Boolean(c.book?.out))
+    const haze = !view.close && !alone && looked.haze
+    const still = !view.live || far < 0.01
+    let soloNow = false
+    if (alone && still && soloNeeded && !soloFailed) {
+      if (!solo) {
+        const candidate = createCanvas(light)
+        let ok = false
+        for (const trySamples of [soloSamples, Math.min(2, soloSamples), 0]) {
+          while (gl.getError() !== gl.NO_ERROR);
+          ok = candidate.resize(soloSize.x, soloSize.y, trySamples, true)
+          for (let e = gl.getError(); e !== gl.NO_ERROR; e = gl.getError()) if (e === gl.OUT_OF_MEMORY) ok = false
+          if (ok) break
+        }
+        if (ok) solo = candidate
+        else {
+          candidate.dispose()
+          soloFailed = true
+        }
+      }
+      soloNow = Boolean(solo)
+    }
+    if (!alone && dusk < 0.004) dropSolo()
+    setCanvasScale(soloNow ? soloShows : baseShows)
+    soloDrawn = soloNow
     const hurries = (haste.next(far) || Boolean(view.trip)) && moving < 1 && Boolean(view.live) && !view.close && !haze && !alone
     // What was drawn with fewer pixels is not there to be drawn over.
-    if (hurries || hasty) turned = undefined
+    if (hurries || hasty || soloNow) turned = undefined
     hasty = hurries
-    size.copy(whole)
+    size.copy(soloNow ? soloSize : whole)
     // Dense view changes cover more of the picture with plastic than a drag does.
     if (hasty) size.multiplyScalar(moving * (view.trip ? 0.64 : 1)).round()
-    finish.uniforms.uPart.value.copy(size).divide(whole)
-    finish.uniforms.uLast.value.copy(size).subScalar(0.5).divide(whole)
-    if (lightness > 1 && !quick) {
+    const ref = soloNow ? soloSize : whole
+    finish.uniforms.uPart.value.copy(size).divide(ref)
+    finish.uniforms.uLast.value.copy(size).subScalar(0.5).divide(ref)
+    finish.uniforms.uTexel.value.copy(soloNow ? zero : baseTexel)
+    if (!soloNow && lightness > 1 && !quick) {
       quick = createCanvas(true)
       while (gl.getError() !== gl.NO_ERROR);
       let ok = quick.resize(size.x, size.y, 2, true)
@@ -926,7 +1002,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         lightness = 0
       }
     }
-    on = lightness > 1 && quick ? quick : fine
+    on = soloNow && solo ? solo : lightness > 1 && quick ? quick : fine
     on.target.viewport.set(0, 0, size.x, size.y)
     shared.uBehind.value = on.copy.texture
     finish.uniforms.uSharp.value = before.uniforms.uBefore.value = on.shown.texture
@@ -972,16 +1048,16 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     if (looked.detail > 0) for (let i = 0; i < seen.length - looked.detail; i++) seen[i].lean = true
     for (const s of seen) s.far = !view.close && (s.lean || (s.c.open === 0 && s.rect[3] < FAR * size.y))
     // With nothing to bend, discs and papers can go first, the nearest before: the card skips what they cover.
+    // Volumes go back-to-front in layers so each casts its contact shadow on the one behind and feathers its edge over it.
     const first = clear && seen.every((s) => !s.alone) // what goes away has to show what is behind it
     if (first) for (const { c } of [...seen].reverse()) {
+      if (c.book) continue
       setMatrices(c)
       printed(c, view.close === 1)
     }
-    // With fewer pixels nobody sees them, and the card has no time to spare.
-    if (first && !hurries) for (const { c } of seen) shade(c)
     for (const layer of inLayers(seen)) {
       // All of them up to where their plastic needs the picture so far, which is copied once for all; and on.
-      let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first, spareBody) }))
+      let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first, spareBody, hurries) }))
       for (;;) {
         going = going.filter(({ s, steps }) => {
           setMatrices(s.c)
@@ -1021,7 +1097,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     }
     finish.uniforms.uMist.value = haze ? 1 : 0
     finish.uniforms.uFade.value = view.fade
-    show()
+    show(soloNow)
+    soloPending = alone && soloNeeded && !soloFailed && !soloNow
     size.copy(whole)
     if (lightness) watch(lightness)
   }
@@ -1055,11 +1132,12 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return far
   }
 
-  /** The finished picture on the canvas. */
-  function show() {
-    renderer.setRenderTarget(stretched ? finished : null)
+  /** The finished picture on the canvas. @param {boolean} [direct] */
+  function show(direct = false) {
+    const useStretch = stretched && !direct
+    renderer.setRenderTarget(useStretch ? finished : null)
     renderer.render(finish.scene, flat)
-    if (!stretched) return
+    if (!useStretch) return
     renderer.setRenderTarget(null)
     renderer.render(stretch.scene, flat)
   }
@@ -1311,5 +1389,5 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return wearPreparation = ready
   }
 
-  return { room: roomMap.texture, prepare, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging }
+  return { room: roomMap.texture, prepare, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }
