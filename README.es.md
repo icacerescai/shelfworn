@@ -28,7 +28,7 @@ Presioná `G` para elegir un verso, y `Enter` reproduce desde ahí. La letra sal
 
 ## Cómics y manga
 
-![Una colección de discos y libros con tapas inventadas](web/static/share.jpg)
+![Una caja de CD transparente gastada junto a un tomo de manga cerrado y otro abierto mostrando sus páginas, todos con tapas inventadas](docs/readme/comics.jpg)
 
 Elegí una carpeta de archivos CBZ para ver tus cómics y manga como libros en el estante. Sacá uno y leelo de izquierda a derecha o de derecha a izquierda.
 
