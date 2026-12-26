@@ -112,9 +112,9 @@ for (const where of positionals.length ? positionals : ['phone', 'windows']) {
       await until("cds.collection === 'music' && cds.shown()")
       await rest()
     }
-    const first = await row('the discs again', 3000, () => round(0).then(() => wait(2000)))
+    const first = await row('the discs again', 3000, () => round(0).then(rest))
     for (let n = 1; n <= Number(values.rounds); n++) await round(n)
-    const last = await row(`after ${values.rounds} times more`, 3000, () => wait(2000))
+    const last = await row(`after ${values.rounds} times more`, 3000, rest)
     await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { get: () => true })
       document.dispatchEvent(new Event('visibilitychange'))
