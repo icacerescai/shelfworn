@@ -8,14 +8,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 #stage.over { cursor: pointer; }
 #stage.dragging { cursor: grabbing; }
 #views, #close-up { position: fixed; left: 50%; bottom: 2.9vh; translate: -50% 0; display: flex; font: 400 var(--ui) / 1 var(--letters); }
-#views, #close-up, #fresh, #more, #help-button { transition: opacity 0.25s; }
-.quiet :is(#views, #close-up, #fresh, #more, #help-button) { opacity: 0; }
-:is(.quiet, .coming) :is(#views, #close-up, #fresh, #more, #help-button) { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { #views, #close-up, #fresh, #more, #help-button { transition: none !important; } }
+#views, #media, #close-up, #fresh, #more, #help-button { transition: opacity 0.25s; }
+.quiet :is(#views, #media, #close-up, #fresh, #more, #help-button) { opacity: 0; }
+:is(.quiet, .coming) :is(#views, #media, #close-up, #fresh, #more, #help-button) { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #help-button { transition: none !important; } }
 .quiet #stage { cursor: none; }
 #views { padding: 0.15em 0.35em; border-radius: 0.9em; }
 #close-up { gap: 0.6em; }
 #views[hidden], #close-up[hidden] { display: none; }
+/* Which medium is on the shelf, small, over the views: it is there while they are. */
+#media { position: fixed; left: 50%; bottom: calc(2.9vh + min(var(--big), 3.2vw) * 3.2 + 8px); translate: -50% 0; display: flex; gap: 0.15em; padding: 0.2em; border-radius: 99px; font: 400 calc(min(var(--big), 3.2vw) * 0.82) / 1 var(--letters); white-space: nowrap; }
+#media[hidden], #views[hidden] ~ #media { display: none; }
+#media button { position: relative; padding: 0.55em 0.85em; }
+#media button[aria-pressed="true"] { color: #fff; font-weight: 600; background: rgb(245 235 221 / 0.16); }
+body:has(#media:not([hidden])) #note { bottom: calc(2.9vh + min(var(--big), 3.2vw) * 6 + 16px); }
 button { font: inherit; letter-spacing: inherit; color: var(--ash); background: none; border: 0; border-radius: 99px; padding: 0.62em 1.05em; cursor: pointer; transition: color 0.2s, box-shadow 0.25s; }
 button:hover { color: var(--cream); }
 button:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
@@ -128,11 +134,11 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 }
 body.glass { --glass: none; }
 /* The shade under the letters is as fine as they are: with it the glass can stay light over a white cover, and the discs are still seen. */
-body.glass :is(#views, #close-up, #fresh, #note, dialog) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(14 11 18 / 0.85), 0 0 0.25em rgb(14 11 18 / 0.9); }
+body.glass :is(#views, #media, #close-up, #fresh, #note, dialog) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(14 11 18 / 0.85), 0 0 0.25em rgb(14 11 18 / 0.9); }
 body.glass button { text-shadow: inherit; }
 body.glass kbd { background: rgb(14 11 18 / 0.25); }
 body.glass :is(#more, #help-button, #menu, #close-up) svg { filter: drop-shadow(0 0 0.12em rgb(14 11 18 / 0.8)); }
-#views, #close-up button, #fresh, #more, #help-button, #note, dialog { background: var(--glass); box-shadow: var(--edge); }
+#views, #media, #close-up button, #fresh, #more, #help-button, #note, dialog { background: var(--glass); box-shadow: var(--edge); }
 dialog { color: var(--cream); }
 :is(#views button, #close-up button, #fresh, #more, #help-button, #menu .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity 0.25s, color 0.18s; }
 :is(#views, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip):is(:hover, :focus-visible, [aria-pressed="true"]) span { color: #fff; }
@@ -177,7 +183,7 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(245 235 221 / 
 }
 /* Simple glass and coarse-pointer devices use flat smoked glass (zero blur cost, >= 4.5:1 contrast over white covers). */
 body.simple-glass #menu { background: rgb(17 14 21 / 0.82); backdrop-filter: none; -webkit-backdrop-filter: none; }
-body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #comics, #stuck)[open]) :is(#views, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
+body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #comics, #stuck)[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
 #help, #music, #comics { font-size: min(var(--big), 3.6vw); border-radius: 1.5em; scrollbar-width: none; }
 /* What failed, and what is asked before anything is seen: never smaller than 15 px. */
 #stuck, #lookup-consent { font-size: max(var(--ui), 0.9375rem); }
@@ -201,13 +207,13 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #com
 }
 @media (max-height: 44rem) { #about { margin-bottom: 0.6em; } #keys { gap: 0.9em 3em !important; } #keys h2 { margin-bottom: 0.4em; } #keys dl { row-gap: 0.4em; } }
 /* In a low window the panel comes down to the row, and through glass both would be read at once. */
-@media (max-height: 44rem) { body:has(#menu[open]) :is(#views, #close-up, #fresh) { opacity: 0; } }
+@media (max-height: 44rem) { body:has(#menu[open]) :is(#views, #media, #close-up, #fresh) { opacity: 0; } }
 #views, #close-up, #fresh, #note { font-size: min(var(--big), 3.2vw); }
 
 /* --- Glass Sheet menu interior (Direction A) --- */
 #menu[open] { display: flex; flex-direction: column; }
 #menu .menu-pages { min-height: 0; padding: 3px 2px 0.4em; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; scrollbar-width: thin; }
-#menu section + section { margin-top: 0.65em; padding-top: 0.65em; border-top: 1px solid rgb(245 235 221 / 0.14); }
+#menu section:not([hidden]) ~ section:not([hidden]) { margin-top: 0.65em; padding-top: 0.65em; border-top: 1px solid rgb(245 235 221 / 0.14); }
 #menu button { color: var(--cream); border-radius: 0.72em; touch-action: manipulation; }
 #menu button[disabled] { opacity: 0.38; cursor: default; }
 #menu [hidden] { display: none !important; }
@@ -272,7 +278,20 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #com
 #menu .ends .quit-btn { flex: 0 0 auto; color: var(--ash); border-left: 1px solid rgb(245 235 221 / 0.14); border-radius: 0 0.72em 0.72em 0; padding-left: 0.75em; }
 
 /* Compact shelf jump row in Music */
-#menu .jump-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35em; margin: 0.45em 0 0.3em; }
+#menu .jump-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.35em; margin: 0.45em 0 0.3em; }
+/* The head: the bar the sheet is pulled by, the medium and the sections. */
+#menu .sheet-head { flex: none; }
+#menu .sheet-bar { display: none; }
+#menu .shows { flex-wrap: nowrap; margin-bottom: 0.55em; padding: 0.2em; border-radius: 0.85em; background: rgb(245 235 221 / 0.07); }
+#menu .shows button { flex: 1 1 0; }
+#menu :is(.view-choice, .order-choice) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#menu .order-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#menu .mini-row { display: flex; align-items: center; gap: 0.6em; }
+#menu .mini-row .now-title { padding-left: 0.2em; }
+#menu .taste-name { flex: 0 0 8em; font-size: 0.8em; color: var(--cream); }
+/* It goes with the hand; let go, it leaves or goes back. */
+#menu.returning { transition: translate 0.26s cubic-bezier(0.32, 0.72, 0, 1); }
+#menu.leaving { transition: translate 0.18s ease-in; pointer-events: none; }
 #menu .jump-btn { height: 2.35em; padding: 0; display: grid; place-items: center; color: var(--cream); background: rgb(245 235 221 / 0.08); box-shadow: inset 0 0 0 1px rgb(245 235 221 / 0.16); border-radius: 0.65em; }
 #menu .jump-btn svg { width: 1.15em; height: 1.15em; }
 
@@ -331,7 +350,7 @@ body.controller-connected #menu .section-tab[aria-current="page"]:focus span::be
 #views .view-pad-right { left: calc(100% + 0.7em); }
 #more .menu-pad-hint { position: absolute; right: calc(100% + 0.6em); padding: 0.2em 0.5em; border-radius: 0.5em; background: rgb(14 11 18 / 0.78); text-shadow: 0 0 0.3em #000; white-space: nowrap; color: #fff; font: 400 0.65em var(--letters); pointer-events: none; }
 body.controller-connected #help-button { right: calc(2.6vh + 3.55em + 6.4em); }
-body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #close-up, #more, #help-button) { opacity: 1; pointer-events: auto; }
+body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #media, #close-up, #more, #help-button) { opacity: 1; pointer-events: auto; }
 body:has(#menu[open]) #views .view-pad-hint { display: none; }
 /* Keep strictly one fuchsia block per screen: while #menu is open, hide #views's mark. */
 body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: hidden; }
@@ -454,7 +473,12 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
 
   /* Hide HUD behind open #menu at all viewport heights. */
-  body:has(#menu[open]) :is(#views, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
+  body:has(#menu[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #tutorial) { opacity: 0; pointer-events: none; }
+  #media { bottom: calc(var(--pad-bottom) + 66px); left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2); font-size: 13px; }
+  /* Small to the eye, and 48dp to the finger. */
+  #media button { min-height: 36px; min-width: 56px; padding: 6px 12px; }
+  #media button::after { content: ""; position: absolute; inset: -6px 0; }
+  body:has(#media:not([hidden])) #note { bottom: calc(var(--pad-bottom) + 118px); }
 
   /* Menu touch targets (>= 48dp), section bar, and sliders. */
   body:not(.controller-connected) #menu .sections .section-arrow { display: none; }
@@ -499,7 +523,10 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
 }
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
   #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; }
-  /* Portrait phone: ergonomic bottom glass sheet leaving the upper half open to the CDs. */
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  /* Upright and narrow, a phone or a window: ergonomic bottom glass sheet leaving the upper half open to the CDs. */
+  body:has(#menu[open]) :is(#views, #media, #close-up, #fresh) { opacity: 0; pointer-events: none; }
   #menu {
     inset: auto var(--pad-right) calc(var(--pad-bottom) + 6px) var(--pad-left);
     width: min(26rem, calc(100vw - var(--pad-left) - var(--pad-right)));
@@ -512,7 +539,15 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   }
   #menu[open] { animation: sheet-up 0.22s cubic-bezier(0.32, 0.72, 0, 1); }
   @keyframes sheet-up { from { opacity: 0; transform: translateY(20px); } }
-  #menu::before { content: ""; display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 99px; background: rgb(245 235 221 / 0.28); }
+}
+@media (pointer: coarse), (max-width: 600px) and (orientation: portrait) {
+  /* A sheet on a small screen: nearly solid where the words are, so that no cover behind competes with them, and no blur to
+     pay for. What says it is glass is its lit edge and the little more that comes through at its top. */
+  #menu, body.simple-glass #menu { --ash: #ded6cd; background: linear-gradient(180deg, rgb(44 38 52 / 0.91), rgb(19 16 23 / 0.965) 6.5em); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(245 235 221 / 0.38), var(--edge), 0 12px 32px rgb(0 0 0 / 0.42); }
+  #menu .sheet-bar { display: grid; place-items: center; height: 24px; margin: -8px 0 2px; }
+  #menu .sheet-bar::before { content: ""; width: 40px; height: 5px; border-radius: 99px; background: rgb(245 235 221 / 0.46); }
+  /* A hand that begins on the head is the sheet's. */
+  #menu .sheet-head { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 }
 @media (max-width: 350px) {
   /* 320 px narrow phone + long Spanish strings: prevent clipping or horizontal overflow. */
@@ -540,11 +575,8 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
 
 /* --- Comics and manga --- */
 .row:has(> #to-comics[hidden]) { display: none; }
-#menu .shows + .sec-label { margin-top: 0.8em; }
-#menu :is(.shows, .sec-label)[hidden] { display: none; }
-#menu .choice[hidden] { display: none; }
 /* A volume is out of the shelf: what is over the shelf waits until it is back. */
-body.reading :is(#views, #close-up, #fresh, #more, #help-button, #guides, #hint, #tutorial) { visibility: hidden; }
+body.reading :is(#views, #media, #close-up, #fresh, #more, #help-button, #guides, #hint, #tutorial) { visibility: hidden; }
 body.reading #note { z-index: 11; }
 /* Which way a series is read, asked over its first volume. */
 .comic-ask { position: fixed; inset: auto 0 max(18px, calc(var(--pad-bottom, 0px) + 12px)); margin: 0 auto; width: min(26rem, calc(100vw - 24px)); padding: 1.1em 1.2em; border-radius: 1.4em; text-align: center; font-size: max(var(--ui), 0.9375rem); background: rgb(17 14 21 / 0.94); }
