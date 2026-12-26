@@ -286,6 +286,7 @@ class MainActivity : ComponentActivity() {
                 "choose" -> choose(id, proxy)
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
                 "play" -> play(data, id, proxy)
+                "line" -> line(data, id, proxy)
                 "artwork" -> { artwork(data); reply(proxy, id, JSONObject()) }
                 "pause" -> { player().pause(); reply(proxy, id, JSONObject()) }
                 "resume" -> { player().apply { if (playbackState == Player.STATE_IDLE) prepare(); play() }; reply(proxy, id, JSONObject()) }
@@ -327,23 +328,43 @@ class MainActivity : ComponentActivity() {
     }
     private fun artwork(data: JSONObject) {
         val c = player()
-        val songs = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
-        if (songs.isEmpty() || songs.any { it.mediaMetadata.extras?.getString("albumId") != data.getString("albumId") }) return
+        val albumId = data.getString("albumId")
+        val disc = (0 until c.mediaItemCount).filter { c.getMediaItemAt(it).mediaMetadata.extras?.getString("albumId") == albumId }
+        if (disc.isEmpty()) return
         val bytes = if (data.isNull("jpeg")) null else Base64.decode(data.getString("jpeg"), Base64.DEFAULT)
         if (bytes != null) {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             require(options.outMimeType == "image/jpeg" && options.outWidth in 1..512 && options.outHeight in 1..512)
         }
-        // To all the songs of the disc: the page may be asleep when the next one starts. In a file, since a hundred
-        // copies do not fit in what Android passes from one side to the other.
-        val folder = java.io.File(cacheDir, "artwork").apply { deleteRecursively(); mkdirs() }
-        val cover = bytes?.let { java.io.File(folder, "${android.os.SystemClock.elapsedRealtime()}.jpg").apply { writeBytes(it) } }
-        c.replaceMediaItems(0, songs.size, songs.map {
-            it.buildUpon().setMediaMetadata(it.mediaMetadata.buildUpon().setArtworkUri(cover?.let(Uri::fromFile)).build()).build()
-        })
+        // To all the songs of the disc that are held: the page may be asleep when the next one starts. In a file, since a
+        // hundred copies do not fit in what Android passes from one side to the other.
+        val folder = java.io.File(cacheDir, "artwork").apply { mkdirs() }
+        val cover = bytes?.let { java.io.File(folder, "${android.os.SystemClock.elapsedRealtimeNanos()}.jpg").apply { writeBytes(it) } }
+        for (i in disc) {
+            val song = c.getMediaItemAt(i)
+            c.replaceMediaItem(i, song.buildUpon().setMediaMetadata(song.mediaMetadata.buildUpon().setArtworkUri(cover?.let(Uri::fromFile)).build()).build())
+        }
+        val used = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaMetadata.artworkUri?.path }.toSet()
+        folder.listFiles()?.filter { it.path !in used && it != cover }?.forEach { it.delete() }
     }
     private fun volume(): Double { val a = getSystemService(AUDIO_SERVICE) as AudioManager; return a.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / a.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+    /** The songs as the player takes them. One that does not say its disc is of `album`. */
+    private fun items(tracks: JSONArray, album: JSONObject?): List<MediaItem> {
+        val playbackFiles = MusicFiles(applicationContext)
+        return (0 until tracks.length()).map { i ->
+            val t = tracks.getJSONObject(i)
+            val e = playbackFiles.resolve(t.getString("path")); require(!e.dir)
+            songPaths[t.getString("id")] = t.getString("path")
+            val albumId = if (t.has("albumId")) t.getString("albumId") else album!!.getString("id")
+            val extras = Bundle().apply { putString("albumId", albumId); putDouble("seconds", t.optDouble("seconds", 0.0)) }
+            val metadata = MediaMetadata.Builder().setTitle(t.getString("title")).setAlbumTitle(if (t.has("album")) t.getString("album") else album!!.getString("title"))
+                .setArtist(if (t.has("artist")) t.getString("artist") else album!!.getString("artist")).setExtras(extras).build()
+            val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs((t.optDouble("from", 0.0) * 1000).toLong())
+            if (t.has("to")) clip.setEndPositionMs((t.getDouble("to") * 1000).toLong())
+            MediaItem.Builder().setUri(e.uri).setMediaId(t.getString("id")).setMediaMetadata(metadata).setClippingConfiguration(clip.build()).build()
+        }
+    }
     private fun play(data: JSONObject, id: Int, proxy: JavaScriptReplyProxy) {
         val album = data.getJSONObject("album")
         val tracks = data.getJSONArray("tracks")
@@ -353,19 +374,28 @@ class MainActivity : ComponentActivity() {
         val paused = data.getBoolean("paused")
         worker.execute {
             try {
-                val playbackFiles = MusicFiles(applicationContext)
-                val items = (0 until tracks.length()).map { i ->
-                    val t = tracks.getJSONObject(i)
-                    val e = playbackFiles.resolve(t.getString("path")); require(!e.dir)
-                    songPaths[t.getString("id")] = t.getString("path")
-                    val extras = Bundle().apply { putString("albumId", album.getString("id")); putDouble("seconds", t.optDouble("seconds", 0.0)) }
-                    val metadata = MediaMetadata.Builder().setTitle(t.getString("title")).setAlbumTitle(album.getString("title"))
-                        .setArtist(album.getString("artist")).setExtras(extras).build()
-                    val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs((t.optDouble("from", 0.0) * 1000).toLong())
-                    if (t.has("to")) clip.setEndPositionMs((t.getDouble("to") * 1000).toLong())
-                    MediaItem.Builder().setUri(e.uri).setMediaId(t.getString("id")).setMediaMetadata(metadata).setClippingConfiguration(clip.build()).build()
-                }
+                val items = items(tracks, album)
                 runOnUiThread { try { val c = player(); c.setMediaItems(items, index, (at * 1000).toLong()); c.prepare(); c.playWhenReady = !paused; emitNow(); reply(proxy, id, JSONObject()) } catch (_: Exception) { fail(proxy, id, "failed") } }
+            } catch (_: Exception) { runOnUiThread { fail(proxy, id, "failed") } }
+        }
+    }
+    /** Another line around the song that sounds: that one is not touched, so it goes on. */
+    private fun line(data: JSONObject, id: Int, proxy: JavaScriptReplyProxy) {
+        val tracks = data.getJSONArray("tracks")
+        val index = data.getInt("index")
+        require(index in 0 until tracks.length())
+        worker.execute {
+            try {
+                val items = items(tracks, null)
+                runOnUiThread { try {
+                    val c = player()
+                    require(c.currentMediaItem?.mediaId == items[index].mediaId)
+                    c.removeMediaItems(c.currentMediaItemIndex + 1, c.mediaItemCount)
+                    c.addMediaItems(items.subList(index + 1, items.size))
+                    c.removeMediaItems(0, c.currentMediaItemIndex)
+                    c.addMediaItems(0, items.subList(0, index))
+                    reply(proxy, id, JSONObject())
+                } catch (_: Exception) { fail(proxy, id, "failed") } }
             } catch (_: Exception) { runOnUiThread { fail(proxy, id, "failed") } }
         }
     }

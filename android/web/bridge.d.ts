@@ -16,6 +16,10 @@ export type Song = {
   title: string
   path: string
   seconds: number
+  /** The disc it is of, where a line goes from disc to disc: without them it is the one of `play` */
+  albumId?: string
+  album?: string
+  artist?: string
   /** Seconds: its part of a file that holds a whole disc; `to` is missing in the last */
   from?: number
   to?: number
@@ -41,6 +45,8 @@ export type Orders = {
   choose: [{}, { path: string | null, picker?: false }]
   keep: [{ paths: string[] }, {}]
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]
+  /** What is held around the song that sounds, `tracks[index]`, which goes on. `failed` when another one sounds by now */
+  line: [{ tracks: Song[], index: number }, {}]
   artwork: [{ albumId: string, jpeg: string | null }, {}]
   pause: [{}, {}]
   resume: [{}, {}]

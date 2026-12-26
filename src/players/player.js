@@ -7,7 +7,10 @@ import { directPlayer } from './direct.js'
  * @typedef {{ changed: (now: Now) => void, heard?: (level: number) => void, trouble: (what: string, about?: string, codec?: string) => void }} Listener
  *   `heard`: the volume was changed elsewhere; `trouble`: a key of words.js, the track it is about, and its format
  * @typedef {{
- *   play: (albumId: string, trackId?: string) => Promise<void>,
+ *   play: (albumId: string, trackId?: string, order?: Order) => Promise<void>,
+ *   songs?: (albumId: string) => Promise<import('./direct.js').Song[] | null>,
+ *   line?: () => Line | null,
+ *   follow?: (songs: import('./direct.js').Song[], index: number) => void,
  *   pause: () => Promise<void>,
  *   resume: () => Promise<void>,
  *   skip: (by: 1 | -1) => Promise<void>,
@@ -22,7 +25,9 @@ import { directPlayer } from './direct.js'
  *   ownsVolume?: boolean,
  *   coming?: () => { albumId: string, held: boolean } | null,
  *   ear?: (n: number) => ReturnType<typeof import('./ear.js').createEar> | null,
- * }} Player `play` goes through the album in order, from the track named to the end.
+ * }} Player `play` goes through the album in order, from the track named to the end; with `order`, along the line it makes of
+ *   the album's songs that can sound, and `asked`, the one named. `songs`, `line` and `follow` are what shuffling needs, and
+ *   not every player has them: `line` is what is being gone along, and `follow` changes it around the song that sounds, which goes on;
  *   `level` goes from 0 to 1 as the ear hears it; `position` and `seek` are seconds of the track that sounds;
  *   `ready`: the disc that plays can be reached by a hand, or no longer; `grab`, `turn` and `release` are that hand, and `still` lets it go without throwing it, see docs/scratch.md;
  *   in a position, `tapeAt` is seconds that go on from song to song, for the disc's picture, and `session` is another after a jump: then the hand has lost the disc;
@@ -31,6 +36,8 @@ import { directPlayer } from './direct.js'
  *   `coming`: the disc whose sound is on its way, where that takes a while; `held`: a `pause` meanwhile holds it back, and `resume` lets it sound
  */
 
+/** @typedef {{ songs: import('./direct.js').Song[], index: number }} Line */
+/** @typedef {(songs: import('./direct.js').Song[], asked: import('./direct.js').Song | null) => Line | Promise<Line>} Order */
 /** @typedef {{ far?: boolean }} Where `far`: the music comes over a telephone's connection, which comes and goes */
 /** @type {Record<string, (listener: Listener, where: Where) => Player>} */
 const KINDS = { direct: directPlayer, aimp: aimpPlayer }

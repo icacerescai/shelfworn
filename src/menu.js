@@ -27,9 +27,9 @@ export function controllerLabels(id) {
 
 /**
  * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null }} Now
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise'} Act
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -59,7 +59,9 @@ const ICONS = {
   guide: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5l6 3.5-6 3.5z',
   support: 'M12 20s-7-4.4-7-9.4a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5-7 9.4-7 9.4z',
   chevR: 'M9 6l6 6-6 6',
-  chevL: 'M15 6l-6 6 6 6'
+  chevL: 'M15 6l-6 6 6 6',
+  // A die, its five dots as rings small enough to be seen as dots.
+  surprise: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 8.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M16 8.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M12.5 12a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M9 15.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M16 15.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0'
 }
 const SOLID = ['play', 'before', 'after']
 /** @param {string} name */
@@ -294,6 +296,10 @@ export function createMenu(opener, panel, page) {
   const lyricsBtn = button('lyrics', 'chip wide')
   const transportRow = make('div', 'transport-row', make('div', 'transport-btns', button('before', 'tbtn'), button('play', 'tbtn main-play'), button('after', 'tbtn')), lyricsBtn)
   const volRow = make('div', 'line vol-row', button('mute', 'round'), level, volSays)
+  const shuffleLabel = make('p', 'sec-label')
+  const shuffle = choice(['off', 'disc', 'all'], (key) => page.shuffle?.(key))
+  const shuffleRow = make('div', 'shuffle-row', shuffleLabel, shuffle)
+  const surpriseBtn = button('surprise', 'row-action surprise-btn')
   /** What the shelf shows, as last drawn: what is below follows it. @type {import('./order.js').Medium} */
   let medium = 'music'
   const viewLabel = make('p', 'sec-label')
@@ -346,7 +352,7 @@ export function createMenu(opener, panel, page) {
   wornSwitch.addEventListener('click', () => { page.wear?.({ ...wornNow(), on: !wornNow().on }); draw() })
   wornRow.input.addEventListener('input', () => { page.wear?.({ ...wornNow(), level: Number(wornRow.input.value) }); draw() })
 
-  const playBlock = make('section', 'play-block', nowRow, seek, transportRow, volRow)
+  const playBlock = make('section', 'play-block', nowRow, seek, transportRow, shuffleRow, volRow)
   const miniBlock = make('section', 'mini-block', make('div', 'mini-row', miniTitle, miniPlay))
   const caseBlock = make('section', 'case-block', caseLabel, skins)
   const readingBlock = make('section', 'reading-block', ...tasteRows.map((row) => row.e))
@@ -361,6 +367,7 @@ export function createMenu(opener, panel, page) {
   main.append(
     playBlock,
     miniBlock,
+    make('section', 'surprise-block', surpriseBtn),
     make('section', 'view-block', viewLabel, views),
     make('section', 'shelf-block', orderLabel, order, jumpRow, guidesBtn),
     caseBlock,
@@ -589,6 +596,15 @@ export function createMenu(opener, panel, page) {
     shape('touches', now.touches ? 'touches' : 'still', words.menu_touches)
     shape('full', now.full ? 'small' : 'full', now.full ? words.menu_small : words.menu_full)
     shape('report', 'report', words.menu_report)
+    shape('surprise', 'surprise', words[`surprise_${medium}`])
+    shuffleRow.hidden = !now.shuffle
+    say(shuffleLabel, words.menu_shuffle)
+    shuffle.setAttribute('aria-label', words.menu_shuffle)
+    for (const e of shuffle.children) {
+      const { key } = /** @type {HTMLElement} */ (e).dataset
+      say(e, words[/** @type {'shuffle_off'} */ (`shuffle_${key}`)])
+      pressed(e, key === now.shuffle)
+    }
 
     setDisabled(b('before'), !now.sounds)
     setDisabled(b('after'), !now.sounds)

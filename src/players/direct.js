@@ -4,11 +4,12 @@
 import { createEar } from './ear.js'
 
 /** @typedef {{ id: string, title: string, seconds: number, codec?: string, trouble?: string | null, from?: number, to?: number }} Track `trouble`: why it cannot sound */
+/** @typedef {Track & { albumId: string }} Song a track, and the disc it is of: a line of them may go from disc to disc */
 /**
  * Track starts and the needle are signed frame numbers relative to the selected song.
  * `at` is the requested time in seconds, while the first seek is still in flight.
  * `lost`: its disk went and nothing more will come, so to go on it has to be read again.
- * @typedef {{ albumId: string, tracks: Track[], first: number, at: number, starts: { at: number, index: number, seconds: number }[], played: number, rate: number, scratching: boolean, sounding: boolean, paused: boolean, lost?: boolean }} Tape
+ * @typedef {{ tracks: Song[], first: number, at: number, starts: { at: number, index: number, seconds: number }[], played: number, rate: number, scratching: boolean, sounding: boolean, paused: boolean, lost?: boolean }} Tape
  */
 
 const FADE = 0.012 // so stopping and starting never click
@@ -16,6 +17,8 @@ const HEARD = { above: 2000, samples: 32768, least: 2048 } // how loud it is: ab
 
 /** @param {import('./player.js').Listener} listener @param {import('./player.js').Where & { doc?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null }} [where] @returns {import('./player.js').Player & { output: () => { context: AudioContext, node: AudioNode, loud: GainNode } | null }} */
 export function directPlayer({ changed, trouble }, { far = false, doc = typeof document === 'undefined' ? null : document } = {}) {
+  /** Each order to play leaves the ones before behind. */
+  let turn = 0
   const feeder = new Worker('/src/players/feeder.js', { type: 'module' })
   const ask = (/** @type {import('./feeder.js').Ask} */ what, /** @type {Transferable[]} */ ...give) => feeder.postMessage(what, give)
   /** @type {Float32Array<ArrayBuffer> | null} */
@@ -32,7 +35,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
   const tell = () => {
     const track = tape && tape.tracks[current(tape).index]
     const playing = Boolean(tape?.sounding && !tape.paused)
-    changed({ playing, albumId: tape?.albumId ?? null, trackId: track?.id ?? null })
+    changed({ playing, albumId: track?.albumId ?? null, trackId: track?.id ?? null })
     // The remote player has its own headset integration. On PC publish each
     // transition directly, including a previous title reached while reversing.
     if (!far && navigator.mediaSession) {
@@ -105,6 +108,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
   feeder.addEventListener('message', async (/** @type {MessageEvent<import('./feeder.js').Told>} */ { data }) => {
     if (data.session !== session || !tape) return
     if (data.rate) await outputAt(data.rate)
+    if (data.redo) void run(tape.tracks, current(tape).index, position()?.at, tape.paused)
     if (data.start) {
       const before = current(tape).index
       tape.starts.push(data.start)
@@ -131,16 +135,27 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     }
   })
 
-  /** @param {string} albumId @param {Track[]} tracks @param {number} first @param {number} [at] seconds into the first @param {boolean} [paused] */
-  async function run(albumId, tracks, first, at = 0, paused = false) {
+  /** What the worker needs of each. @param {Song[]} tracks */
+  const wanted = (tracks) => tracks.map(({ id, from, to }) => ({ id, from, to }))
+
+  /** @param {Song[]} tracks @param {number} first @param {number} [at] seconds into the first @param {boolean} [paused] */
+  async function run(tracks, first, at = 0, paused = false) {
     const mine = ++session
     ask({ quit: true })
     // Within one album the disc keeps turning over the jump.
     held = false
-    tape = { albumId, tracks, first, at, starts: [], played: 0, rate: 1, scratching: false, sounding: tape?.albumId === albumId && tape.sounding && !tape.paused, paused }
+    const goesOn = Boolean(tape && tape.tracks[current(tape).index].albumId === tracks[first].albumId && tape.sounding && !tape.paused)
+    tape = { tracks, first, at, starts: [], played: 0, rate: 1, scratching: false, sounding: goesOn, paused }
     tell()
     await fade(0)
-    if (mine === session) ask({ run: mine, tracks: tracks.map(({ id, from, to }) => ({ id, from, to })), first, at, ahead: far ? 30 : 12 })
+    if (mine === session) ask({ run: mine, tracks: wanted(tracks), first, at, ahead: far ? 30 : 12 })
+  }
+
+  /** A disc's songs, or null when they cannot be asked for. @param {string} albumId @returns {Promise<Song[] | null>} */
+  async function songs(albumId) {
+    const res = await fetch(`/api/tracks/${albumId}`)
+    if (!res.ok) return null
+    return (await res.json()).map((/** @type {Track} */ t) => ({ ...t, albumId }))
   }
 
   function position() {
@@ -171,17 +186,30 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       if (held && Number.isFinite(deltaSeconds) && Number.isFinite(atMilliseconds)) out?.node.port.postMessage({ session, deltaSeconds, atMilliseconds })
     },
     release,
-    async play(albumId, trackId) {
-      const res = await fetch(`/api/tracks/${albumId}`)
-      if (!res.ok) return trouble('no_tracks')
-      /** @type {Track[]} */
-      const all = await res.json()
+    songs,
+    async play(albumId, trackId, order) {
+      const mine = ++turn
+      const all = await songs(albumId)
+      if (!all) return trouble('no_tracks')
       const tracks = all.filter((t) => !t.trouble)
       const asked = all.find((t) => t.id === trackId)
       const not = asked?.trouble ? asked : tracks.length ? null : all[0]
       if (not?.trouble) return trouble(not.trouble, not.title, not.codec)
       if (!all.length) return trouble('no_tracks')
-      void run(albumId, tracks, Math.max(0, tracks.findIndex((t) => t.id === trackId)))
+      const index = tracks.findIndex((t) => t.id === trackId)
+      const line = order ? await order(tracks, tracks[index] ?? null) : { songs: tracks, index: Math.max(0, index) }
+      if (mine === turn) void run(line.songs, line.index)
+    },
+    line: () => tape && { songs: tape.tracks, index: current(tape).index },
+    follow(line, index) {
+      if (!tape) return
+      const now = current(tape).index
+      if (tape.tracks[now].id !== line[index]?.id) return
+      // What is behind stays as it was: the worker goes on, and only what comes is another.
+      if (!tape.lost && index === now && line.slice(0, now).every((song, i) => song.id === tape?.tracks[i].id)) {
+        tape.tracks = line
+        ask({ session, follow: wanted(line), after: now })
+      } else void run(line, index, position()?.at, tape.paused)
     },
     async pause() {
       if (!tape || tape.paused) return
@@ -204,7 +232,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     },
     async resume() {
       if (!tape?.paused) return
-      if (tape.lost) return run(tape.albumId, tape.tracks, current(tape).index, position()?.at)
+      if (tape.lost) return run(tape.tracks, current(tape).index, position()?.at)
       tape.paused = false
       await out?.context.resume()
       wakeMeter()
@@ -213,12 +241,12 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     },
     async skip(by) {
       if (!tape || !out) return
-      const { albumId, tracks, played } = tape
+      const { tracks, played } = tape
       const now = current(tape)
       // Back goes to the start of this track first, as on any player.
       const restart = by < 0 && played - now.at > 3 * out.context.sampleRate
       const next = Math.max(0, restart ? now.index : now.index + by)
-      if (next < tracks.length) void run(albumId, tracks, next)
+      if (next < tracks.length) void run(tracks, next)
     },
     volume(to) {
       level = to
@@ -226,7 +254,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     },
     position,
     async seek(at) {
-      if (tape) void run(tape.albumId, tape.tracks, current(tape).index, at, tape.paused)
+      if (tape) void run(tape.tracks, current(tape).index, at, tape.paused)
     },
     loudness() {
       if (!out || doc?.hidden) return null
