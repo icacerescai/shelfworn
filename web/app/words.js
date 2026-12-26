@@ -3,7 +3,11 @@
 /** @typedef {'en' | 'es'} Language */
 const en = {
   enter_what: 'Your music and comics, on a 3D shelf.',
-  enter: 'Tap it. It makes a sound.',
+  enter_word: 'Enter',
+  enter_action: 'Enter Shelfworn',
+  enter_action_silent: 'Enter Shelfworn without sound',
+  door_mute: 'Turn sound off',
+  door_unmute: 'Turn sound on',
   tabs: 'Shelfworn',
   collection_tab: 'Collection',
   support_tab: 'Support',
@@ -83,7 +87,11 @@ const en = {
 /** @type {Record<keyof typeof en, string>} */
 const es = {
   enter_what: 'Tu música y tus cómics, en un estante 3D.',
-  enter: 'Tocala. Suena.',
+  enter_word: 'Entrar',
+  enter_action: 'Entrar a Shelfworn',
+  enter_action_silent: 'Entrar a Shelfworn sin sonido',
+  door_mute: 'Apagar el sonido',
+  door_unmute: 'Encender el sonido',
   tabs: 'Shelfworn',
   collection_tab: 'Colección',
   support_tab: 'Apoyar',

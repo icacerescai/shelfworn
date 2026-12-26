@@ -109,7 +109,16 @@
 <main id="plain" hidden></main>
 <div id="signature" aria-hidden="true"></div>
 <svg id="pieces" aria-hidden="true"></svg>
-<button id="enter"><span class="box"></span><span class="enter-copy"><span id="enter-what" data-say="enter_what"></span><span id="enter-says" data-say="enter"></span></span></button>
+<div id="door">
+  <button id="enter" type="button" aria-describedby="enter-what">
+    <span class="box" aria-hidden="true"><span class="box-word" data-say="enter_word"></span></span>
+  </button>
+  <p id="enter-what" class="sr-only" data-say="enter_what"></p>
+  <button id="door-sound" type="button" aria-pressed="false">
+    <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>
+  </button>
+</div>
 <script type="module" src="{{app}}"></script>
 </body>
 </html>
