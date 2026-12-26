@@ -29,6 +29,32 @@ export function openReader(options) {
     if (endCard) endCard.hidden = page < last
   }
 
+  /** Let keyboard Enter/Space activate the end-card buttons before the reader's own window capture listener intercepts them. @param {KeyboardEvent} e */
+  const onEndKey = (e) => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return
+    if (!endCard || endCard.hidden) return
+    const active = document.activeElement
+    if (!(active instanceof HTMLButtonElement) || !endCard.contains(active)) return
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.stopImmediatePropagation()
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const buttons = [...endCard.querySelectorAll('button')]
+      if (buttons.length > 1) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        buttons[active === buttons[0] ? 1 : 0].focus()
+      }
+    }
+  }
+  const cleanup = () => {
+    clearTimeout(hintTimer)
+    window.removeEventListener('keydown', onEndKey, { capture: true })
+    endCard?.remove()
+    hint?.remove()
+  }
+  // Register before openAppReader so this capture handler runs ahead of src/reader/reader.js's window capture handler.
+  window.addEventListener('keydown', onEndKey, { capture: true })
+
   const wrapped = openAppReader({
     ...options,
     volume: {
@@ -42,9 +68,7 @@ export function openReader(options) {
       options.left?.(page >= last ? 0 : page)
     },
     closed(state) {
-      clearTimeout(hintTimer)
-      endCard?.remove()
-      hint?.remove()
+      cleanup()
       options.closed?.(state)
       if (goDownload) {
         goDownload = false
@@ -53,6 +77,11 @@ export function openReader(options) {
     }
   })
   handle = wrapped
+  const appEnd = wrapped.end
+  wrapped.end = () => {
+    cleanup()
+    appEnd()
+  }
 
   const root = /** @type {HTMLElement | null} */ (options.into.querySelector('section.reader:last-of-type'))
   if (root) {

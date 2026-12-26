@@ -634,30 +634,33 @@ const aspect = () => (canvas.clientWidth || 1) / (canvas.clientHeight || 1)
  * @type {{ on: boolean, head: number, ear: ReturnType<NonNullable<import('./players/player.js').Player['ear']>>, awaits: string | null }}
  */
 const snake = { on: false, head: 0, ear: null, awaits: null }
-/** Discs in the current row, for the serpent when the shelf has volumes too. */
+/** Discs in the current row, used only by the website's mixed sample shelf. */
 const snakeDiscs = () => rows.row().filter((item) => !volumeOf(item))
 /** Who is in it, from the lowest notes to the highest. The row goes round, so a small collection fills it too. */
 const inSnake = () => {
-  const list = snakeDiscs()
-  if (!list.length) return []
-  return Array.from({ length: serpent.room().n }, (_, k) => list[albumAt(snake.head + k, list.length)])
+  if (away && collection === 'all') {
+    const list = snakeDiscs()
+    if (!list.length) return []
+    return Array.from({ length: serpent.room().n }, (_, k) => list[albumAt(snake.head + k, list.length)])
+  }
+  return Array.from({ length: serpent.room().n }, (_, k) => rows.album(snake.head + k))
 }
 /** Each cover's own colour, by its album. @type {Map<string, [number, number, number]>} */
 const colours = new Map()
 
 /** It comes with what sounds; in silence, it puts on the disc in front and comes with it. */
 function callSnake() {
-  if (snake.on || snake.awaits || state.chosen || restful.matches || !player.ear || collection === 'comics') return
+  if (snake.on || snake.awaits || state.chosen || restful.matches || !player.ear || (away ? collection === 'comics' : collection !== 'music')) return
   if (now.playing) return wakeSnake()
   const item = rows.album(Math.round(state.goal))
-  if (volumeOf(item)) return
+  if (away && volumeOf(item)) return
   const { id } = item
   snake.awaits = id
   void (id === now.albumId ? player.resume() : player.play(id))
 }
 function wakeSnake() {
-  const at = snakeDiscs().findIndex((a) => a.id === now.albumId)
-  if (snake.on || state.chosen || collection === 'comics' || !now.playing || at < 0 || restful.matches || !player.ear) return
+  const at = away && collection === 'all' ? snakeDiscs().findIndex((a) => a.id === now.albumId) : rows.placeOf(now.albumId)
+  if (snake.on || state.chosen || (away ? collection === 'comics' : collection !== 'music') || !now.playing || at < 0 || restful.matches || !player.ear) return
   // If it is still on its way back, it is the same snake.
   if (!serpent.here()) snake.head = at
   snake.on = true
@@ -705,8 +708,10 @@ function arrangeSnake() {
 function drawBeams() {
   const all = inSnake()
   beams.draw(serpent.discs().map((d, k) => {
-    const { id } = all[k]
-    const data = colours.has(id) ? null : skinOf(all[k])?.print.image.data
+    const item = all[k]
+    if (!item) return { ...d, colour: /** @type {[number, number, number]} */ ([0.5, 0.5, 0.5]) }
+    const { id } = item
+    const data = colours.has(id) ? null : skinOf(item)?.print.image.data
     if (data) colours.set(id, colourOf(data))
     return { ...d, colour: colours.get(id) ?? [0.5, 0.5, 0.5] }
   }), serpent.room(), serpent.floor)
