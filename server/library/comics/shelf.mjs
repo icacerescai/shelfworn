@@ -2,11 +2,11 @@
 // own folder keeps the folders chosen and what was read of each file, so that the next time only what changed is opened.
 import { createHash } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
 import { isIn, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
-import { ComicError, isProtectedError } from './common.mjs'
+import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
 import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
 import { openBook } from './volume.mjs'
 
@@ -18,12 +18,63 @@ import { openBook } from './volume.mjs'
  */
 /** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' }} Known */
 
-const READER = 2 // what is read of a file; another number reads all again
+const READER = 3 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
+const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
 
-/** `audio` and `image` here are only the two kinds that the scan keeps apart. @param {string} path */
-const kindOf = (path) => (isSupportedPath(path) ? /** @type {const} */ ('audio') : isKnownOtherPath(path) ? /** @type {const} */ ('image') : null)
+/** `audio` = supported book/archive, `image` = known unsupported format, `cue` = loose picture or ComicInfo.xml for image folders. @param {string} path */
+const kindOf = (path) => (isSupportedPath(path) ? /** @type {const} */ ('audio') : isKnownOtherPath(path) ? /** @type {const} */ ('image') : (PICTURE.test(path) || isInfo(path)) && !skipped(basename(path)) ? /** @type {const} */ ('cue') : null)
+
+/**
+ * Turns scanned loose image files into image-folder volume candidates, skipping stray cover pictures in archive/series directories.
+ * @param {import('../scan.mjs').FileRecord[]} loose @param {import('../scan.mjs').FileRecord[]} archives @param {string} root
+ * @returns {import('../scan.mjs').FileRecord[]}
+ */
+function imageFoldersFrom(loose, archives, root) {
+  if (!loose.length) return []
+  const archiveDirs = new Set(archives.map((f) => pathKey(dirname(f.path))))
+  /** @type {Map<string, { dir: string, files: import('../scan.mjs').FileRecord[], pics: number, hasInfo: boolean }>} */
+  const byDir = new Map()
+  for (const f of loose) {
+    if (f.cloud) continue
+    const dir = dirname(f.path)
+    const key = pathKey(dir)
+    if (archiveDirs.has(key)) continue
+    let entry = byDir.get(key)
+    if (!entry) byDir.set(key, (entry = { dir, files: [], pics: 0, hasInfo: false }))
+    entry.files.push(f)
+    if (PICTURE.test(f.path)) entry.pics++
+    else if (isInfo(f.path)) entry.hasInfo = true
+  }
+  // If a parent folder has ComicInfo.xml and child image folders (no archives), group them into the parent volume.
+  const infoParents = [...byDir.values()].filter((g) => g.hasInfo).sort((a, b) => a.dir.length - b.dir.length)
+  for (const parent of infoParents) {
+    const pKey = pathKey(parent.dir)
+    for (const [key, child] of [...byDir]) {
+      if (key !== pKey && isIn(key, pKey)) {
+        parent.files.push(...child.files)
+        parent.pics += child.pics
+        byDir.delete(key)
+      }
+    }
+  }
+  const volumeKeys = [...archiveDirs, ...[...byDir.values()].filter((g) => g.pics > 0).map((g) => pathKey(g.dir))]
+  /** @type {import('../scan.mjs').FileRecord[]} */
+  const folders = []
+  for (const [key, group] of byDir) {
+    if (!group.pics) continue
+    // A single cover.jpg sitting in a series parent folder above actual volumes is not a 1-page comic.
+    if (group.pics === 1 && !group.hasInfo) {
+      const only = group.files.find((f) => PICTURE.test(f.path))
+      if (only && COVER_ONLY.test(basename(only.path)) && volumeKeys.some((other) => other !== key && isIn(other, key))) continue
+    }
+    const size = group.files.reduce((sum, f) => sum + f.size, 0)
+    const mtime = group.files.reduce((max, f) => Math.max(max, f.mtime), 0) + group.files.length * 1000
+    folders.push({ path: group.dir, root, size, mtime, kind: 'audio' })
+  }
+  return folders
+}
 const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathKey(path)).digest('hex').slice(0, 16)
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
@@ -78,15 +129,16 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
 
   /** @param {{ path: string, size: number, mtime: number }} file @returns {Promise<Known | null>} null when it could not be told: it is tried again the next time */
   async function look({ path, size, mtime }) {
-    const zip = extname(path).toLowerCase() === '.zip'
+    const ext = extname(path).toLowerCase()
+    const looseZip = ext === '.zip' || ext === '.rar' || ext === '.7z'
     try {
       const { volume: { series, number, title, pages, rtl, author, year, mode, book }, strangers } = await openBook(path, '')
-      if (zip && strangers) return { size, mtime, trouble: 'other' }
+      if (looseZip && strangers) return { size, mtime, trouble: 'other' }
       return { size, mtime, series, number, title, pages, rtl, author, year, ...(mode ? { mode } : {}), ...(book ? { book } : {}) }
     } catch (error) {
       if (!(error instanceof ComicError)) return null
       if (isProtectedError(error)) return { size, mtime, trouble: 'protected' }
-      return { size, mtime, trouble: zip || error.code === 'unsupported_format' ? 'other' : 'broken' }
+      return { size, mtime, trouble: looseZip || error.code === 'unsupported_format' ? 'other' : 'broken' }
     }
   }
 
@@ -100,11 +152,15 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     for (const root of folders) {
       const got = await scan(root, { stopped, folders, kind: kindOf })
       if (stopped()) return
-      const here = got.files.filter((f) => f.kind === 'audio')
+      const archives = got.files.filter((f) => f.kind === 'audio')
+      const others = got.files.filter((f) => f.kind === 'image')
+      const loose = got.files.filter((f) => f.kind === 'cue')
+      const imageDirs = imageFoldersFrom(loose, [...archives, ...others], root)
+      const here = [...archives, ...imageDirs]
       files.push(...here.filter((f) => !f.cloud))
       found.set(root, {
         trouble: got.away ? 'away' : got.closed.includes(root) ? 'closed' : here.length ? null : 'empty',
-        others: got.files.length - here.length, cloud: here.filter((f) => f.cloud).length
+        others: others.length, cloud: here.filter((f) => f.cloud).length
       })
     }
     const todo = files.filter((f) => {

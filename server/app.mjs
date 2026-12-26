@@ -17,7 +17,7 @@ import { browseAllowed, browseFolders, farEnd } from './library/scan.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/': 'public' }
 /** @type {Record<string, string>} */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' }
 
 /** What a report of a problem says of this PC: no name of it, nor of anybody. */
 const ABOUT = { version: JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version, windows: `${system()} ${release()}` }
@@ -27,7 +27,7 @@ const OUTSIDE = /^\/api\/(albums$|config$|(cover|disc-art|tracks|lyrics|audio)\/
 const WRITTEN = [...(await readFile(join(ROOT, 'public', 'index.html'), 'utf8')).matchAll(/<script(?![^>]*\ssrc=)[^>]*>([^]*?)<\/script>/g)].map(([, text]) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`)
 /** What the page may load, run and ask: only this server's, and what it makes itself (`blob:`). A worker goes by what comes with its own file. */
 const POLICY = [
-  "default-src 'none'", `script-src ${["'self'", ...WRITTEN].join(' ')}`, "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self' blob:", "font-src 'self'", "connect-src 'self' blob:", "media-src blob:",
+  "default-src 'none'", `script-src ${["'self'", "'wasm-unsafe-eval'", ...WRITTEN].join(' ')}`, "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self' blob:", "font-src 'self'", "connect-src 'self' blob:", "media-src blob:",
   "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"
 ].join('; ')
 /** Part of every file's tag: a browser told that its copy is still good goes on with the policy it came with. */

@@ -14,10 +14,12 @@ const NODE = { crypto: 'crypto.js', 'fs/promises': 'fs-promises.js', fs: 'fs.js'
 const node = {
   name: 'node',
   setup(b) {
-    b.onResolve({ filter: /^node:/ }, ({ path }) => {
-      const own = NODE[/** @type {keyof typeof NODE} */ (path.slice(5))]
+    b.onResolve({ filter: /^(?:node:)?(?:crypto|fs\/promises|fs|path|child_process)$/ }, ({ path }) => {
+      const name = path.startsWith('node:') ? path.slice(5) : path
+      const own = NODE[/** @type {keyof typeof NODE} */ (name)]
       return own ? { path: join(HERE, 'node', own) } : { errors: [{ text: `${path} has no stand-in in android/web/node/` }] }
     })
+    b.onResolve({ filter: /^node:/ }, ({ path }) => ({ errors: [{ text: `${path} has no stand-in in android/web/node/` }] }))
   }
 }
 /** @type {import('esbuild').BuildOptions} */
@@ -41,7 +43,7 @@ const seams = {
 }
 /** What the page may load and run: its own files, and what it makes itself. The Android half lets nothing else out either. */
 const POLICY = [
-  "default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self' blob:", "font-src 'self'", "connect-src 'self' blob:", "media-src blob:", "base-uri 'none'", "form-action 'none'"
+  "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'", "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self' blob:", "font-src 'self'", "connect-src 'self' blob:", "media-src blob:", "base-uri 'none'", "form-action 'none'"
 ].join('; ')
 
 /** What goes in the APK that others made, and where its licence is. Their own words have to go with it. @type {[string, string][]} */
@@ -50,6 +52,8 @@ const OTHERS = [
   ['buffer', 'node_modules/buffer/LICENSE'],
   ['base64-js', 'node_modules/base64-js/LICENSE'],
   ['ieee754', 'node_modules/ieee754/LICENSE'],
+  ['libarchive-wasm', 'licenses/libarchive-wasm.txt'],
+  ['libarchive (with zlib, liblzma and bz2lib)', 'licenses/libarchive.txt'],
   ['B-Side, its tag reader and its rules to work out the discs', 'server/library/LICENSE'],
   ['FidelityFX Super Resolution 1, its idea to stretch', 'licenses/fsr1.txt'],
   ['Schibsted Grotesk', 'public/font/OFL.txt'],
@@ -77,6 +81,8 @@ export async function buildPage(to) {
   await mkdir(join(to, 'src'), { recursive: true })
   await mkdir(join(to, 'src/reader'), { recursive: true })
   await mkdir(join(to, 'src/volume'), { recursive: true })
+  await mkdir(join(to, 'vendor'), { recursive: true })
+  await cp(join(ROOT, 'node_modules/libarchive-wasm/dist/libarchive.wasm'), join(to, 'vendor/libarchive.wasm'))
   await cp(join(ROOT, 'src/reader/reader.css'), join(to, 'src/reader/reader.css'))
   await cp(join(ROOT, 'public'), to, { recursive: true, filter: (path) => !path.endsWith('.d.ts') })
   // The server tells the language to its own page by a cookie: here there is no server.

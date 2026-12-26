@@ -3,6 +3,9 @@ import { stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { fail, readHead } from './common.mjs'
 import { openFolder, openZip } from './pages.mjs'
+import { looksRar, openRar } from './rar.mjs'
+import { looksSevenZ, openSevenZ } from './sevenz.mjs'
+import { looksTar, openTar } from './tar.mjs'
 
 /** @typedef {import('./common.mjs').FormatHandler} FormatHandler */
 /** @typedef {import('./common.mjs').BookSource} BookSource */
@@ -52,15 +55,17 @@ export function isStrippableExtension(ext) {
 
 /**
  * Finds the handler for `path` by directory check, magic bytes, and extension.
+ * Magic-byte matches are checked before extension-only fallbacks so misnamed archives (e.g. a RAR named .cbz) still open.
  * @param {string} path
  * @returns {Promise<{ handler: FormatHandler | null, isDir: boolean, head: Buffer }>}
  */
 export async function detectFormat(path) {
   const isDir = (await stat(path)).isDirectory()
   const ext = isDir ? '' : extname(path).toLowerCase()
-  const head = isDir ? Buffer.alloc(0) : await readHead(path, 64)
+  const head = isDir ? Buffer.alloc(0) : await readHead(path, 512)
   const ctx = { path, ext, isDir, head }
-  const handler = handlers.find((h) => h.match(ctx)) ?? null
+  const byMagic = handlers.find((h) => h.match({ ...ctx, ext: '' }))
+  const handler = byMagic ?? handlers.find((h) => h.match(ctx)) ?? null
   return { handler, isDir, head }
 }
 
@@ -75,7 +80,7 @@ export async function openSource(path) {
   fail('unsupported_format')
 }
 
-// --- Built-in formats: folder of pictures and CBZ / ZIP --------------------------------------------------
+// --- Built-in formats -------------------------------------------------------------------------------------
 
 /** @param {Buffer} head */
 const looksZip = (head) => head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && (head[2] === 0x03 || head[2] === 0x05 || head[2] === 0x07)
@@ -95,9 +100,33 @@ registerFormat({
   id: 'cbz',
   extensions: ['.cbz', '.zip'],
   mode: 'pages',
-  match: ({ isDir, ext, head }) => !isDir && (ext === '.cbz' || ext === '.zip' || looksZip(head)),
+  match: ({ isDir, ext, head }) => !isDir && (looksZip(head) || ext === '.cbz' || ext === '.zip'),
   async open(path) {
     const comic = await openZip(path)
     return { format: 'cbz', mode: 'pages', pages: comic.pages.length, strangers: comic.strangers, page: comic.page, metadata: comic.metadata }
   }
+})
+
+registerFormat({
+  id: 'cbr',
+  extensions: ['.cbr', '.rar'],
+  mode: 'pages',
+  match: ({ isDir, ext, head }) => !isDir && (looksRar(head) || ext === '.cbr' || ext === '.rar'),
+  open: openRar
+})
+
+registerFormat({
+  id: 'cb7',
+  extensions: ['.cb7', '.7z'],
+  mode: 'pages',
+  match: ({ isDir, ext, head }) => !isDir && (looksSevenZ(head) || ext === '.cb7' || ext === '.7z'),
+  open: openSevenZ
+})
+
+registerFormat({
+  id: 'cbt',
+  extensions: ['.cbt'],
+  mode: 'pages',
+  match: ({ isDir, ext, head }) => !isDir && (looksTar(head) || ext === '.cbt'),
+  open: openTar
 })

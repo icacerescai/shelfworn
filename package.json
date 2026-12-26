@@ -28,6 +28,7 @@
     "installer": "electron-builder --win --publish never"
   },
   "dependencies": {
+    "libarchive-wasm": "^1.2.0",
     "sharp": "^0.35.6",
     "three": "^0.182.0"
   },

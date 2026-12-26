@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
         if (!clean.startsWith('/') || clean.split('/').any { it == ".." || it == "." }) return error(403, "closed")
         val mime = when (clean.substringAfterLast('.', "")) {
             "html" -> "text/html"; "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"
-            "glb" -> "model/gltf-binary"; "woff2" -> "font/woff2"; "svg" -> "image/svg+xml"; "png" -> "image/png"; else -> "application/octet-stream"
+            "glb" -> "model/gltf-binary"; "woff2" -> "font/woff2"; "svg" -> "image/svg+xml"; "png" -> "image/png"; "wasm" -> "application/wasm"; else -> "application/octet-stream"
         }
         return response(mime, 200, assets.open("web$clean").use { it.readBytes() })
     }
