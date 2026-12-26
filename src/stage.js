@@ -8,6 +8,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hairlines } from './art.js'
+import { wearMap } from './worn.js'
 import { around, inLayers, touch } from './layers.js'
 import { lensFor, standBack } from './layouts.js'
 import { fineness, shownOf } from './quality.js'
@@ -64,7 +65,7 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
  * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, box: Box3, top: number, setFocus: (much: number) => void }} Book `top`: how far its upper edge is over a case's
- * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3 }} Placed `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw
+ * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number] }} Placed `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
  */
 
 const full = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -195,26 +196,29 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     uHairlines: { value: hair },
     uSize: { value: size },
     uBend: { value: 0.006 },
-    uShine: { value: 1 }
+    uShine: { value: 1 },
+    uWear: { value: 0 },
+    uWearSeed: { value: new Vector4(0, 0, 1, 0) },
+    uWearMap: { value: /** @type {Texture | null} */ (null) }
   }
-  const solid = (/** @type {string} */ fragmentShader, extra = {}, side = /** @type {import('three').Side} */ (DoubleSide)) =>
-    new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader, uniforms: { ...shared, ...extra }, blending: NoBlending, side })
+  const solid = (/** @type {string} */ fragmentShader, extra = {}, side = /** @type {import('three').Side} */ (DoubleSide), worn = false) =>
+    new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader, uniforms: { ...shared, ...extra }, ...(worn ? { defines: { WORN: 1 } } : {}), blending: NoBlending, side })
   const PLASTIC = phone ? { ...GLASS, fragmentShader: HALF + GLASS.fragmentShader } : GLASS
-  const glass = (/** @type {number} */ tint, { lines = false, face = false } = {}) =>
+  const glass = (/** @type {number} */ tint, { lines = false, face = false, worn = false } = {}) =>
     new ShaderMaterial({
       ...(lines ? PLASTIC : GLASS),
       uniforms: { ...shared, uTint: { value: tint } },
       side: DoubleSide,
       
-      ...(lines ? { defines: { LINES: 1 }, blending: AdditiveBlending, transparent: true, depthWrite: false, forceSinglePass: true } : { defines: face ? { FACE: 1 } : {}, blending: NoBlending })
+      ...(lines ? { defines: { LINES: 1 }, blending: AdditiveBlending, transparent: true, depthWrite: false, forceSinglePass: true } : { defines: { ...(face ? { FACE: 1 } : {}), ...(worn ? { WORN: 1 } : {}) }, blending: NoBlending })
     })
 
   const ribbon = new ShaderMaterial({ ...RIBBON, uniforms: shared, side: DoubleSide, blending: AdditiveBlending, transparent: true, depthWrite: false, forceSinglePass: true })
 
   /** It lets through what is already there instead of bending it, so nothing has to be averaged for it: in the views, and close up for cases too small for their bends to be seen. */
-  const plain = (/** @type {number} */ tint, face = false) =>
+  const plain = (/** @type {number} */ tint, face = false, worn = false) =>
     new ShaderMaterial({
-      ...PLASTIC, uniforms: { ...shared, uTint: { value: tint } }, defines: { PLAIN: 1, ...(face ? { FACE: 1 } : {}) }, side: DoubleSide, forceSinglePass: true,
+      ...PLASTIC, uniforms: { ...shared, uTint: { value: tint } }, defines: { PLAIN: 1, ...(face ? { FACE: 1 } : {}), ...(worn ? { WORN: 1 } : {}) }, side: DoubleSide, forceSinglePass: true,
       transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: SrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor
     })
   /**
@@ -277,7 +281,10 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         lines: group([[rest, glass(0, { lines: true })], edges], matrix),
         surface: group([[rest, glass(tint)], [flat, glass(tint, { face: true })]], matrix),
         hollow: group([[whole, hollow]], matrix),
-        plain: group([[rest, plain(tint)], [flat, plain(tint, true)]], matrix)
+        plain: group([[rest, plain(tint)], [flat, plain(tint, true)]], matrix),
+        /** Saved references so worn variants reuse the exact same geometries only when wear is turned on. */
+        wearParts: { flat, rest, tint, matrix },
+        worn: /** @type {{ surface: Scene, plain: Scene } | null} */ (null)
       }
     }
     const solids = group(
@@ -322,19 +329,88 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       }
     }
     const leafDisc = leaf ? group([[parts.print_a, solid(SOLID.print, {}, FrontSide)], [parts.mirror_a, solid(SOLID.mirror, {}, FrontSide)], [parts.edge_a, solid(SOLID.edge)]], leafMatrix) : null
-    return { solids, disc, pieces: { ...pieces, leaf: leaf ? hang() : null }, leafDisc }
+    return {
+      parts, leaf, solids, disc, pieces: { ...pieces, leaf: leaf ? hang() : null }, leafDisc,
+      worn: /** @type {{ solids: Scene, shelfSolids: Scene, disc: Scene, leafDisc: Scene | null } | null} */ (null)
+    }
   }
   const models = { single: modelOf(single, false), double: twin ? modelOf(twin, true) : null }
   /** The booklet of the classic skin, a sheet of paper against the inside of the lid, turning with it: the cover in front, black card behind. */
-  const sheetOf = (() => {
+  const sheetGeometry = (() => {
     const half = 5.82
     const [x0, x1, y0, y1] = [DISC.x - half, DISC.x + half, -half, half]
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute([x0, y0, BOOKLET_Z, x1, y0, BOOKLET_Z, x1, y1, BOOKLET_Z, x0, y0, BOOKLET_Z, x1, y1, BOOKLET_Z, x0, y1, BOOKLET_Z], 3))
     g.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 0, 1]).flat(), 3))
     g.setAttribute('uv', new Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], 2))
-    return group([[g, solid(SOLID.front)]], lidMatrix)
+    return g
   })()
+  const sheetOf = group([[sheetGeometry, solid(SOLID.front)]], lidMatrix)
+  /** Lazily created worn scenes and shared wear texture: nothing is allocated or compiled while wear is off. */
+  /** @type {Scene | null} */
+  let wornSheetOf = null
+  /** @type {Scene[]} */
+  let wornGroups = []
+  let wearReady = false
+  function ensureWorn() {
+    if (wearReady) return
+    wearReady = true
+    const { data, width, height } = wearMap(512)
+    const tex = new DataTexture(data, width, height)
+    tex.wrapS = tex.wrapT = RepeatWrapping
+    tex.magFilter = LinearFilter
+    tex.minFilter = LinearMipmapLinearFilter
+    tex.generateMipmaps = true
+    tex.colorSpace = NoColorSpace
+    tex.anisotropy = Math.min(4, anisotropy)
+    tex.needsUpdate = true
+    shared.uWearMap.value = tex
+
+    const wornFrontPaper = solid(SOLID.paper, { uBlank: frontPaper.uniforms.uBlank, uWide: frontPaper.uniforms.uWide, uCard: frontPaper.uniforms.uCard }, DoubleSide, true)
+    const wornSidePaper = solid(SOLID.paper, { uBlank: sidePaper.uniforms.uBlank, uWide: sidePaper.uniforms.uWide, uCard: sidePaper.uniforms.uCard }, DoubleSide, true)
+    const wornPrint = solid(SOLID.print, {}, FrontSide, true)
+    const wornMirror = solid(SOLID.mirror, {}, FrontSide, true)
+    const edgeMat = solid(SOLID.edge)
+    const plainPrint = solid(SOLID.print, {}, FrontSide)
+    const plainMirror = solid(SOLID.mirror, {}, FrontSide)
+    wornSheetOf = group([[sheetGeometry, solid(SOLID.front, {}, DoubleSide, true)]], lidMatrix)
+
+    /** @param {{ wearParts: { flat: BufferGeometry, rest: BufferGeometry, tint: number, matrix: Matrix4 }, worn: { surface: Scene, plain: Scene } | null }} piece */
+    const dressPiece = (piece) => {
+      const { flat, rest, tint, matrix } = piece.wearParts
+      piece.worn = {
+        surface: group([[rest, glass(tint, { worn: true })], [flat, glass(tint, { face: true, worn: true })]], matrix),
+        plain: group([[rest, plain(tint, false, true)], [flat, plain(tint, true, true)]], matrix)
+      }
+      wornGroups.push(piece.worn.surface, piece.worn.plain)
+    }
+
+    wornGroups = [wornSheetOf]
+    for (const model of [models.single, models.double]) {
+      if (!model) continue
+      const { parts, leaf, pieces } = model
+      model.worn = {
+        solids: group(
+          [[parts.print, wornPrint], [parts.mirror, wornMirror], [parts.edge, edgeMat], [parts.label_front, wornFrontPaper], [parts.label_side, wornSidePaper], [parts.paper_right, bare], [parts.paper_back, bare]],
+          caseMatrix
+        ),
+        shelfSolids: group(
+          [[parts.print, plainPrint], [parts.mirror, plainMirror], [parts.edge, edgeMat], [parts.label_front, wornFrontPaper], [parts.label_side, wornSidePaper], [parts.paper_right, bare], [parts.paper_back, bare]],
+          caseMatrix
+        ),
+        disc: group([[parts.print, wornPrint], [parts.mirror, wornMirror], [parts.edge, edgeMat]], caseMatrix),
+        leafDisc: leaf ? group([[parts.print_a, wornPrint], [parts.mirror_a, wornMirror], [parts.edge_a, edgeMat]], leafMatrix) : null
+      }
+      wornGroups.push(model.worn.solids, model.worn.shelfSolids, model.worn.disc, ...(model.worn.leafDisc ? [model.worn.leafDisc] : []))
+      dressPiece(pieces.body)
+      if (pieces.body.coarse) dressPiece(pieces.body.coarse)
+      dressPiece(pieces.lid)
+      if (pieces.leaf) {
+        dressPiece(pieces.leaf)
+        if (pieces.leaf.coarse) dressPiece(pieces.leaf.coarse)
+      }
+    }
+  }
 
   /** The classic case's tray card: what is seen from behind, over the disc, as in a jewel case that has one. It is only seen from the back. @param {number} deep how far back the case goes */
   const trayCardOf = (deep) => {
@@ -476,6 +552,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let room = 0
   /** Whether the rings in the corners go without their lines. */
   let fewer = false
+  /** Whether we are at the lowest quality level (no MSAA): wear skips extra shader cost there. */
+  let least = false
   /** How many of the pixels, each way, while the shelf moves: under 1 on a telephone that cannot keep up, whose rings have fewer triangles too. */
   let moving = 1
   const haste = createHaste()
@@ -538,6 +616,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const samples = Math.min(wished, most)
     reshape()
     fewer = clear
+    least = wished === 0 || samples === 0
     moving = phone ? part : 1
     const ratio = light ? Math.min(phone ? 3 : 2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1
     const w = canvas.clientWidth || 1
@@ -652,8 +731,20 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let drawn = 0
   let scale = 1
 
-  /** The disc and the papers of the case the matrices are set for. @param {Placed} c */
-  function printed(c) {
+  /** Whether a case draws with wear right now; sets shared uniforms lazily if so. @param {Placed} c @param {boolean} allow */
+  function setWear(c, allow) {
+    const w = allow && !least && c.wear && c.wear > 0 ? Math.min(1, c.wear) : 0
+    if (w <= 0) return false
+    ensureWorn()
+    shared.uWear.value = w
+    const s = c.wearSeed
+    if (s) shared.uWearSeed.value.set(s[0], s[1], s[2], s[3])
+    else shared.uWearSeed.value.set(0, 0, 1, 0)
+    return true
+  }
+
+  /** The disc and the papers of the case the matrices are set for. @param {Placed} c @param {boolean} close */
+  function printed(c, close) {
     if (c.book) {
       c.book.setFocus(c.focus ?? 0)
       c.book.group.matrix.copy(caseMatrix)
@@ -661,6 +752,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       return renderer.render(c.book.scene, camera)
     }
     const model = modelFor(c)
+    const worn = setWear(c, !hasty)
     // In a case of two, the one that lies on the base is the second: the first hangs from the spine.
     const twin = !c.bare && model.leafDisc !== null
     shared.uPrint.value = twin ? c.skin.print2 ?? c.skin.print : c.skin.print
@@ -673,15 +765,17 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     sidePaper.uniforms.uWide.value = c.double ? (0.89 + DROP) / 0.89 : 1
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
     bare.uniforms.uCard.value = c.skin.front ? 1 : 0
-    renderer.render(c.bare ? model.disc : model.solids, camera)
+    const solidsScene = worn && model.worn ? (close ? model.worn.solids : model.worn.shelfSolids) : model.solids
+    const discScene = worn && close && model.worn ? model.worn.disc : model.disc
+    renderer.render(c.bare ? discScene : solidsScene, camera)
     if (twin && model.leafDisc) {
       shared.uPrint.value = c.skin.print
       shared.uSpin.value = c.spin
-      renderer.render(model.leafDisc, camera)
+      renderer.render(worn && close && model.worn?.leafDisc ? model.worn.leafDisc : model.leafDisc, camera)
     }
     if (c.skin.front && !c.bare) {
       shared.uFront.value = c.skin.front
-      renderer.render(sheetOf, camera)
+      renderer.render(worn && close && wornSheetOf ? wornSheetOf : sheetOf, camera)
       renderer.render(c.double && models.double ? trayCards.double : trayCards.single, camera)
     }
   }
@@ -694,7 +788,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst) {
     // `shown` is free until the end: the picture without this case waits there.
     if (fade < 1) keepBehind(rect, on.shown)
-    if (!printedFirst) printed(c)
+    if (!printedFirst) printed(c, close)
     if (c.bare || c.book) return
     const { pieces } = modelFor(c)
     const fromFront = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).z > 0
@@ -702,6 +796,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const inside = eye.set(0, 0, 0).applyMatrix4(inverse.copy(lidMatrix).invert()).z < LIST.z
     // Far to near: the lid is in front of the tray that hangs from the spine, and that of the one that does not.
     const order = pieces.leaf ? [pieces.body, pieces.leaf, pieces.lid] : [pieces.body, pieces.lid]
+    const allowPlasticWear = !hasty && (close || (!far && !lean))
     for (const piece of fromFront ? order : order.reverse()) {
       shared.uBooklet.value = piece === pieces.lid && c.skin.front ? 1 : 0
       renderer.render(!close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
@@ -711,12 +806,14 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       if (list && !inside) renderer.render(print, camera)
       if (small || (piece === pieces.lid && !close)) {
         const { far: simple, coarse } = /** @type {any} */ (piece)
-        const drawn = /** @type {{ hollow: import('three').Scene, plain: import('three').Scene }} */ ((far && simple) || (moving < 1 && coarse) || piece)
+        const drawn = /** @type {{ hollow: import('three').Scene, plain: import('three').Scene, worn?: { plain: import('three').Scene } | null }} */ ((far && simple) || (moving < 1 && coarse) || piece)
         renderer.render(drawn.hollow, camera)
-        renderer.render(drawn.plain, camera)
+        const worn = setWear(c, allowPlasticWear)
+        renderer.render(worn && drawn.worn ? drawn.worn.plain : drawn.plain, camera)
       } else {
         yield
-        renderer.render(piece.surface, camera)
+        const worn = setWear(c, allowPlasticWear)
+        renderer.render(worn && piece.worn ? piece.worn.surface : piece.surface, camera)
       }
       if (list && inside) renderer.render(print, camera)
       // The marks go on the disc that sounds, after the plastic that lies over it.
@@ -834,7 +931,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const first = clear && seen.every((s) => !s.alone) // what goes away has to show what is behind it
     if (first) for (const { c } of [...seen].reverse()) {
       setMatrices(c)
-      printed(c)
+      printed(c, view.close === 1)
     }
     for (const layer of inLayers(seen)) {
       // All of them up to where their plastic needs the picture so far, which is copied once for all; and on.
@@ -1145,5 +1242,15 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return ready
   }
 
-  return { room: roomMap.texture, prepare, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty }
+  /** Compiles the worn material programs asynchronously once wear is enabled; never called when wear is off. */
+  function prepareWear() {
+    if (least) return Promise.resolve()
+    ensureWorn()
+    renderer.setRenderTarget(on.target)
+    const ready = Promise.all(wornGroups.map((scene) => renderer.compileAsync(scene, camera)))
+    renderer.setRenderTarget(null)
+    return ready
+  }
+
+  return { room: roomMap.texture, prepare, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty }
 }

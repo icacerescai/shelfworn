@@ -137,7 +137,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
             `
           }
         }
-        if (p === artPath) {
+        if (p === artPath && url.includes('?fake-stage')) {
           return { format: 'module', shortCircuit: true, source: 'export const hairlines = () => ({})' }
         }
       }
@@ -185,6 +185,19 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.equal(stage.setLight(true), true)
     assert.equal(stage.setLight(false), true)
     assert.equal(stage.hasQuick(), true, 'changing light mode resets quick failure state')
+
+    // Wear must compile nothing extra while off (wear omitted or 0) and at the lowest quality level (samples 0).
+    assert.equal(stage.wearCompiled(), false, 'wear must not compile anything while off')
+    stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 0 }], view)
+    assert.equal(stage.wearCompiled(), false, 'wear 0 must not compile worn shaders')
+
+    assert.equal(stage.resize({ sharp: 0.5, samples: 0, clear: true }), true)
+    stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 1 }], view)
+    assert.equal(stage.wearCompiled(), false, 'lowest quality level (samples 0) must not pay for wear shaders')
+
+    assert.equal(stage.resize({ sharp: 1, samples: 4 }), true)
+    stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 0.6, wearSeed: [0.1, 0.2, 1, 0] }], { ...view, close: 1 })
+    assert.equal(stage.wearCompiled(), true, 'non-zero wear at normal quality lazily enables worn shaders')
   } finally {
     hooks.deregister()
     g.window = savedWindow
