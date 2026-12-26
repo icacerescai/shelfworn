@@ -1,5 +1,6 @@
 // Draws the open book: each sheet is a mesh that the graphics card bends as sheet.js says, with a page on each side.
 // WebGL by itself, without three.js: one mesh and one shader are all there is.
+import { seeded } from '../art.js'
 import { fromFor, pointAt, reach } from './sheet.js'
 
 /** A page as it is on the card: `tex`, as sharp as the screen; `layer`, its small version. @typedef {{ tex?: WebGLTexture, layer?: number }} Print */
@@ -8,15 +9,27 @@ import { fromFor, pointAt, reach } from './sheet.js'
 /**
  * @typedef {{
  *   leaves: Leaf[], spine: number, top: number, width: number, height: number, way: number, two: boolean,
- *   thick: [number, number], closer: { size: number, x: number, y: number }, light: number, clip: [number, number] | null
- * }} Scene in pixels of the canvas. `way`: 1 when the next page is at the right; `thick`: of the pages on each side, read and to read; `light`: how warm and dim, from 0 to 1
+ *   thick: [number, number], closer: { size: number, x: number, y: number }, light: number, clip: [number, number] | null, dots: number, extras: boolean, part: number
+ * }} Scene in pixels of the canvas. `way`: 1 when the next page is at the right; `thick`: of the pages on each side, read and to read; `light`: how warm and dim, from 0 to 1;
+ *   `dots`: pixels of the canvas in one of the page's; `extras` and `part`: see pace.js
  */
 
 const [ACROSS, DOWN] = [56, 10]
 export const SMALL = { width: 200, height: 288 } // pixels of a page's small version
 
+// The pages go down into the spine: how deep, and how far from it that begins, in widths of a page.
+const SPINE = `
+const float DEEP = 0.05, WIDE = 0.055;`
+// The lamp over the book: warm, from above and the left, as the hand that reads does not cover it.
+const LAMP = `
+vec3 warmth(float light) { return mix(vec3(1.0), vec3(0.8, 0.68, 0.5), light); }
+float lamp(vec2 at, vec2 drawn, float light) {
+  vec2 d = (at / drawn - vec2(0.36, 0.7)) * vec2(min(1.6, drawn.x / drawn.y), 1.0);
+  return 1.0 + 0.035 * light - (0.08 + 0.18 * light) * dot(d, d); // with the light off no paper is whiter than it is
+}`
+
 const VERTEX = `#version 300 es
-precision highp float;
+precision highp float;${SPINE}
 in vec2 at;
 uniform vec4 sheet; // spine, top, width, height
 uniform vec4 bend; // from, along, tilt, hold
@@ -36,6 +49,7 @@ void main() {
   if (s <= begins) { angle = first; p = s * vec2(cos(first), sin(first)); }
   else p = vec2(begins + r * (sin(angle) - sin(first)) - max(0.0, s - max(begins, from + along)), r * (cos(first) - cos(angle)));
   over = p.x;
+  p.y -= DEEP * exp(-s / WIDE);
   paper = at;
   vec2 o = vec2(sheet.x + way * p.x * sheet.z, sheet.y + at.y * sheet.w + bend.z * (s - p.x) * sheet.z);
   vec2 middle = screen * 0.5;
@@ -46,31 +60,32 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
-precision highp sampler2DArray;
+precision highp sampler2DArray;${SPINE}${LAMP}
 in vec2 paper;
 in float angle, over;
-uniform sampler2D front, back;
+uniform sampler2D front, back, fibre;
 uniform sampler2DArray small;
 uniform vec2 kinds; // of the front and the back: -2 none, -1 its own picture, or its place among the small ones
 uniform vec4 frontBox, backBox;
 uniform vec4 parts;
 uniform vec4 shade; // where the shadow of the page above begins, how it leans, how dark, and to which side
-uniform vec3 look; // light, two pages, through
+uniform vec4 look; // light, how much of the spine is seen, through, extras
 uniform vec2 empty; // how much is seen of paper with nothing on it, and of what is left round a picture that is smaller
-uniform vec3 room;
+uniform vec2 drawn, grain; // the pixels there are, which may be fewer than the canvas's; how many times the fibre goes in a page
 uniform float way, proportion;
 out vec4 colour;
+const vec3 BLANK = vec3(0.95, 0.935, 0.9);
 vec4 print(sampler2D own, float kind, vec4 box, vec2 part, float turned) {
   vec2 at = (paper - box.xy) / box.zw;
   // The very edge of the paper can come out a hair past it, and it is still paper.
-  if (kind < -1.5 || any(lessThan(at, vec2(-0.004))) || any(greaterThan(at, vec2(1.004)))) return vec4(room, kind < -1.5 ? -1.0 : 0.0);
+  if (kind < -1.5 || any(lessThan(at, vec2(-0.004))) || any(greaterThan(at, vec2(1.004)))) return vec4(BLANK, kind < -1.5 ? -1.0 : 0.0);
   at = clamp(at, 0.0, 1.0);
   if (turned * way < 0.0) at.x = 1.0 - at.x; // the spine is at the right of that side
   at.x = part.x + at.x * part.y;
   return vec4(kind < -0.5 ? texture(own, at).rgb : texture(small, vec3(at, kind)).rgb, 1.0);
 }
 void main() {
-  float facing = cos(angle), lit = 1.0;
+  float facing = cos(angle), lit = 1.0, air = smoothstep(0.02, 0.25, sin(angle));
   vec4 ink;
   if (facing >= 0.0) {
     ink = print(front, kinds.x, frontBox, parts.xy, 1.0);
@@ -85,32 +100,73 @@ void main() {
   }
   float solid = ink.a > 0.5 ? 1.0 : ink.a < -0.5 ? empty.x : empty.y;
   if (solid <= 0.0) discard;
+  if (look.w > 0.5) {
+    // With the light behind it, a little of what is printed on the other side is seen.
+    if (air > 0.0 && look.z < 0.5) {
+      vec4 other = facing >= 0.0 ? print(back, kinds.y, backBox, parts.zw, -1.0) : print(front, kinds.x, frontBox, parts.xy, 1.0);
+      if (other.a > 0.5) ink.rgb *= 1.0 - 0.2 * air * (1.0 - dot(other.rgb, vec3(0.3, 0.59, 0.11)));
+    }
+    // On the white of the paper more than on the ink, which has to stay as it was drawn.
+    ink.rgb *= 1.0 + (texture(fibre, paper * grain).r - 0.5) * 0.085 * (0.35 + 0.65 * ink.g);
+  }
   if (shade.z > 0.0) {
     float away = (over - shade.x - shade.y * (paper.y - 0.5) * proportion) * shade.w;
     lit *= 1.0 - shade.z * exp(-max(away, 0.0) * 8.0);
   }
-  if (look.y > 0.5) lit *= 1.0 - 0.3 * look.x * exp(-paper.x * 22.0); // down into the spine
-  vec3 warm = mix(vec3(1.0), vec3(0.8, 0.68, 0.5), look.x);
-  colour = vec4(ink.a > 0.5 ? ink.rgb * lit * warm : room * lit, solid);
+  // Down into the spine: the side that looks at the lamp is lighter on its way, and at the bottom there is no light.
+  float down = exp(-paper.x / WIDE), side = way * sign(facing), lies = facing * facing;
+  lit *= 1.0 + look.y * (lies * side * 0.13 * down * (1.0 - down) * 4.0 * 0.5 - 0.56 * exp(-paper.x / 0.026) - 0.13 * exp(-paper.x / 0.15));
+  // The free edge is cut, and turns away.
+  lit *= 1.0 - 0.1 * smoothstep(0.985, 1.0, paper.x);
+  colour = vec4(ink.rgb * lit * lamp(gl_FragCoord.xy, drawn, look.x) * warmth(look.x), solid);
 }`
 
+// The pages under the one that is seen, by their edges: each ends where it ends, and they go down to the table.
 const EDGES = `#version 300 es
+precision highp float;${LAMP}
+in vec2 on;
+uniform vec4 look; // light
+uniform vec4 stripe; // how many pages are told apart; at which side; how tall, in pixels; how far in the last of them is, in pixels
+uniform vec2 drawn;
+out vec4 colour;
+float chance(float n) { return fract(sin(n * 12.9898 + stripe.y) * 43758.5453); }
+void main() {
+  float outer = stripe.y > 0.0 ? on.x : 1.0 - on.x;
+  // Counted from the table: the ones that stay do not move as others go.
+  float place = (1.0 - outer) * stripe.x, n = floor(place), own = chance(n);
+  float inset = (0.25 + 0.75 * outer + 0.35 * own) * stripe.w, y = min(on.y, 1.0 - on.y) * stripe.z;
+  if (y < inset) discard;
+  float between = smoothstep(0.0, 0.35, fract(place)) * (n > 0.0 && mod(n, 7.0) < 0.5 ? 0.82 : 1.0);
+  float lit = (0.66 + 0.2 * own) * mix(0.72, 1.0, between) * mix(1.0, 0.6, outer) * (1.0 - 0.45 * exp(-outer * stripe.x * 0.8));
+  colour = vec4(vec3(0.93, 0.895, 0.83) * lit * lamp(gl_FragCoord.xy, drawn, look.x) * warmth(look.x), 1.0);
+}`
+// What the book lies on, with the light of the lamp and the shadow of the book.
+const TABLE = `#version 300 es
 precision highp float;
-uniform vec3 look;
-uniform vec4 stripe; // left, right, in pixels of the canvas; how many; which side
+in vec2 on;
+uniform vec2 screen;
+uniform vec4 book; // its middle, and half of what it takes, in pixels
+uniform vec3 room;
+uniform vec4 look; // light, and how large a page's width is
 out vec4 colour;
 void main() {
-  float at = (gl_FragCoord.x - stripe.x) / max(1.0, stripe.y - stripe.x);
-  float line = 0.5 + 0.5 * sin(gl_FragCoord.x * 2.4);
-  vec3 warm = mix(vec3(1.0), vec3(0.8, 0.68, 0.5), look.x);
-  colour = vec4(vec3(0.82, 0.79, 0.73) * (0.62 + 0.24 * line) * mix(1.0, 0.7, stripe.w > 0.0 ? at : 1.0 - at) * warm, 1.0);
+  vec2 at = vec2(on.x, 1.0 - on.y);
+  vec2 d = (at - vec2(0.36, 0.7)) * vec2(min(1.6, screen.x / screen.y), 1.0);
+  float pool = exp(-dot(d, d) * 2.2);
+  vec2 p = vec2(on.x, on.y) * screen;
+  float near = length(max(abs(p - book.xy - look.y * vec2(0.012, 0.016)) - book.zw, 0.0)) / look.y;
+  float dark = 0.62 * exp(-near * 26.0) + 0.3 * exp(-near * 7.0);
+  float speck = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  colour = vec4(room * (0.62 + 0.85 * pool) * (1.0 - dark) + speck / 255.0, 1.0);
 }`
 const FLAT = `#version 300 es
 in vec2 at;
 uniform vec4 box;
 uniform vec2 screen;
 uniform vec3 closer;
+out vec2 on;
 void main() {
+  on = at;
   vec2 middle = screen * 0.5;
   vec2 o = middle + (box.xy + at * box.zw - middle) * closer.x + closer.yz;
   gl_Position = vec4(o.x / screen.x * 2.0 - 1.0, 1.0 - o.y / screen.y * 2.0, 0.99, 1.0);
@@ -118,6 +174,25 @@ void main() {
 
 /** What is around the book. @param {number} light @returns {[number, number, number]} */
 export const roomOf = (light) => /** @type {[number, number, number]} */ ([0.055, 0.052, 0.05].map((v, i) => v + ([0.1, 0.066, 0.036][i] - v) * light))
+
+/** How many points the fibre of the paper has each way before it begins again. */
+const FIBRE = 128
+/** Uncoated paper from near: threads one over another, each a little lighter or darker than the rest. @returns {Uint8Array<ArrayBuffer>} */
+function fibres() {
+  const chance = seeded('fibre')
+  const high = new Float32Array(FIBRE * FIBRE).map(() => (chance() - 0.5) * 34)
+  for (let i = 0; i < 620; i++) {
+    let [x, y, turn] = [chance() * FIBRE, chance() * FIBRE, chance() * Math.PI * 2]
+    const [much, long] = [(chance() - 0.5) * 62, 5 + chance() * 20]
+    for (let k = 0; k < long; k++) {
+      high[(Math.floor(y + FIBRE) % FIBRE) * FIBRE + (Math.floor(x + FIBRE) % FIBRE)] += much * Math.sin((Math.PI * k) / long)
+      turn += (chance() - 0.5) * 0.5
+      x = (x + Math.cos(turn) + FIBRE) % FIBRE
+      y = (y + Math.sin(turn) + FIBRE) % FIBRE
+    }
+  }
+  return Uint8Array.from(high, (v) => Math.max(0, Math.min(255, Math.round(128 + v))))
+}
 
 /** Milliseconds a volume that was closed takes to be in its place, and some more. */
 const BACK = 2000
@@ -158,6 +233,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
   function make() {
     const bent = program(VERTEX, FRAGMENT)
     const edges = program(FLAT, EDGES)
+    const table = program(FLAT, TABLE)
     const points = Array.from({ length: (ACROSS + 1) * (DOWN + 1) }, (_, i) => [(i % (ACROSS + 1)) / ACROSS, Math.floor(i / (ACROSS + 1)) / DOWN]).flat()
     const corners = Array.from({ length: ACROSS * DOWN }, (_, i) => {
       const a = i + Math.floor(i / ACROSS)
@@ -182,13 +258,20 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, small)
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGB565, SMALL.width, SMALL.height, layers)
     soft(gl.TEXTURE_2D_ARRAY)
+    const fibre = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_2D, fibre)
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, FIBRE, FIBRE, 0, gl.RED, gl.UNSIGNED_BYTE, fibres())
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+    gl.generateMipmap(gl.TEXTURE_2D)
     gl.useProgram(bent.made)
-    ;['front', 'back', 'small'].forEach((name, i) => gl.uniform1i(bent.at[name], i))
+    ;['front', 'back', 'small', 'fibre'].forEach((name, i) => gl.uniform1i(bent.at[name], i))
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-    return { bent, edges, mesh, square, corners: corners.length }
+    return { bent, edges, table, mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
   }
   kit = make()
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -201,6 +284,25 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     kit = make()
     back?.()
   })
+
+  /** Where a picture with fewer pixels is drawn, to be stretched over the canvas. @param {number} width @param {number} height */
+  function fewer(width, height) {
+    let to = kit.less
+    if (!to) {
+      to = kit.less = { width: 0, height: 0, target: gl.createFramebuffer(), colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to.target)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, to.colour)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, to.depth)
+    }
+    if (to.width !== width || to.height !== height) {
+      Object.assign(to, { width, height })
+      gl.bindRenderbuffer(gl.RENDERBUFFER, to.colour)
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height)
+      gl.bindRenderbuffer(gl.RENDERBUFFER, to.depth)
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height)
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.target)
+  }
 
   return {
     most: Math.min(4096, /** @type {number} */ (gl.getParameter(gl.MAX_TEXTURE_SIZE))),
@@ -225,43 +327,49 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     drop: (tex) => gl.deleteTexture(tex),
 
     /** @param {Scene} scene */
-    draw({ leaves, spine, top, width, height, way, two, thick, closer, light, clip }) {
+    draw({ leaves, spine, top, width, height, way, two, thick, closer, light, clip, dots, extras, part }) {
       if (away) return
-      const { bent, edges, mesh, square, corners } = kit
+      const { bent, edges, table, mesh, square, corners } = kit
       const room = roomOf(light)
-      gl.viewport(0, 0, canvas.width, canvas.height)
+      // A canvas of many samples takes no stretched picture: those are of screens that have pixels to spare.
+      const less = part < 1 && !smooth
+      const [wide, tall] = less ? [Math.round(canvas.width * part), Math.round(canvas.height * part)] : [canvas.width, canvas.height]
+      if (less) fewer(wide, tall)
+      gl.viewport(0, 0, wide, tall)
       gl.disable(gl.SCISSOR_TEST)
       gl.clearColor(...room, 1)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-      const seen = (/** @type {number} */ x) => (x - canvas.width / 2) * closer.size + canvas.width / 2 + closer.x
+      gl.bindVertexArray(square)
+      const [read, left] = way > 0 ? thick : [thick[1], thick[0]] // of the pages at the left, and at the right
+      /** Whether there is a page lying at the left, and at the right. */
+      const lies = [way > 0, way < 0].map((turned) => leaves.some((l) => (turned ? two && l.edge <= -1 && l.back : l.edge >= 1 && l.front)))
       if (clip && closer.size === 1) {
         // One page at a time: what is turned goes away past the spine, and does not lie down beside it.
+        const k = wide / canvas.width
         gl.enable(gl.SCISSOR_TEST)
-        gl.scissor(Math.round(clip[0]), 0, Math.round(clip[1] - clip[0]), canvas.height)
+        gl.scissor(Math.round(clip[0] * k), 0, Math.round((clip[1] - clip[0]) * k), tall)
       }
-      if (two) {
-        gl.useProgram(edges.made)
-        gl.bindVertexArray(square)
-        gl.uniform2f(edges.at.screen, canvas.width, canvas.height)
-        gl.uniform3f(edges.at.closer, closer.size, closer.x, closer.y)
-        gl.uniform3f(edges.at.look, light, 0, 0)
-        thick.forEach((many, i) => {
-          if (many < 0.5) return
-          const right = i === 1 === way > 0
-          const from = right ? spine + width : spine - width - many
-          gl.uniform4f(edges.at.box, from, top + 2, many, height - 4)
-          gl.uniform4f(edges.at.stripe, seen(from), seen(from + many), many, right ? 1 : -1)
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-        })
-      }
+      gl.useProgram(edges.made)
+      gl.uniform2f(edges.at.screen, canvas.width, canvas.height)
+      gl.uniform2f(edges.at.drawn, wide, tall)
+      gl.uniform3f(edges.at.closer, closer.size, closer.x, closer.y)
+      gl.uniform4f(edges.at.look, light, 0, 0, 0)
+      ;[read, left].forEach((many, right) => {
+        if (many < 0.5 || !lies[right]) return
+        gl.uniform4f(edges.at.box, right ? spine + width : spine - width - many, top, many, height)
+        // More would be closer together than the pixels are.
+        gl.uniform4f(edges.at.stripe, Math.max(1, Math.round(many / (1.7 * dots))), right ? 1 : -1, height, 1.6 * dots)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      })
       gl.useProgram(bent.made)
       gl.bindVertexArray(mesh)
       gl.uniform2f(bent.at.screen, canvas.width, canvas.height)
+      gl.uniform2f(bent.at.drawn, wide, tall)
+      gl.uniform2f(bent.at.grain, width / dots / FIBRE, height / dots / FIBRE)
       gl.uniform4f(bent.at.sheet, spine, top, width, height)
       gl.uniform3f(bent.at.closer, closer.size, closer.x, closer.y)
       gl.uniform1f(bent.at.way, way)
       gl.uniform1f(bent.at.proportion, height / width)
-      gl.uniform3f(bent.at.room, ...room)
       const bends = leaves.map((leaf) => ({ ...leaf, from: fromFor(leaf.edge, leaf.along) }))
       // From the ones underneath to the ones on top: what lies flat, and then each side from the table up.
       const above = (/** @type {typeof bends[number]} */ l) => (Math.abs(l.edge) >= 1 ? -2 : -Math.abs(l.edge))
@@ -272,9 +380,11 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
         const flat = edge >= 1 || edge <= -1
         gl.uniform4f(bent.at.bend, from, along, tilt, hold)
         gl.uniform1f(bent.at.order, order)
-        gl.uniform3f(bent.at.look, light, two ? 1 : 0, through ? 1 : 0)
-        // Under a smaller picture the next page may be larger: it comes into sight as this one is lifted, and not at once.
-        gl.uniform2f(bent.at.empty, flat ? 0 : 1, flat ? 0 : Math.min(1, Math.max(0, (Math.abs(edge) - 0.78) / 0.2)))
+        // One page at a time, the spine is at the edge of the screen, and there is less of it.
+        gl.uniform4f(bent.at.look, light, two ? 1 : 0.5, through ? 1 : 0, extras ? 1 : 0)
+        // Of a book that lies open the paper is seen round a smaller picture. By itself, under one the next page may be larger:
+        // it comes into sight as this one is lifted, and not at once.
+        gl.uniform2f(bent.at.empty, flat ? 0 : 1, two ? 1 : flat ? 0 : Math.min(1, Math.max(0, (Math.abs(edge) - 0.78) / 0.2)))
         const kind = (/** @type {Side | null} */ side) => (!side ? -2 : side.print.tex ? -1 : side.print.layer ?? -2)
         gl.uniform2f(bent.at.kinds, kind(front), kind(behind))
         gl.uniform4f(bent.at.frontBox, ...(front?.box ?? /** @type {const} */ ([0, 0, 1, 1])))
@@ -294,6 +404,25 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
         } else gl.uniform4f(bent.at.shade, 0, 0, 0, 1)
         gl.drawElements(gl.TRIANGLES, corners, gl.UNSIGNED_SHORT, 0)
       }
+      // The table comes last, for the card to leave out what the book is over: covering the whole canvas took longer than the book.
+      gl.disable(gl.SCISSOR_TEST)
+      gl.bindVertexArray(square)
+      gl.depthRange(1, 1)
+      gl.useProgram(table.made)
+      gl.uniform2f(table.at.screen, canvas.width, canvas.height)
+      gl.uniform3f(table.at.closer, 1, 0, 0)
+      gl.uniform4f(table.at.box, 0, 0, canvas.width, canvas.height)
+      gl.uniform3f(table.at.room, ...room)
+      gl.uniform4f(table.at.look, light, width * closer.size, 0, 0)
+      const ends = [spine - (lies[0] ? width + read : 0), spine + (lies[1] ? width + left : 0)].map((x) => (x - canvas.width / 2) * closer.size + canvas.width / 2 + closer.x)
+      const middle = (top + height / 2 - canvas.height / 2) * closer.size + canvas.height / 2 + closer.y
+      gl.uniform4f(table.at.book, (ends[0] + ends[1]) / 2, middle, (ends[1] - ends[0]) / 2, (height / 2) * closer.size)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      gl.depthRange(0, 1)
+      if (!less) return
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
+      gl.blitFramebuffer(0, 0, wide, tall, 0, 0, canvas.width, canvas.height, gl.COLOR_BUFFER_BIT, gl.LINEAR)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     },
     /** Lets go of the card, once the volume is back in its place: on a telephone that stops the page for a quarter of a second. */
     end: () => void setTimeout(() => gl.getExtension('WEBGL_lose_context')?.loseContext(), BACK)

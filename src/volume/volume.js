@@ -1,8 +1,8 @@
 // Builds a complete, articulated, disposable 3D Volume object (manga tankōbon or stapled comic)
 // from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
 import { CanvasTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace } from 'three'
-import { createComicGeometry, createMangaGeometry, triangleCount } from './geometry.js'
-import { createCoverMaterial, createPaperMaterial, createStapleMaterial } from './materials.js'
+import { createComicGeometry, createMangaGeometry, createShadowGeometry, triangleCount } from './geometry.js'
+import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, grain } from './materials.js'
 import { metricsOf, wearOf } from './metrics.js'
 
 /**
@@ -13,6 +13,7 @@ import { metricsOf, wearOf } from './metrics.js'
 /**
  * @typedef {{
  *   group: Group,
+ *   shadow: Mesh,
  *   frontPivot: Group,
  *   volume: Volume,
  *   metrics: VolumeMetrics,
@@ -20,9 +21,12 @@ import { metricsOf, wearOf } from './metrics.js'
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
  *   setPage: (picture: import('./dress.js').Canvas) => void,
  *   setInside: (picture: import('./dress.js').Canvas, page?: boolean) => void,
+ *   setCover: (pictures: { front?: import('./dress.js').Canvas, spine?: import('./dress.js').Canvas, back?: import('./dress.js').Canvas }) => void,
+ *   setFine: (on: boolean) => void,
+ *   setHeld: (on: boolean) => void,
  *   setFocus: (much: number) => void,
  *   dispose: () => void
- * }} VolumeObject
+ * }} VolumeObject `shadow`: what it leaves on the thing behind it, drawn once those are; `setCover`: its cover anew, with other pixels; `setFine`: with all that is only seen from near; `setHeld`: in the hand, at its own size, where a comic's staples are seen
  */
 
 /**
@@ -47,12 +51,13 @@ function makeTexture(source, anisotropy) {
  * @param {{
  *   room: import('three').Texture,
  *   anisotropy?: number,
+ *   fine?: boolean,
  *   frontCover: import('./dress.js').Canvas,
  *   dress: import('./dress.js').Dress
  * }} options `dress`: what the rest of it wears
  * @returns {VolumeObject}
  */
-export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, dress }) {
+export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress }) {
   const metrics = metricsOf(volume)
   const wear = wearOf(volume.id)
   const group = new Group()
@@ -69,9 +74,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, d
   const trackMat = (/** @type {import('three').ShaderMaterial} */ m) => (materials.push(m), m)
   const trackTex = (/** @type {import('three').Texture} */ t) => (textures.push(t), t)
 
-  const frontTex = trackTex(makeTexture(frontCover, anisotropy))
-  const backTex = trackTex(makeTexture(dress.back, anisotropy))
-  const spineTex = trackTex(makeTexture(dress.spine, anisotropy))
+  const outside = { front: makeTexture(frontCover, anisotropy), spine: makeTexture(dress.spine, anisotropy), back: makeTexture(dress.back, anisotropy) }
   const blockTex = trackTex(makeTexture(dress.block, anisotropy))
   let pageTex = makeTexture(dress.page ?? dress.inside, anisotropy)
 
@@ -79,14 +82,16 @@ export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, d
   frontPivot.name = 'frontPivot'
 
   const isComic = metrics.kind === 'comic'
-  const gloss = isComic ? 0.88 : 0.34
-  const wide = isComic ? 0.1 : 0.28
+  // A stapled comic is glossy; the jacket of a manga is soft; a bound book is between both.
+  const gloss = { comic: 0.82, book: 0.55, manga: 0.3 }[metrics.kind]
+  const { width, height, thickness, openSign } = metrics
+  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain() }
 
-  const frontMat = trackMat(createCoverMaterial({ room, map: frontTex, gloss, wide, sheen: wear.sheen, wear: wear.edgeWear, openSign: metrics.openSign }))
-  const backMat = trackMat(createCoverMaterial({ room, map: backTex, gloss: gloss * 0.92, wide: wide + 0.03, sheen: wear.sheen, wear: wear.edgeWear, openSign: metrics.openSign }))
-  const spineMat = trackMat(createCoverMaterial({ room, map: spineTex, gloss: gloss * 0.85, wide: wide + 0.04, sheen: wear.sheen, wear: wear.spineRub, openSign: metrics.openSign }))
-  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, isPageBlock: true, openSign: metrics.openSign }))
-  const pageMat = trackMat(createPaperMaterial({ room, map: pageTex, gutterSide: metrics.spineSide, openSign: metrics.openSign }))
+  const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isComic ? 0.55 : 1 }))
+  const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isComic ? 0.55 : 1 }))
+  const spineMat = trackMat(createCoverMaterial({ ...card, map: outside.spine, size: [thickness, height], rounded: true }))
+  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [width / 2, height / 2, Math.max(0.06, thickness / 2 - 0.03)], openSign, fine }))
+  const pageMat = trackMat(createPaperMaterial({ room, map: pageTex, gutterSide: metrics.spineSide, openSign, fine }))
 
   /** @type {import('three').ShaderMaterial[]} */
   const flexMaterials = [frontMat]
@@ -99,6 +104,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, d
   let insideMat
   /** @type {Mesh | null} */
   let flap = null
+  /** @type {Mesh | null} */
+  let staples = null
 
   if (isComic) {
     const g = createComicGeometry(metrics)
@@ -112,7 +119,9 @@ export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, d
     group.add(new Mesh(trackGeo(g.spine), spineMat))
     group.add(new Mesh(trackGeo(g.backCover), backMat))
     group.add(new Mesh(trackGeo(g.pageBlock), blockMat))
-    group.add(new Mesh(trackGeo(g.staples), stapleMat))
+    staples = new Mesh(trackGeo(g.staples), stapleMat)
+    staples.visible = false
+    group.add(staples)
     firstPageMesh = new Mesh(trackGeo(g.firstPage), pageMat)
     firstPageMesh.visible = false
     group.add(firstPageMesh)
@@ -126,7 +135,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, d
     const boardTex = trackTex(makeTexture(dress.inside, 1))
     const flapTex = trackTex(makeTexture(dress.flap ?? dress.back, anisotropy))
     const boardMat = trackMat(createPaperMaterial({ room, map: boardTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
-    const flapMat = trackMat(createCoverMaterial({ room, map: flapTex, gloss: 0.25, wide: 0.32, sheen: wear.sheen * 0.85, wear: wear.edgeWear, openSign: metrics.openSign }))
+    const flapMat = trackMat(createCoverMaterial({ ...card, map: flapTex, size: [metrics.flapWidth, height] }))
     insideMat = boardMat
     flexMaterials.push(boardMat, flapMat)
     flattenMaterials.push(boardMat, flapMat)
@@ -144,11 +153,39 @@ export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, d
     frontPivot.add(new Mesh(trackGeo(g.innerBoard), boardMat))
     flap = new Mesh(trackGeo(g.flap), flapMat)
     frontPivot.add(flap)
-    frontPivot.add(new Mesh(trackGeo(g.edgeCap), frontMat))
+    frontPivot.add(new Mesh(trackGeo(g.edgeCap), flapMat))
     group.add(frontPivot)
   }
 
+  // It is drawn apart, after what it falls on.
+  const shadow = new Mesh(trackGeo(createShadowGeometry(metrics)), trackMat(createShadowMaterial()))
+
   let disposed = false
+
+  /** @type {VolumeObject['setCover']} */
+  function setCover(pictures) {
+    if (disposed) return
+    for (const [part, material] of /** @type {const} */ ([['front', frontMat], ['spine', spineMat], ['back', backMat]])) {
+      const picture = pictures[part]
+      if (!picture || outside[part].image === picture) continue
+      outside[part].dispose()
+      outside[part] = makeTexture(picture, anisotropy)
+      material.uniforms.uMap.value = outside[part]
+    }
+  }
+  /** @param {boolean} on */
+  function setHeld(on) {
+    if (staples) staples.visible = on
+  }
+  /** @param {boolean} on */
+  function setFine(on) {
+    for (const m of materials) {
+      if (!m.defines || !('uRoom' in m.uniforms) || ('FINE' in m.defines) === on) continue
+      if (on) m.defines.FINE = 1
+      else delete m.defines.FINE
+      m.needsUpdate = true
+    }
+  }
 
   /** Replaces the interior first page picture . @param {import('./dress.js').Canvas} picture */
   function setPage(picture) {
@@ -197,11 +234,11 @@ export function createVolumeObject(volume, { room, anisotropy = 4, frontCover, d
     disposed = true
     for (const g of geometries) g.dispose()
     for (const m of materials) m.dispose()
-    for (const t of textures) t.dispose()
+    for (const t of [...textures, ...Object.values(outside)]) t.dispose()
     pageTex.dispose()
     insideTex?.dispose()
     group.clear()
   }
 
-  return { group, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setFocus, dispose }
+  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setCover, setFine, setHeld, setFocus, dispose }
 }

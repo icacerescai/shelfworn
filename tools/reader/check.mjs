@@ -53,6 +53,8 @@ async function gestures(t, id, rtl) {
   const W = PHONE.width
   /** `x` as if the next page were at the right. */
   const at = (/** @type {number} */ x, y = 430) => /** @type {[number, number]} */ ([rtl ? W - x : x, y])
+  /** Where that is on the page, from its spine, in its widths: the pages that are left take a little beside it. @param {number} x @param {any} s */
+  const on = (x, { bounds: { left, right } }) => (x - (rtl ? W - right : left)) / (right - left)
   const said = rtl ? 'right to left' : 'left to right'
   await setLight(t, 0)
   let s = await t.open(id)
@@ -67,7 +69,7 @@ async function gestures(t, id, rtl) {
         await touch.slide(at(x + 40), at(x), ms / 4, { press: false, lift: false })
         await wait(260)
         s = await t.state()
-        assert.ok(Math.abs(s.edge - x / W) < 0.012, `the finger is at ${x / W} and the edge at ${s.edge}`)
+        assert.ok(Math.abs(s.edge - on(x, s)) < 0.012, `the finger is at ${on(x, s)} and the edge at ${s.edge}`)
       }
       await wait(400)
       const { drawn } = await t.state()
@@ -90,7 +92,8 @@ async function gestures(t, id, rtl) {
     // Back: the page that was turned comes with the finger.
     await touch.slide(at(20), at(300), 300, { lift: false })
     await wait(260)
-    assert.ok(Math.abs((await t.state()).edge - 300 / W) < 0.012)
+    s = await t.state()
+    assert.ok(Math.abs(s.edge - on(300, s)) < 0.012)
     await touch.up()
     assert.equal((await t.rest()).page, page, 'it did not come back')
     await touch.slide(at(20), at(120), 300, { lift: false })
@@ -244,14 +247,14 @@ const PARTS = {
       await check('with the light off the page has its own colours, and with it on it is warmer and dimmer', async () => {
         const middle = async () => {
           const s = await t.rest()
-          const { data } = await sharp(await t.page.screenshot()).extract({ left: 12, top: Math.round(s.bounds.top) + 8, width: 4, height: 4 }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+          const { data } = await sharp(await t.page.screenshot()).extract({ left: Math.round(s.bounds.left + (s.bounds.right - s.bounds.left) * 0.6), top: Math.round(s.bounds.top) + 8, width: 4, height: 4 }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
           return [...data.subarray(0, 3)]
         }
         await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(1))
         await wait(60)
         const paper = [0xfd, 0xf8, 0xea] // as draw.mjs has it
         const off = await middle()
-        assert.ok(off.every((v, i) => Math.abs(v - paper[i]) <= 2), `${off} and not ${paper}`)
+        assert.ok(off.every((v, i) => v <= paper[i] + 1 && v > paper[i] * 0.97), `${off} and not ${paper}`)
         const slide = (/** @type {number} */ to) => t.page.evaluate((to) => {
           const slider = /** @type {HTMLInputElement} */ (document.querySelector('.reader-tastes input'))
           slider.value = String(to)
@@ -482,6 +485,7 @@ const PARTS = {
       await check('a CBZ of the person opens; one that does not say which way it is read, asks', async () => {
         let s = await pick(files.first)
         assert.ok(s.asks && s.openings === 6)
+        await wait(400) // it comes in over the shelf
         await has(t, whole(s), 'manga', 1)
         const [left] = await t.page.$$('.reader-ask button')
         const box = /** @type {import('puppeteer-core').BoundingBox} */ (await left.boundingBox())

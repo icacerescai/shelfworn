@@ -17,7 +17,7 @@ import { browseAllowed, browseFolders, farEnd } from './library/scan.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/': 'public' }
 /** @type {Record<string, string>} */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' }
 
 /** What a report of a problem says of this PC: no name of it, nor of anybody. */
 const ABOUT = { version: JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version, windows: `${system()} ${release()}` }

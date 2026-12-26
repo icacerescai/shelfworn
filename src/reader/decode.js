@@ -1,6 +1,4 @@
 // Works for the reader away from the page, in a worker. It opens the pictures of the pages: as large as they are seen, and very small, for when they go past.
-// And it works out the sound of paper, once.
-import { makePaper } from './paper.js'
 
 /** @typedef {{ job: number, blob: Blob, one: [number, number] | null, double: [number, number] | null, small: [number, number] | null, keep: boolean, cover?: number }} Job `cover`: instead of all that, only a file with the front of the volume so many pixels wide; `one` and `double`: the room a page has, and a drawing over two; `keep`: give the small one back as a file too */
 /** @typedef {{ job: number, error?: string, width: number, height: number, sharp?: ImageBitmap, small?: ImageBitmap, file?: Blob }} Done */
@@ -42,11 +40,7 @@ async function open({ job, blob, one, double, small, keep, cover }) {
 }
 
 const here = /** @type {any} */ (self)
-here.onmessage = async (/** @type {MessageEvent<Job | { rate: number }>} */ { data }) => {
-  if ('rate' in data) {
-    const pieces = makePaper(data.rate)
-    return here.postMessage(pieces, Object.values(pieces).flat().map((d) => d.buffer))
-  }
+here.onmessage = async (/** @type {MessageEvent<Job>} */ { data }) => {
   const done = await open(data).catch((error) => /** @type {Done} */ ({ job: data.job, error: String(error), width: 0, height: 0 }))
   here.postMessage(done, [done.sharp, done.small].filter(Boolean))
 }

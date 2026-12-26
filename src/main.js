@@ -162,6 +162,8 @@ const rowsNow = () => createRows(things(), orderNow(collection), collection !== 
 let rows = rowsNow()
 /** @param {Thing} thing @returns {import('./comics.js').Item | null} */
 const volumeOf = (thing) => (thing?.volume ? /** @type {import('./comics.js').Item} */ (thing) : null)
+/** The volume in the hand, shut, to be turned and looked at. */
+const inHand = () => comics?.inHand() ?? null
 /** What is said over the discs: src/notices.js. */
 const notices = createNotices((notice) => {
   const note = $('note')
@@ -1341,7 +1343,7 @@ const mixed = (/** @type {number} */ a, /** @type {number} */ b, /** @type {numb
 function shelfView() {
   // A volume is read as large as the window, whatever the shelf's size and place were.
   const out = comics?.away() ?? 0
-  return { fov: lensAt(mix), wide: through().wide, zoom: { z: mixed(zoom.z, 1, out), x: mixed(zoom.x + serpent.view().moved, 0, out), y: mixed(zoom.y, 0, out) }, slide: through().x * (1 - out) }
+  return { fov: lensAt(mix), wide: through().wide, zoom: { z: mixed(zoom.z, 1, out), x: mixed(zoom.x + serpent.view().moved, 0, out), y: mixed(zoom.y, 0, out) }, slide: through().x * (1 - out), dusk: out }
 }
 /** @param {boolean} [onlyDiscs] when nothing else moved since the last picture */
 function render(onlyDiscs = false) {
@@ -1617,16 +1619,18 @@ function controls() {
   const c = state.chosen
   // Others came: they are shown, whatever brought them.
   if ($('views').hidden !== Boolean(c) || $('play').hidden === Boolean(c?.opening)) hud.come()
-  $('views').hidden = Boolean(c)
-  $('close-up').hidden = !c
+  const volume = inHand()
+  $('views').hidden = Boolean(c || volume)
+  $('close-up').hidden = !(c || volume)
   $('play').hidden = !c?.opening
+  $('read').hidden = !volume
   $('disc-pad-hint').hidden = !(c?.opening && isDouble(c.album))
   for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view))
   drawMedia()
   const mine = now.playing && now.albumId === c?.album.id
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
-  caption = c ? `${c.album.title} · ${c.album.artist}` : 'Shelfworn'
+  caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? 'Shelfworn'
   if (!running) document.title = caption
 }
 
@@ -1648,7 +1652,7 @@ const nextOrder = () => {
 /** @param {import('./order.js').Order} by */
 function orderBy(by) {
   // By use, choosing it again puts them in order again.
-  if (state.then || !ordersFor(collection).includes(by) || (by === rows.by() && by !== 'recent')) return
+  if (state.then || comics?.holds() || !ordersFor(collection).includes(by) || (by === rows.by() && by !== 'recent')) return
   touches.did('order')
   const sounding = state.chosen ? -1 : placed.findIndex((p) => p.seen && p.album === now.albumId)
   const moved = rows.change(by, slots[sounding] ?? Math.round(state.goal))
@@ -1767,8 +1771,8 @@ function choose(/** @type {number} */ slot) {
     // It comes out of the shelf as it is: there is no other picture to go to.
     if (state.chosen || state.then || !comics || comics.holds()) return
     state.goal = slot
-    touches.did('take')
-    comics.take(volume, slot)
+    comics.take(volume, slot) // it is heard as the paper it is, and not as a case
+    if (touching() && !restful.matches) shake?.(12)
     return wake()
   }
   if (state.chosen) state.goal = slot // so the next arrow counts from there
@@ -1786,7 +1790,7 @@ function goToSounding(close = false) {
 
 /** Goes to one album, the short way round. @param {number} at its place in the row */
 function goTo(at) {
-  if (at < 0 || state.then || state.chosen?.album === rows.album(at)) return
+  if (at < 0 || state.then || comics?.holds() || state.chosen?.album === rows.album(at)) return
   goToSlot(slotOf(at))
 }
 /** The nearest of its places on the shelf, which goes round. @param {number} at */
@@ -1810,7 +1814,7 @@ function goToSlot(slot) {
 
 /** To the first disc of the next group, or of the one before. @param {1 | -1} by */
 function goToGroup(by) {
-  if (state.then) return
+  if (state.then || comics?.holds()) return
   const says = groupsNow()
   const front = Math.round(state.goal)
   const firstOf = (/** @type {number} */ slot) => Boolean(says[albumAt(slot, says.length)])
@@ -1825,23 +1829,27 @@ function goToGroup(by) {
   goToSlot(slot)
 }
 
+/** How loud what the hand does is, from 0 to 1, and whether it is heard at all. */
+const touchLevel = () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0))
+const touching = () => remember('touches') !== 'off'
+const shake = matchMedia('(pointer: coarse)').matches && 'vibrate' in navigator ? (/** @type {number} */ ms) => navigator.vibrate(ms) : null
 /** The small sounds of what the hand does, and the touch that goes with each on a telephone that can. */
 const touches = createTouches({
   sound, now,
-  level: () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)),
-  on: () => remember('touches') !== 'off',
+  level: touchLevel,
+  on: touching,
   async open() {
     const context = new AudioContext({ latencyHint: 'interactive' })
     const { loadSounds } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
     return { context, files: await loadSounds(context) }
   },
   music: () => player.loudness?.() ?? null,
-  vibrate: matchMedia('(pointer: coarse)').matches && 'vibrate' in navigator ? (ms) => navigator.vibrate(ms) : null,
+  vibrate: shake,
   still: () => restful.matches
 })
 for (const what of ['pointerdown', 'keydown']) addEventListener(what, touches.wake)
 // Last, when what the button does has been heard already if it has a sound of its own.
-addEventListener('click', (e) => e.target instanceof Element && e.target.closest('button') && touches.did('button'))
+addEventListener('click', (e) => e.target instanceof Element && e.target.closest('button:not(#read)') && touches.did('button'))
 addEventListener('close', (e) => e.target instanceof HTMLDialogElement && touches.did('shut'), true)
 addEventListener('keyup', () => {
   if (!keyboard.repeats) return
@@ -2149,21 +2157,28 @@ function endRing(/** @type {boolean} */ seeks) {
   seeking = null
   wake()
 }
+/** What is under a point of the page, or -1. With a volume in the hand the shelf is dark, and there is nothing else. @param {number} x @param {number} y */
+function under(x, y) {
+  const i = stage.pick(placed, x, y)
+  return inHand() && !comics?.isOut(slots[i]) ? -1 : i
+}
 /** What fingers do. A mouse and a pen have their own way, below. */
 const fingers = createTouchGestures({
   still: () => restful.matches,
   view: () => ({
-    chosen: state.chosen !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, zoom: zoom.toZ, normal: normalSize(), busy: Boolean(state.then),
+    // A volume in the hand is a case that is shut: it is turned, comes closer, and a tap on it is the next step.
+    chosen: state.chosen !== null || inHand() !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, ...(inHand() ? { zoom: comics?.closeness() ?? 1, normal: 1 } : { zoom: zoom.toZ, normal: normalSize() }), busy: Boolean(state.then),
     width: canvas.clientWidth, height: canvas.clientHeight, pull: viewOf(state.view).pull, heavy: heavy(pullScale(canvas.clientWidth)), rows: viewOf(state.view).rows ?? 0
   }),
-  pick: (x, y) => stage.pick(placed, x, y),
+  pick: under,
   onList: (x, y) => listUnder(x, y) !== null,
   trackAt: (x, y) => (state.chosen?.list ? rowAtTouch(state.chosen.list.layout, listUnder(x, y)) : -1),
   onDisc: (x, y) => (stage.onDisc(placed[0], x, y) ? stage.discUnder(placed[0], x, y) : -1),
   onRing: (x, y) => byRing(x, y, 1.2),
-  snapshot: () => ({ goal: state.goal, side: state.side, gone, yaw: state.chosen?.yaw ?? 0, pitch: state.chosen?.pitch ?? 0 }),
+  snapshot: () => ({ goal: state.goal, side: state.side, gone, yaw: state.chosen?.yaw ?? 0, pitch: state.chosen?.pitch ?? 0, facing: comics?.facing() }),
   restore(was) {
-    const { goal, side, gone: rowsGone, yaw, pitch } = /** @type {{ goal: number, side: number, gone: number, yaw: number, pitch: number }} */ (was)
+    const { goal, side, gone: rowsGone, yaw, pitch, facing } = /** @type {{ goal: number, side: number, gone: number, yaw: number, pitch: number, facing?: { yaw: number, pitch: number } }} */ (was)
+    if (inHand()) return void comics?.facing(facing)
     if (state.chosen) return void Object.assign(state.chosen, { yaw, pitch })
     if (gone !== rowsGone) changeRow(rowsGone - gone)
     Object.assign(state, { goal, side })
@@ -2179,22 +2194,23 @@ const fingers = createTouchGestures({
     if (state.chosen) playDisc(state.chosen, disc)
     showRing()
   },
-  toggleLid,
+  toggleLid: () => (inHand() ? comics?.open() : toggleLid()),
   hudTap() {
     if (!hud.shown()) hintSeen()
     hud.tapped(TOUCH_STAY)
   },
-  onEdge: (y) => handheld && y >= $(state.chosen ? 'close-up' : 'views').getBoundingClientRect().top,
+  onEdge: (y) => handheld && y >= $(state.chosen || inHand() ? 'close-up' : 'views').getBoundingClientRect().top,
   hudBring() {
     hintSeen()
     hud.come(TOUCH_STAY)
   },
   goToSounding: () => goToSounding(),
-  zoomBy: (times, x, y) => zoomBy(times, x, y, true),
-  zoomNormal,
-  moveZoom: (x, y) => moveZoom(x, y),
+  zoomBy: (times, x, y) => (inHand() ? comics?.closer(times) ?? 1 : zoomBy(times, x, y, true)),
+  zoomNormal: () => (inHand() ? void comics?.closer() : zoomNormal()),
+  moveZoom: (x, y) => (inHand() ? undefined : moveZoom(x, y)),
   orbit: (dx, dy, dt) => turnCase(dx, dy, dt, Math.min(canvas.clientWidth, canvas.clientHeight)),
   stopInertia() {
+    if (inHand()) comics?.hold(true)
     if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0
   },
   scroll: goAlong,
@@ -2219,10 +2235,11 @@ const scratch = bindScratch(canvas, player, now, {
 for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']])) {
   canvas.addEventListener(what, (e) => {
     if (e.pointerType !== 'touch') return
-    if (does === 'down' && comics?.holds()) return
+    if (does === 'down' && comics?.holds() && !inHand()) return
     if (does === 'down') canvas.setPointerCapture(e.pointerId)
     fingers[does]({ id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp })
     hand.down = fingers.active()
+    if (inHand()) comics?.hold(hand.down, false)
     if (!hand.down) keep() // also when Android took the fingers away
     if (!hand.down && !state.chosen) settleSoon()
   })
@@ -2230,6 +2247,7 @@ for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['poi
 
 /** Turns the case close up with the hand. @param {number} dx @param {number} dy @param {number} dt @param {number} across how many pixels are a whole hand's way */
 function turnCase(dx, dy, dt, across) {
+  if (inHand()) return comics?.turnBy(dx / across, dy / across, dt)
   const c = state.chosen
   if (!c) return
   const k = 3.4 / across
@@ -2254,11 +2272,12 @@ function goAlong(along, down, settles = true) {
 /** How far a click may stray, in pixels. */
 const SLACK = 5
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button > 1 || !e.isPrimary || e.pointerType === 'touch' || comics?.holds()) return
+  if (e.button > 1 || !e.isPrimary || e.pointerType === 'touch' || (comics?.holds() && !inHand())) return
   canvas.setPointerCapture(e.pointerId)
   const moves = e.ctrlKey || e.button === 1
   Object.assign(hand, { down: true, moves, rings: !moves && onRing(e.clientX, e.clientY), x: e.clientX, y: e.clientY, far: 0, at: performance.now() })
   if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0
+  if (inHand()) comics?.hold(true)
   if (hand.rings) {
     clearTimeout(landing) // the keys' own jump
     ringTo(e.clientX, e.clientY, true)
@@ -2269,7 +2288,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (hand.rings) return ringTo(e.clientX, e.clientY)
   showRing()
   if (!hand.down) {
-    canvas.classList.toggle('over', !state.then && !e.ctrlKey && stage.pick(placed, e.clientX, e.clientY) >= 0)
+    canvas.classList.toggle('over', !state.then && !e.ctrlKey && under(e.clientX, e.clientY) >= 0)
     reachFor(trackUnder(e.clientX, e.clientY))
     return
   }
@@ -2278,6 +2297,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dt = Math.max(0.004, (performance.now() - hand.at) / 1000)
   Object.assign(hand, { x: e.clientX, y: e.clientY, at: performance.now(), far: hand.far + Math.hypot(dx, dy) })
   const c = state.chosen
+  if (hand.moves && inHand()) return
   if (hand.moves) {
     canvas.classList.toggle('dragging', zoom.toZ > 1)
     return moveZoom((2 * dx) / canvas.clientWidth, (-2 * dy) / canvas.clientHeight)
@@ -2285,7 +2305,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (hand.far < SLACK) return
   canvas.classList.add('dragging')
   reachFor(-1)
-  if (c) turnCase(dx, dy, dt, canvas.clientHeight)
+  if (c || inHand()) turnCase(dx, dy, dt, canvas.clientHeight)
   else {
     const { pull, rows } = viewOf(state.view)
     const [across, down] = heavy()
@@ -2304,13 +2324,16 @@ canvas.addEventListener('pointerup', (e) => {
     return endRing(true)
   }
   // A hand that stopped before letting go does not throw the case.
-  if (state.chosen && performance.now() - hand.at > 90) state.chosen.dyaw = state.chosen.dpitch = 0
+  const stopped = performance.now() - hand.at > 90
+  if (state.chosen && stopped) state.chosen.dyaw = state.chosen.dpitch = 0
+  if (inHand()) comics?.hold(false, stopped)
   wake()
   if (!clicked || state.then) return
-  const i = stage.pick(placed, e.clientX, e.clientY)
+  const i = under(e.clientX, e.clientY)
   if (i < 0) {
     // Twice on nothing: back to normal size, or at it, to the disc that sounds.
     if (e.timeStamp - hand.missed >= 450) hud.come(LONGER)
+    else if (inHand()) comics?.closer()
     else if (zoom.toZ !== normalSize()) zoomNormal()
     else goToSounding()
     hand.missed = e.timeStamp
@@ -2321,6 +2344,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (c && track) playTrack(c.album.id, track.id)
   else if (c?.opening && stage.onDisc(placed[0], e.clientX, e.clientY)) playDisc(c, stage.discUnder(placed[0], e.clientX, e.clientY))
   else if (c) toggleLid()
+  else if (inHand()) comics?.open()
   else choose(slots[i])
   showRing()
 })
@@ -2328,15 +2352,18 @@ canvas.addEventListener('pointercancel', (e) => {
   if (e.pointerType === 'touch') return
   if (hand.rings) seeking = null
   hand.down = hand.rings = false
+  if (inHand()) comics?.hold(false)
 })
 // Ctrl and the wheel, or two fingers on the touchpad, which Chrome reports the same way. Anywhere on the page, or the browser would do its own.
 addEventListener('wheel', (e) => {
   if (!e.ctrlKey) return
   e.preventDefault()
-  if (document.querySelector('dialog[open]') || state.then || comics?.holds()) return
+  if (document.querySelector('dialog[open]') || state.then || (comics?.holds() && !inHand())) return
   const d = e.deltaY * (e.deltaMode ? 30 : 1)
   // Fingers send many small steps; a wheel, few and large.
-  zoomBy(Math.exp(-d * (Math.abs(d) < 40 ? 0.01 : 0.0024)), (e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+  const times = Math.exp(-d * (Math.abs(d) < 40 ? 0.01 : 0.0024))
+  if (inHand()) return void comics?.closer(times)
+  zoomBy(times, (e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
 }, { passive: false })
 // With Ctrl the hand is for the picture, also before it moves.
 for (const what of /** @type {const} */ (['keydown', 'keyup'])) {
@@ -2359,10 +2386,11 @@ function byFingers(/** @type {WheelEvent} */ e) {
 canvas.addEventListener('wheel', (e) => {
   if (e.ctrlKey) return
   e.preventDefault()
-  if (comics?.holds()) return
+  if (comics?.holds() && !inHand()) return
   // On the shelf they go along it, as a wheel does: many a mouse turns as finely as they do.
   if (byFingers(e) && state.chosen && zoom.toZ > 1) return moveZoom((-2 * e.deltaX) / canvas.clientWidth, (2 * e.deltaY) / canvas.clientHeight)
   const d = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 30 : 1)
+  if (inHand()) return comics?.nudge(d * 0.002, 0)
   if (!state.chosen) return scrollBy(Math.max(-3, Math.min(3, d * 0.0085)))
   if (readOn(d < 0 ? -1 : 1, Math.abs(d) * 0.022)) return
   if (state.chosen.opening) return setVolume(sound.level - d * 0.0004)
@@ -2382,6 +2410,7 @@ function nextTrack(by) {
 /** Enter: closer, then open, then the track the keyboard is on. */
 function enter() {
   const c = state.chosen
+  if (inHand()) return comics?.open()
   if (!c) return comics?.holds() ? undefined : choose(Math.round(state.goal))
   const track = c.opening && keyboard.used ? c.list?.tracks[c.list.over] : undefined
   if (track) playTrack(c.album.id, track.id)
@@ -2492,6 +2521,19 @@ const KEY = {
   ...Object.fromEntries(VIEWS.map(({ id }, i) => [String(i + 1), { act: () => show(id) }]))
 }
 
+/** How a direction turns a volume in the hand, sideways and up, in radians a second. @type {Record<string, [number, number] | undefined>} */
+const TURNS = { left: [-2.2, 0], right: [2.2, 0], up: [0, -1.6], down: [0, 1.6] }
+/** The keys of a volume in the hand; the music's are the shelf's. @type {Record<string, () => void>} */
+const IN_HAND = {
+  ...Object.fromEntries(Object.entries(TURNS).map(([way, by]) => [`Arrow${way[0].toUpperCase()}${way.slice(1)}`, () => by && comics?.push(...by)])),
+  Enter: () => comics?.open(),
+  Escape: () => void comics?.back(),
+  '+': () => void comics?.closer(1.25),
+  '=': () => void comics?.closer(1.25),
+  '-': () => void comics?.closer(0.8),
+  0: () => void comics?.closer()
+}
+
 keepUnderBar()
 /** What the menu can ask of the video settings. @type {import('./menu.js').Page['video']} */
 const videoPage = {
@@ -2515,7 +2557,9 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   taste,
   wear: keepWorn,
   gamepad(action) {
-    if (comics?.holds() && action !== 'back' && !['play', 'previous', 'next'].includes(action)) return
+    const turns = inHand() ? TURNS[action] : undefined
+    if (turns) return comics?.push(...turns)
+    if (comics?.holds() && action !== 'back' && !(inHand() && action === 'choose') && !['play', 'previous', 'next'].includes(action)) return
     keyboard.used = true
     if (action === 'choose') enter()
     else if (action === 'back') {
@@ -2544,6 +2588,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     wake()
   },
   camera(x, y, dt) {
+    if (inHand()) return comics?.nudge(x * dt * 2.2, y * dt * 1.6)
     // A picture that is close has no case to turn: the stick moves it, as Ctrl and the arrows do.
     if (!state.chosen) return void (zoom.toZ > 1 && moveZoom(-x * dt * 1.4, y * dt * 1.4, true))
     pinHere()
@@ -2663,9 +2708,7 @@ function drawTutorial() {
   const pad = menu.padLabels()
   const mode = pad ? 'pad' : touched ? 'touch' : 'pointer'
   const comic = collection === 'comics'
-  // Of the comics nothing is played: until one is taken out, that is what is said.
-  const about = comic && TUTORIAL_STEPS[step] === 'play' ? 'open' : TUTORIAL_STEPS[step]
-  const said = (/** @type {string} */ what) => words[/** @type {keyof typeof words} */ (`tutorial_${about}_${mode}${what}`)]
+  const said = (/** @type {string} */ what) => words[/** @type {keyof typeof words} */ (`tutorial_${TUTORIAL_STEPS[step]}_${mode}${what}`)]
   let text = (collection === 'music' ? '' : said(comic ? '_comics' : '_all')) || said('') || ''
   if (pad) {
     const [play] = pad.extra.split(' ')
@@ -2698,12 +2741,23 @@ addEventListener('keydown', (e) => {
   if (['Escape', 'Enter'].includes(e.key)) e.stopImmediatePropagation()
 })
 
-// With a volume out, only the music's keys and the way back are the shelf's; the reader has its own.
+// With a volume out, only the music's keys and the way back are the shelf's; in the hand it has its own, and the reader has others.
 const WITH_A_VOLUME = ['m', ',', '.', 'f', 'MediaPlayPause', 'MediaTrackNext', 'MediaTrackPrevious']
+/** And in the hand these too: there Space plays the music, as beside a case. */
+const AND_IN_HAND = [' ', 'o', '?', 'Tab']
 addEventListener('keydown', (e) => {
   const held = comics?.holds()
   if (!held || held === 'asking' || document.querySelector('dialog[open]')) return
-  if (!e.ctrlKey && !e.altKey && !e.metaKey && WITH_A_VOLUME.includes(e.key.length === 1 ? e.key.toLowerCase() : e.key)) return
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
+  if (!e.ctrlKey && !e.altKey && !e.metaKey && [...WITH_A_VOLUME, ...held === 'hand' ? AND_IN_HAND : []].includes(key)) return
+  if (held === 'hand') {
+    if (e.target instanceof HTMLButtonElement && e.key === 'Enter') return
+    e.stopPropagation()
+    if (e.altKey || e.metaKey || !IN_HAND[key]) return
+    e.preventDefault()
+    if (!e.repeat || (key !== 'Enter' && key !== 'Escape')) IN_HAND[key]()
+    return
+  }
   if (held === 'moving' && e.key === 'Escape') comics?.back()
   if (held === 'moving' || (e.ctrlKey && ['+', '-', '=', '0'].includes(e.key))) e.preventDefault()
   e.stopPropagation()
@@ -2767,7 +2821,8 @@ $('views').addEventListener('click', (e) => {
 $('guides').addEventListener('click', (e) => {
   for (const guide of guides.shown.values()) if (guide.e === e.target) goToSlot(guide.slot)
 })
-$('back').addEventListener('click', leave)
+$('back').addEventListener('click', () => (inHand() ? void comics?.back() : leave()))
+$('read').addEventListener('click', () => comics?.open())
 $('play').addEventListener('click', playOrPause)
 
 let still = 0
@@ -3016,19 +3071,26 @@ async function bringComics(shelf) {
         const album = albums.find((a) => a.id === now.albumId)
         return album ? { playing: () => now.playing, title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null
       },
+      moved() {
+        controls()
+        if (!inHand()) return
+        hud.come(LONGER) // the next step is there to be seen
+        tutorial.done('open')
+      },
       turned: () => wake(),
       covered(on) {
         underReader = on
         tally()
         if (on) {
           rest()
-          tutorial.done(collection === 'comics' ? 'play' : 'open')
+          if (collection === 'comics') tutorial.done('play')
         }
         else {
           render() // at once: the reader goes in this same moment
           wake()
         }
       },
+      heard: () => (touching() && !sound.muted ? touchLevel() : 0),
       failed: (text) => notices.wrong('comic', text)
     })
   }

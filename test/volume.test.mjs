@@ -5,7 +5,7 @@ import { VIEWS } from '../src/views/index.js'
 import { auditSixViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
 import { kindOf, metricsOf, thicknessOf, wearOf } from '../src/volume/metrics.js'
-import { beginClose, beginOpen, createOpenState, evaluateOpenPose, readingTarget, stepOpen } from '../src/volume/motion.js'
+import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
 
 const mangaRtl = { id: 'm-1', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns', pages: 192, rtl: true, at: 0 }
 const mangaLtr = { id: 'm-2', series: 'PAPER HARBOR', number: 3, title: 'Tide', pages: 192, rtl: false, at: 4 }
@@ -31,7 +31,7 @@ test('manga and comic dimensions match physical targets and thickness follows pa
   assert.ok(c32.thickness >= 0.3 && c32.thickness <= 0.5, `32pp comic thickness 3-5mm: ${c32.thickness}`)
   assert.ok(c60.thickness > c32.thickness && c60.thickness <= 0.52, `60pp comic thicker than 32pp: ${c60.thickness} > ${c32.thickness}`)
   assert.equal(c32.staples.length, 2)
-  assert.ok(Math.abs(c32.curve) > 0.1, 'comic has a slight curve')
+  assert.ok(Math.abs(c32.curve) > 0.01 && Math.abs(c32.curve) < 0.05, 'comic has a slight curve, that never looks like a bent sheet')
   assert.equal(kindOf({ rtl: false, pages: 28 }), 'comic')
   assert.equal(kindOf({ rtl: false, pages: 180 }), 'manga')
 })
@@ -110,7 +110,6 @@ test('take-out and opening choreography moves off shelf, opens flat facing viewe
   for (let i = 0; i < 180 && stepOpen(st, 0.016); i++);
   assert.equal(st.phase, 'open')
   const flat = evaluateOpenPose(st, shelfPose, metrics, frame)
-  assert.equal(flat.readyForReader, true)
   assert.ok(Math.abs(flat.quaternion.dot(new Quaternion())) > 0.9999, 'ends flat facing viewer')
   assert.ok(Math.abs(flat.coverAngle - Math.PI) < 0.01, 'RTL cover opens +PI')
 
@@ -119,6 +118,79 @@ test('take-out and opening choreography moves off shelf, opens flat facing viewe
   assert.equal(portraitTarget.singlePage, true)
   assert.equal(portraitTarget.x, 0)
   assert.ok(portraitTarget.z < -20)
+})
+
+const settle = (/** @type {ReturnType<typeof createOpenState>} */ st) => { for (let i = 0; i < 400 && stepOpen(st, 0.016); i++); }
+
+test('a volume taken out stays shut in the hand, opens only when asked, and closes back to the hand and then to the shelf', () => {
+  const st = createOpenState()
+  beginTake(st)
+  settle(st)
+  assert.equal(st.phase, 'held')
+  assert.deepEqual([st.pull, st.turn, st.near, st.cover], [1, 1, 0, 0])
+  for (let i = 0; i < 60; i++) stepOpen(st, 0.016)
+  assert.equal(st.phase, 'held', 'it does not open by itself')
+  beginOpen(st)
+  settle(st)
+  assert.equal(st.phase, 'open')
+  beginShut(st)
+  settle(st)
+  assert.equal(st.phase, 'held')
+  assert.equal(st.cover, 0)
+  beginClose(st)
+  settle(st)
+  assert.equal(st.phase, 'shelf')
+})
+
+test('the hand turns it as far as its back, a throw dies away, and it opens straight whatever way it was turned', () => {
+  for (const volume of [mangaRtl, comic32]) {
+    const metrics = metricsOf(volume)
+    const shelfPose = VIEWS[0].place(0, { chance: [0.5, 0.5, 0.5], slot: 0, side: 0 })
+    const frame = { fov: 30, aspect: 0.46 }
+    const faces = () => new Vector3(0, 0, 1).applyQuaternion(evaluateOpenPose(st, shelfPose, metrics, frame).quaternion).z
+    const st = createOpenState()
+    beginTake(st)
+    settle(st)
+    assert.ok(faces() > 0.85, 'its front is to the viewer')
+    const leans = new Vector3(0, 0, 1).applyQuaternion(evaluateOpenPose(st, shelfPose, metrics, frame).quaternion).x
+    assert.equal(Math.sign(leans), -metrics.spineSide, 'its spine is seen a little, at the side it is')
+    turnBy(st, Math.PI - 0.1, 0.1, 0.1)
+    assert.ok(faces() < -0.7, 'its back is')
+    settle(st)
+    assert.equal(st.yawSpeed, 0, 'it comes to rest')
+    turnBy(st, 0, 9, 0.1)
+    assert.ok(st.pitch < Math.PI / 2, 'it never goes over')
+    beginOpen(st)
+    settle(st)
+    assert.ok(Math.abs(evaluateOpenPose(st, shelfPose, metrics, frame).quaternion.dot(new Quaternion())) > 0.9999)
+  }
+})
+
+test('in the hand it is whole in any window, comes as close as it may and no closer, and a hand that rests on it stops it', () => {
+  for (const aspect of [0.46, 1, 1.78, 2.4]) for (const volume of [mangaRtl, comic32]) {
+    const m = metricsOf(volume)
+    const { z } = holdingTarget(m, { fov: 30, aspect })
+    const half = -z * Math.tan((15 * Math.PI) / 180)
+    assert.ok(m.height / 2 < half * 0.76 && m.width / 2 < half * aspect * 0.74, `${volume.id} at ${aspect}`)
+  }
+  const st = createOpenState()
+  beginTake(st)
+  settle(st)
+  let done = 1
+  for (let i = 0; i < 9; i++) done *= holdCloser(st, 1.5)
+  assert.ok(Math.abs(done - st.closer) < 1e-9 && st.closer < 3, 'what was not done is told')
+  assert.equal(holdCloser(st, 2), 1)
+  turnBy(st, 0.2, 0, 0.016)
+  const { yaw } = st
+  for (let i = 0; i < 10; i++) stepOpen(st, 0.016, true)
+  assert.equal(st.yaw, yaw)
+})
+
+test('a volume is as wide as its cover, within what books are', () => {
+  const wide = metricsOf({ ...comic32, shape: 1.4 })
+  assert.ok(Math.abs(wide.height / wide.width - 1.4) < 0.01)
+  assert.ok(metricsOf({ ...comic32, shape: 0.5 }).width < 22)
+  assert.ok(metricsOf({ ...comic32, shape: 9 }).width > 13)
 })
 
 test('six-view audit runs against unmodified src/views/ and detects real mixed-size issues', () => {

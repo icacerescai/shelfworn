@@ -87,7 +87,7 @@ export function createCompanionDisc(disc, { room, anisotropy = 4, glbParts = nul
 
   const printMat = glbParts && glbParts.print
     ? createDiscPrintMaterial(room, coverTex)
-    : createCoverMaterial({ room, map: coverTex, gloss: 0.42, wide: 0.22, sheen: 0.9, wear: 0.08 })
+    : createCoverMaterial({ room, map: coverTex, gloss: 0.42, sheen: 0.9 })
   const shellMat = createCaseShellMaterial(room)
   mats.push(printMat, shellMat)
 

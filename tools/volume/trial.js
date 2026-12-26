@@ -409,7 +409,7 @@ function applyOpenPose() {
     child.visible = pose.flatness < 0.92
   }
 
-  const phaseText = pose.readyForReader
+  const phaseText = openState.phase === 'open'
     ? 'Flat & facing viewer — reader takes over here'
     : `pull ${Math.round(openState.pull * 100)}% · turn ${Math.round(openState.turn * 100)}% · open ${Math.round(openState.cover * 100)}%`
   setCaption(
@@ -497,9 +497,9 @@ function buildSeriesProposal() {
     const boardTex = makeBoardTex(active ? '#231428' : '#1c2f36')
     const topTex = makeBoardTex('#e6dcc8') // cream paper edges glimpsed at top of slipcase!
     const geo = new BoxGeometry(w, h, d)
-    const spineMat = createCoverMaterial({ room: stage.room, map: spineTex, gloss: 0.32, wide: 0.26, sheen: 1.0 })
-    const sideMat = createCoverMaterial({ room: stage.room, map: boardTex, gloss: 0.22, wide: 0.34, sheen: 0.8 })
-    const topMat = createCoverMaterial({ room: stage.room, map: topTex, gloss: 0.1, wide: 0.45, sheen: 0.5 })
+    const spineMat = createCoverMaterial({ room: stage.room, map: spineTex, gloss: 0.32, sheen: 1.0 })
+    const sideMat = createCoverMaterial({ room: stage.room, map: boardTex, gloss: 0.22, sheen: 0.8 })
+    const topMat = createCoverMaterial({ room: stage.room, map: topTex, gloss: 0.1, sheen: 0.5 })
     // BoxGeometry face order: +x, -x, +y, -y, +z (spine facing viewer), -z
     const mesh = new Mesh(geo, [sideMat, sideMat, topMat, sideMat, spineMat, sideMat])
     disposers.push(() => {
