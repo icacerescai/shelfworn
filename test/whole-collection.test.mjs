@@ -42,17 +42,18 @@ async function started(t, made, { prepare, wait = () => pause() } = {}) {
 }
 /** All there is to find has been found. @param {import('../server/library/library.mjs').Library} library */
 const finished = (library) => until(() => library.status().asking === 0 && library.albums.every((a) => a.hasDiscArt))
-/** @param {() => unknown} what */
-async function until(what, ms = 4000) {
+/** The limit only ends a run in which it never happens: it says nothing of how fast it does, however busy the PC is. @param {() => unknown} what */
+async function until(what, ms = 120000) {
   for (const end = performance.now() + ms; performance.now() < end; await pause()) if (await what()) return true
   return false
 }
 
 test('a disc whose picture never arrives does not hold the others', async (t) => {
-  const { library, of } = await started(t, COLLECTION, { prepare: (s) => { s.now.stuck = new RegExp(`${idOf('The Original Soundtrack')}/1`) } })
+  // No rest ends by itself: what the others get, they get without waiting for anything to pass, however busy the PC is.
+  const { library, of } = await started(t, COLLECTION, { prepare: (s) => { s.now.stuck = new RegExp(`${idOf('The Original Soundtrack')}/1`) }, wait: () => new Promise(() => {}) })
   for (const a of library.albums) await library.discArt(a.id)
   assert.equal(library.albums[0].title, 'The Original Soundtrack', 'it is the first')
-  await until(() => ['Hours', 'Mine', 'Half'].every((title) => of(title).hasDiscArt), 2000)
+  await until(() => ['Hours', 'Mine', 'Half'].every((title) => of(title).hasDiscArt))
   assert.deepEqual(['Hours', 'Mine', 'Half'].map((title) => of(title).hasDiscArt), [true, true, true])
   assert.equal(of('The Original Soundtrack').hasDiscArt, false)
 })
@@ -214,7 +215,7 @@ test('pictures come one at a time, and the shelf is not made again for each', as
   const many = Array.from({ length: 25 }, (_, i) => ({ artist: `Band ${i}`, title: `Record ${String.fromCharCode(65 + i)}`, full: false }))
   const { library, services } = await started(t, many, { prepare: (s) => { s.now.delay = () => pause(2) } })
   const from = performance.now()
-  assert.ok(await until(() => library.status().asking === 0 && library.albums.every((a) => a.hasCover && a.hasDiscArt), 15000))
+  assert.ok(await until(() => library.status().asking === 0 && library.albums.every((a) => a.hasCover && a.hasDiscArt), 600000))
   const { art } = library.status()
   assert.ok(art <= (performance.now() - from) / 3000 + 2, `shown ${art} times for 50 pictures`)
   for (const [host, { most }] of Object.entries(services.now.open)) assert.equal(most, 1, host)

@@ -91,12 +91,14 @@ test('what comes out is plain lines, few and short, whatever went in', () => {
   assert.deepEqual(lyricsIn(`[00:01.00]${tag}`)?.lines, [tag], 'it is text, and stays text')
   assert.deepEqual(lyricsIn('a\u0000b\u001b[31mc\u202edef\u2066')?.lines, ['a b [31mc def'])
   for (const text of ['', ' \n\n\t\n', '[00:01.00]\n[00:02.00]  ', '[ar:Nobody]\n[by:x]', '\0\0\0']) assert.equal(lyricsIn(text), null, JSON.stringify(text))
-  const began = performance.now()
+  // What the reading costs, not how long the PC takes to get round to it.
+  const began = process.cpuUsage()
   const huge = lyricsIn('[00:01.00]line\n'.repeat(400000))
   assert.ok(huge && huge.lines.length <= MOST.lines && huge.times?.length === huge.lines.length)
   assert.equal(lyricsIn('x'.repeat(5e6))?.lines[0].length, MOST.letters)
   for (const bad of ['[00:01.00]'.repeat(200000), '['.repeat(1e6), '<00:01'.repeat(200000), `[a:${' '.repeat(1e6)}`, ' '.repeat(1e6), `${'\n'.repeat(1e6)}end`]) lyricsIn(bad)
-  assert.ok(performance.now() - began < 2000, `${performance.now() - began} ms`)
+  const { user, system } = process.cpuUsage(began)
+  assert.ok(user + system < 2_000_000, `${(user + system) / 1000} ms of work`)
 })
 
 test('broken and cut frames say nothing, or what they can', async () => {
