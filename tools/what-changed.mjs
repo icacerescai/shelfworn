@@ -7,9 +7,9 @@ import { pathToFileURL } from 'node:url'
 
 /**
  * page: the shelf in a browser. program: the same in Electron. site: the website. upgrade: the installer over a published
- * version. android: the app for Android. The types, the style and the unit tests are not here: they run for every change.
+ * version. android: the app for Android. orca: the Orca sidebar plugin. The types, the style and the unit tests are not here: they run for every change.
  */
-export const GROUPS = /** @type {const} */ (['page', 'program', 'site', 'upgrade', 'android'])
+export const GROUPS = /** @type {const} */ (['page', 'program', 'site', 'upgrade', 'android', 'orca'])
 /** @typedef {(typeof GROUPS)[number]} Group */
 
 /** The first line that fits a file says what it can break. @type {[RegExp, Group[]][]} */
@@ -20,6 +20,7 @@ const BREAKS = [
   [/^web\/(?!discs\/)/, ['site']],
   [/^android\/web\//, ['page', 'android']],
   [/^android\//, ['android']],
+  [/^orca\//, ['orca']],
   [/^desktop\//, ['program', 'upgrade']],
   [/^tools\/android-(apk|device|tones)\.mjs$/, ['android']],
   [/^tools\/upgrade[^/]*$/, ['upgrade']],

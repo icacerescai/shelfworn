@@ -3,5 +3,5 @@
     "target": "ES2024", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "allowJs": true, "checkJs": true, "noEmit": true, "strict": true, "skipLibCheck": true, "types": ["node"]
   },
-  "include": ["src", "server", "desktop", "test", "tools", "web/app", "web/tools", "web/build.mjs", "android/web"]
+  "include": ["src", "server", "desktop", "test", "tools", "web/app", "web/tools", "web/build.mjs", "android/web", "orca/panel/src", "orca/worker", "orca/tools", "orca/test", "orca/build.mjs"]
 }

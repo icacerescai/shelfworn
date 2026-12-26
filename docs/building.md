@@ -47,6 +47,10 @@ The one to sign and publish is `Shelfworn-release-unsigned-apk`, of the `checks`
 
 `npm run android:web` makes only its page, in `dist/android/`. `node tools/android.mjs` goes through that page in a hidden browser, with a made-up telephone behind it; `node tools/android-device.mjs <apk>` goes through the app itself on an emulator, and GitHub runs it for each change that can break it. The tests of its Kotlin half on a device (`:app:connectedDebugAndroidTest`) need the songs that `node tools/android-tones.mjs` makes, with ffmpeg. For a change they fail on what a person would hear, about a quarter of a second of music missing or repeated; each night, with `-Pandroid.testInstrumentationRunnerArguments.fine=true`, on hundredths of a second, and nothing waits for that. It empties `Music/Shelfworn` on the device: use one with nothing of value. [How it is made](android.md).
 
+## The Orca sidebar plugin
+
+`orca/` packages Shelfworn as an Orca sidebar plugin with a Windows Now Playing panel and a local-library 3D shelf panel, importing directly from `src/` and `server/library/`. `npm run orca:build` builds the panel, worker, and AudioWorklet bundles, `npm run orca:test` runs the plugin tests, and `orca/package.ps1` stages a self-contained Windows plugin directory with the .NET 10 SMTC helper. See [orca/README.md](../orca/README.md).
+
 ## The pictures of the README
 
 `tools/readme.py` draws them, in each language, in light and in dark, and writes `docs/readme/`. It needs Python with `fonttools`, `brotli` and `uharfbuzz`. The views use the numbers of `src/views/`.
