@@ -168,13 +168,16 @@ function draw() {
   }))
   for (const id of ['choose', 'browse', 'path', 'again']) $(id).toggleAttribute('disabled', busy)
   if (busy) browser.hidden = true
+  allowDone()
+}
+function allowDone() {
   $('done').toggleAttribute('disabled', busy || (!lines.some((l) => l.on) && !showComics))
 }
 /** What shows the comics that were read, the first time, when no folder of music is ticked. @type {(() => void) | null} */
 let showComics = null
 export function offerComics(/** @type {(() => void) | null} */ show) {
   showComics = show
-  draw()
+  allowDone() // the list stays as it is: the keys may be on one of its boxes
 }
 /** What `#music-retry` does, while what is said is that something failed. @type {(() => void) | null} */
 let redo = null
