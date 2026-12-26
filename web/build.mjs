@@ -206,7 +206,8 @@ const support = await read('support.json')
 function page(lang) {
   const words = languages[lang]
   const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${words.path}`, downloadUrl: [support.links.windows, support.links.android].filter(Boolean), sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
-  const values = { ...SAYS[lang], ...support.links, ...words, lang, url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
+  const noscript_support = support.sponsors ? ` · <a href="${support.sponsors}">${SAYS[lang].donate}</a>` : ''
+  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
   return template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, string>} */ (values)[key] ?? (() => { throw new Error(`Unknown page value: ${key}`) })()))
     .replace(/(<(\w+)[^>]* data-say="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, opens, _tag, key, closes) => opens + SAYS[lang][/** @type {keyof typeof SAYS.en} */ (key)].replace('{artists}', words.artists) + closes)
 }

@@ -57,6 +57,7 @@ const ICONS = {
   report: 'M4 5.5h16v11h-9l-4 3.5v-3.5H4zM12 8.5v3M12 13.8h.01',
   sliders: 'M4 7h10M18 7h2M14 5v4M4 12h4M12 12h8M8 10v4M4 17h12M20 17h0M16 15v4',
   guide: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5l6 3.5-6 3.5z',
+  support: 'M12 20s-7-4.4-7-9.4a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5-7 9.4-7 9.4z',
   chevR: 'M9 6l6 6-6 6',
   chevL: 'M15 6l-6 6 6 6'
 }
@@ -350,6 +351,13 @@ export function createMenu(opener, panel, page) {
   const caseBlock = make('section', 'case-block', caseLabel, skins)
   const readingBlock = make('section', 'reading-block', ...tasteRows.map((row) => row.e))
   const wornBlock = make('section', 'worn-block', wornSwitch, wornRow.e)
+  const supportRowLabel = make('span')
+  const supportRow = Object.assign(make('a', 'row-action support-row', icon('support'), supportRowLabel, icon('chevR')), {
+    href: SUPPORT,
+    target: '_blank',
+    rel: 'noopener noreferrer'
+  })
+  Object.assign(supportRow.style, { color: 'var(--ash)', textDecoration: 'none', borderRadius: '0.72em', touchAction: 'manipulation', webkitTapHighlightColor: 'transparent' })
   main.append(
     playBlock,
     miniBlock,
@@ -358,7 +366,8 @@ export function createMenu(opener, panel, page) {
     caseBlock,
     readingBlock,
     wornBlock,
-    make('section', 'ends', refresh, foldersBtn, comicsBtn, quitBtn)
+    make('section', 'ends', refresh, foldersBtn, comicsBtn, quitBtn),
+    make('section', 'support-end', supportRow)
   )
 
   // --- Section 2: Look & Video (Level 1 + Level 2 Fine-tune) -----------------------------------------
@@ -719,6 +728,7 @@ export function createMenu(opener, panel, page) {
     const aboutText = `${words.menu_about} · Shelfworn${info?.version ? ` ${info.version}` : ''}${info?.build ? ` (${words.menu_test_build} ${info.build})` : ''} · `
     if (about.firstChild?.textContent !== aboutText || privacy.textContent !== words.menu_privacy) about.replaceChildren(aboutText, github, ' · ', Object.assign(privacy, { textContent: words.menu_privacy }))
     if (support.firstChild?.textContent !== words.menu_support_before || supportLink.textContent !== words.menu_support_link) support.replaceChildren(words.menu_support_before, Object.assign(supportLink, { textContent: words.menu_support_link }), '.')
+    say(supportRowLabel, words.menu_support_row)
     say(helpViews, words.help_view_descriptions)
     if (credit.firstChild?.textContent !== `${words.menu_credit} `) credit.replaceChildren(`${words.menu_credit} `, creditLink, '.')
 

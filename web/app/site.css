@@ -145,6 +145,16 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 .page .main b, #today h4 b { padding: 0.22em 0.5em; border-radius: 0.2em; color: #241a30; background: var(--pink); font-size: 0.82em; font-weight: 700; transform: rotate(-3deg); }
 #today h4 b { display: inline-block; margin-left: 0.3em; line-height: 1.2; }
+.page .after-download { margin: 0.15em 0 1.05em; padding: 0.45em 0 0.45em 0.85em; border-left: 2px solid rgb(245 235 221 / 0.32); color: var(--cream); font-size: max(0.9375rem, 0.94em); line-height: 1.45; }
+.page .after-download[hidden] { display: none; }
+.page .after-download a { color: var(--cream); font-weight: 600; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+.page .free-ways { margin: 1.15em 0 0.4em; }
+.page .free-ways h3 { margin: 0 0 0.5em; }
+.page .free-way { display: flex; flex-direction: column; gap: 0.15em; padding: 0.55em 0; border-top: 1px solid var(--line); }
+.page .free-way:last-child { border-bottom: 1px solid var(--line); }
+.page .free-name { color: var(--cream); font-weight: 600; letter-spacing: -0.015em; }
+.page .free-desc { color: var(--ash); font-weight: 400; font-size: max(0.9375rem, 0.92em); line-height: 1.4; }
+.page .foot-support[hidden] { display: none; }
 
 /* In a wide window what does not fit on the lid fades at its foot. */
 @media (min-aspect-ratio: 4/5) {

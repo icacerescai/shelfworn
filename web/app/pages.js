@@ -28,6 +28,8 @@ const onAndroid = () => /Android/i.test(navigator.userAgent) || (/Linux/i.test(n
 
 /** A goal's drawing moves when it comes into sight, and then rests. */
 const inSight = 'IntersectionObserver' in globalThis ? new IntersectionObserver((all) => all.forEach((e) => e.target.classList.toggle('seen', e.isIntersecting)), { threshold: 0.6 }) : null
+/** Remember whether a download button was pressed so language switches keep the quiet post-download note visible. */
+let downloaded = false
 
 /** Writes every text of the page. @param {Language} language @param {Support | null} support @param {string[]} artists */
 export function write(language, support, artists) {
@@ -50,10 +52,18 @@ export function write(language, support, artists) {
   const give = main(support.sponsors, says.donate, says.soon)
   if (support.sponsors) for (const [k, v] of [['target', '_blank'], ['rel', 'noopener']]) give.setAttribute(k, v) // what plays goes on
   const repo = support.links.source ? make('a', { href: support.links.source, class: 'main side', target: '_blank', rel: 'noopener' }, says.github) : null
+  const freeWays = make(
+    'div',
+    { class: 'free-ways' },
+    make('h3', {}, says.free_ways_title),
+    .../** @type {const} */ ([['free_tell', 'free_tell_is'], ['free_star', 'free_star_is'], ['free_fault', 'free_fault_is']]).map(([titleKey, descKey]) =>
+      make('div', { class: 'free-way' }, make('span', { class: 'free-name' }, says[titleKey]), make('span', { class: 'free-desc' }, says[descKey]))
+    )
+  )
   $('giving').replaceChildren(
     make('div', { class: 'actions' }, ...(repo ? [give, repo] : [give])),
     make('p', {}, support.sponsors ? says.hands : says.not_open),
-    ...(repo ? [make('p', {}, says.github_note)] : [])
+    freeWays
   )
   const { windows, android, releases, source } = support.links
   const policy = make('p', {}, says.signing, ' ', link('https://github.com/icacerescai/shelfworn/blob/main/docs/code-signing-policy.md', 'Code signing policy'))
@@ -63,6 +73,14 @@ export function write(language, support, artists) {
     { to: android, text: says.get_android, tag: says.fresh, notes: [make('p', {}, says.android_note)] }
   ]
   if (onAndroid()) systems.reverse()
+  const afterDownload = make(
+    'p',
+    { id: 'after-download', class: 'after-download', role: 'status' },
+    says.after_download_before,
+    support.sponsors ? make('a', { href: support.sponsors, class: 'after-support', target: '_blank', rel: 'noopener' }, says.after_download_link) : says.after_download_link,
+    '.'
+  )
+  afterDownload.hidden = !downloaded
   $('get').replaceChildren(
     make('div', { class: 'actions' }, ...systems.map(({ to, text, tag }, i) => {
       const button = main(to, text, says.soon)
@@ -70,10 +88,26 @@ export function write(language, support, artists) {
       for (const [k, v] of [['target', '_blank'], ['rel', 'noopener']]) button.setAttribute(k, v) // what plays goes on
       button.classList.toggle('side', i > 0)
       if (tag) button.append(make('b', {}, tag))
+      button.addEventListener('click', () => {
+        downloaded = true
+        afterDownload.hidden = false
+      })
       return button
     })),
+    afterDownload,
     ...systems.flatMap(({ to, notes }) => (to ? notes : []))
   )
+  const footSupport = document.getElementById('foot-support')
+  if (footSupport) {
+    footSupport.hidden = !support.sponsors
+    if (support.sponsors) {
+      footSupport.replaceChildren(
+        says.foot_support_before,
+        make('a', { href: support.sponsors, class: 'act', target: '_blank', rel: 'noopener' }, says.foot_support_link),
+        '.'
+      )
+    }
+  }
   const pinned = versionIn(android ?? '')
   /** In the order of the lines on the disc. @type {[string, Node | string][]} */
   const ways = [
