@@ -102,6 +102,7 @@ try {
   await picture('1-first')
   assert.deepEqual(await lines(), [[true, '7 discs'], [false, 'No music in it']])
   step('the first time it says which folders have music, and how many discs')
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'done')
   await page.keyboard.press('Enter')
   await ready()
   const albums = await page.evaluate(() => /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => `${a.artist} | ${a.title} | ${a.year}`))

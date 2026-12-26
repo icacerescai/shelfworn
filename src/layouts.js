@@ -2,7 +2,7 @@
 // so node --test can check it.
 import { Quaternion, Vector3 } from 'three'
 import { VIEWS } from './views/index.js'
-import { DEG, easeOut, ENTER, reachOf } from './views/pose.js'
+import { DEG, easeOut, ENTER, reachOf, turn } from './views/pose.js'
 
 export { reachOf }
 
@@ -21,6 +21,10 @@ export const CLOSE_UP = 42.7
 /** @param {string} id @returns {View} */
 export const viewOf = (id) => VIEWS.find((v) => v.id === id) ?? VIEWS[0]
 
+/** Whether cases are still travelling into one of the two views that fill a phone's picture. @param {string} view @param {Mix} mix @param {{ mix: Mix }[]} trail */
+export const plasticTrip = (view, mix, trail) =>
+  (view === 'floor' || view === 'skewed') && (mix[view] !== 1 || trail.some((past) => past.mix[view] !== 1))
+
 /**
  * The pose of the case `o` places from the one in focus, `t` seconds after the view starts coming
  * in: each view arrives along its own path.
@@ -35,6 +39,17 @@ export function poseAt(view, o, t, which) {
 const halfTan = (/** @type {number} */ fov) => Math.tan((fov * DEG) / 2)
 /** How far a lens stands from the cases for them to look the same size through it. */
 export const standBack = (/** @type {number} */ fov) => 15.5 / halfTan(fov)
+/**
+ * From how near to how far the picture reaches, in centimetres from the eye: all that the views have, and the volumes that are
+ * out, wherever they are. @param {number} fov @param {{ far: number, half: number }[]} [outs] how far each is, and how far it goes from its middle @returns {[number, number]}
+ */
+export function depthsFor(fov, outs = []) {
+  const away = standBack(fov)
+  return [
+    Math.min(Math.max(4, away - 98), ...outs.map(({ far, half }) => Math.max(1, far - half))),
+    Math.max(away + 175, ...outs.map(({ far, half }) => far + half))
+  ]
+}
 
 /** The lens for a window narrower than the picture needs, by its width over its height: it sees as much from side to side as one just wide enough. @param {number} fov @param {number} aspect @param {number} needs */
 export const lensFor = (fov, aspect, needs) => (aspect < needs ? (2 / DEG) * Math.atan((halfTan(fov) * needs) / aspect) : fov)
@@ -114,6 +129,9 @@ export const share = (mix, much) => VIEWS.reduce((sum, v) => sum + mix[v.id] * m
 /** The lens on the way between views. @param {Mix} mix */
 export const lensAt = (mix) => (2 / DEG) * Math.atan(Math.exp(share(mix, (v) => Math.log(halfTan(v.fov)))))
 
+/** The other way round, about its own height. */
+const ROUND = turn(0, 180, 0)
+
 /**
  * The pose of a case on its way between views. The lens changes too, so places are taken from the
  * plane the lens focuses on: the case keeps its size while the camera falls back.
@@ -131,6 +149,8 @@ export function poseBetween(mix, o, t, fov, which) {
     const [before, after] = reachOf(view, which.light, which.wider)
     const pose = poseAt(view, Math.max(-before - 1.5, Math.min(after + 1.5, o)), t, which)
     pose.position.z += standBack(view.fov)
+    // The spine of what is read from right to left is at its other side.
+    if (which.rtl && view.spines) pose.quaternion.multiply(ROUND)
     position.addScaledVector(pose.position, part)
     // No view turns a case past its back, so w > 0 always names the same one of the two quaternions.
     const q = pose.quaternion

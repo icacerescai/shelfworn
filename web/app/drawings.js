@@ -48,15 +48,29 @@ const vinyl = () => `<circle cx="44" cy="50" r="41" fill="#0d0a10" stroke="#5c51
 const android = () => `<rect x="24" y="3" width="48" height="90" rx="7" fill="#5c5168"/><rect x="24" y="3" width="48" height="90" rx="7" fill="none" stroke="#7d7089"/><rect x="28" y="9" width="40" height="76" rx="2" fill="${NIGHT}"/><path d="M43 89h10" stroke="${CREAM}" stroke-width="1.6" stroke-linecap="round"/>
   <defs>${sheen('d-android')}</defs><g class="turn"><g transform="translate(48 47) scale(.42) translate(-48 -48)">${smooth('d-android')}</g></g>`
 
+const comics = () => `<rect x="5" y="18" width="86" height="64" rx="4" fill="#5c5168" stroke="#7d7089"/>
+  <path d="M10 22h37v54H10zM49 22h37v54H49z" fill="${CREAM}"/>
+  <path d="M10 76h37v3H10zM49 76h37v3H49z" fill="#cfc3b4"/>
+  <path d="M48 20v59" stroke="${INK}" stroke-width="2.2"/>
+  <rect x="14" y="26" width="29" height="22" fill="${PINK}" stroke="${INK}" stroke-width="1.5"/>
+  <circle cx="28.5" cy="37" r="6" fill="${CREAM}"/>
+  <rect x="14" y="52" width="13" height="20" fill="${NIGHT}" stroke="${INK}" stroke-width="1.5"/>
+  <rect x="30" y="52" width="13" height="20" fill="#f6a66b" stroke="${INK}" stroke-width="1.5"/>
+  <rect x="53" y="26" width="29" height="19" fill="${NIGHT}" stroke="${INK}" stroke-width="1.5"/>
+  <circle cx="62" cy="35" r="4.2" fill="#f6a66b"/>
+  <path d="M68 38l11-7M71 42l8-5" stroke="${CREAM}" stroke-width="1.2" opacity=".7"/>
+  <rect x="53" y="49" width="29" height="23" fill="#e8dfd0" stroke="${INK}" stroke-width="1.5"/>
+  <ellipse cx="67.5" cy="59" rx="10" ry="6" fill="${CREAM}" stroke="${INK}" stroke-width="1.4"/>
+  <path d="M63 64l-2 4 5-3z" fill="${CREAM}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`
+
 /** Further on: only the outline of each thing, and what tells it apart. */
 const outline = (/** @type {string} */ edge, /** @type {string} */ inside) => `<g fill="none" stroke="#857a8e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><g stroke-dasharray="3.5 3.5">${edge}</g>${inside}</g>`
 
 /** @type {Record<string, () => string>} */
 const DRAWINGS = {
-  cds, looks, cassettes, vinyl, android,
+  cds, comics, looks, cassettes, vinyl, android,
   video: () => outline('<rect x="9" y="5" width="46" height="62" rx="3"/>', '<path d="M15 5v62M28 27l15 9-15 9z"/>'),
   books: () => outline('<path d="M14 8h36a3 3 0 0 1 3 3v56H14a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z"/>', '<path d="M9 62a5 5 0 0 1 5-5h39M23 21h20M23 28h13"/>'),
-  comics: () => outline('<rect x="8" y="9" width="48" height="58" rx="1.5"/>', '<path d="M8 41h48M34 41l-5 26"/><path d="M20 17h24a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5H33l-6 5v-5h-7a5 5 0 0 1-5-5v-5a5 5 0 0 1 5-5z"/>'),
   games: () => outline('<path d="M19 33h26c9 0 13 10 14 21 1 9-3 13-7 13-5 0-7-9-11-9H23c-4 0-6 9-11 9-4 0-8-4-7-13 1-11 5-21 14-21z"/>', '<path d="M20 40v10M15 45h10"/><circle cx="42" cy="48" r="1.8"/><circle cx="48" cy="42" r="1.8"/>')
 }
 /** @param {string} id @param {string} box */

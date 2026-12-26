@@ -21,7 +21,7 @@ The three before the last open the installed Chrome, hidden and muted, and refus
 - `data/discs.json`: the samples. One with music needs its `licence` and its `page`, and a line in `CREDITS.md`; a test looks at that.
 - `app/words.js`: every text, in English and Spanish.
 
-- `static/share.jpg`: what is seen when the address is shared. `node web/tools/share.mjs` draws it from the real collection.
+- `static/share.jpg`: what is seen when the address is shared. `node web/tools/clean-brand.mjs --share` draws it (and `docs/readme/comics.jpg`) from the app's real 3D stage with made-up covers.
 - `docs/launch-screenshots/`: the page without 3D and its 404, on a computer and on a telephone. `node web/tools/launch.mjs` draws them.
 
 ## Sound and vibration
@@ -105,7 +105,7 @@ cp -a /srv/shelfworn/audio /srv/shelfworn.new/audio
 
 These fallback commands run inside container 202 as part of the preceding shell, before the swap. After the swap, verify the live site: `robots.txt` and `sitemap.xml` return HTTP 200; validate the live JSON-LD with the [Schema.org validator](https://validator.schema.org/); check the Open Graph and Twitter share metadata and image; and confirm an `/api/tracks/<disc>` response contains a file whose `/audio/...` URL returns HTTP 200. Also open the site and check that it works. If verification fails, retain `/srv/shelfworn.old` and restore it before trying again.
 
-Keep `/srv/shelfworn.old` until 0.2.0 has been accepted as good, even after initial site verification. If rollback is needed, first confirm both paths and restore the saved site without deleting it:
+Keep `/srv/shelfworn.old` until the new version has been accepted as good, even after initial site verification. If rollback is needed, first confirm both paths and restore the saved site without deleting it:
 
 ```sh
 ssh aie-pve-01 'pct exec 202 -- sh -eu' <<'EOF'
@@ -117,7 +117,7 @@ mv /srv/shelfworn.old /srv/shelfworn
 EOF
 ```
 
-Verify the restored site. Only once 0.2.0 is accepted as good, remove the backup and the archives created by this deployment:
+Verify the restored site. Only once the new version is accepted as good, remove the backup and the archives created by this deployment:
 
 ```sh
 ssh aie-pve-01 'pct exec 202 -- rm -rf /srv/shelfworn.old'

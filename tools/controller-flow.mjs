@@ -34,9 +34,10 @@ try {
       }
       await press(9)
       assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
-      await press(5)
-      await press(13)
-      assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key), 'translucent')
+      // The looks of a case are with the shelf, in the section the menu opens at: down to them.
+      const key = () => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key)
+      for (let n = 0; n < 16 && (await key()) !== 'translucent'; n++) await press(13)
+      assert.equal(await key(), 'translucent')
       await stick(0, 0.9)
       assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key), 'classic')
       await press(0)

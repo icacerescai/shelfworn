@@ -1,7 +1,7 @@
 // How finely to draw, decided by how the frames come out. The graphics card is shared with other
 // programs, so what was easy a minute ago can be too much now. Pure: node --test can check it.
 
-/** @typedef {{ sharp: number, samples: number, clear?: boolean, fullSize?: boolean }} Level */
+/** @typedef {{ sharp: number, samples: number, clear?: boolean, fullSize?: boolean, moving?: number }} Level */
 /**
  * From the finest down. `sharp`: pixels drawn for each of the screen's, each way, up to as many as a 1080p
  * screen has; `samples`: of each of those, for the bevels: many of
@@ -18,9 +18,11 @@ export const LEVELS = [
  * For a telephone, or a computer without a card of its own. `clear`: without the
  * lines of the rings in the corners, which have half of all the triangles. The last is for a card that cannot keep up
  * with the one before it: no samples at all costs a fourth less, and the bevels turn to dots rather than the page to a slide show.
+ * `moving`, for a telephone: how many of those pixels, each way, while the shelf moves, when nobody can count them; and the
+ * rings in the corners have fewer triangles.
  * @type {Level[]}
  */
-export const LIGHT = [...[1, 0.8, 0.62, 0.5].map((sharp) => ({ sharp, samples: 2, clear: true })), { sharp: 0.5, samples: 0, clear: true }]
+export const LIGHT = [...[1, 0.8, 0.62, 0.5].map((sharp) => ({ sharp, samples: 2, clear: true })), { sharp: 0.5, samples: 0, clear: true, moving: 0.7 }]
 
 /**
  * For a telephone's own screen, which has up to three pixels for each of the page's, and shows a coarse picture as rows of steps.
@@ -77,13 +79,15 @@ const middle = (/** @type {number[]} */ list) => [...list].sort((a, b) => a - b)
 /**
  * @param {number} [levels] @param {number} [first] the one to start at
  * @param {boolean} [wary] the first pictures, with few covers yet, are easier than what comes: the first finer level waits a little, and the next as long as any
+ * @param {boolean} [stays] the last level is another way of drawing, for a card that cannot do the one before: that it keeps up there says nothing of the others, and each try is a movement that stumbles
  */
-export function createQuality(levels = LEVELS.length, first = 0, wary = false) {
+export function createQuality(levels = LEVELS.length, first = 0, wary = false, stays = false) {
   let level = first
   /** @type {number[]} */
   let recent = []
   let pace = 1000 / 60 // what the screen itself takes
-  let patience = PATIENCE
+  const least = () => stays && level === levels - 1
+  let patience = least() ? MOST_PATIENCE : PATIENCE
   let changed = -Infinity
   let rose = -Infinity
   let skip = 0
@@ -104,6 +108,7 @@ export function createQuality(levels = LEVELS.length, first = 0, wary = false) {
     // A finer level that did not last is not tried again so soon.
     else if (now - rose < 12000) patience = Math.min(MOST_PATIENCE, patience * 2)
     level = wished = next
+    if (least()) patience = MOST_PATIENCE
     changed = now
     recent = []
     skip = 3 // making the new buffers is not the new level's pace
@@ -148,7 +153,7 @@ export function createQuality(levels = LEVELS.length, first = 0, wary = false) {
         down = [] // it keeps up here
       }
       if (rose === changed && now - changed > 60000) patience = PATIENCE // the finer level held
-      return recent.length > LOOK * 2 && now - changed > (wary && rose === -Infinity ? FIRST : patience) && level > Math.max(most, highest) && missed === 0 && usual < Math.max(pace, EVEN) * 1.15 && move(level - 1, now)
+      return recent.length > LOOK * 2 && now - changed > (wary && rose === -Infinity && !least() ? FIRST : patience) && level > Math.max(most, highest) && missed === 0 && usual < Math.max(pace, EVEN) * 1.15 && move(level - 1, now)
     },
     /** The card could not do it: too little memory, or it was taken away. @param {number} now */
     worse: (now) => move(level + 1, now),

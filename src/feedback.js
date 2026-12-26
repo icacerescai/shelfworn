@@ -29,12 +29,11 @@ const APART = 90
 /**
  * @param {{ play: (action: Action) => boolean, vibrate?: ((ms: number) => unknown) | null, still?: () => boolean, now?: () => number }} how
  *   `play`: sounds it, and says whether it did: what is not heard is not felt; `still`: less movement was asked for
- * @returns {(name: Name) => void}
+ * @returns {(name: Name, action?: Action) => void}
  */
 export function createFeedback({ play, vibrate, still = () => false, now = () => performance.now() }) {
   let last = -Infinity
-  return (name) => {
-    const action = ACTIONS[name]
+  return (name, action = ACTIONS[name]) => {
     if (!play(action) || !vibrate || still() || now() - last < APART) return
     last = now()
     vibrate(action.feel)

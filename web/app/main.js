@@ -32,14 +32,27 @@ const NEW = 9000
 
 // --- Words ------------------------------------------------------------------------------------------
 
+let silentDoor = kept('silent') === '1'
 let language = location.pathname === '/es/' || location.pathname === '/es/index.html' ? 'es' : languageFor(kept('language') ?? navigator.language)
 /** @type {import('./pages.js').Support | null} */
 let support = null
 /** Whose music the samples are. @type {string[]} */
 let artists = []
+const syncDoorSound = () => {
+  const says = SAYS[language]
+  const enterBtn = document.getElementById('enter')
+  const soundBtn = document.getElementById('door-sound')
+  if (enterBtn) enterBtn.setAttribute('aria-label', silentDoor ? says.enter_action_silent : says.enter_action)
+  if (soundBtn) {
+    soundBtn.setAttribute('aria-pressed', silentDoor ? 'true' : 'false')
+    soundBtn.setAttribute('aria-label', silentDoor ? says.door_unmute : says.door_mute)
+    soundBtn.title = silentDoor ? says.door_unmute : says.door_mute
+  }
+}
 const speak = () => {
   document.documentElement.lang = language
   write(language, support, artists)
+  syncDoorSound()
 }
 speak()
 /** Says whose the music is. @param {{ artist: string }[]} albums */
@@ -47,7 +60,16 @@ function name(albums) {
   artists = [...new Set(albums.map((a) => a.artist))].filter((a) => !['Shelfworn', 'Various Artists', 'Nobody in Particular', 'Your Handwriting'].includes(a))
   speak()
 }
-const showFlat = async () => name(await showPlain(language))
+/** @type {Promise<void> | null} */
+let flatShown = null
+/** @type {(() => void) | null} */
+let abortDoor = null
+let appFailed = false
+const showFlat = () => (flatShown ??= (async () => {
+  abortDoor?.()
+  for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
+  name(await showPlain(language))
+})())
 void fetch('/support.json').then((res) => res.json()).then((all) => {
   support = all
   speak()
@@ -72,10 +94,10 @@ function nameCases(cds) {
 
 /** What the recordings are decoded for, and sounded at. */
 const RATE = 48000
+// Decode the tiny embedded entrance sounds right away so pressing the door starts the signature immediately while 3D loads behind it.
+const decodedSounds = loadSounds(/** @type {any} */ (new OfflineAudioContext(1, 1, RATE)))
 /** Stopped with its first five cases in a pile. */
 const app = (async () => {
-  // Now, and once for the signature and for what is done: decoding them stops the picture, and later there is one moving.
-  const sounds = loadSounds(/** @type {any} */ (new OfflineAudioContext(1, 1, RATE)))
   await Promise.race([import('../../src/main.js'), new Promise((_, reject) => (without.lost = reject))])
   const { cds } = /** @type {any} */ (window)
   renewed.draw = () => cds.wake()
@@ -109,12 +131,19 @@ const app = (async () => {
     cds.still({ view: 'pile', since: 60 })
   }
   addEventListener('click', (e) => e.target instanceof Element && e.target.closest('a.main') && didTouch('button'))
-  const files = /** @type {Record<string, { data: Float32Array<ArrayBuffer>, start: number, gain: number }>} */ (await sounds)
+  const files = /** @type {Record<string, { data: Float32Array<ArrayBuffer>, start: number, gain: number }>} */ (await decodedSounds)
   return { cds, pages, sounds: files }
 })()
-app.then(() => (still.matches ? undefined : rehearse($('signature'), createIntro))).then(() => $('enter').classList.add('ready'), (error) => {
-  console.warn(error)
-  void showFlat()
+let entered = false
+app.then(
+  () => (entered || still.matches ? undefined : rehearse($('signature'), createIntro)),
+  (error) => {
+    appFailed = true
+    console.warn(error)
+    void showFlat()
+  }
+).then(() => {
+  if (!appFailed && !flatShown) document.getElementById('enter')?.classList.add('ready')
 })
 
 // A computer can take the graphics card away from the page, and give it back or not. Without it there is no picture: if
@@ -130,7 +159,7 @@ $('stage').addEventListener('webglcontextlost', () => {
       void cds.player.pause()
       for (const open of document.querySelectorAll('dialog[open]')) /** @type {HTMLDialogElement} */ (open).close()
       void showFlat()
-    })
+    }, () => {})
   }
   clearTimeout(waiting)
   waiting = window.setTimeout(giveUp, PATIENCE)
@@ -151,30 +180,191 @@ $('other').addEventListener('click', () => {
   }, () => showFlat())
 })
 
+/** @type {Promise<void> | null} */
+let comicsJoined = null
+let lastTouch = 0
+let pointerDown = false
+addEventListener('pointerdown', () => { pointerDown = true; lastTouch = performance.now() }, true)
+addEventListener('pointermove', () => { if (pointerDown) lastTouch = performance.now() }, true)
+addEventListener('pointerup', () => { pointerDown = false; lastTouch = performance.now() }, true)
+addEventListener('pointercancel', () => { pointerDown = false; lastTouch = performance.now() }, true)
+addEventListener('wheel', () => { lastTouch = performance.now() }, { passive: true, capture: true })
+addEventListener('keydown', () => { lastTouch = performance.now() }, true)
+
+/** Loads the three made-up volumes strictly after the entrance and splices them onto the shelf only while idle. @param {any} cds */
+function joinComicsLater(cds) {
+  if (comicsJoined) return
+  comicsJoined = (async () => {
+    /** @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic', mark: string, samplePages: string[] }[] | null} */
+    let list = null
+    for (const delay of [0, 1500, 3500, 7000]) {
+      if (delay) await new Promise((r) => setTimeout(r, delay))
+      try {
+        const res = await fetch('/api/comics')
+        if (!res.ok) continue
+        list = await res.json()
+        break
+      } catch {
+        // Quiet retry on transient network failure.
+      }
+    }
+    if (!list?.length) return
+    /** @type {Record<string, string[]>} */
+    const pagesMap = {}
+    for (const v of list) pagesMap[v.id] = v.samplePages
+    Object.assign(globalThis, { __webComicPages: pagesMap })
+    const shelf = list.map(({ id, series, number, title, pages, rtl, kind, mark }) => ({ id, series, number, title, pages, rtl, kind, mark }))
+    const quiet = () => !pointerDown && performance.now() - lastTouch >= 400 && !cds.state.chosen && !cds.state.then
+    for (let tries = 0; tries < 3; tries++) {
+      try {
+        for (;;) {
+          while (!quiet()) await new Promise((r) => setTimeout(r, 250))
+          if (await cds.joinComics(shelf, quiet)) return
+          await new Promise((r) => setTimeout(r, 250))
+        }
+      } catch {
+        await new Promise((r) => setTimeout(r, 2000 * (tries + 1)))
+      }
+    }
+  })().catch(() => { comicsJoined = null })
+}
+
 // --- Coming in --------------------------------------------------------------------------------------
 
-$('enter').addEventListener('click', async () => {
+/** Enters the collection with or without sound according to the speaker toggle; the signature plays whole as the loading screen while 3D finishes behind it. */
+async function enterDoor() {
+  if (entered || appFailed || flatShown) return
+  entered = true
+  const silent = silentDoor
+  removeEventListener('keydown', onDoorKey)
   const context = new AudioContext({ sampleRate: RATE })
-  void context.resume() // the tap is what lets it
+  if (!silent) void context.resume() // the tap is what lets it
+  $('door').classList.add('gone')
   $('enter').classList.add('gone')
   $('enter').setAttribute('tabindex', '-1')
-  const { cds, pages, sounds } = await app
-  // The signature has the same box, so the door's is gone before it begins.
-  await Promise.allSettled([...document.querySelectorAll('#enter .box')].flatMap((box) => box.getAnimations()).filter((a) => a instanceof CSSTransition).map((a) => a.finished))
-  const host = document.createElement('div')
-  $('signature').append(host)
-  const intro = createIntro(host, { version: 'stack', theme: 'dark', sound: true, audioContext: context, sounds: Object.fromEntries(Object.entries(sounds).map(([name, { data, start, gain }]) => [name, { src: data, start, gain }])) })
-  await enterBy({ intro, host, cds, still: still.matches, pieces: /** @type {any} */ ($('pieces')), piles: () => pileOf(cds), first: query.get('view') ?? FIRST })
-  for (const id of ['enter', 'signature', 'pieces']) $(id).remove()
-  $('stage').focus({ preventScroll: true })
-  // With no pieces to see falling, the door still makes the sound it promised.
-  await handTouches({ context, files: sounds })
-  if (still.matches) didTouch('take')
-  cds.hud.come(NEW)
-  const asked = location.hash.slice(1)
-  history.replaceState(null, '', location.pathname + location.search)
-  if (isPage(asked)) setTimeout(() => pages.go(asked), 1300)
-}, { once: true })
+  $('door-sound').setAttribute('tabindex', '-1')
+  let aborted = false
+  let failDoor = () => {}
+  const cancelled = new Promise((_, reject) => { failDoor = () => reject(new Error('app-failed')) })
+  cancelled.catch(() => {})
+  /** @type {ReturnType<typeof createIntro> | null} */
+  let intro = null
+  /** @type {HTMLDivElement | null} */
+  let host = null
+  abortDoor = () => {
+    if (aborted) return
+    aborted = true
+    intro?.destroy()
+    intro = null
+    host?.remove()
+    host = null
+    void context.close().catch(() => {})
+    for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
+    failDoor()
+  }
+  try {
+    if (still.matches) {
+      host = document.createElement('div')
+      $('signature')?.append(host)
+      intro = createIntro(host, { version: 'stack', theme: 'dark', sound: false })
+      intro.seek(intro.duration)
+      const { cds, pages, sounds } = await Promise.race([app, cancelled])
+      if (aborted) return
+      if (silent) {
+        cds.sound.muted = true
+        cds.player.volume(0)
+        cds.menu.draw()
+      }
+      await enterBy({ intro, host, cds, still: true, pieces: /** @type {any} */ ($('pieces')), piles: () => pileOf(cds), first: query.get('view') ?? FIRST })
+      abortDoor = null
+      for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
+      $('stage').focus({ preventScroll: true })
+      await handTouches({ context, files: sounds })
+      if (!silent) didTouch('take')
+      const rememberMute = () => setTimeout(() => kept('silent', cds.sound.muted ? '1' : ''), 0)
+      addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M') rememberMute() })
+      $('menu').addEventListener('click', rememberMute)
+      $('menu').addEventListener('input', rememberMute)
+      cds.hud.come(NEW)
+      const asked = location.hash.slice(1)
+      history.replaceState(null, '', location.pathname + location.search)
+      if (isPage(asked)) setTimeout(() => pages.go(asked), 1300)
+      setTimeout(() => joinComicsLater(cds), isPage(asked) ? 2600 : 250)
+      return
+    }
+
+    // Start the full signature animation immediately (loading happens behind it); the pink piece fades out right where it is, losing its word on the way.
+    const files = /** @type {Record<string, { data: Float32Array<ArrayBuffer>, start: number, gain: number }>} */ (await Promise.race([decodedSounds, cancelled]))
+    if (aborted || appFailed) return
+    await Promise.race([Promise.allSettled([...document.querySelectorAll('#enter .box')].flatMap((box) => box.getAnimations()).filter((a) => a instanceof CSSTransition).map((a) => a.finished)), cancelled])
+    if (aborted || appFailed) return
+    host = document.createElement('div')
+    $('signature')?.append(host)
+    intro = createIntro(host, {
+      version: 'stack',
+      theme: 'dark',
+      sound: !silent,
+      audioContext: context,
+      sounds: Object.fromEntries(Object.entries(files).map(([name, { data, start, gain }]) => [name, { src: data, start, gain }]))
+    })
+    /** @type {Awaited<typeof app> | null} */
+    let readyApp = null
+    const realPlay = intro.play.bind(intro)
+    intro.play = async (from = 0) => {
+      await Promise.race([realPlay(from), cancelled])
+      if (aborted) throw new Error('app-failed')
+      readyApp = await Promise.race([app, cancelled])
+    }
+    const cdsProxy = new Proxy({}, {
+      get(_, prop) {
+        const value = readyApp?.cds[prop]
+        return typeof value === 'function' ? value.bind(readyApp?.cds) : value
+      }
+    })
+    await enterBy({ intro, host, cds: cdsProxy, still: false, pieces: /** @type {any} */ ($('pieces')), piles: () => pileOf(/** @type {Awaited<typeof app>} */ (readyApp).cds), first: query.get('view') ?? FIRST })
+    const { cds, pages, sounds } = readyApp ?? await Promise.race([app, cancelled])
+    if (aborted) return
+    abortDoor = null
+    if (silent) {
+      cds.sound.muted = true
+      cds.player.volume(0)
+      cds.menu.draw()
+    }
+    for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
+    $('stage').focus({ preventScroll: true })
+    await handTouches({ context, files: sounds })
+    const rememberMute = () => setTimeout(() => kept('silent', cds.sound.muted ? '1' : ''), 0)
+    addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M') rememberMute() })
+    $('menu').addEventListener('click', rememberMute)
+    $('menu').addEventListener('input', rememberMute)
+    cds.hud.come(NEW)
+    const asked = location.hash.slice(1)
+    history.replaceState(null, '', location.pathname + location.search)
+    if (isPage(asked)) setTimeout(() => pages.go(asked), 1300)
+    // Bring the sample comics after the entrance transition settles so the first view stays light and crisp.
+    setTimeout(() => joinComicsLater(cds), isPage(asked) ? 2600 : 1050)
+  } catch {
+    abortDoor?.()
+    await showFlat()
+  }
+}
+/** Enter or Space anywhere on the door presses the pink key and enters (unless focus is on the corner sound toggle). @param {KeyboardEvent} e */
+function onDoorKey(e) {
+  if (entered || document.body.classList.contains('flat') || e.altKey || e.metaKey || e.ctrlKey) return
+  if (e.key !== 'Enter' && e.key !== ' ') return
+  if (document.activeElement === document.getElementById('door-sound')) return
+  e.preventDefault()
+  $('enter').classList.add('pressing')
+  setTimeout(() => void enterDoor(), 80)
+}
+addEventListener('keydown', onDoorKey)
+$('enter').addEventListener('click', () => void enterDoor(), { once: true })
+$('door-sound').addEventListener('click', (e) => {
+  e.stopPropagation()
+  silentDoor = !silentDoor
+  kept('silent', silentDoor ? '1' : '')
+  syncDoorSound()
+})
 // Who asked for less movement gets another view at once, not its cases flying there.
 $('views').addEventListener('click', (e) => {
   const view = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-view]'))?.dataset.view
@@ -185,6 +375,6 @@ $('views').addEventListener('click', (e) => {
     cds.still({ view, since: 60 })
     cds.freeze(false)
     $('stage').animate({ opacity: [0, 1] }, 240)
-  })
+  }, () => {})
 }, true)
-addEventListener('hashchange', () => void app.then(({ pages }) => PAGES.some((p) => `#${p}` === location.hash) && pages.go(location.hash.slice(1))))
+addEventListener('hashchange', () => void app.then(({ pages }) => PAGES.some((p) => `#${p}` === location.hash) && pages.go(location.hash.slice(1)), () => {}))

@@ -1,0 +1,302 @@
+// Builds a complete, articulated, disposable 3D Volume object (manga tankōbon or stapled comic)
+// from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
+import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace } from 'three'
+import { createComicGeometry, createMangaGeometry, createShadowGeometry, triangleCount } from './geometry.js'
+import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, grain } from './materials.js'
+import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
+
+/**
+ * @typedef {import('./metrics.js').Volume} Volume
+ * @typedef {import('./metrics.js').VolumeMetrics} VolumeMetrics
+ */
+
+/**
+ * @typedef {{
+ *   group: Group,
+ *   shadow: Mesh,
+ *   frontPivot: Group,
+ *   volume: Volume,
+ *   metrics: VolumeMetrics,
+ *   triangles: number,
+ *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
+ *   setPage: (picture: import('./dress.js').Canvas) => void,
+ *   setInside: (picture: import('./dress.js').Canvas, page?: boolean) => void,
+ *   setCover: (pictures: { front?: import('./dress.js').Canvas, spine?: import('./dress.js').Canvas, back?: import('./dress.js').Canvas }) => void,
+ *   setFine: (on: boolean) => void,
+ *   setHeld: (on: boolean) => void,
+ *   setWear: (much: number) => void,
+ *   setFocus: (much: number) => void,
+ *   setView: (localEye: import('three').Vector3, softPad: number) => void,
+ *   dispose: () => void
+ * }} VolumeObject `shadow`: what it leaves on the thing behind it, drawn once those are; `setCover`: its cover anew, with other pixels; `setFine`: with all that is only seen from near; `setHeld`: in the hand, at its own size, where a comic's staples are seen
+ */
+
+/**
+ * Wraps a Canvas or OffscreenCanvas into an sRGB CanvasTexture with mipmaps and anisotropy.
+ * @param {HTMLCanvasElement | OffscreenCanvas} source
+ * @param {number} anisotropy
+ */
+function makeTexture(source, anisotropy) {
+  const tex = new CanvasTexture(/** @type {HTMLCanvasElement} */ (source))
+  tex.colorSpace = SRGBColorSpace
+  tex.minFilter = LinearMipmapLinearFilter
+  tex.magFilter = LinearFilter
+  tex.anisotropy = anisotropy
+  tex.needsUpdate = true
+  return tex
+}
+
+/**
+ * Creates a complete 3D manga volume or stapled comic ready for placement in Shelfworn's 6 views
+ * and smooth articulated opening into the reader. Every GPU resource created is released by `dispose()`.
+ * @param {Volume} volume
+ * @param {{
+ *   room: import('three').Texture,
+ *   anisotropy?: number,
+ *   fine?: boolean,
+ *   frontCover: import('./dress.js').Canvas,
+ *   wearPixels?: import('../worn.js').VolumeWearPixels,
+ *   screen?: import('three').Vector2,
+ *   dress: import('./dress.js').Dress
+ * }} options `dress`: what the rest of it wears
+ * @returns {VolumeObject}
+ */
+export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen }) {
+  const metrics = metricsOf(volume)
+  const wear = wearOf(volume.id)
+  const group = new Group()
+  group.name = `volume:${volume.id}`
+
+  /** @type {import('three').BufferGeometry[]} */
+  const geometries = []
+  /** @type {import('three').ShaderMaterial[]} */
+  const materials = []
+  /** @type {import('three').Texture[]} */
+  const textures = []
+
+  const trackGeo = (/** @type {import('three').BufferGeometry} */ g) => (geometries.push(g), g)
+  const trackMat = (/** @type {import('three').ShaderMaterial} */ m) => (materials.push(m), m)
+  const trackTex = (/** @type {import('three').Texture} */ t) => (textures.push(t), t)
+
+  // Prepared with the volume, not when it is taken out: the same fixed marks grow with use.
+  const marks = wearPixels ?? { data: new Uint8ClampedArray(4), width: 1, height: 1 }
+  const wearTexture = trackTex(new DataTexture(new Uint8Array(marks.data.buffer), marks.width, marks.height))
+  wearTexture.minFilter = LinearMipmapLinearFilter
+  wearTexture.magFilter = LinearFilter
+  // As in skinTexture: a volume that waits for its cover has a single pixel here, and some phones close the app when asked for smaller sizes of it.
+  wearTexture.generateMipmaps = Math.max(marks.width, marks.height) > 1
+  wearTexture.needsUpdate = true
+
+  const outside = { front: makeTexture(frontCover, anisotropy), spine: makeTexture(dress.spine, anisotropy), back: makeTexture(dress.back, anisotropy) }
+  const blockTex = trackTex(makeTexture(dress.block, anisotropy))
+  let pageTex = makeTexture(dress.page ?? dress.inside, anisotropy)
+
+  const frontPivot = new Group()
+  frontPivot.name = 'frontPivot'
+
+  const isStapled = metrics.binding === 'stapled'
+  // A stapled comic is glossy; the jacket of a manga is soft; a bound book is between both.
+  const gloss = { comic: 0.82, book: 0.55, manga: 0.3 }[metrics.kind]
+  const { width, height, thickness, openSign } = metrics
+  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), wearMap: wearTexture, ...(screen ? { screen } : {}) }
+
+  const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
+  const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
+  const spineMat = trackMat(createCoverMaterial({ ...card, map: outside.spine, size: [thickness, height], rounded: true }))
+  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, pageHalfDepthOf(metrics)], openSign, fine, ...(screen ? { screen } : {}) }))
+  const pageMat = trackMat(createPaperMaterial({ room, map: pageTex, gutterSide: metrics.spineSide, openSign, fine, ...(screen ? { screen } : {}) }))
+
+  /** @type {import('three').ShaderMaterial[]} */
+  const flexMaterials = [frontMat]
+  /** @type {import('three').ShaderMaterial[]} */
+  const flattenMaterials = [frontMat, backMat, spineMat, pageMat, blockMat]
+
+  /** @type {Mesh | null} */
+  let firstPageMesh = null
+  /** @type {import('three').ShaderMaterial} */
+  let insideMat
+  /** @type {Mesh | null} */
+  let flap = null
+  /** @type {Mesh | null} */
+  let staples = null
+  /** @type {Mesh} */
+  let frontMesh
+  /** @type {Mesh} */
+  let backMesh
+  /** @type {Mesh} */
+  let spineMesh
+  /** @type {Mesh} */
+  let blockMesh
+
+  let heldNow = false
+  let fineNow = fine
+
+  if (isStapled) {
+    const g = createComicGeometry(metrics)
+    const innerTex = trackTex(makeTexture(dress.inside, anisotropy))
+    const innerMat = trackMat(createPaperMaterial({ room, map: innerTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
+    const stapleMat = trackMat(createStapleMaterial(room))
+    insideMat = innerMat
+    flexMaterials.push(innerMat)
+    flattenMaterials.push(innerMat)
+
+    spineMesh = new Mesh(trackGeo(g.spine), spineMat)
+    backMesh = new Mesh(trackGeo(g.backCover), backMat)
+    blockMesh = new Mesh(trackGeo(g.pageBlock), blockMat)
+    group.add(spineMesh, backMesh, blockMesh)
+    staples = new Mesh(trackGeo(g.staples), stapleMat)
+    staples.visible = fineNow
+    group.add(staples)
+    firstPageMesh = new Mesh(trackGeo(g.firstPage), pageMat)
+    firstPageMesh.visible = false
+    group.add(firstPageMesh)
+
+    frontPivot.position.set(metrics.hingeX, 0, 0)
+    frontMesh = new Mesh(trackGeo(g.frontCover), frontMat)
+    frontPivot.add(frontMesh)
+    frontPivot.add(new Mesh(trackGeo(g.innerCover), innerMat))
+    group.add(frontPivot)
+  } else {
+    const g = createMangaGeometry(metrics)
+    const boardTex = trackTex(makeTexture(dress.inside, 1))
+    const flapTex = trackTex(makeTexture(dress.flap ?? dress.back, anisotropy))
+    const boardMat = trackMat(createPaperMaterial({ room, map: boardTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
+    const flapMat = trackMat(createCoverMaterial({ ...card, wearMap: null, map: flapTex, size: [Math.max(0.1, metrics.flapWidth), height] }))
+    insideMat = boardMat
+    flexMaterials.push(boardMat, flapMat)
+    flattenMaterials.push(boardMat, flapMat)
+
+    spineMesh = new Mesh(trackGeo(g.spine), spineMat)
+    backMesh = new Mesh(trackGeo(g.backCover), backMat)
+    blockMesh = new Mesh(trackGeo(g.pageBlock), blockMat)
+    group.add(spineMesh, backMesh, blockMesh)
+    if (g.backFlap) {
+      const backFlapMesh = new Mesh(trackGeo(g.backFlap), flapMat)
+      backFlapMesh.renderOrder = -1
+      group.add(backFlapMesh)
+    }
+    firstPageMesh = new Mesh(trackGeo(g.firstPage), pageMat)
+    firstPageMesh.visible = false
+    group.add(firstPageMesh)
+
+    frontPivot.position.set(metrics.hingeX, 0, metrics.thickness / 2)
+    frontMesh = new Mesh(trackGeo(g.frontCover), frontMat)
+    frontPivot.add(frontMesh)
+    frontPivot.add(new Mesh(trackGeo(g.innerBoard), boardMat))
+    if (g.flap) {
+      flap = new Mesh(trackGeo(g.flap), flapMat)
+      flap.renderOrder = -1
+      frontPivot.add(flap)
+    }
+    const capMesh = new Mesh(trackGeo(g.edgeCap), flapMat)
+    capMesh.renderOrder = -1
+    frontPivot.add(capMesh)
+    group.add(frontPivot)
+  }
+
+  // It is drawn apart, after what it falls on.
+  const shadow = new Mesh(trackGeo(createShadowGeometry(metrics)), trackMat(createShadowMaterial()))
+
+  let disposed = false
+
+  /** @type {VolumeObject['setCover']} */
+  function setCover(pictures) {
+    if (disposed) return
+    for (const [part, material] of /** @type {const} */ ([['front', frontMat], ['spine', spineMat], ['back', backMat]])) {
+      const picture = pictures[part]
+      if (!picture || outside[part].image === picture) continue
+      outside[part].dispose()
+      outside[part] = makeTexture(picture, anisotropy)
+      material.uniforms.uMap.value = outside[part]
+    }
+  }
+  /** @param {boolean} on */
+  function setHeld(on) {
+    heldNow = on
+    if (staples) staples.visible = heldNow || fineNow
+  }
+  /** @param {boolean} on */
+  function setFine(on) {
+    fineNow = on
+    if (staples) staples.visible = heldNow || fineNow
+    for (const m of materials) {
+      if (!m.defines || !('uRoom' in m.uniforms) || ('FINE' in m.defines) === on) continue
+      if (on) m.defines.FINE = 1
+      else delete m.defines.FINE
+      m.needsUpdate = true
+    }
+  }
+
+  /** Replaces the interior first page picture . @param {import('./dress.js').Canvas} picture */
+  function setPage(picture) {
+    if (disposed) return
+    // Another size needs another texture: the card keeps the room of the first.
+    pageTex.dispose()
+    pageTex = makeTexture(picture, anisotropy)
+    pageMat.uniforms.uMap.value = pageTex
+  }
+  /** What the inside of the cover shows: the page already read, when it is open at two. @type {import('three').Texture | null} */
+  let insideTex = null
+  /** @param {import('./dress.js').Canvas} picture @param {boolean} [page] it is a page, which the flap would cover */
+  function setInside(picture, page = false) {
+    if (disposed) return
+    insideTex?.dispose()
+    insideTex = makeTexture(picture, anisotropy)
+    insideMat.uniforms.uMap.value = insideTex
+    if (flap) flap.visible = !page
+  }
+
+  /**
+   * Updates the articulated cover opening angle, organic paper flex, and final reader flatness.
+   * @param {number} coverAngle radians around Y at the spine hinge (negative for LTR, positive for RTL)
+   * @param {number} [coverFlex] 0..0.3 gentle paper bow mid-turn, 0 at rest
+   * @param {number} [flatness] 0..1 eases curve & oblique reflections out as the volume ends flat for the reader
+   */
+  function setOpen(coverAngle, coverFlex = 0, flatness = 0) {
+    frontPivot.rotation.y = coverAngle
+    if (firstPageMesh) firstPageMesh.visible = Math.abs(coverAngle) > 0.004
+    for (const m of flexMaterials) m.uniforms.uFlex.value = coverFlex
+    for (const m of flattenMaterials) {
+      if (m.uniforms.uFlatten) m.uniforms.uFlatten.value = flatness
+      if (m.uniforms.uFlatness) m.uniforms.uFlatness.value = flatness
+    }
+  }
+
+  /** Stands out a little, as the one the keyboard is on. @param {number} much from 0 to 1 */
+  function setFocus(much) {
+    for (const m of [frontMat, spineMat, backMat]) m.uniforms.uFocus.value = much
+  }
+
+  /** @param {number} much */
+  function setWear(much) {
+    for (const material of [frontMat, backMat, spineMat]) material.uniforms.uVolumeWear.value = Math.max(0, Math.min(1, much))
+  }
+
+  /** Orders the outer faces back-to-front relative to the eye and toggles analytical edge AA when MSAA is off. @param {import('three').Vector3} localEye @param {number} softPad */
+  function setView(localEye, softPad) {
+    const pad = Math.abs(frontPivot.rotation.y) < 0.01 ? softPad : 0
+    for (const m of [frontMat, backMat, spineMat, blockMat]) m.uniforms.uSoftPad.value = pad
+    const faces = /** @type {[Mesh, number][]} */ ([
+      [frontMesh, localEye.z],
+      [backMesh, -localEye.z],
+      [spineMesh, localEye.x * metrics.spineSide],
+      [blockMesh, -localEye.x * metrics.spineSide + Math.abs(localEye.y) * 0.25]
+    ]).sort((a, b) => a[1] - b[1])
+    for (let i = 0; i < faces.length; i++) faces[i][0].renderOrder = i
+  }
+
+  const triangles = geometries.reduce((sum, geo) => sum + triangleCount(geo), 0)
+
+  function dispose() {
+    if (disposed) return
+    disposed = true
+    for (const g of geometries) g.dispose()
+    for (const m of materials) m.dispose()
+    for (const t of [...textures, ...Object.values(outside)]) t.dispose()
+    pageTex.dispose()
+    insideTex?.dispose()
+    group.clear()
+  }
+
+  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setCover, setFine, setHeld, setFocus, setWear, setView, dispose }
+}

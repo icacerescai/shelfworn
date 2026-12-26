@@ -31,6 +31,7 @@ test('built search pages expose localized content, metadata and crawlable links'
       assert.match(html, /<meta property="og:image" content="https:\/\/shelfworn\.dev\/static\/share\.[A-Z0-9]{8}\.jpg"/)
       assert.match(html, /<meta name="twitter:card" content="summary_large_image"/)
       const structured = JSON.parse(/<script type="application\/ld\+json">([^<]+)<\/script>/.exec(html)?.[1] ?? '')
+      assert.equal(structured.description, path === '/' ? 'Shelfworn is a free app for Windows and Android that turns your music and comic files into a 3D shelf of CDs and books you can pick up, play and read.' : 'Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música y cómics en un estante 3D de discos y libros que podés agarrar, escuchar y leer.')
       assert.equal(structured['@type'], 'SoftwareApplication')
       assert.equal(structured.name, 'Shelfworn')
       assert.equal(structured.operatingSystem, 'Windows 10, Windows 11, Android 8 or newer')
@@ -41,7 +42,7 @@ test('built search pages expose localized content, metadata and crawlable links'
       const image = /property="og:image" content="https:\/\/shelfworn\.dev([^"]+)"/.exec(html)?.[1]
       assert.ok(image)
       assert.ok((await readFile(new URL(`../web/dist${image}`, import.meta.url))).length > 0)
-      assert.ok(html.includes(path === '/' ? 'A physical media launcher' : 'Un lanzador de medios físicos'))
+      assert.ok(html.includes(path === '/' ? 'Your collection, back on the shelf' : 'Tu colección, de vuelta en el estante'))
     }
   } finally {
     server.closeAllConnections()

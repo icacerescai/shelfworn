@@ -1,0 +1,50 @@
+# Comics and manga on the shelf
+
+A beta. The person chooses the folders in the menu, in Comics folders. They are only read. Each CBZ, or ZIP with only pictures in it, is a volume on the shelf, with its own cover. Taken out, it stays in the hand, shut, to be turned and looked at from every side, as a case is. Read, or a tap on it, opens it in the [reader](reader.md) at the page where it was left. Closed, it comes back to the hand, and from there to the shelf. A disc goes on sounding all the while.
+
+With discs and comics, the menu has Show: Music, Comics, or All together. Without comics nothing of this is there, and the shelf is drawn as before.
+
+A shelf with volumes on it shows each one once, and has two ends, until there are so many (72) that going round shows none twice. Discs by themselves go round always.
+
+## Which way it is read
+
+The first of these that says so:
+
+1. What the person said, for the whole series, in the question or in the reader's bar.
+2. The file, in its ComicInfo.xml. One that says it is not manga says left to right; one that says nothing does not.
+3. A folder above it called Manga, or Comics or Cómics. One name with both, such as "Comic Manga", decides nothing.
+4. The person, asked once for the series when one of its volumes is taken out.
+
+The direction decides the side of the spine, so in Shelf a manga stands turned round, with its spine to the front.
+
+## What is read, and what is kept
+
+- Of each file, the list at its end and its ComicInfo.xml; then its first page, once, for the cover. Pages are read one by one as they are needed. No file is ever read whole, on either system.
+- `comics.json` has the folders and `comics-index.json` what each file said, in the app's data folder. Small covers, the page of each volume and the directions are in the page's IndexedDB.
+- What is skipped is said under its folder, in a line: CBR, CB7, PDF and EPUB, ZIPs with other things in them, damaged files, and those that are only in the cloud.
+
+## Where it is
+
+- `server/library/comics/shelf.mjs`: the folders and the volumes. `volume.mjs`, `pages.mjs`: one file ([comics-files.md](comics-files.md)).
+- `src/comics.js`: the volumes in the row, and taking out and putting back. `src/comics-folders.js`: the panel. `src/volume/`: how one is made in 3D. `src/reader/`: the open book.
+
+## Checked
+
+```
+node tools/comics/made.mjs                              # a made-up collection, in dist/comics
+node tools/comics/walk.mjs [phone|pc] [hand|sound|manga|comic|ask|rest]  # from the shelf to the page and back, in a hidden Chrome
+node tools/comics/only.mjs [phone|pc]                      # comics and no music, from the first panel
+node tools/comics/both.mjs [phone|pc]                      # music and comics in the first panel: what is ticked is kept by either button
+node tools/comics/few.mjs [menu|few|phone]                # one, two or three volumes, what the menu says, and the first hints
+node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
+node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
+node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
+```
+
+## The trial app for Android
+
+`gradle :app:assembleTrial`, in `android/`, makes `app/build/outputs/apk/trial/app-trial-unsigned.apk`. It is as the released one, but it is called Shelfworn trial, is installed beside it, and its page can be looked at from `chrome://inspect`. It has to be signed before it is installed.
+
+## Not yet
+
+CBR, CB7, PDF, files over 4 GB, series in a slipcase, chapters, and covers taken away from IndexedDB when their volume is gone.

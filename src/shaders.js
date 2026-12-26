@@ -75,14 +75,14 @@ void main() {
 }`
 
 const COMMON = /* glsl */ `
-varying vec3 vLocal;
+varying highp vec3 vLocal;
 // Where the piece really is in a pixel: at the pixel's middle, a bevel that only touches it would be facing anywhere, and shine.
 centroid varying vec3 vNormalLocal;
 centroid varying vec3 vNormalWorld;
 varying vec3 vTurns;    // the normal at the pixel's middle: only to know how much it turns from one to the next
-varying vec3 vWorld;
-varying vec2 vUv;
-varying vec3 vEye;
+varying highp vec3 vWorld;
+varying highp vec2 vUv;
+varying highp vec3 vEye;
 uniform float uClose;   // 0 in the four views, 1 with one case close up
 
 // How much of [from, to] a soft window around x sees. Widening it keeps the total light.
@@ -105,6 +105,11 @@ uniform sampler2D uPrint;
 uniform vec2 uDisc;
 uniform float uRadius;
 uniform float uSpin;
+#ifdef WORN
+uniform float uWear;
+uniform vec4 uWearSeed;
+uniform sampler2D uWearMap;
+#endif
 void main() {
   vec3 n = normalize(vNormalWorld);
   vec3 v = toEye();
@@ -120,6 +125,23 @@ void main() {
   // The moulded lip at the rim and the faint ring around the clear centre.
   col *= 1.0 - 0.35 * smoothstep(0.988, 1.0, r);
   col += 0.12 * band(r, 0.302, 0.306, 0.0015);
+#ifdef WORN
+  if (uWear > 0.30) {
+    vec2 duv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * (q * 0.72) + uWearSeed.xy + vec2(0.37, 0.61);
+    vec4 dtex = texture2D(uWearMap, duv);
+    float dCut = 0.98 - uWear * 0.12;
+    float dHair = dtex.b * smoothstep(dCut, dCut + 0.12, dtex.a) * smoothstep(0.30, 0.95, uWear) * step(0.34, r) * (1.0 - smoothstep(0.95, 0.99, r));
+    if (dHair > 0.01) {
+      vec2 wdir = dtex.rg * 2.0 - 1.0;
+      vec2 across = vec2(wdir.x * uWearSeed.z + wdir.y * uWearSeed.w, -wdir.x * uWearSeed.w + wdir.y * uWearSeed.z);
+      across = mat2(c, -s, s, c) * across;
+      vec3 t1 = abs(n.y) < 0.99 ? normalize(vec3(n.z, 0.0, -n.x)) : vec3(1.0, 0.0, 0.0);
+      vec3 t2 = cross(n, t1);
+      vec3 leaned = normalize(n + 0.35 * (t1 * across.x + t2 * across.y));
+      col += dHair * room(reflect(-v, leaned), 0.07) * 0.018;
+    }
+  }
+#endif
   gl_FragColor = vec4(col, 1.0);
 }`,
   mirror: COMMON + /* glsl */ `
@@ -127,6 +149,11 @@ uniform vec2 uDisc;
 uniform float uRadius;
 uniform float uSpin;
 uniform float uShine;   // 1 all the colours of the track, 0.5 one lamp's, 0 none
+#ifdef WORN
+uniform float uWear;
+uniform vec4 uWearSeed;
+uniform sampler2D uWearMap;
+#endif
 // Colour of one wavelength, in micrometres.
 vec3 spectrum(float w) {
   vec3 x = vec3((w - 0.610) / 0.052, (w - 0.545) / 0.045, (w - 0.455) / 0.036);
@@ -179,6 +206,23 @@ void main() {
   ring += bars * mix(0.05, 0.22, uClose);
   col = mix(col, ring, inner);
   col *= 1.0 - 0.5 * smoothstep(0.985, 1.0, r);
+#ifdef WORN
+  if (uWear > 0.25) {
+    float cs = cos(uSpin), sn = sin(uSpin);
+    vec2 q = mat2(cs, sn, -sn, cs) * p;
+    vec2 duv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * (q * 0.72) + uWearSeed.xy + vec2(0.71, 0.23);
+    vec4 dtex = texture2D(uWearMap, duv);
+    float dCut = 0.98 - uWear * 0.14;
+    float dHair = dtex.b * smoothstep(dCut, dCut + 0.12, dtex.a) * smoothstep(0.25, 0.95, uWear) * step(0.36, r) * (1.0 - smoothstep(0.95, 0.99, r));
+    if (dHair > 0.01) {
+      vec2 wdir = dtex.rg * 2.0 - 1.0;
+      vec2 across = vec2(wdir.x * uWearSeed.z + wdir.y * uWearSeed.w, -wdir.x * uWearSeed.w + wdir.y * uWearSeed.z);
+      across = mat2(cs, -sn, sn, cs) * across;
+      vec3 leaned = normalize(n + 0.38 * (ax * across.x + ay * across.y));
+      col += dHair * vec3(0.90, 0.94, 1.0) * room(reflect(-v, leaned), 0.07) * 0.028;
+    }
+  }
+#endif
   gl_FragColor = vec4(col, 1.0);
 }`,
   edge: COMMON + /* glsl */ `
@@ -195,6 +239,11 @@ uniform sampler2D uLabel;
 uniform float uBlank;
 uniform float uWide;
 uniform float uCard;     // the paper that is not printed is the black card of the classic skin
+#ifdef WORN
+uniform float uWear;
+uniform vec4 uWearSeed;
+uniform sampler2D uWearMap;
+#endif
 void main() {
   float across = (vUv.x - 0.5) * uWide + 0.5;
   vec4 t = texture2D(uLabel, vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y));
@@ -204,6 +253,21 @@ void main() {
   vec3 bare = mix(vec3(0.86, 0.82, 0.75), vec3(0.012, 0.0115, 0.011), uCard);
   bool printed = gl_FrontFacing && (uBlank < 0.5 || uBlank > 1.5);
   vec3 col = uBlank > 1.5 && gl_FrontFacing ? texture2D(uLabel, vec2(0.02, vUv.y)).rgb : printed ? t.rgb : bare;
+#ifdef WORN
+  if (printed && uWear > 0.0) {
+    float wp = pow(uWear, 0.80);
+    float sNoise = texture2D(uWearMap, vec2(vUv.x * 0.35 + uWearSeed.x, vUv.y * 1.4 + uWearSeed.y)).a;
+    float endDist = min(vUv.y, 1.0 - vUv.y);
+    float endReach = (0.04 + 0.09 * wp) * (0.55 + 0.9 * sNoise);
+    float endRub = (1.0 - smoothstep(0.0, endReach, endDist)) * wp;
+    float foldDist = min(clamp(across, 0.0, 1.0), 1.0 - clamp(across, 0.0, 1.0));
+    float foldRub = (1.0 - smoothstep(0.0, 0.035 + 0.065 * wp, foldDist)) * smoothstep(0.42, 0.82, sNoise) * wp * 0.48;
+    float spineRub = clamp(endRub * 0.82 + foldRub, 0.0, 0.82);
+    float paperLuma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    vec3 pulp = mix(vec3(0.34, 0.32, 0.28), vec3(0.74, 0.71, 0.65), smoothstep(0.08, 0.42, paperLuma));
+    col = mix(col, pulp, spineRub);
+  }
+#endif
   float light = 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
   if (!printed) light *= smoothstep(-0.1, 0.75, dot(n, toEye()));
   if (!gl_FrontFacing) light *= 0.3; // the inside of the folded strip
@@ -212,10 +276,25 @@ void main() {
   // The classic skin's booklet: the cover in front, and behind it black card, where the track list is printed.
   front: COMMON + /* glsl */ `
 uniform sampler2D uFront;
+#ifdef WORN
+uniform float uWear;
+uniform vec4 uWearSeed;
+uniform sampler2D uWearMap;
+#endif
 void main() {
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
   vec3 col = gl_FrontFacing ? texture2D(uFront, vUv).rgb : vec3(0.009, 0.0088, 0.0085); // linear: 0.05 would come out a flat grey
+#ifdef WORN
+  if (gl_FrontFacing && uWear > 0.0) {
+    float bNoise = texture2D(uWearMap, vUv * 0.9 + uWearSeed.xy + vec2(0.19, 0.43)).a;
+    float bEdge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+    float bCorner = min(length(vUv), min(length(vUv - vec2(1.0, 0.0)), min(length(vUv - vec2(0.0, 1.0)), length(vUv - vec2(1.0, 1.0)))));
+    float bRub = max((1.0 - smoothstep(0.0, (0.010 + 0.026 * uWear) * (0.6 + 0.8 * bNoise), bEdge)) * 0.42,
+                     (1.0 - smoothstep(0.0, (0.022 + 0.050 * uWear) * (0.65 + 0.7 * bNoise), bCorner)) * 0.62) * uWear;
+    col = mix(col, vec3(0.56, 0.53, 0.47), clamp(bRub * 0.50, 0.0, 0.38));
+  }
+#endif
   float light = 0.74 + 0.30 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
   gl_FragColor = vec4(col * light * mix(1.0, 0.86, uClose), 1.0);
 }`,
@@ -278,6 +357,12 @@ void main() {
 }
 
 /**
+ * Before GLASS, for a telephone's card, which works out half as many digits twice as fast: enough for light, and what says
+ * where a thing is keeps them all. Hairlines too faint for a screen to show are let be.
+ */
+export const HALF = 'precision mediump float;\nprecision mediump samplerCube;\n#define HAIR 0.03\n'
+
+/**
  * The plastic, drawn twice per piece: first `LINES`, added on top of what is there, so the far
  * bevels show; then the surface itself, which bends what lies behind it (a copy of the picture so
  * far) and adds its reflections. `FACE`: for the large flat faces, most of a case's pixels, where
@@ -286,16 +371,24 @@ void main() {
 export const GLASS = {
   vertexShader: VERTEX,
   fragmentShader: COMMON + /* glsl */ `
+#ifndef HAIR
+#define HAIR 0.0
+#endif
 varying float vEdged;
 uniform sampler2D uBehind;
 uniform sampler2D uHairlines;
-uniform vec2 uSize;
-uniform vec2 uDisc;
+uniform highp vec2 uSize;
+uniform highp vec2 uDisc;
 uniform float uBend;    // how far the picture behind shifts, in picture heights
 uniform float uTint;
 uniform float uDim;     // how much the top and bottom walls hold back: a row of them seen from above would burn out
 uniform float uFocus;   // the case a hand on the keyboard is on
 uniform float uBooklet; // a printed booklet under this lid
+#ifdef WORN
+uniform float uWear;
+uniform vec4 uWearSeed;
+uniform sampler2D uWearMap;
+#endif
 void main() {
   vec3 n = normalize(vNormalWorld);
   vec3 local = normalize(vNormalLocal);
@@ -380,12 +473,77 @@ void main() {
   col += plate * uBooklet * vec3(0.96, 0.98, 1.0) * room(refl, 0.35) * 0.025;
   // Hairlines only light up when the light runs across them.
   vec3 hair = texture2D(uHairlines, vLocal.xy / 9.0 + 0.31).rgb;
-  if (plate * hair.b > 0.0) {
+  if (plate * hair.b > HAIR) {
     vec2 across = hair.rg * 2.0 - 1.0;
     vec3 leaned = normalize(n + 0.32 * vec3(across, 0.0));
     float caught = room(reflect(-v, leaned), 0.15) + 0.10;
     col += plate * hair.b * caught * mix(0.16, 0.10, uClose);
   }
+#ifdef WORN
+  if (uWear > 0.0) {
+    float wp = pow(uWear, 0.80);
+    // Only outer front/back faces accumulate face scuffs and hairlines; the protected interior stays clean.
+    float outerFace = plate * smoothstep(0.53, 0.59, abs(vLocal.z));
+    // Shared wear map, offset and rotated by this album's fixed seed so its marks only grow and never move.
+    vec2 wpos = (vLocal.xy + vLocal.z * vec2(1.7, 1.3)) / 13.5;
+    vec2 wuv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * wpos + uWearSeed.xy;
+    vec4 wtex = texture2D(uWearMap, wuv);
+    // Real rub zones: outer edges, lower half (shelf slide), near the spine, and finger-open right edge.
+    float lower = smoothstep(1.8, -5.8, vLocal.y);
+    float openSide = smoothstep(2.6, 6.9, vLocal.x);
+    float spineSide = smoothstep(-2.8, -6.9, vLocal.x);
+    float perim = smoothstep(0.42, 0.98, max(abs(vLocal.x) / 7.1, abs(vLocal.y) / 6.2));
+    float rubZone = min(1.0, max(max(perim, lower * 0.72), max(openSide * 0.85, spineSide * 0.78)));
+    float order = wtex.a * 0.64 + rubZone * 0.36;
+
+    // 1. Primary cue: frosted, whitened corners and a soft broken pale line along the outer edges.
+    float exOuter = smoothstep(5.65, 7.06, abs(vLocal.x));
+    float exHinge = smoothstep(0.90, 0.0, abs(vLocal.x + 5.6));
+    float eyOuter = smoothstep(4.75, 6.16, abs(vLocal.y));
+    float rimLineX = smoothstep(6.74, 7.06, abs(vLocal.x));
+    float rimLineY = smoothstep(5.84, 6.16, abs(vLocal.y));
+    float rimLineHinge = smoothstep(0.28, 0.0, abs(vLocal.x + 5.6)) * smoothstep(0.45, 0.59, vLocal.z);
+    // Organic broken modulation along edges so even at wear 1 the pale edge line stays broken rather than a solid halo.
+    float edgeBreak = smoothstep(0.76 - wp * 0.54, 1.04 - wp * 0.54, wtex.a);
+    float cornerBreak = smoothstep(0.74 - wp * 0.68, 1.06 - wp * 0.68, wtex.a);
+    float cornerMask = max(exOuter * eyOuter, exHinge * eyOuter * 0.72) * (0.44 + 0.56 * cornerBreak) * wp;
+    float edgeLine = max(max(rimLineX, rimLineY), rimLineHinge * 0.70) * (0.06 + 0.94 * edgeBreak) * wp;
+    float wallFrost = (1.0 - plate) * max(exOuter, eyOuter) * (0.10 + 0.90 * edgeBreak) * wp;
+    float onOuter = max(outerFace, 1.0 - plate);
+    float frost = onOuter * clamp(cornerMask * 1.18 + edgeLine * 0.74 + wallFrost * 0.48, 0.0, 1.0);
+
+    // 2. Secondary cue: large, very soft hazy satin scuffs across handling zones of the outer face.
+    float scuff = outerFace * smoothstep(1.04 - wp * 0.96, 1.04 - wp * 0.96 + 0.40, order) * wp * (0.28 + 0.72 * rubZone);
+    if (frost + scuff > 0.002) {
+      float broadRoom = room(refl, 0.60);
+      // Frosted polystyrene scatters light diffusely as well as broadly, creating unmistakable whitened corners & pale rim.
+      vec3 frostCol = vec3(0.86, 0.87, 0.89);
+      float frostLit = (0.14 + 0.24 * broadRoom + 0.16 * (1.0 - facing)) * mix(1.05, 0.95, uClose);
+      col += frostCol * frost * frostLit;
+      through *= 1.0 - frost * 0.34;
+      // Large, very soft cloudy scuffs: subtle satin haze that stays clean and keeps covers readable.
+      float scuffLit = (0.022 + 0.095 * broadRoom * (0.55 + 0.45 * (1.0 - facing)) + 0.028 * (1.0 - facing)) * mix(1.05, 0.92, uClose);
+      col += vec3(0.92, 0.92, 0.91) * scuff * scuffLit;
+      through *= 1.0 - scuff * 0.14;
+    }
+
+    // 3. Tertiary cue: long, very fine hairlines in loose crossing groups that nearly vanish until light runs along them.
+    float onset = smoothstep(0.0, 0.04, uWear);
+    float cut = 1.02 - wp * 1.06;
+    float hairVis = wtex.b * smoothstep(cut, cut + 0.32, order) * onset;
+    if (outerFace * hairVis > HAIR) {
+      vec2 wdir = wtex.rg * 2.0 - 1.0;
+      vec2 across = vec2(wdir.x * uWearSeed.z + wdir.y * uWearSeed.w, -wdir.x * uWearSeed.w + wdir.y * uWearSeed.z);
+      vec3 t1 = abs(n.y) < 0.99 ? normalize(vec3(n.z, 0.0, -n.x)) : vec3(1.0, 0.0, 0.0);
+      vec3 t2 = cross(n, t1);
+      vec3 leaned = normalize(n + 0.48 * (t1 * across.x + t2 * across.y));
+      // Tight specular lobe: hairlines nearly vanish in dark angles and glint sharply when a light panel runs along them.
+      float caught = room(reflect(-v, leaned), 0.06);
+      float sweep = caught * smoothstep(0.18, 0.85, caught);
+      col += outerFace * hairVis * vec3(0.96, 0.98, 1.0) * sweep * mix(0.14, 0.11, uClose);
+    }
+  }
+#endif
 #ifdef PLAIN
   gl_FragColor = vec4(col, through);
 #else
@@ -410,8 +568,10 @@ varying vec3 vWorld;
 varying vec3 vTurned;
 varying float vAside;   // pixels from the line
 varying float vWide;    // pixels the edge is seen wide
+varying float vShelfCorner;
 void main() {
   vec4 here = modelMatrix * vec4(position, 1.0);
+  vShelfCorner = smoothstep(5.4, 7.0, abs(position.x)) * smoothstep(4.5, 6.1, abs(position.y));
   vWorld = here.xyz;
   vec3 way = mat3(modelMatrix) * along;
   vTurned = normalize(mat3(modelMatrix) * normal);
@@ -435,6 +595,8 @@ const float LEAST = ${LEAST}, LIT = ${LIT};
 varying vec3 vTurned;
 varying float vAside;
 varying float vWide;
+varying float vShelfCorner;
+uniform float uShelfFrost;
 uniform float uFocus;
 void main() {
   float thin = ${THIN('1.57 / vWide')}; // an edge is a quarter of a turn
@@ -446,6 +608,7 @@ void main() {
   float l = room(reflect(-v, n), 1.2) * (0.10 + fresnel) + room(refract(-v, n, 0.67), 1.2) * 0.09;
   l = l * 4.9 + 0.05 + 0.375 * pow(1.0 - facing, 4.0);
   l = l * (1.0 + 0.9 * uFocus) + uFocus * 0.22;
+  l += uShelfFrost * (0.06 + 0.18 * vShelfCorner);
   float wide = max(vWide * LIT, LEAST);
   float here = clamp(wide * 0.5 + 0.5 - abs(vAside), 0.0, 1.0) * min(1.0, vWide / wide);
   gl_FragColor = vec4(vec3(0.95, 0.98, 1.0) * l * thin * here * mix(1.0, 0.45, uClose), 1.0);
@@ -495,6 +658,8 @@ uniform vec2 uTexel;
 uniform float uFade;
 uniform float uMist;
 uniform vec3 uZoom;      // how much closer, and how far the picture has moved
+uniform vec2 uPart;      // how much of uSharp has the picture, from its first corner
+uniform vec2 uLast;      // and the middle of its last pixel
 ${GRAIN}
 vec3 toScreen(vec3 c) {
   vec3 rolled = 0.75 + 0.25 * (1.0 - exp(-(c - 0.75) * 2.2));
@@ -504,7 +669,7 @@ vec3 toScreen(vec3 c) {
 void main() {
 #ifdef PHONE
   // Never more pixels than the canvas has, so one look is enough.
-  vec3 sharp = texture2D(uSharp, vUv).rgb;
+  vec3 sharp = texture2D(uSharp, min(vUv * uPart, uLast)).rgb;
   vec3 soft = uMist > 0.0 ? texture2D(uSoft, vUv).rgb : vec3(0.0);
 #else
   vec2 o = uTexel * 0.5;

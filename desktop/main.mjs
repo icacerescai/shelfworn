@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, KEY } from '../server/app.mjs'
+import { openComics } from '../server/library/comics/shelf.mjs'
 import { dataFolder, openLibrary } from '../server/library/library.mjs'
 import { createLrclib } from '../server/library/lrclib.mjs'
 import { createOnline } from '../server/library/online.mjs'
@@ -58,10 +59,12 @@ async function choose(title) {
 async function start() {
   // Somebody who had B-Side already said where the music is.
   const library = await openLibrary({ data: DATA, before: BUILD ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
+  const comics = await openComics({ data: DATA })
   // Another one each time, and only this window has it.
   const key = randomBytes(32).toString('base64url')
-  const address = await listen(createApp(library, { library, choose, key }))
+  const address = await listen(createApp(library, { library, comics, choose, key }))
   void library.refresh().catch(console.error)
+  void comics.refresh()
   const watching = library.watch()
   library.complete(createOnline())
   library.useLyrics(createLrclib())

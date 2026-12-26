@@ -1,6 +1,7 @@
 // The small sounds of what the hand does in the app, each with its touch on a telephone that can. What each thing is
 // heard as, and when coming to a disc counts, is in feedback.js, which the page of Shelfworn uses too.
 import { createFeedback, createSteps, soundIn } from './feedback.js'
+import { browseAction } from './browse-sounds.js'
 
 /** Decibels a disc of usual loudness has above 2 kHz, where these sounds are heard: the middle one of 24 measured, at the usual volume. */
 const USUAL = { music: -30.4, level: 0.8 }
@@ -39,8 +40,9 @@ export function createTouches({ sound, now, on, open, music = () => null, vibrat
   /** @type {Promise<void> | null} */
   let opening = null
   let sleep = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)
-  const steps = createSteps()
+  const steps = createSteps(clock)
   let last = -Infinity // when the last one was asked for
+  let take = 0
   /** @type {{ id: string | null, opened: boolean }} */
   const was = { id: null, opened: false }
 
@@ -68,26 +70,39 @@ export function createTouches({ sound, now, on, open, music = () => null, vibrat
     sleep = setTimeout(sleepNow, rest)
   }
 
-  /** @param {import('./feedback.js').Name} name */
-  function did(name) {
+  /** @param {import('./feedback.js').Name} name @param {{ volume?: { pages?: number | null, text?: boolean } } | null} [thing] */
+  function did(name, thing = null) {
     if (!on() || doc?.hidden || clock() - last < (name === 'next' ? ONE_NEXT : ONE)) return
     last = clock()
     wake()
-    if (!ears) return
+    if (!ears) {
+      const asked = clock()
+      prepare()
+      void opening?.then(() => {
+        if (on() && !doc?.hidden && clock() - asked < LATE && ears) {
+          wake()
+          const ready = ears
+          const action = browseAction(thing, name, take++)
+          void ready.context.resume().then(() => clock() - asked < LATE && ready.feel(name, action))
+        }
+      })
+      return
+    }
     const { context, feel } = ears
-    if (context.state === 'running') return feel(name)
+    const action = browseAction(thing, name, take++)
+    if (context.state === 'running') return feel(name, action)
     const asked = clock()
-    void context.resume().then(() => !doc?.hidden && clock() - asked < LATE && feel(name))
+    void context.resume().then(() => !doc?.hidden && clock() - asked < LATE && feel(name, action))
   }
 
   return {
     prepare, wake, did,
-    /** Called before each picture: says what changed in it. @param {{ id: string | null, opened: boolean, goal: number, busy: boolean }} is */
-    look({ id, opened, goal, busy }) {
+    /** Called before each picture: says what changed in it. @param {{ id: string | null, opened: boolean, goal: number, busy: boolean, thing?: { volume?: { pages?: number | null, text?: boolean } } | null }} is */
+    look({ id, opened, goal, busy, thing }) {
       if (id !== was.id) {
         if (id && !busy) did('take')
       } else if (opened !== was.opened) did(opened ? 'open' : 'close')
-      if (steps(goal, busy) && !id) did('next')
+      if (steps(goal, busy) && !id) did('next', thing)
       Object.assign(was, { id, opened })
     }
   }

@@ -1,0 +1,140 @@
+// A volume as the reader takes it: what its ComicInfo.xml says, and if not, what its names say.
+import { basename, dirname, extname } from 'node:path'
+import { ComicError, openComic } from './pages.mjs'
+import { pictureInfo } from './picture.mjs'
+
+/** Series and number out of `Series v01.cbz`, `Series 012.cbz` or `Series/Volume 3.cbz`. @param {string} path */
+export function namesOf(path) {
+  const file = basename(path), ext = extname(file)
+  const whole = /^\.(cbz|zip)$/i.test(ext) ? file.slice(0, -ext.length) : file
+  // What follows in brackets says who scanned it and when.
+  const name = whole.replaceAll('_', ' ').replace(/(?:\s*[([][^()[\]]*[)\]])+\s*$/, '').trim() || whole
+  const found = /^(.*?)(?:[\s-]+|^)(?:(?:(?:v|vol|volume)\.?|#)\s*)?(\d+(?:\.\d+)?)$/i.exec(name)
+  if (!found) return { series: name, number: null }
+  return { series: found[1].replace(/[\s,-]+$/, '') || basename(dirname(path)), number: Number(found[2]) }
+}
+
+/**
+ * Which way a volume is read by the folder it is in, the nearest one that says: Manga, right to left; Comics or Cómics, left to right.
+ * One that names both, such as "Comic Manga", holds both: neither it nor any above it says anything.
+ * @param {string} path @returns {boolean | null} null when none of them says
+ */
+export function folderSays(path) {
+  for (let at = dirname(path); ; at = dirname(at)) {
+    const name = basename(at).normalize('NFC').trim()
+    if (/^mangas?$/i.test(name)) return true
+    if (/^c[oó]mics?$/iu.test(name)) return false
+    if ((/\bmangas?\b/i.test(name) && /(?<!\p{L})c[oó]mics?(?!\p{L})/iu.test(name)) || dirname(at) === at) return null
+  }
+}
+
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+/** The five entities of XML and characters by their number. No other can be, as nothing may declare one. */
+const decode = (/** @type {string} */ text) => text.replace(/&([^&;]{0,10});?/g, (all, name) => {
+  const code = /^#\d+$/.test(name) ? Number(name.slice(1)) : /^#x[\da-f]+$/i.test(name) ? Number(`0${name.slice(1)}`) : -1
+  if (all.endsWith(';') && code >= 0 && code <= 0x10ffff) return String.fromCodePoint(code)
+  if (all.endsWith(';') && Object.hasOwn(NAMED, name)) return NAMED[/** @type {keyof typeof NAMED} */ (name)]
+  throw new ComicError('xml_entities')
+})
+
+// A comment, plain text in CDATA, the declaration, a tag, or what is between tags. Each begins in its own way, and none is looked for twice.
+const COMMENT = /<!--/y, CDATA = /<!\[CDATA\[/y, ASKS = /<\?/y
+const TAG = /<(\/?)([^\s<>/"'=!?]+)(?:\s+[^\s<>/"'=]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*\s*(\/?)>/y
+const TEXT = /[^<]+/y
+
+/** `YesAndRightToLeft` and `No` say which way it is read. `Yes` alone, `Unknown` or nothing do not. */
+const DIRECTION = new Map([['YesAndRightToLeft', true], ['No', false]])
+
+/** The six things wanted of ComicInfo.xml, read in one pass and nothing evaluated. `rtl` is null when it does not say. @param {Uint8Array} bytes */
+export function comicInfo(bytes) {
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8'
+  const bad = () => new ComicError('invalid_xml')
+  let text
+  try {
+    text = new TextDecoder(encoding, { fatal: true }).decode(bytes)
+  } catch {
+    throw bad()
+  }
+  /** @type {string[]} the elements not yet closed */
+  const open = []
+  /** @type {Map<string, string>} the text of each child of the root */
+  const fields = new Map()
+  let at = 0, roots = 0
+  const take = (/** @type {RegExp} */ what) => {
+    what.lastIndex = at
+    const found = what.exec(text)
+    if (found) at = what.lastIndex
+    return found
+  }
+  const past = (/** @type {string} */ end) => {
+    const found = text.indexOf(end, at)
+    if (found < 0) throw bad()
+    const inside = text.slice(at, found)
+    at = found + end.length
+    return inside
+  }
+  const say = (/** @type {string} */ more) => {
+    if (open.length === 2) fields.set(open[1], fields.get(open[1]) + more)
+    else if (!open.length && more.trim()) throw bad()
+  }
+  while (at < text.length) {
+    let found
+    if (take(COMMENT)) past('-->')
+    else if (take(CDATA)) say(past(']]>'))
+    else if (take(ASKS)) past('?>')
+    else if (text.startsWith('<!', at)) throw new ComicError('xml_entities')
+    else if ((found = take(TAG))) {
+      const [, closes, name, alone] = found
+      if (closes) {
+        if (alone || open.pop() !== name) throw bad()
+        continue
+      }
+      if (!open.length && (name !== 'ComicInfo' || roots++)) throw bad()
+      if (open.length === 1) {
+        if (fields.has(name)) throw bad()
+        fields.set(name, '')
+      }
+      if (!alone) open.push(name)
+    } else if ((found = take(TEXT))) say(decode(found[0]))
+    else throw bad()
+  }
+  if (open.length || !roots) throw bad()
+  const read = (/** @type {string} */ name) => fields.get(name)?.trim().slice(0, 300) || null
+  const number = read('Number') ?? ''
+  // "Annual 1" or "½" is no number to put in order: the names are asked then.
+  const year = read('Year') ?? ''
+  return { series: read('Series'), number: /^\d+(\.\d+)?$/.test(number) ? Number(number) : null, title: read('Title'), rtl: DIRECTION.get(read('Manga') ?? '') ?? null, author: read('Writer'), year: /^[12]\d{3}$/.test(year) ? Number(year) : null }
+}
+
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, at: number, author?: string, year?: number }} Volume `rtl`: right to left; null when neither the file nor its folders say, and the person has to; `author` and `year` are there when the file says them */
+
+/**
+ * Opens a volume. `id`, and `at`, the page where the person left off, are the caller's to keep.
+ * A ComicInfo.xml that cannot be trusted does not keep anyone from reading: the names are used, and `trouble` says why.
+ * @param {string} path @param {string} id
+ */
+export async function openVolume(path, id, at = 0) {
+  const comic = await openComic(path), names = namesOf(path)
+  let info = null, trouble = null
+  try {
+    const xml = await comic.metadata()
+    if (xml) info = comicInfo(xml)
+  } catch (error) {
+    if (!(error instanceof ComicError)) throw error
+    trouble = error.code
+  }
+  const pages = comic.pages.length
+  /** @type {Volume} */
+  const volume = { id, series: info?.series ?? names.series, number: info?.number ?? names.number, title: info?.title ?? '', pages, rtl: info?.rtl ?? folderSays(path), at: Math.max(0, Math.min(Math.trunc(at) || 0, pages - 1)), ...(info?.author ? { author: info.author } : {}), ...(info?.year ? { year: info.year } : {}) }
+  return {
+    volume,
+    trouble,
+    /** How many files it has besides pages: a ZIP of anything at all is not a comic. */
+    strangers: comic.strangers,
+    /** @param {number} number from 0 */
+    async page(number) {
+      const bytes = await comic.page(number)
+      return { bytes, ...pictureInfo(bytes) }
+    }
+  }
+}

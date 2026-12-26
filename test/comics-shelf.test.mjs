@@ -1,0 +1,105 @@
+// The person's comics folder: what is found in it, what is left out and said, and that nothing there is ever written.
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, before, test } from 'node:test'
+import sharp from 'sharp'
+import { createApp } from '../server/app.mjs'
+import { openComics } from '../server/library/comics/shelf.mjs'
+import { folderSays } from '../server/library/comics/volume.mjs'
+import { zipOf } from '../tools/reader/zip.mjs'
+
+/** @type {string} */
+let root
+/** @type {Buffer} */
+let page
+before(async () => {
+  root = await mkdtemp(join(tmpdir(), 'shelfworn-shelf-'))
+  page = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e8e0cc' } }).jpeg().toBuffer()
+})
+after(() => rm(root, { recursive: true, force: true }))
+
+/** @param {string} path @param {Buffer | string} bytes */
+async function put(path, bytes) {
+  const to = join(root, path)
+  await mkdir(dirname(to), { recursive: true })
+  await writeFile(to, bytes)
+  return to
+}
+const says = (/** @type {string} */ manga) => /** @type {[string, Buffer]} */ (['ComicInfo.xml', Buffer.from(`<ComicInfo><Manga>${manga}</Manga></ComicInfo>`)])
+const book = (/** @type {string} */ path, /** @type {[string, Buffer][]} */ more = []) => put(path, zipOf([['1.jpg', page], ['2.jpg', page], ...more]))
+
+test('a folder that is named Manga or Comics says which way, the nearest first, and one that names both says nothing', () => {
+  for (const [path, rtl] of /** @type {const} */ ([
+    ['/a/Manga/S/1.cbz', true], ['/a/manga/1.cbz', true], ['/a/Comics/S/1.cbz', false], ['/a/Cómics/S/1.cbz', false], ['/a/Co\u0301mics/1.cbz', false], ['/Comics/Manga/S/1.cbz', true], ['/Manga/Comics/S/1.cbz', false],
+    ['/a/Comic Manga/S/1.cbz', null], ['/Manga/Comics y Manga/S/1.cbz', null], ['/Comics/Manga & Cómics/1.cbz', null], ['/a/S/1.cbz', null], ['/a/Mangal/1.cbz', null], ['/a/Manga.cbz', null]
+  ])) assert.equal(folderSays(path), rtl, path)
+})
+
+test('volumes in order, each with its direction, and what is not opened is counted', async () => {
+  const at = join(root, 'all')
+  await Promise.all([
+    book('all/Manga/Lamp/Lamp v10.cbz'), book('all/Manga/Lamp/Lamp v2.cbz'), book('all/Manga/Flip/Flip 1.cbz', [says('No')]), book('all/Comics/Bolt/Bolt 1.cbz'), book('all/Comics/Bolt/Bolt 2.cbz', [says('YesAndRightToLeft')]),
+    book('all/Comic Manga/Mixed/Mixed 1.cbz'), book('all/Comic Manga/Mixed/Mixed 2.zip'), book('all/Comic Manga/Mixed/other.zip', [['program.exe', Buffer.from('x')]]),
+    put('all/Comics/Old/Old 1.cbr', 'Rar!'), put('all/Comics/Old/Old 2.pdf', '%PDF'), put('all/Comics/Old/really.cbz', 'Rar!\x1a\x07 and more than twenty-two bytes'), put('all/Comics/Old/broken.cbz', 'nothing at all, but long enough'), put('all/song.flac', 'x'), put('all/notes.txt', 'x')
+  ])
+  const before = await Promise.all((await readdir(at, { recursive: true })).sort().map(async (name) => [name, (await stat(join(at, name))).mtimeMs]))
+  const comics = await openComics({ data: join(root, 'data') })
+  assert.equal(comics.status().phase, 'new')
+  await comics.setFolders([at])
+  await comics.settled()
+  assert.deepEqual(comics.volumes.map((v) => [v.series, v.number, v.rtl, v.pages]), [['Bolt', 1, false, 2], ['Bolt', 2, true, 2], ['Flip', 1, false, 2], ['Lamp', 2, true, 2], ['Lamp', 10, true, 2], ['Mixed', 1, null, 2], ['Mixed', 2, null, 2]])
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 4, broken: 1, cloud: 0 }])
+  assert.equal(comics.status().phase, 'ready')
+  assert.deepEqual((await comics.page(comics.volumes[0].id, 1))?.bytes, page)
+  assert.deepEqual([await comics.page(comics.volumes[0].id, 2), await comics.page('nobody', 0)], [null, null])
+  assert.deepEqual(await Promise.all((await readdir(at, { recursive: true })).sort().map(async (name) => [name, (await stat(join(at, name))).mtimeMs])), before)
+
+  // The next day it knows them without opening them, and a file that changed is read again.
+  const again = await openComics({ data: join(root, 'data') })
+  assert.deepEqual(again.status().folders.map((f) => f.path), [at])
+  await again.refresh()
+  assert.deepEqual([again.status().total, again.volumes], [0, comics.volumes])
+  await book('all/Manga/Lamp/Lamp v2.cbz', [says('No')])
+  await utimes(join(at, 'Manga/Lamp/Lamp v2.cbz'), 1, 1)
+  await again.refresh()
+  assert.equal(again.status().total, 1)
+  assert.equal(again.volumes.find((v) => v.number === 2 && v.series === 'Lamp')?.rtl, false)
+})
+
+test('a folder that went away, and one with nothing in it, say so', async () => {
+  const comics = await openComics({ data: join(root, 'data2') })
+  await mkdir(join(root, 'bare'))
+  await comics.setFolders([join(root, 'gone'), join(root, 'bare')])
+  await comics.settled()
+  assert.deepEqual(comics.status().folders.map((f) => f.trouble), ['away', 'empty'])
+})
+
+test('the server gives them only to its own page, and never outside', async () => {
+  await book('some/Manga/A 1.cbz')
+  const comics = await openComics({ data: join(root, 'data3') })
+  await comics.setFolders([join(root, 'some')])
+  await comics.settled()
+  const collection = { albums: [], cover: async () => null, tracks: () => [], audio: async () => null }
+  const app = createApp(collection, { comics }), away = createApp(collection, { comics, outside: 'pc.example.ts.net' })
+  await Promise.all([app, away].map((a) => new Promise((done) => a.listen(0, '127.0.0.1', () => done(null)))))
+  const at = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (app.address()).port}`
+  try {
+    const post = (/** @type {string} */ path, /** @type {unknown} */ body, headers = /** @type {Record<string, string>} */ ({ origin: at })) => fetch(`${at}${path}`, { method: 'POST', body: JSON.stringify(body), headers })
+    const said = await (await post('/api/comics', {})).json()
+    assert.deepEqual([said.phase, said.volumes, said.shelf.length], ['ready', 1, 1])
+    assert.equal((await (await post('/api/comics', { version: said.version })).json()).shelf, undefined)
+    assert.equal((await post('/api/comics', {}, {})).status, 403)
+    assert.equal((await fetch(`${at}/api/comics`, { headers: { origin: at } })).status, 405)
+    const got = await fetch(`${at}/api/comic/${said.shelf[0].id}/0`)
+    assert.deepEqual([got.status, got.headers.get('content-type'), Buffer.from(await got.arrayBuffer())], [200, 'image/jpeg', page])
+    for (const path of ['x/0', `${said.shelf[0].id}/2`, `${said.shelf[0].id}/..%2f1`, said.shelf[0].id]) assert.equal((await fetch(`${at}/api/comic/${path}`)).status, 404, path)
+    assert.equal((await (await fetch(`${at}/api/config`)).json()).comics, true)
+    const { request } = await import('node:http')
+    const status = await new Promise((done) => request({ port: /** @type {import('node:net').AddressInfo} */ (away.address()).port, host: '127.0.0.1', path: `/api/comic/${said.shelf[0].id}/0`, headers: { host: 'pc.example.ts.net' } }, (res) => { res.resume(); done(res.statusCode) }).end())
+    assert.equal(status, 403)
+  } finally {
+    for (const a of [app, away]) { a.close(); a.closeAllConnections() }
+  }
+})

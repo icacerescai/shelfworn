@@ -112,7 +112,9 @@ test('an edition is not part of a title', () => {
   assert.equal(plain('(What’s the Story) Morning Glory?'), '(What’s the Story) Morning Glory?')
 })
 
-test('it is asked at their pace, saying who asks; silence and refusals are not answers', async () => {
+test('it is asked at their pace, saying who asks; silence and refusals are not answers', async (t) => {
+  // No time passes between two questions: the whole pace is waited, however slow the PC is.
+  t.mock.method(performance, 'now', () => 1000)
   /** @type {number[]} */
   const waits = []
   /** @type {any[]} */

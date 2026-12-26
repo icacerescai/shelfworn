@@ -27,6 +27,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
   let failQuick = false
   let quickAttempts = 0
   let pendingError = 0
+  let lastSamples = 0
 
   const gl = {
     RENDERBUFFER: 1, FRAMEBUFFER: 2, READ_FRAMEBUFFER: 3, DRAW_FRAMEBUFFER: 4,
@@ -42,13 +43,14 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     createRenderbuffer: () => ({}),
     deleteRenderbuffer() {},
     bindRenderbuffer() {},
-    renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ _samples, /** @type {number} */ format) {
+    renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ samples, /** @type {number} */ format) {
+      if (format === R11F_G11F_B10F || format === RGBA16F) lastSamples = samples
       if (format === R11F_G11F_B10F) {
         quickAttempts++
         if (failQuick) pendingError = OUT_OF_MEMORY
       }
     },
-    getRenderbufferParameter: () => 4,
+    getRenderbufferParameter: () => lastSamples,
     framebufferRenderbuffer() {},
     checkFramebufferStatus: () => (pendingError ? 0 : FRAMEBUFFER_COMPLETE),
     getError() { const e = pendingError; pendingError = 0; return e },
@@ -105,7 +107,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
                 initRenderTarget() {}
                 setClearColor() {}
                 clear() {}
-                render() {}
+                render(scene) { globalThis.__STAGE_HOOKS.onRender?.(scene) }
                 compileAsync() { return Promise.resolve() }
                 setPixelRatio() {}
                 setSize(w, h) { this.domElement.width = w; this.domElement.height = h }
@@ -120,7 +122,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
             shortCircuit: true,
             source: `
               import { BufferGeometry, Float32BufferAttribute, Mesh } from 'three'
-              const names = ['print', 'mirror', 'edge', 'label_front', 'label_side', 'paper_right', 'paper_back', 'base', 'tray', 'rings', 'hub', 'inner', 'lid']
+              const names = ['print', 'mirror', 'edge', 'label_front', 'label_side', 'paper_right', 'paper_back', 'base', 'tray', 'rings', 'rings_few', 'hub', 'inner', 'lid']
               function tri() {
                 const g = new BufferGeometry()
                 g.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3))
@@ -137,7 +139,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
             `
           }
         }
-        if (p === artPath) {
+        if (p === artPath && url.includes('?fake-stage')) {
           return { format: 'module', shortCircuit: true, source: 'export const hairlines = () => ({})' }
         }
       }
@@ -185,6 +187,113 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.equal(stage.setLight(true), true)
     assert.equal(stage.setLight(false), true)
     assert.equal(stage.hasQuick(), true, 'changing light mode resets quick failure state')
+
+    // Wear remains unallocated while off and the low shelf uses no worn materials.
+    assert.equal(stage.wearCompiled(), false, 'wear must not compile anything while off')
+    stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 0 }], view)
+    assert.equal(stage.wearCompiled(), false, 'wear 0 must not compile worn shaders')
+
+    assert.equal(stage.resize({ sharp: 0.5, samples: 0, clear: true }), true)
+    stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 1 }], view)
+    assert.equal(stage.wearCompiled(), false, 'lowest shelf does not allocate worn materials')
+    const preparing = stage.prepareWear()
+    assert.equal(stage.prepareWear(), preparing, 'wear preparation is shared instead of compiling again')
+    await preparing
+    assert.equal(stage.wearCompiled(), true, 'full wear prepares even at the lowest quality')
+    let closeWorn = 0
+    g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => { if (/** @type {any} */ (o).material?.defines?.WORN) closeWorn++ })
+    stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 1 }], { ...view, close: 1 })
+    delete g.__STAGE_HOOKS.onRender
+    assert.ok(closeWorn > 0, 'a held case uses the full worn materials at the lowest quality')
+
+    assert.equal(stage.resize({ sharp: 1, samples: 4 }), true)
+    stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 0.6, wearSeed: [0.1, 0.2, 1, 0] }], { ...view, close: 1 })
+    assert.equal(stage.wearCompiled(), true, 'non-zero wear at normal quality lazily enables worn shaders')
+    // The phone saves the body's transparent pass only on the low-level trip, retaining its lid and restoring the body at rest.
+    const phone = await createStage(canvas, { light: () => true, phone: true })
+    phone.resize({ sharp: 0.5, samples: 0, moving: 0.7 })
+    let edgeFrost = -1
+    const counts = (/** @type {boolean} */ trip, /** @type {boolean} */ live = true, /** @type {number} */ wear = 0) => {
+      const seen = { body: 0, lid: 0, lines: 0, edges: 0, hollows: 0 }
+      g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => {
+        const m = /** @type {import('three').ShaderMaterial} */ (/** @type {import('three').Mesh} */ (o).material)
+        if (m?.defines?.LINES) seen.lines++
+        if (m?.vertexShader?.includes('attribute vec3 along')) { seen.edges++; edgeFrost = m.uniforms.uShelfFrost.value }
+        if (m?.colorWrite === false) seen.hollows++
+        if (m?.defines?.PLAIN && m.uniforms.uTint.value === 0.1) seen.body++
+        if (m?.defines?.PLAIN && m.uniforms.uTint.value === 0.045) seen.lid++
+      })
+      phone.draw(moved(0).map((c) => ({ ...c, wear })), { ...view, trip, live })
+      delete g.__STAGE_HOOKS.onRender
+      return seen
+    }
+    counts(false, false, 0.8)
+    assert.equal(edgeFrost, 0.8, 'the still low shelf frosts its existing edges')
+    counts(true, true, 0.8)
+    assert.equal(edgeFrost, 0.8, 'the remaining trip edge keeps its brightness')
+    counts(false, false, 0)
+    assert.equal(edgeFrost, 0, 'new cases remain new')
+    const whole = counts(false)
+    assert.ok(whole.body > 0 && whole.lid > 0 && whole.lines > 0 && whole.edges > 0 && whole.hollows > 1)
+    assert.deepEqual(counts(true), { ...whole, body: 0, lines: 0, hollows: whole.hollows - 1 })
+    assert.deepEqual(counts(false), whole)
+    assert.deepEqual(counts(true, false), whole)
+    phone.resize({ sharp: 0.5, samples: 4, moving: 0.7 })
+    const wornWhole = counts(false, true, 0.8)
+    assert.deepEqual(counts(true, true, 0.8), { ...wornWhole, body: 0, lines: 0, hollows: wornWhole.hollows - 1 }, 'a worn case drops its tray during a trip')
+    phone.resize({ sharp: 0.5, samples: 0, moving: 0.7 })
+    phone.look({ shadows: 'off' })
+    const width = (/** @type {boolean} */ trip, /** @type {number} */ x) => {
+      let drawn = 0
+      g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => {
+        const m = /** @type {import('three').ShaderMaterial} */ (/** @type {import('three').Mesh} */ (o).material)
+        if (m?.uniforms?.uSize) drawn = m.uniforms.uSize.value.x
+      })
+      phone.draw(moved(x), { ...view, trip })
+      delete g.__STAGE_HOOKS.onRender
+      return drawn
+    }
+    const dragWidth = width(false, 3)
+    assert.ok(dragWidth > 0)
+    const tripWidth = width(true, -3)
+    assert.ok(tripWidth < dragWidth, 'a fast trip draws fewer pixels')
+    for (let i = 0; i < 4; i++) assert.equal(width(true, -3), tripWidth, 'the light picture lasts until the trip ends')
+    assert.equal(width(false, 3), dragWidth, 'a drag after the trip keeps its own resolution')
+    phone.resize({ sharp: 0.5, samples: 0 })
+    assert.deepEqual(counts(true), whole, 'higher levels keep the plastic')
+
+    // A single volume held alone in the hand renders at full resolution with MSAA once still,
+    // stays fast on the low buffer while moving, and releases the crisp buffer back on the shelf.
+    const { Box3, Group, Scene } = await import('three')
+    let lastSoftPad = -1
+    const fakeBook = {
+      scene: new Scene(), group: new Group(), shadow: new Scene(), shade: new Group(),
+      box: new Box3(new Vector3(-6, -9, -1), new Vector3(6, 9, 1)), top: 2, out: true,
+      setWear() {}, setFocus() {},
+      setView(/** @type {import('three').Vector3} */ _eye, /** @type {number} */ softPad) { lastSoftPad = softPad }
+    }
+    const bookAt = (/** @type {number} */ x, out = true) => [{ position: new Vector3(x, 0, -40), quaternion: new Quaternion(), skin, open: 0, spin: 0, book: { ...fakeBook, out } }]
+    phone.resize({ sharp: 0.42, samples: 0, clear: true })
+    // On the low shelf (samples 0), analytical edge AA is active.
+    phone.draw(bookAt(0, false), { ...view, live: false, dusk: 0 })
+    assert.ok(lastSoftPad > 0, 'low-level shelf enables analytical edge AA')
+    assert.equal(phone.videoState().solo, false)
+    // While moving in the hand (alone + live + far > 0), keep the low buffer for smoothness and request a crisp frame once still.
+    phone.draw(bookAt(0, true), { ...view, live: true, dusk: 1 })
+    phone.draw(bookAt(2, true), { ...view, live: true, dusk: 1 })
+    assert.equal(phone.videoState().solo, false, 'moving held volume stays on the fast low buffer')
+    assert.equal(phone.light(), true, 'requests a crisp full-res frame once motion settles')
+    assert.ok(lastSoftPad > 0, 'moving low-res hand frame keeps smooth analytical edges')
+    // Once still in the hand, draw at full resolution with MSAA and disable soft-edge expansion.
+    phone.draw(bookAt(2, true), { ...view, live: true, dusk: 1 })
+    assert.equal(phone.videoState().solo, true, 'still held volume draws at full resolution with MSAA')
+    assert.ok(phone.videoState().soloSamples > 0, 'still held volume uses MSAA')
+    assert.equal(lastSoftPad, 0, 'crisp MSAA hand pass uses native hardware smoothing')
+    assert.equal(phone.light(), false, 'no extra frame requested after crisp solo draw')
+    // Returning to the shelf releases the solo buffer.
+    phone.draw(bookAt(0, false), { ...view, live: false, dusk: 0 })
+    assert.equal(phone.videoState().solo, false)
+    assert.equal(phone.videoState().soloSamples, 0)
   } finally {
     hooks.deregister()
     g.window = savedWindow

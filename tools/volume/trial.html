@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Shelfworn · 3D Manga &amp; Comic Volume Trial</title>
+<link rel="icon" href="data:," />
+<script type="importmap">
+{
+  "imports": {
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/examples/jsm/"
+  }
+}
+</script>
+<style>
+  @font-face { font-family: "Schibsted Grotesk"; src: url("/font/schibsted-grotesk.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+  @font-face { font-family: "Atkinson Hyperlegible"; src: url("/font/atkinson-hyperlegible-latin.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  :root {
+    color-scheme: dark;
+    --bg: #0b090f;
+    --cream: #f5ebdd;
+    --ash: #b9afa6;
+    --pink: #e0568f;
+    --panel: rgba(18, 15, 24, 0.78);
+    --line: rgba(245, 235, 221, 0.16);
+    --font: "Schibsted Grotesk", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--cream); font: 400 13px/1.35 var(--font); }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud {
+    position: fixed; left: 12px; right: 12px; top: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none; z-index: 10;
+  }
+  .pill {
+    pointer-events: auto;
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    padding: 5px 8px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+  }
+  .pill button {
+    font: 600 12px/1 var(--font); color: var(--ash);
+    background: none; border: 0; border-radius: 999px; padding: 6px 10px; cursor: pointer;
+  }
+  .pill button:hover { color: var(--cream); }
+  .pill button.active { color: #140f19; background: var(--cream); }
+  .pill button.accent { color: #140f19; background: var(--pink); }
+  #caption {
+    position: fixed; left: 14px; bottom: 12px; right: 14px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+    pointer-events: none; z-index: 10;
+  }
+  #caption .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; max-width: 560px; backdrop-filter: blur(8px);
+  }
+  #caption h1 { margin: 0 0 2px; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+  #caption p { margin: 0; color: var(--ash); font-size: 12px; }
+  #caption .meta { font-variant-numeric: tabular-nums; color: var(--cream); opacity: 0.78; font-size: 11px; }
+  body.clean #hud { display: none; }
+  body.clean #caption .card { padding: 6px 10px; }
+  #series-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 8; display: none;
+    padding: 20px 28px;
+  }
+  body.mode-series #series-overlay { display: grid; grid-template-rows: auto 1fr auto; }
+  .series-head h2 { margin: 0; font-size: clamp(18px, 2.4vw, 26px); font-weight: 800; letter-spacing: -0.02em; }
+  .series-head p { margin: 4px 0 0; color: var(--ash); font-size: clamp(11px, 1.3vw, 14px); max-width: 760px; }
+  .series-steps {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-self: end;
+  }
+  @media (max-width: 600px) {
+    #series-overlay { padding: 12px 12px; }
+    .series-head h2 { font-size: 16px; line-height: 1.15; }
+    .series-head p { font-size: 11px; margin-top: 3px; }
+    .series-steps { grid-template-columns: 1fr; gap: 6px; }
+    .step-box { padding: 6px 9px; }
+    .step-box h3 { font-size: 12px; }
+    .step-box p { font-size: 10.5px; line-height: 1.25; }
+  }
+  .step-box {
+    background: rgba(16, 13, 22, 0.82); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+  }
+  .step-box .tag {
+    display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--pink); margin-bottom: 3px;
+  }
+  .step-box h3 { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--cream); }
+  .step-box p { margin: 0; font-size: 11.5px; color: var(--ash); }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="hud">
+  <div class="pill" id="mode-bar">
+    <button data-mode="hero">Objects</button>
+    <button data-mode="views">6 Views (Mixed)</button>
+    <button data-mode="open">Take Out &amp; Open</button>
+    <button data-mode="series">100-Vol Proposal</button>
+  </div>
+  <div class="pill" id="sub-bar"></div>
+</div>
+
+<div id="series-overlay" aria-hidden="true">
+  <div class="series-head">
+    <h2>100 Volumes as One Shelf Group: Banded Slipcase &rarr; Decade Rail &rarr; Volume Fan</h2>
+    <p>One collector slipcase holds all 100 volumes in a single shelf slot alongside CDs and comics, with a bookmark ribbon on the volume you are reading (Vol. 42).</p>
+  </div>
+  <div></div>
+  <div class="series-steps">
+    <div class="step-box">
+      <span class="tag">1 &middot; Closed on Shelf</span>
+      <h3>One Collector Slipcase (1&ndash;100)</h3>
+      <p>Sits in one slot next to CDs and other manga. Displays Vol. 1, a stacked depth hint, a 1&ndash;100 spine band, and a pink ribbon peeking from Vol. 42.</p>
+    </div>
+    <div class="step-box">
+      <span class="tag">2 &middot; Group Opens in Place</span>
+      <h3>Neighbors Part &middot; 10-Volume Arc Packs</h3>
+      <p>Selecting the group slides adjacent items aside and reveals 10 decade packs (1&ndash;10 &hellip; 41&ndash;50 &hellip; 91&ndash;100), focusing directly on the active arc.</p>
+    </div>
+    <div class="step-box">
+      <span class="tag">3 &middot; Active Arc Fans Out</span>
+      <h3>Pick &amp; Open to Reader</h3>
+      <p>Volumes 41&ndash;50 fan cleanly with Vol. 42 stepped forward. Tapping it runs the same take-out &amp; cover-open motion straight into the reader.</p>
+    </div>
+  </div>
+</div>
+
+<div id="caption">
+  <div class="card">
+    <h1 id="cap-title">Shelfworn Volume Trial</h1>
+    <p id="cap-body"></p>
+  </div>
+  <div class="card meta" id="cap-meta"></div>
+</div>
+
+<script type="module" src="/tools/volume/trial.js"></script>
+</body>
+</html>

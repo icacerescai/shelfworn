@@ -13,7 +13,8 @@ body { color: var(--cream); font: 400 1rem/1.5 'Schibsted Grotesk', system-ui, s
 .no-script { position: relative; z-index: 10; max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem; background: #000; }
 .no-script a { color: var(--cream); }
 body:has(.no-script) { overflow: auto; }
-body:has(.no-script) #enter { display: none; }
+body:has(.no-script) #door { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 ::selection { color: #241a30; background: var(--cream); }
 button { color: var(--ash); transition: color 0.2s, opacity 0.16s; touch-action: manipulation; }
 button:hover { color: var(--cream); background: none; }
@@ -28,21 +29,32 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #signature, #pieces { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #signature { display: grid; place-items: center; }
 #signature > div { width: min(92vw, 62rem); aspect-ratio: 1400 / 420; transform-origin: 50% 40%; will-change: transform; }
-#enter { position: fixed; inset: 0; width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 2.6rem; padding: 0; border-radius: 0; cursor: pointer; transition: color 0.3s; }
+#door { position: fixed; inset: 0; }
+#enter { position: fixed; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; padding: 0; border-radius: 0; cursor: pointer; }
 #enter:active { opacity: 1; }
 #enter:focus-visible { outline: none; }
 #enter:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
-#enter-says { font-size: 1.0625rem; opacity: 0; transition: opacity 0.6s; }
-#enter.ready #enter-says { opacity: 1; }
+/* The brand's own pink piece: lying 7 degrees up, tactile 3D lower lip, calm alive beat, answering like a key anywhere on the page. */
+.box { position: relative; display: grid; place-items: center; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(0 0 0 / 0.55); transform: rotate(-7deg); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
+#enter .box { animation: door-beat 3.2s ease-in-out infinite; }
+#enter .box-word { color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; transition: opacity 0.09s; }
+#enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(0 0 0 / 0.55); }
+#enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(0 0 0 / 0.5); }
+/* Goes out right where it is without jumping, losing its word on the way. */
 #enter.gone { pointer-events: none; }
-/* The box and its words go out where they are, before the signature begins. It goes nowhere: its sway would keep a
-   browser from moving it any other way, and it would jump. */
-#enter.gone :is(.box, #enter-says) { opacity: 0; transition: opacity 0.14s; }
-/* The brand's own: always lying 7 degrees up, about four times as long as it is high. */
-.box { display: block; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); transform: rotate(-7deg); }
-#enter .box { animation: waits 3.4s ease-in-out infinite; }
-#enter.gone .box { animation-play-state: paused; }
-@keyframes waits { 50% { transform: translateY(-5px) rotate(-7.8deg); } }
+#enter.gone .box { opacity: 0; animation-play-state: paused; transition: opacity 0.14s 0.06s; }
+#enter.gone .box-word { opacity: 0; }
+@keyframes door-beat { 0%, 100% { transform: rotate(-7deg) scale(1); } 45% { transform: rotate(-7deg) scale(1.038); } }
+
+/* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */
+#door-sound { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); right: calc(var(--side) - 0.7rem); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--ash); cursor: pointer; transition: color 0.2s, opacity 0.14s; }
+#door-sound:hover { color: var(--cream); }
+#door-sound svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#door-sound .icon-off { display: none; }
+#door-sound[aria-pressed='true'] .icon-on { display: none; }
+#door-sound[aria-pressed='true'] .icon-off { display: block; }
+#door.gone #door-sound { opacity: 0; pointer-events: none; }
+.arriving #door-sound { visibility: hidden; opacity: 0; pointer-events: none; }
 
 /* The tabs are words, and the one that is out has the box on its first letter, as in the row of the views. */
 #tabs { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); left: var(--side); right: calc(var(--side) + 2.5rem); display: flex; margin: 0 -0.6rem; font-size: var(--ui); transition: opacity 0.6s; }
@@ -61,10 +73,11 @@ body:not(.outside, .arriving):is(.quiet, .coming) #more { opacity: 1; pointer-ev
 #menu { --glass: #1c1722; --edge: inset 0 0 0 1px var(--line); inset: calc(0.5rem + var(--top)) calc(var(--side) - 0.5rem) auto auto; width: min(23em, calc(100vw - 1.5rem)); max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem - var(--top) - var(--bottom)); font-size: var(--ui); color: var(--cream); overscroll-behavior: contain; }
 #menu button, #menu .sounds { color: var(--cream); font-family: inherit; }
 #menu [hidden] { display: none !important; }
-/* The page has its own button for the language, and a telephone has no keys. */
-#menu .menu-help .language { display: none; }
+/* The page has its own button for the language, no local comic folders, and a telephone has no keys. */
+#menu .menu-help .language, #menu [data-act='comicFolders'], #media { display: none !important; }
 @media (pointer: coarse) { #menu section.ends { display: none; } }
 body:has(#help[open]) :is(#tabs, .page) { opacity: 0; }
+body:has(.reader.open) :is(#tabs, #more) { opacity: 0; pointer-events: none; }
 /* The graphics card was taken away: nothing, and not the white a browser leaves. */
 .dark #stage { visibility: hidden; }
 
@@ -77,10 +90,11 @@ body:has(#help[open]) :is(#tabs, .page) { opacity: 0; }
 #close-up { gap: 0.6rem; }
 #close-up button:hover { color: var(--cream); background: none; }
 #close-up svg { width: 0.85rem; height: 0.85rem; }
-#licence { align-self: center; padding: 0.85rem 0.6rem; color: var(--ash); font-size: max(0.875rem, 0.8em); line-height: 1; text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; }
+#licence { align-self: center; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.6rem; color: var(--ash); font-size: max(0.875rem, 0.8em); line-height: 1; text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; }
 #licence:hover { color: var(--cream); }
 #licence[hidden] { display: none; }
-#back svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#back svg, #read svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#read svg { stroke-width: 1.2; }
 [data-page='support'] #close-up, [data-page='download'] #close-up { display: none; }
 /* What lies under the words goes dark, or they are not read. */
 body::after { content: ''; position: fixed; inset: auto 0 0; height: 7rem; background: linear-gradient(transparent, rgb(0 0 0 / 0.82)); pointer-events: none; transition: opacity 0.45s; }
@@ -100,7 +114,8 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page li .how { color: var(--ash); font-weight: 400; letter-spacing: 0; text-align: right; }
 .page li { transition: color 0.5s; }
 .page li.asked { color: var(--pink); transition-duration: 0.1s; }
-.page .act { color: var(--cream); font-weight: 600; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+.page .act, .page .fine a { color: var(--cream); text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+.page .act { font-weight: 600; }
 .page .fine p { margin-bottom: 0.6em; font-size: max(0.9375rem, 0.86em); line-height: 1.45; }
 
 /* What works and what comes next are cases, each with its drawing; what is further on, only outlines at the back of the shelf. */
@@ -116,7 +131,7 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page:not([inert]) .seen .wipe { animation: wipe 1.1s steps(12) 0.5s both; }
 @keyframes turn { from { transform: rotate(-900deg); } }
 @keyframes wipe { from { transform: translateX(46px); } }
-#further { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1em 0; margin: 0.9em 0 0; }
+#further { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1em 0; margin: 0.9em 0 0; }
 #further li { position: relative; display: grid; justify-content: center; justify-items: center; align-content: start; gap: 0.7em; padding: 0; border: 0; color: var(--ash); font-size: 0.9em; font-weight: 400; line-height: 1.25; letter-spacing: 0; text-align: center; }
 #further svg { width: 3.7em; height: 3.93em; }
 #further li::before { content: ''; position: absolute; left: 0; right: 0; top: 3.86em; height: 2px; background: var(--line); }
@@ -124,12 +139,30 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 /* The one button of a page. While there is nowhere to go it is only drawn, and says when. */
 .page .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; margin: 0.3em 0 1em; }
 .page .actions .main { margin: 0; }
-.page .main { display: inline-flex; align-items: center; gap: 0.75em; margin: 0.3em 0 1em; padding: 0.72em 1.15em; border-radius: 0.5em; color: #241a30; background: var(--cream); font-weight: 600; line-height: 1.2; text-decoration: none; transition: opacity 0.16s, box-shadow 0.2s; }
+.page .main { display: inline-flex; align-items: center; gap: 0.75em; min-height: 2.75rem; margin: 0.3em 0 1em; padding: 0.72em 1.15em; border-radius: 0.5em; color: #241a30; background: var(--cream); font-weight: 600; line-height: 1.2; text-decoration: none; transition: opacity 0.16s, box-shadow 0.2s; }
 .page a.main:active { opacity: 0.8; }
 .page .main.soon, .page .main.side { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px #6a6072; }
 .page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 .page .main b, #today h4 b { padding: 0.22em 0.5em; border-radius: 0.2em; color: #241a30; background: var(--pink); font-size: 0.82em; font-weight: 700; transform: rotate(-3deg); }
 #today h4 b { display: inline-block; margin-left: 0.3em; line-height: 1.2; }
+.page .after-download { margin: 0.15em 0 1.05em; padding: 0.45em 0 0.45em 0.85em; border-left: 2px solid rgb(245 235 221 / 0.32); color: var(--cream); font-size: max(0.9375rem, 0.94em); line-height: 1.45; }
+.page .after-download[hidden] { display: none; }
+.page .after-download a { color: var(--cream); font-weight: 600; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+.page .free-ways { margin: 1.15em 0 0.4em; }
+.page .free-ways h3 { margin: 0 0 0.5em; }
+.page .free-way { display: flex; align-items: center; justify-content: space-between; gap: 0.9em; width: 100%; min-height: 2.75rem; padding: 0.6em 0.35em; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; text-align: left; text-decoration: none; font: inherit; }
+.page .free-way:last-child { border-bottom: 1px solid var(--line); }
+.page .free-action { cursor: pointer; transition: background-color 0.16s; }
+.page .free-action:hover, .page .free-action:focus-visible { background: rgb(245 235 221 / 0.07); }
+.page .free-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
+.page .free-name { color: var(--cream); font-weight: 600; letter-spacing: -0.015em; }
+.page .free-action:hover .free-name { text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
+.page .free-desc { color: var(--ash); font-weight: 400; font-size: max(0.9375rem, 0.92em); line-height: 1.4; }
+.page .free-right { flex: none; display: inline-flex; align-items: center; gap: 0.5em; }
+.page .free-note { color: var(--cream); font-size: max(0.875rem, 0.84em); font-weight: 500; white-space: nowrap; }
+.page .free-cue { flex: none; width: 0.95em; height: 0.95em; fill: none; stroke: var(--ash); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.16s, transform 0.16s; }
+.page .free-action:hover .free-cue { stroke: var(--cream); }
+.page .foot-support[hidden] { display: none; }
 
 /* In a wide window what does not fit on the lid fades at its foot. */
 @media (min-aspect-ratio: 4/5) {
@@ -139,8 +172,9 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 @media (max-width: 22rem) { #further li { font-size: 0.76em; } }
 @media (max-width: 30rem) {
   #tabs button { padding-inline: 0.5rem; }
-  #other { font-size: 0; }
+  #other { min-width: 2.75rem; font-size: 0; }
   #other::before { content: attr(lang); font-size: var(--ui); text-transform: uppercase; }
+  body:has(#menu[open]) #tabs { opacity: 0; pointer-events: none; }
 }
 @media (max-aspect-ratio: 4/5) {
   /* The whole window is theirs to be scrolled in; they begin where the lid does, and the case goes up with them. */
@@ -153,12 +187,11 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
   #further { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #further svg { width: 4.2em; height: 4.46em; }
   #further li::before { top: 4.38em; }
-  #further li:last-child::before { right: -100%; }
 }
 
 /* Flat: no 3D here. The same discs, as a list. */
 .flat { overflow: auto; height: auto; }
-.flat #stage, .flat #note, .flat #enter, .flat #more, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
+.flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
 .flat #tabs { position: static; margin: 0; padding: 0.5rem 0.65rem 0; }
 .flat .page, .flat #plain { position: static; visibility: visible; opacity: 1; transform: none; width: auto; max-width: 44rem; max-height: none; margin: 0 auto; padding: 2rem 1.25rem; mask: none; -webkit-mask: none; }
 #plain ul { padding: 0; list-style: none; }
@@ -168,5 +201,23 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 #plain p { margin: 0 0 0.5rem; color: var(--ash); }
 #plain button { padding: 0.5rem 0; min-height: 2.75rem; text-align: left; }
 #plain button[aria-pressed='true'] { color: var(--cream); font-weight: 600; }
+#plain h2.comics-heading { margin: 2.2rem 0 0.6rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+#plain li.comic-item > img { width: 5.2rem; height: 7.8rem; object-fit: cover; border-radius: 3px; }
+#plain .comic-preview { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; margin-top: 0.85rem; }
+#plain .comic-preview[hidden] { display: none; }
+#plain .comic-preview img { width: 100%; height: auto; border-radius: 3px; grid-row: auto; }
 
-@media (prefers-reduced-motion: reduce) { #enter .box { animation: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } }
+/* Honest sample notice and end-of-sample card inside the website's reader. */
+.reader .sample-hint { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 99px; background: rgb(26 20 15 / 0.86); color: var(--cream); font-size: 0.875rem; pointer-events: none; transition: opacity 0.6s; }
+.reader .sample-hint.fade { opacity: 0; }
+.reader .sample-end { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(26rem, calc(100% - 28px)); padding: 1rem 1.15rem; border: 1px solid rgb(245 235 221 / 0.16); border-radius: 16px; background: rgb(22 17 13 / 0.97); backdrop-filter: blur(10px); box-shadow: 0 10px 34px rgb(0 0 0 / 0.6); color: var(--cream); text-align: center; transition: opacity 0.16s; }
+.reader:has(.reader-bar.shown) .sample-end { opacity: 0; pointer-events: none; }
+.reader .sample-end-title { margin: 0; font-size: 1rem; font-weight: 600; color: var(--cream); }
+.reader .sample-end-says { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; color: var(--ash); line-height: 1.4; }
+.reader .sample-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; }
+.reader .sample-end button { min-height: 2.75rem; padding: 0.55rem 1.05rem; border: 0; border-radius: 0.5rem; font: 600 0.9375rem/1.2 inherit; cursor: pointer; }
+.reader .sample-main { background: var(--cream); color: #241a30; }
+.reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px #6a6072; }
+.reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
+
+@media (prefers-reduced-motion: reduce) { #enter .box { animation: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }

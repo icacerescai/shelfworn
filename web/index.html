@@ -17,14 +17,14 @@
 <meta property="og:image" content="{{here}}/static/share.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="CD cases spread out in the dark, and the name Shelfworn" />
+<meta property="og:image:alt" content="{{share_alt}}" />
 <meta property="og:locale" content="{{locale}}" />
 <meta property="og:locale:alternate" content="{{alternate_locale}}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="{{title}}" />
 <meta name="twitter:description" content="{{description}}" />
 <meta name="twitter:image" content="{{here}}/static/share.jpg" />
-<meta name="twitter:image:alt" content="CD cases spread out in the dark, and the name Shelfworn" />
+<meta name="twitter:image:alt" content="{{share_alt}}" />
 <script type="application/ld+json">{{structured_data}}</script>
 <meta name="theme-color" content="#000000" />
 <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -37,7 +37,7 @@
 <noscript><main class="no-script">
   <h1>{{noscript_title}}</h1>
   <p>{{noscript_description}}</p>
-  <p><a href="{{windows}}">{{get_windows}}</a> · <a href="{{android}}">{{get_android}}</a> · <a href="{{source}}">GitHub</a></p>
+  <p><a href="{{windows}}">{{get_windows}}</a> · <a href="{{android}}">{{get_android}}</a>{{noscript_support}} · <a href="{{source}}">{{github}}</a></p>
   <p>{{noscript_javascript}}</p>
 </main></noscript>
 <canvas id="stage" tabindex="0" data-label="collection"></canvas>
@@ -58,7 +58,7 @@
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
 
 <section id="support-words" class="page" inert aria-labelledby="support-title">
-  <h1 id="support-title" data-say="support_title">Your whole collection, on one shelf.</h1>
+  <h1 id="support-title" data-say="support_title">Your collection, back on the shelf.</h1>
   <p data-say="support_why"></p>
   <div id="giving"></div>
   <h2 data-say="goals"></h2>
@@ -73,8 +73,8 @@
 </section>
 <section id="download-words" class="page" inert aria-labelledby="download-title">
   <h1 id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h1>
-  <div id="get"></div>
   <p data-say="download_why"></p>
+  <div id="get"></div>
   <ul id="ways"></ul>
   <p data-say="own_files"></p>
   <div class="fine">
@@ -83,6 +83,7 @@
     <p><span data-say="credit_data"></span> <a href="https://musicbrainz.org/">MusicBrainz</a>, <a href="https://coverartarchive.org/">Cover Art Archive</a>, <a href="https://lrclib.net/">LRCLIB</a>.</p>
     <p data-say="credit_ai"></p>
     <p data-say="not_sony"></p>
+    <p id="foot-support" class="foot-support" hidden></p>
     <p><a class="act" href="/credits.txt" data-say="credits"></a> · <a class="act" href="https://github.com/icacerescai/shelfworn/blob/main/docs/privacy.md" data-say="privacy"></a></p>
   </div>
 </section>
@@ -91,6 +92,7 @@
 <div id="close-up" hidden>
   <button id="back"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.6 1.6 3.2 6l4.4 4.4" /></svg><span data-word="back"></span></button>
   <button id="play"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z" /></svg><span data-word="play"></span></button>
+  <button id="read" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5.6 2.7C4.3 1.9 2.7 1.6.8 1.7v7.6c1.9-.1 3.5.2 4.8 1zM6.4 2.7c1.3-.8 2.9-1.1 4.8-1v7.6c-1.9-.1-3.5.2-4.8 1z" /></svg><span data-word="read"></span></button>
   <span id="disc-pad-hint" hidden aria-hidden="true"></span>
   <a id="licence" target="_blank" rel="noopener" hidden></a>
 </div>
@@ -103,12 +105,21 @@
 </dialog>
 
 <!-- The app's own, for choosing the folders of a PC's music: here they stay shut. -->
-<button id="fresh" hidden></button><p id="to-music" hidden></p><dialog id="music"></dialog>
+<nav id="media" hidden></nav><button id="fresh" hidden></button><p id="to-music" hidden></p><dialog id="music"></dialog>
 
 <main id="plain" hidden></main>
 <div id="signature" aria-hidden="true"></div>
 <svg id="pieces" aria-hidden="true"></svg>
-<button id="enter"><span class="box"></span><span id="enter-says" data-say="enter"></span></button>
+<div id="door">
+  <button id="enter" type="button" aria-describedby="enter-what">
+    <span class="box" aria-hidden="true"><span class="box-word" data-say="enter_word"></span></span>
+  </button>
+  <p id="enter-what" class="sr-only" data-say="enter_what"></p>
+  <button id="door-sound" type="button" aria-pressed="false">
+    <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>
+  </button>
+</div>
 <script type="module" src="{{app}}"></script>
 </body>
 </html>
