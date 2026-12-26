@@ -385,7 +385,8 @@ const SHOTS = {
 
   // --- Best direction (A) adapted as social covers ---
 
-  // X (Twitter) header 1500x500: logo & tagline clear of bottom-left avatar (x < 240, y > 300).
+  // X (Twitter) header 1500x500: logo & tagline clear of desktop and mobile bottom-left avatar (x < 360),
+  // and objects comfortably inside mobile's central 1500x380 vertical crop (y: 60..440).
   x: {
     file: 'x.jpg',
     width: 1500,
@@ -396,19 +397,19 @@ const SHOTS = {
     backdrop: {
       center: [0.0095, 0.0075, 0.0145],
       edge: [0.0014, 0.0011, 0.0024],
-      pool: [0.71, 0.50],
+      pool: [0.72, 0.50],
       radius: [0.48, 0.72],
       grain: 0.003,
       shadows: [
-        { x: 0.78, y: 0.56, rx: 0.11, ry: 0.32, strength: 0.45 },
-        { x: 0.64, y: 0.62, rx: 0.12, ry: 0.24, strength: 0.48 }
+        { x: 0.79, y: 0.55, rx: 0.10, ry: 0.28, strength: 0.45 },
+        { x: 0.66, y: 0.60, rx: 0.11, ry: 0.21, strength: 0.48 }
       ]
     },
     items: [
       {
         kind: 'volume',
         id: 'manga-solar-07',
-        pos: [20.5, 0.25, -51.8],
+        pos: [23.2, 0.2, -58.5],
         rot: [-0.07, -0.46, -0.02],
         wear: 0.48,
         open: 0
@@ -416,7 +417,7 @@ const SHOTS = {
       {
         kind: 'cd',
         id: 'take-one-out',
-        pos: [10.6, -1.35, -46.2],
+        pos: [13.2, -1.2, -52.5],
         rot: [-0.05, 0.24, 0.025],
         wear: 0.48,
         open: 0,
@@ -426,12 +427,12 @@ const SHOTS = {
     overlay: {
       theme: 'dark',
       align: 'left',
-      x: 274,
-      y: 170,
-      logoWidth: 368,
+      x: 374,
+      y: 158,
+      logoWidth: 354,
       tagline: TAGLINE,
       taglineGap: 18,
-      taglineSize: 23
+      taglineSize: 22
     }
   },
 
@@ -479,11 +480,11 @@ const SHOTS = {
       { kind: 'cd', id: 'salt-road', pos: [29.5, 25.8, -187.0], rot: [-0.08, -0.22, -0.02], wear: 0.38, open: 0, spin: 0.12 },
       { kind: 'volume', id: 'manga-orchard-05', pos: [49.0, 27.2, -190.0], rot: [-0.10, -0.32, -0.015], wear: 0.32, open: 0 },
       { kind: 'cd', id: 'night-bus', pos: [68.0, 25.8, -187.0], rot: [-0.08, -0.36, -0.02], wear: 0.36, open: 0, spin: -0.22 },
-      // Outer left & right shelf flanks (strictly outside x: 507..2053 safe band)
-      { kind: 'volume', id: 'manga-tide-12', pos: [-77.0, 0.8, -189.0], rot: [-0.06, 0.36, 0.01], wear: 0.34, open: 0 },
-      { kind: 'cd', id: 'cliff-road', pos: [-61.5, -0.8, -185.0], rot: [-0.05, 0.30, 0.02], wear: 0.40, open: 0, spin: 0.16 },
-      { kind: 'cd', id: 'tale', pos: [60.5, -0.8, -185.0], rot: [-0.05, -0.28, -0.02], wear: 0.40, open: 0, spin: -0.10 },
-      { kind: 'volume', id: 'manga-kiri-42', pos: [76.5, 0.8, -189.0], rot: [-0.06, -0.38, -0.015], wear: 0.30, open: 0 },
+      // Outer left & right shelf flanks (strictly outside tablet 1855x423 crop x: 352..2207)
+      { kind: 'volume', id: 'manga-tide-12', pos: [-80.5, 0.8, -189.0], rot: [-0.06, 0.36, 0.01], wear: 0.34, open: 0 },
+      { kind: 'cd', id: 'cliff-road', pos: [-65.5, -0.8, -185.0], rot: [-0.05, 0.30, 0.02], wear: 0.40, open: 0, spin: 0.16 },
+      { kind: 'cd', id: 'tale', pos: [65.5, -0.8, -185.0], rot: [-0.05, -0.28, -0.02], wear: 0.40, open: 0, spin: -0.10 },
+      { kind: 'volume', id: 'manga-kiri-42', pos: [80.5, 0.8, -189.0], rot: [-0.06, -0.38, -0.015], wear: 0.30, open: 0 },
       // Hero pair inside central 1546x423 safe band (in front of the veil, full studio light)
       {
         kind: 'volume',
@@ -515,7 +516,8 @@ const SHOTS = {
     }
   },
 
-  // Facebook cover 1640x624: logo and objects clear of desktop bottom-left avatar, mobile bottom-center avatar, and mobile crop.
+  // Facebook cover 1640x624 (820x312 @2x): logo and objects comfortably inside mobile 16:9 crop (1109x624, x: 266..1375)
+  // and lifted clear of both desktop bottom-left and mobile bottom-left/center profile avatars.
   facebook: {
     file: 'facebook.jpg',
     width: 1640,
@@ -526,19 +528,19 @@ const SHOTS = {
     backdrop: {
       center: [0.0095, 0.0075, 0.0145],
       edge: [0.0014, 0.0011, 0.0024],
-      pool: [0.69, 0.46],
+      pool: [0.66, 0.42],
       radius: [0.46, 0.68],
       grain: 0.003,
       shadows: [
-        { x: 0.75, y: 0.51, rx: 0.11, ry: 0.27, strength: 0.45 },
-        { x: 0.62, y: 0.56, rx: 0.12, ry: 0.20, strength: 0.48 }
+        { x: 0.72, y: 0.45, rx: 0.10, ry: 0.25, strength: 0.45 },
+        { x: 0.60, y: 0.50, rx: 0.11, ry: 0.19, strength: 0.48 }
       ]
     },
     items: [
       {
         kind: 'volume',
         id: 'manga-solar-07',
-        pos: [17.4, 1.15, -53.8],
+        pos: [15.4, 2.55, -60.5],
         rot: [-0.07, -0.46, -0.02],
         wear: 0.48,
         open: 0
@@ -546,7 +548,7 @@ const SHOTS = {
       {
         kind: 'cd',
         id: 'take-one-out',
-        pos: [7.8, -0.35, -48.0],
+        pos: [6.5, 1.15, -54.5],
         rot: [-0.05, 0.24, 0.025],
         wear: 0.48,
         open: 0,
@@ -556,16 +558,16 @@ const SHOTS = {
     overlay: {
       theme: 'dark',
       align: 'left',
-      x: 278,
-      y: 198,
-      logoWidth: 368,
+      x: 342,
+      y: 162,
+      logoWidth: 342,
       tagline: TAGLINE,
       taglineGap: 18,
-      taglineSize: 23.5
+      taglineSize: 21.5
     }
   },
 
-  // TikTok cover 1920x960 (2:1): balanced split with generous margins clear of avatar overlays.
+  // TikTok cover 1920x960 (2:1): balanced split cleanly inside the central 75% safe box (x: 240..1680, y: 120..840).
   tiktok: {
     file: 'tiktok.jpg',
     width: 1920,
@@ -576,19 +578,19 @@ const SHOTS = {
     backdrop: {
       center: [0.0095, 0.0075, 0.0145],
       edge: [0.0014, 0.0011, 0.0024],
-      pool: [0.70, 0.50],
+      pool: [0.67, 0.50],
       radius: [0.54, 0.68],
       grain: 0.003,
       shadows: [
-        { x: 0.79, y: 0.56, rx: 0.13, ry: 0.29, strength: 0.45 },
-        { x: 0.61, y: 0.62, rx: 0.15, ry: 0.21, strength: 0.48 }
+        { x: 0.75, y: 0.55, rx: 0.12, ry: 0.27, strength: 0.45 },
+        { x: 0.60, y: 0.60, rx: 0.13, ry: 0.20, strength: 0.48 }
       ]
     },
     items: [
       {
         kind: 'volume',
         id: 'manga-solar-07',
-        pos: [14.2, 0.3, -50.2],
+        pos: [12.4, 0.3, -56.2],
         rot: [-0.07, -0.46, -0.02],
         wear: 0.48,
         open: 0
@@ -596,7 +598,7 @@ const SHOTS = {
       {
         kind: 'cd',
         id: 'take-one-out',
-        pos: [4.2, -1.35, -44.6],
+        pos: [3.2, -1.2, -50.4],
         rot: [-0.05, 0.24, 0.025],
         wear: 0.48,
         open: 0,
@@ -606,12 +608,485 @@ const SHOTS = {
     overlay: {
       theme: 'dark',
       align: 'left',
-      x: 158,
-      y: 368,
-      logoWidth: 500,
+      x: 256,
+      y: 374,
+      logoWidth: 460,
       tagline: TAGLINE,
+      taglineGap: 24,
+      taglineSize: 29.5
+    }
+  },
+
+  // GitHub repository social preview 1280x640 (2:1, official GitHub recommended size, >= 40px safe margin).
+  github: {
+    file: 'github.jpg',
+    width: 1280,
+    height: 640,
+    fov: 28,
+    close: 0.36,
+    bend: 1.0,
+    backdrop: {
+      center: [0.0095, 0.0075, 0.0145],
+      edge: [0.0016, 0.0012, 0.0026],
+      pool: [0.70, 0.50],
+      radius: [0.54, 0.68],
+      grain: 0.003,
+      shadows: [
+        { x: 0.78, y: 0.56, rx: 0.13, ry: 0.28, strength: 0.45 },
+        { x: 0.61, y: 0.61, rx: 0.14, ry: 0.21, strength: 0.48 }
+      ]
+    },
+    items: [
+      {
+        kind: 'volume',
+        id: 'manga-solar-07',
+        pos: [13.8, 0.3, -51.8],
+        rot: [-0.07, -0.46, -0.02],
+        wear: 0.48,
+        open: 0
+      },
+      {
+        kind: 'cd',
+        id: 'take-one-out',
+        pos: [3.6, -1.35, -46.0],
+        rot: [-0.05, 0.24, 0.025],
+        wear: 0.48,
+        open: 0,
+        spin: 0.08
+      }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'left',
+      x: 84,
+      y: 244,
+      logoWidth: 356,
+      tagline: TAGLINE,
+      taglineGap: 18,
+      taglineSize: 23
+    }
+  },
+
+  // Reddit profile banner 1920x384 (5:1): core brand & hero pair inside central mobile-safe third (x: 560..1360)
+  // clear of bottom-left avatar overlap, with softly veiled shelf flanks for desktop monitors.
+  reddit: {
+    file: 'reddit.jpg',
+    width: 1920,
+    height: 384,
+    fov: 26,
+    close: 0.36,
+    bend: 1.0,
+    backdropZ: -210,
+    backdropSize: [900, 260],
+    backdrop: {
+      center: [0.0095, 0.0075, 0.0145],
+      edge: [0.0012, 0.0009, 0.0020],
+      pool: [0.56, 0.50],
+      radius: [0.32, 0.75],
+      grain: 0.0025,
+      shadows: [
+        { x: 0.65, y: 0.54, rx: 0.05, ry: 0.34, strength: 0.45 },
+        { x: 0.58, y: 0.58, rx: 0.06, ry: 0.26, strength: 0.48 }
+      ]
+    },
+    veil: {
+      z: -102,
+      size: [720, 220],
+      color: [0.0022, 0.0017, 0.0034],
+      baseAlpha: 0.74,
+      upperLift: 0.70,
+      lowerStart: 0.99,
+      lowerAlpha: 0.78,
+      centerDark: 0.90
+    },
+    items: [
+      // Softly veiled outer flanks for wide desktop monitors (strictly outside central 560..1360 mobile crop)
+      { kind: 'volume', id: 'manga-kiri-01', pos: [-116.0, 0.4, -124.0], rot: [-0.06, 0.36, 0.01], wear: 0.30, open: 0 },
+      { kind: 'cd', id: 'rain-skylight', pos: [-92.0, -0.6, -120.0], rot: [-0.05, 0.28, 0.02], wear: 0.38, open: 0, spin: 0.16 },
+      { kind: 'cd', id: 'salt-road', pos: [92.0, -0.6, -120.0], rot: [-0.05, -0.26, -0.02], wear: 0.38, open: 0, spin: -0.10 },
+      { kind: 'volume', id: 'manga-tram-01', pos: [116.0, 0.4, -124.0], rot: [-0.06, -0.34, -0.01], wear: 0.34, open: 0 },
+      // Hero pair inside central mobile-safe third (x: ~990..1340)
+      {
+        kind: 'volume',
+        id: 'manga-solar-07',
+        pos: [17.8, 0.15, -52.5],
+        rot: [-0.07, -0.46, -0.02],
+        wear: 0.48,
+        open: 0
+      },
+      {
+        kind: 'cd',
+        id: 'take-one-out',
+        pos: [8.4, -1.15, -47.2],
+        rot: [-0.05, 0.24, 0.025],
+        wear: 0.48,
+        open: 0,
+        spin: 0.08
+      }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'left',
+      x: 636,
+      y: 98,
+      logoWidth: 306,
+      tagline: TAGLINE,
+      taglineGap: 15,
+      taglineSize: 19
+    }
+  },
+
+  // Vertical video cover 1080x1920 (9:16): hero pair, logo & tagline strictly inside the shared central grid area
+  // visible across Reels/TikTok 3:4 (1080x1440, y: 240..1680) and 1:1 (1080x1080, y: 420..1500).
+  'vertical-cover': {
+    file: 'vertical-cover.jpg',
+    width: 1080,
+    height: 1920,
+    fov: 28,
+    wide: 0.5625,
+    close: 0.36,
+    bend: 1.0,
+    backdropZ: -160,
+    backdropSize: [320, 420],
+    backdrop: {
+      center: [0.0105, 0.0082, 0.0160],
+      edge: [0.0012, 0.0009, 0.0020],
+      pool: [0.50, 0.44],
+      radius: [0.70, 0.34],
+      grain: 0.003,
+      shadows: [
+        { x: 0.62, y: 0.42, rx: 0.22, ry: 0.16, strength: 0.45 },
+        { x: 0.40, y: 0.44, rx: 0.25, ry: 0.13, strength: 0.48 }
+      ]
+    },
+    items: [
+      {
+        kind: 'volume',
+        id: 'manga-solar-07',
+        pos: [5.4, 6.2, -127.0],
+        rot: [-0.07, -0.44, -0.02],
+        wear: 0.48,
+        open: 0
+      },
+      {
+        kind: 'cd',
+        id: 'take-one-out',
+        pos: [-3.9, 4.8, -121.0],
+        rot: [-0.05, 0.24, 0.025],
+        wear: 0.48,
+        open: 0.0001,
+        spin: 0.08
+      }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'center',
+      x: 540,
+      y: 1136,
+      logoWidth: 504,
+      tagline: TAGLINE,
+      taglineGap: 24,
+      taglineSize: 31
+    }
+  },
+
+  // --- Six-slide Spanish carousel (1080x1350, 4:5 vertical, for Instagram & TikTok) ---
+
+  // Slide 1: Shelf with CDs and comics (5 words)
+  'carousel-1': {
+    file: 'carousel-1.jpg',
+    width: 1080,
+    height: 1350,
+    fov: 28,
+    wide: 0.8,
+    close: 0.36,
+    bend: 1.0,
+    backdropZ: -185,
+    backdropSize: [360, 400],
+    backdrop: {
+      center: [0.0105, 0.0082, 0.0160],
+      edge: [0.0014, 0.0011, 0.0024],
+      pool: [0.50, 0.56],
+      radius: [0.76, 0.48],
+      grain: 0.003,
+      shadows: [
+        { x: 0.50, y: 0.62, rx: 0.46, ry: 0.24, strength: 0.42 }
+      ]
+    },
+    items: [
+      // Real mixed shelf row angled in 3D depth (CDs, thick manga, and thin stapled comic — all cleanly inside margins)
+      { kind: 'volume', id: 'manga-kiri-01', pos: [-16.6, -3.2, -138.0], rot: [-0.08, 0.42, 0.015], wear: 0.34, open: 0 },
+      { kind: 'cd', id: 'rain-skylight', pos: [-9.0, -4.6, -126.0], rot: [-0.06, 0.36, 0.02], wear: 0.42, open: 0.0001, spin: 0.14 },
+      { kind: 'volume', id: 'manga-solar-07', pos: [-1.0, -2.5, -116.0], rot: [-0.07, 0.30, 0.01], wear: 0.46, open: 0 },
+      { kind: 'cd', id: 'take-one-out', pos: [6.0, -4.2, -108.0], rot: [-0.05, 0.26, 0.02], wear: 0.48, open: 0.0001, spin: 0.08 },
+      { kind: 'volume', id: 'comic-orbital-14', pos: [14.2, -2.0, -132.0], rot: [-0.08, -0.34, -0.02], wear: 0.36, open: 0 }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'headline',
+      x: 92,
+      y: 120,
+      headline: 'Discos, cómics y manga juntos.',
+      headlineSize: 60,
+      maxWidth: 896
+    }
+  },
+
+  // Slide 2: A volume out, showing its real thickness (6 words)
+  'carousel-2': {
+    file: 'carousel-2.jpg',
+    width: 1080,
+    height: 1350,
+    fov: 27,
+    wide: 0.8,
+    close: 0.42,
+    bend: 1.0,
+    backdropZ: -165,
+    backdropSize: [340, 380],
+    backdrop: {
+      center: [0.0110, 0.0086, 0.0170],
+      edge: [0.0014, 0.0011, 0.0024],
+      pool: [0.50, 0.56],
+      radius: [0.62, 0.44],
+      grain: 0.003,
+      shadows: [
+        { x: 0.51, y: 0.62, rx: 0.24, ry: 0.28, strength: 0.46 }
+      ]
+    },
+    items: [
+      // Thick 312-page manga turned 3/4 so the recessed striated cream page block & jacket overhang lead the eye
+      {
+        kind: 'volume',
+        id: 'manga-tram-01',
+        pos: [0.4, -3.2, -62.0],
+        rot: [0.16, 0.82, -0.04],
+        wear: 0.38,
+        open: 0
+      }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'headline',
+      x: 92,
+      y: 120,
+      headline: 'Cada tomo con su grosor real.',
+      headlineSize: 60,
+      maxWidth: 896
+    }
+  },
+
+  // Slide 3: Open and being read (5 words)
+  'carousel-3': {
+    file: 'carousel-3.jpg',
+    width: 1080,
+    height: 1350,
+    fov: 28,
+    wide: 0.8,
+    close: 0.42,
+    bend: 1.0,
+    backdropZ: -165,
+    backdropSize: [340, 380],
+    backdrop: {
+      center: [0.0105, 0.0082, 0.0160],
+      edge: [0.0014, 0.0011, 0.0024],
+      pool: [0.50, 0.57],
+      radius: [0.72, 0.46],
+      grain: 0.003,
+      shadows: [
+        { x: 0.50, y: 0.61, rx: 0.42, ry: 0.26, strength: 0.46 }
+      ]
+    },
+    items: [
+      // Real 3D RTL manga opened wide showing its tucked French flap on the inside cover and first inked manga page
+      {
+        kind: 'volume',
+        id: 'manga-kiri-01',
+        cacheKey: 'open-flap',
+        pos: [-4.6, -3.2, -73.0],
+        rot: [-0.07, 0.14, 0.01],
+        wear: 0.30,
+        open: 2.38,
+        flex: 0.05
+      }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'headline',
+      x: 92,
+      y: 120,
+      headline: 'Abrilo y empezá a leer.',
+      headlineSize: 60,
+      maxWidth: 896
+    }
+  },
+
+  // Slide 4: Music playing while reading (5 words)
+  'carousel-4': {
+    file: 'carousel-4.jpg',
+    width: 1080,
+    height: 1350,
+    fov: 28,
+    wide: 0.8,
+    close: 0.52,
+    bend: 1.0,
+    backdropZ: -175,
+    backdropSize: [360, 400],
+    backdrop: {
+      center: [0.0105, 0.0082, 0.0160],
+      edge: [0.0014, 0.0011, 0.0024],
+      pool: [0.50, 0.57],
+      radius: [0.72, 0.50],
+      grain: 0.003,
+      shadows: [
+        { x: 0.52, y: 0.41, rx: 0.36, ry: 0.16, strength: 0.42 },
+        { x: 0.50, y: 0.74, rx: 0.38, ry: 0.22, strength: 0.45 }
+      ]
+    },
+    items: [
+      // Real open CD jewel case playing track 2 (real trackList ink on open lid + real progress gauge ring around disc)
+      {
+        kind: 'cd',
+        id: 'take-one-out',
+        pos: [6.4, 5.2, -88.0],
+        rot: [-0.06, 0.14, 0.015],
+        wear: 0.42,
+        open: 0.82,
+        spin: 0.36,
+        playingTrack: 1,
+        tracks: ['Still Life', 'Morning Glass', 'Old Key', 'Last Train'],
+        gauge: { track: 0.42, trackShows: 1, volume: 0.72, volumeShows: 0 }
+      },
+      // Real open full-color stapled comic (inside cover on left + vibrant comic panels on right)
+      {
+        kind: 'volume',
+        id: 'comic-orbital-14',
+        cacheKey: 'comic-open',
+        pos: [7.6, -15.5, -138.0],
+        rot: [-0.08, -0.10, -0.01],
+        wear: 0.32,
+        open: 2.52,
+        flex: 0.04
+      }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'headline',
+      x: 92,
+      y: 108,
+      headline: 'Escuchá un disco mientras leés.',
+      headlineSize: 58,
+      maxWidth: 896
+    }
+  },
+
+  // Slide 5: New beside worn (5 words)
+  'carousel-5': {
+    file: 'carousel-5.jpg',
+    width: 1080,
+    height: 1350,
+    fov: 27,
+    wide: 0.8,
+    close: 1.0,
+    bend: 1.0,
+    backdropZ: -165,
+    backdropSize: [340, 380],
+    backdrop: {
+      center: [0.0105, 0.0082, 0.0160],
+      edge: [0.0014, 0.0011, 0.0024],
+      pool: [0.50, 0.56],
+      radius: [0.74, 0.46],
+      grain: 0.003,
+      shadows: [
+        { x: 0.32, y: 0.59, rx: 0.19, ry: 0.25, strength: 0.44 },
+        { x: 0.68, y: 0.59, rx: 0.19, ry: 0.25, strength: 0.44 }
+      ]
+    },
+    items: [
+      // Left: untouched brand-new volume (wear: 0)
+      {
+        kind: 'volume',
+        id: 'manga-kiri-01',
+        cacheKey: 'new',
+        pos: [-6.5, -2.8, -75.0],
+        rot: [-0.04, 0.26, 0.01],
+        wear: 0,
+        open: 0
+      },
+      // Right: heavily loved volume showing rubbed corners, fore-edge pale paper fiber, and spine creases (wear: 0.96)
+      {
+        kind: 'volume',
+        id: 'manga-kiri-01',
+        cacheKey: 'worn',
+        pos: [6.7, -2.8, -75.0],
+        rot: [-0.04, 0.26, 0.01],
+        wear: 0.96,
+        open: 0
+      }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'headline',
+      x: 92,
+      y: 120,
+      headline: 'Se gasta con el uso.',
+      headlineSize: 60,
+      maxWidth: 896
+    }
+  },
+
+  // Slide 6: Closing slide — logo, «Tu colección, de vuelta en el estante», «Gratis», shelfworn.dev
+  'carousel-6': {
+    file: 'carousel-6.jpg',
+    width: 1080,
+    height: 1350,
+    fov: 28,
+    wide: 0.8,
+    close: 0.36,
+    bend: 1.0,
+    backdropZ: -165,
+    backdropSize: [340, 380],
+    backdrop: {
+      center: [0.0105, 0.0082, 0.0160],
+      edge: [0.0014, 0.0011, 0.0024],
+      pool: [0.50, 0.38],
+      radius: [0.72, 0.42],
+      grain: 0.003,
+      shadows: [
+        { x: 0.62, y: 0.39, rx: 0.22, ry: 0.21, strength: 0.45 },
+        { x: 0.40, y: 0.42, rx: 0.24, ry: 0.16, strength: 0.48 }
+      ]
+    },
+    items: [
+      {
+        kind: 'volume',
+        id: 'manga-solar-07',
+        pos: [5.4, 5.2, -88.0],
+        rot: [-0.07, -0.44, -0.02],
+        wear: 0.48,
+        open: 0
+      },
+      {
+        kind: 'cd',
+        id: 'take-one-out',
+        pos: [-3.9, 3.8, -82.4],
+        rot: [-0.05, 0.24, 0.025],
+        wear: 0.48,
+        open: 0.0001,
+        spin: 0.08
+      }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'closing',
+      x: 540,
+      y: 892,
+      logoWidth: 486,
+      tagline: 'Tu colección, de vuelta en el estante',
       taglineGap: 26,
-      taglineSize: 32
+      taglineSize: 33,
+      footer: ['Gratis', 'shelfworn.dev'],
+      footerGap: 28,
+      footerSize: 28
     }
   }
 }
@@ -695,6 +1170,31 @@ function buildStudioHtml() {
     align-items: center;
     justify-content: space-between;
   }
+  .slide-headline {
+    position: absolute;
+    margin: 0;
+    color: #f5ebdd;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  .closing-footer {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 0;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: rgba(245, 235, 221, 0.88);
+  }
+  .closing-footer .dot {
+    color: #e0568f;
+  }
+  .closing-footer .site {
+    color: rgba(245, 235, 221, 0.72);
+    font-weight: 400;
+  }
 </style>
 </head>
 <body>
@@ -704,13 +1204,14 @@ function buildStudioHtml() {
 import {
   Box3, Euler, Mesh, PlaneGeometry, Quaternion, Scene, ShaderMaterial, Vector2, Vector3
 } from 'three'
-import { createStage, skinTexture } from '/src/stage.js'
-import { discPrint, spineLabel } from '/src/art.js'
+import { createStage, maskTexture, skinTexture } from '/src/stage.js'
+import { discPrint, spineLabel, trackList } from '/src/art.js'
+import { listLayout } from '/src/tracklist.js'
 import { loadFaces } from '/src/lettering.js'
 import { volumeWear, wearSeed } from '/src/worn.js'
 import { createVolumeObject } from '/src/volume/volume.js'
 import { halfExtentsOf, metricsOf } from '/src/volume/metrics.js'
-import { SAMPLE_VOLUMES, madeUp } from '/tools/volume/artwork.js'
+import { SAMPLE_VOLUMES, drawInteriorPage, madeUp } from '/tools/volume/artwork.js'
 
 const canvas = document.getElementById('stage')
 const overlay = document.getElementById('overlay')
@@ -748,25 +1249,41 @@ function dimCanvas(src, dim = 1) {
   return c
 }
 
-async function getCdSkin(disc, dim = 1) {
-  const key = \`\${disc.id}:\${dim}\`
+async function getCdSkin(disc, dim = 1, tracks = null, playingTrack = -1) {
+  const key = \`\${disc.id}:\${dim}:\${tracks ? tracks.join('|') : ''}\`
   if (cdCache.has(key)) return cdCache.get(key)
   const res = await fetch(disc.cover)
   const bmp = await createImageBitmap(await res.blob())
   const printCanvas = discPrint(bmp, disc, 1024)
   const labelCanvas = spineLabel(bmp, disc, 256)
+  let list = null
+  if (tracks && tracks.length) {
+    const made = trackList(bmp, disc, tracks, 1408)
+    const { rows } = listLayout(tracks.length)
+    list = {
+      ink: maskTexture(pixelsOf(made.list, 1), stage.anisotropy),
+      vivid: [224, 86, 143],
+      lit: [
+        { rect: playingTrack >= 0 ? rows[playingTrack] ?? null : null, amount: 1 },
+        { rect: null, amount: 0 },
+        { rect: null, amount: 0 }
+      ],
+      mark: 0
+    }
+  }
   bmp.close()
   const skin = {
     print: skinTexture(pixelsOf(printCanvas, dim), stage.anisotropy),
     label: skinTexture(pixelsOf(labelCanvas, dim), stage.anisotropy),
-    native: 1024
+    native: 1024,
+    list
   }
   cdCache.set(key, skin)
   return skin
 }
 
-function getVolume(id, dim = 1) {
-  const key = \`\${id}:\${dim}\`
+function getVolume(id, dim = 1, cacheKey = '', spreadPages = null) {
+  const key = \`\${id}:\${dim}:\${cacheKey}\`
   if (volCache.has(key)) return volCache.get(key)
   const vol = SAMPLE_VOLUMES.find((v) => v.id === id)
   if (!vol) throw new Error('Unknown sample volume: ' + id)
@@ -789,6 +1306,10 @@ function getVolume(id, dim = 1) {
     frontCover: dimCanvas(art.frontCover, dim),
     dress
   })
+  if (spreadPages && spreadPages.length === 2) {
+    obj.setInside(drawInteriorPage(vol, spreadPages[0], 1024).image, true)
+    obj.setPage(drawInteriorPage(vol, spreadPages[1], 1024).image)
+  }
   const [scene, shadow] = [obj.group, obj.shadow].map((thing) => {
     const alone = new Scene()
     alone.matrixWorldAutoUpdate = false
@@ -1057,7 +1578,7 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
     const scale = item.scale ? new Vector3(item.scale, item.scale, item.scale) : new Vector3(1, 1, 1)
     if (item.kind === 'cd') {
       const disc = discs[item.id]
-      const skin = await getCdSkin(disc, item.dim ?? 1)
+      const skin = await getCdSkin(disc, item.dim ?? 1, item.tracks ?? null, item.playingTrack ?? -1)
       placed.push({
         position: new Vector3(...item.pos),
         quaternion: q,
@@ -1067,11 +1588,13 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
         spin: item.spin ?? 0,
         wear: item.wear ?? 0,
         wearSeed: wearSeed(disc.id),
+        list: skin.list ?? null,
+        gauge: item.gauge ?? undefined,
         fade: item.fade ?? 1,
         focus: 0
       })
     } else if (item.kind === 'volume') {
-      const entry = getVolume(item.id, item.dim ?? 1)
+      const entry = getVolume(item.id, item.dim ?? 1, item.cacheKey ?? '', item.spreadPages ?? null)
       const angle = (item.open ?? 0) * (entry.rtl ? 1 : -1)
       entry.obj.setOpen(angle, item.flex ?? 0.04, 0)
       entry.obj.setHeld(true)
@@ -1102,7 +1625,7 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
 
   stage.draw(placed, {
     fov: shot.fov,
-    wide: 1.0,
+    wide: shot.wide ?? 1.0,
     fade: 1,
     close: shot.close ?? 0.4,
     bend: shot.bend ?? 1,
@@ -1124,6 +1647,19 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
         <div class="brand-bar" style="left:\${ov.x}px;right:\${ov.taglineRightX ?? ov.x}px;top:\${ov.y}px;">
           <div style="width:\${ov.logoWidth}px;">\${wordmarkSvg}</div>
           \${ov.tagline ? \`<p class="tagline" style="font-size:\${ov.taglineSize}px;">\${ov.tagline}</p>\` : ''}
+        </div>
+      \`
+      overlay.querySelector('svg').style.width = ov.logoWidth + 'px'
+    } else if (ov.align === 'headline') {
+      overlay.innerHTML = \`
+        <h1 class="slide-headline" style="left:\${ov.x}px;top:\${ov.y}px;max-width:\${ov.maxWidth ?? 880}px;font-size:\${ov.headlineSize ?? 58}px;">\${ov.headline}</h1>
+      \`
+    } else if (ov.align === 'closing') {
+      overlay.innerHTML = \`
+        <div class="brand-lockup center" style="left:\${ov.x}px;top:\${ov.y}px;transform:translateX(-50%);">
+          <div style="width:\${ov.logoWidth}px;">\${wordmarkSvg}</div>
+          \${ov.tagline ? \`<p class="tagline" style="margin-top:\${ov.taglineGap ?? 24}px;font-size:\${ov.taglineSize ?? 32}px;">\${ov.tagline}</p>\` : ''}
+          \${ov.footer ? \`<p class="closing-footer" style="margin-top:\${ov.footerGap ?? 26}px;font-size:\${ov.footerSize ?? 26}px;"><span>\${ov.footer[0]}</span><span class="dot">&middot;</span><span class="site">\${ov.footer[1]}</span></p>\` : ''}
         </div>
       \`
       overlay.querySelector('svg').style.width = ov.logoWidth + 'px'
@@ -1183,109 +1719,156 @@ function startServer() {
 const args = process.argv.slice(2)
 const onlyArg = args.find((a) => a.startsWith('--only='))
 const writeShare = args.includes('--share')
-const requested = onlyArg
-  ? onlyArg.slice('--only='.length).split(',').filter(Boolean)
-  : writeShare
-    ? ['a', 'readme']
-    : ['a', 'b', 'c', 'a-light', 'x', 'youtube', 'facebook', 'tiktok', 'readme']
+const buildSheet = args.includes('--sheet')
+const sheetOnly = args.includes('--sheet-only')
+const requested = sheetOnly
+  ? []
+  : onlyArg
+    ? onlyArg.slice('--only='.length).split(',').filter(Boolean)
+    : writeShare
+      ? ['a', 'readme']
+      : [
+          'a', 'b', 'c', 'a-light',
+          'x', 'youtube', 'facebook', 'tiktok',
+          'github', 'reddit', 'vertical-cover',
+          'carousel-1', 'carousel-2', 'carousel-3', 'carousel-4', 'carousel-5', 'carousel-6',
+          'readme'
+        ]
 const makeThumbs = args.includes('--thumbs')
 const useGpu = args.includes('--gpu')
+
+/** Builds a clean labeled contact sheet of every rendered image in dist/marca/clean/. */
+async function makeContactSheet() {
+  const entries = [
+    ['a.jpg', 'A · Share (1200x630)'],
+    ['b.jpg', 'B · Open Still Life (1200x630)'],
+    ['c.jpg', 'C · Warm Light (1200x630)'],
+    ['a-light.jpg', 'A-Light · #e6d6ab (1200x630)'],
+    ['github.jpg', 'GitHub Preview (1280x640)'],
+    ['x.jpg', 'X Header (1500x500)'],
+    ['facebook.jpg', 'Facebook Cover (1640x624)'],
+    ['tiktok.jpg', 'TikTok Cover (1920x960)'],
+    ['youtube.jpg', 'YouTube Banner (2560x1440)'],
+    ['reddit.jpg', 'Reddit Banner (1920x384)'],
+    ['vertical-cover.jpg', 'Vertical Cover (1080x1920)'],
+    ['../docs/readme/comics.jpg', 'README Comics (1200x630)'],
+    ['carousel-1.jpg', 'Carousel 1 (1080x1350)'],
+    ['carousel-2.jpg', 'Carousel 2 (1080x1350)'],
+    ['carousel-3.jpg', 'Carousel 3 (1080x1350)'],
+    ['carousel-4.jpg', 'Carousel 4 (1080x1350)'],
+    ['carousel-5.jpg', 'Carousel 5 (1080x1350)'],
+    ['carousel-6.jpg', 'Carousel 6 (1080x1350)']
+  ]
+  const cols = 3
+  const cellW = 540
+  const imgH = 340
+  const labelH = 36
+  const pad = 24
+  const cellH = imgH + labelH
+  const rows = Math.ceil(entries.length / cols)
+  const W = pad + cols * (cellW + pad)
+  const H = pad + 56 + rows * (cellH + pad)
+  /** @type {import('sharp').OverlayOptions[]} */
+  const composites = []
+  const labels = [
+    `<text x="${pad}" y="44" fill="#f5ebdd" font-family="Arial,sans-serif" font-size="24" font-weight="700">Shelfworn 0.5.0 — Launch Picture Set</text>`
+  ]
+  for (let i = 0; i < entries.length; i++) {
+    const [rel, title] = entries[i]
+    const file = rel.startsWith('../') ? join(ROOT, rel.slice(3)) : join(OUT_DIR, rel)
+    const buf = await sharp(file)
+      .resize(cellW, imgH, { fit: 'contain', background: { r: 10, g: 8, b: 15, alpha: 1 } })
+      .jpeg({ quality: 90 })
+      .toBuffer()
+    const col = i % cols
+    const row = Math.floor(i / cols)
+    const x = pad + col * (cellW + pad)
+    const y = pad + 56 + row * (cellH + pad)
+    composites.push({ input: buf, left: x, top: y })
+    labels.push(`<rect x="${x}" y="${y}" width="${cellW}" height="${imgH}" fill="none" stroke="rgba(245,235,221,0.14)" stroke-width="1"/>`)
+    labels.push(`<text x="${x}" y="${y + imgH + 24}" fill="#cfc5ba" font-family="Arial,sans-serif" font-size="16">${title.replaceAll('&', '&amp;')}</text>`)
+  }
+  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${labels.join('')}</svg>`)
+  composites.push({ input: svg, left: 0, top: 0 })
+  await sharp({ create: { width: W, height: H, channels: 3, background: { r: 16, g: 13, b: 22 } } })
+    .composite(composites)
+    .jpeg({ quality: 90, mozjpeg: true })
+    .toFile(join(OUT_DIR, 'contact-sheet.jpg'))
+  console.log(`contact-sheet.jpg (${W}x${H})`)
+}
 
 await mkdir(OUT_DIR, { recursive: true })
 const thumbDir = join(OUT_DIR, '_thumbs')
 if (makeThumbs) await mkdir(thumbDir, { recursive: true })
 
-const server = startServer()
-await new Promise((r) => server.listen(0, '127.0.0.1', () => r(null)))
-const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port
-const profile = await mkdtemp(join(tmpdir(), 'shelfworn-clean-brand-'))
+if (requested.length) {
+  const server = startServer()
+  await new Promise((r) => server.listen(0, '127.0.0.1', () => r(null)))
+  const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port
+  const profile = await mkdtemp(join(tmpdir(), 'shelfworn-clean-brand-'))
 
-const browser = await puppeteer.launch({
-  executablePath: CHROME,
-  headless: true,
-  userDataDir: profile,
-  args: [
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-    '--no-first-run',
-    '--mute-audio',
-    '--disable-dev-shm-usage',
-    ...(useGpu
-      ? ['--use-angle=d3d11', '--force_high_performance_gpu', '--enable-gpu', '--ignore-gpu-blocklist']
-      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'])
-  ]
-})
+  const browser = await puppeteer.launch({
+    executablePath: CHROME,
+    headless: true,
+    userDataDir: profile,
+    args: [
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+      '--no-first-run',
+      '--mute-audio',
+      '--disable-dev-shm-usage',
+      ...(useGpu
+        ? ['--use-angle=d3d11', '--force_high_performance_gpu', '--enable-gpu', '--ignore-gpu-blocklist']
+        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'])
+    ]
+  })
 
-try {
-  const page = await browser.newPage()
-  page.on('pageerror', (e) => console.error('PAGEERROR:', String(e)))
-  page.on('console', (m) => { if (m.type() === 'error') console.error('CONSOLE:', m.text()) })
+  try {
+    const page = await browser.newPage()
+    page.on('pageerror', (e) => console.error('PAGEERROR:', String(e)))
+    page.on('console', (m) => { if (m.type() === 'error') console.error('CONSOLE:', m.text()) })
 
-  await page.setViewport({ width: 1200, height: 630, deviceScaleFactor: 1 })
-  await page.goto(`http://127.0.0.1:${port}/studio`, { waitUntil: 'networkidle0', timeout: 60000 })
-  await page.waitForFunction(() => Boolean(/** @type {any} */ (window).studioReady), { timeout: 30000 })
+    await page.setViewport({ width: 1200, height: 630, deviceScaleFactor: 1 })
+    await page.goto(`http://127.0.0.1:${port}/studio`, { waitUntil: 'networkidle0', timeout: 60000 })
+    await page.waitForFunction(() => Boolean(/** @type {any} */ (window).studioReady), { timeout: 30000 })
 
-  const wordmarks = {
-    dark: await loadWordmark('dark'),
-    light: await loadWordmark('light'),
-    'light-ink': await loadWordmark('light-ink')
-  }
-
-  for (const key of requested) {
-    const shot = SHOTS[/** @type {keyof typeof SHOTS} */ (key)]
-    if (!shot) throw new Error(`Unknown shot: ${key}`)
-    await page.setViewport({ width: shot.width, height: shot.height, deviceScaleFactor: 1 })
-    const rawTheme = shot.overlay?.theme
-    const theme = rawTheme === 'light-ink' ? 'light-ink' : rawTheme === 'light' ? 'light' : 'dark'
-    const info = await page.evaluate(
-      (s, d, wm) => /** @type {any} */ (window).renderShot(s, d, wm),
-      shot,
-      DISCS,
-      wordmarks[theme]
-    )
-    const png = await page.screenshot({ type: 'png' })
-    const outPath = 'outPath' in shot && typeof shot.outPath === 'string' ? shot.outPath : join(OUT_DIR, shot.file)
-    await mkdir(resolve(outPath, '..'), { recursive: true })
-    await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(outPath)
-    if (writeShare && key === 'a') {
-      await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(join(ROOT, 'web', 'static', 'share.jpg'))
-      console.log('web/static/share.jpg (1200x630)')
+    const wordmarks = {
+      dark: await loadWordmark('dark'),
+      light: await loadWordmark('light'),
+      'light-ink': await loadWordmark('light-ink')
     }
-    if (makeThumbs) {
-      await sharp(png).resize(400).jpeg({ quality: 88, mozjpeg: true }).toFile(join(thumbDir, shot.file))
-      if (key === 'youtube') {
-        // Central 1546x423 safe-area crop + guide preview showing safe band and lower-third UI area
-        await sharp(png)
-          .extract({ left: 507, top: 509, width: 1546, height: 423 })
-          .jpeg({ quality: 90, mozjpeg: true })
-          .toFile(join(thumbDir, 'youtube-crop-1546x423.jpg'))
-        const guide = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 2560 1440">
-          <rect x="507" y="509" width="1546" height="423" fill="none" stroke="#e0568f" stroke-width="5" stroke-dasharray="16 10"/>
-          <line x1="0" y1="960" x2="2560" y2="960" stroke="#7dd3fc" stroke-width="4" stroke-dasharray="12 12"/>
-          <circle cx="290" cy="1120" r="95" fill="rgba(125,211,252,0.22)" stroke="#7dd3fc" stroke-width="4"/>
-        </svg>`)
-        await sharp(png).resize(960, 540).composite([{ input: guide }]).jpeg({ quality: 85 }).toFile(join(thumbDir, 'youtube-guide.jpg'))
+
+    for (const key of requested) {
+      const shot = SHOTS[/** @type {keyof typeof SHOTS} */ (key)]
+      if (!shot) throw new Error(`Unknown shot: ${key}`)
+      await page.setViewport({ width: shot.width, height: shot.height, deviceScaleFactor: 1 })
+      const rawTheme = shot.overlay?.theme
+      const theme = rawTheme === 'light-ink' ? 'light-ink' : rawTheme === 'light' ? 'light' : 'dark'
+      const info = await page.evaluate(
+        (s, d, wm) => /** @type {any} */ (window).renderShot(s, d, wm),
+        shot,
+        DISCS,
+        wordmarks[theme]
+      )
+      const png = await page.screenshot({ type: 'png' })
+      const outPath = 'outPath' in shot && typeof shot.outPath === 'string' ? shot.outPath : join(OUT_DIR, shot.file)
+      await mkdir(resolve(outPath, '..'), { recursive: true })
+      await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(outPath)
+      if (writeShare && key === 'a') {
+        await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(join(ROOT, 'web', 'static', 'share.jpg'))
+        console.log('web/static/share.jpg (1200x630)')
       }
-      if (key === 'x') {
-        const guide = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="750" height="250" viewBox="0 0 1500 500">
-          <circle cx="128" cy="440" r="115" fill="rgba(125,211,252,0.25)" stroke="#7dd3fc" stroke-width="4"/>
-        </svg>`)
-        await sharp(png).resize(750, 250).composite([{ input: guide }]).jpeg({ quality: 85 }).toFile(join(thumbDir, 'x-guide.jpg'))
+      if (makeThumbs) {
+        await sharp(png).resize(400).jpeg({ quality: 88, mozjpeg: true }).toFile(join(thumbDir, shot.file))
       }
-      if (key === 'facebook') {
-        const guide = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="820" height="312" viewBox="0 0 1640 624">
-          <circle cx="122" cy="540" r="105" fill="rgba(125,211,252,0.25)" stroke="#7dd3fc" stroke-width="4"/>
-          <circle cx="820" cy="560" r="115" fill="rgba(224,86,143,0.22)" stroke="#e0568f" stroke-width="4"/>
-          <rect x="240" y="0" width="1160" height="624" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-dasharray="12 10"/>
-        </svg>`)
-        await sharp(png).resize(820, 312).composite([{ input: guide }]).jpeg({ quality: 85 }).toFile(join(thumbDir, 'facebook-guide.jpg'))
-      }
+      console.log(`${shot.file} (${shot.width}x${shot.height}) drawn=${info.drawn} samples=${info.video.samples}`)
     }
-    console.log(`${shot.file} (${shot.width}x${shot.height}) drawn=${info.drawn} samples=${info.video.samples}`)
+  } finally {
+    await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 3000))])
+    browser.process()?.kill()
+    server.close()
+    server.closeAllConnections()
+    await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 }).catch(() => {})
   }
-} finally {
-  await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 3000))])
-  browser.process()?.kill()
-  server.close()
-  server.closeAllConnections()
-  await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 }).catch(() => {})
 }
+
+if (buildSheet || sheetOnly) await makeContactSheet()
