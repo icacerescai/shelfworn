@@ -3141,6 +3141,7 @@ async function bringComics(shelf) {
         tally()
         if (on) {
           rest()
+          stage.shed() // the picture of the volume alone is as large as the screen, and is made again when it is seen
           if (collection === 'comics') tutorial.done('play')
         }
         else {
