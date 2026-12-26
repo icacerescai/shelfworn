@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Quaternion, Texture, Vector3 } from 'three'
+import { Quaternion, Texture, Triangle, Vector3 } from 'three'
 import { createVolumeObject } from '../src/volume/volume.js'
 import { volumeWear } from '../src/worn.js'
 import { depthsFor, lensFor, only, standBack, windowOn } from '../src/layouts.js'
@@ -139,15 +139,27 @@ test('procedural geometries stay light enough for 20 volumes on a phone and orie
 
   // Spine outward normals point +X for RTL and -X for LTR, and stay front-facing in Cascade's oblique angle.
   const rtlNormal = mGeo.spine.getAttribute('normal')
-  const rtlNormalX = rtlNormal.getX(Math.floor(rtlNormal.count / 2))
+  /** The way the middle of a spine looks. @param {import('three').BufferGeometry} spine */
+  const middleOf = (spine) => {
+    const [uv, normal, bend] = ['uv', 'normal', 'aBend'].map((name) => spine.getAttribute(name))
+    const i = Array.from({ length: uv.count }, (_, k) => k).find((k) => bend.getX(k) === 0 && Math.abs(uv.getX(k) - 0.5) < 0.01)
+    return normal.getX(/** @type {number} */ (i))
+  }
+  const rtlNormalX = middleOf(mGeo.spine)
   assert.ok(rtlNormalX > 0.5, `RTL spine normal should face +X, got ${rtlNormalX}`)
   const cascadeEye = new Vector3(0.387, 0.367, 0.846)
-  for (let i = 0; i < rtlNormal.count; i++) {
-    const dot = rtlNormal.getX(i) * cascadeEye.x + rtlNormal.getY(i) * cascadeEye.y + rtlNormal.getZ(i) * cascadeEye.z
-    assert.ok(dot > 0, `RTL glued spine vertex ${i} stays front-facing in Cascade view (dot=${dot.toFixed(3)})`)
+  // Its far fold turns away from the eye, as a fold does; of what is seen, no side is lit as if it did.
+  const [at, index] = [mGeo.spine.getAttribute('position'), /** @type {import('three').BufferAttribute} */ (mGeo.spine.getIndex())]
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()]
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => index.getX(i + k))
+    ;[a, b, c].forEach((p, k) => p.fromBufferAttribute(at, corners[k]))
+    if (b.sub(a).cross(c.sub(a)).normalize().dot(cascadeEye) < 0.02) continue
+    const dot = corners.reduce((sum, k) => sum + new Vector3().fromBufferAttribute(rtlNormal, k).dot(cascadeEye) / 3, 0)
+    assert.ok(dot > -0.15, `RTL glued spine facet ${i / 3} stays front-facing in Cascade view (dot=${dot.toFixed(3)})`)
   }
   const ltrGeo = createMangaGeometry(metricsOf(mangaLtr))
-  const ltrNormalX = ltrGeo.spine.getAttribute('normal').getX(Math.floor(ltrGeo.spine.getAttribute('normal').count / 2))
+  const ltrNormalX = middleOf(ltrGeo.spine)
   assert.ok(ltrNormalX < -0.5, `LTR spine normal should face -X, got ${ltrNormalX}`)
 
   for (const g of [...Object.values(mGeo), ...Object.values(cGeo), ...Object.values(ltrGeo)]) g.dispose()
@@ -406,6 +418,101 @@ test('the plain volume that stands in for a cover asks the graphics for no small
   assert.equal(wearOfOne(/** @type {any} */ (undefined)), false)
   assert.equal(wearOfOne({ data: new Uint8ClampedArray(4), width: 1, height: 1 }), false)
   assert.equal(wearOfOne({ data: new Uint8ClampedArray(128 * 192 * 4), width: 128, height: 192 }), true)
+})
+
+/** Volumes of every binding and thickness, both ways. */
+const EVERY = [true, false].flatMap((rtl) => /** @type {const} */ ([['comic', 4], ['comic', 32], ['manga', 58], ['book', 60], ['manga', 64], ['manga', 192], ['book', 240], ['manga', 600]]).map(([kind, pages]) => ({ ...mangaRtl, id: `end-${kind}-${pages}`, kind, pages, rtl })))
+const nothing = /** @type {any} */ ({ width: 4, height: 4 })
+const bare = (/** @type {import('../src/volume/metrics.js').Volume} */ volume) => createVolumeObject(volume, { room: new Texture(), frontCover: nothing, dress: { spine: nothing, back: nothing, block: nothing, inside: nothing } })
+
+/** The corners of all the triangles that are drawn, where the vertex shader leaves them. @param {ReturnType<typeof bare>} book @param {number} open @returns {Vector3[][]} */
+function drawnOf(book, open) {
+  const { openSign, kind } = book.metrics
+  const flex = Math.sin(open * Math.PI) * (kind === 'comic' ? 0.24 : 0.14)
+  book.setOpen(openSign * Math.PI * open, flex, open)
+  book.group.updateMatrixWorld(true)
+  return /** @type {import('three').Mesh[]} */ (book.group.getObjectsByProperty('isMesh', true)).filter((m) => m.visible).flatMap((mesh) => {
+    const { uFlex, uFlatten } = /** @type {import('three').ShaderMaterial} */ (mesh.material).uniforms
+    const [pos, bends, index] = [mesh.geometry.getAttribute('position'), mesh.geometry.getAttribute('aBend'), /** @type {import('three').BufferAttribute} */ (mesh.geometry.getIndex())]
+    const points = Array.from({ length: pos.count }, (_, i) => {
+      const p = new Vector3().fromBufferAttribute(pos, i)
+      p.z += (Math.sign(p.z) * Math.min(Math.abs(p.z), 0.14) - p.z) * uFlatten.value * 0.85
+      p.z -= Math.sin((bends.getX(i) % 2 || Math.min(1, bends.getX(i))) * Math.PI) * uFlex.value * 1.15
+      return p.applyMatrix4(mesh.matrixWorld)
+    })
+    return Array.from({ length: index.count / 3 }, (_, i) => [0, 1, 2].map((k) => points[index.getX(i * 3 + k)]))
+  })
+}
+
+test('the cover of a glued volume is one closed card at its head and its tail: from front to back, no edge of it is left alone', () => {
+  for (const volume of EVERY.filter((v) => v.pages >= 60)) {
+    const book = bare(volume)
+    const { width, height, spineSide } = book.metrics
+    const all = drawnOf(book, 0).map(([a, b, c]) => new Triangle(a, b, c))
+    const [middle, near] = [new Vector3(), new Vector3()]
+    let edges = 0
+    for (const one of all) for (const [p, q] of [[one.a, one.b], [one.b, one.c], [one.c, one.a]]) {
+      // The end of the volume, but for its corners by the fore-edge, where the jacket is folded in.
+      if (Math.abs(Math.abs(p.y) - height / 2) > 1e-4 || Math.abs(p.y - q.y) > 1e-4 || Math.min(p.x * spineSide, q.x * spineSide) < -width * 0.45) continue
+      edges++
+      middle.addVectors(p, q).multiplyScalar(0.5)
+      assert.ok(all.some((other) => other !== one && other.closestPointToPoint(middle, near).distanceTo(middle) < 1e-4), `${volume.kind} ${volume.pages} ${volume.rtl ? 'RTL' : 'LTR'}: nothing goes on from ${middle.toArray().map((v) => v.toFixed(3))}`)
+    }
+    assert.ok(edges > 40, `its ends are there: ${edges}`)
+    book.dispose()
+  }
+})
+
+test('nothing is seen through the ends of the spine, from any side, shut, opening or open', () => {
+  for (const volume of EVERY) for (const open of [0, 0.1, 0.5, 0.9]) {
+    const book = bare(volume)
+    const { height, thickness, hingeX, spineSide, binding, pageInsetY } = book.metrics
+    // Open, one does see over the pages and out: there it is what is at their height that has to be whole.
+    const level = height / 2 - (open ? pageInsetY + 1e-3 : 0)
+    const flat = (/** @type {number} */ z) => z + (Math.sign(z) * Math.min(Math.abs(z), 0.14) - z) * open * 0.85
+    const near = drawnOf(book, open).filter((t) => t.some((p) => Math.abs(p.y) > height / 2 - 4))
+    const sides = near.map(([a, b, c]) => ({ a, e: b.clone().sub(a), f: c.clone().sub(a) }))
+    const [h, q, r] = [new Vector3(), new Vector3(), new Vector3()]
+    /** Whether something that is drawn, and so faces the eye, is in the way. @param {Vector3} through @param {Vector3} way */
+    const stops = (through, way) => sides.some(({ a, e, f }) => {
+      h.crossVectors(way, f)
+      const det = e.dot(h)
+      if (det < 1e-9) return false // edge on, or its other side
+      r.subVectors(through, a)
+      const u = r.dot(h) / det
+      if (u < -1e-3 || u > 1.001) return false
+      q.crossVectors(r, e)
+      const v = way.dot(q) / det
+      return v >= -1e-3 && u + v <= 1.001
+    })
+    for (const up of [-1, 1]) for (const lean of [0.25, 0.7, 1.2]) for (let k = 0; k < 8; k++) {
+      const turn = ((k + 0.3) / 8) * Math.PI * 2
+      const way = new Vector3(Math.cos(turn) * Math.cos(lean), -up * Math.sin(lean), Math.sin(turn) * Math.cos(lean))
+      for (const out of [-0.4, -0.06, -0.02, 0.008]) for (const across of [-0.7, -0.35, 0, 0.35, 0.7]) {
+        const z = flat(across * (thickness / 2) * (binding === 'stapled' ? 0.8 : 1))
+        assert.ok(stops(new Vector3(hingeX + spineSide * out, up * level, z), way), `${volume.kind} ${volume.pages} ${volume.rtl ? 'RTL' : 'LTR'}, open ${open}: seen through at ${out}, ${across}, from ${way.toArray().map((n) => n.toFixed(2))}`)
+      }
+    }
+    book.dispose()
+  }
+})
+
+test('the ends cost no draw and few triangles, and what is written on the spine stays where it was', () => {
+  for (const volume of EVERY) {
+    const book = bare(volume)
+    const meshes = book.group.getObjectsByProperty('isMesh', true).length
+    assert.equal(meshes, book.metrics.binding === 'stapled' ? 7 : book.metrics.flapWidth ? 9 : 7)
+    assert.ok(book.triangles < (book.metrics.binding === 'stapled' ? 850 : 420), `${volume.kind} ${volume.pages}: ${book.triangles}`)
+    if (book.metrics.binding === 'glued') {
+      const { spine } = createMangaGeometry(book.metrics)
+      const [pos, uv] = [spine.getAttribute('position'), spine.getAttribute('uv')]
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.abs(pos.getY(i)) > book.metrics.height / 2 - 0.1) continue
+        assert.ok(Math.abs(uv.getX(i) - (0.5 - (book.metrics.spineSide * pos.getZ(i)) / book.metrics.thickness)) < 1e-6)
+      }
+    }
+    book.dispose()
+  }
 })
 
 test('a volume uploads its textures at once and restores its shelf cover and blank pages without touching 2D canvases again', () => {

@@ -145,7 +145,7 @@ export const hasSpineName = (m) => m.binding === 'glued' && m.thickness >= SPINE
 
 /** Half-depth of the recessed inner paper block in centimetres, always strictly inside the two covers at every thickness. @param {Pick<VolumeMetrics, 'binding' | 'thickness'>} m */
 export function pageHalfDepthOf(m) {
-  const coverPad = Math.min(m.binding === 'glued' ? 0.045 : 0.022, m.thickness * 0.24)
+  const coverPad = Math.min(m.binding === 'glued' ? 0.036 : 0.022, m.thickness * 0.24)
   return Math.max(0.006, m.thickness / 2 - coverPad)
 }
 
@@ -185,7 +185,7 @@ export function metricsOf(volume) {
       jacketOverhang: 0,
       flapWidth: 0,
       pageInsetX: 0.05,
-      pageInsetY: 0.04,
+      pageInsetY: 0.015,
       cornerRadius: 0.06,
       spineRadius: thickness * 0.48,
       curve: wear.curveSign * wear.curveAmount,
@@ -207,7 +207,7 @@ export function metricsOf(volume) {
     jacketOverhang: kind === 'manga' ? 0.08 : 0.04,
     flapWidth: kind === 'manga' ? 3.6 : 0,
     pageInsetX: 0.14,
-    pageInsetY: 0.14,
+    pageInsetY: 0.02, // cut together with their cover, at the head and at the tail
     cornerRadius: 0.12,
     spineRadius: Math.min(0.24, thickness * 0.2),
     curve: 0,
