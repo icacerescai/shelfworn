@@ -264,6 +264,36 @@ test('in the hand it is whole in any window, comes as close as it may and no clo
   assert.equal(st.yaw, yaw)
 })
 
+test('on a phone on its side the held volume clears the bottom close-up buttons without changing upright phone or desktop', () => {
+  const shelfPose = { position: new Vector3(0, 0, -150), quaternion: new Quaternion() }
+  const aspect = 851 / 393
+  const fov = 30
+  const halfTan = Math.tan((fov * Math.PI) / 360)
+  for (const volume of [mangaRtl, comic32]) {
+    const m = metricsOf(volume)
+    const st = createOpenState()
+    beginTake(st)
+    settle(st)
+    const pose = evaluateOpenPose(st, shelfPose, m, { fov, aspect, sideways: true })
+    // Project all 8 corners of the held volume to screen Y in [0 (bottom), 1 (top)].
+    let lowest = 1
+    let highest = 0
+    for (const sx of [-0.5, 0.5]) for (const sy of [-0.5, 0.5]) for (const sz of [-0.5, 0.5]) {
+      const p = new Vector3(sx * m.width, sy * m.height, sz * m.thickness).applyQuaternion(pose.quaternion).add(pose.position)
+      const ndcY = p.y / (-p.z * halfTan)
+      const screenY = (ndcY + 1) / 2
+      lowest = Math.min(lowest, screenY)
+      highest = Math.max(highest, screenY)
+    }
+    // On an 851x393 phone with 24 px bottom inset + 6 px gap + 48 px buttons, #close-up tops out at ~20% from bottom.
+    assert.ok(lowest >= 0.23, `${volume.id} bottom ${lowest.toFixed(3)} sits under close-up buttons`)
+    assert.ok(highest <= 0.96, `${volume.id} top ${highest.toFixed(3)} clips the top edge`)
+    // Upright phone and desktop (sideways false/omitted) stay identical.
+    assert.deepEqual(holdingTarget(m, { fov, aspect: 393 / 851 }), holdingTarget(m, { fov, aspect: 393 / 851, sideways: false }))
+    assert.deepEqual(holdingTarget(m, { fov, aspect: 1280 / 800 }), holdingTarget(m, { fov, aspect: 1280 / 800, sideways: false }))
+  }
+})
+
 test('back from a page that is wider than tall, it is held where it was before it was read', () => {
   const metrics = metricsOf(comic32)
   const shelfPose = { position: new Vector3(0, 0, -150), quaternion: new Quaternion() }

@@ -134,6 +134,32 @@ test('volumeWear() produces deterministic, strictly growing marks and keeps the 
   assert.notDeepEqual(ltr.data, rtl.data)
 })
 
+test('volumeWear() at max gathers at corners, spine ends and fore-edge middle with clean gaps instead of an even halo', () => {
+  const [W, H] = [128, 192]
+  const vol = volumeWear('comic-localized-a', 1.0, { width: W, height: H, rtl: false })
+  const at = (/** @type {number} */ x, /** @type {number} */ y) => vol.data[(y * W + x) * 4 + 3]
+
+  // Top edge middle (between corners) stays clean (no continuous top halo).
+  let topMidClean = 0
+  for (let x = Math.floor(W * 0.25); x < Math.floor(W * 0.75); x++) if (at(x, 0) === 0) topMidClean++
+  assert.ok(topMidClean > W * 0.45, `top edge middle should be clean, got ${topMidClean} clean px`)
+
+  // Outer fore-edge (x = W - 1) has both worn middle touch pixels and clean gaps between corners and middle.
+  let foreClean = 0
+  let foreMidMax = 0
+  for (let y = Math.floor(H * 0.14); y < Math.floor(H * 0.86); y++) {
+    const a = at(W - 1, y)
+    if (a === 0) foreClean++
+    if (y > H * 0.3 && y < H * 0.7) foreMidMax = Math.max(foreMidMax, a)
+  }
+  assert.ok(foreClean >= 20, `fore-edge should have clean gaps between corners and middle, got ${foreClean} px`)
+  assert.ok(foreMidMax >= 40, `fore-edge middle should show localized thumb rub, got max alpha ${foreMidMax}`)
+
+  // Corners and spine ends show clear localized rub.
+  assert.ok(Math.max(at(W - 1, 0), at(W - 1, H - 1)) >= 80, 'fore-edge corners should wear clearly')
+  assert.ok(Math.max(at(0, 2), at(0, H - 3)) >= 60, 'spine ends should wear clearly')
+})
+
 test('createWear() tracks slider level, recorded use, and manual debug overrides cleanly', () => {
   const wear = createWear()
   assert.equal(wear.active(), false)

@@ -32,7 +32,7 @@ import { DEG, easeOut } from '../views/pose.js'
 
 /**
  * @typedef {{ position: Vector3, quaternion: Quaternion, coverAngle: number, coverFlex: number, flatness: number }} OpenPose
- * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number }} ReadingFrame
+ * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number, sideways?: boolean }} ReadingFrame
  */
 
 /** The most it is turned up or down, and the closest it is held. */
@@ -123,12 +123,15 @@ export function stepOpen(state, dt, held = false) {
 export const HELD = { yaw: 21 * DEG, pitch: 3.5 * DEG }
 /** How much of the window it takes in the hand: of its height, of its width, and how much higher than the middle it is, over the buttons. */
 const TAKES = { tall: 0.74, wide: 0.72, up: 0.035 }
+/** On a phone held sideways, the close-up buttons reach higher into the short screen, so the volume sits slightly smaller and higher. */
+const TAKES_SIDEWAYS = { tall: 0.65, wide: 0.72, up: 0.088 }
 /** Where it is held: whole, however it is turned, and clear of the buttons. @param {VolumeMetrics} metrics @param {ReadingFrame} frame @param {number} [close] */
-export function holdingTarget(metrics, { fov, aspect }, close = 1) {
+export function holdingTarget(metrics, { fov, aspect, sideways = false }, close = 1) {
+  const takes = sideways ? TAKES_SIDEWAYS : TAKES
   const half = Math.tan((fov * DEG) / 2)
-  const far = Math.max(metrics.height / 2 / (half * TAKES.tall), metrics.width / 2 / (half * aspect * TAKES.wide)) + metrics.width * 0.3
+  const far = Math.max(metrics.height / 2 / (half * takes.tall), metrics.width / 2 / (half * aspect * takes.wide)) + metrics.width * 0.3
   const z = -far / close
-  return { x: 0, y: -z * half * 2 * TAKES.up, z }
+  return { x: 0, y: -z * half * 2 * takes.up, z }
 }
 
 /**

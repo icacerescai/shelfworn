@@ -6,7 +6,7 @@ const en = {
 }
 /** @type {typeof en} */
 const es = {
-  page: 'Página {page} de {pages}', pages: 'Páginas {first} y {last} de {pages}', go: 'Ir a la página', close: 'Cerrar', music: 'Música', pause: 'Pausar la música', play: 'Poner la música',
+  page: 'Página {page} de {pages}', pages: 'Páginas {first} y {last} de {pages}', go: 'Ir a la página', close: 'Cerrar', music: 'Música', pause: 'Pausar la música', play: 'Reproducir la música',
   look: 'Luz y sonido', light: 'Luz cálida', sound: 'Sonido del papel', off: 'No', bar: 'Lectura', rtl: 'De derecha a izquierda', ltr: 'De izquierda a derecha', asks: '¿Hacia dónde se lee?', failed: 'La página {page} no se puede abrir'
 }
 export const WORDS = { en, es }

@@ -72,6 +72,7 @@ export function icon(name) {
   return svg
 }
 const clock = (/** @type {number} */ s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const pct = (/** @type {number} */ v, /** @type {string} */ lang) => `${Math.round(v * 100)}${lang === 'es' ? ' %' : '%'}`
 
 /** Pixels a finger goes before it is known where to. */
 const SLOP = 8
@@ -394,7 +395,7 @@ export function createMenu(opener, panel, page) {
   /** @type {Map<string, HTMLElement>} */
   const settings = new Map()
   const pretty = {
-    scale: (/** @type {string | number} */ v) => `${Math.round(Number(v) * 100)}%`,
+    scale: (/** @type {string | number} */ v) => pct(Number(v), page.now().language),
     aa: (/** @type {string | number} */ v) => (Number(v) ? `${v}×` : words.video_off),
     detail: (/** @type {string | number} */ v) => (Number(v) ? String(v) : words.video_all),
     cap: (/** @type {string | number} */ v) => (Number(v) ? String(v) : words.video_screen)
@@ -582,7 +583,7 @@ export function createMenu(opener, panel, page) {
 
     setDisabled(b('before'), !now.sounds)
     setDisabled(b('after'), !now.sounds)
-    const zoomPct = `${Math.round((now.zoom ?? 1) * 100)}%`
+    const zoomPct = pct(now.zoom ?? 1, now.language)
     if (sizeValue.textContent !== zoomPct) sizeValue.textContent = zoomPct
     const sizes = [b('farther'), b('closer'), b('normal')]
     const [farther, closer, normal] = sizes
@@ -628,13 +629,13 @@ export function createMenu(opener, panel, page) {
     if (now.place) place.style.setProperty('--part', `${Number(place.value) * 100}%`)
     if (document.activeElement !== level || !level.matches(':active')) level.value = String(now.muted ? 0 : now.level)
     level.style.setProperty('--part', `${Number(level.value) * 100}%`)
-    const volText = `${Math.round(Number(level.value) * 100)}%`
+    const volText = pct(Number(level.value), now.language)
     say(volSays, volText)
     if (level.getAttribute('aria-valuetext') !== volText) level.setAttribute('aria-valuetext', volText)
 
     if (document.activeElement !== touchLevel || !touchLevel.matches(':active')) touchLevel.value = String(now.touchLevel)
     touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 100}%`)
-    const touchText = `${Math.round(Number(touchLevel.value) * 100)}%`
+    const touchText = pct(Number(touchLevel.value), now.language)
     say(touchSays, touchText)
     if (touchLevel.getAttribute('aria-valuetext') !== touchText) touchLevel.setAttribute('aria-valuetext', touchText)
 
@@ -675,7 +676,7 @@ export function createMenu(opener, panel, page) {
       const level = now.tastes?.[which] ?? 0
       say(name, reads[which])
       if (input.getAttribute('aria-label') !== reads[which]) input.setAttribute('aria-label', reads[which])
-      sits(input, says, level, level, level ? `${Math.round(level * 100)}%` : reads.off)
+      sits(input, says, level, level, level ? pct(level, now.language) : reads.off)
     }
     const worn = now.worn ?? { on: true, level: 0.5 }
     say(wornName, words.menu_worn)
