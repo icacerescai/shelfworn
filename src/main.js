@@ -6,7 +6,7 @@ import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, lensFor, normalIn, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, spotOf, strideOf, viewOf, windowOn } from './layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, spotOf, strideOf, viewOf, windowOn } from './layouts.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, ORDERS, placeOncePerGroup } from './order.js'
 import { askOnlineConsent, connected, fill, forVersion, libraryNow, openMusic } from './library.js'
@@ -1345,7 +1345,7 @@ function render(onlyDiscs = false) {
     const c = state.chosen
     const rest = restIn(aspect(), handheld)
     const seenFrom = c ? { fov: mixed(rest.lens, CLOSE_UP, c.reading), wide: mixed(mixed(rest.shut, rest.wide, c.open), reading().wide, c.reading), zoom: { ...zoom, x: zoom.x + moved } } : shelfView()
-    stage.draw(placed, { ...seenFrom, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { ...seenFrom, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   glass.draw(state.scroll - state.goal)
   if (onlyDiscs) return

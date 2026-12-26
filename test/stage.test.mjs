@@ -105,7 +105,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
                 initRenderTarget() {}
                 setClearColor() {}
                 clear() {}
-                render() {}
+                render(scene) { globalThis.__STAGE_HOOKS.onRender?.(scene) }
                 compileAsync() { return Promise.resolve() }
                 setPixelRatio() {}
                 setSize(w, h) { this.domElement.width = w; this.domElement.height = h }
@@ -120,7 +120,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
             shortCircuit: true,
             source: `
               import { BufferGeometry, Float32BufferAttribute, Mesh } from 'three'
-              const names = ['print', 'mirror', 'edge', 'label_front', 'label_side', 'paper_right', 'paper_back', 'base', 'tray', 'rings', 'hub', 'inner', 'lid']
+              const names = ['print', 'mirror', 'edge', 'label_front', 'label_side', 'paper_right', 'paper_back', 'base', 'tray', 'rings', 'rings_few', 'hub', 'inner', 'lid']
               function tri() {
                 const g = new BufferGeometry()
                 g.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3))
@@ -185,6 +185,48 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.equal(stage.setLight(true), true)
     assert.equal(stage.setLight(false), true)
     assert.equal(stage.hasQuick(), true, 'changing light mode resets quick failure state')
+
+    // The phone saves the body's transparent pass only on the low-level trip, retaining its lid and restoring the body at rest.
+    const phone = await createStage(canvas, { light: () => true, phone: true })
+    phone.resize({ sharp: 0.5, samples: 0, moving: 0.7 })
+    const counts = (/** @type {boolean} */ trip, /** @type {boolean} */ live = true) => {
+      const seen = { body: 0, lid: 0, lines: 0, edges: 0, hollows: 0 }
+      g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => {
+        const m = /** @type {import('three').ShaderMaterial} */ (/** @type {import('three').Mesh} */ (o).material)
+        if (m?.defines?.LINES) seen.lines++
+        if (m?.vertexShader?.includes('attribute vec3 along')) seen.edges++
+        if (m?.colorWrite === false) seen.hollows++
+        if (m?.defines?.PLAIN && m.uniforms.uTint.value === 0.1) seen.body++
+        if (m?.defines?.PLAIN && m.uniforms.uTint.value === 0.045) seen.lid++
+      })
+      phone.draw(moved(0), { ...view, trip, live })
+      delete g.__STAGE_HOOKS.onRender
+      return seen
+    }
+    const whole = counts(false)
+    assert.ok(whole.body > 0 && whole.lid > 0 && whole.lines > 0 && whole.edges > 0 && whole.hollows > 1)
+    assert.deepEqual(counts(true), { ...whole, body: 0, lines: 0, hollows: whole.hollows - 1 })
+    assert.deepEqual(counts(false), whole)
+    assert.deepEqual(counts(true, false), whole)
+    phone.look({ shadows: 'off' })
+    const width = (/** @type {boolean} */ trip, /** @type {number} */ x) => {
+      let drawn = 0
+      g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => {
+        const m = /** @type {import('three').ShaderMaterial} */ (/** @type {import('three').Mesh} */ (o).material)
+        if (m?.uniforms?.uSize) drawn = m.uniforms.uSize.value.x
+      })
+      phone.draw(moved(x), { ...view, trip })
+      delete g.__STAGE_HOOKS.onRender
+      return drawn
+    }
+    const dragWidth = width(false, 3)
+    assert.ok(dragWidth > 0)
+    const tripWidth = width(true, -3)
+    assert.ok(tripWidth < dragWidth, 'a fast trip draws fewer pixels')
+    for (let i = 0; i < 4; i++) assert.equal(width(true, -3), tripWidth, 'the light picture lasts until the trip ends')
+    assert.equal(width(false, 3), dragWidth, 'a drag after the trip keeps its own resolution')
+    phone.resize({ sharp: 0.5, samples: 0 })
+    assert.deepEqual(counts(true), whole, 'higher levels keep the plastic')
   } finally {
     hooks.deregister()
     g.window = savedWindow
