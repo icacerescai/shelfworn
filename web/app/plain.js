@@ -42,5 +42,37 @@ export async function showPlain(language) {
     list.append(item)
   }
   root.replaceChildren(Object.assign(document.createElement('p'), { textContent: says.plain }), list)
+  /** @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: string, cover: string, samplePages: string[] }[]} */
+  const comics = await fetch('/api/comics').then((r) => (r.ok ? r.json() : [])).catch(() => [])
+  if (comics.length) {
+    const heading = Object.assign(document.createElement('h2'), { className: 'comics-heading', textContent: says.plain_comics })
+    const comicList = document.createElement('ul')
+    for (const comic of comics) {
+      const item = document.createElement('li')
+      item.className = 'comic-item'
+      const preview = document.createElement('div')
+      preview.className = 'comic-preview'
+      preview.hidden = true
+      const toggle = Object.assign(document.createElement('button'), { type: 'button', textContent: says.plain_open })
+      toggle.addEventListener('click', () => {
+        const opening = preview.hidden
+        if (opening && !preview.childElementCount) {
+          for (const src of comic.samplePages.slice(1)) preview.append(Object.assign(new Image(), { src, alt: '', loading: 'lazy' }))
+        }
+        preview.hidden = !opening
+        toggle.textContent = opening ? says.plain_close : says.plain_open
+        toggle.setAttribute('aria-pressed', String(opening))
+      })
+      item.append(
+        Object.assign(new Image(), { src: comic.cover, alt: '', loading: 'lazy' }),
+        Object.assign(document.createElement('h2'), { textContent: `${comic.series} #${comic.number}` }),
+        Object.assign(document.createElement('p'), { textContent: `${comic.title} · ${comic.author}` }),
+        toggle,
+        preview
+      )
+      comicList.append(item)
+    }
+    root.append(heading, comicList)
+  }
   return albums
 }

@@ -2,6 +2,7 @@
 
 /** @typedef {'en' | 'es'} Language */
 const en = {
+  enter_what: 'Your music and comics, on a 3D shelf.',
   enter: 'Tap it. It makes a sound.',
   tabs: 'Shelfworn',
   collection_tab: 'Collection',
@@ -67,11 +68,21 @@ const en = {
   music_from: 'Music: {licence}',
   music_many: 'Music credits',
 
-  plain: 'This browser cannot draw the cases in 3D, so here are the same discs, flat.',
+  plain: 'This browser cannot draw the 3D shelf, so here are the same discs and comics, flat.',
+  plain_comics: 'Comics and manga',
+  plain_open: 'Preview sample pages',
+  plain_close: 'Hide pages',
+  sample_tag: 'Sample',
+  sample_hint: '6-page sample',
+  sample_end_title: 'End of the 6-page sample.',
+  sample_end_says: 'Open your own CBZ comics and manga in Shelfworn.',
+  sample_download: 'Download',
+  sample_close: 'Close book',
   silent: 'This sample is silent'
 }
 /** @type {Record<keyof typeof en, string>} */
 const es = {
+  enter_what: 'Tu música y tus cómics, en un estante 3D.',
   enter: 'Tocala. Suena.',
   tabs: 'Shelfworn',
   collection_tab: 'Colección',
@@ -137,7 +148,16 @@ const es = {
   music_from: 'Música: {licence}',
   music_many: 'Créditos de la música',
 
-  plain: 'Este navegador no puede dibujar las cajas en 3D, así que acá están los mismos discos, planos.',
+  plain: 'Este navegador no puede dibujar el estante en 3D, así que acá están los mismos discos y cómics, planos.',
+  plain_comics: 'Cómics y manga',
+  plain_open: 'Ver páginas de muestra',
+  plain_close: 'Ocultar páginas',
+  sample_tag: 'Muestra',
+  sample_hint: 'Muestra de 6 páginas',
+  sample_end_title: 'Fin de la muestra de 6 páginas.',
+  sample_end_says: 'Abrí tus propios cómics y manga CBZ en Shelfworn.',
+  sample_download: 'Descargar',
+  sample_close: 'Cerrar tomo',
   silent: 'Esta muestra no tiene música'
 }
 /** @type {Record<Language, typeof en>} */

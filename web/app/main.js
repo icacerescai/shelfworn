@@ -151,6 +151,55 @@ $('other').addEventListener('click', () => {
   }, () => showFlat())
 })
 
+/** @type {Promise<void> | null} */
+let comicsJoined = null
+let lastTouch = 0
+let pointerDown = false
+addEventListener('pointerdown', () => { pointerDown = true; lastTouch = performance.now() }, true)
+addEventListener('pointermove', () => { if (pointerDown) lastTouch = performance.now() }, true)
+addEventListener('pointerup', () => { pointerDown = false; lastTouch = performance.now() }, true)
+addEventListener('pointercancel', () => { pointerDown = false; lastTouch = performance.now() }, true)
+addEventListener('wheel', () => { lastTouch = performance.now() }, { passive: true, capture: true })
+addEventListener('keydown', () => { lastTouch = performance.now() }, true)
+
+/** Loads the three made-up volumes strictly after the entrance and splices them onto the shelf only while idle. @param {any} cds */
+function joinComicsLater(cds) {
+  if (comicsJoined) return
+  comicsJoined = (async () => {
+    /** @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic', mark: string, samplePages: string[] }[] | null} */
+    let list = null
+    for (const delay of [0, 1500, 3500, 7000]) {
+      if (delay) await new Promise((r) => setTimeout(r, delay))
+      try {
+        const res = await fetch('/api/comics')
+        if (!res.ok) continue
+        list = await res.json()
+        break
+      } catch {
+        // Quiet retry on transient network failure.
+      }
+    }
+    if (!list?.length) return
+    /** @type {Record<string, string[]>} */
+    const pagesMap = {}
+    for (const v of list) pagesMap[v.id] = v.samplePages
+    Object.assign(globalThis, { __webComicPages: pagesMap })
+    const shelf = list.map(({ id, series, number, title, pages, rtl, kind, mark }) => ({ id, series, number, title, pages, rtl, kind, mark }))
+    const quiet = () => !pointerDown && performance.now() - lastTouch >= 400 && !cds.state.chosen && !cds.state.then
+    for (let tries = 0; tries < 3; tries++) {
+      try {
+        for (;;) {
+          while (!quiet()) await new Promise((r) => setTimeout(r, 250))
+          if (await cds.joinComics(shelf, quiet)) return
+          await new Promise((r) => setTimeout(r, 250))
+        }
+      } catch {
+        await new Promise((r) => setTimeout(r, 2000 * (tries + 1)))
+      }
+    }
+  })().catch(() => { comicsJoined = null })
+}
+
 // --- Coming in --------------------------------------------------------------------------------------
 
 $('enter').addEventListener('click', async () => {
@@ -174,6 +223,8 @@ $('enter').addEventListener('click', async () => {
   const asked = location.hash.slice(1)
   history.replaceState(null, '', location.pathname + location.search)
   if (isPage(asked)) setTimeout(() => pages.go(asked), 1300)
+  // Bring the sample comics after the entrance transition settles so the first view stays light and crisp.
+  setTimeout(() => joinComicsLater(cds), isPage(asked) ? 2600 : still.matches ? 250 : 1050)
 }, { once: true })
 // Who asked for less movement gets another view at once, not its cases flying there.
 $('views').addEventListener('click', (e) => {

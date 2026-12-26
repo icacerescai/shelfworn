@@ -18,7 +18,7 @@ const DIST = join(WEB, 'dist')
 const SITE = 'https://shelfworn.dev'
 
 /** Where the engine asks for one of these, it gets the page's own, which wraps it. */
-const SEAMS = { './stage.js': 'stage.js', './players/player.js': 'player.js', './players/headset.js': 'headset.js', './quality.js': 'quality.js', './library.js': 'library.js', './views/index.js': 'views.js', './layouts.js': 'layouts.js', './words.js': 'words.js', './signature.js': 'signature.js', './touches.js': 'touches.js' }
+const SEAMS = { './stage.js': 'stage.js', './players/player.js': 'player.js', './players/headset.js': 'headset.js', './quality.js': 'quality.js', './library.js': 'library.js', './menu.js': 'menu.js', './reader/reader.js': 'reader.js', './views/index.js': 'views.js', './layouts.js': 'layouts.js', './words.js': 'words.js', './signature.js': 'signature.js', './touches.js': 'touches.js' }
 /** @type {import('esbuild').Plugin} */
 const seams = {
   name: 'seams',
@@ -49,7 +49,8 @@ const assets = new Map()
  */
 const lines = new Map([
   ["`/api/cover/${album.id}${reduced ? `?size=${size > 512 ? 1024 : 512}` : ''}`", { to: "`/covers/${reduced && size <= 512 ? 'small' : 'whole'}/${album.hasCover}.webp`", used: false }],
-  ['`/api/cover/${id}?size=512`', { to: '`/covers/small/${album.hasCover}.webp`', used: false }]
+  ['`/api/cover/${id}?size=512`', { to: '`/covers/small/${album.hasCover}.webp`', used: false }],
+  ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p?.[n] ?? `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }]
 ])
 const signed = (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => path.replace(/\.\w+$/, (end) => `.${createHash('sha256').update(bytes).digest('hex').slice(0, 8).toUpperCase()}${end}`)
 function readdress(/** @type {string} */ text) {
@@ -78,15 +79,25 @@ for (const [path, file] of /** @type {[string, string][]} */ ([['/static/font/sc
   const bytes = await readFile(join(ROOT, 'public', file))
   assets.set(path, { bytes, to: signed(path.startsWith('/static/') ? path : `/static${path}`, bytes), used: false })
 }
-const [painter, listen] = await Promise.all(['src/painter.js', 'src/players/listen.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [addresses] })).outputFiles[0]))
+const [painter, listen, decode, wearWorker] = await Promise.all(['src/painter.js', 'src/players/listen.js', 'src/reader/decode.js', 'src/volume/wear-worker.js'].map(async (file) => (await build({ ...shared, entryPoints: [join(ROOT, file)], write: false, plugins: [addresses] })).outputFiles[0]))
+const readerStyle = Buffer.from(readdress(await readFile(join(ROOT, 'src/reader/reader.css'), 'utf8')))
+const [softPaper, crispPaper] = await Promise.all(['public/paper/soft.mp3', 'public/paper/crisp.mp3'].map((file) => readFile(join(ROOT, file))))
+const softPaperTo = signed('/paper/soft.mp3', softPaper)
+const crispPaperTo = signed('/paper/crisp.mp3', crispPaper)
+lines.set('`/paper/${sound}.mp3`', { to: `(sound === 'crisp' ? '${crispPaperTo}' : '${softPaperTo}')`, used: false })
 for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/painter.js', painter.contents],
   ['/src/players/listen.js', listen.contents],
+  ['/src/reader/decode.js', decode.contents],
+  ['/src/volume/wear-worker.js', wearWorker.contents],
+  ['/src/reader/reader.css', readerStyle],
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
+assets.set('/paper/soft.mp3', { bytes: softPaper, to: softPaperTo, used: true })
+assets.set('/paper/crisp.mp3', { bytes: crispPaper, to: crispPaperTo, used: true })
 // The page of a lost address asks for the font by the name it has now.
 const lostStyle = Buffer.from(readdress(await readFile(join(WEB, '404.css'), 'utf8')))
 assets.set('/404.css', { bytes: lostStyle, to: signed('/404.css', lostStyle), used: false })
@@ -101,6 +112,18 @@ const app = await build({
   // The app tells its server the language by a cookie: here there is no server to tell.
   define: { 'document.cookie': 'globalThis.untold' }
 })
+// Verify no three.js module is ever duplicated across chunks (and core three.js lives in exactly one shared chunk).
+const threeSeen = new Map()
+for (const [file, out] of Object.entries(/** @type {NonNullable<typeof app.metafile>} */ (app.metafile).outputs)) {
+  for (const input of Object.keys(out.inputs)) {
+    if (!input.includes('node_modules/three/')) continue
+    const list = threeSeen.get(input) ?? []
+    list.push(file)
+    threeSeen.set(input, list)
+  }
+}
+const dupThree = [...threeSeen.entries()].filter(([, files]) => files.length > 1)
+if (dupThree.length) throw new Error(`three.js module duplicated across chunks: ${dupThree.map(([k, v]) => `${k} -> ${v.join(', ')}`).join('; ')}`)
 
 const read = async (/** @type {string} */ file) => JSON.parse(await readFile(join(WEB, 'data', file), 'utf8'))
 /** The samples, and the two cases that are the page's own tabs. @type {{ id: string, title: string, artist: string, year: number | null, licence?: string, page?: string, tracks: { title: string, seconds?: number, file?: string, lufs?: number }[] }[]} */
@@ -119,6 +142,26 @@ for (const file of await readdir(join(WEB, 'discs/covers'))) {
   await Promise.all([writeFile(join(DIST, 'covers/whole', name), whole), writeFile(join(DIST, 'covers/small', name), small)])
 }
 await json('albums', discs.map(({ id, title, artist, year, tracks, licence, page }) => ({ id, title, artist, year, tracks: tracks.length, hasCover: covers.get(id), licence, page: page ?? (tracks.some((t) => t.file) ? '/credits.txt' : undefined) })))
+/** Made-up sample comics & manga with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic', samplePages: number, mark: string }[]} */
+const comicDefs = await read('comics.json')
+await mkdir(join(DIST, 'comics/covers'), { recursive: true })
+await mkdir(join(DIST, 'comics/pages'), { recursive: true })
+const comicsApi = []
+for (const vol of comicDefs) {
+  const fullCover = await readFile(join(WEB, 'comics/covers', `${vol.id}.webp`))
+  const smallCover = await sharp(fullCover).resize(512).webp({ quality: 80, effort: 6 }).toBuffer()
+  const coverName = signed(`/comics/covers/${vol.id}.webp`, smallCover)
+  await writeFile(join(DIST, coverName), smallCover)
+  const pageUrls = [coverName]
+  for (let i = 1; i <= vol.samplePages; i++) {
+    const bytes = await readFile(join(WEB, 'comics/pages', `${vol.id}-${i}.webp`))
+    const name = signed(`/comics/pages/${vol.id}-${i}.webp`, bytes)
+    await writeFile(join(DIST, name), bytes)
+    pageUrls.push(name)
+  }
+  comicsApi.push({ id: vol.id, series: vol.series, number: vol.number, title: vol.title, author: vol.author, pages: vol.pages, rtl: vol.rtl, kind: vol.kind, mark: `${vol.mark}-${coverName.slice(-13, -5)}`, cover: coverName, samplePages: pageUrls })
+}
+await json('comics', comicsApi)
 await json('config', { output: 'direct', away: true })
 await json('card', { free: null })
 /** A sampler has tracks of other discs: each file is copied once. @type {Map<string, { file: string, gain: number }>} */

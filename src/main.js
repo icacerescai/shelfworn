@@ -634,22 +634,33 @@ const aspect = () => (canvas.clientWidth || 1) / (canvas.clientHeight || 1)
  * @type {{ on: boolean, head: number, ear: ReturnType<NonNullable<import('./players/player.js').Player['ear']>>, awaits: string | null }}
  */
 const snake = { on: false, head: 0, ear: null, awaits: null }
+/** Discs in the current row, used only by the website's mixed sample shelf. */
+const snakeDiscs = () => rows.row().filter((item) => !volumeOf(item))
 /** Who is in it, from the lowest notes to the highest. The row goes round, so a small collection fills it too. */
-const inSnake = () => Array.from({ length: serpent.room().n }, (_, k) => rows.album(snake.head + k))
+const inSnake = () => {
+  if (away && collection === 'all') {
+    const list = snakeDiscs()
+    if (!list.length) return []
+    return Array.from({ length: serpent.room().n }, (_, k) => list[albumAt(snake.head + k, list.length)])
+  }
+  return Array.from({ length: serpent.room().n }, (_, k) => rows.album(snake.head + k))
+}
 /** Each cover's own colour, by its album. @type {Map<string, [number, number, number]>} */
 const colours = new Map()
 
 /** It comes with what sounds; in silence, it puts on the disc in front and comes with it. */
 function callSnake() {
-  if (snake.on || snake.awaits || state.chosen || restful.matches || !player.ear || collection !== 'music') return
+  if (snake.on || snake.awaits || state.chosen || restful.matches || !player.ear || (away ? collection === 'comics' : collection !== 'music')) return
   if (now.playing) return wakeSnake()
-  const { id } = rows.album(Math.round(state.goal))
+  const item = rows.album(Math.round(state.goal))
+  if (away && volumeOf(item)) return
+  const { id } = item
   snake.awaits = id
   void (id === now.albumId ? player.resume() : player.play(id))
 }
 function wakeSnake() {
-  const at = rows.placeOf(now.albumId)
-  if (snake.on || state.chosen || collection !== 'music' || !now.playing || at < 0 || restful.matches || !player.ear) return
+  const at = away && collection === 'all' ? snakeDiscs().findIndex((a) => a.id === now.albumId) : rows.placeOf(now.albumId)
+  if (snake.on || state.chosen || (away ? collection === 'comics' : collection !== 'music') || !now.playing || at < 0 || restful.matches || !player.ear) return
   // If it is still on its way back, it is the same snake.
   if (!serpent.here()) snake.head = at
   snake.on = true
@@ -671,7 +682,8 @@ function stepSnake(/** @type {number} */ dt) {
   const { n } = serpent.room()
   if (snake.ear && (snake.ear.n !== n || snake.ear.over())) deafen()
   if (snake.on) snake.ear ??= player.ear?.(n) ?? null
-  const ready = inSnake().every((a) => skins.get(a.id)?.skin)
+  const all = inSnake()
+  const ready = all.length > 0 && all.every((a) => skins.get(a.id)?.skin)
   const moves = serpent.step(dt, { on: snake.on, ready, aspect: aspect(), notes: now.playing && snake.ear ? snake.ear.hear() : null })
   if (!snake.on && !serpent.here()) deafen()
   return moves
@@ -696,8 +708,10 @@ function arrangeSnake() {
 function drawBeams() {
   const all = inSnake()
   beams.draw(serpent.discs().map((d, k) => {
-    const { id } = all[k]
-    const data = colours.has(id) ? null : skinOf(all[k])?.print.image.data
+    const item = all[k]
+    if (!item) return { ...d, colour: /** @type {[number, number, number]} */ ([0.5, 0.5, 0.5]) }
+    const { id } = item
+    const data = colours.has(id) ? null : skinOf(item)?.print.image.data
     if (data) colours.set(id, colourOf(data))
     return { ...d, colour: colours.get(id) ?? [0.5, 0.5, 0.5] }
   }), serpent.room(), serpent.floor)
@@ -3315,7 +3329,23 @@ let begun = false
 Object.assign(window, {
   cds: {
     state, albums, frames, stage, glass, report, skins, show, choose, leave, toggleLid, wake, bringClose,
-    showCollection, uses, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
+    showCollection,
+    /** Brings made-up volumes onto the shelf alongside the discs only while idle, never jumping under a hand. @param {import('./comics.js').Item['volume'][]} shelf @param {() => boolean} [quiet] @returns {Promise<boolean>} */
+    async joinComics(shelf, quiet = () => true) {
+      await bringComics(shelf)
+      if (!hasComics() || collection !== 'music') return true
+      if (!quiet() || hand.down || state.chosen || state.then || comics?.holds() || snake.on || snake.awaits || Math.abs(state.goal - state.scroll) > 0.01 || Math.abs(state.goal - Math.round(state.goal)) > 0.01 || Math.abs(zoom.toZ - zoom.z) > 0.01) return false
+      const front = rows.album(Math.round(state.goal))?.id ?? null
+      collection = 'all'
+      fillRow()
+      const at = rows.placeOf(front)
+      state.goal = state.scroll = at < 0 ? 0 : at
+      drawMedia()
+      menu.draw()
+      wake()
+      return true
+    },
+    uses, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
     /** Before this there is nothing to stop. */
     get begun() { return begun },
     freeze(/** @type {boolean} */ on) {

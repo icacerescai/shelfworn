@@ -1,0 +1,38 @@
+[
+  {
+    "id": "manga-solar-07",
+    "series": "SOLAR KILN",
+    "number": 7,
+    "title": "Ash & Glaze",
+    "author": "Taro Nishioka",
+    "pages": 248,
+    "rtl": true,
+    "kind": "manga",
+    "samplePages": 5,
+    "mark": "web-v1"
+  },
+  {
+    "id": "manga-kiri-01",
+    "series": "KIRI NO MACHI",
+    "number": 1,
+    "title": "Lanterns in the Fog",
+    "author": "Satomi Horiuchi",
+    "pages": 192,
+    "rtl": true,
+    "kind": "manga",
+    "samplePages": 5,
+    "mark": "web-v1"
+  },
+  {
+    "id": "comic-orbital-14",
+    "series": "ORBITAL DRIFT",
+    "number": 14,
+    "title": "Perihelion Burn",
+    "author": "M. Lindqvist",
+    "pages": 32,
+    "rtl": false,
+    "kind": "comic",
+    "samplePages": 5,
+    "mark": "web-v1"
+  }
+]
