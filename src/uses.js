@@ -12,6 +12,8 @@ export const LISTENED = 10
 export const DWELT = 3000
 /** No stretch counts for more seconds than this: a PC that slept was not listening. */
 export const STRETCH = 90
+/** Seconds of listening that are written down together, while the same goes on. */
+const SAVED = 5
 
 /** @param {string | null} kept @returns {[string, Use][]} what was written before, without what cannot be read */
 function readBack(kept) {
@@ -53,6 +55,17 @@ export function createUses({ read, write, now = Date.now }) {
   }
 }
 
+/** Whether the shelf shows its use, and how much: 0 not at all, 1 as it would be, 2 a lot. @typedef {{ on: boolean, level: 0 | 1 | 2 | number }} Worn */
+/** The setting as it was kept: on and as it would be until the person says otherwise. @param {string | null} kept @returns {Worn} */
+export function wornFrom(kept) {
+  try {
+    const { on, level } = JSON.parse(kept ?? '{}')
+    return { on: on !== false, level: [0, 1, 2].includes(level) ? level : 1 }
+  } catch {
+    return { on: true, level: 1 }
+  }
+}
+
 /**
  * Told which album sounds, or none, as it changes and every little while: the time it has sounded goes to it, once it is
  * enough to be listening. Another album starts from nothing; a pause does not.
@@ -65,12 +78,12 @@ export function createListening(uses, clock = () => performance.now()) {
   let sitting = null
   let [since, owed, counted] = [0, 0, false]
   return {
-    /** @param {string | null} album */
-    hear(album) {
+    /** @param {string | null} album @param {boolean} [now] write down what there is: the page may not be there later */
+    hear(album, now = false) {
       const time = clock()
       if (sounding) {
         owed += Math.min(STRETCH, (time - since) / 1000)
-        if (counted ? owed >= 0.1 : owed >= LISTENED) {
+        if (counted ? owed >= SAVED || ((now || album !== sounding) && owed > 0) : owed >= LISTENED) {
           uses.listened(sounding, owed)
           ;[owed, counted] = [0, true]
         }

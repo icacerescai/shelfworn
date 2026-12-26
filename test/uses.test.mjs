@@ -46,7 +46,7 @@ test('what cannot be read of it is left out, and nothing breaks', () => {
   assert.ok(createUses({ read: () => '[["b",1,1,1]]', write() {} }).of('b'))
 })
 
-test('putting an album on is not listening to it: it counts once it has sounded a while, and then every second', () => {
+test('putting an album on is not listening to it: it counts once it has sounded a while, and from then all of it', () => {
   const it = device()
   const uses = it.open()
   const ears = createListening(uses, it.clock)
@@ -62,8 +62,11 @@ test('putting an album on is not listening to it: it counts once it has sounded 
   ears.hear('b') // two seconds before the pause, and these
   assert.equal(uses.of('b')?.seconds, LISTENED + 2)
   it.pass(3)
-  ears.hear(null)
+  ears.hear('b')
+  assert.equal(uses.of('b')?.seconds, LISTENED + 2, 'a few seconds wait to be written together')
+  ears.hear('b', true) // unless the page is going
   assert.equal(uses.of('b')?.seconds, LISTENED + 5)
+  ears.hear(null)
   it.pass(1000) // paused: nothing sounds
   ears.hear('b')
   assert.equal(uses.of('b')?.seconds, LISTENED + 5)
