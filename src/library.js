@@ -96,6 +96,11 @@ firstLanguages.addEventListener('click', (event) => {
 })
 
 function translateMusic() {
+  // The first time, with comics there too, the panel is for the whole collection: one part for each medium.
+  const both = onScreen === null && !$('comics-part').hidden
+  $('music-title').dataset.word = both ? 'where_collection' : 'where_music'
+  $('only-reads').dataset.word = both ? 'all_only_read' : 'only_reads'
+  $('music-medium').hidden = !both
   for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
   path.placeholder = words.or_write
   path.setAttribute('aria-label', words.or_write)

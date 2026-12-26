@@ -103,7 +103,7 @@ if (config.comics && (!albums.length || wished() !== 'music')) {
 if (!albums.length && !toldComics?.volumes) {
   // Nothing to show yet: where the music is comes first, and then the page starts again.
   keepNone()
-  $('to-comics').hidden = !config.comics
+  $('comics-part').hidden = !config.comics
   $('to-comics').addEventListener('click', () => openComicFolders(WORDS[/** @type {import('./words.js').Language} */ (document.documentElement.lang)], {
     told() {},
     shown() {
