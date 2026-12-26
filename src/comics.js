@@ -404,14 +404,12 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     }
     return dropped
   }
-  /** Drops all volume objects after the graphics card was lost, so their textures are drawn anew. */
+  /** Drops all volume objects after the graphics card was lost, so their textures are drawn anew. They stay in the picture meanwhile: their programs are made again as they are drawn. */
   function reset() {
     for (const id of [...objects.keys()]) drop(id)
     for (const id of [...named.keys()]) drop(id)
     for (const it of plain.values()) it.object.dispose()
     plain.clear()
-    warm = false
-    warming = false
     if (out) {
       const o = out
       o.near = 'no'
