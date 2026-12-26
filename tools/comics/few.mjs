@@ -35,10 +35,10 @@ async function folderOf(n) {
   return join(root, `${n}`)
 }
 
-/** What the menu says is shown, and whether it offers an order. @param {import('puppeteer-core').Page} page */
+/** What the menu says is shown, and the orders it offers. @param {import('puppeteer-core').Page} page */
 const said = (page) => page.evaluate(() => ({
   shows: [...document.querySelectorAll('#menu .shows [aria-pressed=true]')].map((e) => /** @type {HTMLElement} */ (e).dataset.key).join(),
-  sorts: Boolean(/** @type {HTMLElement | null} */ (document.querySelector('#menu [data-key=artist]'))?.offsetParent),
+  sorts: [...document.querySelectorAll('#menu .order-choice button')].filter((e) => /** @type {HTMLElement} */ (e).offsetParent).map((e) => /** @type {HTMLElement} */ (e).dataset.key).join(),
   shelf: /** @type {any} */ (window).cds.collection
 }))
 /** Every volume there is in the picture or near it, one by one. @param {import('puppeteer-core').Page} page */
@@ -52,8 +52,9 @@ try {
     await settled(app)
     await page.click('#more')
     await wait(400)
-    for (const [key, sorts] of /** @type {const} */ ([['comics', false], ['all', true], ['music', true]])) {
-      await check(`menu: with the mouse, Show ${key} is marked at once and stays so, and Sort by is ${sorts ? 'there' : 'away'}`, async () => {
+    const [ofDiscs, ofComics] = ['artist,album,year,recent', 'artist,author,year,recent']
+    for (const [key, sorts] of /** @type {const} */ ([['comics', ofComics], ['all', ofDiscs], ['music', ofDiscs]])) {
+      await check(`menu: with the mouse, Show ${key} is marked at once and stays so, and it is sorted by ${sorts}`, async () => {
         await page.click(`#menu .shows [data-key=${key}]`)
         const at = await said(page)
         assert.deepEqual([at.shows, at.sorts], [key, sorts], 'at once')
@@ -65,7 +66,7 @@ try {
       await page.click('#menu .shows [data-key=comics]')
       await page.click('#menu .shows [data-key=all]')
       await wait(1200)
-      assert.deepEqual(await said(page), { shows: 'all', sorts: true, shelf: 'all' })
+      assert.deepEqual(await said(page), { shows: 'all', sorts: ofDiscs, shelf: 'all' })
     })
     assert.deepEqual(app.wrong, [])
     await app.close()

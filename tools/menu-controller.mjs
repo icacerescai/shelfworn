@@ -167,7 +167,7 @@ try {
   await pad(5)
   assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Look & Video')
   await pad(4)
-  assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Music')
+  assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Collection')
   await pad(13)
   assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu .main')), 'D-pad down enters Music options')
   await centred('desktop Music', 8)
