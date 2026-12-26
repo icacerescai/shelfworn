@@ -9,17 +9,22 @@ const ROOT = resolve(HERE, '../..')
 export const { version } = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
 
 /** What server/library/ takes from Node, and what it gets here. */
-const NODE = { crypto: 'crypto.js', 'fs/promises': 'fs-promises.js', fs: 'fs.js', path: 'path.js', child_process: 'child_process.js' }
+const NODE = { crypto: 'crypto.js', 'fs/promises': 'fs-promises.js', fs: 'fs.js', path: 'path.js', child_process: 'child_process.js', module: 'module.js', url: 'url.js' }
 /** @type {import('esbuild').Plugin} */
 const node = {
   name: 'node',
   setup(b) {
-    b.onResolve({ filter: /^(?:node:)?(?:crypto|fs\/promises|fs|path|child_process)$/ }, ({ path }) => {
+    b.onResolve({ filter: /^(?:node:)?(?:crypto|fs\/promises|fs|path|child_process|module|url)$/ }, ({ path }) => {
       const name = path.startsWith('node:') ? path.slice(5) : path
       const own = NODE[/** @type {keyof typeof NODE} */ (name)]
       return own ? { path: join(HERE, 'node', own) } : { errors: [{ text: `${path} has no stand-in in android/web/node/` }] }
     })
     b.onResolve({ filter: /^node:/ }, ({ path }) => ({ errors: [{ text: `${path} has no stand-in in android/web/node/` }] }))
+    // On Android WebView, Emscripten's Node branch is unreachable; fold it to false so tests running the bundle in Node use the worker/wasmBinary path too.
+    b.onLoad({ filter: /shelfworn-archive\.mjs$/ }, async ({ path }) => ({
+      contents: (await readFile(path, 'utf8')).replace('globalThis.process?.versions?.node&&globalThis.process?.type!="renderer"', 'false'),
+      loader: 'js'
+    }))
   }
 }
 /** @type {import('esbuild').BuildOptions} */
@@ -52,8 +57,10 @@ const OTHERS = [
   ['buffer', 'node_modules/buffer/LICENSE'],
   ['base64-js', 'node_modules/base64-js/LICENSE'],
   ['ieee754', 'node_modules/ieee754/LICENSE'],
-  ['libarchive-wasm', 'licenses/libarchive-wasm.txt'],
-  ['libarchive (with zlib, liblzma and bz2lib)', 'licenses/libarchive.txt'],
+  ['libarchive 3.8.12', 'licenses/libarchive.txt'],
+  ['XZ Utils (liblzma 5.8.5)', 'licenses/xz.txt'],
+  ['zlib 1.4', 'licenses/zlib.txt'],
+  ['bzip2 1.0.6', 'licenses/bzip2.txt'],
   ['pdf.js (pdfjs-dist)', 'node_modules/pdfjs-dist/LICENSE'],
   ['OpenJPEG (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_OPENJPEG'],
   ['PDFium JBIG2 (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_JBIG2'],
@@ -87,7 +94,7 @@ export async function buildPage(to) {
   await mkdir(join(to, 'src/volume'), { recursive: true })
   await mkdir(join(to, 'vendor/pdfjs/build'), { recursive: true })
   await mkdir(join(to, 'vendor/pdfjs/wasm'), { recursive: true })
-  await cp(join(ROOT, 'node_modules/libarchive-wasm/dist/libarchive.wasm'), join(to, 'vendor/libarchive.wasm'))
+  await cp(join(ROOT, 'server/library/comics/vendor/shelfworn-archive.wasm'), join(to, 'vendor/shelfworn-archive.wasm'))
   for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await cp(join(ROOT, 'node_modules/pdfjs-dist/build', f), join(to, 'vendor/pdfjs/build', f))
   for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
   await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })

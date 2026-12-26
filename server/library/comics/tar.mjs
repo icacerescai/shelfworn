@@ -1,7 +1,7 @@
 // CBT (TAR) reader: pure JavaScript, read strictly by ranges, supporting POSIX/USTAR, GNU LongName and PAX headers.
 import { open } from 'node:fs/promises'
 import { decodeName, fail, isInfo, isSafePath, LIMITS, ordered, PICTURE, range, skipped } from './common.mjs'
-import { openWasmArchive } from './wasm-archive.mjs'
+import { openWasmArchive } from './unpack-cache.mjs'
 
 /** @typedef {{ name: string, offset: number, size: number }} TarEntry */
 

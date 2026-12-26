@@ -10,8 +10,9 @@ import { createPdfSession, renderSinglePdfPage } from './reader/pdf-pages.js'
  * @returns {Promise<import('./reader/pages.js').Picture>}
  */
 export async function bookPictureOf(volume, n, { maxSide = 1280 } = {}) {
-  if (volume.mode === 'pdf') return renderSinglePdfPage(volume.id, n, maxSide)
-  const answer = await fetch(`/api/comic/${volume.id}/${n}`)
+  const { id } = volume
+  if (volume.mode === 'pdf') return renderSinglePdfPage(id, n, maxSide)
+  const answer = await fetch(`/api/comic/${id}/${n}`)
   if (!answer.ok) throw new Error(`page ${n}: ${answer.status}`)
   return { data: await answer.arrayBuffer(), width: 0, height: 0 }
 }

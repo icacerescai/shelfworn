@@ -1,6 +1,7 @@
 // CBT, CB7, CBR (RAR4 & RAR5, normal & solid), and image folders: good, damaged, hostile, encrypted, and Android bundle.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { closeSync, openSync, readSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -10,13 +11,14 @@ import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { bundleLibrary } from '../android/web/build.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
-import { parseBsdtarVersion } from '../server/library/comics/unpack-cache.mjs'
+import { clearUnpackCache, ensureUnpackedArchive } from '../server/library/comics/unpack-cache.mjs'
 import { openBook } from '../server/library/comics/volume.mjs'
+import { archiveVersion } from '../server/library/comics/wasm-archive.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const FIXTURES = join(HERE, 'fixtures', 'archives')
-const WASM_FILE = join(HERE, '../node_modules/libarchive-wasm/dist/libarchive.wasm')
+const WASM_FILE = join(HERE, '../server/library/comics/vendor/shelfworn-archive.wasm')
 
 /** @type {string} */
 let root
@@ -259,18 +261,53 @@ test('shelf scans CBZ, CBR, CB7, CBT, image folders, skips stray cover.jpg, and 
   }
 })
 
-test('Android bundle opens CBT, RAR4, RAR5 and CB7 using range reads', async () => {
+test('Android bundle opens CBT, RAR4, RAR5 and CB7 using streaming range reads', async () => {
   const outfile = join(root, 'phone-bundle.mjs')
   await bundleLibrary(join(HERE, 'fixtures/comics-library.js'), outfile)
   /** @type {typeof import('./fixtures/comics-library.js')} */
   const phone = await import(pathToFileURL(outfile).href)
   const wasmBytes = new Uint8Array(await readFile(WASM_FILE))
   phone.setWasmBinaryLoader(async () => wasmBytes)
+  phone.setSyncFileReader((at, from, length) => {
+    const fd = openSync(join(root, at), 'r')
+    try {
+      const buf = Buffer.allocUnsafe(length)
+      const got = readSync(fd, buf, 0, length, from)
+      return buf.subarray(0, got)
+    } finally {
+      closeSync(fd)
+    }
+  })
+  /** @type {Map<string, Map<string, Buffer>>} */
+  const opfsMock = new Map()
+  phone.setCacheBackend({
+    hasReady: async (key) => opfsMock.has(key),
+    touchReady: async () => {},
+    async readSlot(key, slot) {
+      const data = opfsMock.get(key)?.get(slot)
+      if (!data) throw new Error('missing slot')
+      return data
+    },
+    async stage(key) {
+      /** @type {Map<string, Buffer>} */
+      const tmp = new Map()
+      return {
+        write: async (slot, bytes) => void tmp.set(slot, Buffer.from(bytes)),
+        commit: async () => void opfsMock.set(key, tmp),
+        abort: async () => void tmp.clear()
+      }
+    },
+    trim: async () => {},
+    clear: async () => void opfsMock.clear()
+  })
+
+  assert.match(await phone.archiveVersion(), /libarchive 3\.8\.12.*liblzma\/5\.8\.5/)
 
   const big = Buffer.alloc(600 * 1024, 0xaa)
   await put('p/large-rar4.cbr', makeRar4([['01.jpg', jpg1], ['02.bin', big], ['03.jpg', jpg2]]))
   await put('p/book.cbt', makeTar([['01.jpg', jpg1], ['02.jpg', jpg2]]))
   await copyFile(join(FIXTURES, 'rar5-comp.cbr'), join(root, 'p/rar5.cbr'))
+  await copyFile(join(FIXTURES, 'rar5-solid.cbr'), join(root, 'p/rar5-solid.cbr'))
   await copyFile(join(FIXTURES, 'cb7-lzma.cb7'), join(root, 'p/cb7.cb7'))
 
   let asked = 0
@@ -296,7 +333,7 @@ test('Android bundle opens CBT, RAR4, RAR5 and CB7 using range reads', async () 
     }
   })
 
-  for (const p of ['/p/book.cbt', '/p/rar5.cbr', '/p/cb7.cb7']) {
+  for (const p of ['/p/book.cbt', '/p/rar5.cbr', '/p/rar5-solid.cbr', '/p/cb7.cb7']) {
     const b = await phone.openBook(p, 'id')
     assert.ok(b.volume.pages >= 2, p)
     const pg = await b.page(0)
@@ -311,9 +348,29 @@ test('Android bundle opens CBT, RAR4, RAR5 and CB7 using range reads', async () 
   assert.ok(asked < 250000, `RAR4 range slicing should skip 600KB middle entry, read ${asked} bytes`)
 })
 
-test('bsdtar version parser accepts patched libarchive >= 3.8.0 with liblzma and rejects older builds', () => {
-  assert.deepEqual(parseBsdtarVersion('bsdtar 3.8.9 - libarchive 3.8.9 zlib/1.2 liblzma/5.8.3'), { ok: true, version: '3.8.9', hasLzma: true })
-  assert.deepEqual(parseBsdtarVersion('bsdtar 3.8.0 - libarchive 3.8.0 zlib/1.2'), { ok: true, version: '3.8.0', hasLzma: false })
-  assert.deepEqual(parseBsdtarVersion('bsdtar 3.7.7 - libarchive 3.7.7 zlib/1.3 liblzma/5.6'), { ok: false, version: '3.7.7', hasLzma: true })
-  assert.deepEqual(parseBsdtarVersion('tar (GNU tar) 1.35'), { ok: false, version: null, hasLzma: false })
+test('custom streaming WASM reports libarchive 3.8.12 + liblzma 5.8.5 and unpacks safely into bounded cache', async () => {
+  const ver = await archiveVersion()
+  assert.match(ver, /libarchive 3\.8\.12/)
+  assert.match(ver, /liblzma\/5\.8\.5/)
+  assert.match(ver, /zlib\/1\.4/)
+  assert.match(ver, /bz2lib\/1\.0\.6/)
+
+  const solid = join(FIXTURES, 'rar5-solid.cbr')
+  const info = await stat(solid)
+  const wanted = new Map([
+    ['01.jpg', { slot: 'p0', most: 64 << 20 }],
+    ['02.jpg', { slot: 'p1', most: 64 << 20 }],
+    ['03.jpg', { slot: 'p2', most: 64 << 20 }],
+    ['ComicInfo.xml', { slot: 'meta', most: 256 << 10 }]
+  ])
+  await clearUnpackCache()
+  try {
+    const cached = await ensureUnpackedArchive(solid, info.size, info.mtimeMs, wanted, 100000)
+    const p2 = await cached.read('p2', 64 << 20)
+    assert.ok(p2.length > 100 && p2[0] === 0xff && p2[1] === 0xd8)
+    const xml = (await cached.read('meta', 256 << 10)).toString('utf8')
+    assert.match(xml, /Fixture/)
+  } finally {
+    await clearUnpackCache()
+  }
 })

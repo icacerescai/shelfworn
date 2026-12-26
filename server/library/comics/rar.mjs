@@ -1,10 +1,10 @@
 // CBR (RAR4 and RAR5, non-solid and solid) reader.
 // Scans headers strictly by ranges (a few KB per book), extracts non-solid pages by slicing only that single
-// compressed entry into libarchive-wasm, and bounds solid archive extraction safely for small phones.
-import { open } from 'node:fs/promises'
+// compressed entry into Shelfworn's streaming libarchive 3.8.12 WASM, and streams large solid volumes once into a bounded temp cache.
+import { open, stat } from 'node:fs/promises'
 import { decodeName, fail, isInfo, isSafePath, LIMITS, ordered, PICTURE, range, skipped } from './common.mjs'
-import { canDiskCache, openViaDiskCache } from './unpack-cache.mjs'
-import { extractFromBuffer, solidMemoryLimit } from './wasm-archive.mjs'
+import { ensureUnpackedArchive, hasCachedArchive, SOLID_INLINE_LIMIT } from './unpack-cache.mjs'
+import { extractFromBuffer } from './wasm-archive.mjs'
 
 const RAR4_SIG = Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])
 const RAR5_SIG = Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00])
@@ -216,14 +216,25 @@ export async function openRar(path) {
     await fh.close()
   }
 
+  const infoStat = await stat(path)
   const sorted = scan.entries.sort(ordered)
   const pages = sorted.filter((e) => PICTURE.test(e.name))
   if (!pages.length) fail('no_pages')
   const info = sorted.filter((e) => isInfo(e.name)).sort((a, b) => a.name.split('/').length - b.name.split('/').length)[0]
 
-  /** Extracts one entry by slicing either ONLY that entry (non-solid) or the minimal solid chain ending at it. @param {RarEntry} entry @param {number} most */
-  async function readEntry(entry, most) {
+  /** @type {Map<string, { slot: string, most: number }>} */
+  const wanted = new Map()
+  pages.forEach((p, idx) => wanted.set(p.name, { slot: `p${idx}`, most: LIMITS.page }))
+  if (info) wanted.set(info.name, { slot: 'meta', most: LIMITS.xml })
+  const declaredTotal = pages.reduce((s, p) => s + p.unpacked, 0) + (info?.unpacked ?? 0)
+
+  /** Extracts one entry by slicing ONLY that entry (non-solid), small solid chain, or bounded streaming temp cache. @param {RarEntry} entry @param {string} slot @param {number} most */
+  async function readEntry(entry, slot, most) {
     if (entry.unpacked > most) fail(most === LIMITS.xml ? 'metadata_too_large' : 'page_too_large')
+    if (entry.solid && await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs)) {
+      const cached = await ensureUnpackedArchive(path, infoStat.size, infoStat.mtimeMs, wanted, declaredTotal)
+      return cached.read(slot, most)
+    }
     const file = await open(path, 'r')
     try {
       const sig = scan.version === 5 ? RAR5_SIG : RAR4_SIG
@@ -242,13 +253,9 @@ export async function openRar(path) {
       while (startIdx > 0 && scan.allFiles[startIdx].solid) startIdx--
       const fromPos = scan.allFiles[startIdx].pos
       const spanLen = (entry.pos + entry.len) - fromPos
-      if (spanLen > solidMemoryLimit()) {
-        if (await canDiskCache('cbr')) {
-          const cached = await openViaDiskCache(path, 'cbr')
-          const idx = pages.indexOf(entry)
-          return idx >= 0 && cached.page ? await cached.page(idx) : (await cached.metadata?.()) ?? fail('page_not_found')
-        }
-        fail('archive_too_large')
+      if (spanLen > SOLID_INLINE_LIMIT) {
+        const cached = await ensureUnpackedArchive(path, infoStat.size, infoStat.mtimeMs, wanted, declaredTotal)
+        return cached.read(slot, most)
       }
       const spanBuf = await range(file, fromPos, spanLen)
       const slice = Buffer.concat([sig, mainBuf, spanBuf, endBuf])
@@ -265,8 +272,8 @@ export async function openRar(path) {
     strangers: scan.strangers,
     async page(number) {
       if (!Number.isInteger(number) || number < 0 || number >= pages.length) fail('page_not_found')
-      return readEntry(pages[number], LIMITS.page)
+      return readEntry(pages[number], `p${number}`, LIMITS.page)
     },
-    metadata: async () => (info ? readEntry(info, LIMITS.xml) : null)
+    metadata: async () => (info ? readEntry(info, 'meta', LIMITS.xml) : null)
   }
 }

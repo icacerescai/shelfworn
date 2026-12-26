@@ -1,246 +1,322 @@
-// Bounded, auto-cleaned temporary disk cache for large solid CBR and CB7 archives on desktop,
-// using the system's libarchive bsdtar (3.8.x on Windows 10/11) so multi-hundred-MB solid archives never load whole into RAM.
-import { spawn } from 'node:child_process'
+// Bounded, auto-cleaned temporary cache for large solid CBR/CB7 and compressed CBT archives on BOTH Windows and Android.
+// Streams once through Shelfworn's sandboxed libarchive 3.8.12 WASM (zero bsdtar), writing only validated images/ComicInfo
+// under flat safe filenames into %TEMP%/shelfworn-volume-cache (PC) or OPFS (Android WebView Worker).
 import { createHash } from 'node:crypto'
-import { mkdir, open, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ComicError, fail, isInfo, isSafePath, LIMITS, ordered, PICTURE, range, skipped } from './common.mjs'
+import { fail, isInfo, LIMITS, ordered, PICTURE, range } from './common.mjs'
+import { extractStreamEntry, listStream, unpackStream } from './wasm-archive.mjs'
 
-const CACHE_ROOT = join(process.env.TEMP || process.env.TMP || process.env.LOCALAPPDATA || '/tmp', 'shelfworn-volume-cache')
+const CACHE_DIR_NAME = 'shelfworn-volume-cache'
+const CACHE_ROOT = join(process.env.TEMP || process.env.TMP || process.env.LOCALAPPDATA || '/tmp', CACHE_DIR_NAME)
 const MAX_VOLUMES = 2
-const MAX_CACHE_BYTES = 512 << 20 // 512 MiB total unpacked disk budget
-const TIMEOUT_MS = 120000
-
-/** @returns {string | null} path to system bsdtar when available on desktop */
-function bsdtarPath() {
-  if (process.platform === 'win32') return join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
-  return null
-}
-
-/** Runs bsdtar without a shell and captures stdout/stderr safely. @param {string[]} args @param {number} [maxOut] */
-function runTar(args, maxOut = 16 << 20) {
-  const bin = bsdtarPath()
-  if (!bin) return Promise.reject(new ComicError('archive_too_large'))
-  return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-    /** @type {Buffer[]} */
-    const out = []
-    /** @type {Buffer[]} */
-    const err = []
-    let outLen = 0
-    let done = false
-    const finish = (/** @type {Error | null} */ error, /** @type {Buffer} */ stdout = Buffer.alloc(0), /** @type {string} */ stderr = '') => {
-      if (done) return
-      done = true
-      clearTimeout(timer)
-      if (error) reject(error)
-      else resolve({ stdout, stderr })
-    }
-    const timer = setTimeout(() => {
-      child.kill()
-      finish(new ComicError('invalid_archive'))
-    }, TIMEOUT_MS)
-    child.stdout.on('data', (chunk) => {
-      const b = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-      outLen += b.length
-      if (outLen > maxOut) {
-        child.kill()
-        finish(new ComicError('page_too_large'))
-        return
-      }
-      out.push(b)
-    })
-    child.stderr.on('data', (chunk) => err.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)))
-    child.on('error', () => finish(new ComicError('archive_too_large')))
-    child.on('close', (code) => {
-      const stderr = Buffer.concat(err).toString('utf8')
-      if (code === 0) return finish(null, Buffer.concat(out), stderr)
-      if (/encrypt|passphrase|password/i.test(stderr)) return finish(new ComicError('encrypted'))
-      if (/truncated|premature|end of file|short/i.test(stderr)) return finish(new ComicError('truncated'))
-      if (/crc|checksum|corrupt|damaged/i.test(stderr)) return finish(new ComicError('bad_crc'))
-      finish(new ComicError('invalid_archive'))
-    })
-  })
-}
-
-/** Parses `bsdtar --version` output to verify patched libarchive (>= 3.8.0) and optional liblzma support. @param {string} output */
-export function parseBsdtarVersion(output) {
-  const m = /\blibarchive\s+(\d+)\.(\d+)(?:\.(\d+))?/i.exec(output)
-  if (!m) return { ok: false, version: null, hasLzma: false }
-  const major = Number(m[1]), minor = Number(m[2]), patch = Number(m[3] ?? 0)
-  const ok = major > 3 || (major === 3 && minor >= 8)
-  return { ok, version: `${major}.${minor}.${patch}`, hasLzma: /\bliblzma\//i.test(output) }
-}
-
-/** @type {Promise<{ ok: boolean, version: string | null, hasLzma: boolean }> | null} */
-let probed = null
-/** @type {((format: 'cbr' | 'cb7') => boolean) | null} */
-let cacheOverride = null
-
-/** Allows tests to exercise both the patched-bsdtar and missing/old-bsdtar fallback paths. @param {((format: 'cbr' | 'cb7') => boolean) | null} fn */
-export function setDiskCacheOverride(fn) {
-  cacheOverride = fn
-}
-
-/** Probes system bsdtar once and verifies libarchive >= 3.8.0 (and liblzma for CB7). @param {'cbr' | 'cb7'} format */
-export async function canDiskCache(format) {
-  if (cacheOverride) return cacheOverride(format)
-  if (!bsdtarPath()) return false
-  probed ??= runTar(['--version'], 4096)
-    .then(({ stdout }) => parseBsdtarVersion(stdout.toString('utf8')))
-    .catch(() => ({ ok: false, version: null, hasLzma: false }))
-  const info = await probed
-  return info.ok && (format === 'cbr' || info.hasLzma)
-}
+const MAX_CACHE_BYTES = 512 << 20 // 512 MiB total unpacked budget across cached volumes
+/** Archives or solid spans larger than this unpack once into the bounded temp cache so every page reads in <1 ms. */
+export const SOLID_INLINE_LIMIT = 16 << 20
 
 /**
- * Lists and validates entries of an archive via bsdtar without extracting anything to disk.
- * Rejects path traversal, excessive entries, or oversized files before unpacking.
- * @param {string} archivePath
- * @returns {Promise<{ entries: { raw: string, name: string, size: number }[], strangers: number }>}
+ * @typedef {{
+ *   hasReady: (key: string) => Promise<boolean>,
+ *   touchReady: (key: string) => Promise<void>,
+ *   readSlot: (key: string, slot: string, most: number) => Promise<Buffer>,
+ *   stage: (key: string) => Promise<{ write: (slot: string, bytes: Buffer) => Promise<void>, commit: (totalBytes: number) => Promise<void>, abort: () => Promise<void> }>,
+ *   trim: (keepKey: string) => Promise<void>,
+ *   clear: () => Promise<void>
+ * }} CacheBackend
  */
-export async function listWithBsdtar(archivePath) {
-  const { stdout } = await runTar(['-tvf', archivePath])
-  const lines = stdout.toString('utf8').split(/\r?\n/).filter(Boolean)
-  /** @type {{ raw: string, name: string, size: number }[]} */
-  const entries = []
-  let strangers = 0, count = 0
-  for (const line of lines) {
-    if (++count > LIMITS.entries) fail('too_many_entries')
-    // bsdtar -tvf format: perms links owner group size month day time/year name
-    const m = /^([-\w?]+)\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+\S+\s+(.*)$/.exec(line)
-    if (!m) continue
-    const [, perms, sizeStr, rawField] = m
-    const kind = perms[0]
-    if (kind !== '-') continue // ignore directories, symlinks, hardlinks, devices
-    const size = Number(sizeStr)
-    const raw = rawField.trim()
-    const name = raw.replaceAll('\\', '/').replace(/^\.\//, '')
-    if (!isSafePath(name)) fail('unsafe_path')
-    if ((PICTURE.test(name) || isInfo(name)) && !skipped(name)) {
-      if (size > LIMITS.page) fail('page_too_large')
-      entries.push({ raw, name, size })
-    } else if (!name.endsWith('/') && !skipped(name)) {
-      strangers++
-    }
+
+/** Parses a `.ready` JSON file safely. @param {string} raw */
+function parseReady(raw) {
+  try {
+    const parsed = JSON.parse(raw)
+    return { at: Number(parsed?.at) || 0, bytes: Number(parsed?.bytes) || 0 }
+  } catch {
+    return null
   }
-  return { entries, strangers }
 }
 
-/** Enforces MAX_VOLUMES and MAX_CACHE_BYTES in CACHE_ROOT by removing least-recently-used directories. @param {string} keepKey */
-async function trimCache(keepKey) {
-  const items = await readdir(CACHE_ROOT, { withFileTypes: true }).catch(() => [])
-  /** @type {{ name: string, path: string, mtime: number, size: number }[]} */
-  const dirs = []
-  for (const item of items) {
-    if (!item.isDirectory()) continue
-    const p = join(CACHE_ROOT, item.name)
-    if (item.name.endsWith('.tmp')) {
-      await rm(p, { recursive: true, force: true }).catch(() => {})
-      continue
-    }
-    const info = await stat(p).catch(() => null)
-    if (!info) continue
-    let size = 0
-    const walk = async (/** @type {string} */ d) => {
-      for (const e of await readdir(d, { withFileTypes: true }).catch(() => [])) {
-        const ep = join(d, e.name)
-        if (e.isDirectory()) await walk(ep)
-        else size += (await stat(ep).catch(() => ({ size: 0 }))).size
+/** Desktop (Node) bounded disk cache under `%TEMP%/shelfworn-volume-cache`. @returns {CacheBackend} */
+function createDiskBackend() {
+  const readyPath = (/** @type {string} */ key) => join(CACHE_ROOT, key, '.ready')
+  return {
+    hasReady: (key) => stat(readyPath(key)).then(() => true, () => false),
+    async touchReady(key) {
+      const prev = parseReady(await readFile(readyPath(key), 'utf8').catch(() => ''))
+      await writeFile(readyPath(key), JSON.stringify({ at: Date.now(), bytes: prev?.bytes ?? 0 })).catch(() => {})
+    },
+    async readSlot(key, slot, most) {
+      const fh = await open(join(CACHE_ROOT, key, slot), 'r')
+      try {
+        const s = await fh.stat()
+        if (!s.isFile()) fail('invalid_archive')
+        if (s.size > most) fail(most === LIMITS.xml ? 'metadata_too_large' : 'page_too_large')
+        return await range(fh, 0, s.size)
+      } finally {
+        await fh.close()
       }
-    }
-    await walk(p)
-    dirs.push({ name: item.name, path: p, mtime: info.mtimeMs, size })
-  }
-  dirs.sort((a, b) => a.mtime - b.mtime) // oldest first
-  let totalBytes = dirs.reduce((s, d) => s + d.size, 0)
-  let count = dirs.length
-  for (const d of dirs) {
-    if (d.name === keepKey) continue
-    if (count <= MAX_VOLUMES && totalBytes <= MAX_CACHE_BYTES) break
-    await rm(d.path, { recursive: true, force: true }).catch(() => {})
-    totalBytes -= d.size
-    count--
+    },
+    async stage(key) {
+      await mkdir(CACHE_ROOT, { recursive: true })
+      const dir = join(CACHE_ROOT, key)
+      const tmp = `${dir}.tmp`
+      await rm(tmp, { recursive: true, force: true }).catch(() => {})
+      await mkdir(tmp, { recursive: true })
+      return {
+        write: (slot, bytes) => writeFile(join(tmp, slot), bytes),
+        async commit(totalBytes) {
+          await writeFile(join(tmp, '.ready'), JSON.stringify({ at: Date.now(), bytes: totalBytes }))
+          await rm(dir, { recursive: true, force: true }).catch(() => {})
+          await rename(tmp, dir)
+        },
+        abort: () => rm(tmp, { recursive: true, force: true }).catch(() => {})
+      }
+    },
+    async trim(keepKey) {
+      const items = await readdir(CACHE_ROOT, { withFileTypes: true }).catch(() => [])
+      /** @type {{ name: string, path: string, at: number, bytes: number }[]} */
+      const dirs = []
+      for (const item of items) {
+        if (!item.isDirectory()) continue
+        const p = join(CACHE_ROOT, item.name)
+        if (item.name.endsWith('.tmp')) {
+          await rm(p, { recursive: true, force: true }).catch(() => {})
+          continue
+        }
+        const meta = parseReady(await readFile(join(p, '.ready'), 'utf8').catch(() => ''))
+        if (!meta) {
+          await rm(p, { recursive: true, force: true }).catch(() => {})
+          continue
+        }
+        dirs.push({ name: item.name, path: p, at: meta.at, bytes: meta.bytes })
+      }
+      dirs.sort((a, b) => a.at - b.at)
+      let totalBytes = dirs.reduce((s, d) => s + d.bytes, 0)
+      let count = dirs.length
+      for (const d of dirs) {
+        if (d.name === keepKey) continue
+        if (count <= MAX_VOLUMES && totalBytes <= MAX_CACHE_BYTES) break
+        await rm(d.path, { recursive: true, force: true }).catch(() => {})
+        totalBytes -= d.bytes
+        count--
+      }
+    },
+    clear: () => rm(CACHE_ROOT, { recursive: true, force: true }).catch(() => {})
   }
 }
+
+/** Android WebView Worker bounded OPFS cache (`navigator.storage.getDirectory()`). @returns {CacheBackend | null} */
+function createOpfsBackend() {
+  const storage = /** @type {any} */ (globalThis.navigator?.storage)
+  if (!storage || typeof storage.getDirectory !== 'function') return null
+
+  const rootDir = async () => {
+    const root = await storage.getDirectory()
+    return root.getDirectoryHandle(CACHE_DIR_NAME, { create: true })
+  }
+  const writeOpfsFile = async (/** @type {any} */ dir, /** @type {string} */ name, /** @type {Uint8Array} */ bytes) => {
+    const fh = await dir.getFileHandle(name, { create: true })
+    if (typeof fh.createSyncAccessHandle === 'function') {
+      const sync = await fh.createSyncAccessHandle()
+      try {
+        sync.truncate(0)
+        sync.write(bytes, { at: 0 })
+        sync.flush()
+      } finally {
+        sync.close()
+      }
+      return
+    }
+    const w = await fh.createWritable()
+    await w.write(bytes)
+    await w.close()
+  }
+  const readOpfsText = async (/** @type {any} */ dir, /** @type {string} */ name) => {
+    try {
+      const fh = await dir.getFileHandle(name)
+      return await (await fh.getFile()).text()
+    } catch {
+      return ''
+    }
+  }
+
+  return {
+    async hasReady(key) {
+      try {
+        const root = await rootDir()
+        const dir = await root.getDirectoryHandle(key)
+        const text = await readOpfsText(dir, '.ready')
+        return parseReady(text) !== null
+      } catch {
+        return false
+      }
+    },
+    async touchReady(key) {
+      try {
+        const root = await rootDir()
+        const dir = await root.getDirectoryHandle(key)
+        const prev = parseReady(await readOpfsText(dir, '.ready'))
+        await writeOpfsFile(dir, '.ready', Buffer.from(JSON.stringify({ at: Date.now(), bytes: prev?.bytes ?? 0 })))
+      } catch { /* ignore */ }
+    },
+    async readSlot(key, slot, most) {
+      const root = await rootDir()
+      const dir = await root.getDirectoryHandle(key)
+      const fh = await dir.getFileHandle(slot)
+      const file = await fh.getFile()
+      if (file.size > most) fail(most === LIMITS.xml ? 'metadata_too_large' : 'page_too_large')
+      return Buffer.from(await file.arrayBuffer())
+    },
+    async stage(key) {
+      const root = await rootDir()
+      await root.removeEntry(key, { recursive: true }).catch(() => {})
+      const dir = await root.getDirectoryHandle(key, { create: true })
+      return {
+        write: (slot, bytes) => writeOpfsFile(dir, slot, bytes),
+        commit: (totalBytes) => writeOpfsFile(dir, '.ready', Buffer.from(JSON.stringify({ at: Date.now(), bytes: totalBytes }))),
+        abort: () => root.removeEntry(key, { recursive: true }).catch(() => {})
+      }
+    },
+    async trim(keepKey) {
+      const root = await rootDir()
+      /** @type {{ name: string, at: number, bytes: number }[]} */
+      const dirs = []
+      for await (const [name, handle] of root.entries()) {
+        if (handle.kind !== 'directory') continue
+        const meta = parseReady(await readOpfsText(handle, '.ready'))
+        if (!meta) {
+          if (name !== keepKey) await root.removeEntry(name, { recursive: true }).catch(() => {})
+          continue
+        }
+        dirs.push({ name, at: meta.at, bytes: meta.bytes })
+      }
+      dirs.sort((a, b) => a.at - b.at)
+      let totalBytes = dirs.reduce((s, d) => s + d.bytes, 0)
+      let count = dirs.length
+      for (const d of dirs) {
+        if (d.name === keepKey) continue
+        if (count <= MAX_VOLUMES && totalBytes <= MAX_CACHE_BYTES) break
+        await root.removeEntry(d.name, { recursive: true }).catch(() => {})
+        totalBytes -= d.bytes
+        count--
+      }
+    },
+    async clear() {
+      const root = await storage.getDirectory()
+      await root.removeEntry(CACHE_DIR_NAME, { recursive: true }).catch(() => {})
+    }
+  }
+}
+
+/** @type {CacheBackend | null} */
+let customBackend = null
+/** @type {CacheBackend | null} */
+let defaultBackend = null
+
+/** Allows tests (including Android-bundle tests in Node) to inject a bounded cache backend. @param {CacheBackend | null} backend */
+export function setCacheBackend(backend) {
+  customBackend = backend
+}
+
+/** Resolves the active cache backend (desktop disk or Android OPFS), or null if unavailable. */
+function backend() {
+  if (customBackend) return customBackend
+  if (!defaultBackend) {
+    defaultBackend = process.platform === 'android' ? createOpfsBackend() : createDiskBackend()
+  }
+  return defaultBackend
+}
+
+/** Deterministic short cache key for a file's path, size and mtime. @param {string} path @param {number} size @param {number} mtime */
+const cacheKey = (path, size, mtime) => createHash('sha1').update(`${path}|${size}|${Math.round(mtime)}`).digest('hex').slice(0, 16)
 
 /** @type {Map<string, Promise<string>>} */
 const unpacking = new Map()
 
+/** Whether this archive is already unpacked in the bounded temporary cache. @param {string} path @param {number} size @param {number} mtime */
+export async function hasCachedArchive(path, size, mtime) {
+  const store = backend()
+  return store ? store.hasReady(cacheKey(path, size, mtime)) : false
+}
+
 /**
- * Ensures a large solid archive is unpacked once into a bounded temporary cache folder on disk.
- * Validates total unpacked size against MAX_CACHE_BYTES before extracting.
- * @param {string} archivePath @param {number} archiveSize @param {number} archiveMtime @param {{ raw: string, name: string, size: number }[]} entries
- * @returns {Promise<string>} path to unpacked directory
+ * Ensures an archive's wanted entries are unpacked once via streaming WASM into the bounded temporary cache.
+ * @param {string} path @param {number} size @param {number} mtime
+ * @param {Map<string, { slot: string, most: number }>} wanted
+ * @param {number} [declaredTotalBytes]
+ * @returns {Promise<{ read: (slot: string, most: number) => Promise<Buffer> }>}
  */
-export async function ensureUnpacked(archivePath, archiveSize, archiveMtime, entries) {
-  const totalUnpacked = entries.reduce((sum, e) => sum + e.size, 0)
-  if (totalUnpacked > MAX_CACHE_BYTES) fail('archive_too_large')
-  const key = createHash('sha1').update(`${archivePath}|${archiveSize}|${archiveMtime}`).digest('hex').slice(0, 16)
-  const dir = join(CACHE_ROOT, key)
-  const ready = await stat(join(dir, '.ready')).then(() => true, () => false)
-  if (ready) {
-    await writeFile(join(dir, '.ready'), String(Date.now())).catch(() => {})
-    return dir
+export async function ensureUnpackedArchive(path, size, mtime, wanted, declaredTotalBytes = 0) {
+  const store = backend()
+  if (!store) fail('archive_too_large')
+  if (declaredTotalBytes > MAX_CACHE_BYTES) fail('archive_too_large')
+  const key = cacheKey(path, size, mtime)
+  if (await store.hasReady(key)) {
+    await store.touchReady(key)
+    return { read: (slot, most) => store.readSlot(key, slot, most) }
   }
   const existing = unpacking.get(key)
-  if (existing) return existing
+  if (existing) {
+    await existing
+    return { read: (slot, most) => store.readSlot(key, slot, most) }
+  }
   const job = (async () => {
-    await mkdir(CACHE_ROOT, { recursive: true })
-    await trimCache(key)
-    const staging = `${dir}.tmp`
-    await rm(staging, { recursive: true, force: true }).catch(() => {})
-    await mkdir(staging, { recursive: true })
+    await store.trim(key)
+    const staged = await store.stage(key)
     try {
-      await runTar(['-xf', archivePath, '-C', staging, '--no-same-owner', '--no-same-permissions'])
-      // Remove any non-page/unsafe files and verify extracted files stay within staging.
-      const marker = await open(join(staging, '.ready'), 'w')
-      await marker.close()
-      await rm(dir, { recursive: true, force: true }).catch(() => {})
-      await rename(staging, dir)
-      await trimCache(key)
-      return dir
+      const totalWritten = await unpackStream(path, {
+        wanted,
+        maxTotalBytes: MAX_CACHE_BYTES,
+        onEntry: (slot, bytes) => staged.write(slot, bytes)
+      })
+      await staged.commit(totalWritten)
+      await store.trim(key)
+      return key
     } catch (error) {
-      await rm(staging, { recursive: true, force: true }).catch(() => {})
+      await staged.abort()
+      if (/** @type {{ name?: string }} */ (error)?.name === 'QuotaExceededError') fail('archive_too_large')
       throw error
     }
   })()
   unpacking.set(key, job)
   try {
-    return await job
+    await job
+    return { read: (slot, most) => store.readSlot(key, slot, most) }
   } finally {
     unpacking.delete(key)
   }
 }
 
 /**
- * Opens a large solid CBR/CB7 via bounded on-disk cache (desktop only).
- * Lists entries without unpacking; unpacks lazily on first page read and cleans old entries automatically.
- * @param {string} path @param {'cbr' | 'cb7'} format
+ * Opens a CB7 or compressed CBT archive via streaming libarchive 3.8.12 WASM.
+ * Small archives stream entries directly; large solid archives (> 16 MiB) stream page 0 directly for fast shelf scans
+ * and unpack once into the bounded temporary cache (disk on PC, OPFS on Android) when reading pages.
+ * @param {string} path @param {'cb7' | 'cbt' | 'cbr'} format
  * @returns {Promise<import('./common.mjs').BookSource>}
  */
-export async function openViaDiskCache(path, format) {
+export async function openWasmArchive(path, format) {
   const infoStat = await stat(path)
-  const { entries: found, strangers } = await listWithBsdtar(path)
-  const entries = found.sort(ordered)
+  const { size, entries: found, strangers } = await listStream(path)
+  const rawOrder = new Map(found.map((e, i) => [e.name, i]))
+  const entries = [...found].sort(ordered)
   const pages = entries.filter((e) => PICTURE.test(e.name))
   if (!pages.length) fail('no_pages')
   const info = entries.filter((e) => isInfo(e.name)).sort((a, b) => a.name.split('/').length - b.name.split('/').length)[0]
 
-  /** @param {{ raw: string, name: string, size: number }} entry @param {number} most */
-  async function readEntry(entry, most) {
-    if (entry.size > most) fail(most === LIMITS.xml ? 'metadata_too_large' : 'page_too_large')
-    const dir = await ensureUnpacked(path, infoStat.size, Math.round(infoStat.mtimeMs), entries)
-    const target = join(dir, ...entry.name.split('/'))
-    const fh = await open(target, 'r')
-    try {
-      const s = await fh.stat()
-      if (!s.isFile()) fail('invalid_archive')
-      if (s.size > most) fail(most === LIMITS.xml ? 'metadata_too_large' : 'page_too_large')
-      return await range(fh, 0, s.size)
-    } finally {
-      await fh.close()
+  /** @type {Map<string, { slot: string, most: number }>} */
+  const wanted = new Map()
+  pages.forEach((p, idx) => wanted.set(p.name, { slot: `p${idx}`, most: LIMITS.page }))
+  if (info) wanted.set(info.name, { slot: 'meta', most: LIMITS.xml })
+  const declaredTotal = pages.reduce((s, p) => s + p.size, 0) + (info?.size ?? 0)
+
+  /** @param {string} name @param {string} slot @param {number} most @param {boolean} allowDirect */
+  async function readEntry(name, slot, most, allowDirect) {
+    if (size <= SOLID_INLINE_LIMIT) return extractStreamEntry(path, name, most)
+    const isNearStart = (rawOrder.get(name) ?? Infinity) <= 3
+    if (allowDirect && isNearStart && !(await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs))) {
+      return extractStreamEntry(path, name, most)
     }
+    const cached = await ensureUnpackedArchive(path, infoStat.size, infoStat.mtimeMs, wanted, declaredTotal)
+    return cached.read(slot, most)
   }
 
   return {
@@ -250,11 +326,14 @@ export async function openViaDiskCache(path, format) {
     strangers,
     async page(number) {
       if (!Number.isInteger(number) || number < 0 || number >= pages.length) fail('page_not_found')
-      return readEntry(pages[number], LIMITS.page)
+      return readEntry(pages[number].name, `p${number}`, LIMITS.page, number === 0)
     },
-    metadata: async () => (info ? readEntry(info, LIMITS.xml) : null)
+    metadata: async () => (info ? readEntry(info.name, 'meta', LIMITS.xml, true) : null)
   }
 }
 
 /** Removes all cached temporary unpacked volumes (used by tests and cleanup). */
-export const clearUnpackCache = () => rm(CACHE_ROOT, { recursive: true, force: true }).catch(() => {})
+export async function clearUnpackCache() {
+  const store = backend()
+  if (store) await store.clear()
+}

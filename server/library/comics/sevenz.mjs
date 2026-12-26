@@ -1,8 +1,7 @@
-// CB7 (7-Zip) reader: validates the 32-byte 7z header by range first, then extracts safely via libarchive-wasm.
+// CB7 (7-Zip) reader: validates the 32-byte 7z header by range first, then streams safely via Shelfworn's libarchive 3.8.12 WASM.
 import { open } from 'node:fs/promises'
 import { crc32, fail, range } from './common.mjs'
-import { canDiskCache, openViaDiskCache } from './unpack-cache.mjs'
-import { openWasmArchive, solidMemoryLimit } from './wasm-archive.mjs'
+import { openWasmArchive } from './unpack-cache.mjs'
 
 const SEVENZ_SIG = Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])
 
@@ -10,16 +9,14 @@ const SEVENZ_SIG = Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])
 export const looksSevenZ = (head) => head.length >= 6 && head.subarray(0, 6).equals(SEVENZ_SIG)
 
 /**
- * Validates the 32-byte 7z start header before reading the archive into libarchive-wasm.
+ * Validates the 32-byte 7z start header before opening the archive via streaming libarchive WASM.
  * @param {string} path
  * @returns {Promise<import('./common.mjs').BookSource>}
  */
 export async function openSevenZ(path) {
   const fh = await open(path, 'r')
-  let archiveSize = 0
   try {
     const { size } = await fh.stat()
-    archiveSize = size
     if (size < 32) fail('invalid_archive')
     const head = await range(fh, 0, 32)
     if (!looksSevenZ(head)) fail('invalid_archive')
@@ -30,10 +27,6 @@ export async function openSevenZ(path) {
     if (!Number.isSafeInteger(nextOffset) || !Number.isSafeInteger(nextSize) || 32 + nextOffset + nextSize > size) fail('truncated')
   } finally {
     await fh.close()
-  }
-  if (archiveSize > solidMemoryLimit()) {
-    if (await canDiskCache('cb7')) return openViaDiskCache(path, 'cb7')
-    fail('archive_too_large')
   }
   return openWasmArchive(path, 'cb7')
 }
