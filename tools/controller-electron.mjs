@@ -34,8 +34,8 @@ try {
       const press = (/** @type {number} */ index) => pulsePad(page, 'button', index)
       await press(9)
       assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
-      await press(5)
-      await press(13)
+      // The looks of a case are with the shelf, in the section the menu opens at: down to them.
+      for (let n = 0; n < 16 && (await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key)) !== 'translucent'; n++) await press(13)
       assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key), 'translucent')
       assert.notEqual(await page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.activeElement)).outlineStyle), 'none')
       await press(15)
