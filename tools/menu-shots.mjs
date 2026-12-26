@@ -22,15 +22,15 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
       const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: navigator.getGamepads()[0] }); window.dispatchEvent(e)
     })
     await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
-    assert.deepEqual(await page.$$eval('#menu .section-tab', (tabs) => tabs.map((e) => e.textContent)), ['Music', 'Appearance', 'Video', 'Help'])
-    assert.equal(await page.$$('#menu .main [data-key="skewed"]').then((items) => items.length), 0)
-    assert.equal(await page.$$('#menu .main .language, #menu .main .wide[aria-label="Report a problem"], #menu .main .wide[aria-label="Sounds as you move"]').then((items) => items.length), 0)
-    assert.equal(await page.$$('#menu .appearance .wide[aria-label="Sounds as you move"]').then((items) => items.length), 1)
-    assert.equal(await page.$$('#menu .menu-help .language, #menu .menu-help .wide[aria-label="Report a problem"]').then((items) => items.length), 2)
+    assert.deepEqual(await page.$$eval('#menu .section-tab', (tabs) => tabs.map((e) => e.textContent)), ['Collection', 'Look & Video', 'Help'])
+    assert.equal(await page.$$('#menu .main [data-key="skewed"]').then((items) => items.length), 1)
+    assert.equal(await page.$$('#menu .main .language, #menu .main [data-act=report], #menu .main [data-act=touches]').then((items) => items.length), 0)
+    assert.equal(await page.$$('#menu .appearance [data-act=touches]').then((items) => items.length), 1)
+    assert.equal(await page.$$('#menu .menu-help .language, #menu .menu-help [data-act=report]').then((items) => items.length), 2)
     await page.keyboard.press('ArrowLeft')
     assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Help')
     await page.keyboard.press('e')
-    assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Music')
+    assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Collection')
     const pad = async (/** @type {number} */ index) => {
       await page.evaluate((i) => { /** @type {any} */ (window).testButtons[i].pressed = true }, index)
       await new Promise((resolve) => setTimeout(resolve, 100))
@@ -38,9 +38,9 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
     await pad(5)
-    assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Appearance')
+    assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Look & Video')
     await pad(4)
-    assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Music')
+    assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Collection')
     await pad(13)
     assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu')))
     await pad(1)
@@ -48,17 +48,17 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
     await pad(9)
     assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
     for (const lang of ['en', 'es']) {
-      await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[3]).click())
+      await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[2]).click())
       await page.click(`#menu .menu-help .language [data-key=${lang}]`)
-      assert.equal(await page.$eval('#menu .order-label', (e) => e.textContent), lang === 'es' ? 'Ordenar por' : 'Sort by')
-      for (let i = 0; i < 4; i++) {
+      assert.equal(await page.$eval('#menu .shelf-block .sec-label', (e) => e.textContent), lang === 'es' ? 'Ordenar por' : 'Sort by')
+      for (let i = 0; i < 3; i++) {
         await page.$$eval('#menu .section-tab', (tabs, n) => /** @type {HTMLElement} */ (tabs[n]).click(), i)
         await new Promise((resolve) => setTimeout(resolve, 250))
-        if (i === 1) {
+        if (i === 0) {
           const pictures = []
           for (const skin of ['classic', 'translucent', 'classic']) {
             await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
-            await page.click(`#menu .appearance [data-key=${skin}]`)
+            await page.click(`#menu .case-block [data-key=${skin}]`)
             assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.skin.get()), skin)
             assert.equal(await page.evaluate(() => localStorage.getItem('skin')), skin)
             await page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
@@ -68,8 +68,8 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
               cds.render()
             })
             assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.placed().some((/** @type {any} */ c) => Boolean(c.skin.front))), skin === 'classic', 'the scene receives the selected skin')
-            assert.equal(await page.$eval(`#menu .appearance [data-key=${skin}]`, (e) => e.getAttribute('aria-pressed')), 'true')
-            const capture = await page.screenshot({ path: `shots/menu/${lang}-${width}x${height}-appearance-${skin}.png` })
+            assert.equal(await page.$eval(`#menu .case-block [data-key=${skin}]`, (e) => e.getAttribute('aria-pressed')), 'true')
+            const capture = await page.screenshot({ path: `shots/menu/${lang}-${width}x${height}-${skin}.png` })
             pictures.push(await sharp(capture).extract({ left: 0, top: 0, width: width - 500, height }).raw().toBuffer())
           }
           assert.notDeepEqual(pictures[0], pictures[1], 'the scene changes when a skin is selected')
@@ -86,7 +86,7 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
           while (walker.nextNode()) {
             const node = /** @type {Text} */ (walker.currentNode)
             const parent = node.parentElement
-            if (!parent || !node.textContent?.trim() || !parent.getClientRects().length) continue
+            if (!parent || !node.textContent?.trim() || !parent.getClientRects().length || parent.closest(':disabled')) continue
             const range = document.createRange()
             for (const match of node.textContent.matchAll(/\S+/g)) {
               range.setStart(node, match.index)
@@ -110,11 +110,12 @@ for (const [width, height] of [[1366, 768], [1920, 1080]]) {
         })
         assert.deepEqual(errors, [], `${lang} ${width} ${i}`)
         await page.evaluate(() => /** @type {any} */ (window).cds.render())
-        await page.screenshot({ path: `shots/menu/${lang}-${width}x${height}-${['music', 'appearance', 'video', 'help'][i]}.png` })
+        await page.screenshot({ path: `shots/menu/${lang}-${width}x${height}-${['collection', 'look', 'help'][i]}.png` })
       }
     }
-    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[2]).click())
-    await page.click('#menu .setting:last-of-type [data-key="30"]')
+    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
+    await page.click('#menu [data-sub=video]')
+    await page.click('#menu [data-setting=cap] [data-key="30"]')
     assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.video.cap), 30)
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('video') ?? '{}').preset), 'custom')
     await page.reload()

@@ -16,7 +16,7 @@ import { makeComics } from './made.mjs'
 const kept = () => new Promise((done) => {
   const ask = indexedDB.open('shelfworn-reader')
   ask.onsuccess = () => {
-    const count = ask.result.transaction('smalls').objectStore('smalls').count()
+    const count = ask.result.transaction('smalls').objectStore('smalls').count(IDBKeyRange.bound(['cover', ''], ['cover', '\uffff']))
     count.onsuccess = () => {
       ask.result.close()
       done(count.result)
@@ -63,8 +63,8 @@ for (const where of ['phone', 'pc'].filter((w) => !asked.length || asked.include
     assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.collection), 'comics')
     assert.equal(await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open), false)
     await page.screenshot({ path: join(shots, `shelf-${where}.png`) })
-    // Those beside what is in sight too: then every one of them is kept.
-    await page.waitForFunction(() => { const s = /** @type {any} */ (window).cds.comics.state(); return s.warm && !s.coming && !s.going })
+    // Those that are not in sight are made too, while nobody touches anything: then every one of them is kept.
+    await page.waitForFunction(() => { const s = /** @type {any} */ (window).cds.comics.state(); return s.warm && !s.coming && !s.going && s.settled >= s.volumes }, { timeout: 60000 })
     await wait(500) // the last one is being written
     const had = await page.evaluate(kept)
     await page.reload()

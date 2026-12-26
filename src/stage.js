@@ -148,10 +148,15 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     setTimeout(reject, AWAY, new Error('The card did not come back'))
   })
 
-  const hair = new CanvasTexture(hairlines())
+  // Kept as pixels, not a live 2D canvas that a hidden page or context restore can empty.
+  const lines = hairlines()
+  const hairPixels = typeof lines?.getContext === 'function' ? /** @type {OffscreenCanvasRenderingContext2D | null} */ (lines.getContext('2d'))?.getImageData?.(0, 0, lines.width, lines.height) : null
+  const hair = hairPixels ? Object.assign(new DataTexture(new Uint8Array(hairPixels.data.buffer), hairPixels.width, hairPixels.height), { flipY: true, generateMipmaps: true }) : new CanvasTexture(lines)
   hair.wrapS = hair.wrapT = RepeatWrapping
   hair.minFilter = LinearMipmapLinearFilter
+  hair.magFilter = LinearFilter
   hair.anisotropy = anisotropy
+  hair.needsUpdate = true
 
   const roomMap = new WebGLCubeRenderTarget(ROOM_SIDE, { type: HalfFloatType, format: RGFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false })
   const spreads = Math.log2(ROOM_SIDE) + 1
@@ -355,10 +360,24 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** @type {Scene[]} */
   let wornGroups = []
   let wearReady = false
+  /** The marks of use, one map for all the cases. @type {import('./worn.js').WearMap | null} */
+  let marks = null
+  /** They take about a fifth of a second to work out, and four times that on a slow machine: a worker does it. */
+  const marksMade = () => new Promise((done, wrong) => {
+    const worker = new Worker('/src/volume/wear-worker.js', { type: 'module' })
+    const end = (/** @type {() => void} */ then) => {
+      worker.terminate()
+      then()
+    }
+    worker.onmessage = ({ data }) => end(() => (data.map ? done(data.map) : wrong(new Error(data.error))))
+    worker.onerror = () => end(() => wrong(new Error('wear worker')))
+    worker.postMessage({ job: 0, map: 1024 })
+  })
   function ensureWorn() {
     if (wearReady) return
     wearReady = true
-    const { data, width, height } = wearMap(1024)
+    const { data, width, height } = marks ?? wearMap(1024)
+    marks = null // the card has them from here on
     const tex = new DataTexture(data, width, height)
     tex.wrapS = tex.wrapT = RepeatWrapping
     tex.magFilter = LinearFilter
@@ -1154,28 +1173,52 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   ]
   const groups = [...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, listPrint, gaugePrint, ...(models.double ? [gaugeHung, gaugeLow] : [])]
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
-  function compile() {
-    renderer.setRenderTarget(on.target)
-    const all = groups.map((scene) => renderer.compileAsync(scene, camera))
-    all.push(renderer.compileAsync(blur.scene, flat), renderer.compileAsync(veil, flat), renderer.compileAsync(night, flat))
+  async function compile() {
+    for (const scene of groups) await compiled(scene, camera, on.target)
+    for (const scene of [blur.scene, veil, night]) await compiled(scene, flat, on.target)
+    for (const scene of [finish.scene, stretch.scene]) await compiled(scene, flat, null)
+  }
+  /** @param {Scene} scene @param {import('three').Camera} from @param {import('three').WebGLRenderTarget | null} target */
+  async function compiled(scene, from, target) {
+    renderer.setRenderTarget(target)
+    const ready = renderer.compileAsync(scene, from)
     renderer.setRenderTarget(null)
-    all.push(renderer.compileAsync(finish.scene, flat), renderer.compileAsync(stretch.scene, flat))
-    return Promise.all(all)
+    await ready
+    await done()
+  }
+  /**
+   * Until the card has done what it was given. As the page starts there is a lot of it, and whoever else draws, as the
+   * signature does, waits for all that was sent before: so it goes a little at a time.
+   */
+  async function done() {
+    const mark = lost ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!mark) return
+    gl.flush()
+    const from = performance.now()
+    do await new Promise((resolve) => setTimeout(resolve, 4))
+    while (!lost && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - from < 2000)
+    gl.deleteSync(mark)
   }
   /** Draws a case with each, from near and from far, under the first picture: the card's driver finishes a program when something is first drawn with it. */
-  function warm() {
-    camera.updateProjectionMatrix()
-    caseMatrix.makeTranslation(0, 0, -40)
-    lidMatrix.copy(caseMatrix)
+  async function warm() {
     for (const close of [1, 0]) {
-      shared.uClose.value = close
-      finish.uniforms.uMist.value = 1 - close
       for (const canvas of quick ? [quick, fine] : [fine]) {
-        on = canvas
-        renderer.setRenderTarget(on.target)
-        for (const scene of groups) renderer.render(scene, camera)
-        renderer.render(veil, flat)
-        show()
+        /** @param {() => void} what */
+        const step = async (what) => {
+          if (lost) return
+          camera.updateProjectionMatrix()
+          caseMatrix.makeTranslation(0, 0, -40)
+          lidMatrix.copy(caseMatrix)
+          shared.uClose.value = close
+          finish.uniforms.uMist.value = 1 - close
+          on = canvas
+          renderer.setRenderTarget(on.target)
+          what()
+          await done()
+        }
+        for (const scene of groups) await step(() => renderer.render(scene, camera))
+        await step(() => renderer.render(veil, flat))
+        await step(show)
       }
     }
   }
@@ -1375,24 +1418,23 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   }
 
   /** The program a volume is drawn with, before it is first seen. @param {Scene} scene */
-  function prepare(scene) {
-    renderer.setRenderTarget(on.target)
-    const ready = renderer.compileAsync(scene, camera)
-    renderer.setRenderTarget(null)
-    return ready
+  const prepare = (scene) => compiled(scene, camera, on.target)
+
+  /** Sends a texture to the card right away, while the page is visible. @param {Texture} texture @returns {boolean} whether the card took it */
+  function upload(texture) {
+    if (lost || document.hidden) return false
+    renderer.initTexture(texture)
+    return true
   }
 
   /** Prepares the held case before it can be brought close, including when wear starts off. */
   /** @type {Promise<unknown> | null} */
   let wearPreparation = null
-  function prepareWear() {
-    if (wearPreparation) return wearPreparation
+  const prepareWear = () => (wearPreparation ??= (async () => {
+    if (!wearReady) marks = await marksMade().catch(() => null) // without the worker they are made here
     ensureWorn()
-    renderer.setRenderTarget(on.target)
-    const ready = Promise.all(wornGroups.map((scene) => renderer.compileAsync(scene, camera)))
-    renderer.setRenderTarget(null)
-    return wearPreparation = ready
-  }
+    for (const scene of wornGroups) await compiled(scene, camera, on.target)
+  })())
 
-  return { room: roomMap.texture, prepare, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { room: roomMap.texture, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }

@@ -66,6 +66,17 @@ test('the small pages of a file that was replaced are not used for the new one',
   assert.equal((await keep.smalls('aaaa', '12-7').all()).get(0)?.width, 300)
 })
 
+test('the marks of use come back as they were, for that file and that way of reading', async () => {
+  const keep = createKeep()
+  const pixels = { data: Uint8ClampedArray.from({ length: 4 * 6 * 4 }, (_, i) => i), width: 4, height: 6 }
+  await keep.keepWear('aaaa', '10-1', true, pixels)
+  assert.deepEqual(await keep.wear('aaaa', '10-1', true), pixels)
+  assert.equal(await keep.wear('aaaa', '10-1', false), null, 'the spine is at the other side')
+  assert.equal(await keep.wear('aaaa', '12-7', true), null)
+  await keep.sweep([{ id: 'aaaa', mark: '12-7' }])
+  assert.equal(await keep.wear('aaaa', '10-1', true), null, 'its file is another one now')
+})
+
 test('what is kept of volumes no longer there is dropped, and nothing that is the person’s', async () => {
   const keep = createKeep()
   for (const id of ['same', 'changed', 'gone']) {

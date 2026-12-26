@@ -38,9 +38,11 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
 
   // --- The Android half, made up -----------------------------------------------------------------------------
   /** @type {Record<string, string>} */
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
   /** What the page asked of the internet. @type {string[]} */
   const lookups = []
+  /** How many bytes of each file were read, by where the page has it. @type {Map<string, number>} */
+  const reads = new Map()
   const server = createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url ?? '/', 'http://here')
     const send = (/** @type {number} */ status, /** @type {string | Uint8Array} */ body, type = 'application/json', more = {}) => void res.writeHead(status, { 'content-type': type, ...more }).end(body)
@@ -80,11 +82,13 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
             if (!bytesRead) break
             done += bytesRead
           }
+          reads.set(path, (reads.get(path) ?? 0) + done)
           return send(200, bytes.subarray(0, done), 'application/octet-stream', { 'x-size': size })
         } finally {
           await handle.close()
         }
       }
+      if (pathname === '/favicon.ico') return send(204, '', 'image/x-icon')
       const own = join(web, pathname === '/' ? 'index.html' : pathname)
       if (!own.startsWith(web + sep)) return send(403, '')
       send(200, await readFile(own), TYPES[extname(own)] ?? 'application/octet-stream')
@@ -186,5 +190,5 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     server.closeAllConnections()
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
-  return { page, phone, port, lookups, wrong, tellPage, close, pid: Number(browser.process()?.pid) }
+  return { page, phone, port, lookups, reads, wrong, tellPage, close, pid: Number(browser.process()?.pid) }
 }

@@ -407,3 +407,47 @@ test('the plain volume that stands in for a cover asks the graphics for no small
   assert.equal(wearOfOne({ data: new Uint8ClampedArray(4), width: 1, height: 1 }), false)
   assert.equal(wearOfOne({ data: new Uint8ClampedArray(128 * 192 * 4), width: 128, height: 192 }), true)
 })
+
+test('a volume uploads its textures at once and restores its shelf cover and blank pages without touching 2D canvases again', () => {
+  const image = /** @type {any} */ ({ width: 16, height: 24 })
+  const blockPixels = { data: new Uint8Array(16 * 16 * 4), width: 16, height: 16 }
+  /** @type {import('three').Texture[]} */
+  const uploaded = []
+  const book = createVolumeObject(mangaRtl, {
+    room: new Texture(),
+    frontCover: image,
+    dress: { spine: image, back: image, block: blockPixels, inside: image },
+    upload: (tex) => uploaded.push(tex)
+  })
+  assert.ok(uploaded.length >= 7, 'wear, outside, block, page, inside and flap are uploaded right away')
+  const blockTex = uploaded.find((t) => /** @type {any} */ (t).isDataTexture && t.image?.width === 16)
+  assert.ok(blockTex, 'pixel-backed page blocks become DataTextures')
+  assert.equal(blockTex.flipY, true)
+  assert.equal(blockTex.generateMipmaps, true)
+
+  const frontMeshes = /** @type {any[]} */ (book.frontPivot.getObjectsByProperty('isMesh', true))
+  const frontMat = frontMeshes.find((m) => m.material.uniforms?.uRim)?.material
+  assert.ok(frontMat)
+  const shelfFront = frontMat.uniforms.uMap.value
+
+  const nearImage = /** @type {any} */ ({ width: 64, height: 96 })
+  const beforeNear = uploaded.length
+  book.setCover({ front: nearImage })
+  assert.equal(uploaded.length, beforeNear + 1, 'near cover texture is uploaded right away')
+  assert.notEqual(frontMat.uniforms.uMap.value, shelfFront)
+
+  const beforeReset = uploaded.length
+  book.resetCover()
+  assert.equal(uploaded.length, beforeReset, 'restoring shelf cover reuses the GPU texture without re-uploading')
+  assert.equal(frontMat.uniforms.uMap.value, shelfFront)
+
+  const pageImage = /** @type {any} */ ({ width: 32, height: 48 })
+  book.setPage(pageImage)
+  book.setInside(pageImage, true)
+  const beforeNull = uploaded.length
+  book.setPage(null)
+  book.setInside(null, false)
+  assert.equal(uploaded.length, beforeNull, 'restoring blank page and inside reuses GPU textures')
+
+  book.dispose()
+})

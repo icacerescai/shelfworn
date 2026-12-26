@@ -173,6 +173,35 @@ export function mix(version, rate, files) {
 const NS = 'http://www.w3.org/2000/svg';
 export const THEMES = { dark: { ink: '#F5EBDD', accent: '#E0568F', tag: '#B9AFA6' }, light: { ink: '#241A30', accent: '#C2316F', tag: '#6A6072' } };
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const PIVOT = BARS.map(([x0, y, x1, h], i) => i === 0 ? [x0, y + h] : i === 4 ? [200, y + h / 2] : [(x0 + x1) / 2, y + h / 2]);
+/**
+ * The same picture on a canvas, which a worker can draw while the page is busy: `draw(context, t)`, in units of the stage.
+ * @param {string} version @param {'dark' | 'light'} theme
+ */
+export function canvasIntro(version, theme = 'dark') {
+  const s = SCORES[version], colors = THEMES[theme], A = rgb(colors.ink), B = rgb(colors.accent), base = STAGE.top + WORD.base;
+  const letters = DATA.word.map(l => new Path2D(l.d)), tag = new Path2D(DATA.tag);
+  const veil = (c, hex, clear, full) => { const g = c.createLinearGradient(clear, 0, full, 0), v = rgb(hex).join(); g.addColorStop(0, `rgba(${v},0)`); g.addColorStop(1, `rgba(${v},1)`); return g; };
+  const bar = (c, i, p, fill) => {
+    const [x0, y, x1, h, r] = BARS[i], [px, py] = PIVOT[i];
+    c.save(); c.globalAlpha = Math.max(0, Math.min(1, p.o)); c.fillStyle = fill; c.translate(p.x + px, p.y + STAGE.top + py); c.rotate(-p.r * Math.PI / 180); c.beginPath(); c.roundRect(x0 - px, y - py, x1 - x0, h, r); c.fill(); c.restore();
+  };
+  return (c, time) => {
+    const p = pose(version, Math.min(Math.max(time, 0), s.end)), m = p.mask, open = m.to > 3000;
+    if (p.wordOn) {
+      const word = new Path2D();
+      p.word.forEach((dx, j) => word.addPath(letters[j], new DOMMatrix([WORD.scale, 0, 0, WORD.scale, HOME + WORD.x + DATA.word[j].x * WORD.scale + dx, base])));
+      c.fillStyle = open ? veil(c, colors.ink, m.from, m.from + m.soft) : veil(c, colors.ink, m.to + m.softTo, m.to); c.fill(word);
+    }
+    if (p.tag.on) {
+      const x = HOME + WORD.tagX, e = x - 10 + (DATA.tagWidth * WORD.tagScale + 190) * p.tag.to, line = new Path2D();
+      line.addPath(tag, new DOMMatrix([WORD.tagScale, 0, 0, WORD.tagScale, x + p.tag.x, STAGE.top + WORD.tagBase]));
+      c.fillStyle = veil(c, colors.tag, e, e - 170); c.fill(line);
+    }
+    for (const t of p.trail) bar(c, 4, t, colors.ink);
+    p.bars.forEach((b, i) => bar(c, i, b, i ? colors.ink : `rgb(${A.map((v, k) => Math.round(v + (B[k] - v) * p.tint)).join()})`));
+  };
+}
 let serial = 0;
 
 export function createIntro(host, options = {}) {
@@ -196,7 +225,6 @@ export function createIntro(host, options = {}) {
   const group = make('g', { fill: colors.ink }, svg), trail = Array.from({ length: 6 }, () => rect(BARS[4], group)), bars = BARS.map(b => rect(b, group));
   host.append(svg);
 
-  const PIVOT = BARS.map(([x0, y, x1, h], i) => i === 0 ? [x0, y + h] : i === 4 ? [200, y + h / 2] : [(x0 + x1) / 2, y + h / 2]);
   const place = (e, p, i) => { e.setAttribute('transform', `translate(${p.x.toFixed(3)} ${(p.y + STAGE.top).toFixed(3)}) rotate(${(-p.r).toFixed(4)} ${PIVOT[i][0]} ${PIVOT[i][1]})`); e.setAttribute('opacity', p.o.toFixed(3)); };
   let now = 0;
   const draw = t => {

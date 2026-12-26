@@ -41,7 +41,7 @@ A path outside the folders chosen, or with `..`, is `closed`.
 | --- | --- |
 | `/native/list?path=` | `{ entries: [{ name, dir, size, mtime }] }`, one folder, in one query |
 | `/native/stat?path=` | `{ dir, size, mtime }` |
-| `/native/file?path=&from=&length=` | the bytes, 8 MiB at most in one answer and fewer at the end of the file, and how long the whole file is in `x-size`. `Range` is not used |
+| `/native/file?path=&from=&length=` | the bytes, 2 MiB at most in one answer, since the app holds each whole, and fewer at the end of the file, and how long the whole file is in `x-size`. `Range` is not used |
 | `/native/ask?url=&accept=` | a lookup on the internet, below |
 | anything else | a file of the page, from the APK; or 404 |
 
@@ -54,6 +54,7 @@ What goes wrong has a status and a body of `{ "error": … }`:
 | `away` | 503 | its storage is not there: an SD card that was taken out. Of a lookup, nobody could be reached |
 | `slow` | 504 | only of a lookup: the service was reached, and its answer did not come whole |
 | `bad` | 400 | the request makes no sense |
+| `full` | 503 | there is no memory for that answer now |
 | `failed` | 500 | anything else |
 
 `/native/ask` is only used when the person turned lookups on, by the same code as on the PC. The app takes only `https`, on the usual port, and the hosts `musicbrainz.org`, `coverartarchive.org`, `archive.org` with those under it, and `lrclib.net`; what it checks is what it connects to. It sends the name of the program, as on the PC, and `accept` (`json` or `image`), and nothing else: no cookie, no page it comes from. It follows no redirect: the page's half does, with its own rules. The answer is always 200, because a WebView does not take a 3xx from an app: what the service said is in `x-status`, `x-location` and `x-retry-after`. With no connection it is `away`, and all the lookups of that service rest; `slow` is only that answer, and the rest go on. An answer longer than the PC would take (2 MiB from `lrclib.net`, 12 MiB from the others) is not held: `x-status` says 413, and the page goes on to the next one, since asking again would bring the same.
@@ -153,6 +154,9 @@ A telephone draws in tiles, and each copy made in the middle of a picture sends 
 
 - A case close up is drawn in one go: its plastic lets through what is behind instead of bending it by less than a pixel.
 - Only the covers seen through the window, or about to be, are loaded, and eighteen are kept.
+- The signature that covers the opening is drawn in a worker (`src/signature-painter.js`), so nothing the page does stops it. It plays whole each time; a press ends it once the shelf can be seen. Under it the shelf's programs and first pictures go to the card one after another, and none is asked for before the last is done. `node tools/signature.mjs` checks it.
+- A texture of one pixel is never asked for smaller sizes of itself: on an Adreno 610 that closes the app. `node tools/opening.mjs` looks for it, with discs and with comics.
+- What the library answers goes only to who asked (`android/web/calls.js`). When every worker heard it, each kept every picture.
 - The prints seen as the app opens are kept in the page's own storage (`src/kept.js`), and are on their cases before the signature leaves. The covers are read all the same, once it has gone, and a print that comes out different takes its place.
 - Up to three painters make the prints. They start before the shelf does: a worker needs the page's own thread to begin, and the first picture keeps that one busy.
 - The opening and a fast swipe bring discs sooner than their prints can be made. A case waiting for its own wears a glimpse of it meanwhile (`src/glimpses.js`): the cover at 128 pixels and the spine at 24. They are made one at a time while nothing moves, or as an album is painted, and kept in the page's own storage, 7 to 18 kB each and 2000 at most. The 96 nearest are on the card, 0.12 MB each. Only a case that has no glimpse yet has a plain disc and spine, so the shelf never goes black.

@@ -291,7 +291,7 @@ try {
         await centred(`phone Music ${lang}`, 8)
       }
       if (i === 1) {
-        assert.deepEqual(await size(), ['80%', true], 'a phone held upright is at its normal size, farther than a PC')
+        assert.deepEqual(await size(), [lang === 'es' ? '80 %' : '80%', true], 'a phone held upright is at its normal size, farther than a PC')
         await centred(`phone Look ${lang}`, 2)
       }
       if (shots) {

@@ -59,6 +59,8 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     fenceSync: () => ({}),
     flush() {},
     clientWaitSync: () => 0,
+    SIGNALED: 1,
+    getSyncParameter: () => 1,
     deleteSync() {}
   }
 

@@ -217,6 +217,7 @@ const stage = await createStage(canvas, {
     clearTimeout(unanswered)
     notices.gone('card')
     glimpses?.drop() // only the card had them
+    comics?.reset()
     fit()
     wake()
   }
@@ -338,7 +339,12 @@ const RESTING = handheld ? 2e6 : 8e6
 let feeding = false
 /** Under the signature nobody sees a picture that is late. */
 let covered = Boolean(signature)
-void signature?.over.then(() => { covered = false })
+// And it is not put on the screen: the signature's own pictures would wait for each of these.
+if (covered) canvas.style.visibility = 'hidden'
+void signature?.over.then(() => {
+  covered = false
+  canvas.style.visibility = ''
+})
 /** Gives a texture to the card a little with each picture, and faster when there are none. @param {import('three').DataTexture} texture @param {boolean} [first] before the ones that wait */
 function send(texture, first) {
   const sent = stage.send(texture, first)
@@ -1250,6 +1256,8 @@ function keepClear(c) {
   }
   c.kept = { yaw: c.yaw, pitch: c.pitch, low }
 }
+/** Moments of the shelf's coming in, in seconds. */
+const COMING_IN = [0, 0.25, 0.5]
 function arrange() {
   placed = []
   slots = []
@@ -1303,7 +1311,10 @@ function arrange() {
   // A phone's window is narrow: it loads what is seen through it, or soon will be, and not all in reach.
   // What soon could be seen is a margin round the picture: in the cases' size, which farther off is smaller.
   const margin = 0.3 * Math.min(1, zoom.z)
-  const nearest = handheld ? byFocus.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), margin)) : byFocus
+  const soon = (/** @type {(typeof inReach)[number]} */ each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), margin)
+  // Under the signature there is time for those that will only pass as the shelf comes in, after the others.
+  const passes = handheld && covered && !restful.matches ? byFocus.filter((each) => !soon(each) && COMING_IN.some((t) => stage.inFrame(poseOf(each, t), 0))) : []
+  const nearest = handheld ? [...byFocus.filter(soon), ...passes] : byFocus
   wanted = [...new Set([...(snake.on ? inSnake() : []), ...nearest.flatMap(({ album }) => (volumeOf(album) ? [] : [album]))])]
   if (comics && collection !== 'music') comics.want([...new Set(nearest.flatMap(({ album }) => volumeOf(album) ?? []))])
   if (!state.scroll && !state.goal && state.view === VIEWS[0].id) for (const { slot } of nearest) first.add(slot)
@@ -1321,8 +1332,8 @@ function arrange() {
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
     aside = out * Math.max(20, nearest - comics.depth() + 14)
   }
-  /** Where a case goes. @param {(typeof inReach)[number]} each */
-  function poseOf({ album, at }) {
+  /** Where a case goes. @param {(typeof inReach)[number]} each @param {number} [since] */
+  function poseOf({ album, at }, since = state.since) {
     const { mix: parts, shares } = pastFor(at.reduce((sum, { o, share }) => sum + share * Math.min(12, Math.abs(o)), 0))
     const chance = chances.get(album.id) ?? [0.5, 0.5, 0.5]
     const volume = volumeOf(album)
@@ -1330,7 +1341,7 @@ function arrange() {
     const pose = poseAmong(
       at.map((l) => ({
         share: shares[l.layer] ?? 0,
-        pose: () => poseBetween(parts, l.o, state.since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
+        pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
       })),
       chance[0]
     )
@@ -1485,6 +1496,8 @@ function placeGuides() {
 
 let before = 0
 let running = false
+/** Whether the card is ready to draw the shelf. A picture before that would have it make all its programs at once, and hold back the signature. */
+let warmed = false
 /** The picture that was asked for. */
 let next = 0
 let frozen = false
@@ -1545,8 +1558,21 @@ function frame(/** @type {number} */ t) {
   }
   lastWhole = calm <= 2 ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
-  if ((emptied || moving || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader) next = requestAnimationFrame(frame)
+  const more = (emptied || moving || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader
+  if (covered) behind(more)
+  else if (more) next = requestAnimationFrame(frame)
   else rest()
+}
+/** Whether the card is still at the last picture under the signature, and whether another was asked for meanwhile. */
+let [behindAt, behindMore] = [false, false]
+/** Nothing waits for a picture that is not put on the screen: they would pile up, and all be drawn as the signature leaves. @param {boolean} more */
+function behind(more) {
+  rest()
+  ;[behindAt, behindMore] = [true, more]
+  void stage.done().then(() => {
+    behindAt = false
+    if (behindMore) again()
+  })
 }
 /** No more pictures until somebody asks. */
 function rest() {
@@ -1564,7 +1590,8 @@ function wake() {
 }
 /** More pictures of what there is, when only the controls change. */
 function again() {
-  if (running || frozen || underReader || document.hidden) return
+  if (!warmed || running || frozen || underReader || document.hidden) return
+  if (behindAt) return void (behindMore = true)
   running = true
   stopPace()
   syncRoom()
@@ -1646,9 +1673,10 @@ help.addEventListener('close', () => hud.come())
 let caption = ''
 function controls() {
   const c = state.chosen
-  // Others came: they are shown, whatever brought them.
-  if ($('views').hidden !== Boolean(c) || $('play').hidden === Boolean(c?.opening)) hud.come()
   const volume = inHand()
+  // Others came: they are shown, whatever brought them.
+  if ($('close-up').hidden && (c || volume)) hud.come(FIRST)
+  else if ($('views').hidden !== Boolean(c) || $('play').hidden === Boolean(c?.opening)) hud.come()
   $('views').hidden = Boolean(c || volume)
   $('close-up').hidden = !(c || volume)
   $('play').hidden = !c?.opening
@@ -3115,6 +3143,7 @@ async function bringComics(shelf) {
         tally()
         if (on) {
           rest()
+          stage.shed() // the picture of the volume alone is as large as the screen, and is made again when it is seen
           if (collection === 'comics') tutorial.done('play')
         }
         else {
@@ -3460,7 +3489,8 @@ let lastMeasure = null
 speak(language)
 await Promise.all([askRoom(), stage.compile(), stage.prepareWear(), Promise.race([readBefore, new Promise((resolve) => setTimeout(resolve, 1500))])])
 fit()
-stage.warm()
+await stage.warm()
+warmed = true
 void askPace()
 void measure()
 // Before the first picture, which keeps the page busy for a while: the painters work meanwhile.

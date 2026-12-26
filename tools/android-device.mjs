@@ -329,13 +329,14 @@ try {
     assert.equal(await page((/** @type {string} */ id) => /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.id === id)?.hasCover, looked), true, 'what was looked up is forgotten')
     // As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js.
     assert.equal(await page((/** @type {string} */ id) => new Promise((done) => {
-      const api = new BroadcastChannel('api')
-      api.onmessage = ({ data }) => {
-        if (data.answer !== 'the check') return
+      // The answer goes to whoever asked, and to nobody else.
+      const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
+      answers.onmessage = ({ data }) => {
         api.close()
+        answers.close()
         done(data.status)
       }
-      api.postMessage({ ask: 'the check', url: `/api/cover/${id}`, method: 'GET', body: '' })
+      api.postMessage({ ask: 'check 1', url: `/api/cover/${id}`, method: 'GET', body: '' })
     }), looked), 200, 'the cover that was looked up is gone')
     assert.equal((await state()).dialog, '', 'it asks for something again')
     assert.equal(await page(() => Boolean(document.getElementById('tutorial')?.hidden)), true, 'existing users are not forced into the tutorial on update')
@@ -344,7 +345,7 @@ try {
     await wait(3000)
     await shot('04-updated')
     // By artist again, for what follows: the disc to listen to comes first there.
-    await page('void cds.nextOrder()')
+    await page("void (() => { for (let i = 0; i < 5 && cds.rows.by() !== 'artist'; i++) cds.nextOrder() })()")
     await until(async () => (await page('cds.rows.by()')) === 'artist' && (await state()).shown, 'the shelf by artist', 60000)
     ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up`)
   }

@@ -112,7 +112,7 @@ class MusicFiles(private val context: Context) {
         return JSONArray(children(path, tree, entry.uri).map { it.json() })
     }
     fun read(path: String, from: Long, length: Int): Pair<ByteArray, Long> {
-        require(from >= 0 && length in 0..(8 * 1024 * 1024))
+        require(from >= 0 && length in 0..(2 * 1024 * 1024))
         val quick = direct(path)
         if (quick != null) try { return read(quick, null, from, length) } catch (_: FileNotFoundException) { } catch (_: IllegalArgumentException) { }
         val e = resolve(path)
@@ -129,15 +129,18 @@ class MusicFiles(private val context: Context) {
         resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
             val size = said ?: descriptor.statSize
             if (size < 0) throw FileNotFoundException()
-            val data = ByteArray(minOf(length.toLong(), (size - from).coerceAtLeast(0)).toInt())
-            FileInputStream(descriptor.fileDescriptor).use { stream ->
-                stream.channel.position(from)
-                var done = 0
-                while (done < data.size) { val n = stream.read(data, done, data.size - done); if (n < 0) break; done += n }
-                return data.copyOf(done) to size
-            }
+            FileInputStream(descriptor.fileDescriptor).use { return piece(it, size, from, length) to size }
         } ?: throw FileNotFoundException()
     }
+}
+
+/** A part of a file, whole in memory once and not twice: the app has a few hundred megabytes for everything. */
+internal fun piece(stream: FileInputStream, size: Long, from: Long, length: Int): ByteArray {
+    val data = ByteArray(minOf(length.toLong(), (size - from).coerceAtLeast(0)).toInt())
+    stream.channel.position(from)
+    var done = 0
+    while (done < data.size) { val n = stream.read(data, done, data.size - done); if (n < 0) break; done += n }
+    return if (done == data.size) data else data.copyOf(done)
 }
 
 /** What Android's storage calls a file under a chosen folder: `primary:Music` has `primary:Music/a.flac`, and `primary:` has `primary:a.flac`. */

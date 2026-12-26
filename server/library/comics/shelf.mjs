@@ -30,8 +30,8 @@ const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
 const ordered = (a, b) => collator.compare(a.series, b.series) || (a.number ?? -1) - (b.number ?? -1) || collator.compare(a.title, b.title) || (a.id < b.id ? -1 : 1)
 
-/** @param {{ data?: string, scan?: typeof scanFolder }} [how] */
-export async function openComics({ data = dataFolder(), scan = scanFolder } = {}) {
+/** @param {{ data?: string, scan?: typeof scanFolder, every?: number }} [how] `every`: milliseconds from keeping what was read to keeping it again, while there is more */
+export async function openComics({ data = dataFolder(), scan = scanFolder, every = 1500 } = {}) {
   const [settings, index] = [join(data, 'comics.json'), join(data, 'comics-index.json')]
   const load = async (/** @type {string} */ path) => {
     try {
@@ -42,6 +42,10 @@ export async function openComics({ data = dataFolder(), scan = scanFolder } = {}
     }
   }
   const save = (/** @type {string} */ path, /** @type {unknown} */ what) => saveBytes(path, Buffer.from(JSON.stringify(what)))
+  /** @type {Promise<unknown>} */
+  let keeping = Promise.resolve()
+  /** What was read of the files, one after another: an app that is closed half way goes on from here. */
+  const keepKnown = () => (keeping = keeping.catch(() => {}).then(() => save(index, { reader: READER, files: Object.fromEntries(known) })))
   await mkdir(data, { recursive: true })
   let folders = cleanFolders((await load(settings))?.folders)
   const kept = await load(index)
@@ -117,9 +121,10 @@ export async function openComics({ data = dataFolder(), scan = scanFolder } = {}
         if (stopped()) return
         if (it) known.set(f.path, it)
         read++
-        if (performance.now() - shown > 1500) {
+        if (performance.now() - shown > every) {
           shown = performance.now()
           build(files)
+          await keepKnown().catch(console.warn) // a full disk does not stop the reading
         }
       }
     })
@@ -136,7 +141,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder } = {}
     // A disk that is not there keeps what was known of it: its files are not all opened again the day it is back.
     known = new Map([...known].filter(([path]) => here.has(path) || away.some((root) => isIn(pathKey(path), pathKey(root)))))
     phase = folders.length ? 'ready' : 'new'
-    await save(index, { reader: READER, files: Object.fromEntries(known) })
+    await keepKnown()
   }
   /** @type {Promise<void> | null} */
   let going = null
