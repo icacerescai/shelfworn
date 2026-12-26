@@ -6,6 +6,8 @@
 
 <p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
 
+<p align="center"><sub>Shelfworn is free. If it keeps you company, <a href="https://github.com/sponsors/icacerescai">you can support it</a>.</sub></p>
+
 ## 1. Take one out
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/1-take-en-dark.svg"><img src="docs/readme/1-take-en-light.svg" width="100%" alt="Cases go by in a pile. One is chosen: it comes close, alone, and is turned to see its spine."></picture>
