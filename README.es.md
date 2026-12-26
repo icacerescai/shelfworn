@@ -2,7 +2,7 @@
 
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Cinco archivos de música se convierten, uno tras otro, en cinco CD en sus cajas."></picture></h1>
 
-<p align="center"><b>Tus archivos de música, de vuelta en sus cajas.</b><br>Shelfworn muestra la música de tu PC o de tu teléfono como CD en 3D.</p>
+<p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música y cómics en un estante 3D de discos y libros que podés agarrar, escuchar y leer.</p>
 
 <p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
@@ -25,6 +25,10 @@ Hacé clic en la caja para abrirla, y en la tapa para cerrarla. Elegí un tema, 
 Presioná `L` mientras suena un disco, y la letra aparece junto a su caja cerrada, con el verso que se canta encendido. Arrastrá, y la caja y la letra giran como una sola cosa. Otra vez `L` la oculta. Con la tapa abierta, espera hasta que la cierres.
 
 Presioná `G` para elegir un verso, y `Enter` reproduce desde ahí. La letra sale primero de tus propios archivos: escrita dentro de la canción, o en un archivo `.lrc` con el mismo nombre al lado. Si activás las búsquedas en internet, un tema que no la tiene puede traerla de [LRCLIB](https://lrclib.net).
+
+## Cómics y manga
+
+Elegí una carpeta de archivos CBZ para ver tus cómics y manga como libros en el estante. Sacá uno y leelo de izquierda a derecha o de derecha a izquierda.
 
 ## Seis maneras de ver tu estante
 
@@ -76,9 +80,8 @@ Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. [Todos los
 
 ## Hacia dónde va
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/5-going-es-dark.svg"><img src="docs/readme/5-going-es-light.svg" width="100%" alt="Hoy, CD, en Windows y en Android. Lo próximo: aspectos al estilo de PS1 y PS2, casetes y vinilos. Después: video, libros, cómics y manga, y videojuegos."></picture>
 
-Hoy es solo música y solo en CD, en Windows y en Android. Si te gusta hacia dónde va, [tu apoyo](https://github.com/sponsors/icacerescai) ayuda a que siga avanzando.
+Hoy lleva música como CD y cómics y manga CBZ como libros a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://github.com/sponsors/icacerescai) ayuda a que siga avanzando.
 
 ## Mirá adentro
 

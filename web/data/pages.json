@@ -1,4 +1,4 @@
 [
-  { "id": "support", "title": "Support", "artist": "Shelfworn", "year": 2026, "tracks": [{ "title": "CDs" }, { "title": "Android" }, { "title": "PS1 and PS2-style looks" }, { "title": "Cassettes" }, { "title": "Vinyl" }, { "title": "Video" }, { "title": "Books" }, { "title": "Comics and manga" }, { "title": "Video games" }] },
+  { "id": "support", "title": "Support", "artist": "Shelfworn", "year": 2026, "tracks": [{ "title": "CDs" }, { "title": "Comics and manga" }, { "title": "Android" }, { "title": "PS1 and PS2-style looks" }, { "title": "Cassettes" }, { "title": "Vinyl" }, { "title": "Video" }, { "title": "Books" }, { "title": "Video games" }] },
   { "id": "download", "title": "Download", "artist": "Shelfworn", "year": 2026, "tracks": [{ "title": "Windows" }, { "title": "Android" }, { "title": "Source code" }] }
 ]

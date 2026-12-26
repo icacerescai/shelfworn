@@ -2,7 +2,7 @@
 
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Five music files turn, one after another, into five CDs in their cases."></picture></h1>
 
-<p align="center"><b>Your music files, back in their cases.</b><br>Shelfworn shows the music on your PC or your phone as CDs in 3D.</p>
+<p align="center"><b>Your collection, back on the shelf</b><br>Shelfworn is a free app for Windows and Android that turns your music and comic files into a 3D shelf of CDs and books you can pick up, play and read.</p>
 
 <p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
 
@@ -25,6 +25,10 @@ Click on the case to open it, and on the lid to close it. Choose a track, or cli
 Press `L` while a disc plays, and the words appear beside its closed case, with the line that is sung lit. Drag, and the case and the words turn as one. `L` hides them again. With the lid open, they wait until you close it.
 
 Press `G` to pick a line, and `Enter` plays from there. The lyrics come first from your own files: written inside the song, or in an `.lrc` file of the same name beside it. If you turn on the online lookups, a track that has none can get them from [LRCLIB](https://lrclib.net).
+
+## Comics and manga
+
+Choose a folder of CBZ files to see your comics and manga as books on the shelf. Pick one up and read it from left to right or right to left.
 
 ## Six ways to look at your shelf
 
@@ -76,9 +80,8 @@ FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the formats it plays. [
 
 ## Where it is going
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/5-going-en-dark.svg"><img src="docs/readme/5-going-en-light.svg" width="100%" alt="Today, CDs, on Windows and on Android. Next: looks in the style of PS1 and PS2, cassettes and vinyl. Later: video, books, comics and manga, and video games."></picture>
 
-Today it is only music and only as CDs, on Windows and on Android. If you like where it is going, [your support](https://github.com/sponsors/icacerescai) helps it keep moving.
+Today it brings music as CDs and CBZ comics and manga as books to Windows and Android. If you like where it is going, [your support](https://github.com/sponsors/icacerescai) helps it keep moving.
 
 ## Look inside
 
