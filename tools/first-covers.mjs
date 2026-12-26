@@ -40,11 +40,13 @@ try {
     const look = () => {
       const cover = document.getElementById('signature')
       const { cds } = w
+      // The first print each had: one that is made again is another.
+      for (const [id, { skin }] of cds?.skins ?? []) if (skin && !w.seen.worn.has(id)) w.seen.worn.set(id, skin)
       if (undrawn && !still && cds?.inSight().cases > 4) cds.freeze(still = true)
       // Where it is cut short, as on a computer without a card, it can leave a moment before the first picture: that is the one to look at.
       if (cds && !w.seen.left && (!cover || cover.style.pointerEvents === 'none') && cds.inSight().cases) {
         const { own, cases } = cds.inSight()
-        Object.assign(w.seen, { left: performance.now(), waiting: cases - own, cases, worn: new Map([...cds.skins].filter(([, e]) => e.skin).map(([id, e]) => [id, e.skin])) })
+        Object.assign(w.seen, { left: performance.now(), waiting: cases - own, cases })
       }
       if (cds && !w.seen.all && cds.shown()) w.seen.all = performance.now()
       if (!w.seen.left || !w.seen.all) setTimeout(look, 4)
