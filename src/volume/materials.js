@@ -101,7 +101,7 @@ void main() {
   vec3 v = normalize(cameraPosition - vWorld);
   vec3 ink = texture2D(uMap, vUv).rgb;
   float from = vBend * uSize.x;                                   // centimetres from the spine
-  float lit = 1.0;
+  float lit = 0.94;                                               // white card is not as white as the light on it
 #ifdef FINE
   // The fold that lets the cover open: a score with a side that looks at the light and one that does not.
   float d = (from - 0.58) / 0.085;
@@ -133,6 +133,11 @@ void main() {
   float light = (seen.r * mix(0.075, 0.17, uGloss) + seen.g * mix(0.03, 0.12, uGloss)) * (1.0 + 3.0 * slant);
 #ifdef FINE
   light += room(r, wide + 0.22) * mix(0.060, 0.045, uGloss) * (1.0 + 2.5 * slant); // the varnish lets some of it spread
+  // Two tall windows behind whoever holds it, one at each side: turned a little, their edge slides over the card. Seen straight on there is none.
+  float round = atan(r.x, max(r.z, 0.0001)) + 0.8 * r.y;
+  float pane = (abs(round) - 0.72) / mix(0.20, 0.052, uGloss);
+  float beside = (abs(round) - 0.86) / mix(0.20, 0.028, uGloss);
+  light += (exp(-pane * pane * pane * pane) + 0.6 * exp(-beside * beside * beside * beside)) * step(0.0, r.z) * mix(0.085, 0.175, uGloss);
 #endif
   light *= uSheen * (1.0 - 0.85 * uFlatness);
   light = 0.42 * (1.0 - exp(-light / 0.42)); // however bright, what is printed is seen through it
