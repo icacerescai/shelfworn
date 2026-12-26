@@ -576,7 +576,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     if (out !== o || reader) return
     const rtl = rtlOf(volume)
     reader = openReader({
-      into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id), music: music(),
+      into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id, volume.mark), music: music(),
       volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), at: o.at },
       picture: (_, n) => pageOf(volume, n),
       left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
