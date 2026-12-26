@@ -7,6 +7,7 @@ import java.net.URL
 internal fun opensOutside(url: String): Boolean =
     url.startsWith("https://github.com/icacerescai/shelfworn/issues/new?") || url in listOf(
         "https://github.com/icacerescai/shelfworn",
+        "https://github.com/sponsors/icacerescai",
         "https://github.com/icacerescai/shelfworn/blob/main/docs/privacy.md",
         "https://x.com/yixiang6688/status/2127591909258584370")
 

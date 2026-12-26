@@ -6,7 +6,7 @@ import { KEYS as HELP_KEYS } from './words.js'
 import { keyGroups } from './keys.js'
 import { SKINS, getSkin, setSkin, onSkinChange } from './skin.js'
 import { createDirectionRepeater, focusNext, watchControllers } from './controller-input.js'
-import { CREDIT, GITHUB, PRIVACY } from './links.js'
+import { CREDIT, GITHUB, PRIVACY, SUPPORT } from './links.js'
 import { orderSays, ordersFor } from './order.js'
 import { bindPull } from './pull.js'
 import { WORDS as READS } from './reader/words.js'
@@ -456,6 +456,8 @@ export function createMenu(opener, panel, page) {
   const about = make('p', 'help-intro about-line')
   const github = outside(GITHUB, 'GitHub')
   const privacy = outside(PRIVACY)
+  const support = make('p', 'help-intro support-line')
+  const supportLink = outside(SUPPORT)
   const credit = make('p', 'help-intro credit-line')
   const creditLink = outside(CREDIT, 'yi.xiang')
 
@@ -468,7 +470,7 @@ export function createMenu(opener, panel, page) {
   helpRoot.append(
     make('section', 'help-top', guideBtn, controlsTrigger),
     make('section', 'help-mid', langLabel, language, reportBtn),
-    make('section', 'about-foot', about, credit)
+    make('section', 'about-foot', about, support, credit)
   )
   helpControls.append(controlsBack, helpIntro, helpController, helpViews, helpKeys)
   help.append(helpRoot, helpControls)
@@ -715,6 +717,7 @@ export function createMenu(opener, panel, page) {
     const info = /** @type {{shelfworn?: {version?: string, build?: string | null}}} */ (window).shelfworn
     const aboutText = `${words.menu_about} · Shelfworn${info?.version ? ` ${info.version}` : ''}${info?.build ? ` (${words.menu_test_build} ${info.build})` : ''} · `
     if (about.firstChild?.textContent !== aboutText || privacy.textContent !== words.menu_privacy) about.replaceChildren(aboutText, github, ' · ', Object.assign(privacy, { textContent: words.menu_privacy }))
+    if (support.firstChild?.textContent !== words.menu_support_before || supportLink.textContent !== words.menu_support_link) support.replaceChildren(words.menu_support_before, Object.assign(supportLink, { textContent: words.menu_support_link }), '.')
     say(helpViews, words.help_view_descriptions)
     if (credit.firstChild?.textContent !== `${words.menu_credit} `) credit.replaceChildren(`${words.menu_credit} `, creditLink, '.')
 
