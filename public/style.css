@@ -322,6 +322,7 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #com
 /* Help & About */
 #menu .about-foot { font-size: 0.76em; color: var(--ash); line-height: 1.45; }
 #menu .about-foot .help-intro { margin: 0.2em 0; font-size: 1em; }
+#menu .menu-help .support-line a { display: inline-block; padding: 15px 0; }
 #menu .menu-help a { color: var(--cream); text-decoration: underline; text-underline-offset: 0.2em; }
 #menu .menu-help > button.solid { margin-top: 0.6em; width: 100%; padding: 0.55em 0.8em; font-size: 0.82em; border-radius: 0.72em; }
 #menu .help-intro { margin: 0.55em 0; font-size: 0.82em; line-height: 1.4; color: var(--ash); }
