@@ -310,6 +310,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       body: {
         ...looks(body, 0.1, caseMatrix, baseEdges),
         few: group([[facesOf(simple, false), glass(0, { lines: true })], baseEdges], caseMatrix),
+        /** The outside edge still catches the light when the tray's fine lines are left out in a view change. */
+        edgeOnly: group([baseEdges], caseMatrix),
         /** With rings of fewer triangles, for a telephone that cannot keep up. */
         coarse: phone ? looks(merged('base', 'tray', 'rings_few', 'hub', 'inner'), 0.1, caseMatrix, baseEdges) : null,
         /** Without the rings in the corners, which have half of all its triangles: for a case too far to show them. */
@@ -752,7 +754,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       return renderer.render(c.book.scene, camera)
     }
     const model = modelFor(c)
-    const worn = setWear(c, !hasty)
+    const worn = setWear(c, true)
     // In a case of two, the one that lies on the base is the second: the first hangs from the spine.
     const twin = !c.bare && model.leafDisc !== null
     shared.uPrint.value = twin ? c.skin.print2 ?? c.skin.print : c.skin.print
@@ -783,9 +785,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean, lean: boolean, far: boolean }} Seen `lean`: not one of the nearest, drawn without the plastic's own lines; `far`: too small for the rings in its corners to be seen: it is drawn without them */
   /**
    * Draws a case, the matrices set for it. It stops where its plastic bends what is behind: the picture so
-   * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst
+   * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst @param {boolean} spareBody
    */
-  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst) {
+  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst, spareBody) {
     // `shown` is free until the end: the picture without this case waits there.
     if (fade < 1) keepBehind(rect, on.shown)
     if (!printedFirst) printed(c, close)
@@ -796,10 +798,10 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const inside = eye.set(0, 0, 0).applyMatrix4(inverse.copy(lidMatrix).invert()).z < LIST.z
     // Far to near: the lid is in front of the tray that hangs from the spine, and that of the one that does not.
     const order = pieces.leaf ? [pieces.body, pieces.leaf, pieces.lid] : [pieces.body, pieces.lid]
-    const allowPlasticWear = !hasty && (close || (!far && !lean))
+    const allowPlasticWear = close || (!far && !lean)
     for (const piece of fromFront ? order : order.reverse()) {
       shared.uBooklet.value = piece === pieces.lid && c.skin.front ? 1 : 0
-      renderer.render(!close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
+      renderer.render(spareBody && !(c.wear && !least) && piece === pieces.body ? pieces.body.edgeOnly : spareBody && !(c.wear && !least) && piece === pieces.lid ? pieces.lid.few : !close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
       const list = piece === pieces.lid && c.open > 0.55 ? c.list : null
       if (list) inkList(list, c.open)
       const print = c.tall ? listOnItsSide : listPrint
@@ -807,9 +809,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       if (small || (piece === pieces.lid && !close)) {
         const { far: simple, coarse } = /** @type {any} */ (piece)
         const drawn = /** @type {{ hollow: import('three').Scene, plain: import('three').Scene, worn?: { plain: import('three').Scene } | null }} */ ((far && simple) || (moving < 1 && coarse) || piece)
-        renderer.render(drawn.hollow, camera)
-        const worn = setWear(c, allowPlasticWear)
-        renderer.render(worn && drawn.worn ? drawn.worn.plain : drawn.plain, camera)
+        if (!(spareBody && piece === pieces.body && !(c.wear && !least))) {
+          renderer.render(drawn.hollow, camera)
+          const worn = setWear(c, allowPlasticWear)
+          renderer.render(worn && drawn.worn ? drawn.worn.plain : drawn.plain, camera)
+        }
       } else {
         yield
         const worn = setWear(c, allowPlasticWear)
@@ -857,7 +861,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
 
   /**
    * @param {Placed[]} cases
-   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean }} view `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
+   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean, trip?: boolean }} view `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `trip`: cases are travelling into a dense view; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
    * @param {Placed[]} [turned] when nothing but these discs moved since the last picture, only they are drawn again
    */
   function draw(cases, view, turned) {
@@ -874,12 +878,14 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const far = howFar(cases, view.zoom)
     lightness = view.live && !light && !quickFailed && !turned ? waking.next(performance.now(), far) : 0
     const haze = !view.close && looked.haze
-    const hurries = haste.next(far) && moving < 1 && Boolean(view.live) && !view.close && !haze
+    // The last cases still travel after the near ones have slowed: keep the light picture until they arrive.
+    const hurries = (haste.next(far) || Boolean(view.trip)) && moving < 1 && Boolean(view.live) && !view.close && !haze
     // What was drawn with fewer pixels is not there to be drawn over.
     if (hurries || hasty) turned = undefined
     hasty = hurries
     size.copy(whole)
-    if (hasty) size.multiplyScalar(moving).round()
+    // Dense view changes cover more of the picture with plastic than a drag does.
+    if (hasty) size.multiplyScalar(moving * (view.trip ? 0.64 : 1)).round()
     finish.uniforms.uPart.value.copy(size).divide(whole)
     finish.uniforms.uLast.value.copy(size).subScalar(0.5).divide(whole)
     if (lightness > 1 && !quick) {
@@ -912,6 +918,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const order = [...cases].sort((a, b) => depth(b.position) - depth(a.position))
     // One case close up is cheap, and the whole picture: that one bends what is behind.
     const clear = !view.close
+    const spareBody = phone && moving < 1 && Boolean(view.live && view.trip) && clear
     /** @type {Seen[]} */
     const seen = []
     for (const c of order) {
@@ -935,7 +942,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     }
     for (const layer of inLayers(seen)) {
       // All of them up to where their plastic needs the picture so far, which is copied once for all; and on.
-      let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first) }))
+      let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first, spareBody) }))
       for (;;) {
         going = going.filter(({ s, steps }) => {
           setMatrices(s.c)

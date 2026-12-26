@@ -21,6 +21,10 @@ export const CLOSE_UP = 42.7
 /** @param {string} id @returns {View} */
 export const viewOf = (id) => VIEWS.find((v) => v.id === id) ?? VIEWS[0]
 
+/** Whether cases are still travelling into one of the two views that fill a phone's picture. @param {string} view @param {Mix} mix @param {{ mix: Mix }[]} trail */
+export const plasticTrip = (view, mix, trail) =>
+  (view === 'floor' || view === 'skewed') && (mix[view] !== 1 || trail.some((past) => past.mix[view] !== 1))
+
 /**
  * The pose of the case `o` places from the one in focus, `t` seconds after the view starts coming
  * in: each view arrives along its own path.
