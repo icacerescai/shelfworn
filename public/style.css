@@ -79,9 +79,9 @@ kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0.
 #languages { display: flex; justify-content: center; align-items: center; margin: 1.5em 0 0; }
 #languages button + button::before { content: "·"; position: absolute; left: -0.75em; color: var(--ash); pointer-events: none; }
 #languages { gap: 1.2em; }
-#languages button { position: relative; padding: 0.4em 0.9em; }
+#languages button { position: relative; padding: 0.55em 0.9em 0.4em; }
 #languages button[aria-pressed="true"] { color: var(--cream); }
-#languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 0; left: 0.9em; width: 0.99em; height: 0.25em; background: var(--pink); transform: rotate(-7deg); }
+#languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 0.14em; left: 0.9em; width: 0.99em; height: 0.25em; background: var(--pink); transform: rotate(-7deg); }
 .logo { display: block; width: 3em; height: 3em; margin: 0 auto 0.6em; }
 dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream); text-align: center; letter-spacing: -0.03em; }
 #about { margin: 0.25em 0 1.5em; text-align: center; color: var(--ash); }
@@ -112,7 +112,7 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 #look-up input { accent-color: var(--cream); width: 1.1em; height: 1.1em; margin: 0.15em 0 0; flex: none; }
 #look-up small { display: block; margin-top: 0.25em; font-size: 0.9em; color: var(--ash); }
 #add, #comics .add { display: flex; gap: 0.7em; margin: 1em 0 1.3em; }
-#path, #comics .add input { flex: 1; min-width: 0; padding: 0.6em 0.9em; border: 0; border-radius: 99px; font: inherit; color: var(--cream); background: rgb(255 255 255 / 0.07); }
+#path, #comics .add input { flex: 1 1 18em; min-width: min(16em, 100%); padding: 0.6em 0.9em; border: 0; border-radius: 99px; font: inherit; color: var(--cream); background: rgb(255 255 255 / 0.07); }
 #browser, #comics .browser { margin: 0 0 1.2em; }
 #browse-path, #comics .browser .small { overflow-wrap: anywhere; margin: 0 0 0.4em; }
 #browse-list, #comics .inside { list-style: none; max-height: 30vh; overflow-y: auto; margin: 0 0 0.8em; padding: 0; }
@@ -200,18 +200,20 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #com
 #stuck { width: min(26rem, 92vw); background: rgb(17 14 21 / 0.82); }
 #stuck-says { margin: 0; text-align: center; }
 @media (min-width: 60rem) {
-  #help { width: min(54em, 94vw); padding-block: 1em; }
-  #keys { display: grid; grid-template: "music discs" auto "music views" 1fr "window views" auto "last last" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 1.4em 3em; }
+  #help { width: min(54em, 94vw); padding-block: 1em 0.9em; }
+  #help #about { margin: 0.2em 0 0.85em; }
+  #keys { display: grid; grid-template: "music discs" auto "music views" 1fr "window views" auto "last last" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 1em 2.8em; }
   #keys section + section { margin: 0; }
+  #keys h2 { margin-bottom: 0.45em; }
   #keys section:nth-child(1) { grid-area: music; }
   #keys section:nth-child(2) { grid-area: discs; }
   #keys section:nth-child(3) { grid-area: views; align-self: end; }
   #keys section:nth-child(4) { grid-area: window; }
-  #keys dl { grid-template-columns: minmax(7.2em, max-content) minmax(0, 1fr); }
+  #keys dl { grid-template-columns: minmax(7.2em, max-content) minmax(0, 1fr); row-gap: 0.42em; }
   #keys section:last-child { grid-area: last; justify-self: center; }
   #keys section:last-child dl { display: flex; align-items: baseline; gap: 0.5em; }
   #keys section:last-child dd:not(:last-child) { margin-right: 2em; }
-  #help #languages { margin-top: 1em; }
+  #help #languages { margin-top: 0.85em; }
 }
 @media (max-height: 44rem) { #about { margin-bottom: 0.6em; } #keys { gap: 0.9em 3em !important; } #keys h2 { margin-bottom: 0.4em; } #keys dl { row-gap: 0.4em; } }
 /* In a low window the panel comes down to the row, and through glass both would be read at once. */
@@ -275,6 +277,7 @@ body:has(#menu[open]) :is(#more, #help-button), body:has(:is(#help, #music, #com
 #menu .row-action .row-title { color: var(--cream); font-weight: 500; }
 #menu .row-action .row-sub { font-size: 0.84em; color: var(--ash); font-weight: 400; }
 #menu .row-action .row-state { flex: none; font-size: 0.86em; color: var(--ash); padding: 0.12em 0.5em; border-radius: 99px; border: 1px solid rgb(245 235 221 / 0.2); }
+#menu .row-action .time { font-size: 0.9em; }
 #menu .row-action[aria-pressed="true"] .row-state { color: #fff; font-weight: 600; background: rgb(245 235 221 / 0.14); border-color: rgb(245 235 221 / 0.42); }
 #menu .row-action[aria-pressed="true"] > span:first-of-type { color: #fff; font-weight: 600; }
 #menu .row-action svg:last-child { width: 1.05em; height: 1.05em; color: var(--ash); }
@@ -516,15 +519,18 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   #menu .video-hint { position: static; min-height: 0; margin-top: 8px; padding: 6px 4px; background: transparent; }
 
   /* Help tab links legible on dark surface with touch-sized tap area. */
-  #menu .menu-help a { display: inline-block; padding: 10px 2px; }
+  #menu .menu-help a { display: inline-block; padding: 14px 0; }
+  #menu .menu-help .about-line a { min-width: 44px; padding: 14px 4px; text-align: center; }
+  #menu .menu-help .credit-line a { min-width: 44px; text-align: right; }
   #menu .menu-help > button.solid { min-height: 48px; font-size: 14px; }
 
   /* First-run #music & consent dialogs: 48dp targets and top-left fuchsia block on #first-languages. */
   #music, #comics { width: min(32rem, calc(100vw - var(--pad-left) - var(--pad-right) - 16px)); max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom) - 16px); padding: 20px 18px; font-size: 15px; }
   #first-languages { gap: 12px; }
-  #first-languages button { position: relative; min-height: 48px; padding: 12px 16px; }
+  #first-languages button, #languages button { position: relative; min-height: 48px; padding: 12px 16px; }
   #first-languages button[aria-pressed="true"] { color: var(--cream); text-decoration: none; }
-  #first-languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 8px; left: 16px; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
+  #first-languages button[aria-pressed="true"]::after, #languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 8px; left: 16px; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
+  #to-music button { min-height: 48px; padding: 12px 18px; }
   #folders label, #comics .folders label { min-height: 52px; padding: 10px 6px; gap: 0 12px; }
   #folders input, #look-up input, #comics .folders input { width: 22px; height: 22px; }
   #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #music-retry, #to-comics, #comics .row button { min-height: 48px; min-width: 96px; padding: 12px 18px; }
@@ -577,16 +583,20 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
     font-size: 14.5px;
     transform-origin: 100% 0;
   }
-  #music, #comics { padding: 14px 20px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
-  #music .logo { width: 2em; height: 2em; margin-bottom: 0.3em; }
-  #music > .row, #comics > .row { position: sticky; bottom: 0; margin: 12px -20px 0; padding: 10px 20px calc(10px + var(--safe-bottom)); border-top: 1px solid rgb(245 235 221 / 0.1); background: rgb(17 14 21 / 0.97); }
+  #music, #comics { padding: 10px 20px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
+  #music .logo { width: 1.6em; height: 1.6em; margin-bottom: 0.2em; }
+  #first-languages { margin: 0.15em 0; }
+  #music h2.medium { margin-top: 0.35em; }
+  #music-says, #comics .says { margin: 0.15em 0 0.35em; }
+  #add, #comics .add { margin: 0.35em 0 0.55em; }
+  #music > .row, #comics > .row { position: sticky; bottom: 0; z-index: 2; margin: 6px -20px 0; padding: 6px 20px calc(6px + var(--safe-bottom)); border-top: 1px solid rgb(245 235 221 / 0.1); background: rgb(17 14 21); }
 }
 
 /* --- Comics and manga --- */
 .row:has(> #to-comics[hidden]) { display: none; }
 /* A volume is out of the shelf: what is over the shelf waits until it is back. */
 body.reading :is(#views, #media, #close-up, #fresh, #more, #help-button, #guides, #hint, #tutorial) { visibility: hidden; }
-body.reading #note { z-index: 11; }
+body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; top: max(18px, var(--pad-top, 18px)); bottom: auto; }
 /* Which way a series is read, asked over its first volume. */
 .comic-ask { position: fixed; inset: auto 0 max(18px, calc(var(--pad-bottom, 0px) + 12px)); margin: 0 auto; width: min(26rem, calc(100vw - 24px)); padding: 1.1em 1.2em; border-radius: 1.4em; text-align: center; font-size: max(var(--ui), 0.9375rem); background: rgb(17 14 21 / 0.94); }
 .comic-ask::backdrop { background: none; }
