@@ -15,6 +15,7 @@ uniform float uOpenSign;
 uniform vec2 uSize;      // face width and height in centimetres
 uniform vec2 uScreen;    // framebuffer pixels
 uniform float uSoftPad;  // outward edge expansion in pixels (0 when hardware MSAA is active)
+uniform float uAlone;    // whether a cover is seen without its spine, and ends at its hinge
 #ifdef BLOCK
 uniform vec3 uBlock;     // half extents of the page block in centimetres
 #endif
@@ -69,7 +70,7 @@ void main() {
       vUv.x += (uv.x < 0.5 ? -1.0 : 1.0) * cm / span;
     }
 #else
-    if (abs(aPad.x) > 0.5) {
+    if (abs(aPad.x) > 0.5 && (bend > 0.5 || uAlone > 0.5)) {
       vec4 c1 = mvp * vec4(pos + vec3(aPad.x, 0.0, 0.0), 1.0);
       float px = length((c1.xy / c1.w - ndc0) * uScreen * 0.5);
       float cm = min(uSize.x * 0.08, uSoftPad / max(px, 0.001));
@@ -163,6 +164,8 @@ uniform float uSheen;
 uniform float uCreased;
 uniform float uRim;
 uniform float uCard;     // how thick the card is, in centimetres
+uniform float uAlone;
+uniform float uAway;     // whether this side of the volume is turned away: of it only the cut edge is seen, behind the pages
 uniform float uFlatness;
 uniform float uFocus;
 uniform float uSoftPad;
@@ -179,10 +182,10 @@ void main() {
   if (vBend > 1.5) {
     // The card itself, where it was cut: a little lighter than the pages, and hardly any of its ink. Its inner side is in their shade.
     bool within = vBend > 3.5;
-    float pixels = within ? 2.0 : uCard / max(length(fwidth(vLocal.xz)), 1e-5);
-    // Thinner than a pixel it would turn to dots: it is as the pages beside it, and with nothing to average it, left to the soft outlines.
-    if (uSoftPad > 0.001 && pixels < 1.3) discard;
-    vec3 core = mix(ink, mix(vec3(0.66, 0.59, 0.46), vec3(0.90, 0.875, 0.81), smoothstep(0.3, 1.2, pixels)), 0.92);
+    float pixels = uCard / max(length(fwidth(vLocal.xz)), 1e-5);
+    // Thinner than a pixel it would turn to dots: it is as the pages beside it, and behind them, with nothing to average it, their soft outline is enough.
+    if (uSoftPad > 0.001 && uAway > 0.5 && pixels < 1.3) discard;
+    vec3 core = mix(ink, mix(vec3(0.66, 0.59, 0.46), vec3(0.90, 0.875, 0.81), within ? 1.0 : smoothstep(0.3, 1.2, pixels)), 0.92);
     gl_FragColor = vec4(core * (within ? 0.44 : 0.84) * (falls(n) * 0.92 + 0.12) * (1.0 + 0.4 * uFocus), 1.0);
     return;
   }
@@ -273,7 +276,7 @@ void main() {
     alpha = clamp(edge.y / px.y + 0.5, 0.0, 1.0);
     alpha = min(alpha, smoothstep(0.0, max(fwidth(facing) * 1.3, 0.08), facing));
 #else
-    alpha = clamp(min(bend > 0.5 ? edge.x / px.x : 1.0, edge.y / px.y) + 0.5, 0.0, 1.0);
+    alpha = clamp(min(bend > 0.5 || uAlone > 0.5 ? edge.x / px.x : 1.0, edge.y / px.y) + 0.5, 0.0, 1.0);
 #endif
     if (alpha <= 0.004) discard;
   }
@@ -305,7 +308,7 @@ void main() {
 }`,
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {
-      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uRoom: { value: room }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uGloss: { value: gloss }, uSheen: { value: sheen }, uCreased: { value: creased }, uRim: { value: rim }, uCard: { value: thick },
+      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uRoom: { value: room }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uGloss: { value: gloss }, uSheen: { value: sheen }, uCreased: { value: creased }, uRim: { value: rim }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uOpenSign: { value: openSign },
       uScreen: { value: screen }, uSoftPad: { value: 0 }
     },
@@ -365,7 +368,7 @@ void main() {
     uniforms: {
       uRoom: { value: room }, uMap: { value: map }, uGutterSide: { value: gutterSide }, uFlatness: { value: 0 }, uBlock: { value: block ?? [1, 1, 1] },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: openSign },
-      uSize: { value: [1, 1] }, uScreen: { value: screen }, uSoftPad: { value: 0 }
+      uSize: { value: [1, 1] }, uScreen: { value: screen }, uSoftPad: { value: 0 }, uAlone: { value: 0 }
     },
     side: FrontSide, ...(block ? { transparent: true, blending: NormalBlending, depthWrite: true } : {})
   })
@@ -382,7 +385,7 @@ void main() {
   vec3 r = reflect(-v, n);
   gl_FragColor = vec4(vec3(0.20, 0.205, 0.215) * falls(n) + vec3(0.93, 0.96, 1.0) * (room(r, 0.09) * 0.24 + room(r, 0.4) * 0.12), 1.0);
 }`,
-    uniforms: { uRoom: { value: room }, uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: -1 }, uSize: { value: [1, 1] }, uScreen: { value: new Vector2(1, 1) }, uSoftPad: { value: 0 } },
+    uniforms: { uRoom: { value: room }, uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: -1 }, uSize: { value: [1, 1] }, uScreen: { value: new Vector2(1, 1) }, uSoftPad: { value: 0 }, uAlone: { value: 0 } },
     side: FrontSide
   })
 }

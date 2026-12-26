@@ -221,7 +221,7 @@ function buildSoftCover({ width, height, thickness, card, spineSide, bevel, fron
       const ux = xs[i]
       const x = xStart + dir * (ux * width)
       const edgeX = i === xs.length - 1 ? 1 : 0
-      const padX = edgeX * dir // by the spine it goes on
+      const padX = i === 0 ? -dir : edgeX * dir
       const drop = edgeX * bevel * 0.65
       const z = zFace + zSign * -drop
 
@@ -330,7 +330,8 @@ function buildMangaSpine(m) {
   // As the cover opens the card goes on turning at its hinge: this is what is there between the cover and the first page.
   const [x, inner, u] = [s * halfW, s * (halfW - card), across(halfD)]
   const same = [[u, 0], [u, 0], [u, 1], [u, 1]]
-  facets.add([[x, -halfH, halfD - card], [x, -halfH, halfD], [x, halfH, halfD], [x, halfH, halfD - card]], [-s, 0, 0], same, [WITHIN, WITHIN, WITHIN, WITHIN])
+  const edge = halfD - 0.004 // not on the very line where the covers meet the spine
+  facets.add([[x, -halfH, halfD - card], [x, -halfH, edge], [x, halfH, edge], [x, halfH, halfD - card]], [-s, 0, 0], same, [WITHIN, WITHIN, WITHIN, WITHIN])
   for (const up of [-1, 1]) {
     const y = up * (halfH - 0.003)
     const end = [u, up < 0 ? 0 : 1]
@@ -666,7 +667,7 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
       const u = i / segsX
       const x = xStart + dir * (u * width)
       const z = zAt(u, v)
-      const padX = !behind && i === segsX ? dir : 0 // by the spine it goes on
+      const padX = behind ? 0 : i === 0 ? -dir : i === segsX ? dir : 0
 
       // Analytic finite-difference tangent normals so glossy highlights glide smoothly over the curve!
       const eps = 0.01
@@ -794,7 +795,8 @@ function buildComicSpine(m) {
   const same = [[0.5, 0], [0.5, 0], [0.5, 1], [0.5, 1]]
   const within = [WITHIN, WITHIN, WITHIN, WITHIN]
   facets.add([[x0, -top, z], [x1, -top, z], [x1, top, z], [x0, top, z]], [0, 0, 1], same, within)
-  facets.add([[x, -halfH, z], [x, -halfH, deep], [x, halfH, deep], [x, halfH, z]], [-s, 0, 0], same, within)
+  const edge = deep - sheet * 0.2 // not on the very line where the cover meets the fold
+  facets.add([[x, -halfH, z], [x, -halfH, edge], [x, halfH, edge], [x, halfH, z]], [-s, 0, 0], same, within)
   return mergeSimple([facets.done(), geo])
 }
 

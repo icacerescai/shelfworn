@@ -307,6 +307,9 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   function setView(localEye, softPad) {
     const pad = Math.abs(frontPivot.rotation.y) < 0.01 ? softPad : 0
     for (const m of [frontMat, backMat, spineMat, blockMat]) m.uniforms.uSoftPad.value = pad
+    const spineAway = localEye.x * metrics.spineSide < width / 2
+    frontMat.uniforms.uAlone.value = backMat.uniforms.uAlone.value = spineAway ? 1 : 0
+    for (const [m, away] of /** @type {const} */ ([[frontMat, localEye.z < thickness / 2], [backMat, localEye.z > -thickness / 2], [spineMat, spineAway]])) m.uniforms.uAway.value = away ? 1 : 0
     const faces = /** @type {[Mesh, number][]} */ ([
       [frontMesh, localEye.z],
       [backMesh, -localEye.z],
