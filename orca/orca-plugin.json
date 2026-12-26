@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 2,
+  "id": "shelfworn",
+  "name": "Shelfworn",
+  "description": "Browse and play local music folders as 3D CD jewel cases in Orca, and view Windows Now Playing sessions.",
+  "version": "0.4.0",
+  "engines": { "orca": ">=1.4.320" },
+  "execution": "trusted-worker",
+  "main": "worker/main.mjs",
+  "capabilities": [],
+  "contributes": {
+    "panels": [
+      { "id": "now-playing", "title": "Now Playing", "icon": "play", "entry": "panel/now-playing.html", "ui": "html", "whenHidden": "close" },
+      { "id": "local-library", "title": "Shelfworn Local", "icon": "book", "entry": "panel/local.html", "ui": "html", "whenHidden": "keep" }
+    ]
+  }
+}

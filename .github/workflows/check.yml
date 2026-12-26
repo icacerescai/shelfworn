@@ -27,6 +27,7 @@ jobs:
       site: ${{ steps.plan.outputs.site }}
       upgrade: ${{ steps.plan.outputs.upgrade }}
       android: ${{ steps.plan.outputs.android }}
+      orca: ${{ steps.plan.outputs.orca }}
     steps:
       # A pull request is checked as it would be once merged: the commit before that one is what it goes on top of.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -219,9 +220,30 @@ jobs:
     if: needs.plan.outputs.android == 'true'
     uses: ./.github/workflows/android.yml
 
+  orca:
+    needs: plan
+    if: needs.plan.outputs.orca == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with: { dotnet-version: '10.0.x' }
+      - run: npm run orca:build
+      - name: Build and run native SMTC fixtures
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'shelfworn-orca-fixtures'
+          dotnet publish orca/test/fixtures/Fixtures.csproj --configuration Release --output $out
+          & (Join-Path $out 'Shelfworn.Fixtures.exe')
+          "SHELFWORN_FIXTURE_EXE=$(Join-Path $out 'Shelfworn.Fixtures.exe')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - run: node --test "orca/test/now-playing/*.test.mjs" "orca/test/local/*.test.mjs" "orca/test/packaging.test.mjs"
+
   # One answer for all of it. What was left out is what the plan left out.
   all:
-    needs: [plan, quick, site, page-keys, page-looks, page-hand, page-closer, page-trouble, program, upgrade, android]
+    needs: [plan, quick, site, page-keys, page-looks, page-hand, page-closer, page-trouble, program, upgrade, android, orca]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -230,7 +252,7 @@ jobs:
     steps:
       - run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
-          jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 5 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
+          jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 6 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
 
   # The APK that somebody signs and publishes has its name only here: on main, once all the rest is right.
   apk:

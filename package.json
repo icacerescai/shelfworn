@@ -16,6 +16,8 @@
     "web:check": "node web/tools/check.mjs",
     "web:flow": "node web/tools/flow.mjs",
     "android:web": "node android/web/build.mjs",
+    "orca:build": "node orca/build.mjs",
+    "orca:test": "node orca/tools/run-tests.mjs",
     "typecheck": "tsc -p .",
     "lint": "eslint .",
     "test": "node --test \"test/*.test.mjs\"",

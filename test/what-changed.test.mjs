@@ -10,6 +10,7 @@ test('a change runs what it can break', () => {
   assert.deepEqual(groupsFor(['web/index.html']), ['site'])
   assert.deepEqual(groupsFor(['android/app/src/main/java/dev/shelfworn/android/Deck.kt']), ['android'])
   assert.deepEqual(groupsFor(['android/web/build.mjs']), ['page', 'android'])
+  assert.deepEqual(groupsFor(['orca/panel/src/local/main.js']), ['orca'])
   assert.deepEqual(groupsFor(['desktop/main.mjs', 'docs/guide.md']), ['program', 'upgrade'])
 })
 

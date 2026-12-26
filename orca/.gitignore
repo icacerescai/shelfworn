@@ -1,0 +1,10 @@
+panel/panel.js
+panel/local.js
+panel/feeder-worker.js
+panel/reel-worklet.js
+panel/assets/
+worker/build-identity.mjs
+native/bin/
+native/obj/
+test/fixtures/bin/
+test/fixtures/obj/
