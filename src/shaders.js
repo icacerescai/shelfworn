@@ -126,19 +126,19 @@ void main() {
   col *= 1.0 - 0.35 * smoothstep(0.988, 1.0, r);
   col += 0.12 * band(r, 0.302, 0.306, 0.0015);
 #ifdef WORN
-  if (uWear > 0.0) {
-    vec2 duv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * (q * 0.55) + uWearSeed.xy + vec2(0.37, 0.61);
+  if (uWear > 0.30) {
+    vec2 duv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * (q * 0.72) + uWearSeed.xy + vec2(0.37, 0.61);
     vec4 dtex = texture2D(uWearMap, duv);
-    float dCut = 0.96 - uWear * 0.22;
-    float dHair = dtex.b * smoothstep(dCut, dCut + 0.16, dtex.a) * smoothstep(0.15, 0.85, uWear) * step(0.34, r) * (1.0 - smoothstep(0.95, 0.99, r));
-    if (dHair > 0.005) {
+    float dCut = 0.98 - uWear * 0.12;
+    float dHair = dtex.b * smoothstep(dCut, dCut + 0.12, dtex.a) * smoothstep(0.30, 0.95, uWear) * step(0.34, r) * (1.0 - smoothstep(0.95, 0.99, r));
+    if (dHair > 0.01) {
       vec2 wdir = dtex.rg * 2.0 - 1.0;
       vec2 across = vec2(wdir.x * uWearSeed.z + wdir.y * uWearSeed.w, -wdir.x * uWearSeed.w + wdir.y * uWearSeed.z);
       across = mat2(c, -s, s, c) * across;
       vec3 t1 = abs(n.y) < 0.99 ? normalize(vec3(n.z, 0.0, -n.x)) : vec3(1.0, 0.0, 0.0);
       vec3 t2 = cross(n, t1);
       vec3 leaned = normalize(n + 0.35 * (t1 * across.x + t2 * across.y));
-      col += dHair * room(reflect(-v, leaned), 0.12) * 0.045;
+      col += dHair * room(reflect(-v, leaned), 0.07) * 0.018;
     }
   }
 #endif
@@ -207,19 +207,19 @@ void main() {
   col = mix(col, ring, inner);
   col *= 1.0 - 0.5 * smoothstep(0.985, 1.0, r);
 #ifdef WORN
-  if (uWear > 0.0) {
+  if (uWear > 0.25) {
     float cs = cos(uSpin), sn = sin(uSpin);
     vec2 q = mat2(cs, sn, -sn, cs) * p;
-    vec2 duv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * (q * 0.55) + uWearSeed.xy + vec2(0.71, 0.23);
+    vec2 duv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * (q * 0.72) + uWearSeed.xy + vec2(0.71, 0.23);
     vec4 dtex = texture2D(uWearMap, duv);
-    float dCut = 0.96 - uWear * 0.24;
-    float dHair = dtex.b * smoothstep(dCut, dCut + 0.16, dtex.a) * smoothstep(0.12, 0.85, uWear) * step(0.36, r) * (1.0 - smoothstep(0.95, 0.99, r));
-    if (dHair > 0.005) {
+    float dCut = 0.98 - uWear * 0.14;
+    float dHair = dtex.b * smoothstep(dCut, dCut + 0.12, dtex.a) * smoothstep(0.25, 0.95, uWear) * step(0.36, r) * (1.0 - smoothstep(0.95, 0.99, r));
+    if (dHair > 0.01) {
       vec2 wdir = dtex.rg * 2.0 - 1.0;
       vec2 across = vec2(wdir.x * uWearSeed.z + wdir.y * uWearSeed.w, -wdir.x * uWearSeed.w + wdir.y * uWearSeed.z);
       across = mat2(cs, -sn, sn, cs) * across;
       vec3 leaned = normalize(n + 0.38 * (ax * across.x + ay * across.y));
-      col += dHair * vec3(0.90, 0.94, 1.0) * room(reflect(-v, leaned), 0.10) * 0.06;
+      col += dHair * vec3(0.90, 0.94, 1.0) * room(reflect(-v, leaned), 0.07) * 0.028;
     }
   }
 #endif
@@ -255,15 +255,16 @@ void main() {
   vec3 col = uBlank > 1.5 && gl_FrontFacing ? texture2D(uLabel, vec2(0.02, vUv.y)).rgb : printed ? t.rgb : bare;
 #ifdef WORN
   if (printed && uWear > 0.0) {
+    float wp = pow(uWear, 0.80);
     float sNoise = texture2D(uWearMap, vec2(vUv.x * 0.35 + uWearSeed.x, vUv.y * 1.4 + uWearSeed.y)).a;
     float endDist = min(vUv.y, 1.0 - vUv.y);
-    float endReach = (0.03 + 0.085 * uWear) * (0.55 + 0.9 * sNoise);
-    float endRub = (1.0 - smoothstep(0.0, endReach, endDist)) * uWear;
+    float endReach = (0.04 + 0.09 * wp) * (0.55 + 0.9 * sNoise);
+    float endRub = (1.0 - smoothstep(0.0, endReach, endDist)) * wp;
     float foldDist = min(clamp(across, 0.0, 1.0), 1.0 - clamp(across, 0.0, 1.0));
-    float foldRub = (1.0 - smoothstep(0.0, 0.03 + 0.06 * uWear, foldDist)) * smoothstep(0.45, 0.85, sNoise) * uWear * 0.42;
-    float spineRub = clamp(endRub * 0.72 + foldRub, 0.0, 0.72);
+    float foldRub = (1.0 - smoothstep(0.0, 0.035 + 0.065 * wp, foldDist)) * smoothstep(0.42, 0.82, sNoise) * wp * 0.48;
+    float spineRub = clamp(endRub * 0.82 + foldRub, 0.0, 0.82);
     float paperLuma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    vec3 pulp = mix(vec3(0.30, 0.28, 0.24), vec3(0.68, 0.65, 0.59), smoothstep(0.08, 0.42, paperLuma));
+    vec3 pulp = mix(vec3(0.34, 0.32, 0.28), vec3(0.74, 0.71, 0.65), smoothstep(0.08, 0.42, paperLuma));
     col = mix(col, pulp, spineRub);
   }
 #endif
@@ -480,47 +481,66 @@ void main() {
   }
 #ifdef WORN
   if (uWear > 0.0) {
-    // Only outer front/back faces accumulate face hairlines and scuffs; the protected interior stays clean.
+    float wp = pow(uWear, 0.80);
+    // Only outer front/back faces accumulate face scuffs and hairlines; the protected interior stays clean.
     float outerFace = plate * smoothstep(0.53, 0.59, abs(vLocal.z));
     // Shared wear map, offset and rotated by this album's fixed seed so its marks only grow and never move.
-    vec2 wpos = (vLocal.xy + vLocal.z * vec2(1.7, 1.3)) / 9.5;
+    vec2 wpos = (vLocal.xy + vLocal.z * vec2(1.7, 1.3)) / 13.5;
     vec2 wuv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * wpos + uWearSeed.xy;
     vec4 wtex = texture2D(uWearMap, wuv);
+    // Real rub zones: outer edges, lower half (shelf slide), near the spine, and finger-open right edge.
+    float lower = smoothstep(1.8, -5.8, vLocal.y);
+    float openSide = smoothstep(2.6, 6.9, vLocal.x);
+    float spineSide = smoothstep(-2.8, -6.9, vLocal.x);
+    float perim = smoothstep(0.42, 0.98, max(abs(vLocal.x) / 7.1, abs(vLocal.y) / 6.2));
+    float rubZone = min(1.0, max(max(perim, lower * 0.72), max(openSide * 0.85, spineSide * 0.78)));
+    float order = wtex.a * 0.64 + rubZone * 0.36;
+
+    // 1. Primary cue: frosted, whitened corners and a soft broken pale line along the outer edges.
+    float exOuter = smoothstep(5.65, 7.06, abs(vLocal.x));
+    float exHinge = smoothstep(0.90, 0.0, abs(vLocal.x + 5.6));
+    float eyOuter = smoothstep(4.75, 6.16, abs(vLocal.y));
+    float rimLineX = smoothstep(6.74, 7.06, abs(vLocal.x));
+    float rimLineY = smoothstep(5.84, 6.16, abs(vLocal.y));
+    float rimLineHinge = smoothstep(0.28, 0.0, abs(vLocal.x + 5.6)) * smoothstep(0.45, 0.59, vLocal.z);
+    // Organic broken modulation along edges so even at wear 1 the pale edge line stays broken rather than a solid halo.
+    float edgeBreak = smoothstep(0.76 - wp * 0.54, 1.04 - wp * 0.54, wtex.a);
+    float cornerBreak = smoothstep(0.74 - wp * 0.68, 1.06 - wp * 0.68, wtex.a);
+    float cornerMask = max(exOuter * eyOuter, exHinge * eyOuter * 0.72) * (0.44 + 0.56 * cornerBreak) * wp;
+    float edgeLine = max(max(rimLineX, rimLineY), rimLineHinge * 0.70) * (0.06 + 0.94 * edgeBreak) * wp;
+    float wallFrost = (1.0 - plate) * max(exOuter, eyOuter) * (0.10 + 0.90 * edgeBreak) * wp;
+    float onOuter = max(outerFace, 1.0 - plate);
+    float frost = onOuter * clamp(cornerMask * 1.18 + edgeLine * 0.74 + wallFrost * 0.48, 0.0, 1.0);
+
+    // 2. Secondary cue: large, very soft hazy satin scuffs across handling zones of the outer face.
+    float scuff = outerFace * smoothstep(1.04 - wp * 0.96, 1.04 - wp * 0.96 + 0.40, order) * wp * (0.28 + 0.72 * rubZone);
+    if (frost + scuff > 0.002) {
+      float broadRoom = room(refl, 0.60);
+      // Frosted polystyrene scatters light diffusely as well as broadly, creating unmistakable whitened corners & pale rim.
+      vec3 frostCol = vec3(0.86, 0.87, 0.89);
+      float frostLit = (0.14 + 0.24 * broadRoom + 0.16 * (1.0 - facing)) * mix(1.05, 0.95, uClose);
+      col += frostCol * frost * frostLit;
+      through *= 1.0 - frost * 0.34;
+      // Large, very soft cloudy scuffs: subtle satin haze that stays clean and keeps covers readable.
+      float scuffLit = (0.022 + 0.095 * broadRoom * (0.55 + 0.45 * (1.0 - facing)) + 0.028 * (1.0 - facing)) * mix(1.05, 0.92, uClose);
+      col += vec3(0.92, 0.92, 0.91) * scuff * scuffLit;
+      through *= 1.0 - scuff * 0.14;
+    }
+
+    // 3. Tertiary cue: long, very fine hairlines in loose crossing groups that nearly vanish until light runs along them.
     float onset = smoothstep(0.0, 0.04, uWear);
-    float cut = 1.0 - uWear * 1.08;
-    // Low-frequency wear field gates hairline coverage cleanly across all mip levels without popping.
-    float hairVis = wtex.b * smoothstep(cut, cut + 0.36, wtex.a) * onset;
+    float cut = 1.02 - wp * 1.06;
+    float hairVis = wtex.b * smoothstep(cut, cut + 0.32, order) * onset;
     if (outerFace * hairVis > HAIR) {
       vec2 wdir = wtex.rg * 2.0 - 1.0;
       vec2 across = vec2(wdir.x * uWearSeed.z + wdir.y * uWearSeed.w, -wdir.x * uWearSeed.w + wdir.y * uWearSeed.z);
       vec3 t1 = abs(n.y) < 0.99 ? normalize(vec3(n.z, 0.0, -n.x)) : vec3(1.0, 0.0, 0.0);
       vec3 t2 = cross(n, t1);
-      vec3 leaned = normalize(n + 0.42 * (t1 * across.x + t2 * across.y));
-      // Fine hairlines catch the room lights as they sweep over, staying nearly invisible in shadow.
-      float caught = room(reflect(-v, leaned), 0.10);
-      float sweep = caught * (0.40 + 0.60 * smoothstep(0.08, 0.55, caught));
-      col += outerFace * hairVis * vec3(0.95, 0.97, 1.0) * sweep * mix(0.145, 0.088, uClose);
-    }
-    // Light scuffs on the outer faces, stronger toward handling edges so the cover stays readable.
-    vec2 edgeFrac = abs(vLocal.xy) / vec2(7.1, 6.2);
-    float perim = smoothstep(0.25, 0.96, max(edgeFrac.x, edgeFrac.y));
-    float scuff = outerFace * smoothstep(1.0 - uWear * 0.92, 1.0 - uWear * 0.92 + 0.38, wtex.a) * uWear * (0.35 + 0.65 * perim);
-    // Slightly rubbed corners and outer edges.
-    float ex = smoothstep(5.7, 7.08, abs(vLocal.x));
-    float ey = smoothstep(4.9, 6.18, abs(vLocal.y));
-    float rubNoise = smoothstep(0.85 - uWear * 0.80, 1.15 - uWear * 0.80, wtex.a);
-    float cornerRub = ex * ey * (0.45 + 0.55 * rubNoise) * uWear;
-    float rimRub = max(ex, ey) * (0.25 + 0.75 * rubNoise) * uWear;
-    float onOuter = max(outerFace, 1.0 - plate);
-    float rubWeight = onOuter * (cornerRub * 0.92 + rimRub * (0.24 + 0.50 * (1.0 - plate)));
-    if (scuff + rubWeight > 0.002) {
-      float broadRoom = room(refl, 0.56);
-      float scuffLit = broadRoom * (0.040 + 0.068 * (1.0 - facing)) + 0.006 * (1.0 - facing);
-      col += scuff * vec3(0.95, 0.94, 0.92) * scuffLit * mix(1.0, 0.85, uClose);
-      through *= 1.0 - scuff * 0.06;
-      float edgeFrost = rubWeight * (0.28 + 0.72 * broadRoom);
-      col += vec3(0.95, 0.94, 0.91) * edgeFrost * mix(0.105, 0.082, uClose);
-      through *= 1.0 - clamp(onOuter * (cornerRub * 0.12 + rimRub * 0.055 * (1.0 - plate)), 0.0, 0.15);
+      vec3 leaned = normalize(n + 0.48 * (t1 * across.x + t2 * across.y));
+      // Tight specular lobe: hairlines nearly vanish in dark angles and glint sharply when a light panel runs along them.
+      float caught = room(reflect(-v, leaned), 0.06);
+      float sweep = caught * smoothstep(0.18, 0.85, caught);
+      col += outerFace * hairVis * vec3(0.96, 0.98, 1.0) * sweep * mix(0.14, 0.11, uClose);
     }
   }
 #endif

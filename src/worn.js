@@ -81,28 +81,28 @@ function periodicNoise(rand, period) {
 /**
  * Shared seamless tileable wear map for all CD cases (uploaded once to the GPU, never per album).
  * - R, G: hairline lean normal perpendicular to each scratch, encoded in 0..255 (128 = flat)
- * - B: hairline coverage/intensity in 0..255 (mipmaps cleanly without shifting birth order)
- * - A: seamless low-frequency organic wear order / scuff field in 0..255 (invariant across mip levels)
- * Thresholding the smooth A field against `(1 - wear)` gates both hairlines and scuffs so marks
+ * - B: hairline coverage/intensity in 0..255 (long, varying-length fine hairlines in loose crossing groups)
+ * - A: seamless large, very soft low-frequency scuff / wear-order field in 0..255 (invariant across mip levels)
+ * Thresholding the smooth A field (biased by case rub zones) against `(1 - wear)` guarantees marks
  * strictly only grow and never move as wear increases, at any screen size or mip level.
  * @param {number} [size]
  * @returns {WearMap}
  */
 export function wearMap(size = 1024) {
-  const rand = seeded('shelfworn:shared-wear-map-v2')
+  const rand = seeded('shelfworn:shared-wear-map-v3')
   const data = new Uint8Array(size * size * 4)
 
-  // Fill neutral normal (128, 128), zero hairline coverage (0), and seamless multi-octave wear field in alpha.
-  const n1 = periodicNoise(rand, 4)
-  const n2 = periodicNoise(rand, 9)
-  const n3 = periodicNoise(rand, 18)
+  // Fill neutral normal (128, 128), zero hairline coverage (0), and large very soft scuff clouds in alpha.
+  const n1 = periodicNoise(rand, 2)
+  const n2 = periodicNoise(rand, 4)
+  const n3 = periodicNoise(rand, 9)
   for (let y = 0; y < size; y++) {
     const v = y / size
     for (let x = 0; x < size; x++) {
       const u = x / size
-      const raw = n1(u, v) * 0.54 + n2(u, v) * 0.30 + n3(u, v) * 0.16
-      // Spread smoothly across [0, 1] so wear 0.3 / 0.6 / 1.0 reveal marks evenly without sudden jumps.
-      const scuff = clamp01((raw - 0.16) / 0.68)
+      const raw = n1(u, v) * 0.56 + n2(u, v) * 0.30 + n3(u, v) * 0.14
+      // Broad, soft organic cloud field spanning [0, 1] cleanly so wear 0.3 / 0.6 / 1.0 progress evenly.
+      const scuff = clamp01((raw - 0.18) / 0.64)
       const i = (y * size + x) * 4
       data[i] = 128
       data[i + 1] = 128
@@ -111,65 +111,79 @@ export function wearMap(size = 1024) {
     }
   }
 
-  // Fine hairlines: stored as coverage in B and perpendicular lean normal in R, G.
-  const COUNT = 560
+  // Fine hairlines in loose crossing groups with wide length variation (long sweeping shelf-slide lines,
+  // medium handling arcs, and occasional fine companion wisps), leaving clean breathing space between groups.
+  const GROUPS = 46
   const scaleK = size / 1024
-  for (let k = 0; k < COUNT; k++) {
-    // Shelf-slide bias: most hairlines run gently along horizontal or vertical slide axes, rest arbitrary.
-    let angle
+  for (let g = 0; g < GROUPS; g++) {
+    const gx = rand() * size
+    const gy = rand() * size
+    // Shelf-slide and wiping directions: horizontal/vertical biases plus organic diagonal sweeps that cross loosely.
+    let baseAngle
     const pick = rand()
-    if (pick < 0.38) angle = (rand() - 0.5) * 0.62 // horizontal shelf-slide
-    else if (pick < 0.70) angle = Math.PI / 2 + (rand() - 0.5) * 0.62 // vertical handling/slide
-    else angle = rand() * Math.PI * 2
-    if (rand() < 0.5) angle += Math.PI
+    if (pick < 0.36) baseAngle = (rand() - 0.5) * 0.42
+    else if (pick < 0.66) baseAngle = Math.PI / 2 + (rand() - 0.5) * 0.42
+    else baseAngle = rand() * Math.PI * 2
+    if (rand() < 0.5) baseAngle += Math.PI
 
-    const len = (0.014 + rand() ** 2.3 * 0.092) * size
-    const x0 = rand() * size
-    const y0 = rand() * size
-    const bend = (rand() - 0.5) * len * 0.22
-    const cosA = Math.cos(angle)
-    const sinA = Math.sin(angle)
-    const x1 = x0 + cosA * len
-    const y1 = y0 + sinA * len
-    const cx = (x0 + x1) * 0.5 - sinA * bend
-    const cy = (y0 + y1) * 0.5 + cosA * bend
-    const strength = 0.55 + rand() * 0.45
-    const radius = Math.max(0.50, (0.62 + rand() * 0.30) * scaleK)
-    const steps = Math.max(6, Math.ceil(len * 1.6))
+    const members = 3 + Math.floor(rand() * 6) // 3..8 fine lines per loose group
+    const spread = (0.025 + rand() * 0.085) * size
+    for (let m = 0; m < members; m++) {
+      const angle = baseAngle + (rand() - 0.5) * 0.24 // loose fan, not rigid parallel stripes
+      const cosA = Math.cos(angle)
+      const sinA = Math.sin(angle)
+      // Wide length variation: long sweeping hairlines (0.24..0.62 of tile) mixed with medium (0.10..0.26) and short wisps (0.035..0.11).
+      const tier = rand()
+      const len = (tier < 0.34 ? 0.24 + rand() * 0.38 : tier < 0.72 ? 0.10 + rand() * 0.16 : 0.035 + rand() * 0.075) * size
+      const acrossOff = (rand() - 0.5) * spread
+      const alongOff = (rand() - 0.5) * spread * 0.7
+      const mx = gx - sinA * acrossOff + cosA * alongOff
+      const my = gy + cosA * acrossOff + sinA * alongOff
+      const x0 = mx - cosA * (len * 0.5)
+      const y0 = my - sinA * (len * 0.5)
+      const x1 = mx + cosA * (len * 0.5)
+      const y1 = my + sinA * (len * 0.5)
+      // Very gentle natural arc; long hairlines curve softly rather than zig-zagging.
+      const bend = (rand() - 0.5) * len * 0.14
+      const cx = (x0 + x1) * 0.5 - sinA * bend
+      const cy = (y0 + y1) * 0.5 + cosA * bend
+      const strength = 0.42 + rand() * 0.58
+      const radius = Math.max(0.42, (0.45 + rand() * 0.25) * scaleK)
+      const steps = Math.max(10, Math.ceil(len * 1.4))
 
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps
-      const mt = 1 - t
-      const px = mt * mt * x0 + 2 * mt * t * cx + t * t * x1
-      const py = mt * mt * y0 + 2 * mt * t * cy + t * t * y1
-      // Local tangent along the quadratic curve -> perpendicular normal for anisotropic specular glint.
-      const tx = 2 * mt * (cx - x0) + 2 * t * (x1 - cx)
-      const ty = 2 * mt * (cy - y0) + 2 * t * (y1 - cy)
-      const tl = Math.hypot(tx, ty) || 1
-      const nx = -ty / tl
-      const ny = tx / tl
-      const encR = Math.round(128 + nx * 127)
-      const encG = Math.round(128 + ny * 127)
-      // Taper gently at both ends so hairlines look wispy and natural, never cut off.
-      const endFade = smooth(0, 0.24, t) * smooth(0, 0.24, 1 - t)
-      const reach = Math.ceil(radius + 0.5)
-      const ix0 = Math.floor(px)
-      const iy0 = Math.floor(py)
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps
+        const mt = 1 - t
+        const px = mt * mt * x0 + 2 * mt * t * cx + t * t * x1
+        const py = mt * mt * y0 + 2 * mt * t * cy + t * t * y1
+        const tx = 2 * mt * (cx - x0) + 2 * t * (x1 - cx)
+        const ty = 2 * mt * (cy - y0) + 2 * t * (y1 - cy)
+        const tl = Math.hypot(tx, ty) || 1
+        const nx = -ty / tl
+        const ny = tx / tl
+        const encR = Math.round(128 + nx * 127)
+        const encG = Math.round(128 + ny * 127)
+        // Long soft tapers at both ends so hairlines feather naturally into the plastic.
+        const endFade = smooth(0, 0.22, t) * smooth(0, 0.22, 1 - t)
+        const reach = Math.ceil(radius + 0.5)
+        const ix0 = Math.floor(px)
+        const iy0 = Math.floor(py)
 
-      for (let dy = -reach; dy <= reach; dy++) {
-        for (let dx = -reach; dx <= reach; dx++) {
-          const dist = Math.hypot(ix0 + dx + 0.5 - px, iy0 + dy + 0.5 - py)
-          if (dist >= radius + 0.5) continue
-          const across = 1 - smooth(radius * 0.15, radius + 0.5, dist)
-          const p = Math.round(255 * strength * across * endFade)
-          if (p <= 0) continue
-          const wx = (((ix0 + dx) % size) + size) % size
-          const wy = (((iy0 + dy) % size) + size) % size
-          const idx = (wy * size + wx) * 4
-          if (p > data[idx + 2]) {
-            data[idx] = encR
-            data[idx + 1] = encG
-            data[idx + 2] = p
+        for (let dy = -reach; dy <= reach; dy++) {
+          for (let dx = -reach; dx <= reach; dx++) {
+            const dist = Math.hypot(ix0 + dx + 0.5 - px, iy0 + dy + 0.5 - py)
+            if (dist >= radius + 0.5) continue
+            const across = 1 - smooth(radius * 0.10, radius + 0.5, dist)
+            const p = Math.round(255 * strength * across * endFade)
+            if (p <= 0) continue
+            const wx = (((ix0 + dx) % size) + size) % size
+            const wy = (((iy0 + dy) % size) + size) % size
+            const idx = (wy * size + wx) * 4
+            if (p > data[idx + 2]) {
+              data[idx] = encR
+              data[idx + 1] = encG
+              data[idx + 2] = p
+            }
           }
         }
       }
@@ -216,22 +230,32 @@ function sampleWearMap(map, u, v) {
 export function caseMarksAt(map, seed, x, y, z, wear) {
   const w = clamp01(wear)
   if (w <= 0) return { hairline: 0, scuff: 0, cornerRub: 0, rimRub: 0 }
-  const px = (x + z * 1.7) / 9.5
-  const py = (y + z * 1.3) / 9.5
+  const wp = w ** 0.80
+  const px = (x + z * 1.7) / 13.5
+  const py = (y + z * 1.3) / 13.5
   const u = seed[2] * px - seed[3] * py + seed[0]
   const v = seed[3] * px + seed[2] * py + seed[1]
   const [, , coverage, noise] = sampleWearMap(map, u, v)
   const outer = smooth(0.53, 0.59, Math.abs(z))
   const onset = smooth(0, 0.04, w)
-  const cut = 1 - w * 1.08
-  const hairline = coverage * smooth(cut, cut + 0.36, noise) * onset * outer
-  const ex = smooth(5.7, 7.08, Math.abs(x))
-  const ey = smooth(4.9, 6.18, Math.abs(y))
-  const perim = smooth(0.25, 0.96, Math.max(Math.abs(x) / 7.1, Math.abs(y) / 6.2))
-  const scuff = smooth(1 - w * 0.92, 1 - w * 0.92 + 0.38, noise) * w * (0.35 + 0.65 * perim) * outer
-  const rubNoise = smooth(0.85 - w * 0.80, 1.15 - w * 0.80, noise)
-  const cornerRub = ex * ey * (0.45 + 0.55 * rubNoise) * w
-  const rimRub = Math.max(ex, ey) * (0.25 + 0.75 * rubNoise) * w
+  // Rub zones: outer edges, lower half (shelf slide), near spine (-5.6..-7.1), and finger-open right edge (+7.1).
+  const lower = smooth(1.8, -5.8, y)
+  const openSide = smooth(2.6, 6.9, x)
+  const spineSide = smooth(-2.8, -6.9, x)
+  const perim = smooth(0.42, 0.98, Math.max(Math.abs(x) / 7.1, Math.abs(y) / 6.2))
+  const rubZone = Math.min(1, Math.max(perim, lower * 0.72, openSide * 0.85, spineSide * 0.78))
+  const order = noise * 0.64 + rubZone * 0.36
+  const cut = 1.02 - wp * 1.06
+  const hairline = coverage * smooth(cut, cut + 0.32, order) * onset * outer
+  const scuff = smooth(1.04 - wp * 0.96, 1.04 - wp * 0.96 + 0.40, order) * wp * (0.28 + 0.72 * rubZone) * outer
+  const exOuter = smooth(5.6, 7.06, Math.abs(x))
+  const exHinge = smooth(0.95, 0.0, Math.abs(x + 5.6))
+  const ex = Math.max(exOuter, exHinge * 0.7)
+  const ey = smooth(4.7, 6.16, Math.abs(y))
+  const corner = Math.max(exOuter * ey, exHinge * ey * 0.75)
+  const rubGate = smooth(0.82 - wp * 0.86, 1.18 - wp * 0.86, noise)
+  const cornerRub = corner * (0.42 + 0.58 * rubGate) * wp
+  const rimRub = Math.max(ex, ey) * (0.20 + 0.80 * rubGate) * wp
   return { hairline, scuff, cornerRub, rimRub }
 }
 
