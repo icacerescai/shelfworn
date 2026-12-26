@@ -33,7 +33,7 @@ async function madeUp(id, n) {
   const inside = document.getElementById(name)
   const answer = await fetch(inside ? `data:image/webp;base64,${inside.textContent}` : `pages/${name}`)
   if (!answer.ok) throw new Error(name)
-  return { blob: await answer.blob(), width: 0, height: 0 }
+  return { data: await answer.arrayBuffer(), width: 0, height: 0 }
 }
 for (const volume of books) shelf.set(volume.id, { volume, picture: (n) => madeUp(volume.id, n), tells: true })
 
@@ -90,8 +90,8 @@ async function lay() {
     button.dataset.id = id
     const image = new Image()
     image.alt = ''
-    void picture(0).then(({ blob }) => {
-      covers.push(image.src = URL.createObjectURL(blob))
+    void picture(0).then(({ data }) => {
+      covers.push(image.src = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])))
     }).catch(() => {})
     const [name, place] = [document.createElement('b'), document.createElement('i')]
     name.textContent = `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`

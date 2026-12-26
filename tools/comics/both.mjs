@@ -47,13 +47,14 @@ async function open(where, books, found) {
       }
     })
     await phone.page.goto(`http://127.0.0.1:${phone.port}/`)
-    // The worker that is the library there hears this channel, as it hears the page.
+    // The worker that is the library there hears one channel, as it hears the page, and answers in that of who asked.
     const ask = (/** @type {string} */ url, body = '{}') => phone.page.evaluate((to, sent) => new Promise((done) => {
-      const channel = new BroadcastChannel('api')
+      const [channel, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
       const name = `check ${Math.random()}`
-      channel.onmessage = ({ data }) => {
+      answers.onmessage = ({ data }) => {
         if (data.answer !== name) return
         channel.close()
+        answers.close()
         done(JSON.parse(data.body))
       }
       channel.postMessage({ ask: name, url: to, method: 'POST', body: sent })

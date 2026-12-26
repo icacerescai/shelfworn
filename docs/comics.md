@@ -20,7 +20,10 @@ The direction decides the side of the spine, so in Shelf a manga stands turned r
 ## What is read, and what is kept
 
 - Of each file, the list at its end and its ComicInfo.xml; then its first page, once, for the cover. Pages are read one by one as they are needed. No file is ever read whole, on either system.
-- `comics.json` has the folders and `comics-index.json` what each file said, in the app's data folder. Small covers, the page of each volume and the directions are in the page's IndexedDB.
+- `comics.json` has the folders and `comics-index.json` what each file said, in the app's data folder. Small covers, the marks of use, the page of each volume and the directions are in the page's IndexedDB. Each is kept as it is made, and the index every second and a half, so an app closed half way goes on from there.
+- The covers in sight come first. The rest are made one at a time while the shelf is still, and only kept: nothing goes to the graphics card until a volume is near.
+- One page is open at a time in each worker (`src/reader/opener.js`), and a JPEG of over 12 million pixels is opened smaller. The worker is changed for another every 24 MB of files: a browser keeps each file that a worker was given for as long as the worker lives, and on Android that is the memory of the app itself.
+- A cover that is damaged has its volume's name in its place. One on which the app was closed three times is not opened again until its file changes.
 - What is skipped is said under its folder, in a line: CBR, CB7, PDF and EPUB, ZIPs with other things in them, damaged files, and those that are only in the cloud.
 
 ## Where it is
@@ -39,6 +42,8 @@ node tools/comics/few.mjs [menu|few|phone]                # one, two or three vo
 node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
 node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
+node tools/comics/weight.mjs                            # 25 of 630 MB with real pages, and some that go wrong: what comes first, going on after being closed, and the memory. 1.4 GB of the disk while it runs
+node tools/android-memory.mjs                           # the memory of the app on a real phone, with the comics it has
 ```
 
 ## The trial app for Android

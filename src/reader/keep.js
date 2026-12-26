@@ -56,6 +56,19 @@ export function createKeep(name = 'shelfworn-reader') {
     },
     /** @param {string} id @param {string} mark @param {Blob} file */
     keepCover: (id, mark, file) => put('smalls', ['cover', id], { mark, file }),
+    /** The marks of use of a volume, as `src/volume/wear-worker.js` made them: a few thousand bytes. @param {string} id @param {string} mark @param {boolean} rtl @returns {Promise<{ data: Uint8ClampedArray, width: number, height: number } | null>} */
+    async wear(id, mark, rtl) {
+      const kept = await answer((await base()).transaction('smalls').objectStore('smalls').get(['wear', id]))
+      if (kept?.mark !== mark || kept.rtl !== rtl) return null
+      const open = kept.file.stream().pipeThrough(new DecompressionStream('deflate-raw'))
+      const data = new Uint8ClampedArray(await new Response(open).arrayBuffer())
+      return data.length === kept.width * kept.height * 4 ? { data, width: kept.width, height: kept.height } : null
+    },
+    /** @param {string} id @param {string} mark @param {boolean} rtl @param {{ data: Uint8ClampedArray, width: number, height: number }} pixels */
+    async keepWear(id, mark, rtl, { data, width, height }) {
+      const file = await new Response(new Blob([/** @type {Uint8ClampedArray<ArrayBuffer>} */ (data)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).blob()
+      await put('smalls', ['wear', id], { mark, rtl, width, height, file })
+    },
     /** The small pages of one volume, those made of the file it is now. @param {string} id @param {string} mark @returns {import('./pages.js').Smalls} */
     smalls: (id, mark) => ({
       async all() {
@@ -70,12 +83,21 @@ export function createKeep(name = 'shelfworn-reader') {
     async sweep(shelf) {
       const marks = new Map(shelf.map((v) => [v.id, v.mark]))
       const store = (await base()).transaction('smalls').objectStore('smalls')
-      const [keys, values] = await Promise.all([answer(store.getAllKeys()), answer(store.getAll())])
-      const gone = keys.filter((key, i) => {
-        // A cover is under `['cover', id]`, a page under `[id, n]`.
+      /** By volume, what there is of it: a cover is under `['cover', id]`, its marks of use under `['wear', id]`, a page under `[id, n]`. @type {Map<string, IDBValidKey[]>} */
+      const of = new Map()
+      for (const key of await answer(store.getAllKeys())) {
         const [first, second] = /** @type {[string, string | number]} */ (key)
-        return marks.get(first === 'cover' ? String(second) : first) !== values[i].mark
-      })
+        const id = first === 'cover' || first === 'wear' ? String(second) : first
+        of.set(id, [...of.get(id) ?? [], key])
+      }
+      /** @type {IDBValidKey[]} */
+      const gone = []
+      // One volume at a time: all that is kept of a large collection is not to be in memory at once.
+      for (const [id, keys] of of) {
+        const mark = marks.get(id)
+        const kept = mark === undefined ? [] : await Promise.all(keys.map((key) => answer(store.get(key))))
+        gone.push(...keys.filter((_, i) => mark === undefined || kept[i]?.mark !== mark))
+      }
       if (gone.length) await write('smalls', (into) => gone.forEach((key) => into.delete(key)))
     }
   }

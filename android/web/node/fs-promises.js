@@ -6,7 +6,7 @@ export const DATA = '/data'
 const isOurs = (/** @type {string} */ path) => path.startsWith(`${DATA}/`)
 const HEAD = 64 * 1024 // what server/library/tags.mjs reads at once from the start of a file
 const FRESH = 3000 // milliseconds a folder's listing answers for its files: a scan asks about each just after it
-const AT_ONCE = 8 << 20 // bytes the Android half gives in one answer, as `MusicFiles.read` has it
+const AT_ONCE = 2 << 20 // bytes the Android half gives in one answer, as `MusicFiles.read` has it: it holds them whole, for each of those that ask at once
 
 /** @typedef {import('../bridge.js').Stat} Stat */
 /**

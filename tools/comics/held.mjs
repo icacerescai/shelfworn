@@ -71,14 +71,23 @@ function pretend(shelf, { slow }) {
   }
   const w = /** @type {any} */ (window)
   w.made = { late: 0, asked: 0 }
+  /** Each channel of the page, by its name: an answer comes by the one of who asked. @type {Map<string, BroadcastChannel>} */
+  const ways = new Map()
+  w.BroadcastChannel = class extends BroadcastChannel {
+    constructor(/** @type {string} */ name) {
+      super(name)
+      ways.set(name, this)
+    }
+  }
   const post = BroadcastChannel.prototype.postMessage
   BroadcastChannel.prototype.postMessage = function (/** @type {any} */ call) {
     const [, api, what, id, n] = String(call?.url ?? '').split('/')
     if (api !== 'api' || (what !== 'comics' && what !== 'comic')) return post.call(this, call)
     w.made.asked++
-    const say = (/** @type {unknown} */ body) => setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: { answer: call.ask, status: 200, body } })), what === 'comic' ? slow + w.made.late : 0)
+    const to = ways.get(`api ${call.ask.split(' ')[0]}`)
+    const say = (/** @type {unknown} */ body, type = 'application/json') => setTimeout(() => (to ?? this).dispatchEvent(new MessageEvent('message', { data: { answer: call.ask, status: 200, body, type } })), what === 'comic' ? slow + w.made.late : 0)
     if (what === 'comics') return void say(JSON.stringify({ ...status, ...(JSON.parse(call.body || '{}').version === status.version ? {} : { shelf }) }))
-    void page(Number(id.split('-').pop()), Number(n)).then(say)
+    void page(Number(id.split('-').pop()), Number(n)).then(async (picture) => say(to ? new Uint8Array(await picture.arrayBuffer()) : picture, picture.type))
   }
 }
 

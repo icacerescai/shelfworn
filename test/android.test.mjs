@@ -202,3 +202,33 @@ test('a report from a telephone says Android, and one from the PC says Windows',
   assert.doesNotMatch(say({ android: '15 (API 35)' }), /Windows/)
   assert.match(say({ windows: 'Windows 11' }), /- Windows: Windows 11\n/)
 })
+
+test('a picture that the library gives is heard only by who asked for it', async () => {
+  const calls = '../android/web/calls.js'
+  const real = globalThis.BroadcastChannel
+  // They stay open for as long as the page does: here the check would never end.
+  /** @type {BroadcastChannel[]} */
+  const all = []
+  globalThis.BroadcastChannel = /** @type {any} */ (class extends real {
+    constructor(/** @type {string} */ name) {
+      super(name)
+      all.push(this)
+    }
+  })
+  const beside = new real('api')
+  try {
+    const [asks, idle, library] = await Promise.all(['asks', 'idle', 'library'].map((who) => import(`${calls}?${who}`)))
+    assert.ok(idle.ask)
+    /** @type {string[]} */
+    const heard = []
+    beside.onmessage = (/** @type {any} */ { data }) => heard.push(Object.keys(data)[0])
+    library.serve(async () => ({ body: new Uint8Array(1000).fill(7), type: 'image/jpeg' }))
+    const { body, type, status } = await asks.ask('/api/cover/1', 'GET', '')
+    assert.deepEqual([body.length, body[0], type, status], [1000, 7, 'image/jpeg', 200])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.ok(heard.includes('ask') && !heard.includes('answer'), `it heard ${heard}`)
+  } finally {
+    for (const one of [beside, ...all]) one.close()
+    globalThis.BroadcastChannel = real
+  }
+})

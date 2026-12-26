@@ -1,6 +1,6 @@
 // The person's comics folder: what is found in it, what is left out and said, and that nothing there is ever written.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -66,6 +66,25 @@ test('volumes in order, each with its direction, and what is not opened is count
   await again.refresh()
   assert.equal(again.status().total, 1)
   assert.equal(again.volumes.find((v) => v.number === 2 && v.series === 'Lamp')?.rtl, false)
+})
+
+test('closed while it reads them, it goes on from there the next day', async () => {
+  const many = 60
+  await Promise.all(Array.from({ length: many }, (_, i) => book(`many/Manga/Long/Long ${i + 1}.cbz`)))
+  const [data, left] = [join(root, 'data3'), join(root, 'data3-left')]
+  const comics = await openComics({ data, every: 5 })
+  await comics.setFolders([join(root, 'many')])
+  // What is on the disk half way is what the app would find if it was closed now.
+  for (let has = false; !has; await new Promise((resolve) => setTimeout(resolve, 1))) {
+    assert.notEqual(comics.status().phase, 'ready', 'nothing was kept until all was read')
+    has = await stat(join(data, 'comics-index.json')).then(() => true, () => false)
+  }
+  await cp(data, left, { recursive: true, filter: (path) => !path.endsWith('.new') }) // one that is being written now
+  await comics.settled()
+  const again = await openComics({ data: left })
+  await again.refresh()
+  assert.ok(again.status().total < many, `it read ${again.status().total} of ${many} again`)
+  assert.deepEqual(again.volumes, comics.volumes)
 })
 
 test('a folder that went away, and one with nothing in it, say so', async () => {

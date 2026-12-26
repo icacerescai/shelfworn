@@ -12,8 +12,7 @@ export async function fetch(what, how = {}) {
   const own = here.get(what)
   if (own) return Response.json(await own(body ? JSON.parse(body) : {}))
   const reply = await ask(what, how.method ?? 'GET', body)
-  const type = typeof reply.body === 'string' ? 'application/json' : reply.body.type
-  return new Response(reply.body, { status: reply.status, headers: { 'content-type': type } })
+  return new Response(reply.body, { status: reply.status, headers: { 'content-type': reply.type ?? 'application/json' } })
 }
 
 /** The PC's server stops with its last window. Here there is none to stop. */

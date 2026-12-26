@@ -1,8 +1,9 @@
 // The pages in memory: the few that are near, as sharp as the screen, and all of them very small.
+import { createOpener } from './opener.js'
 import { SMALL } from './paint.js'
 
 /** @typedef {import('./paint.js').Print} Print */
-/** @typedef {{ blob: Blob, width: number, height: number }} Picture */
+/** `data`: its file. @typedef {{ data: Blob | ArrayBuffer, width: number, height: number }} Picture */
 /** Where the small ones are kept from one day to the next. @typedef {{ all: () => Promise<Map<number, { file: Blob, width: number, height: number }>>, keep: (n: number, small: { file: Blob, width: number, height: number }) => void }} Smalls */
 /** @typedef {{ width?: number, height?: number, tex?: WebGLTexture, wide?: number, layer?: number, failed?: number }} Page `wide`: how many pixels wide `tex` is */
 
@@ -18,10 +19,8 @@ export const roomFor = (/** @type {number} */ pages) => Math.min(LAYERS, pages)
 export function createPages({ pages, picture, painter, worker, smalls, changed, idle }) {
   /** @type {Page[]} */
   const all = Array.from({ length: pages }, () => ({}))
-  const hands = Array.from({ length: HANDS }, worker)
-  /** @type {Map<number, { hand: number, done: (d: import('./decode.js').Done) => void }>} */
-  const jobs = new Map()
-  let [next, ended] = [0, false]
+  const hands = Array.from({ length: HANDS }, () => createOpener(worker))
+  let ended = false
   /** @type {{ order: number[], one: [number, number], double: [number, number] }} */
   let want = { order: [], one: [1, 1], double: [1, 1] }
   /** Which page is in each place among the small ones. @type {(number | null)[]} */
@@ -31,17 +30,6 @@ export function createPages({ pages, picture, painter, worker, smalls, changed, 
   /** @type {Map<number, { file: Blob, width: number, height: number }>} */
   let kept = new Map()
   let ready = !smalls
-
-  hands.forEach((hand) => (hand.onmessage = ({ data }) => {
-    const job = jobs.get(data.job)
-    jobs.delete(data.job)
-    job?.done(data)
-  }))
-  /** @param {number} hand @param {Omit<import('./decode.js').Job, 'job'>} what @returns {Promise<import('./decode.js').Done>} */
-  const open = (hand, what) => new Promise((done) => {
-    jobs.set(++next, { hand, done })
-    hands[hand].postMessage({ job: next, ...what })
-  })
 
   /** The place for a small page: a free one, or that of the page that is farthest from here. @param {number} n */
   function layerFor(n) {
@@ -79,8 +67,8 @@ export function createPages({ pages, picture, painter, worker, smalls, changed, 
     try {
       const saved = sharp === undefined ? kept.get(n) : undefined
       const small = page.layer === undefined ? /** @type {[number, number]} */ ([SMALL.width, SMALL.height]) : null
-      const blob = saved?.file ?? (await picture(n)).blob
-      const done = await open(hand, { blob, one: sharp === undefined ? null : want.one, double: sharp === undefined ? null : want.double, small, keep: Boolean(smalls) && !kept.has(n) })
+      const data = saved?.file ?? (await picture(n)).data
+      const done = await hands[hand].open({ data, one: sharp === undefined ? null : want.one, double: sharp === undefined ? null : want.double, small, keep: Boolean(smalls) && !kept.has(n) })
       if (ended || done.error) throw new Error(done.error)
       const found = !page.width
       if (!saved) Object.assign(page, { width: done.width, height: done.height })
@@ -169,7 +157,7 @@ export function createPages({ pages, picture, painter, worker, smalls, changed, 
     end() {
       ended = true
       for (const p of all) if (p.tex) painter.drop(p.tex)
-      hands.forEach((hand) => hand.terminate())
+      hands.forEach((hand) => hand.end())
     }
   }
 }
