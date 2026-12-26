@@ -32,7 +32,7 @@ export async function openApp({ phone = false, discs = 24, width = phone ? 393 :
   const places = folders ?? [await makeComics()]
   const tidy = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   if (phone) {
-    const it = await openPhone({ discs, scale, comics: places[0] })
+    const it = await openPhone({ discs, scale, gpu, comics: places[0] })
     if (width !== 393 || height !== 851) await it.page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: true, hasTouch: true })
     await it.page.goto(`http://127.0.0.1:${it.port}/?${query}`)
     // Its music, chosen as a person does. A telephone starts with no folder.
@@ -58,7 +58,7 @@ export async function openApp({ phone = false, discs = 24, width = phone ? 393 :
   /** @type {string[]} */
   const wrong = []
   const it = await openPage({
-    width, height, scale, gpu, library, comics, query: `${query}&light`, first: true,
+    width, height, scale, gpu, library, comics, query: gpu ? query : `${query}&light`, first: true,
     before: async (page) => {
       page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
       page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
