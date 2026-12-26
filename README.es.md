@@ -69,11 +69,11 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 ## Tus archivos siguen siendo tuyos
 
-Tus archivos de música nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
+Tus archivos de música, cómics y manga nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
 
 ## Qué reproduce
 
-Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. [Todos los formatos y detalles de los discos](docs/guide.es.md#qué-reproduce).
+Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus, y abre cómics y manga en archivos CBZ. [Todos los formatos y detalles de los discos](docs/guide.es.md#qué-reproduce).
 
 ## Si algo sale mal
 

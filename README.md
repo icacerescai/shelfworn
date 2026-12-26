@@ -69,11 +69,11 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 ## Your files stay yours
 
-Your music files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
+Your music, comic and manga files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
 
 ## What it plays
 
-FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the formats it plays. [All formats and disc details](docs/guide.md#what-it-plays).
+FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the formats it plays, and it opens comics and manga in CBZ files. [All formats and disc details](docs/guide.md#what-it-plays).
 
 ## If something goes wrong
 
