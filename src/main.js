@@ -35,6 +35,7 @@ import { createMenu, icon } from './menu.js'
 import { createTutorial, isExistingUser, STEPS as TUTORIAL_STEPS } from './tutorial.js'
 import { stand, touch } from './standing.js'
 import { createTouches } from './touches.js'
+import { browseSounds } from './browse-sounds.js'
 import { keepUnderBar } from './strip.js'
 import { mayStay } from './clear.js'
 import { keepNone } from './kept.js'
@@ -1491,7 +1492,7 @@ function frame(/** @type {number} */ t) {
   const discs = turnDiscs(dt)
   before = t
   scratch.look(Boolean(state.chosen?.opening && now.albumId === state.chosen.album.id))
-  touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats })
+  touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats, thing: rows.album(Math.round(state.goal)) })
   if (!moving && document.title !== caption) document.title = caption
   calm = moving || discs === 'changing' ? 0 : calm + 1
   syncRoom()
@@ -1638,7 +1639,7 @@ function controls() {
 
 function show(/** @type {string} */ view) {
   if (state.chosen || state.then || comics?.holds()) return
-  if (view !== state.view) touches.did('view')
+  if (view !== state.view) touches.did('view', rows.album(Math.round(state.goal)))
   state.view = view
   state.goal = Math.round(state.goal)
   zoomRest()
@@ -1655,7 +1656,7 @@ const nextOrder = () => {
 function orderBy(by) {
   // By use, choosing it again puts them in order again.
   if (state.then || comics?.holds() || !ordersFor(collection).includes(by) || (by === rows.by() && by !== 'recent')) return
-  touches.did('order')
+  touches.did('order', rows.album(Math.round(state.goal)))
   const sounding = state.chosen ? -1 : placed.findIndex((p) => p.seen && p.album === now.albumId)
   const moved = rows.change(by, slots[sounding] ?? Math.round(state.goal))
   glimpses?.again()
@@ -1843,12 +1844,14 @@ const touches = createTouches({
   async open() {
     const context = new AudioContext({ latencyHint: 'interactive' })
     const { loadSounds } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
-    return { context, files: await loadSounds(context) }
+    const [files, books] = await Promise.all([loadSounds(context), browseSounds(context).catch((error) => { console.warn('No shelf sounds for volumes:', error); return {} })])
+    return { context, files: { ...files, ...books } }
   },
   music: () => player.loudness?.() ?? null,
   vibrate: shake,
   still: () => restful.matches
 })
+touches.prepare()
 for (const what of ['pointerdown', 'keydown']) addEventListener(what, touches.wake)
 // Last, when what the button does has been heard already if it has a sound of its own.
 addEventListener('click', (e) => e.target instanceof Element && e.target.closest('button:not(#read)') && touches.did('button'))
@@ -3120,7 +3123,7 @@ function showCollection(to, albumId = null, close = false) {
   if ((state.then && !going) || comics?.holds() || (to !== 'music' && !hasComics()) || (to !== 'comics' && !albums.length)) return
   if (!albumId) remember('collection', to)
   if (to === (going ?? collection)) return
-  touches.did('view')
+  touches.did('view', rows.album(Math.round(state.goal)))
   calmSnake()
   going = to
   drawMedia()

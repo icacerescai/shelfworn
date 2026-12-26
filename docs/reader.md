@@ -54,6 +54,8 @@ Each kind of `crisp` take is made as loud to the ear (the weighting of ITU-R BS.
 
 What made the old sound a newspaper was its height: its middle was at 5400 Hz, with 44% of it over 5000. The pages of real books are between 1400 and 3100. `soft` has about 1% over 5000, and `crisp` about 3%.
 
+The shelf also uses these recordings: four cover and shelf takes for each size, joined just before their loudest moment. They are measured with the same 400 ms ITU-R BS.1770 weighting and the gesture's fade, and matched to the corresponding disc movement and view gestures. The cuts have 0.1?1.3% of their spectral energy above 5 kHz, below the newspaper sound described above. `dist/sounds/browse/all.mp3` lets the owner hear four movements and four view changes for each size. The object in focus chooses the sound, including in Everything.
+
 A tap or a flick is a quick take. A page let go of slowly is a slow one, joined where that page is loudest; one that is almost down only lies down. The page in the hand is a loop that follows its speed. No take comes twice in a row.
 
 ## Why WebGL, and not the others
