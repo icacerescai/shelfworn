@@ -79,10 +79,11 @@ export function openTextReader({
 
   const flow = make('div', { className: 'text-reader-flow' })
   const viewport = make('div', { className: 'text-reader-viewport' }, flow)
+  const frame = make('div', { className: 'text-reader-frame' }, viewport)
   const footLeft = make('span')
   const footRight = make('span')
   const foot = make('div', { className: 'text-reader-foot' }, footLeft, footRight)
-  const sheet = make('article', { className: 'text-reader-sheet' }, viewport, foot)
+  const sheet = make('article', { className: 'text-reader-sheet' }, frame, foot)
   const stage = make('div', { className: 'text-reader-stage' }, sheet)
   const root = make('section', { className: `text-reader${still() ? ' still' : ''}`, tabIndex: -1 }, stage)
   root.setAttribute('role', 'document')
@@ -235,12 +236,12 @@ export function openTextReader({
   function layoutColumns(keepPlace = false) {
     if (ended) return
     const prevFrac = keepPlace && pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : targetFraction
-    const box = viewport.getBoundingClientRect()
-    if (box.width < 10 || box.height < 10) return
-    const padX = Math.min(MARGINS[textTastes.margin], Math.round(box.width * 0.16))
-    const padY = Math.round(Math.max(18, Math.min(36, box.height * 0.04)))
-    viewport.style.padding = `${padY}px ${padX}px`
-    const innerW = Math.max(160, box.width - padX * 2)
+    const outer = frame.getBoundingClientRect()
+    if (outer.width < 10 || outer.height < 10) return
+    const padX = Math.min(MARGINS[textTastes.margin], Math.round(outer.width * 0.16))
+    const padY = Math.round(Math.max(18, Math.min(36, outer.height * 0.04)))
+    frame.style.padding = `${padY}px ${padX}px`
+    const innerW = Math.max(160, Math.floor(viewport.getBoundingClientRect().width))
     const twoCols = innerW >= 780
     colGap = twoCols ? 48 : 32
     const colW = twoCols ? Math.floor((innerW - colGap) / 2) : innerW
