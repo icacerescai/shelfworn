@@ -33,11 +33,15 @@ Press `O`, or Options on a gamepad (or press the menu button on the screen; `?` 
 
 | Section | What is in it |
 | --- | --- |
-| **Collection** | Choose music, comics or both. Playback controls, sorting, navigation, music and comics folders, and online lookup settings are here. Sort comics by series, author or last used. *Quit Shelfworn* appears in the desktop app. |
+| **Collection** | Choose music, comics or both. Playback controls, shuffle, a disc or comic at random, sorting, navigation, music and comics folders, and online lookup settings are here. Sort comics by series, author or last used. *Quit Shelfworn* appears in the desktop app. |
 | **Look & Video** | *Case style*: *Translucent* or *Classic*. *Size*: farther, closer or normal. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). Full screen. *Video quality*, and *Fine-tune video*, below. |
 | **Help** | *Interactive guide*. *Keys & controls*. The language, English or Español. *Report a problem*. The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
 
 **The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Help*, starts it again.
+
+**A disc at random.** The die on the screen, `R`, or *A disc at random* in the menu takes a disc off the shelf without looking and plays it. Whatever was out goes back first, and nothing says which one it is until it comes out. `Esc` stops it while the shelf is still going by. With comics on the shelf, the volume comes to your hand and stays closed.
+
+**Shuffle.** In the menu, under the playback controls, or with `X`: *Off*, *This disc* or *All music*. No song comes again until every one has played, what you already heard included, and it stops when they have. Back goes through what really sounded. When the next song is from another disc, the case you took out changes with it. Shelfworn remembers the choice. With the sound going out to AIMP there is no shuffle here: use AIMP's.
 
 **When something fails**, a message says what happened. It stays until you close it, with its ✕ or `Esc`, or until the problem is gone.
 
@@ -77,6 +81,8 @@ Everything can be done with the keyboard, the mouse or a gamepad. The same list 
 | `Esc` | Close a message, or go back |
 | `Space` | Play or pause |
 | `,` `.` | Previous or next track |
+| `R` | A disc, or a comic, at random |
+| `X` | Shuffle: off, this disc, all music |
 | `↑` `↓` | Volume |
 | `M` | Mute |
 | `L` | Show or hide the lyrics |
@@ -114,7 +120,7 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | □ / X | Play or pause |
 | △ / Y | Show or hide the lyrics |
 | L1 R1 / LB RB | Change the view, or the section in the menu |
-| L2 R2 / LT RT | Previous or next track; with a two-disc case open, change CD |
+| L2 R2 / LT RT | Previous or next track; with a two-disc case open and shuffle off, change CD |
 | Options / ≡ | Open the menu |
 | Create / View | Pick a lyric line |
 | L3 R3 / left and right stick buttons | Zoom out, zoom in |

@@ -33,11 +33,15 @@ Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantal
 
 | Sección | Qué tiene |
 | --- | --- |
-| **Colección** | Elegí música, cómics o ambos. Acá están los controles de reproducción, el orden, la navegación, las carpetas de música y cómics y las búsquedas en internet. Ordená los cómics por serie, autor o último uso. *Salir de Shelfworn* aparece en la app de escritorio. |
+| **Colección** | Elegí música, cómics o ambos. Acá están los controles de reproducción, el aleatorio, un disco o un cómic al azar, el orden, la navegación, las carpetas de música y cómics y las búsquedas en internet. Ordená los cómics por serie, autor o último uso. *Salir de Shelfworn* aparece en la app de escritorio. |
 | **Aspecto y video** | *Estilo de caja*: *Translúcida* o *Clásica*. *Tamaño*: alejar, acercar o normal. *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). Pantalla completa. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Ayuda** | *Guía interactiva*. *Teclas y controles*. El idioma, English o Español. *Informar un problema*. La versión (un instalador de prueba dice además *compilación de prueba* y su código). El crédito a [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
 
 **La guía** tiene cuatro pasos: recorrer, abrir una caja, reproducir un tema, abrir el menú. Aparece sola la primera vez que ves tus discos, y avanza a medida que hacés cada cosa. *Omitir* o `Esc` la cierran. *Guía interactiva*, en *Ayuda*, la empieza de nuevo.
+
+**Un disco al azar.** El dado en la pantalla, `R`, o *Un disco al azar* en el menú sacan un disco del estante sin mirar y lo ponen a sonar. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. `Esc` lo frena mientras el estante todavía está pasando. Con cómics en el estante, el tomo llega a tu mano y queda cerrado.
+
+**Aleatorio.** En el menú, debajo de los controles de reproducción, o con `X`: *No*, *Este disco* o *Toda la música*. Ningún tema se repite hasta que sonaron todos, contando los que ya habías escuchado, y ahí para. Atrás recorre lo que sonó de verdad. Cuando el tema siguiente es de otro disco, la caja que sacaste cambia con él. Shelfworn recuerda la elección. Con el sonido saliendo por AIMP acá no hay aleatorio: usá el de AIMP.
 
 **Cuando algo falla**, un aviso dice qué pasó. Queda hasta que lo cerrás, con su ✕ o con `Esc`, o hasta que el problema se va.
 
@@ -77,6 +81,8 @@ Todo se puede hacer con el teclado, el mouse o un gamepad. La misma lista está 
 | `Esc` | Cerrar un aviso, o volver |
 | `Espacio` | Reproducir o pausar |
 | `,` `.` | Tema anterior o siguiente |
+| `R` | Un disco, o un cómic, al azar |
+| `X` | Aleatorio: no, este disco, toda la música |
 | `↑` `↓` | Volumen |
 | `M` | Silenciar |
 | `L` | Mostrar u ocultar la letra |
@@ -114,7 +120,7 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | □ / X | Reproducir o pausar |
 | △ / Y | Mostrar u ocultar la letra |
 | L1 R1 / LB RB | Cambiar la vista, o la sección en el menú |
-| L2 R2 / LT RT | Tema anterior o siguiente; con una caja de dos discos abierta, cambiar de CD |
+| L2 R2 / LT RT | Tema anterior o siguiente; con una caja de dos discos abierta y el aleatorio en No, cambiar de CD |
 | Options / ≡ | Abrir el menú |
 | Create / View | Elegir un verso |
 | L3 R3 / botones de las palancas | Alejar, acercar |

@@ -69,7 +69,8 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `choose` | opens the system's folder picker, and keeps the permission to read. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs |
 | `keep` | the folders in use: the permission of any other is given back. The same list twice changes nothing |
 | `play` | plays these songs from `index`, at the second `at`; `paused` leaves it ready. What was playing goes |
-| `artwork` | the cover of the disc that sounds, for the notification of each of its songs: a JPEG in base64 of 512 pixels at most; it is left out if its disc is no longer the one that sounds |
+| `line` | other songs before and after the one that sounds, which goes on untouched; `tracks[index]` has to be it. Shuffled, the songs are of several discs, each says its own, and the page sends a part of the whole order and more before it runs out |
+| `artwork` | the cover of a disc, for the notification of each of its songs that Android holds: a JPEG in base64 of 512 pixels at most; it is left out if it holds none |
 | `pause`, `resume` | |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
