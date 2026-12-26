@@ -19,9 +19,10 @@ import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
  *   metrics: VolumeMetrics,
  *   triangles: number,
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
- *   setPage: (picture: import('./dress.js').Canvas) => void,
- *   setInside: (picture: import('./dress.js').Canvas, page?: boolean) => void,
- *   setCover: (pictures: { front?: import('./dress.js').Canvas, spine?: import('./dress.js').Canvas, back?: import('./dress.js').Canvas }) => void,
+ *   setPage: (picture: import('./dress.js').Picture | null) => void,
+ *   setInside: (picture: import('./dress.js').Picture | null, page?: boolean) => void,
+ *   setCover: (pictures: { front?: import('./dress.js').Picture, spine?: import('./dress.js').Picture, back?: import('./dress.js').Picture }) => void,
+ *   resetCover: (parts?: readonly ('front' | 'spine' | 'back')[]) => void,
  *   setFine: (on: boolean) => void,
  *   setHeld: (on: boolean) => void,
  *   setWear: (much: number) => void,
@@ -32,17 +33,21 @@ import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
  */
 
 /**
- * Wraps a Canvas or OffscreenCanvas into an sRGB CanvasTexture with mipmaps and anisotropy.
- * @param {HTMLCanvasElement | OffscreenCanvas} source
+ * Wraps a Canvas, OffscreenCanvas or pixel buffer into an sRGB texture with mipmaps and anisotropy.
+ * @param {import('./dress.js').Picture} source
  * @param {number} anisotropy
+ * @param {(texture: import('three').Texture) => void} [upload]
  */
-function makeTexture(source, anisotropy) {
-  const tex = new CanvasTexture(/** @type {HTMLCanvasElement} */ (source))
+function makeTexture(source, anisotropy, upload) {
+  const tex = 'data' in source
+    ? Object.assign(new DataTexture(source.data, source.width, source.height), { flipY: true, generateMipmaps: Math.max(source.width, source.height) > 1 })
+    : new CanvasTexture(/** @type {HTMLCanvasElement} */ (source))
   tex.colorSpace = SRGBColorSpace
   tex.minFilter = LinearMipmapLinearFilter
   tex.magFilter = LinearFilter
   tex.anisotropy = anisotropy
   tex.needsUpdate = true
+  upload?.(tex)
   return tex
 }
 
@@ -54,14 +59,15 @@ function makeTexture(source, anisotropy) {
  *   room: import('three').Texture,
  *   anisotropy?: number,
  *   fine?: boolean,
- *   frontCover: import('./dress.js').Canvas,
+ *   frontCover: import('./dress.js').Picture,
  *   wearPixels?: import('../worn.js').VolumeWearPixels,
  *   screen?: import('three').Vector2,
- *   dress: import('./dress.js').Dress
- * }} options `dress`: what the rest of it wears
+ *   dress: import('./dress.js').Dress,
+ *   upload?: (texture: import('three').Texture) => void
+ * }} options `dress`: what the rest of it wears; `upload`: sends each texture to the card right away
  * @returns {VolumeObject}
  */
-export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen }) {
+export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen, upload }) {
   const metrics = metricsOf(volume)
   const wear = wearOf(volume.id)
   const group = new Group()
@@ -86,10 +92,19 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   // As in skinTexture: a volume that waits for its cover has a single pixel here, and some phones close the app when asked for smaller sizes of it.
   wearTexture.generateMipmaps = Math.max(marks.width, marks.height) > 1
   wearTexture.needsUpdate = true
+  upload?.(wearTexture)
 
-  const outside = { front: makeTexture(frontCover, anisotropy), spine: makeTexture(dress.spine, anisotropy), back: makeTexture(dress.back, anisotropy) }
-  const blockTex = trackTex(makeTexture(dress.block, anisotropy))
-  let pageTex = makeTexture(dress.page ?? dress.inside, anisotropy)
+  // Shelf textures stay on the card so returning from the hand never reads a 2D canvas again.
+  const shelf = {
+    front: makeTexture(frontCover, anisotropy, upload),
+    spine: makeTexture(dress.spine, anisotropy, upload),
+    back: makeTexture(dress.back, anisotropy, upload)
+  }
+  const outside = { ...shelf }
+  const blockTex = trackTex(makeTexture(dress.block, anisotropy, upload))
+  const blankPage = trackTex(makeTexture(dress.page ?? dress.inside, anisotropy, upload))
+  /** @type {import('three').Texture | null} */
+  let pageTex = null
 
   const frontPivot = new Group()
   frontPivot.name = 'frontPivot'
@@ -104,7 +119,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
   const spineMat = trackMat(createCoverMaterial({ ...card, map: outside.spine, size: [thickness, height], rounded: true }))
   const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, pageHalfDepthOf(metrics)], openSign, fine, ...(screen ? { screen } : {}) }))
-  const pageMat = trackMat(createPaperMaterial({ room, map: pageTex, gutterSide: metrics.spineSide, openSign, fine, ...(screen ? { screen } : {}) }))
+  const pageMat = trackMat(createPaperMaterial({ room, map: blankPage, gutterSide: metrics.spineSide, openSign, fine, ...(screen ? { screen } : {}) }))
 
   /** @type {import('three').ShaderMaterial[]} */
   const flexMaterials = [frontMat]
@@ -131,10 +146,13 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   let heldNow = false
   let fineNow = fine
 
+  /** @type {import('three').Texture} */
+  let blankInside
+
   if (isStapled) {
     const g = createComicGeometry(metrics)
-    const innerTex = trackTex(makeTexture(dress.inside, anisotropy))
-    const innerMat = trackMat(createPaperMaterial({ room, map: innerTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
+    blankInside = trackTex(makeTexture(dress.inside, anisotropy, upload))
+    const innerMat = trackMat(createPaperMaterial({ room, map: blankInside, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const stapleMat = trackMat(createStapleMaterial(room))
     insideMat = innerMat
     flexMaterials.push(innerMat)
@@ -158,9 +176,9 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.add(frontPivot)
   } else {
     const g = createMangaGeometry(metrics)
-    const boardTex = trackTex(makeTexture(dress.inside, 1))
-    const flapTex = trackTex(makeTexture(dress.flap ?? dress.back, anisotropy))
-    const boardMat = trackMat(createPaperMaterial({ room, map: boardTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
+    blankInside = trackTex(makeTexture(dress.inside, 1, upload))
+    const flapTex = trackTex(makeTexture(dress.flap ?? dress.back, anisotropy, upload))
+    const boardMat = trackMat(createPaperMaterial({ room, map: blankInside, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const flapMat = trackMat(createCoverMaterial({ ...card, wearMap: null, map: flapTex, size: [Math.max(0.1, metrics.flapWidth), height] }))
     insideMat = boardMat
     flexMaterials.push(boardMat, flapMat)
@@ -205,9 +223,19 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     for (const [part, material] of /** @type {const} */ ([['front', frontMat], ['spine', spineMat], ['back', backMat]])) {
       const picture = pictures[part]
       if (!picture || outside[part].image === picture) continue
-      outside[part].dispose()
-      outside[part] = makeTexture(picture, anisotropy)
+      if (outside[part] !== shelf[part]) outside[part].dispose()
+      outside[part] = makeTexture(picture, anisotropy, upload)
       material.uniforms.uMap.value = outside[part]
+    }
+  }
+  /** Restores the shelf textures kept on the card, without touching any 2D canvas. @type {VolumeObject['resetCover']} */
+  function resetCover(parts = /** @type {const} */ (['front', 'spine', 'back'])) {
+    if (disposed) return
+    for (const [part, material] of /** @type {const} */ ([['front', frontMat], ['spine', spineMat], ['back', backMat]])) {
+      if (!parts.includes(part) || outside[part] === shelf[part]) continue
+      outside[part].dispose()
+      outside[part] = shelf[part]
+      material.uniforms.uMap.value = shelf[part]
     }
   }
   /** @param {boolean} on */
@@ -227,22 +255,22 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     }
   }
 
-  /** Replaces the interior first page picture . @param {import('./dress.js').Canvas} picture */
+  /** Replaces the interior first page picture, or restores the blank paper. @param {import('./dress.js').Picture | null} picture */
   function setPage(picture) {
     if (disposed) return
     // Another size needs another texture: the card keeps the room of the first.
-    pageTex.dispose()
-    pageTex = makeTexture(picture, anisotropy)
-    pageMat.uniforms.uMap.value = pageTex
+    pageTex?.dispose()
+    pageTex = picture ? makeTexture(picture, anisotropy, upload) : null
+    pageMat.uniforms.uMap.value = pageTex ?? blankPage
   }
   /** What the inside of the cover shows: the page already read, when it is open at two. @type {import('three').Texture | null} */
   let insideTex = null
-  /** @param {import('./dress.js').Canvas} picture @param {boolean} [page] it is a page, which the flap would cover */
+  /** @param {import('./dress.js').Picture | null} picture @param {boolean} [page] it is a page, which the flap would cover */
   function setInside(picture, page = false) {
     if (disposed) return
     insideTex?.dispose()
-    insideTex = makeTexture(picture, anisotropy)
-    insideMat.uniforms.uMap.value = insideTex
+    insideTex = picture ? makeTexture(picture, anisotropy, upload) : null
+    insideMat.uniforms.uMap.value = insideTex ?? blankInside
     if (flap) flap.visible = !page
   }
 
@@ -292,11 +320,11 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     disposed = true
     for (const g of geometries) g.dispose()
     for (const m of materials) m.dispose()
-    for (const t of [...textures, ...Object.values(outside)]) t.dispose()
-    pageTex.dispose()
+    for (const t of new Set([...textures, ...Object.values(shelf), ...Object.values(outside)])) t.dispose()
+    pageTex?.dispose()
     insideTex?.dispose()
     group.clear()
   }
 
-  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setCover, setFine, setHeld, setFocus, setWear, setView, dispose }
+  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
 }

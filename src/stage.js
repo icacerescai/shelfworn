@@ -148,10 +148,15 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     setTimeout(reject, AWAY, new Error('The card did not come back'))
   })
 
-  const hair = new CanvasTexture(hairlines())
+  // Kept as pixels, not a live 2D canvas that a hidden page or context restore can empty.
+  const lines = hairlines()
+  const hairPixels = typeof lines?.getContext === 'function' ? /** @type {OffscreenCanvasRenderingContext2D | null} */ (lines.getContext('2d'))?.getImageData?.(0, 0, lines.width, lines.height) : null
+  const hair = hairPixels ? Object.assign(new DataTexture(new Uint8Array(hairPixels.data.buffer), hairPixels.width, hairPixels.height), { flipY: true, generateMipmaps: true }) : new CanvasTexture(lines)
   hair.wrapS = hair.wrapT = RepeatWrapping
   hair.minFilter = LinearMipmapLinearFilter
+  hair.magFilter = LinearFilter
   hair.anisotropy = anisotropy
+  hair.needsUpdate = true
 
   const roomMap = new WebGLCubeRenderTarget(ROOM_SIDE, { type: HalfFloatType, format: RGFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false })
   const spreads = Math.log2(ROOM_SIDE) + 1
@@ -1415,6 +1420,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** The program a volume is drawn with, before it is first seen. @param {Scene} scene */
   const prepare = (scene) => compiled(scene, camera, on.target)
 
+  /** Sends a texture to the card right away, while the page is visible. @param {Texture} texture @returns {boolean} whether the card took it */
+  function upload(texture) {
+    if (lost || document.hidden) return false
+    renderer.initTexture(texture)
+    return true
+  }
+
   /** Prepares the held case before it can be brought close, including when wear starts off. */
   /** @type {Promise<unknown> | null} */
   let wearPreparation = null
@@ -1424,5 +1436,5 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     for (const scene of wornGroups) await compiled(scene, camera, on.target)
   })())
 
-  return { room: roomMap.texture, prepare, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { room: roomMap.texture, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }

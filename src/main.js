@@ -217,6 +217,7 @@ const stage = await createStage(canvas, {
     clearTimeout(unanswered)
     notices.gone('card')
     glimpses?.drop() // only the card had them
+    comics?.reset()
     fit()
     wake()
   }
