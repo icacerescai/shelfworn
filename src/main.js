@@ -2509,7 +2509,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
   taste,
-  wear,
+  wear: keepWorn,
   gamepad(action) {
     if (comics?.holds() && action !== 'back' && !['play', 'previous', 'next'].includes(action)) return
     keyboard.used = true
@@ -3138,7 +3138,7 @@ function taste(which, level) {
 /** Whether the shelf shows its use, and how much: it is kept, for whatever draws it. */
 let wornSet = wornFrom(remember('worn'))
 /** @param {import('./uses.js').Worn} to */
-function wear(to) {
+function keepWorn(to) {
   wornSet = wornFrom(JSON.stringify(to))
   remember('worn', JSON.stringify(wornSet))
 }
