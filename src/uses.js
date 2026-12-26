@@ -28,8 +28,8 @@ function readBack(kept) {
   }
 }
 
-/** @param {{ read: () => string | null, write: (all: string) => void, now?: () => number }} store */
-export function createUses({ read, write, now = Date.now }) {
+/** @param {{ read: () => string | null, write: (all: string) => void, now?: () => number, changed?: (id: string, use: Use) => void }} store */
+export function createUses({ read, write, now = Date.now, changed = () => {} }) {
   /** In the order they were last used, the longest ago first. */
   const kept = new Map(readBack(read()).slice(-MOST))
   /** @param {string} id @param {number} seconds @param {number} pages */
@@ -41,6 +41,7 @@ export function createUses({ read, write, now = Date.now }) {
       if (kept.size <= MOST) break
       kept.delete(old)
     }
+    changed(id, /** @type {Use} */ (kept.get(id)))
     write(JSON.stringify([...kept].map(([key, use]) => [key, use.at, use.seconds, use.pages])))
   }
   return {

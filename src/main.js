@@ -152,8 +152,10 @@ let collection = toldComics?.volumes ? (albums.length ? wished() : 'comics') : '
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
 /** Everything the shelf has now. @returns {Thing[]} */
 const things = () => (collection === 'music' ? albums : collection === 'comics' ? comics?.items ?? [] : [...albums, ...comics?.items ?? []])
+/** Wear state and debug handle (`?wear=0..1` or `cds.wear`). */
+const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')) : null })
 /** When each disc and volume was last used, and how much: src/uses.js. */
-const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all) })
+const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => wear.use(id, use) })
 /** The order of what a medium shows: the music's, which everything together shares, or the comics'. @param {Collection} of */
 const orderNow = (of) => orderFor(remember(of === 'comics' ? 'comics-order' : 'order'), ordersFor(of))
 const rowsNow = () => createRows(things(), orderNow(collection), collection !== 'music', uses.at)
@@ -3143,7 +3145,13 @@ let wornSet = wornFrom(remember('worn'))
 function keepWorn(to) {
   wornSet = wornFrom(JSON.stringify(to))
   remember('worn', JSON.stringify(wornSet))
+  wear.level(wornSet.on ? wornSet.level : 0)
+  redrawWear()
 }
+
+wear.level(wornSet.on ? wornSet.level : 0)
+for (const item of [...albums, ...things()]) wear.use(item.id, uses.of(item.id))
+redrawWear()
 
 const listening = createListening(uses)
 const pagesRead = createReading(uses)
@@ -3186,8 +3194,6 @@ $('to-music').addEventListener('click', () => {
   void openMusic(words, atFirst?.version ?? 0)
 })
 
-/** Wear state and debug handle (`?wear=0..1` or `cds.wear`): kept in one place so branches join easily. */
-const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')) : null })
 /** Stamps per-case wear onto `placed` before `stage.draw`: O(1) no-op when wear is off. @param {(Placed & { album: string })[]} list */
 function applyWear(list) {
   if (!wear.active()) return

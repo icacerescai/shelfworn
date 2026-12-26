@@ -13,8 +13,8 @@ import { WORDS as READS } from './reader/words.js'
 import { VIEWS } from './views/index.js'
 
 export const SECTIONS = /** @type {const} */ (['shelf', 'look', 'help'])
-/** The setting of how worn the shelf looks is kept out of sight until there is a look to set: see src/uses.js. */
-export const WORN_ROW = false
+/** Whether the shelf offers its wear setting: see src/uses.js. */
+export const WORN_ROW = true
 /** @typedef {(typeof SECTIONS)[number]} Section */
 /** @param {number} index @param {number} delta */
 export const nextSection = (index, delta) => (index + delta + SECTIONS.length) % SECTIONS.length
@@ -601,7 +601,7 @@ export function createMenu(opener, panel, page) {
     accompanied ||= !music && panel.open && now.playing
     miniBlock.hidden = music || !(now.playing || (accompanied && Boolean(now.sounds)))
     readingBlock.hidden = medium !== 'comics'
-    wornBlock.hidden = !WORN_ROW
+    wornBlock.hidden = !WORN_ROW || medium === 'comics'
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     b('report').hidden = !now.reports
     b('lyrics').hidden = now.lyrics === null

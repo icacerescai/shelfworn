@@ -591,7 +591,7 @@ test('what is under the medium follows it: its controls, its orders and its fold
     assert.deepEqual(out('play-block', 'case-block', 'mini-block', 'reading-block'), [false, false, true, true])
     assert.deepEqual(offered(), ['Artist', 'Album', 'Year', 'Last played'])
     assert.deepEqual([by('folders').hidden, by('comicFolders').hidden], [false, true])
-    assert.equal(one('worn-block').hidden, true, 'there is no look to set yet')
+    assert.equal(one('worn-block').hidden, false, 'music has a wear setting')
 
     one('view-choice').children.find((/** @type {any} */ e) => e.dataset.key === 'crate').click()
     one('shows').children.find((/** @type {any} */ e) => e.dataset.key === 'comics').click()
@@ -600,6 +600,7 @@ test('what is under the medium follows it: its controls, its orders and its fold
     Object.assign(state, { medium: 'comics', collection: 'comics' })
     menu.draw()
     assert.deepEqual(out('play-block', 'case-block', 'mini-block', 'reading-block'), [true, true, false, false])
+    assert.equal(one('worn-block').hidden, true, 'comics are not worn yet')
     assert.deepEqual(offered(), ['Series', 'Author', 'Year', 'Last read'])
     assert.deepEqual([by('folders').hidden, by('comicFolders').hidden], [true, false])
     const [light, sound] = h.panel.findAll((e) => e.classList.contains('taste-row'))
@@ -621,6 +622,7 @@ test('what is under the medium follows it: its controls, its orders and its fold
     Object.assign(state, { medium: 'all', collection: 'all', order: 'recent' })
     menu.draw()
     assert.deepEqual(out('play-block', 'case-block', 'reading-block'), [true, true, true])
+    assert.equal(one('worn-block').hidden, false, 'everything includes music')
     assert.deepEqual(offered(), ['Name', 'Title', 'Year', 'Last used'])
     assert.equal(by('groupBefore').hidden, true, 'by when they were used there are no groups')
 
