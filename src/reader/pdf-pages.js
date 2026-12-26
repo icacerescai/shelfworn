@@ -1,0 +1,154 @@
+// On-demand PDF rendering via pdfjs-dist (Apache-2.0) over Shelfworn's bounded range endpoint.
+// Draws only requested pages near the current page, calls page.cleanup() after each render, and never executes PDF JavaScript.
+
+/** @typedef {{ id: string, pages: number }} PdfVolume */
+
+/** @type {Promise<any> | null} */
+let pdfjsPromise = null
+
+/** Lazily loads pdfjs-dist from `/vendor/pdfjs/` only when a PDF is actually rendered. */
+async function loadPdfJs() {
+  if (!pdfjsPromise) {
+    // Dynamic URL keeps esbuild from bundling pdfjs-dist into src/main.js on Android or desktop.
+    const url = '/vendor/pdfjs/build/pdf.min.mjs'
+    pdfjsPromise = import(/* @vite-ignore */ url).then((mod) => {
+      mod.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/build/pdf.worker.min.mjs'
+      return mod
+    }).catch((error) => {
+      pdfjsPromise = null
+      throw error
+    })
+  }
+  return pdfjsPromise
+}
+
+/** Fetches `[from, from + length)` of a volume from `/api/comic-range/:id`. @param {string} id @param {number} from @param {number} length */
+async function fetchRange(id, from, length) {
+  const res = await fetch(`/api/comic-range/${id}?from=${from}&length=${length}`)
+  if (!res.ok) throw new Error(`pdf range ${from}+${length}: ${res.status}`)
+  const size = Number(res.headers.get('x-size') || '0')
+  return { bytes: new Uint8Array(await res.arrayBuffer()), size }
+}
+
+/** Opens a pdfjs loading task backed strictly by range requests (no full-file download, no PDF JS). @param {string} id */
+async function openPdfTask(id) {
+  const pdfjs = await loadPdfJs()
+  const probe = await fetchRange(id, 0, 65536)
+  const total = probe.size
+  if (!total) throw new Error('empty pdf')
+
+  class RangeTransport extends pdfjs.PDFDataRangeTransport {
+    /** @param {number} length @param {Uint8Array} initialData */
+    constructor(length, initialData) {
+      super(length, initialData)
+    }
+    /** @param {number} begin @param {number} end */
+    requestDataRange(begin, end) {
+      const len = Math.min(end, total) - begin
+      if (len <= 0) return this.onDataRange(begin, new Uint8Array(0))
+      void fetchRange(id, begin, len)
+        .then(({ bytes }) => this.onDataRange(begin, bytes))
+        .catch(() => this.onDataRange(begin, new Uint8Array(0)))
+    }
+  }
+
+  const transport = new RangeTransport(total, probe.bytes)
+  const task = pdfjs.getDocument({
+    range: transport,
+    length: total,
+    rangeChunkSize: 65536,
+    disableAutoFetch: true,
+    disableStream: true,
+    enableScripting: false,
+    isEvalSupported: false,
+    wasmUrl: '/vendor/pdfjs/wasm/',
+    standardFontDataUrl: '/vendor/pdfjs/standard_fonts/'
+  })
+  const doc = await task.promise
+  return { task, doc }
+}
+
+/** Renders a single PDF page onto a fresh canvas scaled to fit `maxSide` px, returning a WebP/PNG Blob and pixel dimensions. @param {any} doc @param {number} pageNumber1Based @param {number} maxSide */
+async function renderPageBlob(doc, pageNumber1Based, maxSide) {
+  const page = await doc.getPage(pageNumber1Based)
+  try {
+    const base = page.getViewport({ scale: 1 })
+    const longest = Math.max(base.width, base.height, 1)
+    const scale = Math.min(4, maxSide / longest)
+    const vp = page.getViewport({ scale })
+    const width = Math.max(1, Math.round(vp.width))
+    const height = Math.max(1, Math.round(vp.height))
+    if (typeof OffscreenCanvas !== 'undefined') {
+      const canvas = new OffscreenCanvas(width, height)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('no 2d context')
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, width, height)
+      await page.render({ canvasContext: ctx, viewport: vp }).promise
+      const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 })
+      return { data: blob, width, height }
+    }
+    const canvas = Object.assign(document.createElement('canvas'), { width, height })
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('no 2d context')
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, width, height)
+    await page.render({ canvasContext: ctx, viewport: vp }).promise
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/webp', 0.9))
+    canvas.width = canvas.height = 0
+    return { data: /** @type {Blob} */ (blob), width, height }
+  } finally {
+    page.cleanup()
+  }
+}
+
+/**
+ * Renders one PDF page (e.g. cover = 0) and immediately destroys the PDF session so no memory is retained on the shelf.
+ * @param {string} id @param {number} pageIndex0Based @param {number} [maxSide]
+ * @returns {Promise<{ data: Blob, width: number, height: number }>}
+ */
+export async function renderSinglePdfPage(id, pageIndex0Based, maxSide = 1280) {
+  const { task, doc } = await openPdfTask(id)
+  try {
+    return await renderPageBlob(doc, pageIndex0Based + 1, maxSide)
+  } finally {
+    await task.destroy().catch(() => {})
+  }
+}
+
+/**
+ * Opens one PDF session for the active reader: renders only the pages requested by `src/reader/pages.js`,
+ * one at a time, calling `page.cleanup()` after every page, and destroys the worker when closed.
+ * @param {PdfVolume} volume @param {boolean} handheld
+ */
+export function createPdfSession(volume, handheld) {
+  const maxSide = handheld ? 1600 : 2400
+  /** @type {Promise<{ task: any, doc: any }> | null} */
+  let opened = null
+  /** @type {Promise<unknown>} */
+  let queue = Promise.resolve()
+  let closed = false
+
+  const get = () => (opened ??= openPdfTask(volume.id))
+
+  return {
+    /** @param {number} n 0-based page index */
+    picture(n) {
+      const job = queue.then(async () => {
+        if (closed) throw new Error('pdf closed')
+        const { doc } = await get()
+        return renderPageBlob(doc, n + 1, maxSide)
+      })
+      queue = job.catch(() => {})
+      return job
+    },
+    async close() {
+      closed = true
+      const cur = opened
+      opened = null
+      if (!cur) return
+      const { task } = await cur.catch(() => ({ task: null }))
+      await task?.destroy?.().catch(() => {})
+    }
+  }
+}

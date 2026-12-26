@@ -54,6 +54,10 @@ const OTHERS = [
   ['ieee754', 'node_modules/ieee754/LICENSE'],
   ['libarchive-wasm', 'licenses/libarchive-wasm.txt'],
   ['libarchive (with zlib, liblzma and bz2lib)', 'licenses/libarchive.txt'],
+  ['pdf.js (pdfjs-dist)', 'node_modules/pdfjs-dist/LICENSE'],
+  ['OpenJPEG (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_OPENJPEG'],
+  ['PDFium JBIG2 (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_JBIG2'],
+  ['QCMS (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_QCMS'],
   ['B-Side, its tag reader and its rules to work out the discs', 'server/library/LICENSE'],
   ['FidelityFX Super Resolution 1, its idea to stretch', 'licenses/fsr1.txt'],
   ['Schibsted Grotesk', 'public/font/OFL.txt'],
@@ -81,8 +85,12 @@ export async function buildPage(to) {
   await mkdir(join(to, 'src'), { recursive: true })
   await mkdir(join(to, 'src/reader'), { recursive: true })
   await mkdir(join(to, 'src/volume'), { recursive: true })
-  await mkdir(join(to, 'vendor'), { recursive: true })
+  await mkdir(join(to, 'vendor/pdfjs/build'), { recursive: true })
+  await mkdir(join(to, 'vendor/pdfjs/wasm'), { recursive: true })
   await cp(join(ROOT, 'node_modules/libarchive-wasm/dist/libarchive.wasm'), join(to, 'vendor/libarchive.wasm'))
+  for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await cp(join(ROOT, 'node_modules/pdfjs-dist/build', f), join(to, 'vendor/pdfjs/build', f))
+  for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
+  await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })
   await cp(join(ROOT, 'src/reader/reader.css'), join(to, 'src/reader/reader.css'))
   await cp(join(ROOT, 'public'), to, { recursive: true, filter: (path) => !path.endsWith('.d.ts') })
   // The server tells the language to its own page by a cookie: here there is no server.

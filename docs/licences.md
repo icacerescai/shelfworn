@@ -8,6 +8,7 @@ Shelfworn is free software, under the [GPL, version 3 or later](../LICENSE) (`GP
 | --- | --- | --- |
 | [three.js](https://github.com/mrdoob/three.js) | MIT | WebGL, the only library of the page |
 | [libarchive-wasm](https://github.com/ofk/libarchive-wasm), with [libarchive](https://github.com/libarchive/libarchive) (zlib, liblzma, bz2lib) | [MIT](../licenses/libarchive-wasm.txt), [BSD-2-Clause](../licenses/libarchive.txt) | reading CBR (RAR4, RAR5), CB7 (7-Zip) and compressed CBT archives without UnRAR |
+| [PDF.js (`pdfjs-dist`)](https://github.com/mozilla/pdf.js), with OpenJPEG, PDFium JBIG2 and QCMS (without QuickJS sandbox) | [Apache-2.0](../licenses/apache-2.0.txt), BSD-2-Clause, BSD-3-Clause, MIT | rendering PDF pages on demand by byte ranges |
 | [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR), its idea to stretch | [MIT](../licenses/fsr1.txt) | the picture on screens larger than 1080p |
 | [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), with fewer characters | [SIL Open Font License 1.1](../public/font/OFL.txt) | the letters of the controls and of some discs |
 | [Atkinson Hyperlegible](https://github.com/googlefonts/atkinson-hyperlegible), with fewer characters | [SIL Open Font License 1.1](../public/font/OFL-atkinson-hyperlegible.txt) | the letters of some discs |

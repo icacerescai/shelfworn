@@ -70,9 +70,16 @@ const comicsOpened = keptOnce(() => openComics({ data: DATA }).then((comics) => 
 }))
 /** Each page being taken out of its volume is twice in memory, pressed and not: no more than two, whoever asks. */
 const pages = createTurns(2, 1000)
-/** The comics and manga, as the PC's server answers about them. @param {string} what @param {string} id @param {string} n @param {any} how */
-async function ofComics(what, id, n, how) {
+/** The comics and manga, as the PC's server answers about them. @param {string} what @param {string} id @param {string} n @param {any} how @param {URLSearchParams} search */
+async function ofComics(what, id, n, how, search) {
   const comics = await comicsOpened()
+  if (what === 'comic-range') {
+    const over = await pages.take()
+    const chunk = over ? await comics.readRange(id, Number(search.get('from') ?? '0'), Number(search.get('length') ?? '0')).catch(() => null) : null
+    over?.()
+    if (!chunk) return { status: 404, body: '{"error":"not found"}' }
+    return { body: /** @type {Uint8Array<ArrayBuffer>} */ (chunk.bytes), type: 'application/octet-stream', headers: { 'x-size': String(chunk.size) } }
+  }
   if (what === 'comic') {
     const over = await pages.take()
     const page = over && /^\d{1,5}$/.test(n) ? await comics.page(id, Number(n)).catch((/** @type {{ code?: string }} */ { code }) => ({ code: code ?? 'failed' })) : null
@@ -96,7 +103,7 @@ const picture = (image) => (image ? { body: /** @type {Uint8Array<ArrayBuffer>} 
 serve(async ({ url, body }) => {
   const { pathname, searchParams } = new URL(url, location.origin)
   const [, , what, id = '', n = ''] = pathname.split('/')
-  if (what === 'comics' || what === 'comic') return ofComics(what, id, n, body ? JSON.parse(body) : {})
+  if (what === 'comics' || what === 'comic' || what === 'comic-range') return ofComics(what, id, n, body ? JSON.parse(body) : {}, searchParams)
   const library = await opened()
   const say = (/** @type {unknown} */ answer) => ({ body: JSON.stringify(answer) })
   if (what === 'albums') return say(library.albums)

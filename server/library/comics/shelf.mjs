@@ -1,7 +1,7 @@
 // The person's comics and manga: which folders they are in, and what each file says it is. They are only read. The app's
 // own folder keeps the folders chosen and what was read of each file, so that the next time only what changed is opened.
 import { createHash } from 'node:crypto'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, open as openFile, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
 import { isIn, pathKey } from '../model.mjs'
@@ -13,12 +13,12 @@ import { openBook } from './volume.mjs'
 /** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
 /**
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number, protected?: number }[] }} Status
- *   `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted)
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number }[] }} Status
+ *   `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
  */
-/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' }} Known */
+/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large' }} Known */
 
-const READER = 3 // what is read of a file; another number reads all again
+const READER = 4 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
@@ -138,6 +138,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     } catch (error) {
       if (!(error instanceof ComicError)) return null
       if (isProtectedError(error)) return { size, mtime, trouble: 'protected' }
+      if (error.code === 'archive_too_large') return { size, mtime, trouble: 'too_large' }
       return { size, mtime, trouble: looseZip || error.code === 'unsupported_format' ? 'other' : 'broken' }
     }
   }
@@ -189,7 +190,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     for (const [root, says] of found) {
       const of = files.filter((f) => f.root === root).map((f) => known.get(f.path)?.trouble)
       const locked = of.filter((t) => t === 'protected').length
-      Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}) })
+      const huge = of.filter((t) => t === 'too_large').length
+      Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}) })
     }
     troubles = found
     build(files)
@@ -251,6 +253,23 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const comic = await opened(id)
       if (!comic || !Number.isInteger(n) || n < 0 || n >= comic.volume.pages) return null
       return comic.page(n)
+    },
+    /** A bounded byte slice of a volume's file (used for PDF range transport on PC and Android). @param {string} id @param {number} from @param {number} length */
+    async readRange(id, from, length) {
+      const at = places.get(id)
+      if (!at || !volumes.some((v) => v.id === id)) return null
+      if (!Number.isInteger(from) || !Number.isInteger(length) || from < 0 || length < 0 || length > (2 << 20)) return null
+      if (await isStray(at.path, folders)) return null
+      const fh = await openFile(at.path, 'r')
+      try {
+        const { size } = await fh.stat()
+        const want = Math.max(0, Math.min(length, size - from))
+        const buf = Buffer.alloc(want)
+        const { bytesRead } = want ? await fh.read(buf, 0, want, from) : { bytesRead: 0 }
+        return { bytes: buf.subarray(0, bytesRead), size }
+      } finally {
+        await fh.close()
+      }
     }
   }
 }

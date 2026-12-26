@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { fail, readHead } from './common.mjs'
 import { openFolder, openZip } from './pages.mjs'
+import { looksPdf, openPdf } from './pdf.mjs'
 import { looksRar, openRar } from './rar.mjs'
 import { looksSevenZ, openSevenZ } from './sevenz.mjs'
 import { looksTar, openTar } from './tar.mjs'
@@ -129,4 +130,12 @@ registerFormat({
   mode: 'pages',
   match: ({ isDir, ext, head }) => !isDir && (looksTar(head) || ext === '.cbt'),
   open: openTar
+})
+
+registerFormat({
+  id: 'pdf',
+  extensions: ['.pdf'],
+  mode: 'pdf',
+  match: ({ isDir, ext, head }) => !isDir && (looksPdf(head) || ext === '.pdf'),
+  open: openPdf
 })

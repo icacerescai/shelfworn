@@ -3,6 +3,7 @@
 // compressed entry into libarchive-wasm, and bounds solid archive extraction safely for small phones.
 import { open } from 'node:fs/promises'
 import { decodeName, fail, isInfo, isSafePath, LIMITS, ordered, PICTURE, range, skipped } from './common.mjs'
+import { canDiskCache, openViaDiskCache } from './unpack-cache.mjs'
 import { extractFromBuffer, solidMemoryLimit } from './wasm-archive.mjs'
 
 const RAR4_SIG = Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])
@@ -241,7 +242,14 @@ export async function openRar(path) {
       while (startIdx > 0 && scan.allFiles[startIdx].solid) startIdx--
       const fromPos = scan.allFiles[startIdx].pos
       const spanLen = (entry.pos + entry.len) - fromPos
-      if (spanLen > solidMemoryLimit()) fail('archive_too_large')
+      if (spanLen > solidMemoryLimit()) {
+        if (canDiskCache()) {
+          const cached = await openViaDiskCache(path, 'cbr')
+          const idx = pages.indexOf(entry)
+          return idx >= 0 && cached.page ? await cached.page(idx) : (await cached.metadata?.()) ?? fail('page_not_found')
+        }
+        fail('archive_too_large')
+      }
       const spanBuf = await range(file, fromPos, spanLen)
       const slice = Buffer.concat([sig, mainBuf, spanBuf, endBuf])
       return await extractFromBuffer(slice, entry.name, most)

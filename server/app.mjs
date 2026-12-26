@@ -15,7 +15,7 @@ import { createKeep, createTurns } from './limits.mjs'
 import { browseAllowed, browseFolders, farEnd } from './library/scan.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/': 'public' }
+const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/vendor/pdfjs/': 'node_modules/pdfjs-dist', '/': 'public' }
 /** @type {Record<string, string>} */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' }
 
@@ -107,7 +107,7 @@ export function rangeOf(range, size) {
  * @param {(bytes: Buffer, side: number) => Promise<{ bytes: Buffer, type: string }>} [options.shrink]
  * @param {number} [options.coverTimeout] maximum wait for a cover read
  * @param {typeof browseFolders} [options.folderBrowser] @param {typeof farEnd} [options.folderTarget]
- * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
+ * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'readRange'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
  */
 export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, comics, choose = async () => null, coverTimeout = SLOW, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
   let windows = 0
@@ -272,6 +272,20 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
           return send(504, { error: 'cover timed out' })
         }
         return cover ? send(200, cover.bytes, cover.type, size ? WEEK : 'private, max-age=3600') : send(404, { error: 'no cover' })
+      }
+      if (path.startsWith('/api/comic-range/')) {
+        const id = path.slice('/api/comic-range/'.length)
+        const from = Number(url.searchParams.get('from') ?? '0')
+        const length = Number(url.searchParams.get('length') ?? '0')
+        if (!comics?.readRange || !id || id.includes('/')) return send(404, { error: 'not found' })
+        const done = await pages.take()
+        if (!done) return send(503, { error: 'busy' })
+        res.on('close', done).setTimeout(SLOW * 2, () => void res.destroy())
+        if (res.destroyed) return done()
+        const chunk = await comics.readRange(id, from, length).catch(() => null)
+        if (!chunk) return send(404, { error: 'not found' })
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'x-size': String(chunk.size), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+        return void res.end(chunk.bytes)
       }
       if (path.startsWith('/api/comic/')) {
         const [, , , id, n = ''] = path.split('/')

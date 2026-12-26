@@ -1,7 +1,8 @@
 // CB7 (7-Zip) reader: validates the 32-byte 7z header by range first, then extracts safely via libarchive-wasm.
 import { open } from 'node:fs/promises'
 import { crc32, fail, range } from './common.mjs'
-import { openWasmArchive } from './wasm-archive.mjs'
+import { canDiskCache, openViaDiskCache } from './unpack-cache.mjs'
+import { openWasmArchive, solidMemoryLimit } from './wasm-archive.mjs'
 
 const SEVENZ_SIG = Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])
 
@@ -15,8 +16,10 @@ export const looksSevenZ = (head) => head.length >= 6 && head.subarray(0, 6).equ
  */
 export async function openSevenZ(path) {
   const fh = await open(path, 'r')
+  let archiveSize = 0
   try {
     const { size } = await fh.stat()
+    archiveSize = size
     if (size < 32) fail('invalid_archive')
     const head = await range(fh, 0, 32)
     if (!looksSevenZ(head)) fail('invalid_archive')
@@ -28,5 +31,6 @@ export async function openSevenZ(path) {
   } finally {
     await fh.close()
   }
+  if (archiveSize > solidMemoryLimit() && canDiskCache()) return openViaDiskCache(path, 'cb7')
   return openWasmArchive(path, 'cb7')
 }
