@@ -83,7 +83,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   const wearTexture = trackTex(new DataTexture(new Uint8Array(marks.data.buffer), marks.width, marks.height))
   wearTexture.minFilter = LinearMipmapLinearFilter
   wearTexture.magFilter = LinearFilter
-  wearTexture.generateMipmaps = true
+  // As in skinTexture: a volume that waits for its cover has a single pixel here, and some phones close the app when asked for smaller sizes of it.
+  wearTexture.generateMipmaps = Math.max(marks.width, marks.height) > 1
   wearTexture.needsUpdate = true
 
   const outside = { front: makeTexture(frontCover, anisotropy), spine: makeTexture(dress.spine, anisotropy), back: makeTexture(dress.back, anisotropy) }
