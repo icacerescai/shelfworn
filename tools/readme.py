@@ -7,7 +7,7 @@ virtual environment of the project, with uv, so that nothing is installed anywhe
     uv pip install --python .venv/Scripts/python.exe -r tools/readme-requirements.txt
     .venv/Scripts/python.exe tools/readme.py          (or .venv/bin/python on Linux and macOS)
 
-The names are hero, take, opened, lyrics, views, going, back, menu, skins, double and pad. Writes docs/readme/*.svg,
+The names are hero, take, opened, lyrics, views, back, skins, double and pad. Writes docs/readme/*.svg,
 each in light and dark, and one per language when it holds words. Everything in them is invented: the discs, their names and the verses. The letters become outlines,
 because a picture inside a README cannot bring its own font. Each begins at the moment that explains it best, which is
 also the still for who asked for less motion.
@@ -18,7 +18,6 @@ and the words beside the case from src/verses.js: what the program does, the dra
 import io
 import math
 import random
-import re
 import sys
 from pathlib import Path
 
@@ -280,6 +279,129 @@ def front(p, a, lang):
     return p.define(f'f-{a}', lambda: f'{tray(p)}<g transform="translate(1.5 0)">{spine(a, lang, 11.5)}</g>{disc(p, a)}{plastic(p)}')
 
 
+# ---------------------------------------------------------------- made-up manga & comics in the same hand-drawn style
+# Physical sizes in mm (matching Shelfworn's ratios against the 142 x 124 x 12.5 mm CD case):
+# Manga tankobon: narrower, taller, noticeably thicker (110 x 158 x 22 mm) with cream page block.
+# Stapled comic: taller, slim glossy booklet (124 x 176 x 6.5 mm) with issue corner box & bold masthead.
+MANGA_SIZE = (110, 158, 22)
+COMIC_SIZE = (124, 176, 6.5)
+
+BOOKS = {
+    'lantern': {
+        'kind': 'manga', 'size': MANGA_SIZE, 'bg': '#19353C', 'ink': '#F6EFE0', 'accent': '#E8684A', 'paper': '#EFE8D8',
+        'num': '1', 'names': {'en': 'KIRI NO MACHI', 'es': 'KIRI NO MACHI'},
+        'art': ('<path d="M0 0h110v158H0z" fill="#19353C"/><ellipse cx="44" cy="76" rx="56" ry="12" fill="#95C5BF" opacity=".16"/>'
+                '<ellipse cx="66" cy="96" rx="52" ry="11" fill="#95C5BF" opacity=".14"/><path d="M55 24v28" stroke="#F6EFE0" stroke-width="1.6"/>'
+                '<circle cx="55" cy="78" r="34" fill="#E8684A" opacity=".2"/><ellipse cx="55" cy="78" rx="19" ry="23" fill="#E8684A"/>'
+                '<ellipse cx="55" cy="78" rx="17" ry="4" fill="none" stroke="#251513" stroke-width="1.1"/>'
+                '<path d="M0 158v-30l24-8 24 9 32-12 30 9v32z" fill="#0C161A"/>'
+                '<rect x="82" y="10" width="18" height="18" rx="1.5" fill="#E8684A"/><rect x="10" y="12" width="54" height="5" rx="1" fill="#F6EFE0"/>'
+                '<rect x="10" y="21" width="32" height="3.5" rx="1" fill="#E8684A"/>')
+    },
+    'kiln': {
+        'kind': 'manga', 'size': MANGA_SIZE, 'bg': '#ECE2CE', 'ink': '#261D17', 'accent': '#C94A2B', 'paper': '#F4EBD9',
+        'num': '7', 'names': {'en': 'SOLAR KILN', 'es': 'SOLAR KILN'},
+        'art': ('<path d="M0 0h110v158H0z" fill="#ECE2CE"/><circle cx="55" cy="70" r="31" fill="#C94A2B"/><circle cx="62" cy="67" r="14" fill="#E2A23B"/>'
+                '<rect x="12" y="96" width="86" height="62" fill="#3A2A22"/><path d="M35 110a20 20 0 0 1 40 0v48H35z" fill="#ECE2CE"/>'
+                '<rect x="22" y="114" width="66" height="44" fill="#261D17"/><path d="M41 124a14 14 0 0 1 28 0v34H41z" fill="#ECE2CE"/>'
+                '<rect x="82" y="10" width="18" height="18" rx="1.5" fill="#C94A2B"/><rect x="10" y="12" width="52" height="5" rx="1" fill="#261D17"/>'
+                '<rect x="10" y="21" width="28" height="3.5" rx="1" fill="#C94A2B"/>')
+    },
+    'tram': {
+        'kind': 'manga', 'size': (110, 158, 25), 'bg': '#1F1829', 'ink': '#F7ECDA', 'accent': '#F0A647', 'paper': '#EBE1D2',
+        'num': '1', 'names': {'en': 'NIGHT TRAM 9', 'es': 'NIGHT TRAM 9'},
+        'art': ('<path d="M0 0h110v158H0z" fill="#1F1829"/><rect x="24" y="54" width="62" height="62" rx="3" fill="#382A4A"/>'
+                '<rect x="30" y="63" width="21" height="24" fill="#F0A647"/><rect x="59" y="63" width="21" height="24" fill="#F0A647"/>'
+                '<circle cx="55" cy="101" r="6" fill="#F0A647"/><rect x="31" y="120" width="19" height="38" fill="#F0A647" opacity=".32"/>'
+                '<rect x="60" y="120" width="19" height="38" fill="#F0A647" opacity=".32"/>'
+                '<rect x="82" y="10" width="18" height="18" rx="1.5" fill="#F0A647"/><rect x="10" y="12" width="56" height="5" rx="1" fill="#F7ECDA"/>'
+                '<rect x="10" y="21" width="30" height="3.5" rx="1" fill="#F0A647"/>')
+    },
+    'orbital': {
+        'kind': 'comic', 'size': COMIC_SIZE, 'bg': '#132752', 'ink': '#FFF7E0', 'accent': '#F5B82E', 'paper': '#F6F2E8',
+        'num': '#14', 'names': {'en': 'ORBITAL DRIFT', 'es': 'ORBITAL DRIFT'},
+        'art': ('<path d="M0 0h124v176H0z" fill="#132752"/>'
+                '<polygon points="62,36 70,66 96,46 82,76 112,72 86,92 110,112 80,108 90,138 66,118 58,148 50,118 26,136 38,108 10,110 34,90 12,70 42,74 30,44 54,66" fill="#F5B82E"/>'
+                '<circle cx="62" cy="96" r="22" fill="#E6493E"/><ellipse cx="62" cy="96" rx="46" ry="12" transform="rotate(-18 62 96)" fill="none" stroke="#FFF7E0" stroke-width="3.2"/>'
+                '<rect width="124" height="31" fill="#0C1018" opacity=".88"/><rect x="6" y="5" width="23" height="21" fill="#F6F2E8"/>'
+                '<rect x="10" y="9" width="15" height="3.5" fill="#141418"/><rect x="10" y="16" width="15" height="6" fill="#E6493E"/>'
+                '<rect x="35" y="10" width="76" height="10" rx="1" fill="#F5B82E"/><rect x="8" y="155" width="108" height="13" fill="#0C1018" opacity=".84"/>'
+                '<rect x="26" y="160" width="72" height="3.5" fill="#FFF7E0"/>')
+    },
+    'canyon': {
+        'kind': 'comic', 'size': COMIC_SIZE, 'bg': '#CF4E2B', 'ink': '#1C1410', 'accent': '#F3D166', 'paper': '#F5EFE0',
+        'num': '#3', 'names': {'en': 'RED CANYON', 'es': 'RED CANYON'},
+        'art': ('<path d="M0 0h124v176H0z" fill="#2D7D82"/><rect y="62" width="124" height="114" fill="#CF4E2B"/>'
+                '<circle cx="82" cy="76" r="22" fill="#F3D166"/><path d="M0 176v-64l22-16h34l12 22 20-10h22l14 18v50z" fill="#331710"/>'
+                '<rect width="124" height="31" fill="#141114" opacity=".85"/><rect x="6" y="5" width="23" height="21" fill="#F5EFE0"/>'
+                '<rect x="10" y="9" width="15" height="3.5" fill="#141418"/><rect x="10" y="16" width="15" height="6" fill="#CF4E2B"/>'
+                '<rect x="35" y="10" width="74" height="10" rx="1" fill="#F3D166"/><rect x="8" y="155" width="108" height="13" fill="#141114" opacity=".84"/>'
+                '<rect x="28" y="160" width="68" height="3.5" fill="#F5EFE0"/>')
+    }
+}
+
+
+def book_spine(b, lang):
+    info = BOOKS[b]
+    bw, bh, bd = info['size']
+    if info['kind'] == 'comic':
+        return (f'<path d="M0 0h{bd}v{bh}H0z" fill="{info["bg"]}"/><path d="M0 0h{bd}v24H0z" fill="{info["accent"]}"/>'
+                f'<path d="M0 0h{bd}v{bh}H0z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1"/>')
+    title = info['names'][lang or 'en']
+    sz = min(9.5, 68 / max(1, width(title, 1, 700)))
+    return (f'<path d="M0 0h{bd}v{bh}H0z" fill="{info["paper"]}"/><path d="M0 0h{bd}v10H0z" fill="{info["accent"]}"/>'
+            f'<rect x="2.4" y="15" width="{bd - 4.8:.1f}" height="14" rx="1" fill="{info["bg"]}"/>'
+            f'{text(info["num"], bd / 2, 25.5, 9.5, 700, info["ink"], "middle")}'
+            f'<g transform="translate({bd / 2 - sz * .34:.1f} 38) rotate(90)">{text(title, 0, 0, sz, 700, "#1B181D")}</g>'
+            f'<rect x="2.6" y="114" width="{bd - 5.2:.1f}" height="18" fill="{info["bg"]}"/><circle cx="{bd / 2:.1f}" cy="123" r="4.8" fill="{info["accent"]}"/>'
+            f'<path d="M0 0h{bd}v{bh}H0z" fill="none" stroke="#231A2E" stroke-opacity=".28" stroke-width="1.2"/>')
+
+
+def book_pages(w, h, vertical=True):
+    """Cream striated page block edge (right fore-edge or top/bottom edges)."""
+    lines = ''.join(f'<path d="M{x:.1f} 1v{h - 2}" stroke="#C9BFA9" stroke-width=".8"/>' for x in [w * k / 6 for k in range(1, 6)]) if vertical else ''.join(
+        f'<path d="M1 {y:.1f}h{w - 2}" stroke="#C9BFA9" stroke-width=".8"/>' for y in [h * k / 5 for k in range(1, 5)])
+    return f'<path d="M0 0h{w}v{h}H0z" fill="#EAE2D1"/>{lines}<path d="M0 0h{w}v{h}H0z" fill="none" stroke="#231A2E" stroke-opacity=".24" stroke-width="1.2"/>'
+
+
+def book_face(name, pose, dims, flat=False):
+    x, y, k, r = pose
+    corner, across, down = FACES[name]
+
+    def see(v):
+        return k * sum(r[0][i] * v[i] for i in range(3)), -k * sum(r[1][i] * v[i] for i in range(3))
+    o, a, b = see([c * h / 2 for c, h in zip(corner, dims)]), see(across), see(down)
+    if a[0] * b[1] - a[1] * b[0] < .012 * k * k:
+        if not flat:
+            return None
+        a, b = ((0, 0), b) if math.hypot(*a) < math.hypot(*b) else (a, (0, 0))
+    if name in ('left', 'right'):
+        a, b = b, (-a[0], -a[1])
+    return *a, *b, x + o[0], y + o[1]
+
+
+def book_box(p, b, pose, lang=None, opacity=None):
+    """A closed manga volume or stapled comic following pose(seconds), matching box()'s hand-drawn vector look."""
+    info = BOOKS[b]
+    bw, bh, bd = info['size']
+    rim = f'<rect x=".8" y=".8" width="{bw - 1.6}" height="{bh - 1.6}" rx="1.6" fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="1.6"/>'
+    gloss = f'<path d="M2 0H{bw * .42:.1f}L10 {bh}H2z" fill="#fff" opacity="{.10 if info["kind"] == "comic" else .05}"/>'
+    crease = f'<path d="M6.5 2V{bh - 2}" stroke="#000" stroke-opacity=".22" stroke-width="1.4"/>' if info['kind'] == 'manga' else ''
+    looks = {
+        'left': lambda: p.define(f'bs-{b}-{lang or "n"}', lambda: book_spine(b, lang)),
+        'right': lambda: p.define(f'bp-r-{b}', lambda: book_pages(bd, bh, True)),
+        'top': lambda: p.define(f'bp-t-{b}', lambda: book_pages(bw, bd, False)),
+        'bottom': lambda: p.define(f'bp-b-{b}', lambda: book_pages(bw, bd, False)),
+        'front': lambda: p.define(f'bf-{b}', lambda: f'{info["art"]}{gloss}{crease}{rim}'),
+        'back': lambda: p.define(f'bb-{b}', lambda: f'<path d="M0 0h{bw}v{bh}H0z" fill="{info["bg"]}"/>{rim}')
+    }
+    out = ''
+    for name in ('left', 'right', 'top', 'bottom', 'front'):
+        if any(book_face(name, pose(i / 12), info['size']) for i in range(round(p.T * 12))):
+            out += f'<g{p.move("matrix", lambda t, name=name: book_face(name, pose(t), info["size"], True))}>{f'<g transform="rotate(-90)">{looks[name]()}</g>' if name in ("left", "right") else looks[name]()}</g>'
+    return f'<g{p.move("opacity", lambda t: (opacity(t),)) if opacity else ""}>{out}</g>'
+
+
 # ---------------------------------------------------------------- a case in space: x right, y up, z to the viewer
 def turn(x, y, z, order='XYZ'):
     x, y, z = (math.radians(v) for v in (x, y, z))
@@ -341,7 +463,7 @@ def blend(a, b, k):
 
 # ---------------------------------------------------------------- 0. the name, and what it does
 def hero(theme):
-    p = Picture(760, 440, 16, 5.02, 'Shelfworn. Five music files turn, one after another, into five CDs in their cases.', theme)
+    p = Picture(760, 440, 16, 5.02, 'Shelfworn. Five music and comic files turn, one after another, into CDs, a comic and a manga.', theme)
     mark = (ROOT / 'web/static/wordmark.svg').read_text(encoding='utf8')
     paths = [line.strip() for line in mark.splitlines() if '<path' in line]
 
@@ -350,7 +472,9 @@ def hero(theme):
     p.add('<g transform="translate(62 4) scale(.625)">')
     p.add(f'<g{p.move("matrix", lambda t: (1, 0, 0, 1, 10 * up(t), -14 * up(t)))}>{paths[0].replace(PINK, p.c["pink"])}</g>')
     p.add(*(s.replace(CREAM, p.c['ink']) for s in paths[1:]), '</g>')
-    for i, (kind, album) in enumerate(zip(['.flac', '.mp3', '.m4a', '.ogg', '.wav'], ['jumps', 'bus', 'lighthouse', 'garden', 'shelf'])):
+    # Three music files -> CDs, two .cbz files -> a stapled comic and a thick manga volume.
+    hero_items = [('.flac', 'cd', 'jumps'), ('.cbz', 'book', 'orbital'), ('.mp3', 'cd', 'lighthouse'), ('.cbz', 'book', 'lantern'), ('.ogg', 'cd', 'shelf')]
+    for i, (kind, media, item_id) in enumerate(hero_items):
         x, y, go, home = 80 + i * 150, 320, 1.6 + i * 1.15, 13.6 + i * .25  # one at a time, so that between two of them nothing is half turned
 
         def done(t, go=go, home=home):
@@ -362,14 +486,18 @@ def hero(theme):
         def letters(t, done=done):  # gone before the sheet is narrow
             return clamp((math.cos(math.pi * min(.5, done(t))) - .84) / .13),
 
-        def pose(t, done=done, x=x, y=y, i=i):
+        scale_k = 0.86 if (media == 'book' and BOOKS[item_id]['kind'] == 'comic') else 0.92 if media == 'book' else 1.02
+        base_y = 314 if media == 'book' else y
+
+        def pose(t, done=done, x=x, base_y=base_y, scale_k=scale_k, i=i):
             s, snake, a = done(t), ease(t, 8, 9) - ease(t, 11.8, 12.8), (t - 8) * TAU / 2.4 - i * 1.1
-            return (x, y - 26 * math.sin(math.pi * s) + 26 * snake * math.sin(a), 1.02, turn(12 - 8 * snake * math.cos(a), 28 + 62 * clamp(2 - 2 * s), -7 * snake * math.cos(a)))
+            return (x, base_y - 26 * math.sin(math.pi * s) + 26 * snake * math.sin(a), scale_k, turn(12 - 8 * snake * math.cos(a), 28 + 62 * clamp(2 - 2 * s), -7 * snake * math.cos(a)))
         p.add(f'<g{p.move("opacity", lambda t, done=done: (1 if done(t) < .5 else 0,))}><g{p.move("matrix", page)}>'
               f'<path d="M-40-62H24L48-38V54a8 8 0 0 1-8 8H-40a8 8 0 0 1-8-8V-54a8 8 0 0 1 8-8z" fill="{p.c["paper"]}" stroke="{p.c["soft"]}" stroke-width="2"/>'
               f'<path d="M24-62V-38H48" fill="none" stroke="{p.c["soft"]}" stroke-width="2"/><path d="M-28-28H6M-28-12H18" stroke="{p.c["line"]}" stroke-width="5" stroke-linecap="round"/>'
-              f'<g{p.move("opacity", letters)}>{text(kind, 0, 33, 31, 700, p.c["ink"], "middle")}</g></g></g>')
-        p.add(box(p, album, pose, None, lambda t, done=done: 1 if done(t) >= .5 else 0))
+              f'<g{p.move("opacity", letters)}>{text(kind, 0, 33, 31, 700, p.c["pink"] if kind == ".cbz" else p.c["ink"], "middle")}</g></g></g>')
+        vis = lambda t, done=done: 1 if done(t) >= .5 else 0  # noqa: E731
+        p.add(book_box(p, item_id, pose, None, vis) if media == 'book' else box(p, item_id, pose, None, vis))
     p.save(f'0-shelfworn-{theme}')
 
 
@@ -598,19 +726,27 @@ def lyrics(theme, lang):
 
 
 # ---------------------------------------------------------------- 4. six ways to see them
+MIXED_VIEWS = [
+    ('cd', 'rain'), ('book', 'lantern'), ('cd', 'jumps'), ('book', 'orbital'), ('cd', 'bus'),
+    ('cd', 'lighthouse'), ('book', 'kiln'), ('cd', 'salt'), ('book', 'canyon'), ('cd', 'garden'), ('book', 'tram')
+]
+
+
 def views(theme, lang):
     each = 2.8
-    p = Picture(760, 430, round(each * 6, 1), each * 3 + 1, {'en': 'The same discs go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor.',
-                                                           'es': 'Los mismos discos pasan de una vista a otra: Cascada, Ola, Estante, Arco, Batea y Piso.'}[lang], theme, True)
+    p = Picture(760, 430, round(each * 6, 1), each * 3 + 1, {'en': 'CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor.',
+                                                           'es': 'CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Arco, Batea y Piso.'}[lang], theme, True)
     p.near = .9
     for o in range(5, -6, -1):  # the farthest first
-        places = [seen(v, o) for v in range(6)]
+        media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]
+        scale_mul = 0.80 if (media == 'book' and BOOKS[item_id]['kind'] == 'comic') else 0.86 if media == 'book' else 1.0
+        places = [(x, y, k * scale_mul, r) for x, y, k, r in (seen(v, o) for v in range(6))]
 
         def pose(t, places=places, late=.035 * abs(o)):
             v = int(t / each + 1e-9) % 6
             k = ease(t - int(t / each + 1e-9) * each, each - 1 + late, each - .25 + late)
             return blend(places[v], places[(v + 1) % 6], k) if k > 0 else places[v]
-        p.add(box(p, ROW[(o + 4) % 9], pose, lang))
+        p.add(book_box(p, item_id, pose, lang) if media == 'book' else box(p, item_id, pose, lang))
     p.add('<rect x="250" y="372" width="260" height="46" rx="23" fill="#1B181F" stroke="#fff" stroke-opacity=".14"/>')
     for i, s in enumerate(NAMES[lang]):
         def shown(t, i=i):
@@ -621,79 +757,33 @@ def views(theme, lang):
     p.save(f'4-views-{lang}-{theme}')
 
 
-# ---------------------------------------------------------------- 5. where it is going
-GOING = {'en': (['Today', 'Next', 'Later'], ['CDs', 'Android', 'PS1 and PS2|style looks', 'Cassettes', 'Vinyl'], ['Video', 'Books', 'Comics,|manga', 'Video|games']),
-         'es': (['Hoy', 'Lo próximo', 'Después'], ['CD', 'Android', 'Aspecto estilo|PS1 y PS2', 'Casetes', 'Vinilos'], ['Video', 'Libros', 'Cómics,|manga', 'Video-|juegos'])}
-
-
-def blocky():
-    """A disc as a machine with few pixels would draw it."""
-    out = ''
-    for x in range(-6, 7):
-        for y in range(-6, 7):
-            r = math.hypot(x, y)
-            if 1.2 <= r <= 6.4:
-                c = '#CFC8D6' if r < 2.3 else ['#E0568F', '#F08A5D', '#FFE066', '#3DCCC7', '#5B8DEF', '#8A63D2'][int((math.atan2(y, x) / TAU + 1) * 6) % 6]
-                out += f'<path d="M{x * 8 - 4} {y * 8 - 4}h8.2v8.2h-8.2z" fill="{c}"/>'
-    return out
-
-
-def going(theme, lang):
-    p = Picture(760, 496, 14, 0, {'en': 'Today, CDs, on Windows and on Android. Next: looks in the style of PS1 and PS2, cassettes and vinyl. Later: video, books, comics and manga, and video games.',
-                                  'es': 'Hoy, CD, en Windows y en Android. Lo próximo: aspectos al estilo de PS1 y PS2, casetes y vinilos. Después: video, libros, cómics y manga, y videojuegos.'}[lang], theme)
-    heads, near, far = GOING[lang]
-    line = f'fill="{p.c["paper"]}" stroke="{p.c["soft"]}" stroke-width="3" stroke-linejoin="round"'
-    thin = f'fill="none" stroke="{p.c["soft"]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"'
-    p.defs.append('<clipPath id="sleeve"><path d="M0 0h113v113H0z"/></clipPath>')
-    now = [
-        f'<g transform="translate(-64 -56) scale(.9)">{front(p, "lighthouse", None)}</g>',
-        f'<rect x="-33" y="-58" width="66" height="116" rx="11" fill="#2A2233" stroke="{p.c["soft"]}" stroke-width="2"/><rect x="-27" y="-50" width="54" height="100" rx="5" fill="#08070A"/>'
-        f'<g transform="translate({-CX * .42:.1f} {-CY * .42 - 21:.1f}) scale(.42)">{disc(p, "jumps")}</g><g transform="translate({-CX * .42:.1f} {-CY * .42 + 27:.1f}) scale(.42)">{disc(p, "salt")}</g>',
-        blocky(),
-        f'<rect x="-64" y="-41" width="128" height="82" rx="7" fill="#4B3D5C"/><path d="M-54-32H54V16H-54z" fill="{CREAM}"/><path d="M-54-22H54" stroke="{PINK}" stroke-width="7"/><rect x="-34" y="-11" width="68" height="23" rx="11.5" fill="#2A2233"/>'
-        f'<g fill="none" stroke="{CREAM}" stroke-width="4" stroke-dasharray="4.2 4.2"><circle cx="-21" r="6.6"/><circle cx="21" r="6.6"/></g><path d="M-36 41l7-17H29l7 17z" fill="#6A5980"/>',
-        f'<circle cx="26" r="50" fill="#37303F" stroke="#fff" stroke-opacity=".45"/><g fill="none" stroke="#fff" stroke-opacity=".2"><circle cx="26" r="43"/><circle cx="26" r="36"/><circle cx="26" r="29"/></g><g transform="translate(-78 -54) scale(.955)" clip-path="url(#sleeve)">{rink()}</g>',
-    ]
-    later = [
-        f'<rect x="-52" y="-32" width="104" height="64" rx="5" {line}/><path d="M-36-16h26v32h-26zM10-16h26v32H10zM-10 0h20" {thin}/>',
-        f'<rect x="-44" y="-44" width="22" height="88" rx="2" {line}/><rect x="-22" y="-32" width="26" height="76" rx="2" {line}/><path d="M9-38l20-5L45 40l-20 5z" {line}/><path d="M-44-28h22M-44 28h22M-22-18H4" {thin}/>',
-        f'<rect x="-38" y="-46" width="76" height="92" rx="3" {line}/><path d="M-28-36H28V-10H-28zM-28 0H-4V36H-28zM6 0H28V36H6z" {thin}/>',
-        f'<path d="M-44-40H44V24H34V42H-34V24H-44z" {line}/><path d="M-28-28H28V8H-28zM-18 30v12M-6 30v12M6 30v12M18 30v12" {thin}/>',
-    ]
-    for x, y, s in ((10, 28, heads[0]), (276, 28, heads[1]), (10, 300, heads[2])):
-        p.add(text(s, x, y, 27, 700, p.c['pink']))
-    p.add(f'<path d="M258 12V232M0 264H760" stroke="{p.c["line"]}" stroke-width="2"/>')
-    places = [(x, 112, a, s, p.c['ink']) for x, a, s in zip((76, 196, 356, 512, 682), now, near)] + [(95 + i * 190, 366, a, s, p.c['soft']) for i, (a, s) in enumerate(zip(later, far))]
-    for n, (x, y, a, label, colour) in enumerate(places):  # somebody lifts each in turn
-        p.add(f'<g{p.move("matrix", lambda t, x=x, y=y, n=n: (1, 0, 0, 1, x, y - 14 * math.sin(math.pi * clamp((t - .6 - n * 1.4) / 1.5)) ** 2))}>{a}</g>')
-        p.add(*(text(s, x, y + 92 + i * 28, 25, 600, colour, 'middle') for i, s in enumerate(label.split('|'))))
-    p.save(f'5-going-{lang}-{theme}')
-
-
 # ---------------------------------------------------------------- 6. back on the shelf
+BACK_BOOKS = {-7: 'tram', -4: 'lantern', -2: 'kiln', 2: 'tram', 4: 'lantern', 7: 'kiln'}
+
+
 def back(theme, lang):
-    p = Picture(760, 250, 10, 2.6, {'en': 'A shelf of spines. The case that plays stands a little out of the row, and goes back to its place when the music stops.',
-                                    'es': 'Un estante de lomos. La caja que suena sobresale un poco de la fila, y vuelve a su lugar cuando la música para.'}[lang], theme, True)
+    p = Picture(760, 250, 10, 2.6, {'en': 'A shelf of CD and manga spines. The case that plays stands a little out of the row, and goes back to its place when the music stops.',
+                                    'es': 'Un estante de lomos de CD y manga. La caja que suena sobresale un poco de la fila, y vuelve a su lugar cuando la música para.'}[lang], theme, True)
     for o in range(10, -11, -1):
-        def pose(t, o=o):
-            out = ease(t, 8, 9.6) if t > 6 else 1 - ease(t, 3.6, 5.4)
-            x, y, k, way = seen(2, o)
-            return x, y - 53 - (out * 34 if o == 0 else 0), k, way
-        p.add(box(p, ROW[(o + 4) % 9], pose, lang))
+        manga_id = BACK_BOOKS.get(o)
+        if manga_id:
+            def pose_book(t, o=o):
+                x, y, k, way = seen(2, o)
+                return x, y - 59, k * 0.88, way
+            p.add(book_box(p, manga_id, pose_book, lang))
+        else:
+            def pose(t, o=o):
+                out = ease(t, 8, 9.6) if t > 6 else 1 - ease(t, 3.6, 5.4)
+                x, y, k, way = seen(2, o)
+                return x, y - 53 - (out * 34 if o == 0 else 0), k, way
+            p.add(box(p, ROW[(o + 4) % 9], pose, lang))
     p.save(f'6-back-{lang}-{theme}')
 
 
-# ---------------------------------------------------------------- what the program draws over the discs: the glass of its menu
-GLASS, EDGE, QUIET = '#141218', '#fff', '#9D94A0'  # the panel, its line, and the ink of what is not chosen
+# ---------------------------------------------------------------- shared labels & key chip for skins, double and pad
 SAYS = {
-    'en': dict(tabs=['Music', 'Look & Video', 'Help'], menu='Menu', order='Sort by', by=['Artist', 'Album', 'Year'], folders='Music folders',
-               style='Case style', skins=['Translucent', 'Classic'], size='Size', normal='Normal', quality='Video quality',
-               presets=['Automatic', 'Low', 'Medium', 'High', 'Ultra'], fine='Fine-tune video', guide='Interactive guide', guide_is='4 quick steps on your shelf',
-               controls='Keys & controls', language='Language', languages=['English', 'Español'], chosen_language=0, report='Report a problem'),
-    'es': dict(tabs=['Música', 'Aspecto y video', 'Ayuda'], menu='Menú', order='Ordenar por', by=['Artista', 'Álbum', 'Año'], folders='Carpetas de música',
-               style='Estilo de caja', skins=['Translúcida', 'Clásica'], size='Tamaño', normal='Normal', quality='Calidad de video',
-               presets=['Automático', 'Bajo', 'Medio', 'Alto', 'Ultra'], fine='Ajuste fino de video', guide='Guía interactiva', guide_is='4 pasos rápidos sobre tu estante',
-               controls='Teclas y controles', language='Idioma', languages=['English', 'Español'], chosen_language=1, report='Informar un problema'),
+    'en': dict(skins=['Translucent', 'Classic']),
+    'es': dict(skins=['Translúcida', 'Clásica']),
 }
 
 
@@ -704,123 +794,9 @@ def key(label, x, y, size=24, fill=CREAM):
             + text(label, x + w / 2, y + size * 1.08, size, 600, fill, 'middle')), w
 
 
-ICONS = dict(re.findall(r"(\w+): '(M[^']+)'", (ROOT / 'src/menu.js').read_text(encoding='utf8')))  # the menu's own, 24 wide
-
-
-def icon(kind, x, y, fill=CREAM, k=1.):
-    """One of the little pictures of the menu, round the point x, y."""
-    inside = fill if kind in ('before', 'play', 'after') else 'none'
-    return f'<path transform="translate({x:.1f} {y:.1f}) scale({k}) translate(-12 -12)" d="{ICONS[kind]}" fill="{inside}" stroke="{fill}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
-
-
-def slider(x, y, w, at, fill=CREAM):
-    return (f'<path d="M{x:.1f} {y}H{x + w:.1f}" stroke="{fill}" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>'
-            f'<path d="M{x:.1f} {y}H{x + w * at:.1f}" stroke="{fill}" stroke-width="3" stroke-linecap="round"/><circle cx="{x + w * at:.1f}" cy="{y}" r="8" fill="{fill}"/>')
-
-
 def mark(x, y):
     """The little pink bar over what is chosen."""
     return f'<rect x="{x - 8:.1f}" y="{y}" width="16" height="3.4" rx="1.7" fill="{PINK}" transform="rotate(-8 {x:.1f} {y})"/>'
-
-
-def button(x, y, w, h, lit=True):
-    """The box of a button, or of what is chosen."""
-    return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="11" fill="#fff" fill-opacity="{.14 if lit else .05}" stroke="#fff" stroke-opacity="{.4 if lit else .14}" stroke-width="1.5"/>'
-
-
-def picked(x, y, w, h):
-    """The box round what is chosen, and the short line under its words."""
-    return button(x, y, w, h) + f'<path d="M{x + w / 2 - 9:.1f} {y + h - 5:.1f}h18" stroke="{CREAM}" stroke-width="2.6" stroke-linecap="round"/>'
-
-
-def goes(kind, label, x, y, right, under=''):
-    """A line of the menu that opens something."""
-    return (icon(kind, x + 14, y, CREAM, 1.15) + text(label, x + 42, y + (0 if under else 7), 22, 600, CREAM)
-            + (text(under, x + 42, y + 23, 17, 600, QUIET) if under else '') + icon('chevR', right - 12, y, CREAM))
-
-
-# ---------------------------------------------------------------- 7. the menu, in three sections
-def menu(theme, lang):
-    s = SAYS[lang]
-    p = Picture(760, 430, 17, 3, {'en': 'The O key opens the menu, a panel over the shelf with three sections: Music, Look &amp; Video and Help. Each is shown in turn.',
-                                  'es': 'La tecla O abre el menú, un panel sobre el estante con tres secciones: Música, Aspecto y video y Ayuda. Se muestra cada una a su vez.'}[lang], theme, True)
-    px, py, pw, ph = 296, 14, 450, 402
-    mid, left, right = px + pw / 2, px + 26, px + pw - 26
-    each, first = 4.7, 1.5
-
-    def section(t):  # which of the three, and how much of it shows
-        n = int((t - first) // each)
-        return n if first <= t < first + 3 * each else -1
-
-    def rule(y):
-        return f'<path d="M{left} {y}H{right}" stroke="{EDGE}" stroke-opacity=".14" stroke-width="1.5"/>'
-
-    def seen_section(n):
-        a = first + n * each
-        return lambda t: (clamp((t - a) * 6) * (1 - clamp((t - a - each + .2) * 6)),)
-
-    for slot in range(5, -4, -1):  # the shelf behind it, as at the start of 1
-        p.add(box(p, ROW[(slot + 1) % 9], lambda t, slot=slot: (lambda x, y, k, r: (x - 222, y - 4, k * .9, r))(*seen(0, slot)), lang))
-    opens = lambda t: clamp((t - .9) * 5) * (1 - clamp((t - 16.1) * 5))  # noqa: E731
-    kx, ky = 22, 20  # the key that opens it
-    p.add(f'<g{p.move("opacity", lambda t: (1 - .65 * clamp((t - .9) * 5) * (1 - clamp((t - 16.1) * 5)),))}>')
-    p.add(f'<g{p.move("matrix", lambda t: (1, 0, 0, 1, 0, 4 * (ease(t, .45, .6) - ease(t, .8, .95))))}>', key('O', kx, ky)[0], '</g>')
-    p.add(text(s['menu'], kx + key('O', 0, 0)[1] + 12, ky + 27, 26, 600, CREAM), '</g>')
-    p.add(f'<g{p.move("opacity", lambda t: (opens(t),))}><rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="22" fill="{GLASS}" fill-opacity=".96" stroke="{EDGE}" stroke-opacity=".16" stroke-width="1.6"/>')
-    # the tabs, and the one chosen
-    sizes = [width(w, 20) for w in s['tabs']]
-    gap = (pw - 2 * 56 - sum(sizes)) / 2
-    xs, at = [], px + 56
-    for w in sizes:
-        xs.append(at + w / 2)
-        at += w + gap
-    p.add(''.join(f'<path d="M{x - 7 * d:.1f} {py + 41}h{14 * d}m{-5 * d} -5l{5 * d} 5l{-5 * d} 5" fill="none" stroke="{CREAM}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' for x, d in ((px + 28, -1), (px + pw - 28, 1))))
-    for n, w in enumerate(s['tabs']):
-        p.add(text(w, xs[n], py + 48, 20, 600, CREAM, 'middle'))
-        p.add(f'<g{p.move("opacity", seen_section(n))}>{mark(xs[n], py + 20)}</g>')
-    p.add(rule(py + 72))
-    whole, top = right - left, py + 72
-
-    def row(words, y, chosen, size=22):  # the choices of one thing, side by side
-        cell = whole / len(words)
-        return ''.join((picked(left + cell * i, y, cell, 40) if i == chosen else '') + text(w, left + cell * (i + .5), y + 27, size, 600, CREAM, 'middle') for i, w in enumerate(words))
-    # 0 music
-    out = button(mid - 32, top + 16, 64, 50) + icon('play', mid, top + 41, CREAM, 1.2) + icon('before', mid - 84, top + 41, CREAM, 1.05) + icon('after', mid + 84, top + 41, CREAM, 1.05)
-    out += icon('loud', left + 14, top + 96, CREAM, 1.15) + slider(left + 48, top + 96, whole - 48 - 66, .8) + text('80%', right - width('80%', 20), top + 103, 20, 600, CREAM) + rule(top + 122)
-    out += text(s['order'], left, top + 150, 19, 600, QUIET) + row(s['by'], top + 162, 0)
-    for i, kind in enumerate(('first', 'groupBefore', 'groupAfter', 'last')):
-        cell = (whole - 3 * 10) / 4
-        out += button(left + i * (cell + 10), top + 214, cell, 44, False) + icon(kind, left + i * (cell + 10) + cell / 2, top + 236)
-    out += rule(top + 274) + goes('folders', s['folders'], left, top + 300, right)
-    p.add(f'<g{p.move("opacity", seen_section(0))}>{out}</g>')
-    # 1 look and video
-    swap = first + each + 2.2  # somebody picks the other case
-    half = whole / 2
-
-    def now(i):
-        return lambda t: ((1 - clamp((t - swap) * 5)) if i == 0 else clamp((t - swap) * 5),)
-    out = text(s['style'], left, top + 26, 19, 600, QUIET)
-    for i, word in enumerate(s['skins']):
-        out += f'<g{p.move("opacity", now(i))}>{picked(left + half * i, top + 38, half, 40)}</g>' + text(word, left + half * (i + .5), top + 65, 22, 600, CREAM, 'middle')
-    out += rule(top + 94) + text(s['size'], left, top + 130, 19, 600, QUIET)
-    x = left + 108
-    out += button(x, top + 105, 46, 40, False) + icon('farther', x + 23, top + 125) + text('100%', x + 84, top + 132, 22, 600, CREAM, 'middle') + button(x + 122, top + 105, 46, 40, False) + icon('closer', x + 145, top + 125)
-    out += text(s['normal'], right - width(s['normal'], 20), top + 132, 20, 600, QUIET) + icon('normal', right - width(s['normal'], 20) - 18, top + 125, QUIET, .9)
-    out += rule(top + 160) + text(s['quality'], left, top + 188, 19, 600, QUIET)
-    row_ = [width(w, 18) for w in s['presets']]
-    gap = (whole - 24 - sum(row_)) / 4
-    at = left + 12
-    for i, w in enumerate(s['presets']):
-        out += (picked(at - 12, top + 201, row_[i] + 24, 40) if i == 0 else '') + text(w, at, top + 227, 18, 600, CREAM)
-        at += row_[i] + gap
-    out += rule(top + 260) + goes('sliders', s['fine'], left, top + 292, right)
-    p.add(f'<g{p.move("opacity", seen_section(1))}>{out}</g>')
-    # 2 help
-    out = goes('guide', s['guide'], left, top + 36, right, s['guide_is']) + goes('keys', s['controls'], left, top + 94, right) + rule(top + 124)
-    out += text(s['language'], left, top + 154, 19, 600, QUIET) + row(s['languages'], top + 168, s['chosen_language'])
-    out += rule(top + 228) + goes('report', s['report'], left, top + 262, right)
-    p.add(f'<g{p.move("opacity", seen_section(2))}>{out}</g>', '</g>')
-    p.save(f'7-menu-{lang}-{theme}')
 
 
 # ---------------------------------------------------------------- the two skins of a case
@@ -1075,6 +1051,6 @@ if __name__ == '__main__':
         if not asked or 'hero' in asked:
             hero(colours)
         for tongue in ('en', 'es'):
-            for draw in (take, opened, lyrics, views, going, back, menu, skins, double, pad):
+            for draw in (take, opened, lyrics, views, back, skins, double, pad):
                 if not asked or draw.__name__ in asked:
                     draw(colours, tongue)

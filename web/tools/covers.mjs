@@ -66,12 +66,12 @@ const COVERS = {
     const c = ['#7BC47F', '#2E7D5B', '#E8E6A1', '#F08A5D', '#BFE3C0'][Math.floor(random() * 5)]
     return `<path d="M${x.toFixed(0)} 900q${(random() * 80 - 40).toFixed(0)} ${(-h / 2).toFixed(0)} ${(random() * 60 - 30).toFixed(0)} ${(-h).toFixed(0)}" fill="none" stroke="${c}" stroke-width="${(5 + random() * 12).toFixed(0)}" stroke-dasharray="${(6 + random() * 40).toFixed(0)} ${(4 + random() * 12).toFixed(0)}"/>`
   })}`,
-  // What works today, the three things that come next, and the five further on.
+  // Three things that work today (CDs, comics, Android), three next, and three further on.
   support: () => `${ground('#F5EBDD')}${times(9, (i) => {
     const [a, b] = [-87 + i * 40, -87 + i * 40 + 34]
-    const far = i > 3
+    const far = i >= 6
     const arc = (/** @type {number} */ r, /** @type {number} */ w, /** @type {string} */ c) => `<path d="M${polar(r, a)}A${r} ${r} 0 0 1 ${polar(r, b)}" fill="none" stroke="${c}" stroke-width="${w}"/>`
-    return i === 0 ? arc(300, 190, '#241A30') : `<g${far ? ' opacity=".45" stroke-dasharray="5 13"' : ''}>${arc(210, far ? 4 : 7, '#241A30')}${arc(390, far ? 4 : 7, '#241A30')}<path d="M${polar(210, a)}L${polar(390, a)}M${polar(210, b)}L${polar(390, b)}" stroke="#241A30" stroke-width="${far ? 4 : 7}"/></g>`
+    return i < 3 ? arc(300, 190, '#241A30') : `<g${far ? ' opacity=".45" stroke-dasharray="5 13"' : ''}>${arc(210, far ? 4 : 7, '#241A30')}${arc(390, far ? 4 : 7, '#241A30')}<path d="M${polar(210, a)}L${polar(390, a)}M${polar(210, b)}L${polar(390, b)}" stroke="#241A30" stroke-width="${far ? 4 : 7}"/></g>`
   })}`,
   download: () => `${ground('#B9AFA6')}${times(5, (i) => `<rect y="${90 + i * 160}" width="900" height="64" fill="#A0958C"/>`)}`,
   meditation: () => `${ground('#C9D6DF')}${times(16, (i) => `<circle cx="${C}" cy="${C}" r="${640 - i * 32}" fill="hsl(${206 + i * 9} ${34 + i * 1.6}% ${84 - i * 3.1}%)"/>`)}`
