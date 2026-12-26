@@ -201,7 +201,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     // The phone saves the body's transparent pass only on the low-level trip, retaining its lid and restoring the body at rest.
     const phone = await createStage(canvas, { light: () => true, phone: true })
     phone.resize({ sharp: 0.5, samples: 0, moving: 0.7 })
-    const counts = (/** @type {boolean} */ trip, /** @type {boolean} */ live = true) => {
+    const counts = (/** @type {boolean} */ trip, /** @type {boolean} */ live = true, /** @type {number} */ wear = 0) => {
       const seen = { body: 0, lid: 0, lines: 0, edges: 0, hollows: 0 }
       g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => {
         const m = /** @type {import('three').ShaderMaterial} */ (/** @type {import('three').Mesh} */ (o).material)
@@ -211,7 +211,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
         if (m?.defines?.PLAIN && m.uniforms.uTint.value === 0.1) seen.body++
         if (m?.defines?.PLAIN && m.uniforms.uTint.value === 0.045) seen.lid++
       })
-      phone.draw(moved(0), { ...view, trip, live })
+      phone.draw(moved(0).map((c) => ({ ...c, wear })), { ...view, trip, live })
       delete g.__STAGE_HOOKS.onRender
       return seen
     }
@@ -220,6 +220,10 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.deepEqual(counts(true), { ...whole, body: 0, lines: 0, hollows: whole.hollows - 1 })
     assert.deepEqual(counts(false), whole)
     assert.deepEqual(counts(true, false), whole)
+    phone.resize({ sharp: 0.5, samples: 4, moving: 0.7 })
+    const wornWhole = counts(false, true, 0.8)
+    assert.deepEqual(counts(true, true, 0.8), wornWhole, 'a worn case keeps its plastic during a trip')
+    phone.resize({ sharp: 0.5, samples: 0, moving: 0.7 })
     phone.look({ shadows: 'off' })
     const width = (/** @type {boolean} */ trip, /** @type {number} */ x) => {
       let drawn = 0
