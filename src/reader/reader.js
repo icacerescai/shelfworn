@@ -186,7 +186,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const most = Math.min((two ? EDGE * 0.8 : SLIVER) * at.width, openings.length * at.width * (two ? 0.0014 : 0.0007) + 2 * dots)
     const thick = (/** @type {number} */ many) => (many > 0.01 ? Math.max(dots, (most * many) / Math.max(1, openings.length - 1)) : 0)
     painter.draw({
-      leaves, ...at, way, two, thick: [thick(two ? place : 0), thick(openings.length - 1 - place)], closer: closer.now, light: mode.light, dots, extras, part: moves ? part : 1,
+      leaves, ...at, way, two, thick: [thick(two ? place : 0), thick(openings.length - 1 - place)], closer: closer.now, light: mode.light, dots, extras: extras || !moves, part: moves ? part : 1,
       clip: two ? null : way > 0 ? [at.spine, canvas.width] : [0, at.spine]
     })
     drawn++

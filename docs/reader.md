@@ -38,7 +38,9 @@ Everything that has a side asks one value, `way`: the spine, the taps, the drags
 
 A page looks like one while it lies still too. It goes down into the spine and is in shadow there; it has fibre and a margin of its own; the pages that are left lie under it on one side and the read ones on the other, thicker or thinner as the book goes on. While it is in the air a little of its back shows through. The light of the lamp falls over it from one side, and with the light off no paper is whiter or yellower than its own picture. None of it goes over the drawing where it would be harder to read.
 
-A device that cannot keep up loses the fibre, the stacks and the show-through first, and then a third of its pixels, only while something moves. The still page is always whole.
+A device that cannot keep up does without the fibre and the show-through first, and then without a third of its pixels. Both only while something moves: the still page is always whole.
+
+The table around the book is drawn last, so that the card leaves out what the book is over. Drawn first, over the whole canvas, it took 14 of the 24 ms of a picture on an Intel UHD at 1440x810: filling a smoothed canvas is what costs there, whatever it is filled with.
 
 ## The sound
 

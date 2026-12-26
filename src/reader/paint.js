@@ -343,20 +343,6 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
       const [read, left] = way > 0 ? thick : [thick[1], thick[0]] // of the pages at the left, and at the right
       /** Whether there is a page lying at the left, and at the right. */
       const lies = [way > 0, way < 0].map((turned) => leaves.some((l) => (turned ? two && l.edge <= -1 && l.back : l.edge >= 1 && l.front)))
-      if (extras) {
-        gl.useProgram(table.made)
-        gl.disable(gl.DEPTH_TEST)
-        gl.uniform2f(table.at.screen, canvas.width, canvas.height)
-        gl.uniform3f(table.at.closer, 1, 0, 0)
-        gl.uniform4f(table.at.box, 0, 0, canvas.width, canvas.height)
-        gl.uniform3f(table.at.room, ...room)
-        gl.uniform4f(table.at.look, light, width * closer.size, 0, 0)
-        const ends = [spine - (lies[0] ? width + read : 0), spine + (lies[1] ? width + left : 0)].map((x) => (x - canvas.width / 2) * closer.size + canvas.width / 2 + closer.x)
-        const middle = (top + height / 2 - canvas.height / 2) * closer.size + canvas.height / 2 + closer.y
-        gl.uniform4f(table.at.book, (ends[0] + ends[1]) / 2, middle, (ends[1] - ends[0]) / 2, (height / 2) * closer.size)
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-        gl.enable(gl.DEPTH_TEST)
-      }
       if (clip && closer.size === 1) {
         // One page at a time: what is turned goes away past the spine, and does not lie down beside it.
         const k = wide / canvas.width
@@ -418,8 +404,22 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
         } else gl.uniform4f(bent.at.shade, 0, 0, 0, 1)
         gl.drawElements(gl.TRIANGLES, corners, gl.UNSIGNED_SHORT, 0)
       }
-      if (!less) return
+      // The table comes last, for the card to leave out what the book is over: covering the whole canvas took longer than the book.
       gl.disable(gl.SCISSOR_TEST)
+      gl.bindVertexArray(square)
+      gl.depthRange(1, 1)
+      gl.useProgram(table.made)
+      gl.uniform2f(table.at.screen, canvas.width, canvas.height)
+      gl.uniform3f(table.at.closer, 1, 0, 0)
+      gl.uniform4f(table.at.box, 0, 0, canvas.width, canvas.height)
+      gl.uniform3f(table.at.room, ...room)
+      gl.uniform4f(table.at.look, light, width * closer.size, 0, 0)
+      const ends = [spine - (lies[0] ? width + read : 0), spine + (lies[1] ? width + left : 0)].map((x) => (x - canvas.width / 2) * closer.size + canvas.width / 2 + closer.x)
+      const middle = (top + height / 2 - canvas.height / 2) * closer.size + canvas.height / 2 + closer.y
+      gl.uniform4f(table.at.book, (ends[0] + ends[1]) / 2, middle, (ends[1] - ends[0]) / 2, (height / 2) * closer.size)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      gl.depthRange(0, 1)
+      if (!less) return
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
       gl.blitFramebuffer(0, 0, wide, tall, 0, 0, canvas.width, canvas.height, gl.COLOR_BUFFER_BIT, gl.LINEAR)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
