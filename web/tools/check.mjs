@@ -2,7 +2,7 @@
 // no cookies, and weighs little until a disc is played. Each visit is a different one; three at a time, or the computer is too
 // busy for any of them to be right, and one by one when there is no card (SOFT=1).
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { lookForPrivate } from './private.mjs'
 import { SOFT, visit } from './visit.mjs'
@@ -377,9 +377,11 @@ const VISITS = {
     await v.page.waitForSelector('#menu[open]')
     assert.ok(await v.page.$$eval('#menu [hidden]', (all) => all.length > 0 && all.every((e) => !e.getClientRects().length)), 'the menu shows what there is not')
     await v.wait(400)
+    await mkdir('shots', { recursive: true })
     await v.page.screenshot({ path: 'shots/phone-menu.jpg', type: 'jpeg', quality: 82 })
     await v.page.tap('#menu .round')
-    await touchscreen.tap(60, 770)
+    // The taller menu now reaches the old (60, 770) tap; use the visible backdrop.
+    await touchscreen.tap(5, 390)
     await v.page.waitForSelector('#menu:not([open])')
     assert.deepEqual(await of(() => v.page.tap('[data-tab=support]'), 2000), [[], 0], 'silenced')
     return 'each thing done is felt once, with its sound; not while dragging, and not when silenced'

@@ -28,6 +28,8 @@ Press `G` to pick a line, and `Enter` plays from there. The lyrics come first fr
 
 ## Comics and manga
 
+![A mixed collection of CDs and books with invented covers](web/static/share.jpg)
+
 Choose a folder of CBZ files to see your comics and manga as books on the shelf. Pick one up and read it from left to right or right to left.
 
 ## Six ways to look at your shelf
@@ -38,9 +40,8 @@ Keys `1` to `6`, or the buttons below. Put them in order by artist, album or yea
 
 ## Make it yours
 
-Press `O` (or Options on a gamepad) for the menu, with three sections: *Music*, *Look & Video* and *Help*. In *Look & Video*, choose the *Translucent* or the *Classic* case, the size of what you see, and the video quality (*Automatic* does it for you). *Help* has a four-step guide, the keys and the language, and the `?` button takes you there. Everything works with the keyboard, the mouse or a gamepad. [The menu, the keys and the gamepad](docs/guide.md#the-menu).
+Press `O` (or Options on a gamepad) for the menu, with three sections: *Collection*, *Look & Video* and *Help*. In *Look & Video*, choose the *Translucent* or the *Classic* case, the size of what you see, and the video quality (*Automatic* does it for you). *Help* has a four-step guide, the keys and the language, and the `?` button takes you there. Everything works with the keyboard, the mouse or a gamepad. [The menu, the keys and the gamepad](docs/guide.md#the-menu).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-menu-en-dark.svg"><img src="docs/readme/7-menu-en-light.svg" width="100%" alt="The O key opens the menu, a panel over the shelf with three sections: Music, Look &amp; Video and Help. Each is shown in turn."></picture>
 
 ## Two looks for your cases
 
@@ -89,9 +90,9 @@ Today it brings music as CDs and CBZ comics and manga as books to Windows and An
 - [Listen from a telephone](docs/telephone.md), for who runs it from the code
 - [Licences](docs/licences.md) of the libraries, the sounds and the rest
 - [How the app for Android is made](docs/android.md)
-- [Release notes](docs/releases/0.4.0.md)
+- [Release notes](docs/releases/0.5.0.md)
 
-<sub>Shelfworn is free software under the [GPL, version 3 or later](LICENSE). The discs, the names and the verses in the drawings are invented. The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 and PS2 belong to their owner, who has nothing to do with Shelfworn.</sub>
+<sub>Shelfworn is made with AI agents. Shelfworn is free software under the [GPL, version 3 or later](LICENSE). The discs, the names and the verses in the drawings are invented. The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 and PS2 belong to their owner, who has nothing to do with Shelfworn.</sub>
 
 ## Put it back when you finish
 
