@@ -637,7 +637,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       // In front it is as wide as its pages are, and not as its kind usually is: they lie just where the reader has them.
       const page = o.print.after ?? o.print.before
       const wide = page ? Math.min(1.3, Math.max(0.75, metrics.height / metrics.width / (page.height / page.width))) : 1
-      const [own, frame] = [{ ...metrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 1 }]
+      const [own, frame] = [{ ...metrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 0.98 }]
       depth = Math.min(readingTarget(own, frame).z, holdingTarget(metrics, frame).z)
       const at = evaluateOpenPose(o.state, { position, quaternion: pose.quaternion }, own, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT })
       const k = Math.min(1, Math.max(0, o.state.turn))

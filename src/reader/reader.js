@@ -6,6 +6,7 @@ import { createHand, pagesFor } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
 import { createPainter, roomOf } from './paint.js'
+import { createPace } from './pace.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST } from './stack.js'
 import { fill, WORDS } from './words.js'
@@ -18,9 +19,12 @@ import { fill, WORDS } from './words.js'
 
 const ORDINARY = 1.42 // a page's height by its width, until one is known
 const EDGE = 0.055 // of a page: the most the pages on one side are thick
+const SLIVER = 0.02 // and by one page alone, where there is no room to spare
 const AIR = 0.975 // of the screen's height that two pages take: a page that is lifted needs somewhere to go
 const BAR = 3500 // milliseconds that the bar stays
 const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
+/** What this device can do is known once, and holds for the next volume. */
+const pace = createPace()
 
 /**
  * @param {{
@@ -101,7 +105,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const seenNow = () => [now().before, now().after].filter((n) => n !== null)
   /** The room there is for a page, in pixels of the canvas, and for a drawing over two. */
   function room() {
-    if (!two) return { one: /** @type {[number, number]} */ ([canvas.width, canvas.height]), double: /** @type {[number, number]} */ ([canvas.width, canvas.height]) }
+    if (!two) {
+      const alone = /** @type {[number, number]} */ ([Math.round(canvas.width * (1 - SLIVER)), canvas.height])
+      return { one: alone, double: alone }
+    }
     const half = Math.floor(canvas.width / 2 / (1 + EDGE))
     const tall = Math.round(canvas.height * AIR)
     return { one: /** @type {[number, number]} */ ([half, tall]), double: /** @type {[number, number]} */ ([half * 2, tall]) }
@@ -116,31 +123,35 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const part = Math.min(most / w, tall / h)
     return { width: Math.round(w * part), height: Math.round(h * part), double: two && w > h }
   }
-  /** Where the book is and how large, for the pages in sight. @param {(number | null)[]} sight */
-  function layout(sight) {
+  /** How large the paper of an opening is, for each of its pages to fit. @param {Opening | undefined} o */
+  function paperOf(o) {
     let [w, h] = [1, 1]
-    for (const n of sight) {
+    for (const n of o ? [o.before, o.after] : []) {
       if (n === null) continue
       const size = sizeOf(n)
       w = Math.max(w, size.double ? size.width / 2 : size.width)
       h = Math.max(h, size.height)
     }
-    w = Math.round(w)
-    const top = Math.round((canvas.height - h) / 2)
-    if (!two) return { width: w, height: h, top, spine: Math.round((canvas.width - way * w) / 2) }
-    // A cover by itself is in the middle of the screen, and the book moves aside as it opens.
-    const aside = (/** @type {Opening | undefined} */ o, /** @type {number} */ i) => (!o ? 0 : i === 0 && o.before === null ? -0.5 : i === openings.length - 1 && o.after === null ? 0.5 : 0)
+    return { w, h }
+  }
+  /** Where the book is and how large. Between two openings whose pages are not as large, it goes from one to the other as the page does. */
+  function layout() {
     const turned = stack.turned()
     const i = Math.max(0, Math.floor(turned))
-    const part = turned - i
-    const shift = aside(openings[i], i) * (1 - part) + aside(openings[Math.min(openings.length - 1, i + 1)], i + 1) * part
+    const [from, to, part] = [openings[i], openings[Math.min(openings.length - 1, i + 1)], turned - i]
+    const [a, b] = [paperOf(from), paperOf(to)]
+    const [w, h] = /** @type {const} */ (['w', 'h']).map((side) => Math.round(a[side] + (b[side] - a[side]) * part))
+    const top = Math.round((canvas.height - h) / 2)
+    if (!two) return { width: w, height: h, top, spine: Math.round((canvas.width - way * (w + SLIVER * w)) / 2) }
+    // A cover by itself is in the middle of the screen, and the book moves aside as it opens.
+    const aside = (/** @type {Opening | undefined} */ o, /** @type {number} */ i) => (!o ? 0 : i === 0 && o.before === null ? -0.5 : i === openings.length - 1 && o.after === null ? 0.5 : 0)
+    const shift = aside(from, i) * (1 - part) + aside(to, i + 1) * part
     return { width: w, height: h, top, spine: Math.round(canvas.width / 2 + way * shift * w) }
   }
   /** @typedef {import('./book.js').Opening} Opening */
   /** The pages as they lie, in pixels from the corner of the canvas. */
   function bounds() {
-    const seen = seenNow()
-    const { width: w, height: h, top, spine } = layout(seen)
+    const { width: w, height: h, top, spine } = layout()
     const [before, after] = [two && now().before !== null, now().after !== null]
     const ends = [spine - (before ? way * w : 0), spine + (after ? way * w : 0)]
     return { left: Math.min(...ends), right: Math.max(...ends), top, bottom: top + h }
@@ -156,8 +167,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       return null
     }
     const size = sizeOf(n)
-    const w = (size.double ? size.width / 2 : size.width) / sheet.width
-    const h = size.height / sheet.height
+    const own = size.double ? size.width / 2 : size.width
+    // One that is larger than the paper is for now comes to its size as it lies down.
+    const fits = Math.min(1, sheet.width / own, sheet.height / size.height)
+    const [w, h] = [(own * fits) / sheet.width, (size.height * fits) / sheet.height]
     // Of a drawing over two, each side has the half that lies there.
     const right = turned === way < 0
     return { print, box: [two ? 0 : (1 - w) / 2, (1 - h) / 2, w, h], part: size.double ? [right ? 0.5 : 0, 0.5] : [0, 1] }
@@ -166,8 +179,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   function draw() {
     const sheets = stack.sheets()
     const sides = sheets.map(({ index }) => sidesOf(openings, index))
-    const sight = sides.flatMap(({ front, back }) => (two ? [front, back] : [front]))
-    const at = layout(sight.some((n) => n !== null) ? sight : seenNow())
+    const at = layout()
     const place = stack.turned()
     /** @type {import('./paint.js').Leaf[]} */
     const leaves = []
@@ -178,9 +190,12 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       const back = two ? sideOf(sides[i].back, true, at, inAir) : null
       leaves.push({ ...sheet, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
     })
-    const thick = (/** @type {number} */ many) => Math.min(EDGE * at.width * 0.8, many * at.width * 0.0011 + (many > 0.5 ? 1 : 0))
+    const { extras, part } = pace.now()
+    // On both sides together they are as thick as the volume is, and what one side loses the other wins.
+    const most = Math.min((two ? EDGE * 0.8 : SLIVER) * at.width, openings.length * at.width * (two ? 0.0014 : 0.0007) + 2 * dots)
+    const thick = (/** @type {number} */ many) => (many > 0.01 ? Math.max(dots, (most * many) / Math.max(1, openings.length - 1)) : 0)
     painter.draw({
-      leaves, ...at, way, two, thick: [thick(two ? place : 0), thick(two ? openings.length - 1 - place : 0)], closer: closer.now, light: mode.light,
+      leaves, ...at, way, two, thick: [thick(two ? place : 0), thick(openings.length - 1 - place)], closer: closer.now, light: mode.light, dots, extras, part: moves ? part : 1,
       clip: two ? null : way > 0 ? [at.spine, canvas.width] : [0, at.spine]
     })
     drawn++
@@ -198,13 +213,15 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     frame = 0
     // The first picture after a rest answers the hand with the time of one, and not of the rest.
     const dt = moves ? Math.min(0.05, Math.max(0.001, (time - before) / 1000)) : 0.016
+    if (moves) pace.took(time - before)
     before = time
     lasted = dt
     const [sheets, near] = [stack.step(dt), closer.step(dt, still())]
     if (handled || stack.held()) paper.follow(stack.fanning() ? 0 : stack.speed())
     shown()
-    draw()
     moves = sheets || near
+    // The one it comes to rest with is whole, whatever those of the way were.
+    draw()
     if (moves) wake()
     else rested()
   }
@@ -284,9 +301,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   }
 
   // --- What is done ------------------------------------------------------------------------------------------
-  const pageWide = () => layout(seenNow()).width / dots
+  const pageWide = () => layout().width / dots
   /** Where a finger is, in widths of a page from the spine. @param {number} x */
-  const across = (x) => (way * (x * dots - layout(seenNow()).spine)) / (pageWide() * dots)
+  const across = (x) => (way * (x * dots - layout().spine)) / (pageWide() * dots)
   const catchUp = () => { if (stale && !stack.held() && !stack.fanning()) laidOut() }
 
   /** @param {number} to 1 for the next one, -1 for the one before */
@@ -359,7 +376,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     closer.back(true)
     if (stack.held() || moves) stack.set(openings.length, stack.place())
     draw()
-    const { width: w, height: h, top, spine } = layout(seenNow())
+    const { width: w, height: h, top, spine } = layout()
     const rect = (/** @type {number | null} */ n, /** @type {number} */ side) => (n === null ? null : { x: two ? Math.min(spine, spine + side * w) : bounds().left, y: top, width: w, height: h })
     try {
       closed({ canvas, at: kept, rtl: way < 0, before: two ? rect(now().before, -way) : null, after: rect(now().after, way) })
@@ -374,7 +391,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     take(to, x, y) {
       catchUp()
       bar.go()
-      const { top, height: tall, width: w } = layout(seenNow())
+      const { top, height: tall, width: w } = layout()
       takenAt = y
       going = to
       handled = true
