@@ -43,6 +43,7 @@ node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pict
 node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
 node tools/comics/weight.mjs                            # 25 of 630 MB with real pages, and some that go wrong: what comes first, going on after being closed, and the memory. 1.4 GB of the disk while it runs
+node tools/limited.mjs phone --comics <folder>            # the whole app as on a small machine: memory, card and processor in each thing a person does
 node tools/android-memory.mjs                           # the memory of the app on a real phone, with the comics it has
 ```
 
