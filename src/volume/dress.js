@@ -5,7 +5,9 @@ import { effectivePages, hasSpineName, wearOf } from './metrics.js'
 
 /** @typedef {import('./metrics.js').Volume} Volume */
 /** @typedef {HTMLCanvasElement | OffscreenCanvas} Canvas */
-/** `flap` and `page`: when they are not as the back and the inside. @typedef {{ spine: Canvas, back: Canvas, inside: Canvas, block: Canvas, flap?: Canvas, page?: Canvas }} Dress */
+/** @typedef {{ data: Uint8Array, width: number, height: number }} Pixels */
+/** @typedef {Canvas | Pixels} Picture */
+/** `flap` and `page`: when they are not as the back and the inside. @typedef {{ spine: Picture, back: Picture, inside: Picture, block: Picture, flap?: Picture, page?: Picture }} Dress */
 
 const css = (/** @type {number[]} */ c) => `rgb(${c.map(Math.round).join(',')})`
 /** @param {number} width @param {number} height */
@@ -187,17 +189,19 @@ export function drawPageBlock(volume, w = 256, h = 512) {
   return c
 }
 
-/** The edges of the pages, one for all that have about as many sheets: nobody tells one from another. @type {Map<number, HTMLCanvasElement>} */
+/** The edges of the pages, one for all that have about as many sheets: nobody tells one from another. Kept as pixels, not a canvas that a hidden page can empty. @type {Map<number, Pixels>} */
 const blocks = new Map()
-/** @param {Volume} volume */
+/** @param {Volume} volume @returns {Pixels} */
 function blockOf(volume) {
   const sheets = Math.max(1, Math.min(300, Math.ceil(effectivePages(volume) / 2)))
   const key = sheets <= 32 ? sheets : Math.round(sheets / 25) * 25
   const was = blocks.get(key)
   if (was) return was
   const made = drawPageBlock({ ...volume, id: `sheets ${key}`, pages: key * 2 }, 256, 256)
-  blocks.set(key, made)
-  return made
+  const { data, width, height } = /** @type {CanvasRenderingContext2D} */ (made.getContext('2d')).getImageData(0, 0, made.width, made.height)
+  const pixels = { data: new Uint8Array(data.buffer), width, height }
+  blocks.set(key, pixels)
+  return pixels
 }
 
 /**
