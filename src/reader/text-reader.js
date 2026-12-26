@@ -1,19 +1,20 @@
-// Comfortable paginated text-book reader (EPUB, MOBI, AZW3, FB2): adjustable letter size, margins, line height,
-// OFL font choice, warm lamp light, paper sounds, chapters TOC, and reading place kept across reflows.
+// Tactile open-book paginated text reader (EPUB, MOBI, AZW3, FB2):
+// Warm paper texture, center fold, stacked page edges, lamp falloff, night paper mode, language-aware hyphenation,
+// sharp selectable text, footnote/link navigation with return stack, and reading place preserved across reflows.
 import { paperIn, TASTES } from './light.js'
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
 
-/** @typedef {{ size: number, margin: 'narrow' | 'medium' | 'wide', leading: number, font: 'serif' | 'hyper' | 'sans' }} TextTastes */
+/** @typedef {{ size: number, margin: 'narrow' | 'medium' | 'wide', leading: number, font: 'serif' | 'hyper' | 'sans', theme: 'warm' | 'dark' }} TextTastes */
 /** @typedef {{ chapter: number, fraction: number }} TextPlace */
 
-const DEFAULT_TEXT = /** @type {TextTastes} */ ({ size: 19, margin: 'medium', leading: 1.65, font: 'serif' })
+const DEFAULT_TEXT = /** @type {TextTastes} */ ({ size: 19, margin: 'medium', leading: 1.62, font: 'serif', theme: 'warm' })
 const FONTS = {
   serif: '"Literata", Georgia, serif',
   hyper: '"Atkinson Hyperlegible", system-ui, sans-serif',
   sans: '"Schibsted Grotesk", system-ui, sans-serif'
 }
-const MARGINS = { narrow: 24, medium: 48, wide: 84 }
+const MARGINS = { narrow: 22, medium: 46, wide: 82 }
 const BAR_MS = 4500
 
 const TEXT_WORDS = {
@@ -21,13 +22,23 @@ const TEXT_WORDS = {
     chapters: 'Chapters', typography: 'Type', close: 'Close', font: 'Font',
     serif: 'Literata', hyper: 'Atkinson', sans: 'Grotesk',
     size: 'Letter size', margins: 'Margins', narrow: 'Narrow', medium: 'Medium', wide: 'Wide',
-    leading: 'Spacing', light: 'Lamp', sound: 'Sound', music: 'Music', loading: 'Opening…', failed: 'Could not open this chapter.'
+    paper: 'Paper', warm: 'Warm', dark: 'Night',
+    light: 'Lamp', sound: 'Sound', music: 'Music', loading: 'Opening…', failed: 'Could not open this chapter.',
+    back: '← Back',
+    pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Page ${p} of ${n}`,
+    chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c}/${n}`,
+    chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c} of ${n}`
   },
   es: {
     chapters: 'Capítulos', typography: 'Letra', close: 'Cerrar', font: 'Fuente',
     serif: 'Literata', hyper: 'Atkinson', sans: 'Grotesk',
     size: 'Tamaño', margins: 'Márgenes', narrow: 'Angosto', medium: 'Medio', wide: 'Amplio',
-    leading: 'Interlineado', light: 'Lámpara', sound: 'Sonido', music: 'Música', loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.'
+    paper: 'Papel', warm: 'Cálido', dark: 'Noche',
+    light: 'Lámpara', sound: 'Sonido', music: 'Música', loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.',
+    back: '← Volver',
+    pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
+    chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c}/${n}`,
+    chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c} de ${n}`
   }
 }
 
@@ -37,6 +48,46 @@ function ensureCss() {
   cssLoaded = true
   const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/src/reader/text-reader.css' })
   document.head.append(link)
+}
+
+/** Generates a tiny tileable organic paper-fiber texture as a `blob:` URL (strictly CSP-safe, ~16 KB). @returns {Promise<string | null>} */
+async function createPaperGrainUrl() {
+  if (typeof document === 'undefined') return null
+  const size = 128
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size })
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  const img = ctx.createImageData(size, size)
+  let seed = 0x51a7f319
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const d = img.data
+  for (let y = 0; y < size; y++) {
+    const fiber = (rand() - 0.5) * 6
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4
+      const grain = (rand() - 0.5) * 18 + fiber * 0.45
+      const v = Math.max(200, Math.min(255, Math.round(244 + grain)))
+      d[i] = v
+      d[i + 1] = Math.max(195, v - 3)
+      d[i + 2] = Math.max(185, v - 9)
+      d[i + 3] = 255
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : null), 'image/png')
+  })
+}
+
+/** Normalizes a BCP-47 language tag (or returns '' if absent/unknown). @param {string | null | undefined} raw */
+function normalizeLang(raw) {
+  if (!raw || typeof raw !== 'string') return ''
+  const clean = raw.trim().replaceAll('_', '-')
+  if (!clean || /^und$/i.test(clean)) return ''
+  return /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(clean) ? clean : ''
 }
 
 /**
@@ -80,27 +131,49 @@ export function openTextReader({
   const flow = make('div', { className: 'text-reader-flow' })
   const viewport = make('div', { className: 'text-reader-viewport' }, flow)
   const frame = make('div', { className: 'text-reader-frame' }, viewport)
-  const footLeft = make('span')
-  const footRight = make('span')
+  const backBtn = make('button', { type: 'button', className: 'text-reader-back', textContent: w.back, hidden: true })
+  const footTitle = make('span', { className: 'text-reader-foot-title' })
+  const footLeft = make('div', { className: 'text-reader-foot-left' }, backBtn, footTitle)
+  const footRight = make('span', { className: 'text-reader-foot-right' })
   const foot = make('div', { className: 'text-reader-foot' }, footLeft, footRight)
-  const sheet = make('article', { className: 'text-reader-sheet' }, frame, foot)
-  const stage = make('div', { className: 'text-reader-stage' }, sheet)
+
+  const grain = make('div', { className: 'text-reader-grain' })
+  const lamp = make('div', { className: 'text-reader-lamp' })
+  const gutter = make('div', { className: 'text-reader-gutter' })
+  const sweep = make('div', { className: 'text-reader-sweep' })
+  const sheet = make('article', { className: 'text-reader-sheet' }, frame, foot, grain, lamp, gutter, sweep)
+  const edgeL = make('div', { className: 'text-reader-edge text-reader-edge-l' })
+  const edgeR = make('div', { className: 'text-reader-edge text-reader-edge-r' })
+  const book = make('div', { className: 'text-reader-book' }, edgeL, sheet, edgeR)
+  const stage = make('div', { className: 'text-reader-stage' }, book)
   const root = make('section', { className: `text-reader${still() ? ' still' : ''}`, tabIndex: -1 }, stage)
   root.setAttribute('role', 'document')
   root.setAttribute('aria-label', volume.title)
   into.append(root)
 
+  /** @type {string | null} */
+  let grainUrl = null
+  void createPaperGrainUrl().then((url) => {
+    if (ended) { if (url) URL.revokeObjectURL(url); return }
+    grainUrl = url
+    if (url) grain.style.backgroundImage = `url("${url}")`
+  })
+
   let ended = false
   let rtl = Boolean(volume.rtl)
+  let bookLang = ''
   let chaptersCount = 1
   let chapterIdx = 0
   let pageInChapter = 0
   let pagesInChapter = 1
   let stride = 1
-  let colGap = 40
+  let colGap = 64
+  let isSpread = false
   let targetFraction = 0
-  /** @type {{ id: string, title: string, chapter: number, href?: string }[]} */
+  /** @type {{ id: string, title: string, chapter: number, href?: string, hash?: string }[]} */
   let toc = []
+  /** @type {TextPlace[]} */
+  const backStack = []
 
   // --- Floating bar ----------------------------------------------------------------------------------------
   const barTitle = make('strong', { textContent: volume.title })
@@ -178,6 +251,16 @@ export function openTextReader({
     }
     typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.margins }), marginGroup))
 
+    // Paper mode (Warm / Night dark mode)
+    const themeGroup = make('div', { className: 'group' })
+    for (const key of /** @type {const} */ (['warm', 'dark'])) {
+      const b = make('button', { type: 'button', textContent: w[key] })
+      b.setAttribute('aria-pressed', String(textTastes.theme === key))
+      b.addEventListener('click', () => { textTastes.theme = key; buildTypePanel(); saveTextTastes() })
+      themeGroup.append(b)
+    }
+    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.paper }), themeGroup))
+
     // Lamp light slider (shared with Shelfworn tastes)
     const lightInput = make('input', { type: 'range', min: '0', max: '20', step: '1', value: String(Math.round(mode.light * 20)) })
     lightInput.addEventListener('input', () => {
@@ -190,40 +273,83 @@ export function openTextReader({
 
   function renderToc() {
     tocList.replaceChildren()
-    const items = toc.length ? toc : Array.from({ length: chaptersCount }, (_, i) => ({ id: String(i), title: `${i + 1}`, chapter: i }))
+    const items = toc.length ? toc : Array.from({ length: chaptersCount }, (_, i) => ({ id: String(i), title: `${i + 1}`, chapter: i, hash: '' }))
     for (const item of items) {
       const btn = make('button', { type: 'button', textContent: item.title, className: item.chapter === chapterIdx ? 'current' : '' })
       btn.addEventListener('click', () => {
         showBar(false)
-        void loadChapter(item.chapter, 0)
+        if (item.chapter === chapterIdx && item.hash) {
+          jumpToHash(item.hash)
+        } else {
+          void loadChapter(item.chapter, 0, item.hash ?? '')
+        }
       })
       tocList.append(make('li', {}, btn))
     }
   }
 
   function applyTheme() {
+    const dark = textTastes.theme === 'dark'
+    root.classList.toggle('dark', dark)
+    if (dark) {
+      const warmLift = Math.round(mode.light * 10)
+      root.style.backgroundColor = `rgb(${12 + Math.round(warmLift * 0.4)}, ${11 + Math.round(warmLift * 0.3)}, 10)`
+      const bg = `rgb(${26 + warmLift}, ${24 + Math.round(warmLift * 0.7)}, ${22 + Math.round(warmLift * 0.4)})`
+      sheet.style.backgroundColor = bg
+      edgeL.style.backgroundColor = `rgb(${32 + warmLift}, ${29 + Math.round(warmLift * 0.7)}, ${26 + Math.round(warmLift * 0.4)})`
+      edgeR.style.backgroundColor = edgeL.style.backgroundColor
+      sheet.style.color = `rgb(${222 - Math.round(mode.light * 8)}, ${214 - Math.round(mode.light * 10)}, ${198 - Math.round(mode.light * 14)})`
+      return
+    }
     const room = roomOf(mode.light).map((v) => Math.round(v * 255))
     const pageRgb = paperIn(mode.light).map((v) => Math.round(v * 255))
     root.style.backgroundColor = `rgb(${room.join(',')})`
     sheet.style.backgroundColor = `rgb(${pageRgb.join(',')})`
-    const darkInk = Math.round(28 + mode.light * 18)
-    sheet.style.color = `rgb(${darkInk}, ${Math.round(darkInk * 0.96)}, ${Math.round(darkInk * 0.9)})`
+    const edgeRgb = pageRgb.map((v) => Math.max(0, Math.round(v * 0.88)))
+    edgeL.style.backgroundColor = `rgb(${edgeRgb.join(',')})`
+    edgeR.style.backgroundColor = `rgb(${edgeRgb.join(',')})`
+    const darkInk = Math.round(28 + mode.light * 16)
+    sheet.style.color = `rgb(${darkInk}, ${Math.round(darkInk * 0.94)}, ${Math.round(darkInk * 0.86)})`
+  }
+
+  function bookFraction() {
+    const chapFrac = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+    if (chaptersCount <= 1) return chapFrac
+    return Math.max(0, Math.min(1, (chapterIdx + chapFrac) / chaptersCount))
   }
 
   function savePlace() {
     const fraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
     void keep.put(`text-place:${volume.id}`, /** @type {TextPlace} */ ({ chapter: chapterIdx, fraction })).catch(() => {})
-    const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(((chapterIdx + fraction) / Math.max(1, chaptersCount)) * Math.max(1, volume.pages - 1)))
+    const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
     left(approx)
   }
 
+  function updateEdges() {
+    const prog = bookFraction()
+    if (isSpread) {
+      const maxEdge = Math.min(14, Math.max(5, Math.round(Math.log2(Math.max(16, volume.pages)) * 1.4)))
+      const leftPx = Math.round(3 + (rtl ? 1 - prog : prog) * maxEdge)
+      const rightPx = Math.round(3 + (rtl ? prog : 1 - prog) * maxEdge)
+      edgeL.style.width = `${leftPx}px`
+      edgeR.style.width = `${rightPx}px`
+    } else {
+      edgeL.style.width = '0px'
+      edgeR.style.width = '4px'
+    }
+  }
+
   function updateFooter() {
-    const chLabel = `${chapterIdx + 1} / ${chaptersCount}`
-    const pgLabel = `${pageInChapter + 1} / ${pagesInChapter}`
-    footLeft.textContent = toc.find((t) => t.chapter === chapterIdx)?.title || volume.title
-    footRight.textContent = `${pgLabel} · ${chLabel}`
-    barPos.textContent = `${pgLabel} · ${chLabel}`
+    const pct = Math.round(bookFraction() * 100)
+    const pgLabel = w.pageOf(pageInChapter + 1, pagesInChapter)
+    const chShort = w.chShort(chapterIdx + 1, chaptersCount)
+    const chLong = w.chLong(chapterIdx + 1, chaptersCount)
+    footTitle.textContent = toc.find((t) => t.chapter === chapterIdx)?.title || volume.title
+    footRight.textContent = chaptersCount > 1 ? `${pgLabel} · ${chShort} · ${pct}%` : `${pgLabel} · ${pct}%`
+    barPos.textContent = chaptersCount > 1 ? `${chLong} · ${pct}%` : `${pgLabel} · ${pct}%`
+    backBtn.hidden = backStack.length === 0
     slider.value = String(chapterIdx)
+    updateEdges()
   }
 
   function applyTransform() {
@@ -232,19 +358,42 @@ export function openTextReader({
     updateFooter()
   }
 
+  /** Plays a gentle GPU-composited shadow sweep across the open spread on page turns. @param {number} delta */
+  function flashTurn(delta) {
+    if (still()) return
+    sweep.classList.remove('sweep-next', 'sweep-prev')
+    void sweep.offsetWidth
+    const forward = rtl ? delta < 0 : delta > 0
+    sweep.classList.add(forward ? 'sweep-next' : 'sweep-prev')
+  }
+
   /** Re-computes column pagination, preserving reading position by fractional anchor when `keepPlace` is true. @param {boolean} [keepPlace] */
   function layoutColumns(keepPlace = false) {
     if (ended) return
     const prevFrac = keepPlace && pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : targetFraction
     const outer = frame.getBoundingClientRect()
     if (outer.width < 10 || outer.height < 10) return
-    const padX = Math.min(MARGINS[textTastes.margin], Math.round(outer.width * 0.16))
-    const padY = Math.round(Math.max(18, Math.min(36, outer.height * 0.04)))
-    frame.style.padding = `${padY}px ${padX}px`
+    isSpread = outer.width >= 760
+    sheet.classList.toggle('spread', isSpread)
+
+    const padX = isSpread
+      ? Math.min(MARGINS[textTastes.margin] + 8, Math.round(outer.width * 0.09))
+      : Math.min(Math.round(MARGINS[textTastes.margin] * 0.65) + 6, Math.round(outer.width * 0.1))
+    const padY = Math.round(Math.max(18, Math.min(38, outer.height * 0.042)))
+    frame.style.padding = `${padY}px ${padX}px ${Math.max(8, Math.round(padY * 0.45))}px`
+
     const innerW = Math.max(160, Math.floor(viewport.getBoundingClientRect().width))
-    const twoCols = innerW >= 780
-    colGap = twoCols ? 48 : 32
-    const colW = twoCols ? Math.floor((innerW - colGap) / 2) : innerW
+    // Keep the center gap generous on two-page spreads so the spine fold sits cleanly between the columns.
+    colGap = isSpread ? Math.max(64, Math.round(padX * 1.45)) : 32
+    const colW = isSpread ? Math.floor((innerW - colGap) / 2) : innerW
+
+    // Hyphenate using the book's language; left-align on narrow columns or unknown language so phones never get wide rivers.
+    if (bookLang) flow.lang = bookLang
+    else flow.removeAttribute('lang')
+    const canJustify = colW >= 340 && Boolean(bookLang)
+    flow.style.textAlign = canJustify ? 'justify' : 'left'
+    flow.style.hyphens = bookLang ? 'auto' : 'none'
+
     flow.style.columnWidth = `${colW}px`
     flow.style.columnGap = `${colGap}px`
     flow.style.width = `${innerW}px`
@@ -253,6 +402,7 @@ export function openTextReader({
     flow.style.lineHeight = String(textTastes.leading)
     flow.style.direction = rtl ? 'rtl' : 'ltr'
     flow.style.transform = 'none'
+
     const metrics = textPageMetrics(innerW, flow.scrollWidth, colGap)
     stride = metrics.stride
     pagesInChapter = metrics.total
@@ -261,17 +411,35 @@ export function openTextReader({
     applyTransform()
   }
 
+  /** Jumps to an element `#hash` inside the currently loaded chapter. @param {string} hash */
+  function jumpToHash(hash) {
+    const clean = hash.replace(/^#/, '')
+    if (!clean) return false
+    const target = flow.querySelector(`#${CSS.escape(clean)}`)
+    if (!target) return false
+    const flowRect = flow.getBoundingClientRect()
+    const elRect = target.getBoundingClientRect()
+    const dx = rtl ? flowRect.right - elRect.right : elRect.left - flowRect.left
+    const pg = Math.max(0, Math.min(pagesInChapter - 1, Math.floor(Math.max(0, dx) / stride)))
+    pageInChapter = pg
+    targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+    applyTransform()
+    savePlace()
+    return true
+  }
+
   function applyStyle(preserve = true) {
     applyTheme()
     layoutColumns(preserve)
     savePlace()
   }
 
-  /** @param {number} idx @param {number} [fraction] */
-  async function loadChapter(idx, fraction = 0) {
+  /** @param {number} idx @param {number} [fraction] @param {string} [hash] */
+  async function loadChapter(idx, fraction = 0, hash = '') {
     const clamped = Math.max(0, Math.min(chaptersCount - 1, idx))
     chapterIdx = clamped
     targetFraction = fraction
+    backBtn.hidden = backStack.length === 0
     flow.textContent = w.loading
     try {
       const res = await fetch(`/api/book/${volume.id}/chapter/${clamped}`)
@@ -281,15 +449,36 @@ export function openTextReader({
       chaptersCount = Math.max(1, Number(data.chapters) || chaptersCount)
       // Server sanitized HTML (no scripts, no external URLs, no event handlers).
       flow.innerHTML = data.html || ''
+      for (const img of flow.querySelectorAll('img')) {
+        if (!img.complete) img.addEventListener('load', () => layoutColumns(true), { once: true })
+      }
       for (const link of flow.querySelectorAll('a[data-book-href]')) {
         link.addEventListener('click', (e) => {
           e.preventDefault()
           const target = link.getAttribute('data-book-href') ?? ''
-          const m = /^chapter:(\d+)/.exec(target)
-          if (m) void loadChapter(Number(m[1]), 0)
+          const current = { chapter: chapterIdx, fraction: pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0 }
+          if (target.startsWith('#')) {
+            backStack.push(current)
+            if (!jumpToHash(target)) backStack.pop()
+            else updateFooter()
+            return
+          }
+          const m = /^chapter:(\d+)(?:#(.*))?$/.exec(target)
+          if (m) {
+            const destCh = Number(m[1])
+            const destHash = m[2] ?? ''
+            backStack.push(current)
+            if (destCh === chapterIdx && destHash) {
+              if (!jumpToHash(destHash)) backStack.pop()
+              else updateFooter()
+            } else {
+              void loadChapter(destCh, 0, destHash)
+            }
+          }
         })
       }
       layoutColumns(false)
+      if (hash) jumpToHash(hash)
       renderToc()
       savePlace()
     } catch {
@@ -305,13 +494,16 @@ export function openTextReader({
       pageInChapter = next
       targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
       paper.turn()
+      flashTurn(delta)
       applyTransform()
       savePlace()
     } else if (delta > 0 && chapterIdx + 1 < chaptersCount) {
       paper.turn()
+      flashTurn(delta)
       void loadChapter(chapterIdx + 1, 0)
     } else if (delta < 0 && chapterIdx > 0) {
       paper.turn()
+      flashTurn(delta)
       void loadChapter(chapterIdx - 1, 1)
     } else if (delta > 0) {
       showBar(true)
@@ -327,14 +519,15 @@ export function openTextReader({
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(innerWidth)), height: Math.max(2, Math.round(innerHeight)) })
     const ctx = canvas.getContext('2d')
     if (ctx) {
-      const bg = paperIn(mode.light).map((v) => Math.round(v * 255))
+      const dark = textTastes.theme === 'dark'
+      const bg = dark ? [28, 26, 23] : paperIn(mode.light).map((v) => Math.round(v * 255))
       ctx.fillStyle = `rgb(${bg.join(',')})`
       ctx.fillRect(rect.left, rect.top, rect.width, rect.height)
-      ctx.fillStyle = '#24201c'
+      ctx.fillStyle = dark ? '#ddd5c7' : '#24201c'
       ctx.font = `600 18px ${FONTS[textTastes.font]}`
       ctx.fillText(volume.title.slice(0, 60), rect.left + 32, rect.top + 56, Math.max(40, rect.width - 64))
     }
-    const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(((chapterIdx + (pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0)) / Math.max(1, chaptersCount)) * Math.max(1, volume.pages - 1)))
+    const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
     try {
       closed({ canvas, at: approx, rtl, before: null, after: { x: rect.left, y: rect.top, width: rect.width, height: rect.height } })
     } finally {
@@ -346,6 +539,7 @@ export function openTextReader({
     if (ended) return
     ended = true
     if (barTimer) clearTimeout(barTimer)
+    if (grainUrl) { URL.revokeObjectURL(grainUrl); grainUrl = null }
     quit.abort()
     ro.disconnect()
     root.remove()
@@ -360,15 +554,28 @@ export function openTextReader({
   typeBtn.addEventListener('click', () => { tocPanel.hidden = true; typePanel.hidden = !typePanel.hidden; stayBar() })
   musicBtn?.addEventListener('click', () => { music?.toggle(); stayBar() })
   slider.addEventListener('change', () => void loadChapter(Number(slider.value), 0))
+  backBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    const prev = backStack.pop()
+    if (!prev) return
+    if (prev.chapter === chapterIdx) {
+      targetFraction = prev.fraction
+      pageInChapter = Math.max(0, Math.min(pagesInChapter - 1, Math.round(prev.fraction * (pagesInChapter - 1))))
+      applyTransform()
+      savePlace()
+    } else {
+      void loadChapter(prev.chapter, prev.fraction)
+    }
+  })
 
   // Pointer tap (left / center bar / right) and horizontal swipe
   let downX = 0, downY = 0, downTime = 0
   on(stage, 'pointerdown', (e) => {
-    if (e.button || bar.contains(e.target)) return
+    if (e.button || bar.contains(e.target) || e.target?.closest?.('.text-reader-back')) return
     downX = e.clientX; downY = e.clientY; downTime = e.timeStamp
   })
   on(stage, 'pointerup', (e) => {
-    if (e.button || bar.contains(e.target) || e.target?.closest?.('a[data-book-href]')) return
+    if (e.button || bar.contains(e.target) || e.target?.closest?.('a[data-book-href], .text-reader-back')) return
     const dx = e.clientX - downX, dy = e.clientY - downY
     const dt = e.timeStamp - downTime
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 600) {
@@ -437,10 +644,12 @@ export function openTextReader({
       chaptersCount = Math.max(1, Number(meta.chapters) || 1)
       toc = Array.isArray(meta.toc) ? meta.toc : []
       rtl = Boolean(meta.rtl)
+      bookLang = normalizeLang(meta.language)
     }
     const savedPlace = /** @type {TextPlace | null} */ (await keep.get(`text-place:${volume.id}`).catch(() => null))
     const startCh = savedPlace && Number.isInteger(savedPlace.chapter) ? savedPlace.chapter : 0
     const startFrac = savedPlace && typeof savedPlace.fraction === 'number' ? savedPlace.fraction : 0
+    applyTheme()
     await loadChapter(startCh, startFrac)
     if (!ended) {
       root.classList.add('open')
@@ -456,6 +665,6 @@ export function openTextReader({
     end,
     wake: () => {},
     back: () => (barShown ? showBar(false) : shut()),
-    state: () => ({ place: chapterIdx, page: pageInChapter, last: pagesInChapter - 1, seen: [pageInChapter], openings: pagesInChapter, two: false, drawn: 1, blank: 0, fanning: false, asks: false, moves: false, doing: 'idle', turned: pageInChapter, edge: null, size: 1, x: 0, y: 0, rtl, bar: barShown, sound: paper.state(), memory: { sharp: 0, small: 0, pixels: 0 }, sharp: true, ready: true, bounds: { left: 0, right: innerWidth, top: 0, bottom: innerHeight } })
+    state: () => ({ place: chapterIdx, page: pageInChapter, last: pagesInChapter - 1, seen: [pageInChapter], openings: pagesInChapter, two: isSpread, drawn: 1, blank: 0, fanning: false, asks: false, moves: false, doing: 'idle', turned: pageInChapter, edge: null, size: 1, x: 0, y: 0, rtl, bar: barShown, sound: paper.state(), memory: { sharp: 0, small: 0, pixels: 0 }, sharp: true, ready: true, bounds: { left: 0, right: innerWidth, top: 0, bottom: innerHeight } })
   })
 }

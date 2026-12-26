@@ -35,12 +35,69 @@ export async function openBookReader({ volume, handheld, openPages, options, kee
     return openTextReader({ ...options, keep, closed })
   }
   const session = volume.mode === 'pdf' ? createPdfSession(volume, handheld) : null
-  const picture = session ? (/** @type {string} */ _, /** @type {number} */ n) => session.picture(n) : (/** @type {string} */ _, /** @type {number} */ n) => bookPictureOf(volume, n)
+  if (session) {
+    return openPages({
+      ...options,
+      picture: (_id, n) => session.picture(n),
+      closed(last) {
+        void session.close()
+        closed(last)
+      }
+    })
+  }
+  // For page-image archives (including large solid CBR/CB7), surface live unpacking progress if a page read takes > 350 ms.
+  const es = options.language === 'es'
+  /** @type {HTMLOutputElement | null} */
+  let pill = null
+  let active = 0
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let delay = null
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let poll = null
+  const hideProgress = () => {
+    if (delay) { clearTimeout(delay); delay = null }
+    if (poll) { clearInterval(poll); poll = null }
+    pill?.remove()
+    pill = null
+  }
+  const showProgress = (/** @type {number} */ pct) => {
+    if (!pill) {
+      pill = Object.assign(document.createElement('output'), { className: 'reader-note' })
+      pill.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:45;padding:7px 14px;border-radius:999px;background:rgba(20,18,16,0.86);color:#f2ece0;font:13px/1.3 "Schibsted Grotesk",system-ui,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,0.4)'
+      options.into.append(pill)
+    }
+    pill.textContent = pct > 0
+      ? (es ? `Descomprimiendo tomo… ${pct}%` : `Unpacking volume… ${pct}%`)
+      : (es ? 'Descomprimiendo tomo…' : 'Unpacking volume…')
+  }
+  const startWatch = (/** @type {string} */ id) => {
+    if (delay || poll) return
+    delay = setTimeout(() => {
+      delay = null
+      if (!active) return
+      const check = async () => {
+        const res = await fetch(`/api/comic-progress/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+        if (!active) return hideProgress()
+        if (res?.busy) showProgress(Math.round((Number(res.fraction) || 0) * 100))
+      }
+      void check()
+      poll = setInterval(() => void check(), 250)
+    }, 350)
+  }
   return openPages({
     ...options,
-    picture,
+    async picture(id, n) {
+      active++
+      startWatch(id)
+      try {
+        return await bookPictureOf(volume, n)
+      } finally {
+        if (--active <= 0) { active = 0; hideProgress() }
+      }
+    },
     closed(last) {
-      void session?.close()
+      active = 0
+      hideProgress()
       closed(last)
     }
   })

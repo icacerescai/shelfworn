@@ -95,6 +95,9 @@ async function ofComics(what, id, n, rest, how, search) {
       over?.()
     }
   }
+  if (what === 'comic-progress') {
+    return { body: JSON.stringify(comics.progress(id)) }
+  }
   if (what === 'comic-range') {
     const over = await pages.take()
     const chunk = over ? await comics.readRange(id, Number(search.get('from') ?? '0'), Number(search.get('length') ?? '0')).catch(() => null) : null
@@ -125,7 +128,7 @@ const picture = (image) => (image ? { body: /** @type {Uint8Array<ArrayBuffer>} 
 serve(async ({ url, body }) => {
   const { pathname, searchParams } = new URL(url, location.origin)
   const [, , what, id = '', n = '', ...rest] = pathname.split('/')
-  if (what === 'comics' || what === 'comic' || what === 'comic-range' || what === 'book') return ofComics(what, id, n, rest, body ? JSON.parse(body) : {}, searchParams)
+  if (what === 'comics' || what === 'comic' || what === 'comic-range' || what === 'comic-progress' || what === 'book') return ofComics(what, id, n, rest, body ? JSON.parse(body) : {}, searchParams)
   const library = await opened()
   const say = (/** @type {unknown} */ answer) => ({ body: JSON.stringify(answer) })
   if (what === 'albums') return say(library.albums)

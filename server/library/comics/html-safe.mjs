@@ -109,6 +109,7 @@ export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLi
     /** @type {string[]} */
     const kept = []
     if (attrs.id && /^[A-Za-z0-9_.:-]+$/.test(attrs.id)) kept.push(`id="${escapeHtml(attrs.id)}"`)
+    else if (tag === 'a' && attrs.name && /^[A-Za-z0-9_.:-]+$/.test(attrs.name)) kept.push(`id="${escapeHtml(attrs.name)}"`)
     if (attrs.dir && (attrs.dir === 'ltr' || attrs.dir === 'rtl' || attrs.dir === 'auto')) kept.push(`dir="${attrs.dir}"`)
     if (attrs.lang && /^[A-Za-z0-9-]+$/.test(attrs.lang)) kept.push(`lang="${escapeHtml(attrs.lang)}"`)
     if (tag === 'img') {

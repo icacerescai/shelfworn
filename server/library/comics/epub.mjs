@@ -75,9 +75,10 @@ async function parseToc(zip, opfDir, navItem, ncxItem, spinePaths) {
       for (const m of navBlock.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
         const attrs = parseAttrs(m[1])
         const title = decodeEntities(m[2].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim().slice(0, 200)
-        const resolved = attrs.href ? resolveBookPath(navDir, attrs.href) : null
+        const [rawHref = '', rawHash = ''] = (attrs.href ?? '').split('#')
+        const resolved = rawHref ? resolveBookPath(navDir, rawHref) : null
         if (title && resolved) {
-          out.push({ id: `toc-${idx++}`, title, href: resolved, chapter: chapterIndexFor(resolved) })
+          out.push({ id: `toc-${idx++}`, title, href: resolved, ...(rawHash ? { hash: rawHash } : {}), chapter: chapterIndexFor(resolved) })
         }
       }
       if (out.length) return out
@@ -94,9 +95,10 @@ async function parseToc(zip, opfDir, navItem, ncxItem, spinePaths) {
       for (const m of xml.matchAll(/<navPoint\b[^>]*>[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content\b([^>]*)>/gi)) {
         const title = decodeEntities(m[1].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim().slice(0, 200)
         const attrs = parseAttrs(m[2])
-        const resolved = attrs.src ? resolveBookPath(ncxDir, attrs.src) : null
+        const [rawSrc = '', rawHash = ''] = (attrs.src ?? '').split('#')
+        const resolved = rawSrc ? resolveBookPath(ncxDir, rawSrc) : null
         if (title && resolved) {
-          out.push({ id: `toc-${idx++}`, title, href: resolved, chapter: chapterIndexFor(resolved) })
+          out.push({ id: `toc-${idx++}`, title, href: resolved, ...(rawHash ? { hash: rawHash } : {}), chapter: chapterIndexFor(resolved) })
         }
       }
     }

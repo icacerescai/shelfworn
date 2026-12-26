@@ -231,6 +231,14 @@ const cacheKey = (path, size, mtime) => createHash('sha1').update(`${path}|${siz
 
 /** @type {Map<string, Promise<string>>} */
 const unpacking = new Map()
+/** Live progress for archives currently streaming into the temporary cache, keyed by archive path. @type {Map<string, { done: number, total: number, fraction: number }>} */
+const activeProgress = new Map()
+
+/** Returns live unpacking progress for `path`, or `{ busy: false, done: 0, total: 0, fraction: 0 }` when idle. @param {string} path */
+export function unpackProgressOf(path) {
+  const cur = activeProgress.get(path)
+  return cur ? { busy: true, ...cur } : { busy: false, done: 0, total: 0, fraction: 0 }
+}
 
 /** Whether this archive is already unpacked in the bounded temporary cache. @param {string} path @param {number} size @param {number} mtime */
 export async function hasCachedArchive(path, size, mtime) {
@@ -260,13 +268,17 @@ export async function ensureUnpackedArchive(path, size, mtime, wanted, declaredT
     return { read: (slot, most) => store.readSlot(key, slot, most) }
   }
   const job = (async () => {
+    activeProgress.set(path, { done: 0, total: wanted.size, fraction: 0 })
     await store.trim(key)
     const staged = await store.stage(key)
     try {
       const totalWritten = await unpackStream(path, {
         wanted,
         maxTotalBytes: MAX_CACHE_BYTES,
-        onEntry: (slot, bytes) => staged.write(slot, bytes)
+        onEntry: (slot, bytes) => staged.write(slot, bytes),
+        onProgress: ({ done, total }) => {
+          activeProgress.set(path, { done, total, fraction: total > 0 ? Math.min(1, done / total) : 0 })
+        }
       })
       await staged.commit(totalWritten)
       await store.trim(key)
@@ -275,6 +287,8 @@ export async function ensureUnpackedArchive(path, size, mtime, wanted, declaredT
       await staged.abort()
       if (/** @type {{ name?: string }} */ (error)?.name === 'QuotaExceededError') fail('archive_too_large')
       throw error
+    } finally {
+      activeProgress.delete(path)
     }
   })()
   unpacking.set(key, job)
@@ -319,6 +333,8 @@ export async function openWasmArchive(path, format) {
     return cached.read(slot, most)
   }
 
+  const infoIsLate = Boolean(info && size > SOLID_INLINE_LIMIT && (rawOrder.get(info.name) ?? Infinity) > 3)
+
   return {
     format,
     mode: 'pages',
@@ -328,7 +344,19 @@ export async function openWasmArchive(path, format) {
       if (!Number.isInteger(number) || number < 0 || number >= pages.length) fail('page_not_found')
       return readEntry(pages[number].name, `p${number}`, LIMITS.page, number === 0)
     },
-    metadata: async () => (info ? readEntry(info.name, 'meta', LIMITS.xml, true) : null)
+    async metadata() {
+      if (!info) return null
+      // Never block opening or shelf scanning for 15+ s on a late ComicInfo.xml in a huge solid CB7;
+      // return null immediately and fill in details via deferredMetadata() once unpacked into cache.
+      if (infoIsLate && !(await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs))) return null
+      return readEntry(info.name, 'meta', LIMITS.xml, true)
+    },
+    async deferredMetadata() {
+      if (!info || !infoIsLate) return null
+      if (!(await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs))) return null
+      const cached = await ensureUnpackedArchive(path, infoStat.size, infoStat.mtimeMs, wanted, declaredTotal)
+      return cached.read('meta', LIMITS.xml).catch(() => null)
+    }
   }
 }
 

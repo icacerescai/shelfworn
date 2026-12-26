@@ -116,7 +116,7 @@ export const isProtectedError = (error) => error instanceof ComicError && (error
  *   book?: boolean,
  *   language?: string | null
  * }} BookMetadata
- * @typedef {{ id: string, title: string, href?: string, chapter: number }} TocEntry
+ * @typedef {{ id: string, title: string, href?: string, hash?: string, chapter: number }} TocEntry
  * @typedef {{ index: number, title: string, html: string, base?: string }} BookChapter
  * @typedef {{
  *   format: FormatId,
@@ -128,6 +128,7 @@ export const isProtectedError = (error) => error instanceof ComicError && (error
  *   page?: (number: number) => Promise<Buffer>,
  *   cover?: () => Promise<Buffer | null>,
  *   metadata?: () => Promise<Buffer | null>,
+ *   deferredMetadata?: () => Promise<Buffer | null>,
  *   info?: () => Promise<BookMetadata | null>,
  *   toc?: () => Promise<TocEntry[]>,
  *   chapter?: (index: number) => Promise<BookChapter>,

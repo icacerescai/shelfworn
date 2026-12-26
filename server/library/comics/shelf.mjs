@@ -8,6 +8,7 @@ import { isIn, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
 import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
 import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
+import { unpackProgressOf } from './unpack-cache.mjs'
 import { openBook } from './volume.mjs'
 
 /** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
@@ -254,14 +255,50 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       if (!comic) return null
       if (comic.mode === 'text') return n === 0 ? comic.cover() : null
       if (!Number.isInteger(n) || n < 0 || n >= comic.volume.pages) return null
-      return comic.page(n)
+      const out = await comic.page(n)
+      if (await comic.refreshMeta().catch(() => false)) {
+        const at = places.get(id)
+        if (at) {
+          const prev = known.get(at.path)
+          if (prev && !prev.trouble) {
+            known.set(at.path, {
+              ...prev,
+              series: comic.volume.series,
+              number: comic.volume.number,
+              title: comic.volume.title,
+              rtl: comic.volume.rtl,
+              ...(comic.volume.author ? { author: comic.volume.author } : {}),
+              ...(comic.volume.year ? { year: comic.volume.year } : {})
+            })
+            const cur = volumes.find((v) => v.id === id)
+            if (cur) {
+              Object.assign(cur, {
+                series: comic.volume.series,
+                number: comic.volume.number,
+                title: comic.volume.title,
+                rtl: comic.volume.rtl,
+                ...(comic.volume.author ? { author: comic.volume.author } : {}),
+                ...(comic.volume.year ? { year: comic.volume.year } : {})
+              })
+              version++
+              void keepKnown().catch(() => {})
+            }
+          }
+        }
+      }
+      return out
+    },
+    /** Live unpacking progress for large solid CBR/CB7 volumes on first read. @param {string} id */
+    progress(id) {
+      const at = places.get(id)
+      return at ? unpackProgressOf(at.path) : { busy: false, done: 0, total: 0, fraction: 0 }
     },
     /** Metadata and table of contents for a text book. @param {string} id */
     async bookMeta(id) {
       const comic = await opened(id)
       if (!comic || comic.mode !== 'text') return null
       const toc = (await comic.toc?.()) ?? []
-      return { format: comic.format, chapters: comic.chapters, pages: comic.volume.pages, title: comic.volume.title || comic.volume.series, author: comic.volume.author ?? '', rtl: Boolean(comic.volume.rtl), toc }
+      return { format: comic.format, chapters: comic.chapters, pages: comic.volume.pages, title: comic.volume.title || comic.volume.series, author: comic.volume.author ?? '', rtl: Boolean(comic.volume.rtl), language: comic.language ?? null, toc }
     },
     /** One sanitized chapter of a text book, with local image URLs bound to `/api/book/:id/res/...`. @param {string} id @param {number} n */
     async bookChapter(id, n) {

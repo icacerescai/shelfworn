@@ -378,12 +378,13 @@ export async function extractStreamEntry(path, targetName, most) {
 /**
  * Streams `path` once and hands every wanted entry's bytes to `onEntry`, enforcing per-entry and total unpacked limits.
  * @param {string} path
- * @param {{ wanted: Map<string, { slot: string, most: number }>, maxTotalBytes: number, onEntry: (slot: string, bytes: Buffer) => Promise<void> }} opts
+ * @param {{ wanted: Map<string, { slot: string, most: number }>, maxTotalBytes: number, onEntry: (slot: string, bytes: Buffer) => Promise<void>, onProgress?: (p: { done: number, total: number, bytes: number }) => void }} opts
  * @returns {Promise<number>} total unpacked bytes written
  */
-export async function unpackStream(path, { wanted, maxTotalBytes, onEntry }) {
+export async function unpackStream(path, { wanted, maxTotalBytes, onEntry, onProgress }) {
   return withStream(path, async (mod, ctx, fileSize) => {
-    let seen = 0, totalWritten = 0
+    let seen = 0, totalWritten = 0, doneCount = 0
+    const totalWanted = wanted.size
     for (;;) {
       const step = mod._sw_next_entry(ctx)
       if (step === 0) break
@@ -404,6 +405,8 @@ export async function unpackStream(path, { wanted, maxTotalBytes, onEntry }) {
         totalWritten += data.byteLength
         if (totalWritten > maxTotalBytes) fail('archive_too_large')
         await onEntry(target.slot, data)
+        doneCount++
+        onProgress?.({ done: doneCount, total: totalWanted, bytes: totalWritten })
       } else if (mod._sw_skip_data(ctx) < 0) {
         checkArchiveError(mod, ctx)
         fail('invalid_archive')

@@ -145,15 +145,38 @@ export async function openBook(path, id, at = 0) {
     ...(source.mode !== 'pages' ? { mode: source.mode } : {}),
     ...(isBook ? { book: true } : {})
   }
+  let metaDeferred = Boolean(source.deferredMetadata)
+  const language = info?.language ?? null
+
   return {
     volume,
     format: source.format,
     mode: source.mode,
     book: isBook,
+    language,
     chapters: source.chapters ?? 0,
     trouble,
     /** How many files it has besides pages: a ZIP of anything at all is not a comic. */
     strangers: source.strangers,
+    /** Fills in deferred ComicInfo.xml details once a large solid archive has finished unpacking into cache. */
+    async refreshMeta() {
+      if (!metaDeferred || !source.deferredMetadata) return false
+      const xml = await source.deferredMetadata()
+      if (!xml) return false
+      metaDeferred = false
+      try {
+        const late = comicInfo(xml)
+        if (late.series) volume.series = late.series
+        if (late.number !== null && late.number !== undefined) volume.number = late.number
+        if (late.title) volume.title = late.title
+        if (late.rtl !== null && late.rtl !== undefined) volume.rtl = late.rtl
+        if (late.author) volume.author = late.author
+        if (late.year) volume.year = late.year
+        return true
+      } catch {
+        return false
+      }
+    },
     /** @param {number} number from 0 */
     async page(number) {
       if (!source.page) fail('unsupported_format')
