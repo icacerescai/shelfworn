@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { Quaternion, Texture, Vector3 } from 'three'
 import { createVolumeObject } from '../src/volume/volume.js'
 import { volumeWear } from '../src/worn.js'
+import { depthsFor, lensFor, only, standBack, windowOn } from '../src/layouts.js'
 import { VIEWS } from '../src/views/index.js'
 import { auditSixViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
@@ -186,6 +187,41 @@ test('in the hand it is whole in any window, comes as close as it may and no clo
   const { yaw } = st
   for (let i = 0; i < 10; i++) stepOpen(st, 0.016, true)
   assert.equal(st.yaw, yaw)
+})
+
+test('back from a page that is wider than tall, it is held where it was before it was read', () => {
+  const metrics = metricsOf(comic32)
+  const shelfPose = { position: new Vector3(0, 0, -150), quaternion: new Quaternion() }
+  const frame = { fov: 24.5, aspect: 392 / 822, singlePage: true, margin: 0.98 }
+  const reads = { ...metrics, width: metrics.width * 1.3 }
+  const st = createOpenState()
+  beginTake(st)
+  settle(st)
+  const before = evaluateOpenPose(st, shelfPose, metrics, frame)
+  beginOpen(st)
+  settle(st)
+  const open = evaluateOpenPose(st, shelfPose, metrics, frame, { reads })
+  assert.ok(Math.abs(open.position.z - readingTarget(reads, frame).z) < 0.01, 'where it is read it is as wide as its page')
+  beginShut(st)
+  settle(st)
+  const after = evaluateOpenPose(st, shelfPose, metrics, frame, { reads })
+  assert.ok(after.position.distanceTo(before.position) < 0.01, `held at ${after.position.z}, and before at ${before.position.z}`)
+})
+
+test('a volume that is out is never nearer nor farther than what is drawn, in any view, window and shape, however close it is held', () => {
+  for (const view of VIEWS) for (const [aspect, phone] of /** @type {const} */ ([[392 / 822, true], [822 / 392, true], [0.75, true], [16 / 9, false]])) {
+    const fov = lensFor(view.fov, aspect, windowOn(only(view.id), aspect, phone).wide)
+    assert.deepEqual(depthsFor(view.fov), [Math.max(4, standBack(view.fov) - 98), standBack(view.fov) + 175], 'with none out, it is as the views need it')
+    for (const volume of [mangaRtl, comic32]) for (const shape of [1.2, 1.42, 1.53, 1.8]) {
+      const m = metricsOf({ ...volume, shape })
+      const half = Math.hypot(m.width, m.height, m.thickness) / 2
+      const places = [holdingTarget(m, { fov, aspect }), holdingTarget(m, { fov, aspect }, 2.6), readingTarget(m, { fov, aspect, singlePage: true }), readingTarget({ ...m, width: m.width * 1.3 }, { fov, aspect, singlePage: false })]
+      for (const { z } of places) {
+        const [near, far] = depthsFor(view.fov, [{ far: -z, half }])
+        assert.ok(near > 0 && near <= Math.max(1, -z - half) && far >= -z + half, `${view.id} at ${aspect}: ${-z} of ${near} to ${far}`)
+      }
+    }
+  }
 })
 
 test('a volume is as wide as its cover, within what books are', () => {

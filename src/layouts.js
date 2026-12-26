@@ -39,6 +39,17 @@ export function poseAt(view, o, t, which) {
 const halfTan = (/** @type {number} */ fov) => Math.tan((fov * DEG) / 2)
 /** How far a lens stands from the cases for them to look the same size through it. */
 export const standBack = (/** @type {number} */ fov) => 15.5 / halfTan(fov)
+/**
+ * From how near to how far the picture reaches, in centimetres from the eye: all that the views have, and the volumes that are
+ * out, wherever they are. @param {number} fov @param {{ far: number, half: number }[]} [outs] how far each is, and how far it goes from its middle @returns {[number, number]}
+ */
+export function depthsFor(fov, outs = []) {
+  const away = standBack(fov)
+  return [
+    Math.min(Math.max(4, away - 98), ...outs.map(({ far, half }) => Math.max(1, far - half))),
+    Math.max(away + 175, ...outs.map(({ far, half }) => far + half))
+  ]
+}
 
 /** The lens for a window narrower than the picture needs, by its width over its height: it sees as much from side to side as one just wide enough. @param {number} fov @param {number} aspect @param {number} needs */
 export const lensFor = (fov, aspect, needs) => (aspect < needs ? (2 / DEG) * Math.atan((halfTan(fov) * needs) / aspect) : fov)

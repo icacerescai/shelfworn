@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hairlines } from './art.js'
 import { wearMap } from './worn.js'
 import { around, inLayers, touch } from './layers.js'
-import { lensFor, standBack } from './layouts.js'
+import { depthsFor, lensFor } from './layouts.js'
 import { fineness, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SOLID, STRETCH } from './shaders.js'
@@ -916,13 +916,18 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     }
   }
 
-  /** Points the eye as a view asks. @param {{ fov: number, wide: number, zoom: Zoom, slide?: number }} view as for `draw` */
-  function lookFrom(view) {
+  const farthest = new Vector3()
+  /** How far the volume that is out is, and how far it goes from its middle, whichever way it is turned. @param {Placed} c */
+  const depthOf = ({ position, scale, book }) => {
+    const { min, max } = /** @type {Book} */ (book).box
+    farthest.set(Math.max(-min.x, max.x), Math.max(-min.y, max.y), Math.max(-min.z, max.z)).multiply(scale ?? one)
+    return { far: -position.z, half: farthest.length() }
+  }
+  /** Points the eye as a view asks. @param {{ fov: number, wide: number, zoom: Zoom, slide?: number }} view as for `draw` @param {Placed[]} [cases] what is going to be drawn */
+  function lookFrom(view, cases = []) {
     camera.fov = lensFor(view.fov, camera.aspect, view.wide)
     // A longer lens stands further away: its depth range follows.
-    const away = standBack(view.fov)
-    camera.near = Math.max(4, away - 98)
-    camera.far = away + 175
+    ;[camera.near, camera.far] = depthsFor(view.fov, cases.filter((c) => c.book?.out).map(depthOf))
     camera.updateProjectionMatrix()
     // The eye stays where it is and the picture grows: nothing turns nor changes its shape.
     const { z, x, y } = view.zoom
@@ -943,7 +948,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   function draw(cases, view, turned) {
     if (lost || !made) return // the page can ask for a picture before there is anything to draw it on
     renderer.info.reset()
-    lookFrom(view)
+    lookFrom(view, cases)
     const { z } = view.zoom
     scale = z
     finish.uniforms.uZoom.value.set(z, view.zoom.x, view.zoom.y)

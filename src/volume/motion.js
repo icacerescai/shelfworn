@@ -160,11 +160,11 @@ const IDENTITY = new Quaternion()
 /**
  * Where a volume is and how open, on its way or in the hand.
  * @param {OpenState} state @param {Pose} shelfPose where it rests in the current view @param {VolumeMetrics} metrics @param {ReadingFrame} frame
- * @param {{ pullDistance?: number, pullAxis?: Vector3 }} [options] @returns {OpenPose}
+ * @param {{ pullDistance?: number, pullAxis?: Vector3, reads?: VolumeMetrics }} [options] `reads`: its size where it is read, when its pages are not as wide as it is: in the hand it keeps its own @returns {OpenPose}
  */
 export function evaluateOpenPose(state, shelfPose, metrics, frame, options = {}) {
   const [pullK, turnK, nearK, coverK] = [state.pull, state.turn, state.near, state.cover].map((v) => Math.min(1, Math.max(0, v)))
-  const read = readingTarget(metrics, frame)
+  const read = readingTarget(options.reads ?? metrics, frame)
   const hold = holdingTarget(metrics, frame, state.close)
 
   // Out of the row, past its neighbours, before it turns.
