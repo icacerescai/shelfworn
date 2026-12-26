@@ -113,10 +113,40 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   /** Covers made since the page began: for the checks. */
   let made = 0
 
+  // The marks are made off the page before the volume exists, so taking it out does not run the generator.
+  /** @type {Worker | null} */
+  let wearWorker = null
+  let wearJob = 0
+  /** @type {Map<number, { done: (pixels: import('./worn.js').VolumeWearPixels) => void, fail: (error: Error) => void }>} */
+  const wearJobs = new Map()
+  /** @param {Shelved} volume @returns {Promise<import('./worn.js').VolumeWearPixels>} */
+  function marksOf(volume) {
+    if (!wearWorker) {
+      wearWorker = new Worker('/src/volume/wear-worker.js', { type: 'module' })
+      wearWorker.onmessage = ({ data }) => {
+        const waiting = wearJobs.get(data.job)
+        wearJobs.delete(data.job)
+        if (data.error) waiting?.fail(new Error(data.error))
+        else waiting?.done(data.pixels)
+      }
+      wearWorker.onerror = () => {
+        for (const job of wearJobs.values()) job.fail(new Error('volume wear worker'))
+        wearJobs.clear()
+        wearWorker?.terminate()
+        wearWorker = null
+      }
+    }
+    return new Promise((done, fail) => {
+      const job = ++wearJob
+      wearJobs.set(job, { done, fail })
+      wearWorker?.postMessage({ job, id: volume.id, rtl: Boolean(rtlOf(volume)) })
+    })
+  }
+
   // --- The volumes, made as they come near ---------------------------------------------------------------------
   /** @type {Map<string, Made>} */
   const objects = new Map()
-  /** Covers that have come, for their volumes to be made one with each picture. @type {Map<string, { cover: ImageBitmap, item: Item }>} */
+  /** Covers that have come, for their volumes to be made one with each picture. @type {Map<string, { cover: ImageBitmap, item: Item, marks: import('./worn.js').VolumeWearPixels }>} */
   const waiting = new Map()
   /** @type {Set<string>} */
   const coming = new Set()
@@ -134,8 +164,8 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   /** Makes one now, if it is not there or is not as it should be. @param {Item} item */
   async function fit(item) {
     if (objects.has(item.id) && !isStale(item)) return
-    const cover = await coverOf(item.volume).catch(() => null)
-    if (cover) put(item.id, make(item, cover))
+    const [cover, marks] = await Promise.all([coverOf(item.volume), marksOf(item.volume)]).catch(() => [null, null])
+    if (cover && marks) put(item.id, make(item, cover, !handheld, marks))
     cover?.close()
     wake()
   }
@@ -145,13 +175,13 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const rtl = rtlOf(volume)
     return { ...volume, rtl: Boolean(rtl), at: 0, kind: kindOf(volume, rtl), shape: shapeOf(cover) }
   }
-  /** @param {{ volume: Shelved }} item @param {CanvasImageSource & { width: number, height: number }} cover @param {boolean} [fine] @returns {Made} */
-  function make({ volume }, cover, fine = !handheld) {
+  /** @param {{ volume: Shelved }} item @param {CanvasImageSource & { width: number, height: number }} cover @param {boolean} [fine] @param {import('./worn.js').VolumeWearPixels} [marks] @returns {Made} */
+  function make({ volume }, cover, fine = !handheld, marks) {
     const it = bodyOf(volume, cover)
     const size = metricsOf(it)
     const outside = outsideOf(it, cover, { ...size, thickness: thickInRow(size) }, WIDE)
     const inside = insideOf(it, outside.paper)
-    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back } })
+    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, wearPixels: marks, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back } })
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
       const alone = new Scene()
       alone.matrixWorldAutoUpdate = false
@@ -245,8 +275,8 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     coming.add(item.id)
     void bring()
     try {
-      const cover = await coverOf(item.volume)
-      waiting.set(item.id, { cover, item })
+      const [cover, marks] = await Promise.all([coverOf(item.volume), marksOf(item.volume)])
+      waiting.set(item.id, { cover, item, marks })
       wake()
     } catch (error) {
       console.warn(String(error))
@@ -257,10 +287,10 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   }
   /** Makes one of those whose cover has come: all at once would hold the picture back. @returns {boolean} whether there are more */
   function makeOne() {
-    for (const [id, { cover, item }] of waiting) {
+    for (const [id, { cover, item, marks }] of waiting) {
       waiting.delete(id)
       const now = items.find((i) => i.id === id)
-      if (now && now.volume.mark === item.volume.mark) put(id, make(now, cover))
+      if (now && now.volume.mark === item.volume.mark) put(id, make(now, cover, !handheld, marks))
       cover.close()
       break
     }
@@ -274,11 +304,12 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     if (warming || !items.length) return
     warming = true
     const { scene, shadow } = plainFor(items[0].volume)
-    void Promise.all([stage().prepare(scene), stage().prepare(shadow)]).catch(() => {}).then(() => {
+    // The fine cover is compiled before a person can take a volume out.
+    const preparations = [stage().prepare(scene), stage().prepare(shadow)]
+    if (handheld) preparations.push(stage().prepare(plainFor(items[0].volume, true).scene))
+    void Promise.all(preparations).catch(() => {}).then(() => {
       warm = true
       wake()
-      // What it is drawn with in the hand too, before one gets there.
-      if (handheld) void stage().prepare(plainFor(items[0].volume, true).scene).catch(() => {})
     })
   }
 
@@ -639,6 +670,11 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       trim(new Set(all.map((i) => i.id)))
     },
     step,
+    /** @param {'light' | 'sound'} which @param {number} level */
+    taste(which, level) {
+      tastes[which] = level
+      if (which === 'light' && out) out.known = null
+    },
     /** The window as it is seen now. @param {Eye} now */
     look: (now) => { eye = now },
     /** How far the shelf is from the eye, from 0 to 1, for the one that is out. */
@@ -754,6 +790,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   function bookOf(it, pose, o = null) {
     return {
       scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : it.box, out: Boolean(o), top: it.object.metrics.height / 2 - 6.2,
+      setWear: (much) => it.object.setWear(much),
       setFocus(much) {
         pose()
         it.object.setFocus(much)

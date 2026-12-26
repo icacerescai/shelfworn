@@ -64,7 +64,7 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number }} List its lines that stand out: `lit`, three at most; `mark` underlines the third
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
- * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, top: number, out: boolean, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `top`: how far its upper edge is over a case's; `out`: it is out of the row, over the rest
+ * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, top: number, out: boolean, setWear: (much: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `top`: how far its upper edge is over a case's; `out`: it is out of the row, over the rest
  * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number] }} Placed `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
  */
 
@@ -762,6 +762,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** The disc and the papers of the case the matrices are set for. @param {Placed} c @param {boolean} close */
   function printed(c, close) {
     if (c.book) {
+      c.book.setWear(c.wear ?? 0)
       c.book.setFocus(c.focus ?? 0)
       c.book.group.matrix.copy(caseMatrix)
       c.book.scene.updateMatrixWorld(true)
@@ -999,7 +1000,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       for (const c of outs) {
         setMatrices(c)
         c.seen = coverage(boxOf(c)) !== null
-        if (c.seen) printed(c)
+        if (c.seen) printed(c, false)
       }
     }
     // With time to spare but not yet awake: work for nothing, or the card stays as it is, too slow for a whole picture.

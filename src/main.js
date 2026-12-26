@@ -149,13 +149,14 @@ let comics = null
 /** @typedef {Album & { volume?: import('./comics.js').Item['volume'] }} Thing what stands on the shelf: a disc, or a volume */
 /** @type {Collection} */
 let collection = toldComics?.volumes ? (albums.length ? wished() : 'comics') : 'music'
-if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
-/** Everything the shelf has now. @returns {Thing[]} */
-const things = () => (collection === 'music' ? albums : collection === 'comics' ? comics?.items ?? [] : [...albums, ...comics?.items ?? []])
 /** Wear state and debug handle (`?wear=0..1` or `cds.wear`). */
 const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')) : null })
 /** When each disc and volume was last used, and how much: src/uses.js. */
-const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => wear.use(id, use) })
+let comicsDirty = false
+const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (id.startsWith('comic:')) comicsDirty = true } })
+if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
+/** Everything the shelf has now. @returns {Thing[]} */
+const things = () => (collection === 'music' ? albums : collection === 'comics' ? comics?.items ?? [] : [...albums, ...comics?.items ?? []])
 /** The order of what a medium shows: the music's, which everything together shares, or the comics'. @param {Collection} of */
 const orderNow = (of) => orderFor(remember(of === 'comics' ? 'comics-order' : 'order'), ordersFor(of))
 const rowsNow = () => createRows(things(), orderNow(collection), collection !== 'music', uses.at)
@@ -1486,6 +1487,7 @@ function frame(/** @type {number} */ t) {
   if (frames.length > 2000) frames.shift()
   const dt = before ? Math.min(0.05, (t - before) / 1000) : 1 / 60
   const moving = step(dt)
+  if (!moving && comicsDirty) reorder()
   const discs = turnDiscs(dt)
   before = t
   scratch.look(Boolean(state.chosen?.opening && now.albumId === state.chosen.album.id))
@@ -3095,6 +3097,7 @@ async function bringComics(shelf) {
     })
   }
   comics.set(shelf)
+  for (const item of comics.items) wear.use(item.id, uses.of(item.id))
 }
 /** What the shelf is about to show, while its picture goes dark: the menu says it at once. @type {Collection | null} */
 let going = null
@@ -3199,6 +3202,7 @@ const readTastes = () => void (config.comics && readerKeep.get('tastes').then((k
 /** @param {'light' | 'sound'} which @param {number} level */
 function taste(which, level) {
   tastes = { ...tastes, [which]: level }
+  comics?.taste(which, level)
   void readerKeep.put('tastes', tastes).catch(() => {})
 }
 /** Whether the shelf shows its use, and how much: it is kept, for whatever draws it. */
@@ -3236,7 +3240,10 @@ function tally(leaving = false) {
 }
 /** By use, the row is put in order again as the person comes back to it, and never while a hand is on it. */
 function reorder() {
-  if (rows.by() !== 'recent' || state.chosen || state.then || comics?.holds() || hand.down || !rows.outdated()) return
+  if (rows.by() !== 'recent') { comicsDirty = false; return }
+  if (state.chosen || state.then || comics?.holds() || comics?.state().going || hand.down) return
+  comicsDirty = false
+  if (!rows.outdated()) return
   const moved = rows.change('recent', Math.round(state.goal))
   state.scroll += moved
   state.goal += moved
@@ -3260,7 +3267,6 @@ $('to-music').addEventListener('click', () => {
 function applyWear(list) {
   if (!wear.active()) return
   for (const item of list) {
-    if (item.book) continue
     const w = wear.of(item.album)
     if (w > 0) {
       item.wear = w

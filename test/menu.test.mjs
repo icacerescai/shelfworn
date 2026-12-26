@@ -600,7 +600,7 @@ test('what is under the medium follows it: its controls, its orders and its fold
     Object.assign(state, { medium: 'comics', collection: 'comics' })
     menu.draw()
     assert.deepEqual(out('play-block', 'case-block', 'mini-block', 'reading-block'), [true, true, false, false])
-    assert.equal(one('worn-block').hidden, true, 'comics are not worn yet')
+    assert.equal(one('worn-block').hidden, false, 'comics have the wear setting')
     assert.deepEqual(offered(), ['Series', 'Author', 'Year', 'Last read'])
     assert.deepEqual([by('folders').hidden, by('comicFolders').hidden], [true, false])
     const [light, sound] = h.panel.findAll((e) => e.classList.contains('taste-row'))

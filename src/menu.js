@@ -601,7 +601,7 @@ export function createMenu(opener, panel, page) {
     accompanied ||= !music && panel.open && now.playing
     miniBlock.hidden = music || !(now.playing || (accompanied && Boolean(now.sounds)))
     readingBlock.hidden = medium !== 'comics'
-    wornBlock.hidden = !WORN_ROW || medium === 'comics'
+    wornBlock.hidden = !WORN_ROW
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     b('report').hidden = !now.reports
     b('lyrics').hidden = now.lyrics === null

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createListening, createReading, createUses, DWELT, LISTENED, MOST, STRETCH, wornFrom } from '../src/uses.js'
+import { createWear } from '../src/worn.js'
+import { ordered } from '../src/order.js'
 
 /** A device that keeps what it is told, and a clock moved by hand. */
 function device() {
@@ -122,4 +124,37 @@ test('the shelf shows its use, as it would be, until the person says otherwise, 
   assert.deepEqual(wornFrom(JSON.stringify({ on: false, level: 1 })), { on: false, level: 1 })
   assert.deepEqual(wornFrom(JSON.stringify({ on: true, level: 0 })), { on: true, level: 0 })
   assert.deepEqual(wornFrom(JSON.stringify({ level: 7 })), { on: true, level: 0.5 })
+})
+
+
+test('turning real pages updates the last-read order and wear, including after restart', () => {
+  let kept = ''
+  let clock = 0
+  let wall = 1000
+  const wear = createWear({ level: 0.5 })
+  const uses = createUses({ read: () => kept, write: (v) => { kept = v }, now: () => wall, changed: (id, use) => wear.use(id, use) })
+  const eyes = createReading(uses, () => clock)
+  eyes.see('comic:a', [0])
+  clock += DWELT + 1
+  eyes.close()
+  assert.equal(uses.of('comic:a'), null, 'looking without turning is not reading')
+  for (const id of ['comic:a', 'comic:b']) {
+    eyes.see(id, [0])
+    clock += DWELT + 1
+    eyes.see(id, [1])
+    clock += DWELT + 1
+    eyes.close()
+    assert.equal(uses.of(id)?.pages, 2)
+    assert.ok(wear.of(id) > 0)
+    wall += 1000
+  }
+  const titles = ['a', 'b'].map((id) => ({ id: `comic:${id}`, title: id, artist: id, year: null }))
+  assert.equal(ordered(titles, 'recent', uses.at)[0].id, 'comic:b')
+  wear.level(0)
+  assert.equal(wear.of('comic:b'), 0)
+  const again = createUses({ read: () => kept, write() {} })
+  const restored = createWear({ level: 0.5 })
+  restored.use('comic:b', again.of('comic:b'))
+  assert.ok(restored.of('comic:b') > 0)
+  assert.equal(ordered(titles, 'recent', again.at)[0].id, 'comic:b')
 })

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Quaternion, Vector3 } from 'three'
+import { Quaternion, Texture, Vector3 } from 'three'
+import { createVolumeObject } from '../src/volume/volume.js'
+import { volumeWear } from '../src/worn.js'
 import { VIEWS } from '../src/views/index.js'
 import { auditSixViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
@@ -203,4 +205,27 @@ test('six-view audit runs against unmodified src/views/ and detects real mixed-s
   const floorAudit = desktop.find((a) => a.viewId === 'floor')
   assert.ok((floorAudit?.overlapPairs ?? 0) > 0, 'floor view causes overlaps for taller comics/manga')
   assert.ok(new Vector3(1, 0, 0).length() === 1)
+})
+
+
+test('a volume carries its prepared use marks on all outside materials and can return to new', () => {
+  const image = /** @type {any} */ ({ width: 16, height: 24 })
+  const pixels = volumeWear(mangaRtl.id, 1, { width: 64, height: 96, rtl: true })
+  const book = createVolumeObject(mangaRtl, { room: new Texture(), frontCover: image, dress: { spine: image, back: image, block: image, inside: image }, wearPixels: pixels })
+  const covers = /** @type {import('three').ShaderMaterial[]} */ ([])
+  book.group.traverse((part) => {
+    const material = /** @type {import('three').ShaderMaterial} */ (/** @type {import('three').Mesh} */ (part).material)
+    if (material?.uniforms?.uVolumeWear) covers.push(material)
+  })
+  assert.ok(covers.length >= 3)
+  const outer = covers.filter((m) => m.uniforms.uVolumeWearMap.value?.image?.width === 64)
+  assert.ok(outer.length >= 3, 'front, spine and back use the prepared marks')
+  assert.ok(outer.every((m) => m.uniforms.uVolumeWear.value === 0), 'the new volume starts unchanged')
+  book.setWear(0.5)
+  assert.ok(outer.every((m) => m.uniforms.uVolumeWear.value === 0.5))
+  book.setWear(1)
+  assert.ok(outer.every((m) => m.uniforms.uVolumeWear.value === 1))
+  book.setWear(0)
+  assert.ok(outer.every((m) => m.uniforms.uVolumeWear.value === 0))
+  book.dispose()
 })

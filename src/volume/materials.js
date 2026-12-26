@@ -80,15 +80,17 @@ export function grain() {
  * Coated card. `gloss`: from soft matt, 0, to a glossy comic, 1; `creased`: how deep the fold beside the spine is, 0 without one.
  * @param {{
  *   room: import('three').Texture, map: import('three').Texture, gloss: number, size?: [number, number], creased?: number,
- *   sheen?: number, openSign?: number, doubleSided?: boolean, fine?: boolean, grain?: import('three').Texture | null, rounded?: boolean
+ *   sheen?: number, openSign?: number, doubleSided?: boolean, fine?: boolean, grain?: import('three').Texture | null, rounded?: boolean, wearMap?: import('three').Texture | null
  * }} how `size`: its width and height in centimetres; `rounded`: it is a spine, which is darker where it turns away
  */
-export function createCoverMaterial({ room, map, gloss, size = [1, 1], creased = 0, sheen = 1, openSign = -1, doubleSided = false, fine = true, grain = null, rounded = false }) {
+export function createCoverMaterial({ room, map, gloss, size = [1, 1], creased = 0, sheen = 1, openSign = -1, doubleSided = false, fine = true, grain = null, rounded = false, wearMap = null }) {
   return new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: COMMON + /* glsl */ `
 uniform sampler2D uMap;
 uniform sampler2D uGrain;
+uniform sampler2D uVolumeWearMap;
+uniform float uVolumeWear;
 uniform vec2 uSize;
 uniform float uGloss;
 uniform float uSheen;
@@ -100,6 +102,10 @@ void main() {
   if (!gl_FrontFacing) n = -n;
   vec3 v = normalize(cameraPosition - vWorld);
   vec3 ink = texture2D(uMap, vUv).rgb;
+  if (uVolumeWear > 0.0) {
+    vec4 mark = texture2D(uVolumeWearMap, vUv);
+    ink = mix(ink, mark.rgb, mark.a * uVolumeWear);
+  }
   float from = vBend * uSize.x;                                   // centimetres from the spine
   float lit = 0.94;                                               // white card is not as white as the light on it
 #ifdef FINE
@@ -149,7 +155,7 @@ void main() {
 }`,
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {
-      uRoom: { value: room }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uGloss: { value: gloss }, uSheen: { value: sheen }, uCreased: { value: creased },
+      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uRoom: { value: room }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uGloss: { value: gloss }, uSheen: { value: sheen }, uCreased: { value: creased },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uOpenSign: { value: openSign }
     },
     side: doubleSided ? DoubleSide : FrontSide

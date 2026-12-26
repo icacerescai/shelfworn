@@ -1,6 +1,6 @@
 // Builds a complete, articulated, disposable 3D Volume object (manga tankōbon or stapled comic)
 // from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
-import { CanvasTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace } from 'three'
+import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace } from 'three'
 import { createComicGeometry, createMangaGeometry, createShadowGeometry, triangleCount } from './geometry.js'
 import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, grain } from './materials.js'
 import { metricsOf, wearOf } from './metrics.js'
@@ -24,6 +24,7 @@ import { metricsOf, wearOf } from './metrics.js'
  *   setCover: (pictures: { front?: import('./dress.js').Canvas, spine?: import('./dress.js').Canvas, back?: import('./dress.js').Canvas }) => void,
  *   setFine: (on: boolean) => void,
  *   setHeld: (on: boolean) => void,
+ *   setWear: (much: number) => void,
  *   setFocus: (much: number) => void,
  *   dispose: () => void
  * }} VolumeObject `shadow`: what it leaves on the thing behind it, drawn once those are; `setCover`: its cover anew, with other pixels; `setFine`: with all that is only seen from near; `setHeld`: in the hand, at its own size, where a comic's staples are seen
@@ -53,11 +54,12 @@ function makeTexture(source, anisotropy) {
  *   anisotropy?: number,
  *   fine?: boolean,
  *   frontCover: import('./dress.js').Canvas,
+ *   wearPixels?: import('../worn.js').VolumeWearPixels,
  *   dress: import('./dress.js').Dress
  * }} options `dress`: what the rest of it wears
  * @returns {VolumeObject}
  */
-export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress }) {
+export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels }) {
   const metrics = metricsOf(volume)
   const wear = wearOf(volume.id)
   const group = new Group()
@@ -74,6 +76,14 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   const trackMat = (/** @type {import('three').ShaderMaterial} */ m) => (materials.push(m), m)
   const trackTex = (/** @type {import('three').Texture} */ t) => (textures.push(t), t)
 
+  // Prepared with the volume, not when it is taken out: the same fixed marks grow with use.
+  const marks = wearPixels ?? { data: new Uint8ClampedArray(4), width: 1, height: 1 }
+  const wearTexture = trackTex(new DataTexture(new Uint8Array(marks.data.buffer), marks.width, marks.height))
+  wearTexture.minFilter = LinearMipmapLinearFilter
+  wearTexture.magFilter = LinearFilter
+  wearTexture.generateMipmaps = true
+  wearTexture.needsUpdate = true
+
   const outside = { front: makeTexture(frontCover, anisotropy), spine: makeTexture(dress.spine, anisotropy), back: makeTexture(dress.back, anisotropy) }
   const blockTex = trackTex(makeTexture(dress.block, anisotropy))
   let pageTex = makeTexture(dress.page ?? dress.inside, anisotropy)
@@ -85,7 +95,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   // A stapled comic is glossy; the jacket of a manga is soft; a bound book is between both.
   const gloss = { comic: 0.82, book: 0.55, manga: 0.3 }[metrics.kind]
   const { width, height, thickness, openSign } = metrics
-  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain() }
+  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), wearMap: wearTexture }
 
   const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isComic ? 0.55 : 1 }))
   const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isComic ? 0.55 : 1 }))
@@ -135,7 +145,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     const boardTex = trackTex(makeTexture(dress.inside, 1))
     const flapTex = trackTex(makeTexture(dress.flap ?? dress.back, anisotropy))
     const boardMat = trackMat(createPaperMaterial({ room, map: boardTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
-    const flapMat = trackMat(createCoverMaterial({ ...card, map: flapTex, size: [metrics.flapWidth, height] }))
+    const flapMat = trackMat(createCoverMaterial({ ...card, wearMap: null, map: flapTex, size: [metrics.flapWidth, height] }))
     insideMat = boardMat
     flexMaterials.push(boardMat, flapMat)
     flattenMaterials.push(boardMat, flapMat)
@@ -227,6 +237,11 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     for (const m of [frontMat, spineMat, backMat]) m.uniforms.uFocus.value = much
   }
 
+  /** @param {number} much */
+  function setWear(much) {
+    for (const material of [frontMat, backMat, spineMat]) material.uniforms.uVolumeWear.value = Math.max(0, Math.min(1, much))
+  }
+
   const triangles = geometries.reduce((sum, geo) => sum + triangleCount(geo), 0)
 
   function dispose() {
@@ -240,5 +255,5 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.clear()
   }
 
-  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setCover, setFine, setHeld, setFocus, dispose }
+  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setPage, setInside, setCover, setFine, setHeld, setFocus, setWear, dispose }
 }
