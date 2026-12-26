@@ -107,7 +107,7 @@ export function rangeOf(range, size) {
  * @param {(bytes: Buffer, side: number) => Promise<{ bytes: Buffer, type: string }>} [options.shrink]
  * @param {number} [options.coverTimeout] maximum wait for a cover read
  * @param {typeof browseFolders} [options.folderBrowser] @param {typeof farEnd} [options.folderTarget]
- * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'readRange'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
+ * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'readRange' | 'bookMeta' | 'bookChapter' | 'bookResource'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
  */
 export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, comics, choose = async () => null, coverTimeout = SLOW, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
   let windows = 0
@@ -272,6 +272,28 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
           return send(504, { error: 'cover timed out' })
         }
         return cover ? send(200, cover.bytes, cover.type, size ? WEEK : 'private, max-age=3600') : send(404, { error: 'no cover' })
+      }
+      if (path.startsWith('/api/book/')) {
+        const [, , , id, kind = '', ...rest] = path.split('/')
+        if (!comics || !id) return send(404, { error: 'not found' })
+        const done = await pages.take()
+        if (!done) return send(503, { error: 'busy' })
+        res.on('close', done).setTimeout(SLOW * 2, () => void res.destroy())
+        if (res.destroyed) return done()
+        if (kind === 'meta' && comics.bookMeta) {
+          const meta = await comics.bookMeta(id).catch(() => null)
+          return meta ? send(200, meta) : send(404, { error: 'not found' })
+        }
+        if (kind === 'chapter' && comics.bookChapter && /^\d{1,5}$/.test(rest[0] ?? '')) {
+          const ch = await comics.bookChapter(id, Number(rest[0])).catch(() => null)
+          return ch ? send(200, ch) : send(404, { error: 'not found' })
+        }
+        if (kind === 'res' && comics.bookResource && rest.length) {
+          const href = rest.join('/')
+          const asset = await comics.bookResource(id, href).catch(() => null)
+          return asset ? send(200, asset.bytes, asset.type) : send(404, { error: 'not found' })
+        }
+        return send(404, { error: 'not found' })
       }
       if (path.startsWith('/api/comic-range/')) {
         const id = path.slice('/api/comic-range/'.length)

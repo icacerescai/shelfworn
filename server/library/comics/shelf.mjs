@@ -18,7 +18,7 @@ import { openBook } from './volume.mjs'
  */
 /** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large' }} Known */
 
-const READER = 4 // what is read of a file; another number reads all again
+const READER = 5 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
@@ -248,11 +248,35 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       await save(settings, { folders })
       void refresh()
     },
-    /** One page, from 0; null when there is no such volume or page. @param {string} id @param {number} n @returns {Promise<{ bytes: Buffer, type: string } | null>} */
+    /** One page, from 0; null when there is no such volume or page. For text books, page 0 returns the embedded cover if present. @param {string} id @param {number} n @returns {Promise<{ bytes: Buffer, type: string } | null>} */
     async page(id, n) {
       const comic = await opened(id)
-      if (!comic || !Number.isInteger(n) || n < 0 || n >= comic.volume.pages) return null
+      if (!comic) return null
+      if (comic.mode === 'text') return n === 0 ? comic.cover() : null
+      if (!Number.isInteger(n) || n < 0 || n >= comic.volume.pages) return null
       return comic.page(n)
+    },
+    /** Metadata and table of contents for a text book. @param {string} id */
+    async bookMeta(id) {
+      const comic = await opened(id)
+      if (!comic || comic.mode !== 'text') return null
+      const toc = (await comic.toc?.()) ?? []
+      return { format: comic.format, chapters: comic.chapters, pages: comic.volume.pages, title: comic.volume.title || comic.volume.series, author: comic.volume.author ?? '', rtl: Boolean(comic.volume.rtl), toc }
+    },
+    /** One sanitized chapter of a text book, with local image URLs bound to `/api/book/:id/res/...`. @param {string} id @param {number} n */
+    async bookChapter(id, n) {
+      const comic = await opened(id)
+      if (!comic || comic.mode !== 'text' || !comic.chapter) return null
+      if (!Number.isInteger(n) || n < 0 || n >= comic.chapters) return null
+      const ch = await comic.chapter(n)
+      const html = ch.html.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/g, (_, pre, src, post) => `${pre}/api/book/${id}/res/${encodeURIComponent(src)}${post}`)
+      return { index: ch.index, title: ch.title, html, chapters: comic.chapters }
+    },
+    /** One embedded image resource of a text book. @param {string} id @param {string} href */
+    async bookResource(id, href) {
+      const comic = await opened(id)
+      if (!comic || comic.mode !== 'text' || !comic.resource) return null
+      return comic.resource(href)
     },
     /** A bounded byte slice of a volume's file (used for PDF range transport on PC and Android). @param {string} id @param {number} from @param {number} length */
     async readRange(id, from, length) {

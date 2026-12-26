@@ -1,0 +1,224 @@
+/* Comfortable paginated text-book reader matching Shelfworn's warm paper, lamp light, and minimal bar. */
+.text-reader {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  user-select: text;
+  touch-action: pan-y;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.text-reader.open {
+  opacity: 1;
+}
+
+.text-reader-stage {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  padding: env(safe-area-inset-top, 16px) env(safe-area-inset-right, 16px) env(safe-area-inset-bottom, 16px) env(safe-area-inset-left, 16px);
+}
+
+.text-reader-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 1120px;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 4px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.34);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.text-reader-viewport {
+  flex: 1 1 auto;
+  overflow: hidden;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.text-reader-flow {
+  height: 100%;
+  box-sizing: border-box;
+  column-fill: auto;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.text-reader.still .text-reader-flow {
+  transition: none;
+}
+
+.text-reader-flow h1,
+.text-reader-flow h2,
+.text-reader-flow h3,
+.text-reader-flow h4 {
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0.9em 0 0.45em;
+  break-after: avoid;
+}
+.text-reader-flow p {
+  margin: 0 0 0.72em;
+  text-align: justify;
+}
+.text-reader-flow blockquote {
+  margin: 0.8em 1.2em;
+  padding-left: 0.9em;
+  border-left: 2px solid currentColor;
+  opacity: 0.88;
+}
+.text-reader-flow img {
+  max-width: 100%;
+  max-height: 75vh;
+  height: auto;
+  display: block;
+  margin: 0.8em auto;
+  object-fit: contain;
+  break-inside: avoid;
+}
+.text-reader-flow figure {
+  margin: 0.8em 0;
+  text-align: center;
+  break-inside: avoid;
+}
+.text-reader-flow figcaption {
+  font-size: 0.85em;
+  opacity: 0.75;
+  margin-top: 0.35em;
+}
+.text-reader-flow a[data-book-href] {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+.text-reader-flow pre,
+.text-reader-flow code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.text-reader-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 24px 10px;
+  font-family: "Schibsted Grotesk", system-ui, sans-serif;
+  font-size: 12px;
+  opacity: 0.65;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Floating bar (matches reader-bar aesthetics) */
+.text-reader-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  transform: translate(-50%, 16px);
+  width: min(94vw, 620px);
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(24, 22, 20, 0.92);
+  color: #f2ece0;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  font-family: "Schibsted Grotesk", system-ui, sans-serif;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 45;
+}
+.text-reader-bar.shown {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+.text-reader-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.text-reader-bar-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.text-reader-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.text-reader-bar-row input[type="range"] {
+  flex: 1 1 auto;
+}
+.text-reader-bar button {
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.text-reader-bar button:hover,
+.text-reader-bar button:focus-visible {
+  background: rgba(255, 255, 255, 0.22);
+}
+.text-reader-bar button[aria-pressed="true"] {
+  background: rgba(242, 236, 224, 0.92);
+  color: #181614;
+}
+
+.text-reader-panel {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  gap: 8px;
+}
+.text-reader-panel[hidden] {
+  display: none;
+}
+.text-reader-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.text-reader-opt .group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.text-reader-toc {
+  max-height: 44vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.text-reader-toc button {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.text-reader-toc button.current {
+  background: rgba(242, 236, 224, 0.24);
+  font-weight: 700;
+}

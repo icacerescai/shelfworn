@@ -92,6 +92,7 @@ export async function buildPage(to) {
   for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
   await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })
   await cp(join(ROOT, 'src/reader/reader.css'), join(to, 'src/reader/reader.css'))
+  await cp(join(ROOT, 'src/reader/text-reader.css'), join(to, 'src/reader/text-reader.css'))
   await cp(join(ROOT, 'public'), to, { recursive: true, filter: (path) => !path.endsWith('.d.ts') })
   // The server tells the language to its own page by a cookie: here there is no server.
   const page = { ...shared, inject: [join(HERE, 'fetch.js')], plugins: [seams], define: { ...shared.define, 'document.cookie': 'globalThis.untold' } }

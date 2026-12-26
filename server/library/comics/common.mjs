@@ -123,6 +123,7 @@ export const isProtectedError = (error) => error instanceof ComicError && (error
  *   mode: BookMode,
  *   book?: boolean,
  *   pages: number,
+ *   chapters?: number,
  *   strangers: number,
  *   page?: (number: number) => Promise<Buffer>,
  *   cover?: () => Promise<Buffer | null>,

@@ -2,6 +2,7 @@
 import { stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { fail, readHead } from './common.mjs'
+import { looksEpub, openEpub } from './epub.mjs'
 import { openFolder, openZip } from './pages.mjs'
 import { looksPdf, openPdf } from './pdf.mjs'
 import { looksRar, openRar } from './rar.mjs'
@@ -95,6 +96,14 @@ registerFormat({
     const comic = await openFolder(path)
     return { format: 'folder', mode: 'pages', pages: comic.pages.length, strangers: comic.strangers, page: comic.page, metadata: comic.metadata }
   }
+})
+
+registerFormat({
+  id: 'epub',
+  extensions: ['.epub'],
+  mode: 'text',
+  match: ({ isDir, ext, head }) => !isDir && (looksEpub(head) || ext === '.epub'),
+  open: openEpub
 })
 
 registerFormat({

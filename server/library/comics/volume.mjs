@@ -150,6 +150,7 @@ export async function openBook(path, id, at = 0) {
     format: source.format,
     mode: source.mode,
     book: isBook,
+    chapters: source.chapters ?? 0,
     trouble,
     /** How many files it has besides pages: a ZIP of anything at all is not a comic. */
     strangers: source.strangers,
