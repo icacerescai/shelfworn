@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/readme/flag-gb.svg" height="13" alt=""> <b>English</b> &nbsp;·&nbsp; <a href="README.es.md"><img src="docs/readme/flag-py.svg" height="13" alt=""> Español</a></p>
 
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Five music files turn, one after another, into five CDs in their cases."></picture></h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Five music and comic files turn, one after another, into CDs, a comic and a manga."></picture></h1>
 
 <p align="center"><b>Your collection, back on the shelf</b><br>Shelfworn is a free app for Windows and Android that turns your music and comic files into a 3D shelf of CDs and books you can pick up, play and read.</p>
 
@@ -34,7 +34,7 @@ Choose a folder of CBZ files to see your comics and manga as books on the shelf.
 
 ## Six ways to look at your shelf
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-en-dark.svg"><img src="docs/readme/4-views-en-light.svg" width="100%" alt="The same discs go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-en-dark.svg"><img src="docs/readme/4-views-en-light.svg" width="100%" alt="CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor."></picture>
 
 Keys `1` to `6`, or the buttons below. Put them in order by artist, album or year. `−` shows more discs at once, and `0` goes back to normal size.
 
@@ -96,6 +96,6 @@ Today it brings music as CDs and CBZ comics and manga as books to Windows and An
 
 ## Put it back when you finish
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/6-back-en-dark.svg"><img src="docs/readme/6-back-en-light.svg" width="100%" alt="A shelf of spines. The case that plays stands a little out of the row, and goes back to its place when the music stops."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/6-back-en-dark.svg"><img src="docs/readme/6-back-en-light.svg" width="100%" alt="A shelf of CD and manga spines. The case that plays stands a little out of the row, and goes back to its place when the music stops."></picture>
 
 <p align="center"><b>Or leave it out. It is your shelf.</b></p>
