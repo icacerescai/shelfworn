@@ -1,7 +1,7 @@
 ; Only Shelfworn's own library files are removed, and no folder link is followed.
 !define SHELFWORN_FORGET_SCRIPT "${__FILEDIR__}\forget.ps1"
-LangString forgetAll 1033 "Also delete what Shelfworn knows of your discs?$\r$\n$\r$\nYour music and other files stay as they are."
-LangString forgetAll 3082 "¿Borrar también lo que Shelfworn sabe de tus discos?$\r$\n$\r$\nTu música y tus otros archivos quedan como están."
+LangString forgetAll 1033 "Also delete what Shelfworn knows of your discs and comics?$\r$\n$\r$\nYour music, comics and other files stay as they are."
+LangString forgetAll 3082 "¿Borrar también lo que Shelfworn sabe de tus discos y tus cómics?$\r$\n$\r$\nTu música, tus cómics y tus otros archivos quedan como están."
 
 !macro forgetShelfData Root
   InitPluginsDir

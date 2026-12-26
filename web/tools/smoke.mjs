@@ -48,6 +48,8 @@ for (const [path, by] of /** @type {const} */ ([['/', /public domain, by [^.,]+(
   const v = await visit({ path, screen: 'desk', webgl: false, reduced: true })
   try {
     await v.page.waitForSelector('body.flat #plain li', { timeout: 30000 })
+    // The list of discs can come a moment after the words do.
+    await v.page.waitForFunction(() => document.querySelector('[data-say="credit_music"]')?.textContent?.includes('Komiku'), { timeout: 10000 }).catch(() => {})
     const says = await v.page.$eval('[data-say="credit_music"]', (e) => e.textContent ?? '')
     assert.match(says, by)
     assert.match(says, /Komiku/)
