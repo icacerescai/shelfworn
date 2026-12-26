@@ -344,20 +344,20 @@ const SHOTS = {
     backdrop: {
       center: [0.0095, 0.0075, 0.0145],
       edge: [0.0014, 0.0011, 0.0024],
-      pool: [0.50, 0.49],
+      pool: [0.50, 0.50],
       radius: [0.64, 0.72],
       grain: 0.003,
       shadows: [
-        { x: 0.24, y: 0.56, rx: 0.14, ry: 0.22, strength: 0.42 },
-        { x: 0.52, y: 0.53, rx: 0.13, ry: 0.28, strength: 0.45 },
-        { x: 0.78, y: 0.53, rx: 0.14, ry: 0.28, strength: 0.44 }
+        { x: 0.28, y: 0.56, rx: 0.14, ry: 0.22, strength: 0.42 },
+        { x: 0.54, y: 0.53, rx: 0.13, ry: 0.28, strength: 0.45 },
+        { x: 0.77, y: 0.53, rx: 0.14, ry: 0.28, strength: 0.44 }
       ]
     },
     items: [
       {
         kind: 'volume',
         id: 'manga-kiri-01',
-        pos: [12.4, 0.0, -54.0],
+        pos: [14.85, -0.1, -55.8],
         rot: [-0.07, 0.24, -0.015],
         wear: 0.28,
         open: 0.54
@@ -365,7 +365,7 @@ const SHOTS = {
       {
         kind: 'volume',
         id: 'manga-solar-07',
-        pos: [-0.8, 0.15, -51.2],
+        pos: [1.65, 0.05, -53.0],
         rot: [-0.07, -0.36, -0.015],
         wear: 0.44,
         open: 0
@@ -373,7 +373,7 @@ const SHOTS = {
       {
         kind: 'cd',
         id: 'take-one-out',
-        pos: [-13.4, -0.65, -48.5],
+        pos: [-10.95, -0.7, -50.3],
         rot: [-0.05, 0.30, 0.02],
         wear: 0.46,
         open: 0,
