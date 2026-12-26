@@ -63,9 +63,9 @@ for (const where of positionals.length ? positionals : ['phone', 'windows']) {
       console.log(`${name.padEnd(26)}${[it.page, it.heap, it.browser].map((v) => String(v).padStart(7)).join('  ')}${String(it.textures).padStart(20)}${String(it.targets).padStart(9)}${String(it.shapes).padStart(8)}${String(it.drawings).padStart(10)}${String(it.cpu).padStart(14)}${it.rate.toFixed(1).padStart(19)}`)
       return it
     }
-    /** Until it draws no more: without a card, what lasts a second takes several. */
+    /** Until it draws no more for some seconds: without a card, what lasts a second takes several, and the glass of the controls changes a while after the shelf is still. */
     async function rest() {
-      for (let [last, same, left] of [[-1, 0, 100]]) while (same < 5 && left--) {
+      for (let [last, same, left] of [[-1, 0, 300]]) while (same < 15 && left--) {
         await wait(300)
         const { pictures } = await page.evaluate(() => /** @type {any} */ (window).cardHas())
         same = pictures === last ? same + 1 : 0
@@ -122,7 +122,7 @@ for (const where of positionals.length ? positionals : ['phone', 'windows']) {
     const hidden = await row('hidden', 4000, () => wait(1000))
     /** @param {boolean} is @param {string} what */
     const check = (is, what) => void (is || bad.push(`${where}: ${what}`))
-    check(still.rate < 1, `it draws ${still.rate.toFixed(1)} pictures a second with nothing moving`)
+    for (const it of [still, first, last]) check(it.rate < 1, `it draws ${it.rate.toFixed(1)} pictures a second with nothing moving`)
     check(hidden.rate === 0, 'it draws while nobody sees it')
     check(last.textures - first.textures < 20 && last.heap - first.heap < 15, `it grows: ${first.textures} to ${last.textures} MB on the card, ${first.heap} to ${last.heap} of the page's own`)
   } finally {
