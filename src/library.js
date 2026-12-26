@@ -281,7 +281,11 @@ export async function openMusic(to, version) {
   lines = status.folders.map(lineOf)
   say(version === null ? words.find_first : '')
   draw()
-  if (!dialog.open) dialog.showModal()
+  if (!dialog.open) {
+    dialog.showModal()
+    // Begin at the labelled heading: Enter must not change language or open a picker.
+    if (version === null) $('music-title').focus()
+  }
   void followLookups()
   if (status.phase === 'looking' || status.phase === 'reading') return follow(mine, version)
   if (status.phase !== 'new') return version === null && say(words.no_music)
@@ -293,10 +297,13 @@ export async function openMusic(to, version) {
     if (lines.some((l) => l.path === path)) continue
     lines.push({ path, on: n > 0, says: n ? `${more ? '+' : ''}${discs(words, n)}` : words.folder_empty, wrong: false })
   }
-  say(found.some((f) => f.discs) ? words.found_some : words.found_none)
+  const any = found.some((f) => f.discs)
+  say(any ? words.found_some : words.found_none)
   draw()
-  // Somebody may be writing one by now, or be in the list of folders: only what nobody chose yet is moved.
-  if (!busy && [document.body, dialog, $('choose')].includes(/** @type {HTMLElement} */ (document.activeElement))) $(found.some((f) => f.discs) ? 'done' : document.body.classList.contains('controller-connected') ? 'browse' : 'choose').focus()
+  // Somebody may be writing one by now, or be in the list of folders: only what nobody chose yet is moved. The first
+  // time with nothing found it stays on the heading: there is more than one way on, and Enter is to take none of them.
+  const unmoved = [document.body, dialog, $(version === null ? 'music-title' : 'choose')].includes(/** @type {HTMLElement} */ (document.activeElement))
+  if (!busy && unmoved && (any || version !== null)) $(any ? 'done' : document.body.classList.contains('controller-connected') ? 'browse' : 'choose').focus()
 }
 
 /** The discs on screen when the panel was opened. @type {number | null} */
