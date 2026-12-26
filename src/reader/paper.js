@@ -1,15 +1,18 @@
 // The sound of a volume: real paper and real covers, cut out of recordings by tools/reader/sounds.mjs (docs/licences.md has whose they are).
-// One file has every take, and takes.js says where. `createPaper` plays them, as fast and as loud as the hand goes, never the same one
-// twice in a row, and lets the sound sleep when it is over.
+// There is a set of takes for big volumes and one for small ones, each in one file, and takes.js says where each take is. `createPaper`
+// plays those of the volume in hand, as fast and as loud as the hand goes, never the same one twice in a row, and lets the sound sleep
+// when it is over.
+import { soundOf } from './book.js'
 import { TAKES } from './takes.js'
 
-/** @typedef {keyof typeof TAKES} Take */
+/** @typedef {keyof typeof TAKES} Sound */
+/** @typedef {keyof typeof TAKES.soft} Take */
 /** `loudest`: when the page itself is heard, in seconds from where the take begins. @typedef {{ data: Float32Array<ArrayBuffer>, loudest: number }} Piece */
 
 const { PI, abs, floor, max, min, pow, sin } = Math
 
-/** Every take on its own, from the file with all of them. @param {Float32Array} all @param {number} rate @returns {Record<Take, Piece[]>} */
-export function piecesOf(all, rate) {
+/** Every take on its own, from the file with all of a set. @param {Float32Array} all @param {number} rate @param {Sound} sound @returns {Record<Take, Piece[]>} */
+export function piecesOf(all, rate, sound) {
   const step = Math.round(rate * 0.01)
   const piece = (/** @type {[number, number]} */ [from, long]) => {
     const data = all.slice(Math.round(from * rate), Math.round((from + long) * rate))
@@ -21,10 +24,10 @@ export function piecesOf(all, rate) {
     }
     return { data, loudest: at / rate }
   }
-  return /** @type {Record<Take, Piece[]>} */ (Object.fromEntries(Object.entries(TAKES).map(([name, marks]) => [name, marks.map(piece)])))
+  return /** @type {Record<Take, Piece[]>} */ (Object.fromEntries(Object.entries(TAKES[sound]).map(([name, marks]) => [name, marks.map(piece)])))
 }
-/** The file, as numbers. It needs no touch of the hand: it plays nothing. @param {string} [from] @returns {Promise<{ data: Float32Array, rate: number }>} */
-export async function recordings(from = '/paper/pages.mp3') {
+/** A file, as numbers. It needs no touch of the hand: it plays nothing. @param {string} from @returns {Promise<{ data: Float32Array, rate: number }>} */
+export async function recordings(from) {
   const answer = await fetch(from)
   if (!answer.ok) throw new Error(`the sound of paper: ${answer.status}`)
   const heard = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await answer.arrayBuffer())
@@ -35,18 +38,21 @@ export async function recordings(from = '/paper/pages.mp3') {
 export const LOUD = 0.9
 const SLEEPS = 1500 // milliseconds of silence after which the sound is let go of
 const LATE = 350 // milliseconds after which a sound that was not ready is not worth making
+const COMING = 1000 // the same for taking a volume out, which lasts that long: the first of a size waits for its set
 const CLOSEST = 0.011 // seconds between one page and the next one that is heard
 const QUICK = 5 // widths a second from which a page goes by quickly
 const AHEAD = 0.1 // seconds from when a page is let go of until it is heard to lie down
 const LANDS = 0.25 // of the way: with less than this left, it only lies down
 
 /**
- * @param {{ context: () => BaseAudioContext, volume: () => number, takes?: () => Promise<{ data: Float32Array, rate: number }>, later?: typeof setTimeout }} how `takes`: the file with all of them, as numbers; `context`: asked for with the first touch, as a browser lets no sound before; `volume`: from 0 to 1
+ * @param {{ context: () => BaseAudioContext, volume: () => number, takes?: (sound: Sound) => Promise<{ data: Float32Array, rate: number }>, later?: typeof setTimeout }} how `takes`: the file with all of a set, as numbers; `context`: asked for with the first touch, as a browser lets no sound before; `volume`: from 0 to 1
  */
-export function createPaper({ context: ask, volume, takes = recordings, later = setTimeout }) {
+export function createPaper({ context: ask, volume, takes = (sound) => recordings(`/paper/${sound}.mp3`), later = setTimeout }) {
   /** @typedef {{ buffer: AudioBuffer, loudest: number }} Ready */
-  /** @type {{ context: BaseAudioContext, out: GainNode, takes: Record<Take, Ready[]>, rustle: { gain: GainNode, tone: BiquadFilterNode, loop: AudioBufferSourceNode } } | null} */
+  /** `set`: the takes of the volume in hand, once they are there, and the loop of its rustle. @type {{ context: BaseAudioContext, out: GainNode, rustle: { gain: GainNode, tone: BiquadFilterNode }, set: { takes: Record<Take, Ready[]>, loop: AudioBufferSourceNode } | null } | null} */
   let made = null
+  /** Which set that is: until a volume says, the one of a volume of unknown size. */
+  let sound = soundOf({})
   /** @type {any} */
   let sleeping = null
   let last = 0
@@ -60,47 +66,59 @@ export function createPaper({ context: ask, volume, takes = recordings, later = 
   /** What was asked for before the takes were there, and until when it is worth hearing. @type {{ act: () => void, until: number } | null} */
   let late = null
   /** If it does not come, it is asked for again the next time. */
-  const bring = () => (coming ??= takes().catch((error) => {
-    coming = null
-    throw error
-  }))
+  function bring() {
+    if (coming) return coming
+    const own = coming = takes(sound).catch((error) => {
+      if (coming === own) coming = null
+      throw error
+    })
+    return own
+  }
+  /** What every set is heard through. @param {BaseAudioContext} context */
+  function wire(context) {
+    const out = new GainNode(context, { gain: 0 })
+    out.connect(context.destination)
+    const gain = new GainNode(context, { gain: 0 })
+    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: 900, Q: 0.4 })
+    tone.connect(gain).connect(out)
+    return { context, out, rustle: { gain, tone }, set: null }
+  }
   async function make() {
-    const context = ask()
-    const { data, rate } = await bring()
+    const on = made ??= wire(ask())
+    const { context } = on
+    const asked = bring()
+    const { data, rate } = await asked
+    if (asked !== coming) return // a volume of the other size was taken meanwhile
     const ready = (/** @type {Piece} */ { data: own, loudest }) => {
       const buffer = context.createBuffer(1, own.length, rate)
       buffer.copyToChannel(own, 0)
       return { buffer, loudest }
     }
-    const pieces = piecesOf(data, rate)
+    const pieces = piecesOf(data, rate, sound)
     const all = /** @type {Record<Take, Ready[]>} */ (Object.fromEntries(Object.entries(pieces).map(([name, some]) => [name, some.map(ready)])))
-    const out = new GainNode(context, { gain: 0 })
-    out.connect(context.destination)
-    const gain = new GainNode(context, { gain: 0 })
-    const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: 900, Q: 0.4 })
     const loop = new AudioBufferSourceNode(context, { buffer: all.rustle[0].buffer, loop: true })
-    loop.connect(tone).connect(gain).connect(out)
+    loop.connect(on.rustle.tone)
     loop.start()
-    made = { context, out, rustle: { gain, tone, loop }, takes: all }
+    on.set = { takes: all, loop }
     if (late && performance.now() < late.until) late.act()
     late = null
   }
-  /** Ready to sound, or nothing if it is off. */
+  /** Ready to sound, or nothing if it is off or its takes are not there yet. */
   function awake() {
     const loud = volume()
     if (loud <= 0) return null
-    const on = made
-    if (!on) {
-      making ??= make().catch(() => { making = null })
-      return null
+    if (!made?.set && !making) {
+      const own = making = make().catch(() => { if (making === own) making = null })
     }
+    const on = made
+    if (!on) return null
     if (sleeping) clearTimeout(sleeping)
     sleeping = null
     const context = /** @type {AudioContext} */ (on.context)
     if (context.state === 'suspended') void context.resume?.()
     on.out.gain.setTargetAtTime(LOUD * loud * loud, context.currentTime, 0.01)
     rest()
-    return on
+    return on.set && { context: on.context, out: on.out, takes: on.set.takes }
   }
   function rest() {
     sleeping ??= later(() => {
@@ -108,12 +126,12 @@ export function createPaper({ context: ask, volume, takes = recordings, later = 
       void /** @type {AudioContext} */ (made?.context)?.suspend?.()
     }, SLEEPS)
   }
-  /** @param {Take} name @param {number} loud @param {{ rate?: number, at?: number, ahead?: number }} [how] `ahead`: it is joined this many seconds before its loudest, and not where it begins */
-  function play(name, loud, { rate = 1, at = 0, ahead } = {}) {
+  /** @param {Take} name @param {number} loud @param {{ rate?: number, at?: number, ahead?: number, wait?: number }} [how] `ahead`: it is joined this many seconds before its loudest, and not where it begins; `wait`: for so many milliseconds it is still worth hearing if it is not ready */
+  function play(name, loud, { rate = 1, at = 0, ahead, wait = LATE } = {}) {
     if (loud <= 0) return
     const on = awake()
     if (!on) {
-      late = { act: () => play(name, loud, { rate, ahead }), until: performance.now() + LATE }
+      late = { act: () => play(name, loud, { rate, ahead }), until: performance.now() + wait }
       return
     }
     const all = on.takes[name]
@@ -133,6 +151,17 @@ export function createPaper({ context: ask, volume, takes = recordings, later = 
   }
 
   return {
+    /** The volume in hand from now on: its set is brought, and the other is let go of. @param {Parameters<typeof soundOf>[0]} of */
+    holds(of) {
+      const next = soundOf(of)
+      if (next === sound) return
+      sound = next
+      made?.set?.loop.stop()
+      made?.set?.loop.disconnect()
+      if (made) made.set = null
+      coming = making = late = null
+      if (volume() > 0) void bring().catch(() => {})
+    },
     /** The recordings, before anybody touches anything. */
     prepare: () => void bring().catch(() => {}),
     /** With the finger on the glass, before it moves: waking the sound up takes some milliseconds. */
@@ -147,14 +176,14 @@ export function createPaper({ context: ask, volume, takes = recordings, later = 
     },
     /** The page in the hand, at so many widths a second: 0 is silence. @param {number} speed */
     follow(speed) {
-      if (!made || volume() <= 0 || (speed <= 0.02 && !made.rustle.gain.gain.value)) return
-      const { context, rustle } = made
+      if (!made?.set || volume() <= 0 || (speed <= 0.02 && !made.rustle.gain.gain.value)) return
+      const { context, rustle, set: { loop } } = made
       if (speed > 0.02) awake()
       const how = min(1, speed / 7)
       rustle.gain.gain.setTargetAtTime(speed > 0.02 ? 0.06 + 0.42 * pow(how, 0.8) : 0, context.currentTime, speed > 0.02 ? 0.03 : 0.05)
       rustle.tone.frequency.setTargetAtTime(800 + 2600 * how, context.currentTime, 0.03)
       // It never comes round the same: the loop itself goes a little faster and slower.
-      rustle.loop.playbackRate.setTargetAtTime(0.86 + 0.22 * how + 0.05 * sin(context.currentTime * 2 * PI * 0.31), context.currentTime, 0.05)
+      loop.playbackRate.setTargetAtTime(0.86 + 0.22 * how + 0.05 * sin(context.currentTime * 2 * PI * 0.31), context.currentTime, 0.05)
     },
     /** A page lies down after a hand let it go. */
     lies: () => play('flicks', 0.2, { rate: 0.7 }),
@@ -175,7 +204,7 @@ export function createPaper({ context: ask, volume, takes = recordings, later = 
       }
     },
     /** Out of the row, open, shut, and back in the row. @param {number} [loud] from 0 to 1, over its own */
-    out: (loud = 1) => play('out', 0.4 * loud, { ahead: 0.2 }),
+    out: (loud = 1) => play('out', 0.4 * loud, { ahead: 0.2, wait: COMING }),
     open: (loud = 1) => play('open', 0.5 * loud),
     close: (loud = 1) => play('close', 0.6 * loud, { ahead: 0.05 }),
     back: (loud = 1) => play('back', 0.45 * loud, { ahead: 0.15 }),

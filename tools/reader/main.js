@@ -8,7 +8,7 @@ import { createTune } from './tune.js'
 /** @typedef {import('../../src/reader/book.js').Volume} Volume */
 /** @typedef {{ volume: Volume, picture: (n: number) => Promise<import('../../src/reader/pages.js').Picture>, tells: boolean }} Book `tells`: its file says which way it is read */
 /** What build.mjs puts in: the two workers, as text, and the made-up books. */
-const { decode, files, books, sound } = /** @type {{ decode: string, files: string, books: Volume[], sound: string }} */ (/** @type {any} */ (globalThis).TRIAL)
+const { decode, files, books, sounds } = /** @type {{ decode: string, files: string, books: Volume[], sounds: Record<import('../../src/reader/paper.js').Sound, string> }} */ (/** @type {any} */ (globalThis).TRIAL)
 
 const spanish = navigator.language.startsWith('es')
 const says = spanish
@@ -115,7 +115,7 @@ async function read(id) {
   history.pushState({ reading: id }, '')
   get('table').inert = true
   reader = openReader({
-    into: document.body, sounds: () => recordings(sound), volume: { ...volume, at: at ?? volume.at, rtl: rtl ?? volume.rtl }, picture: (_, n) => picture(n), worker: () => workerOf(decode),
+    into: document.body, sounds: (set) => recordings(sounds[set]), volume: { ...volume, at: at ?? volume.at, rtl: rtl ?? volume.rtl }, picture: (_, n) => picture(n), worker: () => workerOf(decode),
     unsure: !tells && rtl === undefined, turned: (to) => void keep.put(`rtl:${volume.series}`, to).catch(() => {}),
     left: (page) => void keep.put(`place:${id}`, page).catch(() => {}), smalls: keep.smalls(id), music: tune, language: spanish ? 'es' : 'en',
     tastes, tasted: (to) => void keep.put('tastes', to).catch(() => {}),

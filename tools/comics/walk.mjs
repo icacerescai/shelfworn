@@ -139,8 +139,8 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
 
     if (on('sound', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: what is done with a volume is heard as that, and once: out, open, a page, shut, back`, async () => {
-        await page.evaluate(async (/** @type {Record<string, number[][]>} */ TAKES) => {
-          const names = Object.entries(TAKES).flatMap(([name, marks]) => marks.map(([, long]) => ({ name, long })))
+        await page.evaluate(async (/** @type {Record<string, Record<string, number[][]>>} */ TAKES) => {
+          const names = Object.values(TAKES).flatMap((set) => Object.entries(set).flatMap(([name, marks]) => marks.map(([, long]) => ({ name, long }))))
           const start = AudioBufferSourceNode.prototype.start
           const all = /** @type {any} */ (window).heard = /** @type {string[]} */ ([])
           AudioBufferSourceNode.prototype.start = function (/** @type {number[]} */ ...how) {
@@ -149,8 +149,8 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
             return start.apply(this, /** @type {[]} */ (how))
           }
           // Where the first page of all is loudest, in the file as this browser opens it: no more than a moment from its mark.
-          const file = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch('/paper/pages.mp3')).arrayBuffer())
-          const [from, long] = TAKES.turns[0]
+          const file = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch('/paper/crisp.mp3')).arrayBuffer())
+          const [from, long] = TAKES.crisp.turns[0]
           const first = file.getChannelData(0).findIndex((v) => Math.abs(v) > 0.004) / file.sampleRate
           if (first < from - 0.01 || first > from + long / 2) throw new Error(`the takes are not where they should be: ${first} and not ${from}`)
         }, TAKES)
