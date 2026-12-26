@@ -31,6 +31,9 @@ export async function openSevenZ(path) {
   } finally {
     await fh.close()
   }
-  if (archiveSize > solidMemoryLimit() && canDiskCache()) return openViaDiskCache(path, 'cb7')
+  if (archiveSize > solidMemoryLimit()) {
+    if (await canDiskCache('cb7')) return openViaDiskCache(path, 'cb7')
+    fail('archive_too_large')
+  }
   return openWasmArchive(path, 'cb7')
 }

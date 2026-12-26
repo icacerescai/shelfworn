@@ -10,6 +10,7 @@ import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { bundleLibrary } from '../android/web/build.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
+import { parseBsdtarVersion } from '../server/library/comics/unpack-cache.mjs'
 import { openBook } from '../server/library/comics/volume.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
 
@@ -308,4 +309,11 @@ test('Android bundle opens CBT, RAR4, RAR5 and CB7 using range reads', async () 
   const p1 = await rar.page(1)
   assert.deepEqual(Buffer.from(p1.bytes), jpg2)
   assert.ok(asked < 250000, `RAR4 range slicing should skip 600KB middle entry, read ${asked} bytes`)
+})
+
+test('bsdtar version parser accepts patched libarchive >= 3.8.0 with liblzma and rejects older builds', () => {
+  assert.deepEqual(parseBsdtarVersion('bsdtar 3.8.9 - libarchive 3.8.9 zlib/1.2 liblzma/5.8.3'), { ok: true, version: '3.8.9', hasLzma: true })
+  assert.deepEqual(parseBsdtarVersion('bsdtar 3.8.0 - libarchive 3.8.0 zlib/1.2'), { ok: true, version: '3.8.0', hasLzma: false })
+  assert.deepEqual(parseBsdtarVersion('bsdtar 3.7.7 - libarchive 3.7.7 zlib/1.3 liblzma/5.6'), { ok: false, version: '3.7.7', hasLzma: true })
+  assert.deepEqual(parseBsdtarVersion('tar (GNU tar) 1.35'), { ok: false, version: null, hasLzma: false })
 })

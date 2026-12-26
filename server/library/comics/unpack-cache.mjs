@@ -63,8 +63,35 @@ function runTar(args, maxOut = 16 << 20) {
   })
 }
 
-/** Whether desktop streaming disk-cache unpacking is available on this platform. */
-export const canDiskCache = () => bsdtarPath() !== null
+/** Parses `bsdtar --version` output to verify patched libarchive (>= 3.8.0) and optional liblzma support. @param {string} output */
+export function parseBsdtarVersion(output) {
+  const m = /\blibarchive\s+(\d+)\.(\d+)(?:\.(\d+))?/i.exec(output)
+  if (!m) return { ok: false, version: null, hasLzma: false }
+  const major = Number(m[1]), minor = Number(m[2]), patch = Number(m[3] ?? 0)
+  const ok = major > 3 || (major === 3 && minor >= 8)
+  return { ok, version: `${major}.${minor}.${patch}`, hasLzma: /\bliblzma\//i.test(output) }
+}
+
+/** @type {Promise<{ ok: boolean, version: string | null, hasLzma: boolean }> | null} */
+let probed = null
+/** @type {((format: 'cbr' | 'cb7') => boolean) | null} */
+let cacheOverride = null
+
+/** Allows tests to exercise both the patched-bsdtar and missing/old-bsdtar fallback paths. @param {((format: 'cbr' | 'cb7') => boolean) | null} fn */
+export function setDiskCacheOverride(fn) {
+  cacheOverride = fn
+}
+
+/** Probes system bsdtar once and verifies libarchive >= 3.8.0 (and liblzma for CB7). @param {'cbr' | 'cb7'} format */
+export async function canDiskCache(format) {
+  if (cacheOverride) return cacheOverride(format)
+  if (!bsdtarPath()) return false
+  probed ??= runTar(['--version'], 4096)
+    .then(({ stdout }) => parseBsdtarVersion(stdout.toString('utf8')))
+    .catch(() => ({ ok: false, version: null, hasLzma: false }))
+  const info = await probed
+  return info.ok && (format === 'cbr' || info.hasLzma)
+}
 
 /**
  * Lists and validates entries of an archive via bsdtar without extracting anything to disk.

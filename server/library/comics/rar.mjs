@@ -243,7 +243,7 @@ export async function openRar(path) {
       const fromPos = scan.allFiles[startIdx].pos
       const spanLen = (entry.pos + entry.len) - fromPos
       if (spanLen > solidMemoryLimit()) {
-        if (canDiskCache()) {
+        if (await canDiskCache('cbr')) {
           const cached = await openViaDiskCache(path, 'cbr')
           const idx = pages.indexOf(entry)
           return idx >= 0 && cached.page ? await cached.page(idx) : (await cached.metadata?.()) ?? fail('page_not_found')
