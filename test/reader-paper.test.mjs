@@ -112,6 +112,18 @@ test('taken out, opened, shut and put back are each heard as what they are', asy
   assert.equal(heard.length, 4, 'with the sounds of the shelf off it is heard')
 })
 
+test('both sizes are ready before the first volume is taken out', async () => {
+  const { heard, context } = ears()
+  const asked = /** @type {Sound[]} */ ([])
+  const paper = createPaper({ context: () => context, volume: () => 0.6, takes: (set) => { asked.push(set); return brought(set) }, later: /** @type {any} */ (() => 1) })
+  paper.prepare()
+  await settled()
+  assert.deepEqual(asked.sort(), ['crisp', 'soft'])
+  paper.holds({ pages: 450 })
+  paper.out()
+  assert.ok(heard.length === 1 && isOne(heard[0], 'out', 'soft'), 'the large volume sounds on the tap')
+})
+
 test('a volume is heard with the set of its size, and only that one is brought and kept', async () => {
   /** @type {Sound[]} */
   const asked = []

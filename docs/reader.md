@@ -48,7 +48,7 @@ The table around the book is drawn last, so that the card leaves out what the bo
 node tools/reader/sounds.mjs    # needs ffmpeg
 ```
 
-It cuts two sets out of CC0 recordings: `soft` for a volume of 400 pages or more, and `crisp` for a smaller one (`soundOf` in `book.js`). Each goes to its file in `public/paper/`, and only the one of the volume in hand is loaded. `dist/sounds/` gets the takes of each as files, and `all.mp3` with a whole reading, to hear them. [licences.md](licences.md) has whose the recordings are.
+It cuts two sets out of CC0 recordings: `soft` for a volume of 400 pages or more, and `crisp` for a smaller one (`soundOf` in `book.js`). Each goes to its file in `public/paper/`. The shelf prepares both sets before a volume is taken, so the first large volume need not wait for its sound. `dist/sounds/` gets the takes of each as files, and `all.mp3` with a whole reading, to hear them. [licences.md](licences.md) has whose the recordings are.
 
 Each kind of `crisp` take is made as loud to the ear (the weighting of ITU-R BS.1770) as that kind of `soft`.
 
