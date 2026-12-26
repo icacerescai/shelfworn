@@ -83,7 +83,7 @@ export const OWN = {
     away: 'su tarjeta o disco no está conectado',
     away_wait: 'su tarjeta o disco no está conectado. Tocá reproducir cuando vuelva',
     format: 'este teléfono no puede reproducir {format}',
-    no_card: 'Los gráficos del teléfono no responden. Cerrá Shelfworn y volvé a abrirlo.',
+    no_card: 'Los gráficos del teléfono no responden. Cerrá Shelfworn y volvé a abrirla.',
     find_first: 'Elegí la carpeta donde están tus discos.',
     searching: 'Elegí la carpeta donde están tus discos.',
     found_none: 'Elegí la carpeta donde están tus discos.',
