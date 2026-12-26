@@ -38,7 +38,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
 
   // --- The Android half, made up -----------------------------------------------------------------------------
   /** @type {Record<string, string>} */
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
   /** What the page asked of the internet. @type {string[]} */
   const lookups = []
   /** How many bytes of each file were read, by where the page has it. @type {Map<string, number>} */
@@ -88,6 +88,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
           await handle.close()
         }
       }
+      if (pathname === '/favicon.ico') return send(204, '', 'image/x-icon')
       const own = join(web, pathname === '/' ? 'index.html' : pathname)
       if (!own.startsWith(web + sep)) return send(403, '')
       send(200, await readFile(own), TYPES[extname(own)] ?? 'application/octet-stream')
