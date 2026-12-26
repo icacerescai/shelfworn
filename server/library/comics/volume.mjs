@@ -1,12 +1,13 @@
-// A volume as the reader takes it: what its ComicInfo.xml says, and if not, what its names say.
+// A volume as the reader takes it: what its format metadata or ComicInfo.xml says, and if not, what its names say.
 import { basename, dirname, extname } from 'node:path'
-import { ComicError, openComic } from './pages.mjs'
+import { ComicError, fail } from './common.mjs'
+import { isStrippableExtension, openSource } from './formats.mjs'
 import { pictureInfo } from './picture.mjs'
 
 /** Series and number out of `Series v01.cbz`, `Series 012.cbz` or `Series/Volume 3.cbz`. @param {string} path */
 export function namesOf(path) {
   const file = basename(path), ext = extname(file)
-  const whole = /^\.(cbz|zip)$/i.test(ext) ? file.slice(0, -ext.length) : file
+  const whole = isStrippableExtension(ext) ? file.slice(0, -ext.length) : file
   // What follows in brackets says who scanned it and when.
   const name = whole.replaceAll('_', ' ').replace(/(?:\s*[([][^()[\]]*[)\]])+\s*$/, '').trim() || whole
   const found = /^(.*?)(?:[\s-]+|^)(?:(?:(?:v|vol|volume)\.?|#)\s*)?(\d+(?:\.\d+)?)$/i.exec(name)
@@ -106,35 +107,69 @@ export function comicInfo(bytes) {
   return { series: read('Series'), number: /^\d+(\.\d+)?$/.test(number) ? Number(number) : null, title: read('Title'), rtl: DIRECTION.get(read('Manga') ?? '') ?? null, author: read('Writer'), year: /^[12]\d{3}$/.test(year) ? Number(year) : null }
 }
 
-/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, at: number, author?: string, year?: number }} Volume `rtl`: right to left; null when neither the file nor its folders say, and the person has to; `author` and `year` are there when the file says them */
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, at: number, author?: string, year?: number, format?: import('./common.mjs').FormatId, mode?: import('./common.mjs').BookMode, book?: boolean }} Volume `rtl`: right to left; null when neither the file nor its folders say, and the person has to; `author` and `year` are there when the file says them */
 
 /**
- * Opens a volume. `id`, and `at`, the page where the person left off, are the caller's to keep.
- * A ComicInfo.xml that cannot be trusted does not keep anyone from reading: the names are used, and `trouble` says why.
- * @param {string} path @param {string} id
+ * Opens any supported reading file through the common format layer. `id`, and `at`, the page where the person left off, are the caller's to keep.
+ * Metadata that cannot be trusted does not keep anyone from reading: the names are used, and `trouble` says why.
+ * @param {string} path @param {string} id @param {number} [at]
  */
-export async function openVolume(path, id, at = 0) {
-  const comic = await openComic(path), names = namesOf(path)
-  let info = null, trouble = null
+export async function openBook(path, id, at = 0) {
+  const source = await openSource(path), names = namesOf(path)
+  /** @type {import('./common.mjs').BookMetadata | null} */
+  let info = null
+  /** @type {string | null} */
+  let trouble = null
   try {
-    const xml = await comic.metadata()
-    if (xml) info = comicInfo(xml)
+    if (source.info) info = await source.info()
+    else if (source.metadata) {
+      const xml = await source.metadata()
+      if (xml) info = comicInfo(xml)
+    }
   } catch (error) {
     if (!(error instanceof ComicError)) throw error
     trouble = error.code
   }
-  const pages = comic.pages.length
+  const pages = source.pages
+  const isBook = Boolean(source.book || info?.book)
+  const series = info?.series ?? (isBook ? (info?.title || names.series) : names.series)
+  const number = isBook ? (info?.number ?? null) : (info?.number ?? names.number)
+  const title = info?.title ?? ''
+  const rtl = info?.rtl !== undefined && info?.rtl !== null ? info.rtl : (isBook ? false : folderSays(path))
   /** @type {Volume} */
-  const volume = { id, series: info?.series ?? names.series, number: info?.number ?? names.number, title: info?.title ?? '', pages, rtl: info?.rtl ?? folderSays(path), at: Math.max(0, Math.min(Math.trunc(at) || 0, pages - 1)), ...(info?.author ? { author: info.author } : {}), ...(info?.year ? { year: info.year } : {}) }
+  const volume = {
+    id, series, number, title, pages, rtl,
+    at: Math.max(0, Math.min(Math.trunc(at) || 0, Math.max(0, pages - 1))),
+    ...(info?.author ? { author: info.author } : {}),
+    ...(info?.year ? { year: info.year } : {}),
+    ...(source.mode !== 'pages' ? { mode: source.mode } : {}),
+    ...(isBook ? { book: true } : {})
+  }
   return {
     volume,
+    format: source.format,
+    mode: source.mode,
+    book: isBook,
     trouble,
     /** How many files it has besides pages: a ZIP of anything at all is not a comic. */
-    strangers: comic.strangers,
+    strangers: source.strangers,
     /** @param {number} number from 0 */
     async page(number) {
-      const bytes = await comic.page(number)
+      if (!source.page) fail('unsupported_format')
+      const bytes = await source.page(number)
       return { bytes, ...pictureInfo(bytes) }
-    }
+    },
+    /** Cover picture bytes, if the format carries one separately from page 0. */
+    async cover() {
+      const bytes = source.cover ? await source.cover() : source.page ? await source.page(0) : null
+      return bytes ? { bytes, ...pictureInfo(bytes) } : null
+    },
+    toc: source.toc,
+    chapter: source.chapter,
+    resource: source.resource,
+    close: source.close
   }
 }
+
+/** Alias kept so existing callers keep working unchanged. */
+export const openVolume = openBook

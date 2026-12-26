@@ -6,25 +6,24 @@ import { extname, join } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
 import { isIn, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
-import { ComicError } from './pages.mjs'
-import { openVolume } from './volume.mjs'
+import { ComicError, isProtectedError } from './common.mjs'
+import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
+import { openBook } from './volume.mjs'
 
-/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, author?: string, year?: number }} Shelved a volume as the shelf has it; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
 /**
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number }[] }} Status
- *   `others`: files of comics in formats that are not opened yet, and ZIPs with more than pictures; `broken`: those that are CBZ by name and cannot be read; `cloud`: those that are not on this device
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number, protected?: number }[] }} Status
+ *   `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted)
  */
-/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, trouble?: 'other' | 'broken' }} Known */
+/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' }} Known */
 
 const READER = 2 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
-const COMIC = /^\.(cbz|zip)$/i
-const OTHERS = /^\.(cbr|cb7|cbt|cba|rar|7z|pdf|epub)$/i
 
 /** `audio` and `image` here are only the two kinds that the scan keeps apart. @param {string} path */
-const kindOf = (path) => (COMIC.test(extname(path)) ? /** @type {const} */ ('audio') : OTHERS.test(extname(path)) ? /** @type {const} */ ('image') : null)
+const kindOf = (path) => (isSupportedPath(path) ? /** @type {const} */ ('audio') : isKnownOtherPath(path) ? /** @type {const} */ ('image') : null)
 const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathKey(path)).digest('hex').slice(0, 16)
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
@@ -60,11 +59,11 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   /** @type {Status['phase']} */
   let phase = folders.length ? 'looking' : 'new'
   let [read, total, version, round] = [0, 0, 0, 0]
-  /** @type {Map<string, ReturnType<typeof openVolume>>} */
+  /** @type {Map<string, ReturnType<typeof openBook>>} */
   const open = new Map()
 
   /** @param {string} path @param {Known} it @returns {Shelved | null} */
-  const shelved = (path, it) => (it.trouble || !it.pages ? null : { id: idOf(path), series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null, mark: `${it.size}-${it.mtime}`, ...(it.author ? { author: it.author } : {}), ...(it.year ? { year: it.year } : {}) })
+  const shelved = (path, it) => (it.trouble || !it.pages ? null : { id: idOf(path), series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null, mark: `${it.size}-${it.mtime}`, ...(it.author ? { author: it.author } : {}), ...(it.year ? { year: it.year } : {}), ...(it.mode ? { mode: it.mode } : {}), ...(it.book ? { book: it.book } : {}) })
   /** @param {{ path: string, size: number, mtime: number }[]} files */
   function build(files) {
     const next = files.flatMap((f) => {
@@ -81,11 +80,12 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   async function look({ path, size, mtime }) {
     const zip = extname(path).toLowerCase() === '.zip'
     try {
-      const { volume: { series, number, title, pages, rtl, author, year }, strangers } = await openVolume(path, '')
+      const { volume: { series, number, title, pages, rtl, author, year, mode, book }, strangers } = await openBook(path, '')
       if (zip && strangers) return { size, mtime, trouble: 'other' }
-      return { size, mtime, series, number, title, pages, rtl, author, year }
+      return { size, mtime, series, number, title, pages, rtl, author, year, ...(mode ? { mode } : {}), ...(book ? { book } : {}) }
     } catch (error) {
       if (!(error instanceof ComicError)) return null
+      if (isProtectedError(error)) return { size, mtime, trouble: 'protected' }
       return { size, mtime, trouble: zip || error.code === 'unsupported_format' ? 'other' : 'broken' }
     }
   }
@@ -132,7 +132,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     if (stopped()) return
     for (const [root, says] of found) {
       const of = files.filter((f) => f.root === root).map((f) => known.get(f.path)?.trouble)
-      Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length })
+      const locked = of.filter((t) => t === 'protected').length
+      Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}) })
     }
     troubles = found
     build(files)
@@ -163,7 +164,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     if (!at || !volumes.some((v) => v.id === id)) return null
     if (await isStray(at.path, folders)) return null // changed for a link since it was found
     const key = `${id} ${at.size} ${at.mtime}`
-    const was = open.get(key) ?? openVolume(at.path, id)
+    const was = open.get(key) ?? openBook(at.path, id)
     open.delete(key)
     open.set(key, was)
     was.catch(() => open.delete(key))
