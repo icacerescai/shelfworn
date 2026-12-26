@@ -81,28 +81,28 @@ function periodicNoise(rand, period) {
 /**
  * Shared seamless tileable wear map for all CD cases (uploaded once to the GPU, never per album).
  * - R, G: hairline lean normal perpendicular to each scratch, encoded in 0..255 (128 = flat)
- * - B: hairline birth priority in 0..255 (0 = none, 254 = earliest born, lower = born at higher wear)
- * - A: seamless multi-octave organic scuff/rubbing field in 0..255
- * Because B stores birth priority and earlier marks are never overwritten by later ones, thresholding B
- * against `(1 - wear)` guarantees marks strictly only grow and never move as wear increases.
+ * - B: hairline coverage/intensity in 0..255 (mipmaps cleanly without shifting birth order)
+ * - A: seamless low-frequency organic wear order / scuff field in 0..255 (invariant across mip levels)
+ * Thresholding the smooth A field against `(1 - wear)` gates both hairlines and scuffs so marks
+ * strictly only grow and never move as wear increases, at any screen size or mip level.
  * @param {number} [size]
  * @returns {WearMap}
  */
-export function wearMap(size = 512) {
-  const rand = seeded('shelfworn:shared-wear-map-v1')
+export function wearMap(size = 1024) {
+  const rand = seeded('shelfworn:shared-wear-map-v2')
   const data = new Uint8Array(size * size * 4)
 
-  // Fill neutral normal (128, 128), zero hairline priority (0), and seamless multi-octave scuff cloud in alpha.
+  // Fill neutral normal (128, 128), zero hairline coverage (0), and seamless multi-octave wear field in alpha.
   const n1 = periodicNoise(rand, 4)
   const n2 = periodicNoise(rand, 9)
-  const n3 = periodicNoise(rand, 20)
+  const n3 = periodicNoise(rand, 18)
   for (let y = 0; y < size; y++) {
     const v = y / size
     for (let x = 0; x < size; x++) {
       const u = x / size
-      const raw = n1(u, v) * 0.52 + n2(u, v) * 0.31 + n3(u, v) * 0.17
-      // Stretch soft noise into [0, 1] for clean organic patches without hard edges.
-      const scuff = clamp01((raw - 0.18) / 0.64)
+      const raw = n1(u, v) * 0.54 + n2(u, v) * 0.30 + n3(u, v) * 0.16
+      // Spread smoothly across [0, 1] so wear 0.3 / 0.6 / 1.0 reveal marks evenly without sudden jumps.
+      const scuff = clamp01((raw - 0.16) / 0.68)
       const i = (y * size + x) * 4
       data[i] = 128
       data[i + 1] = 128
@@ -111,34 +111,31 @@ export function wearMap(size = 512) {
     }
   }
 
-  // Fine hairlines: drawn with deterministic birth priorities from earliest (high B) to latest (low B).
-  // Earlier hairlines are never overwritten by later ones, so marks strictly accumulate in place.
-  const COUNT = 780
+  // Fine hairlines: stored as coverage in B and perpendicular lean normal in R, G.
+  const COUNT = 560
+  const scaleK = size / 1024
   for (let k = 0; k < COUNT; k++) {
-    // Spread birth thresholds gently across wear 0.02..0.96 so early hairlines show after a few hours.
-    const birth = 0.02 + 0.94 * ((k + rand() * 0.5) / COUNT)
-    const priority = Math.max(4, Math.min(254, Math.round((1 - birth) * 252) + 2))
-
     // Shelf-slide bias: most hairlines run gently along horizontal or vertical slide axes, rest arbitrary.
     let angle
     const pick = rand()
-    if (pick < 0.36) angle = (rand() - 0.5) * 0.68 // horizontal shelf-slide
-    else if (pick < 0.66) angle = Math.PI / 2 + (rand() - 0.5) * 0.68 // vertical handling/slide
+    if (pick < 0.38) angle = (rand() - 0.5) * 0.62 // horizontal shelf-slide
+    else if (pick < 0.70) angle = Math.PI / 2 + (rand() - 0.5) * 0.62 // vertical handling/slide
     else angle = rand() * Math.PI * 2
     if (rand() < 0.5) angle += Math.PI
 
-    const len = (0.018 + rand() ** 2.2 * 0.125) * size
+    const len = (0.014 + rand() ** 2.3 * 0.092) * size
     const x0 = rand() * size
     const y0 = rand() * size
-    const bend = (rand() - 0.5) * len * 0.24
+    const bend = (rand() - 0.5) * len * 0.22
     const cosA = Math.cos(angle)
     const sinA = Math.sin(angle)
     const x1 = x0 + cosA * len
     const y1 = y0 + sinA * len
     const cx = (x0 + x1) * 0.5 - sinA * bend
     const cy = (y0 + y1) * 0.5 + cosA * bend
-    const radius = 0.58 + rand() * 0.38
-    const steps = Math.max(6, Math.ceil(len * 1.8))
+    const strength = 0.55 + rand() * 0.45
+    const radius = Math.max(0.50, (0.62 + rand() * 0.30) * scaleK)
+    const steps = Math.max(6, Math.ceil(len * 1.6))
 
     for (let s = 0; s <= steps; s++) {
       const t = s / steps
@@ -153,8 +150,8 @@ export function wearMap(size = 512) {
       const ny = tx / tl
       const encR = Math.round(128 + nx * 127)
       const encG = Math.round(128 + ny * 127)
-      // Taper softly at both ends so strokes never look cut off.
-      const endFade = smooth(0, 0.14, t) * smooth(0, 0.14, 1 - t)
+      // Taper gently at both ends so hairlines look wispy and natural, never cut off.
+      const endFade = smooth(0, 0.24, t) * smooth(0, 0.24, 1 - t)
       const reach = Math.ceil(radius + 0.5)
       const ix0 = Math.floor(px)
       const iy0 = Math.floor(py)
@@ -163,8 +160,8 @@ export function wearMap(size = 512) {
         for (let dx = -reach; dx <= reach; dx++) {
           const dist = Math.hypot(ix0 + dx + 0.5 - px, iy0 + dy + 0.5 - py)
           if (dist >= radius + 0.5) continue
-          const across = 1 - smooth(radius * 0.25, radius + 0.5, dist)
-          const p = Math.round(priority * across * endFade)
+          const across = 1 - smooth(radius * 0.15, radius + 0.5, dist)
+          const p = Math.round(255 * strength * across * endFade)
           if (p <= 0) continue
           const wx = (((ix0 + dx) % size) + size) % size
           const wy = (((iy0 + dy) % size) + size) % size
@@ -219,21 +216,22 @@ function sampleWearMap(map, u, v) {
 export function caseMarksAt(map, seed, x, y, z, wear) {
   const w = clamp01(wear)
   if (w <= 0) return { hairline: 0, scuff: 0, cornerRub: 0, rimRub: 0 }
-  const px = (x + z * 1.7) / 11.5
-  const py = (y + z * 1.3) / 11.5
+  const px = (x + z * 1.7) / 9.5
+  const py = (y + z * 1.3) / 9.5
   const u = seed[2] * px - seed[3] * py + seed[0]
   const v = seed[3] * px + seed[2] * py + seed[1]
-  const [, , prio, noise] = sampleWearMap(map, u, v)
-  const onset = smooth(0, 0.03, w)
-  const cut = 1 - w * 0.96
-  const hairline = prio >= 0.015 ? smooth(cut, cut + 0.14, prio) * onset : 0
-  const ex = smooth(5.6, 7.08, Math.abs(x))
-  const ey = smooth(4.8, 6.18, Math.abs(y))
-  const perim = smooth(0.30, 0.98, Math.max(Math.abs(x) / 7.1, Math.abs(y) / 6.2))
-  const scuff = smooth(1 - w * 0.88, 1 - w * 0.88 + 0.34, noise) * w * (0.40 + 0.60 * perim)
-  const rubNoise = smooth(0.85 - w * 0.78, 1.15 - w * 0.78, noise)
+  const [, , coverage, noise] = sampleWearMap(map, u, v)
+  const outer = smooth(0.53, 0.59, Math.abs(z))
+  const onset = smooth(0, 0.04, w)
+  const cut = 1 - w * 1.08
+  const hairline = coverage * smooth(cut, cut + 0.36, noise) * onset * outer
+  const ex = smooth(5.7, 7.08, Math.abs(x))
+  const ey = smooth(4.9, 6.18, Math.abs(y))
+  const perim = smooth(0.25, 0.96, Math.max(Math.abs(x) / 7.1, Math.abs(y) / 6.2))
+  const scuff = smooth(1 - w * 0.92, 1 - w * 0.92 + 0.38, noise) * w * (0.35 + 0.65 * perim) * outer
+  const rubNoise = smooth(0.85 - w * 0.80, 1.15 - w * 0.80, noise)
   const cornerRub = ex * ey * (0.45 + 0.55 * rubNoise) * w
-  const rimRub = Math.max(ex, ey) * (0.28 + 0.72 * rubNoise) * w
+  const rimRub = Math.max(ex, ey) * (0.25 + 0.75 * rubNoise) * w
   return { hairline, scuff, cornerRub, rimRub }
 }
 

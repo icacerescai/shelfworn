@@ -355,7 +355,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   function ensureWorn() {
     if (wearReady) return
     wearReady = true
-    const { data, width, height } = wearMap(512)
+    const { data, width, height } = wearMap(1024)
     const tex = new DataTexture(data, width, height)
     tex.wrapS = tex.wrapT = RepeatWrapping
     tex.magFilter = LinearFilter
