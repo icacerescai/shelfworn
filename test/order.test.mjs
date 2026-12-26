@@ -17,7 +17,7 @@ test('articles, accents and signs do not change where a name is', () => {
 
 test('each order has its ties settled, whatever the order they come in', () => {
   const all = [disc('a', 'B', 'Two', 1990), disc('b', 'B', 'One', 1990), disc('c', 'A', 'Two', 1990), disc('d', 'A', 'Two', null), disc('e', 'A', 'Two', 1990), disc('f', 'A', 'Disc 10', 1980), disc('g', 'A', 'Disc 2', 1980)]
-  const right = { artist: 'gfcedba', album: 'gfbceda', year: 'gfcebad', recent: 'gfcedba' }
+  const right = /** @type {Record<string, string>} */ ({ artist: 'gfcedba', album: 'gfbceda', year: 'gfcebad', recent: 'gfcedba' })
   for (const by of ORDERS) for (const list of [all, [...all].reverse()]) assert.equal(ids(ordered(list, by)), right[by], by)
 })
 

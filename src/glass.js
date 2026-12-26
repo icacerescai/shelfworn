@@ -5,7 +5,7 @@
 // that the glass can stay light. Nothing outside its shape changes: the discs are what is looked at.
 import { ROOM } from './shaders.js'
 
-const PIECES = '#views, #close-up button, #fresh, #more, #help-button, #note, dialog:not(#help):not(#menu)'
+const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #note, dialog:not(#help):not(#menu)'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change

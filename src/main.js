@@ -8,7 +8,10 @@ import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
 import { albumAt, CLOSE_UP, lensAt, lensFor, normalIn, only, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, spotOf, strideOf, viewOf, windowOn } from './layouts.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
-import { groups, orderFor, ORDERS, placeOncePerGroup } from './order.js'
+import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
+import { createListening, createReading, createUses, wornFrom } from './uses.js'
+import { createKeep } from './reader/keep.js'
+import { TASTES } from './reader/light.js'
 import { askOnlineConsent, connected, fill, forVersion, libraryNow, openMusic } from './library.js'
 import { comicsNow, openComicFolders } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
@@ -148,8 +151,11 @@ let collection = toldComics?.volumes ? (albums.length ? wished() : 'comics') : '
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
 /** Everything the shelf has now. @returns {Thing[]} */
 const things = () => (collection === 'music' ? albums : collection === 'comics' ? comics?.items ?? [] : [...albums, ...comics?.items ?? []])
-/** A volume's series is where a disc's artist is, and it has no year: by themselves they have one order. */
-const rowsNow = () => createRows(things(), collection === 'comics' ? 'artist' : orderFor(remember('order')), collection !== 'music')
+/** When each disc and volume was last used, and how much: src/uses.js. */
+const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all) })
+/** The order of what a medium shows: the music's, which everything together shares, or the comics'. @param {Collection} of */
+const orderNow = (of) => orderFor(remember(of === 'comics' ? 'comics-order' : 'order'), ordersFor(of))
+const rowsNow = () => createRows(things(), orderNow(collection), collection !== 'music', uses.at)
 let rows = rowsNow()
 /** @param {Thing} thing @returns {import('./comics.js').Item | null} */
 const volumeOf = (thing) => (thing?.volume ? /** @type {import('./comics.js').Item} */ (thing) : null)
@@ -1385,7 +1391,7 @@ function placeGuides() {
     const arrived = settled && guides.view !== state.view
     guides.view = settled ? state.view : ''
     /** @type {{ x: number, y: number }[][]} */
-    const taken = handheld ? ['more', 'views'].map((id) => cornersOf($(id).getBoundingClientRect())) : []
+    const taken = handheld ? ['more', 'views', 'media'].map((id) => cornersOf($(id).getBoundingClientRect())) : []
     const nearest = placed.map((p, i) => ({ p, i, slot: slots[i] })).filter(({ p }) => p.seen).sort((a, b) => Math.abs(a.slot - state.scroll) - Math.abs(b.slot - state.scroll))
     placeOncePerGroup(nearest, groupAt, ({ p, i, slot }, index) => {
       const says = /** @type {NonNullable<ReturnType<typeof groups>[number]>} */ (groupAt[index])
@@ -1612,6 +1618,7 @@ function controls() {
   $('play').hidden = !c?.opening
   $('disc-pad-hint').hidden = !(c?.opening && isDouble(c.album))
   for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view))
+  drawMedia()
   const mine = now.playing && now.albumId === c?.album.id
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
@@ -1630,10 +1637,14 @@ function show(/** @type {string} */ view) {
 }
 
 /** The next order. The disc that sounds, if it is in sight, stays where it is; or else the one in front. */
-const nextOrder = () => orderBy(ORDERS[(ORDERS.indexOf(rows.by()) + 1) % ORDERS.length])
-/** @param {typeof ORDERS[number]} by */
+const nextOrder = () => {
+  const all = ordersFor(collection)
+  orderBy(all[(all.indexOf(rows.by()) + 1) % all.length])
+}
+/** @param {import('./order.js').Order} by */
 function orderBy(by) {
-  if (state.then || by === rows.by() || collection === 'comics') return
+  // By use, choosing it again puts them in order again.
+  if (state.then || !ordersFor(collection).includes(by) || (by === rows.by() && by !== 'recent')) return
   touches.did('order')
   const sounding = state.chosen ? -1 : placed.findIndex((p) => p.seen && p.album === now.albumId)
   const moved = rows.change(by, slots[sounding] ?? Math.round(state.goal))
@@ -1641,8 +1652,10 @@ function orderBy(by) {
   if (state.chosen) rows.settle()
   state.scroll += moved
   state.goal += moved
-  remember('order', by)
-  say(() => words[by], 1000)
+  remember(collection === 'comics' ? 'comics-order' : 'order', by)
+  say(() => words[/** @type {'artist'} */ (orderSays(by, collection))], 1000)
+  // What was used last is what is looked for: it comes to the front.
+  if (by === 'recent' && !state.chosen) goTo(0)
   wake()
 }
 
@@ -1912,6 +1925,7 @@ const player = createPlayer(output, {
     const began = playing && !now.playing
     if (began) for (const what of OVER_WHEN_IT_SOUNDS) notices.gone(`player ${what}`)
     Object.assign(now, { playing, albumId, trackId })
+    tally()
     const album = albums.find((a) => a.id === albumId)
     if (album && isDouble(album) && trackId && !trackDisc.has(trackId)) void learnDiscs(album.id)
     if (playing && snake.awaits) {
@@ -2019,7 +2033,7 @@ function ringTo(x, y, first = false) {
 
 // --- Nothing on screen but the discs ------------------------------------------------------------------
 
-const CONTROLS = '#views, #close-up, #fresh, #more, #help-button'
+const CONTROLS = '#views, #media, #close-up, #fresh, #more, #help-button'
 const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element && e.closest(CONTROLS) !== null
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
@@ -2493,6 +2507,9 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   lyricsChoose: () => verses.activate(),
   reading: () => comics?.holds() === 'reading',
   show: (what) => showCollection(/** @type {Collection} */ (what)),
+  view: show,
+  taste,
+  wear,
   gamepad(action) {
     if (comics?.holds() && action !== 'back' && !['play', 'previous', 'next'].includes(action)) return
     keyboard.used = true
@@ -2552,6 +2569,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   },
   onOpen() {
     tutorial.done('menu')
+    readTastes()
   },
   onPadChange() {
     drawTutorial()
@@ -2559,7 +2577,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   seek: (at) => void player.seek(at).then(wake),
   volume: setVolume,
   touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
-  order: (by) => orderBy(/** @type {typeof ORDERS[number]} */ (by)),
+  order: (by) => orderBy(/** @type {import('./order.js').Order} */ (by)),
   speak(to) {
     remember('language', to)
     speak(/** @type {import('./words.js').Language} */ (to))
@@ -2570,7 +2588,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: rows.by(), guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, sorts: (going ?? collection) !== 'comics', touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
     }
   }
 })
@@ -2997,6 +3015,7 @@ async function bringComics(shelf) {
       turned: () => wake(),
       covered(on) {
         underReader = on
+        tally()
         if (on) {
           rest()
           tutorial.done(collection === 'comics' ? 'play' : 'open')
@@ -3035,6 +3054,7 @@ function showCollection(to, albumId = null, close = false) {
   touches.did('view')
   calmSnake()
   going = to
+  drawMedia()
   menu.draw()
   // Another one asked for while it goes dark takes its place.
   cut(() => {
@@ -3069,6 +3089,7 @@ async function takeComics(told) {
     }
   }
   if (collection === 'music' && wished() !== 'music' && hasComics() && !state.chosen) showCollection(wished())
+  drawMedia()
   menu.draw()
   wake()
 }
@@ -3090,6 +3111,73 @@ async function watchComics() {
     await waitVisible(!told || told.phase === 'ready' || told.phase === 'new' ? 8000 : 1500)
   }
 }
+// --- The media: the one on the shelf, chosen over the views too; what is used of them, and how a page looks -----
+$('media').append(...(/** @type {const} */ (['music', 'comics', 'all'])).map((medium) => {
+  const b = document.createElement('button')
+  Object.assign(b.dataset, { medium, word: `show_${medium}` })
+  b.addEventListener('click', () => showCollection(medium))
+  return b
+}))
+function drawMedia() {
+  $('media').hidden = !(albums.length && hasComics())
+  for (const b of $('media').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.medium === (going ?? collection)))
+}
+
+/** How a page is lit and how its paper sounds: the reader's own setting, read and kept where it keeps it. */
+const readerKeep = createKeep()
+let tastes = TASTES
+const readTastes = () => void (config.comics && readerKeep.get('tastes').then((kept) => {
+  tastes = { ...TASTES, ...kept }
+  menu.draw()
+}).catch(() => {}))
+/** @param {'light' | 'sound'} which @param {number} level */
+function taste(which, level) {
+  tastes = { ...tastes, [which]: level }
+  void readerKeep.put('tastes', tastes).catch(() => {})
+}
+/** Whether the shelf shows its use, and how much: it is kept, for whatever draws it. */
+let wornSet = wornFrom(remember('worn'))
+/** @param {import('./uses.js').Worn} to */
+function wear(to) {
+  wornSet = wornFrom(JSON.stringify(to))
+  remember('worn', JSON.stringify(wornSet))
+}
+
+const listening = createListening(uses)
+const pagesRead = createReading(uses)
+let tallying = 0
+let tallied = 0
+/** Tells what sounds and what is read, to be written down; and goes on asking while either does. */
+function tally(leaving = false) {
+  listening.hear(now.playing ? now.albumId : null, leaving)
+  const open = comics?.holds() === 'reading'
+  const seen = open && !document.hidden ? comics?.state() : null
+  if (seen?.reader && seen.out) pagesRead.see(seen.out.id, seen.reader.seen.filter((n) => typeof n === 'number'))
+  else if (open) pagesRead.away()
+  else pagesRead.close()
+  // Pages turn quickly; the music only has to be asked now and then, and a change of it is told as it comes.
+  const every = open && !document.hidden ? 1000 : now.playing ? 15000 : 0
+  if (every === tallied) return
+  clearInterval(tallying)
+  tallied = every
+  if (every) tallying = window.setInterval(tally, every)
+}
+/** By use, the row is put in order again as the person comes back to it, and never while a hand is on it. */
+function reorder() {
+  if (rows.by() !== 'recent' || state.chosen || state.then || comics?.holds() || hand.down || !rows.outdated()) return
+  const moved = rows.change('recent', Math.round(state.goal))
+  state.scroll += moved
+  state.goal += moved
+  glimpses?.again()
+  wake()
+}
+document.addEventListener('visibilitychange', () => {
+  tally(document.hidden)
+  if (!document.hidden) reorder()
+})
+addEventListener('pagehide', () => tally(true))
+tally() // the page can start with the music on
+
 $('fresh').addEventListener('click', () => location.reload())
 $('to-music').addEventListener('click', () => {
   help.close()
@@ -3102,7 +3190,7 @@ let begun = false
 Object.assign(window, {
   cds: {
     state, albums, frames, stage, glass, report, skins, show, choose, leave, toggleLid, wake, bringClose,
-    showCollection, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
+    showCollection, uses, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
     /** Before this there is nothing to stop. */
     get begun() { return begun },
     freeze(/** @type {boolean} */ on) {
