@@ -12,7 +12,7 @@ import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './ord
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
-import { askOnlineConsent, connected, fill, forVersion, libraryNow, offerComics, openMusic } from './library.js'
+import { askOnlineConsent, connected, fill, forVersion, keepTicked, libraryNow, offerComics, openMusic } from './library.js'
 import { comicsNow, openComicFolders } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
 import { headset } from './players/headset.js'
@@ -115,7 +115,7 @@ if (!albums.length && !toldComics?.volumes) {
     if (told?.phase === 'looking' || told?.phase === 'reading') setTimeout(offer, 500)
   }
   $('to-comics').addEventListener('click', () => {
-    openComicFolders(WORDS[/** @type {import('./words.js').Language} */ (document.documentElement.lang)], { told() {}, shown: show })
+    openComicFolders(WORDS[/** @type {import('./words.js').Language} */ (document.documentElement.lang)], { told() {}, shown: show, beside: keepTicked })
     $('comics').addEventListener('close', offer, { once: true })
   })
   signature?.ready()

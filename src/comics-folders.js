@@ -34,7 +34,7 @@ function make(tag, props = {}, ...inside) {
 
 /** One panel for as long as the page is there. @type {ReturnType<typeof createPanel> | null} */
 let panel = null
-/** @param {Words} words @param {{ told: (told: Told) => void, shown: () => void }} how `told`: what the server said, each time; `shown`: the person asked to see them, and there are some */
+/** @param {Words} words @param {{ told: (told: Told) => void, shown: () => void, beside?: () => Promise<void> }} how `told`: what the server said, each time; `shown`: the person asked to see them, and there are some; `beside`: saves what was chosen under this panel, before it is left behind */
 export function openComicFolders(words, how) {
   panel ??= createPanel()
   void panel.open(words, how)
@@ -119,7 +119,7 @@ function createPanel() {
         draw()
         says.textContent = !told.folders.length ? words.comics_first : !told.volumes ? words.comics_none : told.volumes === 1 ? words.comics_volume : fill(words.comics_volumes, { n: told.volumes })
         // What was left out is read before it goes: then the panel stays.
-        if (shows && told.volumes && !lines.some((l) => l.wrong)) {
+        if (shows && dialog.open && told.volumes && !lines.some((l) => l.wrong)) {
           dialog.close()
           how.shown()
         }
@@ -187,8 +187,18 @@ function createPanel() {
     draw()
     says.textContent = words.comics_failed
   }
-  done.addEventListener('click', () => {
+  done.addEventListener('click', async () => {
     const chosen = lines.filter((l) => l.on).map((l) => l.path)
+    if (how.beside) {
+      busy = true
+      draw()
+      const kept = await how.beside().then(() => true, () => false)
+      busy = false
+      if (!kept) {
+        draw()
+        return void (says.textContent = words.failed_saving)
+      }
+    }
     const same = !busy && chosen.length === saved.length && chosen.every((p, i) => p === saved[i])
     saved = chosen
     if (same) return void follow(++turn, true).then(() => {
