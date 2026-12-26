@@ -186,6 +186,8 @@ void main() {
     // Thinner than a pixel it would turn to dots: it is as the pages beside it, and behind them, with nothing to average it, their soft outline is enough.
     if (uSoftPad > 0.001 && uAway > 0.5 && pixels < 1.3) discard;
     vec3 core = mix(ink, mix(vec3(0.66, 0.59, 0.46), vec3(0.90, 0.875, 0.81), within ? 1.0 : smoothstep(0.3, 1.2, pixels)), 0.92);
+    // There the pages are in the shade of the card: as light as elsewhere, it would be a dotted line between both.
+    if (uSoftPad > 0.001 && !within) core *= mix(0.45, 1.0, smoothstep(1.0, 2.0, pixels));
     gl_FragColor = vec4(core * (within ? 0.44 : 0.84) * (falls(n) * 0.92 + 0.12) * (1.0 + 0.4 * uFocus), 1.0);
     return;
   }
@@ -257,7 +259,8 @@ void main() {
   // Diagonal soft studio reflection ribbon that glides smoothly across a flat cover as it turns (omitted on curved spines).
   float round = atan(r.x, max(r.z, 0.0001)) + 0.72 * r.y + (bend - 0.5) * 0.34 + (uvTex.y - 0.5) * 0.24;
   float pane = (abs(round) - 0.90) / mix(0.28, 0.12, uGloss);
-  studioBand = exp(-pane * pane * 1.45) * step(0.0, r.z);
+  // It is in front of the volume and fades out to the sides: cut off there, the crease and the grain, which cross that limit, broke it into bits.
+  studioBand = exp(-pane * pane * 1.45) * smoothstep(0.0, 0.14, r.z);
   env += studioBand * mix(0.045, 0.135, uGloss);
 #endif
 #endif

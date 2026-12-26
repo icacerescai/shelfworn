@@ -69,7 +69,7 @@ test('volumes in order, each with its direction, and what is not opened is count
 })
 
 test('closed while it reads them, it goes on from there the next day', async () => {
-  const many = 60
+  const many = 400 // enough that a fast computer does not read them all before the first is kept
   await Promise.all(Array.from({ length: many }, (_, i) => book(`many/Manga/Long/Long ${i + 1}.cbz`)))
   const [data, left] = [join(root, 'data3'), join(root, 'data3-left')]
   const comics = await openComics({ data, every: 5 })
