@@ -127,7 +127,7 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 .solid:hover { box-shadow: inset 0 0 0 1px rgb(245 235 221 / 0.5); }
 .solid.main { text-shadow: none; color: var(--night); background: var(--cream); }
 .solid[disabled] { opacity: 0.4; cursor: default; }
-.solid[hidden], #to-music[hidden], #fresh[hidden] { display: none; }
+.solid[hidden], #to-music[hidden], #fresh[hidden], #surprise[hidden] { display: none; }
 #fresh { position: fixed; right: 2.4vh; bottom: 2.9vh; font: 400 var(--ui) / 1 var(--letters); }
 #fresh[disabled] { cursor: default; }
 
@@ -552,9 +552,10 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   #browse-list button, #comics .inside button { min-height: 48px; padding: 12px 14px; }
 }
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
-  /* Held upright, a thumb does not reach the top: it sits over the views, at the side. */
-  #surprise, body.controller-connected #surprise { top: auto; right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 68px); box-shadow: var(--edge); }
-  body:has(#media:not([hidden])) #surprise { bottom: calc(var(--pad-bottom) + 118px); }
+  /* Held upright, a thumb does not reach the top: it sits over the views, at the side. While a note is up, that place
+     is the note's, and it goes up with the others. */
+  body:not(:has(#note.on)) #surprise { top: auto; right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 68px); box-shadow: var(--edge); }
+  body:has(#media:not([hidden])):not(:has(#note.on)) #surprise { bottom: calc(var(--pad-bottom) + 118px); }
   body:has(#lyrics.stacked.on) #surprise { opacity: 0; pointer-events: none; }
   #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; }
 }

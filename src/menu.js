@@ -27,7 +27,7 @@ export function controllerLabels(id) {
 
 /**
  * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null }} Now
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
@@ -300,6 +300,7 @@ export function createMenu(opener, panel, page) {
   const shuffle = choice(['off', 'disc', 'all'], (key) => page.shuffle?.(key))
   const shuffleRow = make('div', 'shuffle-row', shuffleLabel, shuffle)
   const surpriseBtn = button('surprise', 'row-action surprise-btn')
+  const surpriseBlock = make('section', 'surprise-block', surpriseBtn)
   /** What the shelf shows, as last drawn: what is below follows it. @type {import('./order.js').Medium} */
   let medium = 'music'
   const viewLabel = make('p', 'sec-label')
@@ -367,7 +368,7 @@ export function createMenu(opener, panel, page) {
   main.append(
     playBlock,
     miniBlock,
-    make('section', 'surprise-block', surpriseBtn),
+    surpriseBlock,
     make('section', 'view-block', viewLabel, views),
     make('section', 'shelf-block', orderLabel, order, jumpRow, guidesBtn),
     caseBlock,
@@ -598,6 +599,7 @@ export function createMenu(opener, panel, page) {
     shape('report', 'report', words.menu_report)
     shape('surprise', 'surprise', words[`surprise_${medium}`])
     shuffleRow.hidden = !now.shuffle
+    surpriseBlock.hidden = now.picks === false
     say(shuffleLabel, words.menu_shuffle)
     shuffle.setAttribute('aria-label', words.menu_shuffle)
     for (const e of shuffle.children) {

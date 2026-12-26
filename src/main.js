@@ -1688,8 +1688,10 @@ function controls() {
   for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view))
   drawMedia()
   const picks = words[`surprise_${collection}`]
-  document.getElementById('surprise')?.setAttribute('aria-label', picks)
-  document.getElementById('surprise')?.setAttribute('title', picks)
+  const die = document.getElementById('surprise')
+  die?.setAttribute('aria-label', picks)
+  die?.setAttribute('title', picks)
+  die?.toggleAttribute('hidden', !things().length)
   const mine = now.playing && now.albumId === c?.album.id
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
@@ -2070,11 +2072,21 @@ function nextShuffle() {
 const bag = createBag()
 /**
  * One thing on its way off the shelf, that nobody chose: first whatever is out goes back, then the shelf is run along to
- * it, and it is taken out. `expected`: where the run left the shelf, which anything else that moves it takes over.
- * @type {{ thing: Thing, run: ReturnType<typeof runTo> | null, next: number, wait: number, expected: number, slot: number, out: boolean } | null}
+ * it, and it is taken out. `left`: the case that was out. `expected`: where the run left the shelf, which anything else
+ * that moves it takes over.
+ * @type {{ thing: Thing, left: string | undefined, run: ReturnType<typeof runTo> | null, next: number, wait: number, expected: number, out: boolean } | null}
  */
 let taking = null
-let picking = false
+/** A pick still being drawn, while there is nothing to take yet. @type {object | null} */
+let drawing = null
+
+/** Leaves the shelf to the person, unless the case is already on its way out of it. @returns {boolean} whether there was a pick to stop */
+function stopPick() {
+  const stops = drawing !== null || (taking !== null && !taking.out)
+  drawing = null
+  if (stops) taking = null
+  return stops
+}
 
 /** Whether there is something on a disc that can sound. A player that cannot say takes it that there is. @param {string} id */
 const sounding = async (id) => !player.songs || Boolean((await player.songs(id).catch(() => null))?.some((s) => !s.trouble))
@@ -2082,8 +2094,8 @@ const sounding = async (id) => !player.songs || Boolean((await player.songs(id).
 /** Takes a disc, or a volume, off the shelf without looking, and puts the disc on. */
 async function surprise() {
   const held = comics?.holds()
-  if (picking || taking || state.then || held === 'reading' || held === 'asking' || (inHand() && !comics)) return
-  picking = true
+  if (drawing || taking || state.then || held === 'reading' || held === 'asking') return
+  const mine = drawing = {}
   calmSnake()
   try {
     const all = things()
@@ -2091,19 +2103,21 @@ async function surprise() {
     const not = state.chosen?.album.id ?? inHand()?.id ?? now.albumId
     /** @type {Thing | undefined} */
     let thing
-    while (!thing && ids.length) {
+    while (!thing && ids.length && drawing === mine) {
       const id = bag.draw(ids, not)
       const drawn = all.find((t) => t.id === id)
       if (drawn && (volumeOf(drawn) || await sounding(drawn.id))) thing = drawn
       else ids = ids.filter((other) => other !== id)
     }
+    if (drawing !== mine) return
     if (!thing) return notices.wrong('pick', () => words.no_tracks)
+    const left = state.chosen?.album.id
     if (inHand()) void comics?.back()
-    else if (state.chosen) leave()
-    taking = { thing, run: null, next: 0, wait: 0, expected: 0, slot: 0, out: false }
+    else if (left) leave()
+    taking = { thing, left, run: null, next: 0, wait: 0, expected: 0, out: false }
     wake()
   } finally {
-    picking = false
+    if (drawing === mine) drawing = null
   }
 }
 
@@ -2121,6 +2135,11 @@ function stepPick(dt) {
     return true
   }
   if (!taking.run) {
+    // The person took another case, or has a hand on the shelf.
+    if (hand.down || (state.chosen && state.chosen.album.id !== taking.left)) {
+      taking = null
+      return false
+    }
     // What was out is on its way back.
     if (state.then || state.chosen || comics?.holds()) return true
     const at = rows.placeOf(taking.thing.id)
@@ -2130,9 +2149,8 @@ function stepPick(dt) {
     }
     const from = Math.round(state.goal)
     taking.run = restful.matches ? { start: slotOf(at), stops: [] } : runTo(from, slotOf(at), rows.ends ? 0 : rows.row().length)
-    taking.slot = taking.run.stops.at(-1)?.slot ?? taking.run.start
     // Too far to be run along: most of the way is gone at once, and the end of it is seen.
-    if (Math.abs(taking.run.start - from) > 0) {
+    if (taking.run.start !== from) {
       goToSlot(taking.run.start)
       state.scroll = state.goal
       state.side = 0
@@ -2657,11 +2675,8 @@ const browse = (/** @type {1 | -1} */ by) => {
 }
 /** One step back: what is wrong and in sight is closed, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
+  if (stopPick()) return true
   if (comics?.back()) return true
-  if (taking && !taking.out) {
-    taking = null
-    return true
-  }
   if (notices.close()) return true
   if (state.chosen?.opening && zoom.toZ <= 1) toggleLid()
   else if (state.chosen || zoom.toZ > 1) KEY.Escape.act()
@@ -2699,8 +2714,7 @@ const KEY = {
   Enter: { act: enter },
   Escape: {
     act() {
-      if (taking && !taking.out) taking = null
-      else if (!notices.close()) zoom.toZ > 1 ? zoomRest() : state.chosen ? leave() : tutorial.skip()
+      if (!stopPick() && !notices.close()) zoom.toZ > 1 ? zoomRest() : state.chosen ? leave() : tutorial.skip()
     }
   },
   r: { act: () => void surprise() },
@@ -2752,7 +2766,10 @@ const TURNS = { left: [-2.2, 0], right: [2.2, 0], up: [0, -1.6], down: [0, 1.6] 
 const IN_HAND = {
   ...Object.fromEntries(Object.entries(TURNS).map(([way, by]) => [`Arrow${way[0].toUpperCase()}${way.slice(1)}`, () => by && comics?.push(...by)])),
   Enter: () => comics?.open(),
-  Escape: () => void comics?.back(),
+  Escape() {
+    stopPick()
+    void comics?.back()
+  },
   r: () => void surprise(),
   '+': () => void comics?.closer(1.25),
   '=': () => void comics?.closer(1.25),
@@ -2868,7 +2885,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0
     }
   }
 })
