@@ -28,6 +28,8 @@ Presioná `G` para elegir un verso, y `Enter` reproduce desde ahí. La letra sal
 
 ## Cómics y manga
 
+![Una colección de discos y libros con tapas inventadas](web/static/share.jpg)
+
 Elegí una carpeta de archivos CBZ para ver tus cómics y manga como libros en el estante. Sacá uno y leelo de izquierda a derecha o de derecha a izquierda.
 
 ## Seis maneras de ver tu estante
@@ -38,9 +40,8 @@ Teclas `1` a `6`, o los botones de abajo. Ordenalos por artista, álbum o año. 
 
 ## Hacelo tuyo
 
-Presioná `O` (u Options en un gamepad) para abrir el menú, con tres secciones: *Música*, *Aspecto y video* y *Ayuda*. En *Aspecto y video* elegís la caja *Translúcida* o la *Clásica*, el tamaño de lo que ves y la calidad de video (*Automático* lo hace por vos). *Ayuda* tiene una guía de cuatro pasos, las teclas y el idioma, y el botón `?` te lleva ahí. Todo funciona con el teclado, el mouse o un gamepad. [El menú, las teclas y el gamepad](docs/guide.es.md#el-menú).
+Presioná `O` (u Options en un gamepad) para abrir el menú, con tres secciones: *Colección*, *Aspecto y video* y *Ayuda*. En *Aspecto y video* elegís la caja *Translúcida* o la *Clásica*, el tamaño de lo que ves y la calidad de video (*Automático* lo hace por vos). *Ayuda* tiene una guía de cuatro pasos, las teclas y el idioma, y el botón `?` te lleva ahí. Todo funciona con el teclado, el mouse o un gamepad. [El menú, las teclas y el gamepad](docs/guide.es.md#el-menú).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/7-menu-es-dark.svg"><img src="docs/readme/7-menu-es-light.svg" width="100%" alt="La tecla O abre el menú, un panel sobre el estante con tres secciones: Música, Aspecto y video y Ayuda. Se muestra cada una a su vez."></picture>
 
 ## Dos aspectos para tus cajas
 
@@ -91,9 +92,9 @@ En inglés:
 - [Escucharlo desde un teléfono](docs/telephone.md), para quien lo abre desde el código
 - [Licencias](docs/licences.md) de las bibliotecas, los sonidos y lo demás
 - [Cómo está hecha la app para Android](docs/android.md)
-- [Notas de la versión](docs/releases/0.4.0.md), también en español
+- [Notas de la versión](docs/releases/0.5.0.md), también en español
 
-<sub>Shelfworn es software libre bajo la [GPL, versión 3 o posterior](LICENSE). Los discos, los nombres y los versos de los dibujos son inventados. La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 y PS2 pertenecen a su dueño, que no tiene nada que ver con Shelfworn.</sub>
+<sub>Shelfworn está hecho con agentes de inteligencia artificial. Shelfworn es software libre bajo la [GPL, versión 3 o posterior](LICENSE). Los discos, los nombres y los versos de los dibujos son inventados. La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 y PS2 pertenecen a su dueño, que no tiene nada que ver con Shelfworn.</sub>
 
 ## Guardalo cuando termines
 
