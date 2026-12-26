@@ -96,6 +96,7 @@ try {
     const at = hands(page)
     try {
       await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
+      await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
       await page.mouse.move(600, 300)
       await at.awake()
       await at.shot('pc-shelf')
@@ -331,6 +332,7 @@ try {
         const { cds } = /** @type {any} */ (window)
         cds.freeze(false)
         cds.speak('es')
+        cds.tutorial.skip()
       })
       const clear = async (/** @type {string} */ when) => {
         const over = await page.evaluate(() => {
