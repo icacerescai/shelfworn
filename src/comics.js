@@ -1,6 +1,6 @@
 // The comics and manga on the shelf: which there are, the covers they wear, taking one out to the hand, where it is turned
 // and looked at shut, opening it until it is the open book of the reader, and back the same way. It is only loaded when there are some, and it knows nothing of the discs.
-import { Box3, Scene, Vector3 } from 'three'
+import { Box3, Quaternion, Scene, Vector3 } from 'three'
 import { seeded } from './art.js'
 import { fill } from './library.js'
 import { openingsOf, openingWith, startOf } from './reader/book.js'
@@ -8,9 +8,9 @@ import { createKeep } from './reader/keep.js'
 import { paperIn, TASTES } from './reader/light.js'
 import { createPaper } from './reader/paper.js'
 import { insideOf, outsideOf, shapeOf } from './volume/dress.js'
-import { halfExtentsOf, metricsOf } from './volume/metrics.js'
+import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
-import { standing, thickInRow } from './volume/stand.js'
+import { standing, stepThickness } from './volume/stand.js'
 import { createVolumeObject } from './volume/volume.js'
 
 /** @typedef {import('./art.js').Album} Album */
@@ -31,14 +31,17 @@ import { createVolumeObject } from './volume/volume.js'
  * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, shuts: boolean, lands: boolean }} Out `shuts`, `lands`: it has been heard to shut, and to go back in
  */
 
-/** A bound volume from so many pages on. */
-const BOUND = 88
+/** A bound volume with a square glued spine from so many pages on. */
+const BOUND = GLUED_PAGES
 /** As in the reader: how much wider than tall a screen is to show two pages, and how much of its height they take. */
 const [TWO, FILLS] = [1.12, 0.975]
 /** How much of a turn a hand's whole way across the window is, in radians: as a case's. */
 const HAND = 3.4
 /** @param {Shelved} volume @param {boolean | null} rtl @returns {import('./volume/metrics.js').Kind} */
-export const kindOf = (volume, rtl) => (rtl || (rtl === null && volume.pages >= BOUND) ? 'manga' : volume.pages >= BOUND ? 'book' : 'comic')
+export const kindOf = (volume, rtl) => {
+  const pages = effectivePages({ ...volume, rtl })
+  return rtl || (rtl === null && pages >= BOUND) ? 'manga' : pages >= BOUND ? 'book' : 'comic'
+}
 
 /** Named for the row: by its series, and in it by its number. @param {Shelved} volume @returns {Item} */
 export function itemOf(volume) {
@@ -162,8 +165,21 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   const blind = new Set()
   /** @type {Item[]} */
   let near = []
-  /** Whether it was made for the other way. @param {Item} item */
-  const isStale = (item) => objects.has(item.id) && objects.get(item.id)?.rtl !== Boolean(rtlOf(item.volume))
+  /** Whether it was made for the other way or another page count. @param {Item} item */
+  const isStale = (item) => {
+    const made = objects.get(item.id)
+    if (!made) return false
+    const rtl = rtlOf(item.volume)
+    return made.rtl !== Boolean(rtl) || made.object.metrics.pages !== effectivePages({ ...item.volume, rtl })
+  }
+  /** Displayed thickness (cm) settling smoothly per volume when a previously unknown page count arrives. @type {Map<string, { thickness: number, target: number }>} */
+  const shown = new Map()
+  const Y_AXIS = new Vector3(0, 1, 0)
+  /** Target real thickness (cm) for one item. @param {Shelved} volume */
+  const targetThickness = (volume) => {
+    const rtl = rtlOf(volume)
+    return thicknessOf({ ...volume, rtl: Boolean(rtl), kind: kindOf(volume, rtl) })
+  }
   /** @param {string} id @param {Made} it */
   function put(id, it) {
     drop(id)
@@ -187,7 +203,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   function make({ volume }, cover, fine = !handheld, marks) {
     const it = bodyOf(volume, cover)
     const size = metricsOf(it)
-    const outside = outsideOf(it, cover, { ...size, thickness: thickInRow(size) }, WIDE)
+    const outside = outsideOf(it, cover, size, WIDE, size.binding === 'stapled')
     const inside = insideOf(it, outside.paper)
     const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back } })
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
@@ -426,7 +442,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       const { small: cover } = await decode({ ...none, blob: (await pageOf(o.item.volume, 0)).blob, cover: NEAR })
       const it = objects.get(o.item.id)
       if (cover && it && !over(o)) {
-        it.object.setCover(outsideOf(bodyOf(o.item.volume, cover), cover, it.object.metrics, NEAR, it.object.metrics.kind === 'comic'))
+        it.object.setCover(outsideOf(bodyOf(o.item.volume, cover), cover, it.object.metrics, NEAR, it.object.metrics.binding === 'stapled'))
         o.near = 'yes'
         wake()
       }
@@ -540,7 +556,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   function putBack() {
     if (!out || reader) return
     const it = objects.get(out.item.id)
-    // Its spine is seen as it goes in, and is thicker there.
+    // Restore shelf resolution when going back in.
     if (it) it.object.setCover({ spine: it.outside.spine })
     if (out.near === 'yes') out.near = 'no'
     Object.assign(out, { reads: null, ready: false, held: false })
@@ -558,9 +574,10 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const { volume } = o.item
     const openReader = await load()
     if (out !== o || reader) return
+    const rtl = rtlOf(volume)
     reader = openReader({
       into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id), music: music(),
-      volume: { ...volume, title: o.item.title, rtl: Boolean(rtlOf(volume)), at: o.at },
+      volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), at: o.at },
       picture: (_, n) => pageOf(volume, n),
       left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
       turned: (rtl) => setWay(volume.series, rtl),
@@ -630,6 +647,9 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   /** Moves them on. @param {number} dt @returns {boolean} whether something is on its way */
   function step(dt) {
     let moving = waiting.size > 0
+    for (const entry of shown.values()) {
+      if (stepThickness(entry, entry.target, dt, still())) moving = true
+    }
     for (const o of outs()) {
       if (reader && o === out) continue
       if (still()) for (let i = 0; i < 400 && stepOpen(o.state, 0.05, o.held); i++); // at once
@@ -660,10 +680,17 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     get items() { return items },
     /** @param {Shelved[]} shelf */
     set(shelf) {
-      const was = new Map(items.map((i) => [i.id, i.volume.mark]))
+      const stamp = (/** @type {Item} */ i) => `${i.volume.mark}:${i.volume.pages ?? ''}`
+      const was = new Map(items.map((i) => [i.id, stamp(i)]))
       items = shelf.map(itemOf)
       if (items.length) setTimeout(paper.prepare, 1500) // after what is seen
-      const now = new Map(items.map((i) => [i.id, i.volume.mark]))
+      const now = new Map(items.map((i) => [i.id, stamp(i)]))
+      for (const item of items) {
+        const target = targetThickness(item.volume)
+        const entry = shown.get(item.id)
+        if (entry) entry.target = target
+      }
+      for (const id of [...shown.keys()]) if (!now.has(id)) shown.delete(id)
       for (const id of [...objects.keys()]) if (now.get(id) !== was.get(id) && !outs().some((o) => o.item.id === id)) drop(id)
       blind.clear()
     },
@@ -698,23 +725,32 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       it.used = performance.now()
       const { object } = it
       const { metrics } = object
-      const { scale: [w, h, d], up } = standing(metrics, mix)
+      const target = targetThickness(item.volume)
+      let entry = shown.get(item.id)
+      if (!entry) {
+        entry = { thickness: target, target }
+        shown.set(item.id, entry)
+      } else entry.target = target
+      const liveMetrics = entry.thickness === metrics.thickness ? metrics : { ...metrics, thickness: entry.thickness }
+      const { scale: [w, h, d], up, turn: shelfYaw } = standing(liveMetrics, mix)
+      const zFit = entry.thickness / metrics.thickness
+      const shelfQuat = shelfYaw ? pose.quaternion.clone().multiply(new Quaternion().setFromAxisAngle(Y_AXIS, shelfYaw)) : pose.quaternion
       const position = pose.position.clone().add(new Vector3(0, up, 0).applyQuaternion(pose.quaternion))
       const o = outs().find((each) => each.slot === slot && each.item.id === item.id)
       if (!o) {
         position.z -= aside
-        return { position, quaternion: pose.quaternion, scale: new Vector3(w, h, d), focus, book: bookOf(it, () => object.setOpen(0)) }
+        return { position, quaternion: shelfQuat, scale: new Vector3(w, h, d * zFit), focus, book: bookOf(it, () => object.setOpen(0)) }
       }
       object.setHeld(o.state.turn > 0.5)
       const single = !o.two || !o.state.covers
       // In front it is as wide as its pages are, and not as its kind usually is: they lie just where the reader has them.
       const page = o.print.after ?? o.print.before
       const wide = page ? Math.min(1.3, Math.max(0.75, metrics.height / metrics.width / (page.height / page.width))) : 1
-      const [own, frame] = [{ ...metrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 0.98 }]
-      depth = Math.min(readingTarget(own, frame).z, holdingTarget(metrics, frame).z)
-      const at = evaluateOpenPose(o.state, { position, quaternion: pose.quaternion }, own, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT })
+      const [own, frame] = [{ ...liveMetrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 0.98 }]
+      depth = Math.min(readingTarget(own, frame).z, holdingTarget(liveMetrics, frame).z)
+      const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, own, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT })
       const k = Math.min(1, Math.max(0, o.state.turn))
-      const scale = new Vector3(w + (1 + (wide - 1) * o.state.near - w) * k, h + (1 - h) * k, d + (1 - d) * k)
+      const scale = new Vector3(w + (1 + (wide - 1) * o.state.near - w) * k, h + (1 - h) * k, (d + (1 - d) * k) * zFit)
       return { position: at.position, quaternion: at.quaternion, scale, focus: 0, book: bookOf(it, () => object.setOpen(at.coverAngle, at.coverFlex, at.flatness), o) }
     },
     depth: () => depth,

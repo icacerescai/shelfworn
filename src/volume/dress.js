@@ -1,7 +1,7 @@
 // What a real volume wears: its own cover, and for what no file has, such as a spine, plain paper in the cover's colours
 // with its series and its number. Nothing is made up: no text that the person's volume does not have.
 import { seeded, spineColours } from '../art.js'
-import { wearOf } from './metrics.js'
+import { effectivePages, hasSpineName, wearOf } from './metrics.js'
 
 /** @typedef {import('./metrics.js').Volume} Volume */
 /** @typedef {HTMLCanvasElement | OffscreenCanvas} Canvas */
@@ -69,11 +69,19 @@ function fitted(g, says, { weight, size, room, least }) {
   return text
 }
 
-/** The fewest pixels a spine is drawn across: with fewer its letters are not read. */
+/** The fewest pixels a named spine is drawn across: with fewer its letters are not read. */
 const ACROSS = 34
-/** @param {Volume} volume @param {ReturnType<typeof coloursOf>} colours @param {{ height: number, thickness: number }} size centimetres @param {number} pixels of its height @param {boolean} [stapled] */
-function spineOf(volume, { paper, ink, second }, { height, thickness }, pixels, stapled = false) {
-  const wide = (pixels * thickness) / height
+/** @param {Volume} volume @param {ReturnType<typeof coloursOf>} colours @param {{ height: number, thickness: number, binding?: import('./metrics.js').Binding, spineName?: boolean }} size centimetres @param {number} pixels of its height @param {boolean} [stapled] */
+function spineOf(volume, { paper, ink, second }, size, pixels, stapled = false) {
+  const { height, thickness } = size
+  const named = size.spineName ?? (!stapled && hasSpineName({ binding: size.binding ?? (stapled ? 'stapled' : 'glued'), thickness }))
+  const wide = Math.max(4, (pixels * thickness) / height)
+  if (!named) {
+    const { c, g } = sheet(Math.max(8, Math.round(wide)), pixels)
+    g.fillStyle = css(paper)
+    g.fillRect(0, 0, c.width, c.height)
+    return c
+  }
   const more = Math.max(1, ACROSS / wide)
   const { c, g } = sheet(wide * more, pixels)
   g.fillStyle = css(paper)
@@ -130,7 +138,7 @@ export function drawPageBlock(volume, w = 256, h = 512) {
   const { c, g } = sheet(w, h)
   const wear = wearOf(volume.id)
   const rand = seeded(`${volume.id}:pages`)
-  const sheets = Math.max(16, Math.min(180, Math.round(volume.pages / 2)))
+  const sheets = Math.max(1, Math.min(300, Math.ceil(effectivePages(volume) / 2)))
 
   // Base warm uncoated cream paper with subtle deterministic yellowing
   const yMix = wear.yellowing
@@ -140,19 +148,25 @@ export function drawPageBlock(volume, w = 256, h = 512) {
   g.fillStyle = `rgb(${r0},${g0},${b0})`
   g.fillRect(0, 0, w, h)
 
-  // Fine sheet lines running vertically along UV.x (thickness axis)
-  const lineCount = Math.min(w, Math.max(36, Math.round(sheets * 1.25)))
+  // Fine sheet lines running vertically along UV.x (thickness axis), matching the actual leaf count
+  const lineCount = Math.min(w, Math.max(1, sheets))
   const step = w / lineCount
+  const signatures = sheets >= 24
   for (let i = 0; i < lineCount; i++) {
     const x = i * step
-    const shade = (rand() - 0.5) * 44
+    const shade = (rand() - 0.5) * (sheets <= 6 ? 18 : 44)
     const leaf = i % 2 === 0 ? 7 : -9
-    const dark = i % 16 === 0 ? -34 : i % 8 === 0 ? -12 : 0 // signature gathering shadow every 16 leaves
+    const dark = signatures ? (i % 16 === 0 ? -34 : i % 8 === 0 ? -12 : 0) : 0
     const rr = Math.max(0, Math.min(255, r0 + shade + leaf + dark))
     const gg = Math.max(0, Math.min(255, g0 + shade * 0.94 + leaf + dark * 1.04))
     const bb = Math.max(0, Math.min(255, b0 + shade * 0.86 + leaf + dark * 1.10))
     g.fillStyle = `rgb(${Math.round(rr)},${Math.round(gg)},${Math.round(bb)})`
     g.fillRect(x, 0, Math.max(1, Math.ceil(step)), h)
+    // Crisp gap between the few individual leaves of a thin stapled leaflet
+    if (sheets > 1 && sheets <= 16 && i > 0) {
+      g.fillStyle = `rgba(92,78,56,${sheets <= 4 ? 0.28 : 0.18})`
+      g.fillRect(x, 0, Math.max(1, Math.round(step * 0.08)), h)
+    }
   }
 
   // Subtle air/light yellowing gradient towards outer exposed edges (top/bottom of paper block)
@@ -173,23 +187,24 @@ export function drawPageBlock(volume, w = 256, h = 512) {
   return c
 }
 
-/** The edges of the pages, one for all that are about as thick: nobody tells one from another. @type {Map<number, HTMLCanvasElement>} */
+/** The edges of the pages, one for all that have about as many sheets: nobody tells one from another. @type {Map<number, HTMLCanvasElement>} */
 const blocks = new Map()
 /** @param {Volume} volume */
 function blockOf(volume) {
-  const many = Math.max(16, Math.min(360, Math.round(volume.pages / 60) * 60))
-  const was = blocks.get(many)
+  const sheets = Math.max(1, Math.min(300, Math.ceil(effectivePages(volume) / 2)))
+  const key = sheets <= 32 ? sheets : Math.round(sheets / 25) * 25
+  const was = blocks.get(key)
   if (was) return was
-  const made = drawPageBlock({ ...volume, id: `pages ${many}`, pages: many }, 256, 256)
-  blocks.set(many, made)
+  const made = drawPageBlock({ ...volume, id: `sheets ${key}`, pages: key * 2 }, 256, 256)
+  blocks.set(key, made)
   return made
 }
 
 /**
  * What is seen of a volume from outside. @param {Volume} volume @param {CanvasImageSource & { width: number, height: number }} picture its first page
- * @param {{ width: number, height: number, thickness: number }} size centimetres; its `thickness`, as it is going to be seen @param {number} pixels across its cover @param {boolean} [stapled] whether its staples are seen
+ * @param {{ width: number, height: number, thickness: number, binding?: import('./metrics.js').Binding, spineName?: boolean }} size centimetres; its real `thickness` @param {number} pixels across its cover @param {boolean} [stapled] whether it is stapled
  */
-export function outsideOf(volume, picture, size, pixels, stapled = false) {
+export function outsideOf(volume, picture, size, pixels, stapled = size.binding === 'stapled') {
   const tall = size.height / size.width
   const front = frontOf(picture, pixels, tall, volume.rtl)
   const colours = coloursOf(front)

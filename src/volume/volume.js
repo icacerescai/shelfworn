@@ -3,7 +3,7 @@
 import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace } from 'three'
 import { createComicGeometry, createMangaGeometry, createShadowGeometry, triangleCount } from './geometry.js'
 import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, grain } from './materials.js'
-import { metricsOf, wearOf } from './metrics.js'
+import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
 
 /**
  * @typedef {import('./metrics.js').Volume} Volume
@@ -93,16 +93,16 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   const frontPivot = new Group()
   frontPivot.name = 'frontPivot'
 
-  const isComic = metrics.kind === 'comic'
+  const isStapled = metrics.binding === 'stapled'
   // A stapled comic is glossy; the jacket of a manga is soft; a bound book is between both.
   const gloss = { comic: 0.82, book: 0.55, manga: 0.3 }[metrics.kind]
   const { width, height, thickness, openSign } = metrics
   const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), wearMap: wearTexture, ...(screen ? { screen } : {}) }
 
-  const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isComic ? 0.55 : 1 }))
-  const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isComic ? 0.55 : 1 }))
+  const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
+  const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
   const spineMat = trackMat(createCoverMaterial({ ...card, map: outside.spine, size: [thickness, height], rounded: true }))
-  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, Math.max(0.06, thickness / 2 - 0.055)], openSign, fine, ...(screen ? { screen } : {}) }))
+  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, pageHalfDepthOf(metrics)], openSign, fine, ...(screen ? { screen } : {}) }))
   const pageMat = trackMat(createPaperMaterial({ room, map: pageTex, gutterSide: metrics.spineSide, openSign, fine, ...(screen ? { screen } : {}) }))
 
   /** @type {import('three').ShaderMaterial[]} */
@@ -127,7 +127,10 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   /** @type {Mesh} */
   let blockMesh
 
-  if (isComic) {
+  let heldNow = false
+  let fineNow = fine
+
+  if (isStapled) {
     const g = createComicGeometry(metrics)
     const innerTex = trackTex(makeTexture(dress.inside, anisotropy))
     const innerMat = trackMat(createPaperMaterial({ room, map: innerTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
@@ -141,7 +144,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     blockMesh = new Mesh(trackGeo(g.pageBlock), blockMat)
     group.add(spineMesh, backMesh, blockMesh)
     staples = new Mesh(trackGeo(g.staples), stapleMat)
-    staples.visible = false
+    staples.visible = fineNow
     group.add(staples)
     firstPageMesh = new Mesh(trackGeo(g.firstPage), pageMat)
     firstPageMesh.visible = false
@@ -157,7 +160,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     const boardTex = trackTex(makeTexture(dress.inside, 1))
     const flapTex = trackTex(makeTexture(dress.flap ?? dress.back, anisotropy))
     const boardMat = trackMat(createPaperMaterial({ room, map: boardTex, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
-    const flapMat = trackMat(createCoverMaterial({ ...card, wearMap: null, map: flapTex, size: [metrics.flapWidth, height] }))
+    const flapMat = trackMat(createCoverMaterial({ ...card, wearMap: null, map: flapTex, size: [Math.max(0.1, metrics.flapWidth), height] }))
     insideMat = boardMat
     flexMaterials.push(boardMat, flapMat)
     flattenMaterials.push(boardMat, flapMat)
@@ -165,9 +168,12 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     spineMesh = new Mesh(trackGeo(g.spine), spineMat)
     backMesh = new Mesh(trackGeo(g.backCover), backMat)
     blockMesh = new Mesh(trackGeo(g.pageBlock), blockMat)
-    const backFlapMesh = new Mesh(trackGeo(g.backFlap), flapMat)
-    backFlapMesh.renderOrder = -1
-    group.add(spineMesh, backMesh, blockMesh, backFlapMesh)
+    group.add(spineMesh, backMesh, blockMesh)
+    if (g.backFlap) {
+      const backFlapMesh = new Mesh(trackGeo(g.backFlap), flapMat)
+      backFlapMesh.renderOrder = -1
+      group.add(backFlapMesh)
+    }
     firstPageMesh = new Mesh(trackGeo(g.firstPage), pageMat)
     firstPageMesh.visible = false
     group.add(firstPageMesh)
@@ -176,9 +182,11 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     frontMesh = new Mesh(trackGeo(g.frontCover), frontMat)
     frontPivot.add(frontMesh)
     frontPivot.add(new Mesh(trackGeo(g.innerBoard), boardMat))
-    flap = new Mesh(trackGeo(g.flap), flapMat)
-    flap.renderOrder = -1
-    frontPivot.add(flap)
+    if (g.flap) {
+      flap = new Mesh(trackGeo(g.flap), flapMat)
+      flap.renderOrder = -1
+      frontPivot.add(flap)
+    }
     const capMesh = new Mesh(trackGeo(g.edgeCap), flapMat)
     capMesh.renderOrder = -1
     frontPivot.add(capMesh)
@@ -203,10 +211,13 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   }
   /** @param {boolean} on */
   function setHeld(on) {
-    if (staples) staples.visible = on
+    heldNow = on
+    if (staples) staples.visible = heldNow || fineNow
   }
   /** @param {boolean} on */
   function setFine(on) {
+    fineNow = on
+    if (staples) staples.visible = heldNow || fineNow
     for (const m of materials) {
       if (!m.defines || !('uRoom' in m.uniforms) || ('FINE' in m.defines) === on) continue
       if (on) m.defines.FINE = 1

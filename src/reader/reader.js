@@ -1,5 +1,6 @@
 // The open book: puts the pages, the hand, the sound and the bar together. It draws only while something moves.
 import { createDirectionRepeater, watchControllers } from '../controller-input.js'
+import { metricsOf } from '../volume/metrics.js'
 import { firstOf, lastOf, openingsOf, openingWith, placeOf, sidesOf, startOf, wanted } from './book.js'
 import { createCloser } from './closer.js'
 import { createHand, pagesFor } from './hand.js'
@@ -18,8 +19,10 @@ import { fill, WORDS } from './words.js'
 /** The music that plays meanwhile. @typedef {{ playing: () => boolean, title: () => string, toggle: () => void }} Music */
 
 const ORDINARY = 1.42 // a page's height by its width, until one is known
-const EDGE = 0.055 // of a page: the most the pages on one side are thick
-const SLIVER = 0.02 // and by one page alone, where there is no room to spare
+const EDGE = 0.09 // of a page: the most the pages on one side are thick
+const SLIVER = 0.048 // and by one page alone, where there is no room to spare
+const OPEN_TWO = 0.38 // foreshortened stack width per unit of thickness/width in a two-page spread
+const OPEN_ONE = 0.22 // and beside a single page on a narrow screen
 const AIR = 0.975 // of the screen's height that two pages take: a page that is lifted needs somewhere to go
 const BAR = 3500 // milliseconds that the bar stays
 const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
@@ -95,13 +98,21 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   const now = () => openings[stack.place()]
   const seenNow = () => [now().before, now().after].filter((n) => n !== null)
+  /** Physical volume metrics matching the shelf and hand, so the open book's stacks follow the real page thickness. */
+  const bookMetrics = () => metricsOf({ id: volume.id, pages: volume.pages, rtl: way < 0, ...(volume.kind ? { kind: volume.kind } : {}) })
+  /** Total open-book page stack width as a fraction of one page's width. */
+  const stackRatio = () => {
+    const m = bookMetrics()
+    return Math.min(two ? EDGE : SLIVER, (m.thickness / m.width) * (two ? OPEN_TWO : OPEN_ONE))
+  }
   /** The room there is for a page, in pixels of the canvas, and for a drawing over two. */
   function room() {
+    const stack = stackRatio()
     if (!two) {
-      const alone = /** @type {[number, number]} */ ([Math.round(canvas.width * (1 - SLIVER)), canvas.height])
+      const alone = /** @type {[number, number]} */ ([Math.round(canvas.width * (1 - stack)), canvas.height])
       return { one: alone, double: alone }
     }
-    const half = Math.floor(canvas.width / 2 / (1 + EDGE))
+    const half = Math.floor(canvas.width / 2 / (1 + stack))
     const tall = Math.round(canvas.height * AIR)
     return { one: /** @type {[number, number]} */ ([half, tall]), double: /** @type {[number, number]} */ ([half * 2, tall]) }
   }
@@ -134,7 +145,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const [a, b] = [paperOf(from), paperOf(to)]
     const [w, h] = /** @type {const} */ (['w', 'h']).map((side) => Math.round(a[side] + (b[side] - a[side]) * part))
     const top = Math.round((canvas.height - h) / 2)
-    if (!two) return { width: w, height: h, top, spine: Math.round((canvas.width - way * (w + SLIVER * w)) / 2) }
+    if (!two) return { width: w, height: h, top, spine: Math.round((canvas.width - way * (w + stackRatio() * w)) / 2) }
     // A cover by itself is in the middle of the screen, and the book moves aside as it opens.
     const aside = (/** @type {Opening | undefined} */ o, /** @type {number} */ i) => (!o ? 0 : i === 0 && o.before === null ? -0.5 : i === openings.length - 1 && o.after === null ? 0.5 : 0)
     const shift = aside(from, i) * (1 - part) + aside(to, i + 1) * part
@@ -183,11 +194,16 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       leaves.push({ ...sheet, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
     })
     const { extras, part } = pace.now()
-    // On both sides together they are as thick as the volume is, and what one side loses the other wins.
-    const most = Math.min((two ? EDGE * 0.8 : SLIVER) * at.width, openings.length * at.width * (two ? 0.0014 : 0.0007) + 2 * dots)
-    const thick = (/** @type {number} */ many) => (many > 0.01 ? Math.max(dots, (most * many) / Math.max(1, openings.length - 1)) : 0)
+    // On both sides together the stacks follow the volume's real physical thickness, transferring from unread to read as pages turn.
+    const m = bookMetrics()
+    const most = stackRatio() * at.width
+    const span = Math.max(1, openings.length - 1)
+    const thick = (/** @type {number} */ many) => (many > 0.01 ? (most * many) / span : 0)
+    const readCount = two ? place : 0
+    const leftCount = openings.length - 1 - place
+    const gutter = m.binding === 'stapled' ? 0.28 + Math.min(0.24, m.thickness * 1.1) : Math.min(1.2, 0.65 + m.thickness * 0.28)
     painter.draw({
-      leaves, ...at, way, two, thick: [thick(two ? place : 0), thick(openings.length - 1 - place)], closer: closer.now, light: mode.light, dots, extras: extras || !moves, part: moves ? part : 1,
+      leaves, ...at, way, two, thick: [thick(readCount), thick(leftCount)], sheets: [Math.ceil(readCount), Math.ceil(leftCount)], gutter, closer: closer.now, light: mode.light, dots, extras: extras || !moves, part: moves ? part : 1,
       clip: two ? null : way > 0 ? [at.spine, canvas.width] : [0, at.spine]
     })
     drawn++

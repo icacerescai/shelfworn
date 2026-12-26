@@ -142,13 +142,13 @@ export function grain() {
 }
 
 /**
- * Coated card. `gloss`: from soft matt, 0, to a glossy comic, 1; `creased`: how deep the fold beside the spine is, 0 without one.
+ * Coated card. `gloss`: from soft matt, 0, to a glossy comic, 1; `creased`: how deep the glued-binding fold beside the spine is, 0 without one; `rim`: cut card rim along outer edges.
  * @param {{
- *   room: import('three').Texture, map: import('three').Texture, gloss: number, size?: [number, number], creased?: number,
+ *   room: import('three').Texture, map: import('three').Texture, gloss: number, size?: [number, number], creased?: number, rim?: number,
  *   sheen?: number, openSign?: number, doubleSided?: boolean, fine?: boolean, grain?: import('three').Texture | null, rounded?: boolean, wearMap?: import('three').Texture | null, screen?: import('three').Vector2
  * }} how `size`: its width and height in centimetres; `rounded`: it is a spine, which is darker where it turns away
  */
-export function createCoverMaterial({ room, map, gloss, size = [1, 1], creased = 0, sheen = 1, openSign = -1, doubleSided = false, fine = true, grain = null, rounded = false, wearMap = null, screen = new Vector2(1, 1) }) {
+export function createCoverMaterial({ room, map, gloss, size = [1, 1], creased = 0, rim = creased > 0 ? 1 : 0, sheen = 1, openSign = -1, doubleSided = false, fine = true, grain = null, rounded = false, wearMap = null, screen = new Vector2(1, 1) }) {
   return new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: COMMON + /* glsl */ `
@@ -160,6 +160,7 @@ uniform vec2 uSize;
 uniform float uGloss;
 uniform float uSheen;
 uniform float uCreased;
+uniform float uRim;
 uniform float uFlatness;
 uniform float uFocus;
 uniform float uSoftPad;
@@ -260,7 +261,7 @@ void main() {
   }
 #ifndef ROUNDED
   // Cut card rim along fore-edge, top, and bottom: catches directional light along lit edges and gives thin comics a crisp light-catching edge.
-  if (uCreased > 0.0001 && still > 0.01) {
+  if (uRim > 0.0001 && still > 0.01) {
     vec2 pxCm = max(fwidth(vUv) * uSize, vec2(0.01));
     float dFore = (1.0 - bend) * uSize.x;
     float dTB = min(uvTex.y, 1.0 - uvTex.y) * uSize.y;
@@ -286,7 +287,7 @@ void main() {
 }`,
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {
-      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uRoom: { value: room }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uGloss: { value: gloss }, uSheen: { value: sheen }, uCreased: { value: creased },
+      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uRoom: { value: room }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uGloss: { value: gloss }, uSheen: { value: sheen }, uCreased: { value: creased }, uRim: { value: rim },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uOpenSign: { value: openSign },
       uScreen: { value: screen }, uSoftPad: { value: 0 }
     },
@@ -316,8 +317,10 @@ void main() {
   float alpha = 1.0;
 #ifdef BLOCK
   // The covers stand out over the pages: beside them, and down by the spine, the light does not reach.
+  // Thin stapled leaflets have barely any overhang so their cut sheet edges stay crisp and light instead of turning dark.
   float under = max(0.0, uBlock.z - abs(vLocal.z));
-  float lit = 1.0 - 0.68 * exp(-under * 13.0) - 0.18 * exp(-under * 3.0);
+  float overhang = smoothstep(0.015, 0.22, uBlock.z);
+  float lit = 1.0 - overhang * (0.68 * exp(-under * 13.0) + 0.18 * exp(-under * 3.0)) - (1.0 - overhang) * 0.22 * exp(-under / max(uBlock.z * 0.35, 0.004));
 #ifdef FINE
   // No two sheets end at the same place, so each catches the light its own way.
   float sheet = (col.g - 0.72) * 1.45;

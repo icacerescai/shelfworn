@@ -6,36 +6,106 @@ import { volumeWear } from '../src/worn.js'
 import { VIEWS } from '../src/views/index.js'
 import { auditSixViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
-import { kindOf, metricsOf, thicknessOf, wearOf } from '../src/volume/metrics.js'
+import { bindingOf, effectivePages, hasSpineName, kindOf, metricsOf, pageHalfDepthOf, thicknessOf, USUAL_PAGES, wearOf } from '../src/volume/metrics.js'
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
+import { shelfTurn, standing, stepThickness } from '../src/volume/stand.js'
+import { only } from '../src/layouts.js'
 
 const mangaRtl = { id: 'm-1', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns', pages: 192, rtl: true, at: 0 }
 const mangaLtr = { id: 'm-2', series: 'PAPER HARBOR', number: 3, title: 'Tide', pages: 192, rtl: false, at: 4 }
 const comic32 = { id: 'c-1', series: 'ORBITAL DRIFT', number: 14, title: 'Burn', pages: 32, rtl: false, at: 0 }
 const comic60 = { id: 'c-2', series: 'STATIC GARDEN', number: 1, title: 'Bloom', pages: 60, rtl: false, at: 0 }
 
-test('manga and comic dimensions match physical targets and thickness follows page count', () => {
+test('manga and comic dimensions match physical targets and thickness follows real sheet count', () => {
   const m = metricsOf(mangaRtl)
   assert.equal(m.kind, 'manga')
+  assert.equal(m.binding, 'glued')
   assert.equal(m.width, 11.5)
   assert.equal(m.height, 17.5)
-  assert.ok(Math.abs(m.thickness - 1.7) < 0.02, `192pp manga thickness: ${m.thickness}`)
+  assert.ok(m.thickness > 1.05 && m.thickness < 1.35, `192pp manga thickness: ${m.thickness}`)
 
-  const thinManga = thicknessOf({ kind: 'manga', rtl: true, pages: 120 })
-  const thickManga = thicknessOf({ kind: 'manga', rtl: true, pages: 320 })
-  assert.ok(thinManga < m.thickness && m.thickness < thickManga, `thickness should grow with pages: ${thinManga} < ${m.thickness} < ${thickManga}`)
+  const mangaThicknesses = [4, 24, 60, 200, 450].map((pages) => thicknessOf({ kind: 'manga', rtl: true, pages }))
+  for (let i = 1; i < mangaThicknesses.length; i++) {
+    assert.ok(mangaThicknesses[i] > mangaThicknesses[i - 1], `manga thickness grows with pages: ${mangaThicknesses.join(' < ')}`)
+  }
+  assert.ok(mangaThicknesses[0] < 0.1, `4pp manga is a ~0.7mm leaflet, not a thick book: ${mangaThicknesses[0]}`)
+  assert.ok(mangaThicknesses[3] >= 1.1 && mangaThicknesses[3] <= 1.35, `200pp manga is a proper volume: ${mangaThicknesses[3]}`)
+  assert.ok(mangaThicknesses[4] >= 2.3 && mangaThicknesses[4] <= 3.0, `450pp manga is a chunky omnibus: ${mangaThicknesses[4]}`)
+
+  const comicThicknesses = [4, 24, 60, 200, 450].map((pages) => thicknessOf({ kind: 'comic', rtl: false, pages }))
+  for (let i = 0; i < comicThicknesses.length; i++) {
+    assert.ok(comicThicknesses[i] < mangaThicknesses[i], `coated comic paper is thinner than manga paper at ${[4, 24, 60, 200, 450][i]}pp`)
+    if (i > 0) assert.ok(comicThicknesses[i] > comicThicknesses[i - 1], `comic thickness grows with pages: ${comicThicknesses.join(' < ')}`)
+  }
+  assert.ok(comicThicknesses[0] < 0.08, `4pp comic is an ultra-thin leaflet: ${comicThicknesses[0]}`)
 
   const c32 = metricsOf(comic32)
   const c60 = metricsOf(comic60)
   assert.equal(c32.kind, 'comic')
+  assert.equal(c32.binding, 'stapled')
   assert.equal(c32.width, 17.0)
   assert.equal(c32.height, 26.0)
-  assert.ok(c32.thickness >= 0.3 && c32.thickness <= 0.5, `32pp comic thickness 3-5mm: ${c32.thickness}`)
-  assert.ok(c60.thickness > c32.thickness && c60.thickness <= 0.52, `60pp comic thicker than 32pp: ${c60.thickness} > ${c32.thickness}`)
   assert.equal(c32.staples.length, 2)
-  assert.ok(Math.abs(c32.curve) > 0.01 && Math.abs(c32.curve) < 0.05, 'comic has a slight curve, that never looks like a bent sheet')
+  assert.ok(Math.abs(c32.curve) > 0.01 && Math.abs(c32.curve) < 0.05, 'stapled leaflet has a slight curve, never a bent sheet')
+  assert.equal(c60.binding, 'glued', '60 pages gets a square glued spine')
+  assert.equal(c60.staples.length, 0, '60-page glued volume has no staples')
+  assert.ok(c60.thickness > c32.thickness, `60pp comic thicker than 32pp: ${c60.thickness} > ${c32.thickness}`)
+
+  const thinManga = metricsOf({ ...mangaRtl, pages: 4 })
+  assert.equal(thinManga.kind, 'manga')
+  assert.equal(thinManga.binding, 'stapled', '4pp manga is a stapled leaflet with two staples on a fold')
+  assert.equal(thinManga.staples.length, 2)
+  assert.equal(thinManga.spineName, false, '4pp leaflet shows no name on the spine')
+
   assert.equal(kindOf({ rtl: false, pages: 28 }), 'comic')
   assert.equal(kindOf({ rtl: false, pages: 180 }), 'manga')
+  assert.equal(bindingOf({ rtl: true, pages: 4 }), 'stapled')
+  assert.equal(bindingOf({ rtl: true, pages: 59 }), 'stapled')
+  assert.equal(bindingOf({ rtl: true, pages: 60 }), 'glued')
+})
+
+test('shelf scale keeps real thickness proportions, hides unreadable spine names, and turns thin covers toward the viewer', () => {
+  const shelfMix = only('shelf')
+  const skewedMix = only('skewed')
+  for (const pages of [4, 24, 60, 200, 450]) {
+    for (const rtl of [true, false]) {
+      const m = metricsOf({ id: `v-${rtl}-${pages}`, kind: rtl ? 'manga' : pages >= 60 ? 'book' : 'comic', rtl, pages })
+      const onShelf = standing(m, shelfMix)
+      assert.equal(onShelf.scale[0], onShelf.scale[1])
+      assert.equal(onShelf.scale[1], onShelf.scale[2], `shelf never inflates z thickness (${pages}pp)`)
+      const onSkewed = standing(m, skewedMix)
+      assert.equal(onSkewed.scale[1], onSkewed.scale[2], `skewed never inflates z thickness (${pages}pp)`)
+      assert.equal(onSkewed.turn, 0, 'non-spine views do not add shelf turn')
+      if (!hasSpineName(m)) {
+        assert.ok(Math.abs(onShelf.turn) > 0.25, `thin ${pages}pp volume without spine name turns cover toward viewer in Shelf view`)
+        assert.equal(Math.sign(onShelf.turn), m.spineSide, 'turn always angles the front cover toward the viewer')
+      } else {
+        assert.equal(shelfTurn(m), 0, `thick ${pages}pp volume with spine name stands square in Shelf view`)
+        assert.equal(onShelf.turn, 0)
+      }
+    }
+  }
+})
+
+test('unknown page count uses a usual thickness and settles smoothly without a jump', () => {
+  for (const pages of [0, Number.NaN, /** @type {any} */ (null), /** @type {any} */ (undefined)]) {
+    assert.equal(effectivePages({ rtl: true, pages }), USUAL_PAGES.manga)
+    assert.equal(effectivePages({ rtl: false, pages }), USUAL_PAGES.comic)
+    assert.equal(thicknessOf({ rtl: true, pages }), thicknessOf({ rtl: true, pages: USUAL_PAGES.manga }))
+  }
+  const usual = thicknessOf({ kind: 'manga', rtl: true, pages: 0 })
+  const leaflet = thicknessOf({ kind: 'manga', rtl: true, pages: 4 })
+  const shown = { thickness: usual }
+  let steps = 0
+  while (stepThickness(shown, leaflet, 0.016, false) && steps < 300) {
+    steps++
+    if (steps === 1) assert.ok(Math.abs(shown.thickness - usual) < Math.abs(leaflet - usual) * 0.25, 'first frame moves gently, not a jump')
+  }
+  assert.ok(steps > 10 && steps < 250, `settles smoothly over frames: ${steps}`)
+  assert.equal(shown.thickness, leaflet)
+  const instant = { thickness: usual }
+  stepThickness(instant, leaflet, 0.016, true)
+  assert.equal(instant.thickness, leaflet, 'reduced motion settles immediately')
 })
 
 test('right-to-left manga places the spine and cover hinge on the opposite side from LTR', () => {
@@ -67,9 +137,15 @@ test('procedural geometries stay light enough for 20 volumes on a phone and orie
   assert.ok(mTris < 500, `manga triangle budget too heavy for 20 on mobile: ${mTris}`)
   assert.ok(cTris < 900, `comic triangle budget too heavy for 20 on mobile: ${cTris}`)
 
-  // Spine outward normals point +X for RTL and -X for LTR
-  const rtlNormalX = mGeo.spine.getAttribute('normal').getX(Math.floor(mGeo.spine.getAttribute('normal').count / 2))
+  // Spine outward normals point +X for RTL and -X for LTR, and stay front-facing in Cascade's oblique angle.
+  const rtlNormal = mGeo.spine.getAttribute('normal')
+  const rtlNormalX = rtlNormal.getX(Math.floor(rtlNormal.count / 2))
   assert.ok(rtlNormalX > 0.5, `RTL spine normal should face +X, got ${rtlNormalX}`)
+  const cascadeEye = new Vector3(0.387, 0.367, 0.846)
+  for (let i = 0; i < rtlNormal.count; i++) {
+    const dot = rtlNormal.getX(i) * cascadeEye.x + rtlNormal.getY(i) * cascadeEye.y + rtlNormal.getZ(i) * cascadeEye.z
+    assert.ok(dot > 0, `RTL glued spine vertex ${i} stays front-facing in Cascade view (dot=${dot.toFixed(3)})`)
+  }
   const ltrGeo = createMangaGeometry(metricsOf(mangaLtr))
   const ltrNormalX = ltrGeo.spine.getAttribute('normal').getX(Math.floor(ltrGeo.spine.getAttribute('normal').count / 2))
   assert.ok(ltrNormalX < -0.5, `LTR spine normal should face -X, got ${ltrNormalX}`)
@@ -202,8 +278,8 @@ test('six-view audit runs against unmodified src/views/ and detects real mixed-s
   assert.equal(phone.length, 6)
   const shelfAudit = desktop.find((a) => a.viewId === 'shelf')
   assert.ok(shelfAudit?.rtlSpineHidden, 'shelf view hides RTL spine unless rotated 180 deg')
-  const floorAudit = desktop.find((a) => a.viewId === 'floor')
-  assert.ok((floorAudit?.overlapPairs ?? 0) > 0, 'floor view causes overlaps for taller comics/manga')
+  const crateAudit = desktop.find((a) => a.viewId === 'crate')
+  assert.ok((crateAudit?.overlapPairs ?? 0) > 0, 'unmodified crate view causes overlaps for taller comics/manga')
   assert.ok(new Vector3(1, 0, 0).length() === 1)
 })
 
@@ -237,5 +313,17 @@ test('a volume carries its prepared use marks on all outside materials and can r
   book.setOpen(0)
   book.setView(new Vector3(0, 0, 40), 0)
   assert.ok(outer.every((m) => m.uniforms.uSoftPad.value === 0), 'MSAA passes zero softPad')
+  // Every thickness from 4 to 450 pages keeps its page block strictly inside its covers and supports wear + soft outlines.
+  for (const pages of [4, 24, 60, 200, 450]) {
+    const vol = { ...mangaRtl, id: `m-${pages}`, pages }
+    const m = metricsOf(vol)
+    assert.ok(pageHalfDepthOf(m) < m.thickness / 2, `${pages}pp page block stays strictly inside covers`)
+    const book = createVolumeObject(vol, { room: new Texture(), frontCover: image, dress: { spine: image, back: image, block: image, inside: image }, wearPixels: pixels })
+    assert.ok(book.triangles < 950, `${pages}pp volume stays light: ${book.triangles} tris`)
+    book.setWear(0.7)
+    book.setView(new Vector3(0, 0, 40), 1)
+    book.dispose()
+  }
+
   book.dispose()
 })

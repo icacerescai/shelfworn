@@ -21,11 +21,15 @@ test('a volume is named by its series and its number, or by its title when it ha
 
 test('its shape goes by the direction and the pages, and one that does not say is never taken for a comic when it is thick', () => {
   assert.equal(kindOf(volume, true), 'manga')
+  assert.equal(kindOf({ ...volume, pages: 4 }, true), 'manga')
   assert.equal(kindOf({ ...volume, pages: 20 }, true), 'manga')
   assert.equal(kindOf(volume, null), 'manga')
   assert.equal(kindOf({ ...volume, pages: 24 }, null), 'comic')
   assert.equal(kindOf({ ...volume, pages: 24 }, false), 'comic')
+  assert.equal(kindOf({ ...volume, pages: 60 }, false), 'book')
   assert.equal(kindOf(volume, false), 'book')
+  assert.equal(kindOf({ ...volume, pages: 0 }, true), 'manga')
+  assert.equal(kindOf({ ...volume, pages: 0 }, false), 'comic')
 })
 
 test('what was left out of a folder is said in a line, in both languages, and nothing when nothing was', () => {

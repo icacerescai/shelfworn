@@ -2,6 +2,7 @@
 // Units: centimetres. Local frame: x right, y up, z towards viewer.
 // Pure Three.js BufferGeometry construction: no WebGL required, testable in node --test.
 import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { pageHalfDepthOf } from './metrics.js'
 
 /** @typedef {import('./metrics.js').VolumeMetrics} VolumeMetrics */
 
@@ -194,7 +195,7 @@ function buildMangaSpine(m) {
   const halfH = m.height / 2
   const halfD = m.thickness / 2
   const s = m.spineSide // -1 for LTR (left), +1 for RTL (right)
-  const bulge = Math.min(0.16, m.thickness * 0.095)
+  const bulge = Math.min(0.14, m.thickness * 0.085)
 
   const pos = []
   const nor = []
@@ -218,10 +219,11 @@ function buildMangaSpine(m) {
       const z = zNorm * halfD
       const x = s * (halfW + Math.cos(angle) * bulge)
 
-      // Smooth rounded spine normal turning cleanly into front and back shoulders
-      let nx = s * Math.cos(angle * 0.88)
-      let nz = Math.sin(angle * 0.88) * (s === -1 ? 1 : -1)
-      let ny = capTilt
+      // Analytic geometric normal of the square-crowned glued spine so shading matches the mesh
+      // without false grazing-angle inversion or dotted silhouettes in oblique views.
+      const nx = s * m.thickness
+      const nz = Math.sin(angle) * Math.PI * bulge * 1.15 * (s === -1 ? 1 : -1)
+      const ny = capTilt * m.thickness
       const len = Math.hypot(nx, ny, nz) || 1
       pos.push(x, y, z)
       nor.push(nx / len, ny / len, nz / len)
@@ -263,7 +265,7 @@ function buildPageBlock(m) {
   const dir = -s
   const halfW = m.width / 2
   const halfH = m.height / 2
-  const pageHalfD = Math.max(0.06, m.thickness / 2 - 0.055)
+  const pageHalfD = pageHalfDepthOf(m)
   const xSpine = s * (halfW - 0.04)
   const xFore = dir * (halfW - m.pageInsetX)
   const yBot = -halfH + m.pageInsetY
@@ -325,8 +327,8 @@ function buildFrontInsideAndFlap(m) {
   const dir = -m.spineSide
   const halfH = m.height / 2
   const w = m.width
-  const zIn = -0.045
-  const zFlap = -0.068
+  const zIn = -Math.min(0.045, m.thickness * 0.12)
+  const zFlap = -Math.min(0.068, m.thickness * 0.18)
 
   // Inner cover board (visible from spine to where flap tucks in)
   const xA = 0
@@ -335,29 +337,31 @@ function buildFrontInsideAndFlap(m) {
     ? buildQuadGeo([[xB, -halfH, zIn], [xA, -halfH, zIn], [xA, halfH, zIn], [xB, halfH, zIn]], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 0, 0, 1])
     : buildQuadGeo([[xA, -halfH, zIn], [xB, -halfH, zIn], [xB, halfH, zIn], [xA, halfH, zIn]], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 1, 0])
 
-  // Folded jacket flap tucked inward from fore-edge by flapWidth
-  const flapStart = dir * (w - 0.02)
-  const flapEnd = dir * (w - m.flapWidth)
-  const bendStart = 1
-  const bendEnd = (w - m.flapWidth) / w
-  const flap = dir > 0
-    ? buildQuadGeo(
-      [[flapStart, -halfH + 0.03, zFlap], [flapEnd, -halfH + 0.03, zFlap], [flapEnd, halfH - 0.03, zFlap], [flapStart, halfH - 0.03, zFlap]],
-      [0, 0, -1],
-      [[0, 0], [1, 0], [1, 1], [0, 1]],
-      [bendStart, bendEnd, bendEnd, bendStart]
-    )
-    : buildQuadGeo(
-      [[flapEnd, -halfH + 0.03, zFlap], [flapStart, -halfH + 0.03, zFlap], [flapStart, halfH - 0.03, zFlap], [flapEnd, halfH - 0.03, zFlap]],
-      [0, 0, -1],
-      [[0, 0], [1, 0], [1, 1], [0, 1]],
-      [bendEnd, bendStart, bendStart, bendEnd]
-    )
+  // Folded jacket flap tucked inward from fore-edge by flapWidth (only for jacketed manga)
+  const flap = m.flapWidth > 0 ? (() => {
+    const flapStart = dir * (w - 0.02)
+    const flapEnd = dir * (w - m.flapWidth)
+    const bendStart = 1
+    const bendEnd = (w - m.flapWidth) / w
+    return dir > 0
+      ? buildQuadGeo(
+        [[flapStart, -halfH + 0.03, zFlap], [flapEnd, -halfH + 0.03, zFlap], [flapEnd, halfH - 0.03, zFlap], [flapStart, halfH - 0.03, zFlap]],
+        [0, 0, -1],
+        [[0, 0], [1, 0], [1, 1], [0, 1]],
+        [bendStart, bendEnd, bendEnd, bendStart]
+      )
+      : buildQuadGeo(
+        [[flapEnd, -halfH + 0.03, zFlap], [flapStart, -halfH + 0.03, zFlap], [flapStart, halfH - 0.03, zFlap], [flapEnd, halfH - 0.03, zFlap]],
+        [0, 0, -1],
+        [[0, 0], [1, 0], [1, 1], [0, 1]],
+        [bendEnd, bendStart, bendStart, bendEnd]
+      )
+  })() : null
 
   // Thin folded paper jacket edge cap along fore-edge so the wrapped paper fold is physically visible
   const edgeCap = dir > 0
-    ? buildQuadGeo([[xB, -halfH, -0.068], [xB, -halfH, 0], [xB, halfH, 0], [xB, halfH, -0.068]], [1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 1, 1, 1])
-    : buildQuadGeo([[xB, -halfH, 0], [xB, -halfH, -0.068], [xB, halfH, -0.068], [xB, halfH, 0]], [-1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 1, 1, 1])
+    ? buildQuadGeo([[xB, -halfH, zFlap], [xB, -halfH, 0], [xB, halfH, 0], [xB, halfH, zFlap]], [1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 1, 1, 1])
+    : buildQuadGeo([[xB, -halfH, 0], [xB, -halfH, zFlap], [xB, halfH, zFlap], [xB, halfH, 0]], [-1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 1, 1, 1])
 
   return { innerBoard, flap, edgeCap }
 }
@@ -373,19 +377,23 @@ function buildFirstPage(m) {
   const dir = -s
   const halfW = m.width / 2
   const halfH = m.height / 2
-  if (m.kind === 'comic') {
+  const pageHalfD = pageHalfDepthOf(m)
+  const lift = Math.min(0.005, Math.max(0.001, (m.thickness / 2 - pageHalfD) * 0.22))
+  if (m.binding === 'stapled') {
     return buildCurvedComicSheet({
       width: m.width - m.pageInsetX * 2,
       height: m.height - m.pageInsetY * 2,
-      thickness: Math.max(0.08, m.thickness - 0.08),
+      thickness: pageHalfD * 2,
       spineSide: m.spineSide,
       curve: m.curve,
       front: true,
       hingeOrigin: false,
-      zOffset: -0.025
+      zOffset: lift,
+      segsX: 8,
+      segsY: 4
     })
   }
-  const z = Math.max(0.06, m.thickness / 2 - 0.05) + 0.006
+  const z = pageHalfD + lift
   const xSpine = s * (halfW - 0.04)
   const xFore = dir * (halfW - m.pageInsetX)
   const x0 = Math.min(xSpine, xFore)
@@ -400,17 +408,18 @@ function buildFirstPage(m) {
 }
 
 /**
- * Builds all geometries for a manga tankōbon volume.
+ * Builds all geometries for a glued square-spine volume (60+ pages, manga or bound comic).
  * @param {VolumeMetrics} m
  */
 export function createMangaGeometry(m) {
+  const bevel = Math.min(0.075, m.thickness * 0.18)
   const spine = buildMangaSpine(m)
   const backCover = buildSoftCover({
     width: m.width,
     height: m.height,
     thickness: m.thickness,
     spineSide: m.spineSide,
-    bevel: 0.075,
+    bevel,
     front: false,
     hingeOrigin: false,
     segsX: 6
@@ -420,7 +429,7 @@ export function createMangaGeometry(m) {
     height: m.height,
     thickness: m.thickness,
     spineSide: m.spineSide,
-    bevel: 0.075,
+    bevel,
     front: true,
     hingeOrigin: true,
     segsX: 8
@@ -429,39 +438,130 @@ export function createMangaGeometry(m) {
   const { innerBoard, flap, edgeCap } = buildFrontInsideAndFlap(m)
   const firstPage = buildFirstPage(m)
 
-  // Subtle back flap tucked cleanly inside back cover overhang (inset so it never pokes past the micro-bevel)
-  const dir = -m.spineSide
-  const halfW = m.width / 2
-  const halfH = m.height / 2
-  const zBackFlap = -m.thickness / 2 + 0.055
-  const bfStart = dir * (halfW - 0.1)
-  const bfEnd = dir * (halfW - m.flapWidth)
-  const x0 = Math.min(bfStart, bfEnd)
-  const x1 = Math.max(bfStart, bfEnd)
-  const backFlap = buildQuadGeo(
-    [[x0, -halfH + 0.14, zBackFlap], [x1, -halfH + 0.14, zBackFlap], [x1, halfH - 0.14, zBackFlap], [x0, halfH - 0.14, zBackFlap]],
-    [0, 0, 1],
-    [[0, 0], [1, 0], [1, 1], [0, 1]]
-  )
+  // Subtle back flap tucked cleanly inside back cover overhang (only for jacketed manga)
+  const backFlap = m.flapWidth > 0 ? (() => {
+    const dir = -m.spineSide
+    const halfW = m.width / 2
+    const halfH = m.height / 2
+    const zBackFlap = -m.thickness / 2 + Math.min(0.055, m.thickness * 0.14)
+    const bfStart = dir * (halfW - 0.1)
+    const bfEnd = dir * (halfW - m.flapWidth)
+    const x0 = Math.min(bfStart, bfEnd)
+    const x1 = Math.max(bfStart, bfEnd)
+    return buildQuadGeo(
+      [[x0, -halfH + 0.14, zBackFlap], [x1, -halfH + 0.14, zBackFlap], [x1, halfH - 0.14, zBackFlap], [x0, halfH - 0.14, zBackFlap]],
+      [0, 0, 1],
+      [[0, 0], [1, 0], [1, 1], [0, 1]]
+    )
+  })() : null
 
-  return { spine, backCover, frontCover, pageBlock, innerBoard, flap, edgeCap, backFlap, firstPage }
+  return { spine, backCover, frontCover, pageBlock, innerBoard, ...(flap ? { flap } : {}), edgeCap, ...(backFlap ? { backFlap } : {}), firstPage }
 }
 
-/** How thick a stapled comic is at its fold, by its own thickness. */
+/** How thick a stapled leaflet is at its fold, by its own thickness. */
 const FOLD = 0.8
+
+/** Fold bulge for a stapled leaflet's spine crease, shared between the fold mesh and the two wire staples. @param {VolumeMetrics} m */
+const foldBulge = (m) => Math.max(0.012, Math.min(0.042, m.thickness * 0.22))
+
+/** Organic sheet bow and corner flutter shared by covers and recessed inner sheets of a stapled leaflet. @param {number} u @param {number} v @param {number} curve */
+const curveWave = (u, v, curve) =>
+  Math.sin(u * Math.PI) * curve * (0.78 + 0.22 * Math.cos((v - 0.5) * Math.PI))
+  + u * u * Math.sin((v - 0.5) * Math.PI) * curve * 0.25
+
+/**
+ * Builds the recessed inner sheet block of a stapled leaflet following the same organic cover wave,
+ * so even a 4-page leaflet (0.6 mm) never lets the paper block poke through its curved covers.
+ * @param {VolumeMetrics} m
+ */
+function buildStapledPageBlock(m) {
+  const s = m.spineSide
+  const dir = -s
+  const halfW = m.width / 2
+  const halfH = m.height / 2
+  const pageHalfD = pageHalfDepthOf(m)
+  const xSpine = s * (halfW - 0.04)
+  const xFore = dir * (halfW - m.pageInsetX)
+  const yBot = -halfH + m.pageInsetY
+  const yTop = halfH - m.pageInsetY
+  const uAtX = (/** @type {number} */ x) => Math.min(1, Math.max(0, (x - s * halfW) * dir / m.width))
+  const vAtY = (/** @type {number} */ y) => Math.min(1, Math.max(0, (y + halfH) / m.height))
+
+  const quads = []
+  const segsY = 6
+  const uFore = uAtX(xFore)
+  for (let j = 0; j < segsY; j++) {
+    const t0 = j / segsY
+    const t1 = (j + 1) / segsY
+    const ya = yBot + t0 * (yTop - yBot)
+    const yb = yBot + t1 * (yTop - yBot)
+    const wa = curveWave(uFore, vAtY(ya), m.curve)
+    const wb = curveWave(uFore, vAtY(yb), m.curve)
+    const pA = j === 0 ? -1 : 0
+    const pB = j === segsY - 1 ? 1 : 0
+    if (dir > 0) {
+      quads.push(buildQuadGeo(
+        [[xFore, ya, wa + pageHalfD], [xFore, ya, wa - pageHalfD], [xFore, yb, wb - pageHalfD], [xFore, yb, wb + pageHalfD]],
+        [1, 0, 0],
+        [[0, t0], [1, t0], [1, t1], [0, t1]],
+        [0, 0, 0, 0],
+        [[0, pA, 0], [0, pA, -1], [0, pB, -1], [0, pB, 0]]
+      ))
+    } else {
+      quads.push(buildQuadGeo(
+        [[xFore, ya, wa - pageHalfD], [xFore, ya, wa + pageHalfD], [xFore, yb, wb + pageHalfD], [xFore, yb, wb - pageHalfD]],
+        [-1, 0, 0],
+        [[1, t0], [0, t0], [0, t1], [1, t1]],
+        [0, 0, 0, 0],
+        [[0, pA, -1], [0, pA, 0], [0, pB, 0], [0, pB, -1]]
+      ))
+    }
+  }
+
+  const x0 = Math.min(xSpine, xFore)
+  const x1 = Math.max(xSpine, xFore)
+  const segsX = 6
+  const vTop = vAtY(yTop)
+  const vBot = vAtY(yBot)
+  for (let i = 0; i < segsX; i++) {
+    const t0 = i / segsX
+    const t1 = (i + 1) / segsX
+    const xa = x0 + t0 * (x1 - x0)
+    const xb = x0 + t1 * (x1 - x0)
+    const wtA = curveWave(uAtX(xa), vTop, m.curve)
+    const wtB = curveWave(uAtX(xb), vTop, m.curve)
+    const wbA = curveWave(uAtX(xa), vBot, m.curve)
+    const wbB = curveWave(uAtX(xb), vBot, m.curve)
+    const pA = i === 0 ? -1 : 0
+    const pB = i === segsX - 1 ? 1 : 0
+    quads.push(buildQuadGeo(
+      [[xa, yTop, wtA + pageHalfD], [xb, yTop, wtB + pageHalfD], [xb, yTop, wtB - pageHalfD], [xa, yTop, wtA - pageHalfD]],
+      [0, 1, 0],
+      [[0, t0], [0, t1], [1, t1], [1, t0]],
+      [0, 0, 0, 0],
+      [[pA, 0, 0], [pB, 0, 0], [pB, 0, -1], [pA, 0, -1]]
+    ))
+    quads.push(buildQuadGeo(
+      [[xa, yBot, wbA - pageHalfD], [xb, yBot, wbB - pageHalfD], [xb, yBot, wbB + pageHalfD], [xa, yBot, wbA + pageHalfD]],
+      [0, -1, 0],
+      [[1, t0], [1, t1], [0, t1], [0, t0]],
+      [0, 0, 0, 0],
+      [[pA, 0, -1], [pB, 0, -1], [pB, 0, 0], [pA, 0, 0]]
+    ))
+  }
+  return mergeSimple(quads)
+}
 
 /**
  * Builds a supple, slightly curved comic sheet (front cover, back cover, or interior cover)
  * with saddle-stitch spine pillowing and a gentle deterministic paper curve.
- * @param {{ width: number, height: number, thickness: number, spineSide: -1 | 1, curve: number, front: boolean, hingeOrigin: boolean, zOffset?: number, behind?: boolean }} o `behind`: the other side of that same sheet
+ * @param {{ width: number, height: number, thickness: number, spineSide: -1 | 1, curve: number, front: boolean, hingeOrigin: boolean, zOffset?: number, behind?: boolean, segsX?: number, segsY?: number }} o `behind`: the other side of that same sheet
  */
-function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, front, hingeOrigin, zOffset = 0, behind = false }) {
+function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, front, hingeOrigin, zOffset = 0, behind = false, segsX = 12, segsY = 8 }) {
   const dir = -spineSide
   const xStart = hingeOrigin ? 0 : spineSide * (width / 2)
   const halfH = height / 2
   const halfD = thickness / 2
-  const segsX = 12
-  const segsY = 8
 
   const pos = []
   const nor = []
@@ -473,12 +573,8 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
   const zAt = (/** @type {number} */ u, /** @type {number} */ v) => {
     // Saddle-stitch pinched spine profile: rounds cleanly into the folded spine at u = 0
     const spinePinch = FOLD + (1 - FOLD) * Math.sqrt(Math.min(1, u / 0.07))
-    // Gentle organic paper wave/bow across width and subtly along height
-    const bow = Math.sin(u * Math.PI) * curve * (0.78 + 0.22 * Math.cos((v - 0.5) * Math.PI))
-    // Slight flutter near the outer fore-edge corner
-    const cornerLift = u * u * Math.sin((v - 0.5) * Math.PI) * curve * 0.25
-    const baseZ = (front ? 1 : -1) * (halfD * spinePinch * (1 - 0.14 * u))
-    return baseZ + bow + cornerLift + zOffset
+    const baseZ = (front ? 1 : -1) * (halfD * spinePinch * (1 - 0.10 * u))
+    return baseZ + curveWave(u, v, curve) + zOffset
   }
 
   for (let j = 0; j <= segsY; j++) {
@@ -547,7 +643,7 @@ function buildComicSpine(m) {
   const halfH = m.height / 2
   const halfD = m.thickness / 2
   const s = m.spineSide
-  const bulge = m.thickness * 0.22
+  const bulge = foldBulge(m)
 
   const pos = []
   const nor = []
@@ -566,8 +662,9 @@ function buildComicSpine(m) {
       const angle = (u - 0.5) * Math.PI
       const z = zNorm * halfD * FOLD
       const x = s * (halfW + Math.cos(angle) * bulge)
-      let nx = s * Math.cos(angle * 0.9)
-      let nz = Math.sin(angle * 0.9) * (s === -1 ? 1 : -1)
+      // Analytic geometric normal of the folded leaflet spine crease.
+      const nx = s * (m.thickness * FOLD)
+      const nz = Math.sin(angle) * Math.PI * bulge * (s === -1 ? 1 : -1)
       const len = Math.hypot(nx, nz) || 1
       pos.push(x, y, z)
       nor.push(nx / len, 0, nz / len)
@@ -604,9 +701,10 @@ function buildComicSpine(m) {
  */
 function buildComicStaples(m) {
   const s = m.spineSide
-  const xBase = s * (m.width / 2 + m.thickness * 0.22 + 0.012)
-  const stapleLen = 1.15
-  const wireHalfW = 0.024
+  const bulge = foldBulge(m)
+  const xBase = s * (m.width / 2 + bulge + 0.004)
+  const stapleLen = m.height < 20 ? 0.95 : 1.15
+  const wireHalfW = Math.min(0.024, Math.max(0.016, m.thickness * 0.28))
   const wireHeight = 0.022
   const parts = []
 
@@ -614,7 +712,7 @@ function buildComicStaples(m) {
     const y0 = cy - stapleLen / 2
     const y1 = cy + stapleLen / 2
     const xOut = xBase + s * wireHeight
-    const xIn = xBase - s * 0.015
+    const xIn = xBase - s * Math.min(0.015, bulge * 0.6)
     // Outer face facing along spine normal `s`
     if (s < 0) {
       parts.push(buildQuadGeo([[xOut, y0, -wireHalfW], [xOut, y0, wireHalfW], [xOut, y1, wireHalfW], [xOut, y1, -wireHalfW]], [-1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]))
@@ -648,6 +746,7 @@ export function createComicGeometry(m) {
     front: true,
     hingeOrigin: true
   })
+  const innerOffset = -Math.min(0.018, Math.max(0.004, (m.thickness / 2 - pageHalfDepthOf(m)) * 0.45))
   const innerCover = buildCurvedComicSheet({
     width: m.width - 0.04,
     height: m.height - 0.04,
@@ -657,7 +756,9 @@ export function createComicGeometry(m) {
     front: true,
     behind: true,
     hingeOrigin: true,
-    zOffset: -0.02
+    zOffset: innerOffset,
+    segsX: 8,
+    segsY: 4
   })
   const backCover = buildCurvedComicSheet({
     width: m.width,
@@ -668,7 +769,7 @@ export function createComicGeometry(m) {
     front: false,
     hingeOrigin: false
   })
-  const pageBlock = buildPageBlock(m)
+  const pageBlock = buildStapledPageBlock(m)
   const firstPage = buildFirstPage(m)
 
   return { spine, staples, frontCover, innerCover, backCover, pageBlock, firstPage }

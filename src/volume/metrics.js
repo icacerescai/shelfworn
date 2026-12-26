@@ -3,12 +3,13 @@
 // Pure: no WebGL here, so node --test can check it.
 import { seeded } from '../art.js'
 
-/** `manga`: a small bound volume; `comic`: a thin stapled one; `book`: a bound one as large as a comic. @typedef {'manga' | 'comic' | 'book'} Kind */
+/** `manga`: a small volume; `comic`: a thin stapled one; `book`: a bound one as large as a comic. @typedef {'manga' | 'comic' | 'book'} Kind */
+/** `stapled`: folded sheets held by two wire staples; `glued`: square perfect-bound spine. @typedef {'stapled' | 'glued'} Binding */
 
 /**
  * Shared contract across library, reader, and 3D volume.
- * `pages`: total page count; `rtl`: right-to-left reading order (spine on the right); `at`: current page index from 0.
- * Optional `kind` says how it is bound; `shape`, its cover's height by its width, how wide it is.
+ * `pages`: total page count (may be 0 / omitted when not known yet); `rtl`: right-to-left reading order (spine on the right); `at`: current page index from 0.
+ * Optional `kind` says how it is sized and finished; `shape`, its cover's height by its width, how wide it is.
  * @typedef {{
  *   id: string,
  *   series: string,
@@ -26,6 +27,9 @@ import { seeded } from '../art.js'
 /**
  * @typedef {{
  *   kind: Kind,
+ *   binding: Binding,
+ *   pages: number,
+ *   spineName: boolean,
  *   width: number,
  *   height: number,
  *   thickness: number,
@@ -63,10 +67,25 @@ import { seeded } from '../art.js'
 export const CD_SIZE = /** @type {const} */ ({ width: 14.2, height: 12.4, thickness: 1.25 })
 
 /** Standard Japanese tankōbon manga base footprint (cm). */
-export const MANGA_BASE = /** @type {const} */ ({ width: 11.5, height: 17.5, nominalPages: 192, nominalThickness: 1.7 })
+export const MANGA_BASE = /** @type {const} */ ({ width: 11.5, height: 17.5, nominalPages: 200, nominalThickness: 1.2 })
 
 /** Standard American floppy comic base footprint (cm). */
-export const COMIC_BASE = /** @type {const} */ ({ width: 17.0, height: 26.0, minThickness: 0.3, maxThickness: 0.5 })
+export const COMIC_BASE = /** @type {const} */ ({ width: 17.0, height: 26.0, nominalPages: 24, nominalThickness: 0.135 })
+
+/** From this page count onward a volume has a square glued spine; fewer pages are folded and stapled. */
+export const GLUED_PAGES = 60
+
+/** Minimum glued spine thickness (cm) wide enough to carry legible spine lettering (~5 mm). */
+export const SPINE_NAME_MIN = 0.5
+
+/** Usual page count used while a volume's real page count is not known yet. */
+export const USUAL_PAGES = /** @type {const} */ ({ manga: 192, comic: 24, book: 192 })
+
+/** Physical sheet (2 pages) and two-cover thickness in centimetres. */
+export const PAPER = /** @type {const} */ ({
+  manga: { sheet: 0.0115, covers: 0.05 }, // ~0.115 mm uncoated manga paper per sheet + 0.5 mm two covers
+  coated: { sheet: 0.0075, covers: 0.045 } // ~0.075 mm coated comic paper per sheet + 0.45 mm two covers
+})
 
 /** How much narrower or wider than usual a volume is, at most, for the shape of its cover. */
 const [NARROW, WIDE] = [0.8, 1.25]
@@ -74,33 +93,60 @@ const [NARROW, WIDE] = [0.8, 1.25]
 /** @param {number} v @param {number} lo @param {number} hi */
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
+/** Whether the volume already carries a real positive page count. @param {{ pages?: number | null }} volume */
+export const hasPageCount = (volume) => typeof volume.pages === 'number' && Number.isFinite(volume.pages) && volume.pages > 0
+
 /**
- * Infers whether a volume is a manga tankōbon or a thin stapled comic when `kind` is not set.
- * @param {Pick<Volume, 'kind' | 'rtl' | 'pages'>} volume
+ * Page count to size a volume by: its real page count when known, or a usual one for its kind while unknown.
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null }} volume
+ */
+export function effectivePages(volume) {
+  if (hasPageCount(volume)) return Math.max(1, Math.round(/** @type {number} */ (volume.pages)))
+  if (volume.kind) return USUAL_PAGES[volume.kind]
+  return volume.rtl ? USUAL_PAGES.manga : USUAL_PAGES.comic
+}
+
+/**
+ * Infers whether a volume is a manga tankōbon or a comic when `kind` is not set.
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null }} volume
  * @returns {Kind}
  */
 export function kindOf(volume) {
   if (volume.kind) return volume.kind
   if (volume.rtl) return 'manga'
-  return volume.pages >= 88 ? 'manga' : 'comic'
+  return effectivePages(volume) >= GLUED_PAGES ? 'manga' : 'comic'
 }
 
 /**
- * Computes physical thickness in centimetres from the volume's kind and page count.
- * - Manga: 192 pages -> 1.70 cm; scales smoothly with leaf count (0.008125 cm per page + 0.14 cm cover/jacket).
- * - Comic: 24 pages -> 0.30 cm, 48 pages -> 0.42 cm, 64 pages -> 0.50 cm (3 to 5 mm for typical issues).
- * @param {Pick<Volume, 'kind' | 'rtl' | 'pages'>} volume
+ * Binding style from page count: stapled fold for thin leaflets (< 60 pages), square glued spine from 60 pages onward.
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null }} volume
+ * @returns {Binding}
+ */
+export function bindingOf(volume) {
+  return effectivePages(volume) >= GLUED_PAGES ? 'glued' : 'stapled'
+}
+
+/**
+ * Computes physical thickness in centimetres from the volume's paper stock and real leaf count (2 pages per sheet) plus two covers.
+ * - Manga (uncoated ~0.115 mm/sheet + 0.5 mm covers): 4p -> 0.073 cm, 24p -> 0.188 cm, 60p -> 0.395 cm, 200p -> 1.200 cm, 450p -> 2.638 cm.
+ * - Comic/Book (coated ~0.075 mm/sheet + 0.45 mm covers): 4p -> 0.060 cm, 24p -> 0.135 cm, 60p -> 0.270 cm, 200p -> 0.795 cm, 450p -> 1.733 cm.
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null }} volume
  * @returns {number}
  */
 export function thicknessOf(volume) {
   const kind = kindOf(volume)
-  const pages = Math.max(8, Number.isFinite(volume.pages) ? volume.pages : kind === 'manga' ? 192 : 32)
-  if (kind === 'comic') {
-    // 24pp -> 0.30cm, 32pp -> 0.34cm, 48pp -> 0.42cm, 64pp -> 0.50cm
-    return Number(clamp(0.18 + pages * 0.005, 0.26, 0.62).toFixed(4))
-  }
-  // 192pp -> 1.70cm, 128pp -> 1.18cm, 320pp -> 2.74cm
-  return Number(clamp(0.14 + pages * 0.008125, 0.85, 3.6).toFixed(4))
+  const sheets = Math.max(1, Math.ceil(effectivePages(volume) / 2))
+  const stock = kind === 'manga' ? PAPER.manga : PAPER.coated
+  return Number(clamp(stock.covers + sheets * stock.sheet, 0.05, 6.0).toFixed(4))
+}
+
+/** Whether a volume's spine is wide enough for a readable name on it. @param {Pick<VolumeMetrics, 'binding' | 'thickness'>} m */
+export const hasSpineName = (m) => m.binding === 'glued' && m.thickness >= SPINE_NAME_MIN
+
+/** Half-depth of the recessed inner paper block in centimetres, always strictly inside the two covers at every thickness. @param {Pick<VolumeMetrics, 'binding' | 'thickness'>} m */
+export function pageHalfDepthOf(m) {
+  const coverPad = Math.min(m.binding === 'glued' ? 0.045 : 0.022, m.thickness * 0.24)
+  return Math.max(0.006, m.thickness / 2 - coverPad)
 }
 
 /**
@@ -113,7 +159,10 @@ export function thicknessOf(volume) {
  */
 export function metricsOf(volume) {
   const kind = kindOf(volume)
+  const pages = effectivePages(volume)
+  const binding = bindingOf(volume)
   const thickness = thicknessOf(volume)
+  const spineName = hasSpineName({ binding, thickness })
   const wear = wearOf(volume.id)
   const spineSide = volume.rtl ? 1 : -1
   const openSign = volume.rtl ? 1 : -1
@@ -121,9 +170,12 @@ export function metricsOf(volume) {
   const base = kind === 'manga' ? MANGA_BASE : COMIC_BASE
   const { height } = base
   const width = Number((volume.shape ? clamp(height / volume.shape, base.width * NARROW, base.width * WIDE) : base.width).toFixed(3))
-  if (kind === 'comic') {
+  if (binding === 'stapled') {
     return {
       kind,
+      binding,
+      pages,
+      spineName,
       width,
       height,
       thickness,
@@ -143,14 +195,17 @@ export function metricsOf(volume) {
 
   return {
     kind,
+    binding,
+    pages,
+    spineName,
     width,
     height,
     thickness,
     spineSide,
     hingeX: spineSide * (width / 2),
     openSign,
-    jacketOverhang: 0.08,
-    flapWidth: 3.6,
+    jacketOverhang: kind === 'manga' ? 0.08 : 0.04,
+    flapWidth: kind === 'manga' ? 3.6 : 0,
     pageInsetX: 0.14,
     pageInsetY: 0.14,
     cornerRadius: 0.12,

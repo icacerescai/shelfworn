@@ -9,8 +9,8 @@ import { fromFor, pointAt, reach } from './sheet.js'
 /**
  * @typedef {{
  *   leaves: Leaf[], spine: number, top: number, width: number, height: number, way: number, two: boolean,
- *   thick: [number, number], closer: { size: number, x: number, y: number }, light: number, clip: [number, number] | null, dots: number, extras: boolean, part: number
- * }} Scene in pixels of the canvas. `way`: 1 when the next page is at the right; `thick`: of the pages on each side, read and to read; `light`: how warm and dim, from 0 to 1;
+ *   thick: [number, number], sheets?: [number, number], gutter?: number, closer: { size: number, x: number, y: number }, light: number, clip: [number, number] | null, dots: number, extras: boolean, part: number
+ * }} Scene in pixels of the canvas. `way`: 1 when the next page is at the right; `thick`: of the pages on each side, read and to read; `sheets`: sheets remaining on each side; `gutter`: spine fold shadow depth; `light`: how warm and dim, from 0 to 1;
  *   `dots`: pixels of the canvas in one of the page's; `extras` and `part`: see pace.js
  */
 
@@ -327,7 +327,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     drop: (tex) => gl.deleteTexture(tex),
 
     /** @param {Scene} scene */
-    draw({ leaves, spine, top, width, height, way, two, thick, closer, light, clip, dots, extras, part }) {
+    draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, clip, dots, extras, part }) {
       if (away) return
       const { bent, edges, table, mesh, square, corners } = kit
       const room = roomOf(light)
@@ -341,6 +341,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.bindVertexArray(square)
       const [read, left] = way > 0 ? thick : [thick[1], thick[0]] // of the pages at the left, and at the right
+      const [readSheets, leftSheets] = way > 0 ? (sheets ?? [999, 999]) : [sheets?.[1] ?? 999, sheets?.[0] ?? 999]
       /** Whether there is a page lying at the left, and at the right. */
       const lies = [way > 0, way < 0].map((turned) => leaves.some((l) => (turned ? two && l.edge <= -1 && l.back : l.edge >= 1 && l.front)))
       if (clip && closer.size === 1) {
@@ -355,10 +356,11 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
       gl.uniform3f(edges.at.closer, closer.size, closer.x, closer.y)
       gl.uniform4f(edges.at.look, light, 0, 0, 0)
       ;[read, left].forEach((many, right) => {
-        if (many < 0.5 || !lies[right]) return
+        if (many < 0.25 || !lies[right]) return
+        const count = right ? leftSheets : readSheets
         gl.uniform4f(edges.at.box, right ? spine + width : spine - width - many, top, many, height)
-        // More would be closer together than the pixels are.
-        gl.uniform4f(edges.at.stripe, Math.max(1, Math.round(many / (1.7 * dots))), right ? 1 : -1, height, 1.6 * dots)
+        // More would be closer together than the pixels are, and never more than the sheets on this side.
+        gl.uniform4f(edges.at.stripe, Math.max(1, Math.min(count, Math.round(many / (1.7 * dots)))), right ? 1 : -1, height, Math.min(1.6 * dots, many * 0.35))
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       })
       gl.useProgram(bent.made)
@@ -381,7 +383,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
         gl.uniform4f(bent.at.bend, from, along, tilt, hold)
         gl.uniform1f(bent.at.order, order)
         // One page at a time, the spine is at the edge of the screen, and there is less of it.
-        gl.uniform4f(bent.at.look, light, two ? 1 : 0.5, through ? 1 : 0, extras ? 1 : 0)
+        gl.uniform4f(bent.at.look, light, (two ? 1 : 0.5) * gutter, through ? 1 : 0, extras ? 1 : 0)
         // Of a book that lies open the paper is seen round a smaller picture. By itself, under one the next page may be larger:
         // it comes into sight as this one is lifted, and not at once.
         gl.uniform2f(bent.at.empty, flat ? 0 : 1, two ? 1 : flat ? 0 : Math.min(1, Math.max(0, (Math.abs(edge) - 0.78) / 0.2)))
