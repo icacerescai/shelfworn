@@ -25,7 +25,7 @@ A `ComicError` with one of these as its `code`: `invalid_zip`, `truncated`, `uns
 - Not tried on a real telephone.
 - No ZIP64 (over 4 GiB or 65,534 files), no ZIP with something in front of it.
 - `width` and `height` are as stored: a rotation said by EXIF or AVIF swaps them on screen. An AVIF gives the largest size it declares.
-- ZIP entry names are decoded as UTF-8, CP932 or CP437; names in other encodings may show wrong letters.
+- ZIP entry names are decoded as UTF-8 or CP932 where possible, with a byte-for-byte fallback; names in other encodings may show wrong letters.
 
 ## CBR, CB7 and PDF (not done)
 
