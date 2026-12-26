@@ -338,7 +338,12 @@ const RESTING = handheld ? 2e6 : 8e6
 let feeding = false
 /** Under the signature nobody sees a picture that is late. */
 let covered = Boolean(signature)
-void signature?.over.then(() => { covered = false })
+// And it is not put on the screen: the signature's own pictures would wait for each of these.
+if (covered) canvas.style.visibility = 'hidden'
+void signature?.over.then(() => {
+  covered = false
+  canvas.style.visibility = ''
+})
 /** Gives a texture to the card a little with each picture, and faster when there are none. @param {import('three').DataTexture} texture @param {boolean} [first] before the ones that wait */
 function send(texture, first) {
   const sent = stage.send(texture, first)
@@ -1485,6 +1490,8 @@ function placeGuides() {
 
 let before = 0
 let running = false
+/** Whether the card is ready to draw the shelf. A picture before that would have it make all its programs at once, and hold back the signature. */
+let warmed = false
 /** The picture that was asked for. */
 let next = 0
 let frozen = false
@@ -1545,8 +1552,21 @@ function frame(/** @type {number} */ t) {
   }
   lastWhole = calm <= 2 ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
-  if ((emptied || moving || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader) next = requestAnimationFrame(frame)
+  const more = (emptied || moving || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader
+  if (covered) behind(more)
+  else if (more) next = requestAnimationFrame(frame)
   else rest()
+}
+/** Whether the card is still at the last picture under the signature, and whether another was asked for meanwhile. */
+let [behindAt, behindMore] = [false, false]
+/** Nothing waits for a picture that is not put on the screen: they would pile up, and all be drawn as the signature leaves. @param {boolean} more */
+function behind(more) {
+  rest()
+  ;[behindAt, behindMore] = [true, more]
+  void stage.done().then(() => {
+    behindAt = false
+    if (behindMore) again()
+  })
 }
 /** No more pictures until somebody asks. */
 function rest() {
@@ -1564,7 +1584,8 @@ function wake() {
 }
 /** More pictures of what there is, when only the controls change. */
 function again() {
-  if (running || frozen || underReader || document.hidden) return
+  if (!warmed || running || frozen || underReader || document.hidden) return
+  if (behindAt) return void (behindMore = true)
   running = true
   stopPace()
   syncRoom()
@@ -3460,7 +3481,8 @@ let lastMeasure = null
 speak(language)
 await Promise.all([askRoom(), stage.compile(), stage.prepareWear(), Promise.race([readBefore, new Promise((resolve) => setTimeout(resolve, 1500))])])
 fit()
-stage.warm()
+await stage.warm()
+warmed = true
 void askPace()
 void measure()
 // Before the first picture, which keeps the page busy for a while: the painters work meanwhile.

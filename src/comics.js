@@ -329,9 +329,11 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     warming = true
     const { scene, shadow } = plainFor(items[0].volume)
     // The fine cover is compiled before a person can take a volume out.
-    const preparations = [stage().prepare(scene), stage().prepare(shadow)]
-    if (handheld) preparations.push(stage().prepare(plainFor(items[0].volume, true).scene))
-    void Promise.all(preparations).catch(() => {}).then(() => {
+    void (async () => {
+      await stage().prepare(scene)
+      await stage().prepare(shadow)
+      if (handheld) await stage().prepare(plainFor(items[0].volume, true).scene)
+    })().catch(() => {}).then(() => {
       warm = true
       wake()
     })

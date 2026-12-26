@@ -29,7 +29,6 @@ try {
   await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds), { timeout: 60000 })
   await page.evaluate((skin) => {
     localStorage.setItem('skin', skin)
-    localStorage.setItem('opened', String(Date.now())) // the short signature, as any day
     localStorage.setItem('tutorial', 'done')
   }, values.skin)
   // Each start: the signature again, and a look at the cases at the very moment it leaves.

@@ -1,20 +1,11 @@
 // Shelfworn's signature when it opens: the collection loads behind it, and it leaves when that can be seen.
 
-const MONTH = 30 * 24 * 60 * 60 * 1000
 const PASS = 280 // milliseconds from the signature to the collection
 const SOUND = 900 // milliseconds the signature waits for its sound: after that it goes without
-const SPARE = 1500 // and how much longer than it lasts a busy PC may take to draw it
-
-/**
- * The whole one the first time and after a month away; the short one any other day.
- * @param {string | null} opened when the app was last opened, in milliseconds
- * @param {number} now
- * @returns {'stack' | 'short'}
- */
-export function versionFor(opened, now) {
-  const away = now - Number(opened || NaN)
-  return away >= 0 && away < MONTH ? 'short' : 'stack'
-}
+const PAINTER = 3000 // and for the worker that draws it: after that the page draws it itself
+const SOON = 100 // from saying when it begins to beginning, so that the picture and the sound both know in time
+const SPARE = 1500 // how much longer than it lasts a busy PC may take to draw it, when the page draws it
+const [WIDE, TALL, ROUND] = [1400, 420, 90] // the stage of the drawing, in its own units, and the room over and under it
 
 const POINTER = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'auxclick', 'contextmenu']
 
@@ -73,59 +64,172 @@ function kept(ask) {
 
 /** Once for each time the window opens: not when the page starts again, nor for a window nobody sees. */
 function wanted() {
-  if (document.hidden || kept(() => sessionStorage.getItem('signed'))) return null
-  const version = versionFor(kept(() => localStorage.getItem('opened')), Date.now())
-  kept(() => (sessionStorage.setItem('signed', '1'), localStorage.setItem('opened', String(Date.now())), null))
-  return version
+  if (document.hidden || kept(() => sessionStorage.getItem('signed'))) return false
+  kept(() => (sessionStorage.setItem('signed', '1'), null))
+  return true
+}
+
+/**
+ * Draws it in a worker, so that nothing the page does holds it back. @param {HTMLElement} cover @param {HTMLElement} place where the stage goes
+ * @returns {Promise<{ play: (at: number) => Promise<import('./signature-painter.js').Went>, stop: () => void }>}
+ */
+async function drawnApart(cover, place) {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = 'position:absolute;left:0;width:100%'
+  const lie = () => {
+    const { left, top, width } = place.getBoundingClientRect()
+    const [k, dots] = [width / WIDE, devicePixelRatio]
+    const height = (TALL + 2 * ROUND) * k
+    Object.assign(canvas.style, { top: `${top - ROUND * k}px`, height: `${height}px` })
+    return { width: Math.round(innerWidth * dots), height: Math.round(height * dots), unit: k * dots, x: left * dots, y: ROUND * k * dots }
+  }
+  const lies = lie()
+  Object.assign(canvas, { width: lies.width, height: lies.height })
+  cover.append(canvas)
+  const paper = canvas.transferControlToOffscreen()
+  const worker = new Worker('/src/signature-painter.js', { type: 'module' })
+  const said = (/** @type {'ready' | 'over'} */ what) => new Promise((done, wrong) => {
+    worker.addEventListener('message', ({ data }) => data[what] && done(data[what]))
+    worker.addEventListener('error', () => wrong(new Error('the painter of the signature')))
+  })
+  const over = said('over')
+  over.catch(() => {})
+  try {
+    const ready = said('ready')
+    worker.postMessage({ canvas: paper, lies }, [paper])
+    await Promise.race([ready, new Promise((_, wrong) => setTimeout(wrong, PAINTER, new Error('the painter of the signature is late')))])
+  } catch (error) {
+    worker.terminate()
+    canvas.remove()
+    throw error
+  }
+  const turned = () => worker.postMessage({ lies: lie() })
+  addEventListener('resize', turned)
+  void over.catch(() => {}).then(() => removeEventListener('resize', turned))
+  return {
+    play(at) {
+      worker.postMessage({ at })
+      return over.finally(() => setTimeout(() => worker.terminate(), 2 * PASS))
+    },
+    stop: () => worker.postMessage({ stop: true })
+  }
+}
+
+/** The sound of all of it, to begin when the picture does. A browser that lets nothing sound yet lets it join at the first press. @param {AudioContext} context @param {AudioBuffer} track @param {number} level @param {number} at */
+function soundFrom(context, track, level, at) {
+  /** @type {[AudioBufferSourceNode, GainNode] | null} */
+  let node = null
+  let ended = false
+  const wake = () => void context.resume()
+  const on = ['pointerdown', 'pointerup', 'keydown']
+  const deaf = () => on.forEach((what) => removeEventListener(what, wake, true))
+  if (context.state !== 'running') on.forEach((what) => addEventListener(what, wake, true))
+  void context.resume().then(() => {
+    deaf()
+    if (ended) return
+    const [source, gain] = [context.createBufferSource(), context.createGain()]
+    const late = (performance.timeOrigin + performance.now() - at) / 1000
+    source.buffer = track
+    gain.gain.value = level
+    if (late > 0) {
+      gain.gain.setValueAtTime(0, context.currentTime) // no click when it joins half way
+      gain.gain.linearRampToValueAtTime(level, context.currentTime + 0.03)
+    }
+    source.connect(gain).connect(context.destination)
+    source.start(context.currentTime + Math.max(0, -late), Math.max(0, late))
+    node = [source, gain]
+  }).catch(() => {})
+  return () => {
+    ended = true
+    deaf()
+    node?.[1].gain.setTargetAtTime(0, context.currentTime, 0.01)
+    node?.[0].stop(context.currentTime + 0.08)
+  }
 }
 
 function open() {
-  const version = wanted()
-  if (!version) return { ready() {}, over: Promise.resolve() }
+  if (!wanted()) return { ready() {}, begun: Promise.resolve(), over: Promise.resolve() }
   const cover = document.createElement('div')
   cover.id = 'signature'
+  cover.setAttribute('role', 'img')
+  cover.setAttribute('aria-label', 'Shelfworn')
   cover.style.cssText = 'position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#000'
   const place = cover.appendChild(document.createElement('div'))
-  place.style.cssText = 'width:min(86vw,60rem);aspect-ratio:1400/420'
+  place.style.cssText = `width:min(86vw,60rem);aspect-ratio:${WIDE}/${TALL}`
   document.body.append(cover)
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let skipped = false
-  /** @type {{ play: () => Promise<void>, skip: () => void } | null} */
-  let intro = null
-  const skip = () => {
+  let [skipped, able] = [false, false]
+  /** @type {() => void} */
+  let stop = () => {}
+  const end = () => {
     skipped = true
-    intro?.skip()
+    stop()
   }
-  const { release } = hold(window, skip)
-  document.addEventListener('visibilitychange', skip, { once: true }) // the picture would stop and the sound would not
+  // A press ends it once there is something behind it to be seen. Before that it goes on: it is what there is to see.
+  const { release } = hold(window, () => able && end())
+  document.addEventListener('visibilitychange', end, { once: true }) // the picture would stop and the sound would not
   /** @type {() => void} */
   let ready = () => {}
   const loaded = new Promise((resolve) => {
-    ready = () => resolve(null)
+    ready = () => {
+      if (!able) performance.mark('signature ready')
+      able = true
+      resolve(null)
+    }
   })
   // Whatever the app has to say when it cannot start is under this.
   for (const what of ['error', 'unhandledrejection']) addEventListener(what, ready, { once: true })
+  /** @type {() => void} */
+  let begins = () => {}
+  /** It has begun, or will not: from here on the page can be as busy as it likes. */
+  const begun = new Promise((resolve) => { begins = () => resolve(null) })
 
   async function play() {
-    const level = Number(kept(() => localStorage.getItem('volume')) ?? 0.8) || 0
+    const level = 0.95 * Math.min(1, Number(kept(() => localStorage.getItem('volume')) ?? 0.8) || 0)
     /** @type {AudioContext | null} */
     let context = null
     try {
-      const { createIntro, loadSounds } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
-      context = level && !still ? new AudioContext() : null
-      const made = context && await Promise.race([loadSounds(context), new Promise((resolve) => setTimeout(resolve, SOUND, null))])
+      const { createIntro, loadSounds, mix, duration } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
+      if (still) return createIntro(place, { version: 'stack', theme: 'dark' }).skip()
+      context = level ? new AudioContext() : null
+      const sounding = context && Promise.race([loadSounds(context), new Promise((resolve) => setTimeout(resolve, SOUND, null))]).then((made) => {
+        if (!made || !context) return null
+        const data = mix('stack', context.sampleRate, made)
+        const track = context.createBuffer(1, data.length, context.sampleRate)
+        track.copyToChannel(data, 0)
+        return track
+      }).catch(() => null)
+      const [apart, track] = await Promise.all([drawnApart(cover, place).catch((error) => void console.warn(String(error))), sounding])
       if (skipped) return
-      // Given back as it takes them, so that it does not make them again.
-      const sounds = Object.fromEntries(Object.entries(made ?? {}).map(([name, { data, start, gain }]) => [name, { src: data, start, gain }]))
-      const it = createIntro(place, { version, theme: 'dark', sound: Boolean(made), volume: 0.95 * Math.min(1, level), audioContext: context, sounds })
-      intro = it
-      const end = setTimeout(() => it.skip(), it.duration * 1000 + SPARE)
-      await it.play()
-      clearTimeout(end)
+      const at = performance.timeOrigin + performance.now() + SOON
+      const hush = context && track ? soundFrom(context, track, level, at) : () => {}
+      if (apart) {
+        stop = () => {
+          hush()
+          apart.stop()
+        }
+        // When it began and how it went: for the checks.
+        performance.mark('signature begins', { detail: at - performance.timeOrigin })
+        const went = apart.play(at)
+        begins()
+        performance.mark('signature', { detail: await went })
+        return
+      }
+      const it = createIntro(place, { version: 'stack', theme: 'dark' })
+      stop = () => {
+        hush()
+        it.skip()
+      }
+      const late = setTimeout(stop, duration('stack') * 1000 + SPARE)
+      const plays = it.play()
+      begins()
+      await plays
+      clearTimeout(late)
     } catch (error) {
       console.warn('The signature did not play:', error)
     } finally {
+      begins()
       setTimeout(() => void context?.close(), 600) // the last sound dies away
     }
   }
@@ -134,8 +238,10 @@ function open() {
     cover.style.pointerEvents = 'none'
     cover.animate({ opacity: [1, 0] }, still ? 0 : PASS).finished.finally(() => cover.remove())
   })
-  return { ready, over }
+  return { ready, begun, over }
 }
 
 /** `ready` says the collection can be seen; `over` is when the app is the person's. */
 export const signature = typeof document === 'undefined' ? null : open()
+// The page keeps its thread to itself for seconds as it starts, and a worker needs it to begin: all else waits these moments.
+await signature?.begun
