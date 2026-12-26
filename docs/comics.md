@@ -36,6 +36,7 @@ node tools/comics/walk.mjs [phone|pc] [hand|sound|manga|comic|ask|rest]  # from 
 node tools/comics/only.mjs [phone|pc]                      # comics and no music, from the first panel
 node tools/comics/few.mjs [menu|few|phone]                # one, two or three volumes, what the menu says, and the first hints
 node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
+node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
 ```
 

@@ -748,12 +748,14 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       const wide = page ? Math.min(1.3, Math.max(0.75, metrics.height / metrics.width / (page.height / page.width))) : 1
       const [own, frame] = [{ ...liveMetrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 0.98 }]
       depth = Math.min(readingTarget(own, frame).z, holdingTarget(liveMetrics, frame).z)
-      const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, own, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT })
+      const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, liveMetrics, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT, reads: own })
       const k = Math.min(1, Math.max(0, o.state.turn))
       const scale = new Vector3(w + (1 + (wide - 1) * o.state.near - w) * k, h + (1 - h) * k, (d + (1 - d) * k) * zFit)
       return { position: at.position, quaternion: at.quaternion, scale, focus: 0, book: bookOf(it, () => object.setOpen(at.coverAngle, at.coverFlex, at.flatness), o) }
     },
     depth: () => depth,
+    /** Where in the row the ones that are out go back to. */
+    outAt: () => outs().map((o) => o.slot),
     isOut: (/** @type {number} */ slot) => outs().some((o) => o.slot === slot),
     take: (/** @type {Item} */ item, /** @type {number} */ slot) => void take(item, slot),
     /** Reads the one in the hand. */

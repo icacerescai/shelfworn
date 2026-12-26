@@ -1268,6 +1268,11 @@ function arrange() {
   if (!trail.length) held.clear()
   const beside = (viewOf(state.view).rows ?? 0) * state.side
   const reach = /** @type {[number, number]} */ ([before - Math.min(0, beside), after + Math.max(0, beside)])
+  // A volume that is out is drawn wherever the shelf is.
+  for (const slot of comics?.outAt() ?? []) {
+    reach[0] = Math.max(reach[0], state.scroll - slot)
+    reach[1] = Math.max(reach[1], slot - state.scroll)
+  }
   const inReach = rows.inReach(state.scroll, ...reach)
   // The ones nearest the focus are made first.
   const byFocus = [...inReach].sort((a, b) => Math.abs(a.slot - state.scroll) - Math.abs(b.slot - state.scroll))
@@ -2264,6 +2269,7 @@ function turnCase(dx, dy, dt, across) {
 }
 /** Takes the shelf with the hand. @param {number} along in discs @param {number} down in rows @param {boolean} [settles] whether it comes to rest at a disc: not under a finger that stays on it */
 function goAlong(along, down, settles = true) {
+  if (comics?.holds()) return // a hand that was on the volume as it opened
   // Farther off the cases are smaller under the hand: as far a way takes more of them.
   const smaller = Math.min(1, zoom.z)
   scrollBy(along / smaller)
