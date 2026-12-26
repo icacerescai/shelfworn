@@ -21,7 +21,7 @@ The three before the last open the installed Chrome, hidden and muted, and refus
 - `data/discs.json`: the samples. One with music needs its `licence` and its `page`, and a line in `CREDITS.md`; a test looks at that.
 - `app/words.js`: every text, in English and Spanish.
 
-- `static/share.jpg`: what is seen when the address is shared. `node web/tools/share.mjs` draws it from the real collection.
+- `static/share.jpg`: what is seen when the address is shared. `node web/tools/clean-brand.mjs --share` draws it (and `docs/readme/comics.jpg`) from the app's real 3D stage with made-up covers.
 - `docs/launch-screenshots/`: the page without 3D and its 404, on a computer and on a telephone. `node web/tools/launch.mjs` draws them.
 
 ## Sound and vibration

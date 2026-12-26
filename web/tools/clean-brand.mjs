@@ -1,5 +1,5 @@
-// node web/tools/clean-brand.mjs [--only=a,b,c] [--covers] [--check] [--gpu]
-// Renders clean 0.5.0 brand share cards (1200x630) and social covers into dist/marca/clean/
+// node web/tools/clean-brand.mjs [--only=a,b,c,a-light,x,youtube,facebook,tiktok,readme] [--share] [--thumbs] [--gpu]
+// Renders clean 0.5.0 brand share cards (1200x630), social covers, the light brand study, and the text-free README picture
 // using Shelfworn's real 3D stage (src/stage.js), real CD jewel case model (/models/case.glb),
 // real 3D volumes (src/volume/), real wear (src/worn.js), made-up covers, and real vector wordmark.
 import { createServer } from 'node:http'
@@ -55,6 +55,120 @@ const DISCS = {
     year: 2026,
     tracks: 3,
     cover: '/covers/rain-skylight.webp'
+  },
+  'salt-road': {
+    id: 'salt-road',
+    title: 'Salt Road',
+    artist: 'Horizon Four',
+    year: 2025,
+    tracks: 4,
+    cover: '/covers/salt-road.webp'
+  },
+  'night-bus': {
+    id: 'night-bus',
+    title: 'Night Bus',
+    artist: 'Late Line',
+    year: 2024,
+    tracks: 4,
+    cover: '/covers/night-bus.webp'
+  },
+  'cliff-road': {
+    id: 'cliff-road',
+    title: 'Cliff Road',
+    artist: 'Coastline',
+    year: 2023,
+    tracks: 3,
+    cover: '/covers/cliff-road.webp'
+  },
+  tale: {
+    id: 'tale',
+    title: 'Archway',
+    artist: 'Still Room',
+    year: 2025,
+    tracks: 3,
+    cover: '/covers/tale.webp'
+  }
+}
+
+/**
+ * Exact inverse of src/shaders.js FINISH `toScreen()` (including its rolloff above 0.75 linear)
+ * so an sRGB hex background renders to its exact requested colour inside src/stage.js.
+ * @param {string} hex @param {number} [mul]
+ * @returns {[number, number, number]}
+ */
+function srgbToStageLinear(hex, mul = 1) {
+  const n = parseInt(hex.replace('#', ''), 16)
+  const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((b) => {
+    const s = Math.min(0.995, Math.max(0, (b / 255) * mul))
+    const lin = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+    if (lin <= 0.75) return Number(lin.toFixed(4))
+    const t = Math.min(0.995, (lin - 0.75) / 0.25)
+    return Number((0.75 - Math.log(1 - t) / 2.2).toFixed(4))
+  })
+  return [channels[0], channels[1], channels[2]]
+}
+
+/**
+ * Exact composition of Direction A on a flat, even #e6d6ab aged-plastic cream ground
+ * (#1c1722 ink, #e0568f pink), with soft shadows strictly under and beside the two objects.
+ * @param {string} file @param {string} hex
+ */
+function makeLightStudy(file, hex) {
+  const flat = srgbToStageLinear(hex, 1)
+  return {
+    file,
+    width: 1200,
+    height: 630,
+    fov: 28,
+    close: 0.24,
+    bend: 1.0,
+    castVolumeShadow: false,
+    backdrop: {
+      center: flat,
+      edge: flat,
+      pool: [0.5, 0.5],
+      radius: [1.0, 1.0],
+      grain: 0,
+      boxes: [
+        // Soft directional lower-right cast shadow directly under & beside Solar Kiln manga
+        { x: 0.799, y: 0.514, hx: 0.126, hy: 0.365, angle: 0.022, blur: 0.034, strength: 0.24 },
+        // Tight contact shadow along Solar Kiln's bottom & spine edge
+        { x: 0.790, y: 0.502, hx: 0.124, hy: 0.364, angle: 0.022, blur: 0.010, strength: 0.14 },
+        // Soft directional lower-right cast shadow directly under & beside Take One Out CD jewel case
+        { x: 0.581, y: 0.588, hx: 0.168, hy: 0.294, angle: -0.022, blur: 0.030, strength: 0.22 },
+        // Tight perimeter contact shadow right behind the clear polystyrene case walls so edges read cleanly
+        { x: 0.570, y: 0.575, hx: 0.168, hy: 0.296, angle: -0.022, blur: 0.008, strength: 0.11 }
+      ]
+    },
+    items: [
+      {
+        kind: 'volume',
+        id: 'manga-solar-07',
+        pos: [13.2, 0.3, -49.8],
+        rot: [-0.07, -0.46, -0.02],
+        wear: 0.48,
+        open: 0
+      },
+      {
+        kind: 'cd',
+        id: 'take-one-out',
+        pos: [3.2, -1.35, -44.2],
+        rot: [-0.05, 0.24, 0.025],
+        wear: 0.48,
+        open: 0,
+        spin: 0.08
+      }
+    ],
+    overlay: {
+      theme: 'light-ink',
+      align: 'left',
+      x: 66,
+      y: 238,
+      logoWidth: 344,
+      tagline: TAGLINE,
+      taglineGap: 18,
+      taglineSize: 22.5
+    }
   }
 }
 
@@ -215,6 +329,60 @@ const SHOTS = {
     }
   },
 
+  // Light brand study: exact composition of Direction A on flat, even #e6d6ab aged-plastic cream.
+  'a-light': makeLightStudy('a-light.jpg', '#e6d6ab'),
+
+  // Text-free README picture (docs/readme/comics.jpg): CD jewel case, thick bound manga, and open manga revealing inked pages.
+  readme: {
+    file: 'comics.jpg',
+    outPath: join(ROOT, 'docs', 'readme', 'comics.jpg'),
+    width: 1200,
+    height: 630,
+    fov: 27,
+    close: 0.38,
+    bend: 1.0,
+    backdrop: {
+      center: [0.0095, 0.0075, 0.0145],
+      edge: [0.0014, 0.0011, 0.0024],
+      pool: [0.50, 0.49],
+      radius: [0.64, 0.72],
+      grain: 0.003,
+      shadows: [
+        { x: 0.24, y: 0.56, rx: 0.14, ry: 0.22, strength: 0.42 },
+        { x: 0.52, y: 0.53, rx: 0.13, ry: 0.28, strength: 0.45 },
+        { x: 0.78, y: 0.53, rx: 0.14, ry: 0.28, strength: 0.44 }
+      ]
+    },
+    items: [
+      {
+        kind: 'volume',
+        id: 'manga-kiri-01',
+        pos: [12.4, 0.0, -54.0],
+        rot: [-0.07, 0.24, -0.015],
+        wear: 0.28,
+        open: 0.54
+      },
+      {
+        kind: 'volume',
+        id: 'manga-solar-07',
+        pos: [-0.8, 0.15, -51.2],
+        rot: [-0.07, -0.36, -0.015],
+        wear: 0.44,
+        open: 0
+      },
+      {
+        kind: 'cd',
+        id: 'take-one-out',
+        pos: [-13.4, -0.65, -48.5],
+        rot: [-0.05, 0.30, 0.02],
+        wear: 0.46,
+        open: 0,
+        spin: 0.08
+      }
+    ],
+    overlay: null
+  },
+
   // --- Best direction (A) adapted as social covers ---
 
   // X (Twitter) header 1500x500: logo & tagline clear of bottom-left avatar (x < 240, y > 300).
@@ -267,8 +435,9 @@ const SHOTS = {
     }
   },
 
-  // YouTube banner 2560x1440: logo, tagline AND both objects inside central 1546x423 (x 507..2053, y 509..931),
-  // with soft studio falloff and a calm, dark lower third for full-bleed channel views.
+  // YouTube banner 2560x1440: logo, tagline AND hero pair inside central 1546x423 (x 507..2053, y 509..931),
+  // with a real, softly lit wider shelf row continuing above and outside the safe band behind an atmospheric veil,
+  // and a calm, dark lower third for full-bleed channel views.
   youtube: {
     file: 'youtube.jpg',
     width: 2560,
@@ -276,21 +445,46 @@ const SHOTS = {
     fov: 26,
     close: 0.36,
     bend: 1.0,
-    backdropZ: -215,
-    backdropSize: [720, 440],
+    backdropZ: -230,
+    backdropSize: [780, 480],
     backdrop: {
-      center: [0.0115, 0.0090, 0.0175],
+      center: [0.0095, 0.0075, 0.0145],
       edge: [0.0012, 0.0009, 0.0020],
-      pool: [0.54, 0.44],
-      radius: [0.54, 0.36],
+      pool: [0.54, 0.43],
+      radius: [0.58, 0.36],
       grain: 0.0025,
-      lowerDark: 0.64,
+      lowerDark: 0.62,
       shadows: [
         { x: 0.68, y: 0.51, rx: 0.08, ry: 0.12, strength: 0.45 },
         { x: 0.58, y: 0.53, rx: 0.09, ry: 0.09, strength: 0.48 }
       ]
     },
+    veil: {
+      z: -166,
+      size: [620, 380],
+      color: [0.0022, 0.0017, 0.0034],
+      baseAlpha: 0.74,
+      upperLift: 0.66,
+      lowerStart: 0.64,
+      lowerAlpha: 0.96,
+      centerDark: 0.86
+    },
     items: [
+      // Coherent upper shelf row (above y = 509, softly dimmed by the dark-room veil in front of it)
+      { kind: 'volume', id: 'manga-kiri-01', pos: [-66.0, 27.5, -190.0], rot: [-0.10, 0.34, 0.015], wear: 0.32, open: 0 },
+      { kind: 'cd', id: 'rain-skylight', pos: [-47.5, 25.8, -187.0], rot: [-0.08, 0.28, 0.02], wear: 0.38, open: 0, spin: 0.20 },
+      { kind: 'volume', id: 'manga-harbor-03', pos: [-28.5, 27.2, -190.0], rot: [-0.10, 0.20, -0.01], wear: 0.35, open: 0 },
+      { kind: 'cd', id: 'recordable', pos: [-9.0, 25.6, -187.0], rot: [-0.08, 0.10, 0.015], wear: 0.38, open: 0, spin: -0.14 },
+      { kind: 'volume', id: 'manga-tram-01', pos: [10.0, 27.4, -190.0], rot: [-0.10, -0.14, -0.01], wear: 0.35, open: 0 },
+      { kind: 'cd', id: 'salt-road', pos: [29.5, 25.8, -187.0], rot: [-0.08, -0.22, -0.02], wear: 0.38, open: 0, spin: 0.12 },
+      { kind: 'volume', id: 'manga-orchard-05', pos: [49.0, 27.2, -190.0], rot: [-0.10, -0.32, -0.015], wear: 0.32, open: 0 },
+      { kind: 'cd', id: 'night-bus', pos: [68.0, 25.8, -187.0], rot: [-0.08, -0.36, -0.02], wear: 0.36, open: 0, spin: -0.22 },
+      // Outer left & right shelf flanks (strictly outside x: 507..2053 safe band)
+      { kind: 'volume', id: 'manga-tide-12', pos: [-77.0, 0.8, -189.0], rot: [-0.06, 0.36, 0.01], wear: 0.34, open: 0 },
+      { kind: 'cd', id: 'cliff-road', pos: [-61.5, -0.8, -185.0], rot: [-0.05, 0.30, 0.02], wear: 0.40, open: 0, spin: 0.16 },
+      { kind: 'cd', id: 'tale', pos: [60.5, -0.8, -185.0], rot: [-0.05, -0.28, -0.02], wear: 0.40, open: 0, spin: -0.10 },
+      { kind: 'volume', id: 'manga-kiri-42', pos: [76.5, 0.8, -189.0], rot: [-0.06, -0.38, -0.015], wear: 0.30, open: 0 },
+      // Hero pair inside central 1546x423 safe band (in front of the veil, full studio light)
       {
         kind: 'volume',
         id: 'manga-solar-07',
@@ -422,9 +616,10 @@ const SHOTS = {
   }
 }
 
-/** Reads the exact real wordmark SVG and adjusts only its cream fill for light paper when needed. @param {'dark' | 'light'} theme */
+/** Reads the exact real wordmark SVG and adjusts only its cream fill for light paper when needed. @param {'dark' | 'light' | 'light-ink'} theme */
 async function loadWordmark(theme) {
   const raw = await readFile(join(ROOT, 'web', 'static', 'wordmark.svg'), 'utf8')
+  if (theme === 'light-ink') return raw.replaceAll('#F5EBDD', '#1c1722')
   if (theme === 'light') return raw.replaceAll('#F5EBDD', '#18131E')
   return raw
 }
@@ -491,6 +686,9 @@ function buildStudioHtml() {
   .theme-light .tagline {
     color: rgba(24, 19, 30, 0.78);
   }
+  .theme-light-ink .tagline {
+    color: rgba(28, 23, 34, 0.74);
+  }
   .brand-bar {
     position: absolute;
     display: flex;
@@ -525,42 +723,71 @@ stage.look({ shine: 'full', shadows: 'off', detail: 0 })
 const cdCache = new Map()
 const volCache = new Map()
 
-function pixelsOf(c) {
+function pixelsOf(c, dim = 1) {
   const ctx = c.getContext('2d', { willReadFrequently: true })
   const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height)
+  if (dim < 0.999) {
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = Math.round(data[i] * dim)
+      data[i + 1] = Math.round(data[i + 1] * dim)
+      data[i + 2] = Math.round(data[i + 2] * dim)
+    }
+  }
   return { data, width, height }
 }
 
-async function getCdSkin(disc) {
-  if (cdCache.has(disc.id)) return cdCache.get(disc.id)
+function dimCanvas(src, dim = 1) {
+  if (dim >= 0.999) return src
+  const c = document.createElement('canvas')
+  c.width = src.width
+  c.height = src.height
+  const g = c.getContext('2d')
+  g.drawImage(src, 0, 0)
+  g.fillStyle = \`rgba(8, 6, 12, \${(1 - dim).toFixed(3)})\`
+  g.fillRect(0, 0, c.width, c.height)
+  return c
+}
+
+async function getCdSkin(disc, dim = 1) {
+  const key = \`\${disc.id}:\${dim}\`
+  if (cdCache.has(key)) return cdCache.get(key)
   const res = await fetch(disc.cover)
   const bmp = await createImageBitmap(await res.blob())
   const printCanvas = discPrint(bmp, disc, 1024)
   const labelCanvas = spineLabel(bmp, disc, 256)
   bmp.close()
   const skin = {
-    print: skinTexture(pixelsOf(printCanvas), stage.anisotropy),
-    label: skinTexture(pixelsOf(labelCanvas), stage.anisotropy),
+    print: skinTexture(pixelsOf(printCanvas, dim), stage.anisotropy),
+    label: skinTexture(pixelsOf(labelCanvas, dim), stage.anisotropy),
     native: 1024
   }
-  cdCache.set(disc.id, skin)
+  cdCache.set(key, skin)
   return skin
 }
 
-function getVolume(id) {
-  if (volCache.has(id)) return volCache.get(id)
+function getVolume(id, dim = 1) {
+  const key = \`\${id}:\${dim}\`
+  if (volCache.has(key)) return volCache.get(key)
   const vol = SAMPLE_VOLUMES.find((v) => v.id === id)
   if (!vol) throw new Error('Unknown sample volume: ' + id)
   const art = madeUp(vol, 1024)
   const marks = volumeWear(vol.id, 1, { width: 256, height: 384, rtl: vol.rtl })
+  const dress = dim < 0.999
+    ? {
+        ...art.dress,
+        spine: dimCanvas(art.dress.spine, dim),
+        back: dimCanvas(art.dress.back, dim),
+        block: dimCanvas(art.dress.block, dim)
+      }
+    : art.dress
   const obj = createVolumeObject(vol, {
     room: stage.room,
     anisotropy: stage.anisotropy,
     fine: true,
     screen: stage.size,
     wearPixels: marks,
-    frontCover: art.frontCover,
-    dress: art.dress
+    frontCover: dimCanvas(art.frontCover, dim),
+    dress
   })
   const [scene, shadow] = [obj.group, obj.shadow].map((thing) => {
     const alone = new Scene()
@@ -578,7 +805,7 @@ function getVolume(id) {
   const dummyShade = new Mesh()
   dummyShade.matrixAutoUpdate = false
   const entry = { obj, scene, shadow, emptyShadow, dummyShade, closedBox, openBox, rtl: vol.rtl }
-  volCache.set(id, entry)
+  volCache.set(key, entry)
   return entry
 }
 
@@ -589,6 +816,8 @@ function getVolume(id) {
 function makeBackdrop(cfg, z = -145, size = [460, 260]) {
   const shadows = (cfg.shadows ?? []).slice(0, 4)
   while (shadows.length < 4) shadows.push({ x: -10, y: -10, rx: 1, ry: 1, strength: 0 })
+  const boxes = (cfg.boxes ?? []).slice(0, 4)
+  while (boxes.length < 4) boxes.push({ x: -10, y: -10, hx: 0.01, hy: 0.01, angle: 0, blur: 0.02, strength: 0 })
   const mat = new ShaderMaterial({
     vertexShader: \`
       varying vec2 vUv;
@@ -603,10 +832,14 @@ function makeBackdrop(cfg, z = -145, size = [460, 260]) {
       uniform vec3 uEdge;
       uniform vec2 uPool;
       uniform vec2 uRadius;
+      uniform vec2 uRes;
       uniform float uGrain;
       uniform float uLowerDark;
+      uniform float uAspect;
       uniform vec4 uS0, uS1, uS2, uS3;
       uniform float uA0, uA1, uA2, uA3;
+      uniform vec4 uB0, uB1, uB2, uB3;
+      uniform vec3 uBP0, uBP1, uBP2, uBP3;
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123) - 0.5;
       }
@@ -614,8 +847,19 @@ function makeBackdrop(cfg, z = -145, size = [460, 260]) {
         vec2 d = (uv - s.xy) / s.zw;
         return a * exp(-dot(d, d) * 2.2);
       }
+      float rbox(vec2 uv, vec4 b, vec3 p) {
+        if (p.z <= 0.0001) return 0.0;
+        vec2 d = uv - b.xy;
+        d.x *= uAspect;
+        float c = cos(p.x), s = sin(p.x);
+        d = mat2(c, -s, s, c) * d;
+        vec2 halfSize = vec2(b.z * uAspect, b.w);
+        vec2 q = abs(d) - halfSize;
+        float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+        return p.z * (1.0 - smoothstep(-p.y * 0.45, p.y, dist));
+      }
       void main() {
-        vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+        vec2 uv = vec2(gl_FragCoord.x / uRes.x, 1.0 - gl_FragCoord.y / uRes.y);
         vec2 q = (uv - uPool) / uRadius;
         float fall = exp(-dot(q, q) * 1.15);
         vec3 col = mix(uEdge, uCenter, fall);
@@ -624,6 +868,7 @@ function makeBackdrop(cfg, z = -145, size = [460, 260]) {
           col = mix(col, uEdge * 0.55, low);
         }
         float occ = sh(uv, uS0, uA0) + sh(uv, uS1, uA1) + sh(uv, uS2, uA2) + sh(uv, uS3, uA3);
+        occ += rbox(uv, uB0, uBP0) + rbox(uv, uB1, uBP1) + rbox(uv, uB2, uBP2) + rbox(uv, uB3, uBP3);
         col *= max(0.0, 1.0 - min(0.72, occ));
         col += hash(gl_FragCoord.xy) * uGrain;
         gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
@@ -634,8 +879,10 @@ function makeBackdrop(cfg, z = -145, size = [460, 260]) {
       uEdge: { value: new Vector3(...cfg.edge) },
       uPool: { value: new Vector2(...cfg.pool) },
       uRadius: { value: new Vector2(...cfg.radius) },
+      uRes: { value: stage.size.clone() },
       uGrain: { value: cfg.grain ?? 0.004 },
       uLowerDark: { value: cfg.lowerDark ?? 0.0 },
+      uAspect: { value: cfg.aspect ?? (1200 / 630) },
       uS0: { value: [shadows[0].x, shadows[0].y, shadows[0].rx, shadows[0].ry] },
       uS1: { value: [shadows[1].x, shadows[1].y, shadows[1].rx, shadows[1].ry] },
       uS2: { value: [shadows[2].x, shadows[2].y, shadows[2].rx, shadows[2].ry] },
@@ -643,7 +890,15 @@ function makeBackdrop(cfg, z = -145, size = [460, 260]) {
       uA0: { value: shadows[0].strength },
       uA1: { value: shadows[1].strength },
       uA2: { value: shadows[2].strength },
-      uA3: { value: shadows[3].strength }
+      uA3: { value: shadows[3].strength },
+      uB0: { value: [boxes[0].x, boxes[0].y, boxes[0].hx, boxes[0].hy] },
+      uB1: { value: [boxes[1].x, boxes[1].y, boxes[1].hx, boxes[1].hy] },
+      uB2: { value: [boxes[2].x, boxes[2].y, boxes[2].hx, boxes[2].hy] },
+      uB3: { value: [boxes[3].x, boxes[3].y, boxes[3].hx, boxes[3].hy] },
+      uBP0: { value: [boxes[0].angle ?? 0, boxes[0].blur ?? 0.03, boxes[0].strength ?? 0] },
+      uBP1: { value: [boxes[1].angle ?? 0, boxes[1].blur ?? 0.03, boxes[1].strength ?? 0] },
+      uBP2: { value: [boxes[2].angle ?? 0, boxes[2].blur ?? 0.03, boxes[2].strength ?? 0] },
+      uBP3: { value: [boxes[3].angle ?? 0, boxes[3].blur ?? 0.03, boxes[3].strength ?? 0] }
     },
     depthTest: true,
     depthWrite: true
@@ -686,20 +941,115 @@ function makeBackdrop(cfg, z = -145, size = [460, 260]) {
   }
 }
 
+/**
+ * Atmospheric dark-room falloff plane rendered between background shelf items and foreground heroes.
+ * Subdues distant covers and specular highlights smoothly into the dark room while keeping the lower third calm.
+ */
+function makeVeil(cfg) {
+  const mat = new ShaderMaterial({
+    vertexShader: \`
+      void main() {
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    \`,
+    fragmentShader: \`
+      uniform vec3 uColor;
+      uniform vec2 uRes;
+      uniform float uBase;
+      uniform float uUpper;
+      uniform float uLowerStart;
+      uniform float uLowerAlpha;
+      uniform float uCenterDark;
+      void main() {
+        vec2 uv = vec2(gl_FragCoord.x / uRes.x, 1.0 - gl_FragCoord.y / uRes.y);
+        // Gentle light falloff: upper & outer shelf softly visible, central safe zone calmer behind hero pair, lower third calm dark
+        float edgeDist = length((uv - vec2(0.5, 0.42)) * vec2(1.15, 1.35));
+        float alpha = mix(uUpper, uBase, smoothstep(0.18, 0.85, edgeDist));
+        // Soft quiet zone behind central 1546x423 band so cropped banner stays spotless
+        vec2 c = abs(uv - vec2(0.5, 0.50)) - vec2(0.28, 0.12);
+        float inSafe = 1.0 - smoothstep(-0.04, 0.08, max(c.x, c.y));
+        alpha = mix(alpha, max(alpha, uCenterDark), inSafe);
+        // Calm dark lower third
+        float low = smoothstep(uLowerStart, 0.86, uv.y);
+        alpha = mix(alpha, uLowerAlpha, low);
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    \`,
+    uniforms: {
+      uColor: { value: new Vector3(...cfg.color) },
+      uRes: { value: stage.size.clone() },
+      uBase: { value: cfg.baseAlpha ?? 0.68 },
+      uUpper: { value: cfg.upperLift ?? 0.56 },
+      uLowerStart: { value: cfg.lowerStart ?? 0.64 },
+      uLowerAlpha: { value: cfg.lowerAlpha ?? 0.96 },
+      uCenterDark: { value: cfg.centerDark ?? 0.84 }
+    },
+    transparent: true,
+    depthTest: true,
+    depthWrite: false
+  })
+  const [w, h] = cfg.size ?? [620, 380]
+  const geo = new PlaneGeometry(w, h)
+  const mesh = new Mesh(geo, mat)
+  mesh.matrixAutoUpdate = false
+  mesh.frustumCulled = false
+  const scene = new Scene()
+  scene.matrixWorldAutoUpdate = false
+  scene.add(mesh)
+  const emptyShadow = new Scene()
+  emptyShadow.matrixWorldAutoUpdate = false
+  const dummyShade = new Mesh()
+  dummyShade.matrixAutoUpdate = false
+  return {
+    placed: {
+      position: new Vector3(0, 0, cfg.z),
+      quaternion: new Quaternion(),
+      skin: { print: null, label: null, native: 1 },
+      open: 0,
+      spin: 0,
+      wear: 0,
+      book: {
+        scene,
+        group: mesh,
+        shadow: emptyShadow,
+        shade: dummyShade,
+        box: new Box3(new Vector3(-w / 2, -h / 2, -1), new Vector3(w / 2, h / 2, 1)),
+        top: 0,
+        out: false,
+        setWear() {},
+        setFocus() {}
+      }
+    },
+    dispose() {
+      geo.dispose()
+      mat.dispose()
+    }
+  }
+}
+
 let activeBackdrop = null
+let activeVeil = null
 
 window.renderShot = async function (shot, discs, wordmarkSvg) {
   if (activeBackdrop) {
     activeBackdrop.dispose()
     activeBackdrop = null
   }
+  if (activeVeil) {
+    activeVeil.dispose()
+    activeVeil = null
+  }
   stage.resize({ sharp: 1.25, samples: 4, clear: false, fullSize: true })
   await stage.prepareWear()
 
   const placed = []
   if (shot.backdrop) {
-    activeBackdrop = makeBackdrop(shot.backdrop, shot.backdropZ ?? -145, shot.backdropSize ?? [460, 260])
+    activeBackdrop = makeBackdrop({ ...shot.backdrop, aspect: shot.width / shot.height }, shot.backdropZ ?? -145, shot.backdropSize ?? [460, 260])
     placed.push(activeBackdrop.placed)
+  }
+  if (shot.veil) {
+    activeVeil = makeVeil(shot.veil)
+    placed.push(activeVeil.placed)
   }
 
   for (const item of shot.items) {
@@ -707,7 +1057,7 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
     const scale = item.scale ? new Vector3(item.scale, item.scale, item.scale) : new Vector3(1, 1, 1)
     if (item.kind === 'cd') {
       const disc = discs[item.id]
-      const skin = await getCdSkin(disc)
+      const skin = await getCdSkin(disc, item.dim ?? 1)
       placed.push({
         position: new Vector3(...item.pos),
         quaternion: q,
@@ -717,10 +1067,11 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
         spin: item.spin ?? 0,
         wear: item.wear ?? 0,
         wearSeed: wearSeed(disc.id),
+        fade: item.fade ?? 1,
         focus: 0
       })
     } else if (item.kind === 'volume') {
-      const entry = getVolume(item.id)
+      const entry = getVolume(item.id, item.dim ?? 1)
       const angle = (item.open ?? 0) * (entry.rtl ? 1 : -1)
       entry.obj.setOpen(angle, item.flex ?? 0.04, 0)
       entry.obj.setHeld(true)
@@ -761,26 +1112,31 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
     slide: 0
   })
 
-  // Render crisp vector wordmark & optional single tagline on top
+  // Render crisp vector wordmark & optional single tagline on top (or clear for text-free shots)
   const ov = shot.overlay
-  overlay.className = ov.theme === 'light' ? 'theme-light' : 'theme-dark'
-  if (ov.align === 'top-bar') {
-    overlay.innerHTML = \`
-      <div class="brand-bar" style="left:\${ov.x}px;right:\${ov.taglineRightX ?? ov.x}px;top:\${ov.y}px;">
-        <div style="width:\${ov.logoWidth}px;">\${wordmarkSvg}</div>
-        \${ov.tagline ? \`<p class="tagline" style="font-size:\${ov.taglineSize}px;">\${ov.tagline}</p>\` : ''}
-      </div>
-    \`
-    overlay.querySelector('svg').style.width = ov.logoWidth + 'px'
+  if (!ov) {
+    overlay.className = ''
+    overlay.innerHTML = ''
   } else {
-    const isCenter = ov.align === 'center'
-    overlay.innerHTML = \`
-      <div class="brand-lockup \${isCenter ? 'center' : ''}" style="left:\${ov.x}px;top:\${ov.y}px;\${isCenter ? 'transform:translateX(-50%);' : ''}">
-        <div style="width:\${ov.logoWidth}px;">\${wordmarkSvg}</div>
-        \${ov.tagline ? \`<p class="tagline" style="margin-top:\${ov.taglineGap ?? 18}px;font-size:\${ov.taglineSize ?? 22}px;">\${ov.tagline}</p>\` : ''}
-      </div>
-    \`
-    overlay.querySelector('svg').style.width = ov.logoWidth + 'px'
+    overlay.className = ov.theme === 'light-ink' ? 'theme-light-ink' : ov.theme === 'light' ? 'theme-light' : 'theme-dark'
+    if (ov.align === 'top-bar') {
+      overlay.innerHTML = \`
+        <div class="brand-bar" style="left:\${ov.x}px;right:\${ov.taglineRightX ?? ov.x}px;top:\${ov.y}px;">
+          <div style="width:\${ov.logoWidth}px;">\${wordmarkSvg}</div>
+          \${ov.tagline ? \`<p class="tagline" style="font-size:\${ov.taglineSize}px;">\${ov.tagline}</p>\` : ''}
+        </div>
+      \`
+      overlay.querySelector('svg').style.width = ov.logoWidth + 'px'
+    } else {
+      const isCenter = ov.align === 'center'
+      overlay.innerHTML = \`
+        <div class="brand-lockup \${isCenter ? 'center' : ''}" style="left:\${ov.x}px;top:\${ov.y}px;\${isCenter ? 'transform:translateX(-50%);' : ''}">
+          <div style="width:\${ov.logoWidth}px;">\${wordmarkSvg}</div>
+          \${ov.tagline ? \`<p class="tagline" style="margin-top:\${ov.taglineGap ?? 18}px;font-size:\${ov.taglineSize ?? 22}px;">\${ov.tagline}</p>\` : ''}
+        </div>
+      \`
+      overlay.querySelector('svg').style.width = ov.logoWidth + 'px'
+    }
   }
 
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))))
@@ -826,9 +1182,12 @@ function startServer() {
 
 const args = process.argv.slice(2)
 const onlyArg = args.find((a) => a.startsWith('--only='))
+const writeShare = args.includes('--share')
 const requested = onlyArg
   ? onlyArg.slice('--only='.length).split(',').filter(Boolean)
-  : ['a', 'b', 'c', 'x', 'youtube', 'facebook', 'tiktok']
+  : writeShare
+    ? ['a', 'readme']
+    : ['a', 'b', 'c', 'a-light', 'x', 'youtube', 'facebook', 'tiktok', 'readme']
 const makeThumbs = args.includes('--thumbs')
 const useGpu = args.includes('--gpu')
 
@@ -867,14 +1226,16 @@ try {
 
   const wordmarks = {
     dark: await loadWordmark('dark'),
-    light: await loadWordmark('light')
+    light: await loadWordmark('light'),
+    'light-ink': await loadWordmark('light-ink')
   }
 
   for (const key of requested) {
     const shot = SHOTS[/** @type {keyof typeof SHOTS} */ (key)]
     if (!shot) throw new Error(`Unknown shot: ${key}`)
     await page.setViewport({ width: shot.width, height: shot.height, deviceScaleFactor: 1 })
-    const theme = shot.overlay.theme === 'light' ? 'light' : 'dark'
+    const rawTheme = shot.overlay?.theme
+    const theme = rawTheme === 'light-ink' ? 'light-ink' : rawTheme === 'light' ? 'light' : 'dark'
     const info = await page.evaluate(
       (s, d, wm) => /** @type {any} */ (window).renderShot(s, d, wm),
       shot,
@@ -882,8 +1243,13 @@ try {
       wordmarks[theme]
     )
     const png = await page.screenshot({ type: 'png' })
-    const outPath = join(OUT_DIR, shot.file)
+    const outPath = 'outPath' in shot && typeof shot.outPath === 'string' ? shot.outPath : join(OUT_DIR, shot.file)
+    await mkdir(resolve(outPath, '..'), { recursive: true })
     await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(outPath)
+    if (writeShare && key === 'a') {
+      await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(join(ROOT, 'web', 'static', 'share.jpg'))
+      console.log('web/static/share.jpg (1200x630)')
+    }
     if (makeThumbs) {
       await sharp(png).resize(400).jpeg({ quality: 88, mozjpeg: true }).toFile(join(thumbDir, shot.file))
       if (key === 'youtube') {

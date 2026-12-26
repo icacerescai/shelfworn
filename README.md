@@ -28,7 +28,7 @@ Press `G` to pick a line, and `Enter` plays from there. The lyrics come first fr
 
 ## Comics and manga
 
-![A mixed collection of CDs and books with invented covers](web/static/share.jpg)
+![A worn clear CD case beside a closed manga volume and an open manga showing its pages, all with made-up covers](docs/readme/comics.jpg)
 
 Choose a folder of CBZ files to see your comics and manga as books on the shelf. Pick one up and read it from left to right or right to left.
 
