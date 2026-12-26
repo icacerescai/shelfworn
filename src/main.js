@@ -217,6 +217,7 @@ const stage = await createStage(canvas, {
     clearTimeout(unanswered)
     notices.gone('card')
     glimpses?.drop() // only the card had them
+    comics?.reset()
     fit()
     wake()
   }
@@ -1672,9 +1673,10 @@ help.addEventListener('close', () => hud.come())
 let caption = ''
 function controls() {
   const c = state.chosen
-  // Others came: they are shown, whatever brought them.
-  if ($('views').hidden !== Boolean(c) || $('play').hidden === Boolean(c?.opening)) hud.come()
   const volume = inHand()
+  // Others came: they are shown, whatever brought them.
+  if ($('close-up').hidden && (c || volume)) hud.come(FIRST)
+  else if ($('views').hidden !== Boolean(c) || $('play').hidden === Boolean(c?.opening)) hud.come()
   $('views').hidden = Boolean(c || volume)
   $('close-up').hidden = !(c || volume)
   $('play').hidden = !c?.opening
