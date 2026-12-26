@@ -27,11 +27,30 @@ node tools/reader/serve.mjs     # says the address for this PC and for a phone o
 - `sheet.js`: how paper bends. It never stretches.
 - `stack.js`: the sheets as they move. `hand.js`: what fingers mean. `closer.js`: going closer.
 - `paint.js`: draws it. `pages.js` and `decode.js`: the few pages in memory, opened in two workers.
-- `paper.js`: the sound, made out of noise.
+- `paper.js`: the sound, out of recordings of real books. `takes.js` says where each take is in `public/paper/pages.mp3`.
+- `pace.js`: what is given up when a page cannot keep up: first the effects, then some of the pixels while it moves.
 - `keep.js`: where each volume was left. In IndexedDB, as Chrome holds back what localStorage is told.
 - `reader.js`: puts them together. `openReader` is the only door.
 
 Everything that has a side asks one value, `way`: the spine, the taps, the drags, the order of two pages, the arrows and the slider.
+
+## The paper
+
+A page looks like one while it lies still too. It goes down into the spine and is in shadow there; it has fibre and a margin of its own; the pages that are left lie under it on one side and the read ones on the other, thicker or thinner as the book goes on. While it is in the air a little of its back shows through. The light of the lamp falls over it from one side, and with the light off no paper is whiter or yellower than its own picture. None of it goes over the drawing where it would be harder to read.
+
+A device that cannot keep up loses the fibre, the stacks and the show-through first, and then a third of its pixels, only while something moves. The still page is always whole.
+
+## The sound
+
+```
+node tools/reader/sounds.mjs    # needs ffmpeg
+```
+
+It cuts three sets out of CC0 recordings into `dist/sounds/`: `soft`, `heavy` and `crisp`. Each has its takes as files, and `all.mp3` with a whole reading, to choose by ear. `WIRED` in it says which one goes to the app; run it again after changing it. [licences.md](licences.md) has whose the recordings in the app are.
+
+What made the old sound a newspaper was its height: its middle was at 5400 Hz, with 44% of it over 5000. The pages of real books are between 1400 and 3100, and those here have about 1% over 5000.
+
+A tap or a flick is a quick take. A page let go of slowly is a slow one, joined where that page is loudest; one that is almost down only lies down. The page in the hand is a loop that follows its speed. No take comes twice in a row.
 
 ## Why WebGL, and not the others
 
@@ -61,3 +80,4 @@ node tools/reader/strips.mjs [phone|desk|video] [manga|comic]  # dist/reader-str
 - `turned(rtl)` is the person's word on the direction, for the whole series.
 - `closed(last)` has the last picture and where each page was, so that the volume can take its place.
 - `music` is `{ playing, title, toggle }`.
+- `paper` is the sound of whoever has the volume in the hand, who also opens and shuts it. Without one the reader makes its own.

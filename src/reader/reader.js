@@ -30,12 +30,12 @@ const pace = createPace()
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
- *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', audio?: () => BaseAudioContext, still?: () => boolean
+ *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: () => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean
  * }} how `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
  */
-export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, language = 'en', audio = () => new AudioContext({ latencyHint: 'interactive' }), still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
+export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, language = 'en', paper: lent = null, sounds, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const words = WORDS[language]
   /** Which way the next page is: 1 at the right, -1 at the left. Everything that has a side asks this and nothing else. */
   let way = volume.rtl ? -1 : 1
@@ -53,17 +53,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   into.append(root)
 
   const mode = { sound: tastes.sound, light: tastes.light }
-  const paper = createPaper({
-    context: audio, volume: () => mode.sound,
-    pieces: (rate) => new Promise((done) => {
-      const own = worker()
-      own.onmessage = ({ data }) => {
-        done(data)
-        own.terminate()
-      }
-      own.postMessage({ rate })
-    })
-  })
+  /** Of whoever has the volume in the hand, who also opens and shuts it; or its own. */
+  const paper = lent ?? createPaper({ context: () => new AudioContext({ latencyHint: 'interactive' }), volume: () => mode.sound, takes: sounds })
   const stack = createStack({
     still, halfway: () => (two ? 0 : 0.5),
     landed: () => { if (handled) paper.lies(); handled = false },
@@ -371,7 +362,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   function shut() {
     if (ended) return
     keep()
-    paper.close()
+    if (!lent) paper.close()
     // The last picture, whole and still, is for whoever puts the book back: it is taken before the screen is let go.
     closer.back(true)
     if (stack.held() || moves) stack.set(openings.length, stack.place())
@@ -402,7 +393,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       wake()
     },
     release(vx) {
-      stack.release((way * vx) / pageWide())
+      const speed = (way * vx) / pageWide()
+      const from = stack.turned()
+      if (stack.release(speed) && !still()) {
+        // It goes over by itself from here: what is heard is that page, and no longer the hand.
+        handled = false
+        paper.quiet()
+        paper.turn(Math.abs(speed), Math.min(1, Math.abs(stack.place() - from)))
+      }
       keep()
       wake()
     },
@@ -615,7 +613,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   stack.set(openings.length, start)
   measure()
   root.focus({ preventScroll: true })
-  paper.open()
+  if (!lent) paper.open()
   if (unsure) {
     asks = ask()
     asks.querySelectorAll('button')[1].focus({ preventScroll: true })

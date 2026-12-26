@@ -1754,8 +1754,8 @@ function choose(/** @type {number} */ slot) {
     // It comes out of the shelf as it is: there is no other picture to go to.
     if (state.chosen || state.then || !comics || comics.holds()) return
     state.goal = slot
-    touches.did('take')
-    comics.take(volume, slot)
+    comics.take(volume, slot) // it is heard as the paper it is, and not as a case
+    if (touching() && !restful.matches) shake?.(12)
     return wake()
   }
   if (state.chosen) state.goal = slot // so the next arrow counts from there
@@ -1812,23 +1812,27 @@ function goToGroup(by) {
   goToSlot(slot)
 }
 
+/** How loud what the hand does is, from 0 to 1, and whether it is heard at all. */
+const touchLevel = () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0))
+const touching = () => remember('touches') !== 'off'
+const shake = matchMedia('(pointer: coarse)').matches && 'vibrate' in navigator ? (/** @type {number} */ ms) => navigator.vibrate(ms) : null
 /** The small sounds of what the hand does, and the touch that goes with each on a telephone that can. */
 const touches = createTouches({
   sound, now,
-  level: () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)),
-  on: () => remember('touches') !== 'off',
+  level: touchLevel,
+  on: touching,
   async open() {
     const context = new AudioContext({ latencyHint: 'interactive' })
     const { loadSounds } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
     return { context, files: await loadSounds(context) }
   },
   music: () => player.loudness?.() ?? null,
-  vibrate: matchMedia('(pointer: coarse)').matches && 'vibrate' in navigator ? (ms) => navigator.vibrate(ms) : null,
+  vibrate: shake,
   still: () => restful.matches
 })
 for (const what of ['pointerdown', 'keydown']) addEventListener(what, touches.wake)
 // Last, when what the button does has been heard already if it has a sound of its own.
-addEventListener('click', (e) => e.target instanceof Element && e.target.closest('button') && touches.did('button'))
+addEventListener('click', (e) => e.target instanceof Element && e.target.closest('button:not(#read)') && touches.did('button'))
 addEventListener('close', (e) => e.target instanceof HTMLDialogElement && touches.did('shut'), true)
 addEventListener('keyup', () => {
   if (!keyboard.repeats) return
@@ -3063,6 +3067,7 @@ async function bringComics(shelf) {
           wake()
         }
       },
+      heard: () => (touching() && !sound.muted ? touchLevel() : 0),
       failed: (text) => notices.wrong('comic', text)
     })
   }

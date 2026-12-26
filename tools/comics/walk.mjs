@@ -1,8 +1,9 @@
-// node tools/comics/walk.mjs [phone|pc] [hand|manga|comic|ask|rest ...]: goes the whole way as a person does, with real touches, mouse
+// node tools/comics/walk.mjs [phone|pc] [hand|sound|manga|comic|ask|rest ...]: goes the whole way as a person does, with real touches, mouse
 // and keys: a volume is taken out of the shelf to the hand, turned and looked at, opened, its pages are turned, it is closed, and
 // it opens again where it was left, while a disc goes on sounding. One hidden Chrome at a time, without the graphics card.
 import assert from 'node:assert/strict'
 import process from 'node:process'
+import { TAKES } from '../../src/reader/takes.js'
 import { openApp, settled, wait } from './app.mjs'
 
 const asked = process.argv.slice(2)
@@ -136,7 +137,46 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
     const sounding = await now()
     if (phone) assert.equal(sounding.playing, true)
 
-    if (on('hand', ['hand', 'manga', 'comic', 'ask', 'rest'])) {
+    if (on('sound', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
+      await check(`${where}: what is done with a volume is heard as that, and once: out, open, a page, shut, back`, async () => {
+        await page.evaluate(async (/** @type {Record<string, number[][]>} */ TAKES) => {
+          const names = Object.entries(TAKES).flatMap(([name, marks]) => marks.map(([, long]) => ({ name, long })))
+          const start = AudioBufferSourceNode.prototype.start
+          const all = /** @type {any} */ (window).heard = /** @type {string[]} */ ([])
+          AudioBufferSourceNode.prototype.start = function (/** @type {number[]} */ ...how) {
+            const name = this.buffer?.sampleRate === 44100 && names.find(({ long }) => Math.abs(long * 44100 - (this.buffer?.length ?? 0)) < 2)?.name // the app's other sounds have the rate of what they are heard through
+            if (name && !this.loop) all.push(name)
+            return start.apply(this, /** @type {[]} */ (how))
+          }
+          // Where the first page of all is loudest, in the file as this browser opens it: no more than a moment from its mark.
+          const file = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch('/paper/pages.mp3')).arrayBuffer())
+          const [from, long] = TAKES.turns[0]
+          const first = file.getChannelData(0).findIndex((v) => Math.abs(v) > 0.004) / file.sampleRate
+          if (first < from - 0.01 || first > from + long / 2) throw new Error(`the takes are not where they should be: ${first} and not ${from}`)
+        }, TAKES)
+        const heard = async () => (await ev(() => /** @type {any} */ (window).heard.splice(0))).filter((/** @type {string} */ name) => name !== 'flicks')
+        await toHand('The Lamp at Kilometre Nine 3')
+        assert.deepEqual(await heard(), ['out'])
+        await stepBack()
+        await until((s) => !s.holds && !s.going, 'it does not go back')
+        assert.deepEqual(await heard(), ['back'], 'one that was not opened is heard to shut')
+        let { rtl } = await open('The Lamp at Kilometre Nine 3')
+        await heard()
+        for (let i = 0; i < 2; i++) {
+          await turn(true, rtl)
+          await until((s) => still(s) && s.reader.place === i + 1, 'it does not turn')
+        }
+        const pages = await heard()
+        assert.ok(pages.length === 2 && pages.every((/** @type {string} */ name) => ['quick', 'turns'].includes(name)), `${pages}`)
+        await close()
+        assert.deepEqual(await heard(), ['close', 'back'])
+        await open('The Lamp at Kilometre Nine 3')
+        assert.deepEqual(await heard(), ['out', 'open'])
+        await close()
+      })
+    }
+
+    if (on('hand', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: in the hand it stays shut, is turned to its back and held closer, and goes back unread; Read opens it`, async () => {
         await toHand('The Lamp at Kilometre Nine 2')
         const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewport())
@@ -186,7 +226,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
     }
 
     for (const [kind, title, rtl] of /** @type {const} */ ([['manga', 'The Lamp at Kilometre Nine 2', true], ['comic', 'Bolt and Biscuit 3', false]])) {
-      if (!on(kind, ['hand', 'manga', 'comic', 'ask', 'rest'])) continue
+      if (!on(kind, ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) continue
       await check(`${where}: ${kind}, read ${rtl ? 'right to left' : 'left to right'}: out of the shelf, four pages on, one back, closed, and again at the same page`, async () => {
         const first = await open(title)
         assert.equal(first.rtl, rtl, 'the way it is read')
@@ -215,7 +255,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       })
     }
 
-    if (on('ask', ['hand', 'manga', 'comic', 'ask', 'rest'])) {
+    if (on('ask', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: a series that nothing says how to read is asked about once, and the others of it follow`, async () => {
         const read = async () => {
           await tap(.../** @type {[number, number]} */ (await ev(() => [innerWidth / 2, innerHeight / 2])))
@@ -240,7 +280,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       })
     }
 
-    if (on('rest', ['hand', 'manga', 'comic', 'ask', 'rest'])) {
+    if (on('rest', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: all together, each opens as it is, and after starting again the shelf and the place are the same`, async () => {
         await ev(() => /** @type {any} */ (window).cds.showCollection('all'))
         await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'all', { timeout: 8000 })

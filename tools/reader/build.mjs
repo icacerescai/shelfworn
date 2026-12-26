@@ -26,12 +26,13 @@ const textOf = async (/** @type {string} */ entry, /** @type {import('esbuild').
 export async function buildTrial(to, whole = true) {
   const pages = join(to, 'pages')
   await mkdir(pages, { recursive: true })
-  const [decode, files, main, page, ...styles] = await Promise.all([
+  const [sound, decode, files, main, page, ...styles] = await Promise.all([
+    readFile(join(ROOT, 'public/paper/pages.mp3'), 'base64'),
     textOf(join(ROOT, 'src/reader/decode.js')), textOf(join(HERE, 'files.js'), { plugins: [picked], inject: [join(NODE, 'globals.js')] }), textOf(join(HERE, 'main.js')),
     readFile(join(HERE, 'index.html'), 'utf8'), readFile(join(ROOT, 'src/reader/reader.css'), 'utf8'), readFile(join(HERE, 'trial.css'), 'utf8'), drawBooks(pages)
   ])
   const books = BOOKS.map(({ id, series, number, title, pages, rtl, at }) => ({ id, series, number, title, pages, rtl, at }))
-  const script = `globalThis.TRIAL=${JSON.stringify({ decode, files, books })};${main}`.replaceAll('</script', '<\\/script')
+  const script = `globalThis.TRIAL=${JSON.stringify({ decode, files, books, sound: `data:audio/mpeg;base64,${sound}` })};${main}`.replaceAll('</script', '<\\/script')
   const filled = page.replace('/*STYLE*/', () => styles.slice(0, 2).join('\n')).replace('/*SCRIPT*/', () => script)
   await writeFile(join(to, 'index.html'), filled.replace('<!--PAGES-->', ''))
   if (!whole) return { script: script.length }

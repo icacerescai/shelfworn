@@ -6,6 +6,7 @@ import { fill } from './library.js'
 import { openingsOf, openingWith, startOf } from './reader/book.js'
 import { createKeep } from './reader/keep.js'
 import { paperIn, TASTES } from './reader/light.js'
+import { createPaper } from './reader/paper.js'
 import { insideOf, outsideOf, shapeOf } from './volume/dress.js'
 import { halfExtentsOf, metricsOf } from './volume/metrics.js'
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
@@ -27,7 +28,7 @@ import { createVolumeObject } from './volume/volume.js'
  * One that is out of the row, or on its way. `at`: the page it opens at; `held`: a hand is turning it now; `reads`: it was asked to open, each time another; `ready`: all
  * that the reader needs is there; `known`: the page it opens at and the print of its pages are on their way, or there; `near`: it wears the cover made for the hand;
  * `print`: the pages it is open at, for its paper.
- * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null } }} Out
+ * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, shuts: boolean, lands: boolean }} Out `shuts`, `lands`: it has been heard to shut, and to go back in
  */
 
 /** A bound volume from so many pages on. */
@@ -56,10 +57,10 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 /**
  * @param {{
  *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'anisotropy' | 'size'>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
- *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, failed: (text: () => string) => void
- * }} page `stage`: it is only asked for once there is something to draw; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does
+ *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, failed: (text: () => string) => void, heard?: () => number
+ * }} page `stage`: it is only asked for once there is something to draw; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */
-export async function createComics({ stage, handheld, wake, words, language, still, music, moved, turned, covered, failed }) {
+export async function createComics({ stage, handheld, wake, words, language, still, music, moved, turned, covered, failed, heard = () => 1 }) {
   const keep = createKeep()
   /** Which way the person said that a series is read. @type {Map<string, boolean>} */
   const said = await keep.all('rtl:').catch(() => new Map())
@@ -304,6 +305,10 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     loaded = null
     throw error
   }))
+  /** How the person likes to read, as it was left. */
+  const tastes = { ...TASTES, ...await keep.get('tastes').catch(() => null) }
+  /** The volume's own sound: on the shelf, in the hand and while it is read. */
+  const paper = createPaper({ context: () => new AudioContext({ latencyHint: 'interactive' }), volume: () => tastes.sound })
   /** @type {Eye} */
   let eye = { fov: 30, aspect: 1.6 }
   /** How deep in the picture the one that is out will be, or was, in the hand or where it is read: a coordinate, so less than 0. */
@@ -401,7 +406,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     if (o.at === 0) return
     const all = openingsOf(volume.pages, { two: o.two, from: o.at })
     const { before, after } = all[openingWith(all, o.at)]
-    const { light } = await keep.get('tastes').catch(() => null) ?? TASTES
+    const { light } = tastes
     const [b, a] = await Promise.all([paperOf(volume, before, light), paperOf(volume, after, light)]).catch(() => [null, null])
     if (over(o)) return
     o.print = { before: b, after: a }
@@ -414,9 +419,11 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const again = back.find((o) => o.slot === slot && o.item.id === item.id)
     back = back.filter((o) => o !== again)
     /** @type {Out} */
-    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null } }
+    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, shuts: true, lands: false }
     out = mine
     beginTake(mine.state)
+    mine.lands = false
+    paper.out(heard())
     moved()
     wake()
     void load().catch(() => {}) // the reader is there before it is asked for
@@ -465,6 +472,8 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       // At its cover there is nothing to open: the cover is the page.
       o.state.covers = o.at > 0 ? 1 : 0
       beginOpen(o.state)
+      if (o.state.covers) paper.open(heard())
+      o.shuts = false
       wake()
       await reads
       if (over(o, mine)) return
@@ -507,15 +516,18 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   async function read(o) {
     o.ready = false
     const { volume } = o.item
-    const [openReader, tastes] = await Promise.all([load(), keep.get('tastes').catch(() => undefined)])
+    const openReader = await load()
     if (out !== o || reader) return
     reader = openReader({
-      into: document.body, worker: newWorker, language: language(), still, tastes, smalls: keep.smalls(volume.id), music: music(),
+      into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id), music: music(),
       volume: { ...volume, title: o.item.title, rtl: Boolean(rtlOf(volume)), at: o.at },
       picture: (_, n) => pageOf(volume, n),
       left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
       turned: (rtl) => setWay(volume.series, rtl),
-      tasted: (to) => void keep.put('tastes', to).catch(() => {}),
+      tasted(to) {
+        Object.assign(tastes, to)
+        void keep.put('tastes', to).catch(() => {})
+      },
       closed: (last) => closed(o, last)
     })
     // Once it is over the shelf, nobody sees the shelf.
@@ -542,6 +554,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     o.at = at
     o.two = before !== null || innerWidth > innerHeight * TWO
     o.print = { before: cut(before), after: cut(after) }
+    o.shuts = false
     if (objects.get(o.item.id)?.rtl !== rtl) {
       drop(o.item.id) // turned a moment ago, and not made again yet
       o.near = 'no'
@@ -561,6 +574,19 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     shut(o)
   }
 
+  /** Its cover falls shut, and it goes in between the others: each is heard as it is seen, once. @param {Out} o */
+  function sounds(o) {
+    const { phase, covers, cover, pull } = o.state
+    const goes = phase === 'closing' || phase === 'shelf'
+    if (covers && !o.shuts && cover < 0.3 && (goes || phase === 'shutting')) {
+      o.shuts = true
+      paper.close(heard())
+    }
+    if (goes && !o.lands && pull < 0.5) {
+      o.lands = true
+      paper.back(heard())
+    }
+  }
   /** Moves them on. @param {number} dt @returns {boolean} whether something is on its way */
   function step(dt) {
     let moving = waiting.size > 0
@@ -568,6 +594,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       if (reader && o === out) continue
       if (still()) for (let i = 0; i < 400 && stepOpen(o.state, 0.05, o.held); i++); // at once
       else if (stepOpen(o.state, dt, o.held)) moving = true
+      sounds(o)
       if (o !== out || o.state.phase !== 'held') continue
       void comeNear(o)
       if (!o.reads) o.known ??= learn(o)
@@ -595,6 +622,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     set(shelf) {
       const was = new Map(items.map((i) => [i.id, i.volume.mark]))
       items = shelf.map(itemOf)
+      if (items.length) setTimeout(paper.prepare, 1500) // after what is seen
       const now = new Map(items.map((i) => [i.id, i.volume.mark]))
       for (const id of [...objects.keys()]) if (now.get(id) !== was.get(id) && !outs().some((o) => o.item.id === id)) drop(id)
       blind.clear()

@@ -1,6 +1,6 @@
 # Comics and manga on the shelf
 
-A beta. The person chooses the folders in the menu, in Comics folders. They are only read. Each CBZ, or ZIP with only pictures in it, is a volume on the shelf, with its own cover. Taken out, it opens in the [reader](reader.md) at the page where it was left; closed, it goes back. A disc goes on sounding all the while.
+A beta. The person chooses the folders in the menu, in Comics folders. They are only read. Each CBZ, or ZIP with only pictures in it, is a volume on the shelf, with its own cover. Taken out, it stays in the hand, shut, to be turned and looked at from every side, as a case is. Read, or a tap on it, opens it in the [reader](reader.md) at the page where it was left. Closed, it comes back to the hand, and from there to the shelf. A disc goes on sounding all the while.
 
 With discs and comics, the menu has Show: Music, Comics, or All together. Without comics nothing of this is there, and the shelf is drawn as before.
 
@@ -32,9 +32,10 @@ The direction decides the side of the spine, so in Shelf a manga stands turned r
 
 ```
 node tools/comics/made.mjs                              # a made-up collection, in dist/comics
-node tools/comics/walk.mjs [phone|pc] [manga|comic|ask|rest]  # from the shelf to the page and back, in a hidden Chrome
+node tools/comics/walk.mjs [phone|pc] [hand|sound|manga|comic|ask|rest]  # from the shelf to the page and back, in a hidden Chrome
 node tools/comics/only.mjs [phone|pc]                      # comics and no music, from the first panel
 node tools/comics/few.mjs [menu|few|phone]                # one, two or three volumes, what the menu says, and the first hints
+node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
 ```
 
