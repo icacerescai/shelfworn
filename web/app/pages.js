@@ -6,7 +6,7 @@ import { isPage } from './frame.js'
 import { SAYS } from './words.js'
 
 /** What works today, what comes next and what is further on, by name: moving one is moving its name. @typedef {Record<'today' | 'next' | 'further', string[]>} Goals */
-/** @typedef {{ sponsors: string | null, goals: Goals, links: Record<'windows' | 'releases' | 'android' | 'source', string | null> }} Support */
+/** @typedef {{ sponsors: string | null, goals: Goals, links: Record<'windows' | 'releases' | 'android' | 'source', string | null> & { issues?: string | null } }} Support */
 /** @typedef {import('./words.js').Language} Language */
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
@@ -28,6 +28,38 @@ const onAndroid = () => /Android/i.test(navigator.userAgent) || (/Linux/i.test(n
 
 /** A goal's drawing moves when it comes into sight, and then rests. */
 const inSight = 'IntersectionObserver' in globalThis ? new IntersectionObserver((all) => all.forEach((e) => e.target.classList.toggle('seen', e.isIntersecting)), { threshold: 0.6 }) : null
+/** A subtle inline chevron/arrow for interactive rows on Support. @param {string} d */
+function freeIcon(d) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 16 16')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.classList.add('free-cue')
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  p.setAttribute('d', d)
+  svg.append(p)
+  return svg
+}
+/** Copies text with a clean fallback when the Clipboard API is unavailable. @param {string} value */
+async function copyAddress(value) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value)
+      return true
+    }
+  } catch {
+    // Fall back to a hidden selection below.
+  }
+  const input = document.createElement('textarea')
+  input.value = value
+  input.setAttribute('readonly', '')
+  input.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
+  document.body.append(input)
+  input.select()
+  let copied = false
+  try { copied = document.execCommand('copy') } catch { copied = false }
+  input.remove()
+  return copied
+}
 /** Remember whether a download button was pressed so language switches keep the quiet post-download note visible. */
 let downloaded = false
 
@@ -52,13 +84,46 @@ export function write(language, support, artists) {
   const give = main(support.sponsors, says.donate, says.soon)
   if (support.sponsors) for (const [k, v] of [['target', '_blank'], ['rel', 'noopener']]) give.setAttribute(k, v) // what plays goes on
   const repo = support.links.source ? make('a', { href: support.links.source, class: 'main side', target: '_blank', rel: 'noopener' }, says.github) : null
+  const issuesUrl = support.links.issues ?? (support.links.source ? `${support.links.source}/issues/new` : null)
+  const shareNote = make('span', { class: 'free-note', role: 'status' })
+  /** @type {number} */
+  let copyTimer = 0
+  const shareButton = make(
+    'button',
+    { type: 'button', class: 'free-way free-action', 'data-share': 'true' },
+    make('span', { class: 'free-text' }, make('span', { class: 'free-name' }, says.free_tell), make('span', { class: 'free-desc' }, says.free_tell_is)),
+    make('span', { class: 'free-right' }, shareNote, freeIcon('M10 3.5h3v3M13 3.5l-5.5 5.5M6.5 4.5H4a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 4 13.5h6a1.5 1.5 0 0 0 1.5-1.5V9.5'))
+  )
+  shareButton.addEventListener('click', async () => {
+    const address = language === 'es' ? 'https://shelfworn.dev/es/' : 'https://shelfworn.dev/'
+    const payload = { title: 'Shelfworn', text: says.enter_what, url: address }
+    if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(payload))) {
+      try {
+        await navigator.share(payload)
+        return
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+      }
+    }
+    if (await copyAddress(address)) {
+      shareNote.textContent = says.free_copied
+      clearTimeout(copyTimer)
+      copyTimer = window.setTimeout(() => { shareNote.textContent = '' }, 4500)
+    }
+  })
+  /** @param {string | null} href @param {string} title @param {string} desc */
+  const freeLink = (href, title, desc) => {
+    const text = make('span', { class: 'free-text' }, make('span', { class: 'free-name' }, title), make('span', { class: 'free-desc' }, desc))
+    if (!href) return make('div', { class: 'free-way' }, text)
+    return make('a', { href, class: 'free-way free-action', target: '_blank', rel: 'noopener' }, text, freeIcon('M5.5 3.5h7v7M12.5 3.5l-8.5 8.5'))
+  }
   const freeWays = make(
     'div',
     { class: 'free-ways' },
     make('h3', {}, says.free_ways_title),
-    .../** @type {const} */ ([['free_tell', 'free_tell_is'], ['free_star', 'free_star_is'], ['free_fault', 'free_fault_is']]).map(([titleKey, descKey]) =>
-      make('div', { class: 'free-way' }, make('span', { class: 'free-name' }, says[titleKey]), make('span', { class: 'free-desc' }, says[descKey]))
-    )
+    shareButton,
+    freeLink(support.links.source, says.free_star, says.free_star_is),
+    freeLink(issuesUrl, says.free_fault, says.free_fault_is)
   )
   $('giving').replaceChildren(
     make('div', { class: 'actions' }, ...(repo ? [give, repo] : [give])),

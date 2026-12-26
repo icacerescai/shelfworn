@@ -150,10 +150,18 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page .after-download a { color: var(--cream); font-weight: 600; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
 .page .free-ways { margin: 1.15em 0 0.4em; }
 .page .free-ways h3 { margin: 0 0 0.5em; }
-.page .free-way { display: flex; flex-direction: column; gap: 0.15em; padding: 0.55em 0; border-top: 1px solid var(--line); }
+.page .free-way { display: flex; align-items: center; justify-content: space-between; gap: 0.9em; width: 100%; min-height: 2.75rem; padding: 0.6em 0.35em; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; text-align: left; text-decoration: none; font: inherit; }
 .page .free-way:last-child { border-bottom: 1px solid var(--line); }
+.page .free-action { cursor: pointer; transition: background-color 0.16s; }
+.page .free-action:hover, .page .free-action:focus-visible { background: rgb(245 235 221 / 0.07); }
+.page .free-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
 .page .free-name { color: var(--cream); font-weight: 600; letter-spacing: -0.015em; }
+.page .free-action:hover .free-name { text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
 .page .free-desc { color: var(--ash); font-weight: 400; font-size: max(0.9375rem, 0.92em); line-height: 1.4; }
+.page .free-right { flex: none; display: inline-flex; align-items: center; gap: 0.5em; }
+.page .free-note { color: var(--cream); font-size: max(0.875rem, 0.84em); font-weight: 500; white-space: nowrap; }
+.page .free-cue { flex: none; width: 0.95em; height: 0.95em; fill: none; stroke: var(--ash); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.16s, transform 0.16s; }
+.page .free-action:hover .free-cue { stroke: var(--cream); }
 .page .foot-support[hidden] { display: none; }
 
 /* In a wide window what does not fit on the lid fades at its foot. */
@@ -183,7 +191,7 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 
 /* Flat: no 3D here. The same discs, as a list. */
 .flat { overflow: auto; height: auto; }
-.flat #stage, .flat #note, .flat #door, .flat #more, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
+.flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
 .flat #tabs { position: static; margin: 0; padding: 0.5rem 0.65rem 0; }
 .flat .page, .flat #plain { position: static; visibility: visible; opacity: 1; transform: none; width: auto; max-width: 44rem; max-height: none; margin: 0 auto; padding: 2rem 1.25rem; mask: none; -webkit-mask: none; }
 #plain ul { padding: 0; list-style: none; }

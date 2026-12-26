@@ -16,13 +16,17 @@ export const HEADERS = {
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'cross-origin-opener-policy': 'same-origin'
 }
 
-/** @param {(path: string, bytes: number) => void} [gave] told what was sent, as small as it went */
-export const serve = (gave) => createServer(async (req, res) => {
+/** @param {(path: string, bytes: number) => void} [gave] told what was sent, as small as it went @param {(path: string) => Promise<boolean | void> | boolean | void} [gate] optional hold/fail hook for checks */
+export const serve = (gave, gate) => createServer(async (req, res) => {
   let path
   try {
     path = decodeURIComponent(new URL(req.url ?? '/', 'http://here').pathname)
   } catch {
     res.writeHead(400, HEADERS).end()
+    return
+  }
+  if (gate && (await gate(path)) === false) {
+    res.writeHead(503, { ...HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache' }).end('unavailable')
     return
   }
   const file = normalize(join(DIST, path.endsWith('/') ? `${path}index.html` : path))
