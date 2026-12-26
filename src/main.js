@@ -10,7 +10,7 @@ import { albumAt, CLOSE_UP, lensAt, lensFor, normalIn, only, plasticTrip, poseAm
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
-import { createKeep } from './reader/keep.js'
+import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
 import { askOnlineConsent, connected, fill, forVersion, libraryNow, openMusic } from './library.js'
 import { comicsNow, openComicFolders } from './comics-folders.js'
@@ -103,7 +103,7 @@ if (config.comics && (!albums.length || wished() !== 'music')) {
 if (!albums.length && !toldComics?.volumes) {
   // Nothing to show yet: where the music is comes first, and then the page starts again.
   keepNone()
-  $('to-comics').hidden = !config.comics
+  $('comics-part').hidden = !config.comics
   $('to-comics').addEventListener('click', () => openComicFolders(WORDS[/** @type {import('./words.js').Language} */ (document.documentElement.lang)], {
     told() {},
     shown() {
@@ -3156,6 +3156,10 @@ async function takeComics(told) {
   if (told.shelf) {
     if (comics?.holds()) return
     comicsVersion = told.version
+    comicsShelf = told.shelf
+  }
+  tidyComics(told)
+  if (told.shelf) {
     if (!told.shelf.length && !comics) return
     const front = collection === 'music' ? null : rows.album(Math.round(state.goal))?.id ?? null
     await bringComics(told.shelf)
@@ -3173,6 +3177,15 @@ async function takeComics(told) {
 }
 /** The volumes that are on the shelf now. */
 let comicsVersion = toldComics?.volumes ? toldComics.version : -1
+/** All of them as the server last listed them, and the list that the kept pictures were last tidied for. */
+let comicsShelf = toldComics?.shelf
+let tidied = -1
+/** Once every folder was looked through, what is kept of volumes that are gone, or were replaced, is dropped. @param {import('./comics-folders.js').Told} told */
+function tidyComics(told) {
+  if (!comicsShelf || told.version !== comicsVersion || told.version === tidied || !wholeShelf(told)) return
+  tidied = told.version
+  void readerKeep.sweep(comicsShelf).catch(() => {})
+}
 const comicFolders = () => openComicFolders(words, {
   told: (told) => { if (told.version !== comicsVersion) void comicsNow(comicsVersion).then(takeComics).catch(() => {}) },
   async shown() {

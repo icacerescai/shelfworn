@@ -6,7 +6,7 @@ import { openReader } from '../../src/reader/reader.js'
 import { createTune } from './tune.js'
 
 /** @typedef {import('../../src/reader/book.js').Volume} Volume */
-/** @typedef {{ volume: Volume, picture: (n: number) => Promise<import('../../src/reader/pages.js').Picture>, tells: boolean }} Book `tells`: its file says which way it is read */
+/** @typedef {{ volume: Volume, picture: (n: number) => Promise<import('../../src/reader/pages.js').Picture>, tells: boolean, mark?: string }} Book `tells`: its file says which way it is read; `mark`: changes with its file */
 /** What build.mjs puts in: the two workers, as text, and the made-up books. */
 const { decode, files, books, sounds } = /** @type {{ decode: string, files: string, books: Volume[], sounds: Record<import('../../src/reader/paper.js').Sound, string> }} */ (/** @type {any} */ (globalThis).TRIAL)
 
@@ -65,7 +65,7 @@ input.addEventListener('change', async () => {
     try {
       const { volume } = await ask({ file, id })
       // Only a manga's file says it. Without that word it may be either.
-      shelf.set(id, { volume, picture: (n) => ask({ id, n }), tells: volume.rtl })
+      shelf.set(id, { volume, picture: (n) => ask({ id, n }), tells: volume.rtl, mark: String(file.lastModified) })
       only = id
     } catch (error) {
       get('said').textContent = says.bad.replace('{name}', file.name).replace('{why}', /** @type {Error} */ (error).message)
@@ -110,14 +110,14 @@ async function lay() {
 /** @param {string} id */
 async function read(id) {
   if (reader) return
-  const { volume, picture, tells } = /** @type {Book} */ (shelf.get(id))
+  const { volume, picture, tells, mark = '' } = /** @type {Book} */ (shelf.get(id))
   const [at, rtl, tastes] = await Promise.all([keep.get(`place:${id}`), keep.get(`rtl:${volume.series}`), keep.get('tastes')]).catch(() => [])
   history.pushState({ reading: id }, '')
   get('table').inert = true
   reader = openReader({
     into: document.body, sounds: (set) => recordings(sounds[set]), volume: { ...volume, at: at ?? volume.at, rtl: rtl ?? volume.rtl }, picture: (_, n) => picture(n), worker: () => workerOf(decode),
     unsure: !tells && rtl === undefined, turned: (to) => void keep.put(`rtl:${volume.series}`, to).catch(() => {}),
-    left: (page) => void keep.put(`place:${id}`, page).catch(() => {}), smalls: keep.smalls(id), music: tune, language: spanish ? 'es' : 'en',
+    left: (page) => void keep.put(`place:${id}`, page).catch(() => {}), smalls: keep.smalls(id, mark), music: tune, language: spanish ? 'es' : 'en',
     tastes, tasted: (to) => void keep.put('tastes', to).catch(() => {}),
     closed() {
       reader = null

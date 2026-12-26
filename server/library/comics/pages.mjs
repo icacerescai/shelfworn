@@ -59,6 +59,22 @@ async function range(file, from, length) {
   return bytes
 }
 
+/**
+ * A name as it was written: in UTF-8 when the entry says so or when it reads as that; else in CP932, as Japanese Windows writes it, where
+ * it fits; else a letter for each byte, so that none is lost. It is decoded before it is split: in CP932 a `\` byte may be half a letter.
+ */
+function nameOf(/** @type {Buffer} */ raw, /** @type {number} */ flags) {
+  if (flags & 0x800) return raw.toString('utf8')
+  for (const encoding of ['utf-8', 'shift_jis']) {
+    try {
+      return new TextDecoder(encoding, { fatal: true }).decode(raw)
+    } catch {
+      // not in this one
+    }
+  }
+  return raw.toString('latin1')
+}
+
 /** What the central directory at the end of a ZIP says it holds. @param {string} path @returns {Promise<{ entries: Packed[], strangers: number }>} */
 async function archive(path) {
   const file = await open(path, 'r')
@@ -87,10 +103,11 @@ async function archive(path) {
       const next = at + 46 + n + directory.readUInt16LE(at + 30) + directory.readUInt16LE(at + 32)
       if (next > length) fail('invalid_zip')
       const raw = directory.subarray(at + 46, at + 46 + n)
+      const flags = directory.readUInt16LE(at + 8)
       // Some Windows programs write `\`. Nothing is ever unpacked to a path, but one that goes out says what made the file.
-      const name = raw.toString('utf8').replaceAll('\\', '/')
+      const name = nameOf(raw, flags).replaceAll('\\', '/')
       if (/^\/|^[a-z]:|(?:^|\/)\.\.(?:\/|$)|\0/i.test(name)) fail('unsafe_path')
-      if (directory.readUInt16LE(at + 8) & 1) fail('encrypted')
+      if (flags & 1) fail('encrypted')
       if ((PICTURE.test(name) || isInfo(name)) && !skipped(name)) {
         const method = directory.readUInt16LE(at + 10), packed = directory.readUInt32LE(at + 20), unpacked = directory.readUInt32LE(at + 24), local = directory.readUInt32LE(at + 42)
         if (method !== 0 && method !== 8) fail('unsupported_compression')

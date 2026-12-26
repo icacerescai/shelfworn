@@ -23,10 +23,13 @@ before(async () => {
 })
 after(() => rm(root, { recursive: true, force: true }))
 
+/** Bytes written out, for names in other encodings than UTF-8. */
+const hex = (/** @type {string} */ text) => Buffer.from(text.replaceAll(' ', ''), 'hex')
+
 /**
  * A ZIP, with what a hostile one would lie about.
- * @typedef {{ name: string, data?: Buffer | string, method?: number, flags?: number, localFlags?: number, localName?: string, unpacked?: number, crc?: number, packed?: Buffer }} Entry
- * @param {(Entry | [string, Buffer | string])[]} entries @param {{ count?: number }} [end]
+ * @typedef {{ name: string | Buffer, data?: Buffer | string, method?: number, flags?: number, localFlags?: number, localName?: string | Buffer, unpacked?: number, crc?: number, packed?: Buffer }} Entry
+ * @param {(Entry | [string | Buffer, Buffer | string])[]} entries @param {{ count?: number }} [end]
  */
 function zip(entries, { count } = {}) {
   const local = [], central = []
@@ -34,7 +37,7 @@ function zip(entries, { count } = {}) {
   for (const entry of entries) {
     const { name, data = '', method = 8, flags = 0, localFlags = flags, localName = name, ...lie } = Array.isArray(entry) ? { name: entry[0], data: entry[1] } : entry
     const whole = Buffer.from(data), packed = lie.packed ?? (method === 8 ? deflateRawSync(whole) : whole)
-    const n = Buffer.from(name), own = Buffer.from(localName)
+    const n = Buffer.from(/** @type {string} */ (name)), own = Buffer.from(/** @type {string} */ (localName))
     const h = Buffer.alloc(30), c = Buffer.alloc(46)
     h.writeUInt32LE(0x04034b50)
     h.writeUInt16LE(localFlags, 6)
@@ -160,6 +163,14 @@ test('a hostile or broken CBZ gives a named error', async () => {
     ['one with backslashes', zip([['..\\out.png', art.png]]), 'unsafe_path'],
     ['one from the root', zip([['/etc/x.png', art.png]]), 'unsafe_path'],
     ['one with a drive', zip([['C:/x.png', art.png]]), 'unsafe_path'],
+    ['a drive with backslashes', zip([['C:\\Windows\\x.png', art.png]]), 'unsafe_path'],
+    // 95 5C is one letter of CP932, and its second byte is that of `\`: the backslashes around it are still backslashes.
+    ['up and out, around a CP932 name', zip([[hex('95 5c 5c 2e2e 5c 2e2e 5c 6f7574 2e706e67'), art.png]]), 'unsafe_path'],
+    ['up and out, after a CP932 name', zip([[hex('955c 2f 2e2e 2f 2e2e 2f 6f7574 2e706e67'), art.png]]), 'unsafe_path'],
+    ['from the root, to a CP932 name', zip([[hex('5c 955c 2e706e67'), art.png]]), 'unsafe_path'],
+    ['only a ZIP inside', zip([['inner.zip', good]]), 'no_pages'],
+    ['only an SVG', zip([['1.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>']]), 'no_pages'],
+    ['an SVG named as a picture', zip([['1.png', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>']]), 'invalid_image'],
     ['encrypted', zip([{ name: '1.png', data: art.png, flags: 1 }]), 'encrypted'],
     ['encrypted only by its own header', zip([{ name: '1.png', data: art.png, localFlags: 1 }]), 'encrypted'],
     ['a zip bomb', zip([['1.png', huge]]), 'zip_bomb'],
@@ -183,6 +194,23 @@ test('a hostile or broken CBZ gives a named error', async () => {
     ['a picture of too many pixels', zip([['1.png', Buffer.from(art.png).fill(0xff, 16, 20)]]), 'invalid_image']
   ]
   for (const [what, bytes, code] of cases) await assert.rejects(readAll(await book(bytes)), { name: 'ComicError', code }, what)
+})
+
+test('names that are not UTF-8 are read as written, and no page is left out for them', async () => {
+  const names = async (/** @type {Parameters<typeof zip>[0]} */ entries) => {
+    const comic = await openComic(await book(zip(entries)))
+    assert.equal(comic.strangers, 0)
+    for (let i = 0; i < comic.pages.length; i++) assert.deepEqual(await comic.page(i), art.png)
+    return comic.pages
+  }
+  // 表 is 95 5C in CP932, and 5C is also `\`; 能 is 94 5C.
+  assert.deepEqual(await names([[hex('955c 2e706e67'), art.png], [hex('945c 5c 32 2e706e67'), art.png], [hex('945c 2f 31 2e706e67'), art.png]]), ['能/1.png', '能/2.png', '表.png'])
+  // UTF-8, whether or not the entry says so.
+  assert.deepEqual(await names([['表/1.png', art.png], { name: '表/2.png', data: art.png, flags: 0x800 }]), ['表/1.png', '表/2.png'])
+  // Neither: each byte is a letter, and `\` divides.
+  assert.deepEqual(await names([[hex('825c 31 2e706e67'), art.png]]), ['\u0082/1.png'])
+  // It says UTF-8 and is not: it is taken at its word, and what cannot be read is marked.
+  assert.deepEqual(await names([{ name: hex('955c 31 2e706e67'), data: art.png, flags: 0x800 }]), ['\ufffd/1.png'])
 })
 
 test('whatever byte is wrong, the answer is the comic or a named error', async () => {
