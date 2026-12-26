@@ -51,7 +51,11 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
     if (!line) return
     const mine = line = around(line.songs, line.index)
     covered.clear()
-    await tell('line', { tracks: mine.songs.slice(mine.from, mine.end).map(wire), index: mine.index - mine.from })
+    await tell('line', { tracks: mine.songs.slice(mine.from, mine.end).map(wire), index: mine.index - mine.from }).catch((e) => {
+      // Refused: it had gone on to another song. What it holds is not this, so the next song asks again.
+      mine.end = mine.index
+      throw e
+    })
     if (line === mine) cover(now.albumId)
   }
   /** The cover goes to the songs of its disc that Android holds, once. @param {string | null} albumId */
@@ -153,6 +157,8 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
         })
         line = next
         covered.clear()
+        // Android may have said this song sounds before there was a line to find it in.
+        if (now.trackId === first.id) changed({ playing: now.playing, albumId: now.albumId, trackId: now.trackId })
         // A press while Android was getting the songs ready reached what was there before them.
         if (mine === turn && wanted.held !== paused) await tell(wanted.held ? 'pause' : 'resume')
         answered()

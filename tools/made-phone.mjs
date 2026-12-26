@@ -114,7 +114,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     /** The disc: whether it can be reached, whether it is held, and the seconds each movement of the hand was. */
     reached: false, held: false, tape: 100, turns: /** @type {number[]} */ ([]),
     place: () => phone.held ? phone.at : phone.at + (phone.playing ? (performance.now() - phone.since) / 1000 : 0),
-    now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
+    now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.songs[phone.index]?.albumId ?? phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
     move(/** @type {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} */ to) {
       Object.assign(phone, { at: phone.place(), ...to, since: performance.now() })
       void tellPage({ event: 'now', ...phone.now() })
@@ -139,6 +139,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
       }
       return phone.ready ? phone.ready.then(start) : start()
     }
+    // A new order around the song that sounds, which goes on.
+    if (how.do === 'line' && phone.songs[phone.index]?.id === how.tracks[how.index]?.id) Object.assign(phone, { songs: how.tracks, index: how.index })
     if (how.do === 'artwork') phone.artwork = how.jpeg
     if (how.do === 'pause') phone.move({ playing: false, loading: false })
     if (how.do === 'resume') phone.move({ playing: true, loading: false })
