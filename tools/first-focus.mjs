@@ -25,6 +25,8 @@ for (const [screen, width, height, mobile] of SCREENS) {
       await app.page.waitForSelector('#music[open]')
       await app.page.waitForFunction(() => !/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled, { timeout: 30000 })
       assert.equal(await app.page.evaluate(() => document.activeElement?.id), 'music-title', `${screen} ${language}: initial focus`)
+      // Nothing is pressed there: a box round the title would pass for a field to write in.
+      assert.equal(await app.page.$eval('#music-title', (e) => getComputedStyle(e).outlineStyle), 'none', `${screen} ${language}: a box round the heading`)
       assert.equal(await app.page.$eval('#music', (e) => e.getAttribute('aria-labelledby')), 'music-title')
       await app.page.keyboard.press('Enter')
       assert.equal(await app.page.evaluate(() => document.documentElement.lang), language, 'Enter changes language')
@@ -69,5 +71,37 @@ for (const [screen, width, height, mobile] of SCREENS) {
       await app.close()
       await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     }
+  }
+}
+
+// The comics panel opens over the first one: a controller goes about the one in front, and back goes back from it.
+{
+  const data = await mkdtemp(join(tmpdir(), 'shelfworn-focus-'))
+  const library = await openLibrary({ data, before: '', find: async () => [] })
+  const comics = await openComics({ data })
+  const app = await openPage({ width: 1280, height: 800, gpu: false, query: 'light', first: true, library, comics })
+  try {
+    const { page } = app
+    const pad = async (/** @type {number} */ button) => {
+      await pulsePad(page, 'button', button)
+      await new Promise((resolve) => setTimeout(resolve, 300))
+    }
+    const at = () => page.evaluate(() => ({ inside: Boolean(document.activeElement?.closest('#comics')), says: document.activeElement?.textContent }))
+    await page.waitForSelector('#to-comics')
+    await plugPad(page, 'Test pad')
+    await page.focus('#to-comics')
+    await pad(0)
+    await page.waitForSelector('#comics[open] .add input:not([disabled])')
+    const first = await at()
+    assert.ok(first.inside, 'the comics panel does not take the focus')
+    await pad(15)
+    const next = await at()
+    assert.ok(next.inside && next.says !== first.says, `the controller does not move in the comics panel: ${JSON.stringify([first, next])}`)
+    await pad(1)
+    assert.deepEqual(await page.evaluate(() => [/** @type {HTMLDialogElement} */ (document.getElementById('comics')).open, /** @type {HTMLDialogElement} */ (document.getElementById('music')).open]), [false, true], 'back leaves the wrong panel')
+    console.log('ok a controller goes about the comics panel and back from it')
+  } finally {
+    await app.close()
+    await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 }

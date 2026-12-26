@@ -134,7 +134,8 @@ function firstController(time) {
   const directions = firstDirections.read(pressed, pad?.axes ?? [], time)
   const hit = (/** @type {number} */ i) => pressed[i] && !firstHeld[i]
   const stuck = /** @type {HTMLDialogElement | null} */ (document.getElementById('stuck'))
-  const activeDialog = stuck?.open ? stuck : consent.open ? consent : dialog
+  const comics = /** @type {HTMLDialogElement | null} */ (document.getElementById('comics'))
+  const activeDialog = stuck?.open ? stuck : consent.open ? consent : comics?.open ? comics : dialog
   if (activeDialog.open) {
     if (hit(1)) {
       if (activeDialog.dispatchEvent(new Event('cancel', { cancelable: true }))) activeDialog.close()
@@ -167,7 +168,13 @@ function draw() {
   }))
   for (const id of ['choose', 'browse', 'path', 'again']) $(id).toggleAttribute('disabled', busy)
   if (busy) browser.hidden = true
-  $('done').toggleAttribute('disabled', busy || !lines.some((l) => l.on))
+  $('done').toggleAttribute('disabled', busy || (!lines.some((l) => l.on) && !showComics))
+}
+/** What shows the comics that were read, the first time, when no folder of music is ticked. @type {(() => void) | null} */
+let showComics = null
+export function offerComics(/** @type {(() => void) | null} */ show) {
+  showComics = show
+  draw()
 }
 /** What `#music-retry` does, while what is said is that something failed. @type {(() => void) | null} */
 let redo = null
@@ -371,6 +378,7 @@ $('add').addEventListener('submit', (e) => {
 })
 $('done').addEventListener('click', async () => {
   if (busy) return
+  if (showComics && !lines.some((l) => l.on)) return showComics()
   const mine = ++turn
   const chosen = lines.filter((l) => l.on).map((l) => l.path)
   const sameFolders = onScreen !== null && chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])
