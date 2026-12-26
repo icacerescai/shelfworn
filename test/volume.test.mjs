@@ -392,3 +392,18 @@ test('a volume carries its prepared use marks on all outside materials and can r
 
   book.dispose()
 })
+
+test('the plain volume that stands in for a cover asks the graphics for no smaller sizes of its single pixel of wear', () => {
+  const image = /** @type {any} */ ({ width: 4, height: 4 })
+  const wearOfOne = (/** @type {import('../src/worn.js').VolumeWearPixels} */ marks) => {
+    const book = createVolumeObject(mangaRtl, { room: new Texture(), frontCover: image, dress: { spine: image, back: image, block: image, inside: image }, wearPixels: marks })
+    const cover = /** @type {any} */ (book.group.getObjectsByProperty('isMesh', true)).find((/** @type {any} */ m) => m.material.uniforms.uVolumeWearMap?.value)
+    const { generateMipmaps } = cover.material.uniforms.uVolumeWearMap.value
+    book.dispose()
+    return generateMipmaps
+  }
+  // With none, as before its cover comes; and with the one a failed worker leaves.
+  assert.equal(wearOfOne(/** @type {any} */ (undefined)), false)
+  assert.equal(wearOfOne({ data: new Uint8ClampedArray(4), width: 1, height: 1 }), false)
+  assert.equal(wearOfOne({ data: new Uint8ClampedArray(128 * 192 * 4), width: 128, height: 192 }), true)
+})
