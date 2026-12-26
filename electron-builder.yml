@@ -13,6 +13,9 @@ files:
   - LICENSE
   - licenses/**
   - '!node_modules/{sharp,@img,@emnapi,detect-libc,semver,tslib}/**'
+  - '!node_modules/pdfjs-dist/{legacy,types,cmaps,iccs,web,image_decoders}/**'
+  - '!node_modules/pdfjs-dist/build/!(pdf.min.mjs|pdf.worker.min.mjs)'
+  - '!node_modules/pdfjs-dist/wasm/!(openjpeg.wasm|jbig2.wasm|qcms_bg.wasm|LICENSE*)'
   - '!node_modules/three/{src,README.md}/**'
   - '!node_modules/three/build/!(three.module.js|three.core.js)'
   - '!**/*.d.ts'

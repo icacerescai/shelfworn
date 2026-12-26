@@ -1,30 +1,81 @@
 // The person's comics and manga: which folders they are in, and what each file says it is. They are only read. The app's
 // own folder keeps the folders chosen and what was read of each file, so that the next time only what changed is opened.
 import { createHash } from 'node:crypto'
-import { mkdir, readFile } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { mkdir, open as openFile, readFile } from 'node:fs/promises'
+import { basename, dirname, extname, join } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
 import { isIn, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
-import { ComicError } from './pages.mjs'
-import { openVolume } from './volume.mjs'
+import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
+import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
+import { unpackProgressOf } from './unpack-cache.mjs'
+import { openBook } from './volume.mjs'
 
-/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, author?: string, year?: number }} Shelved a volume as the shelf has it; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
+/** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `kind` is `'comic'` or `'book'`; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
 /**
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number }[] }} Status
- *   `others`: files of comics in formats that are not opened yet, and ZIPs with more than pictures; `broken`: those that are CBZ by name and cannot be read; `cloud`: those that are not on this device
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number }[] }} Status
+ *   `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
  */
-/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, author?: string, year?: number, trouble?: 'other' | 'broken' }} Known */
+/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large' }} Known */
 
-const READER = 2 // what is read of a file; another number reads all again
+const READER = 6 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
-const COMIC = /^\.(cbz|zip)$/i
-const OTHERS = /^\.(cbr|cb7|cbt|cba|rar|7z|pdf|epub)$/i
+const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
 
-/** `audio` and `image` here are only the two kinds that the scan keeps apart. @param {string} path */
-const kindOf = (path) => (COMIC.test(extname(path)) ? /** @type {const} */ ('audio') : OTHERS.test(extname(path)) ? /** @type {const} */ ('image') : null)
+/** `audio` = supported book/archive, `image` = known unsupported format, `cue` = loose picture or ComicInfo.xml for image folders. @param {string} path */
+const kindOf = (path) => (isSupportedPath(path) ? /** @type {const} */ ('audio') : isKnownOtherPath(path) ? /** @type {const} */ ('image') : (PICTURE.test(path) || isInfo(path)) && !skipped(basename(path)) ? /** @type {const} */ ('cue') : null)
+
+/**
+ * Turns scanned loose image files into image-folder volume candidates, skipping stray cover pictures in archive/series directories.
+ * @param {import('../scan.mjs').FileRecord[]} loose @param {import('../scan.mjs').FileRecord[]} archives @param {string} root
+ * @returns {import('../scan.mjs').FileRecord[]}
+ */
+function imageFoldersFrom(loose, archives, root) {
+  if (!loose.length) return []
+  const archiveDirs = new Set(archives.map((f) => pathKey(dirname(f.path))))
+  /** @type {Map<string, { dir: string, files: import('../scan.mjs').FileRecord[], pics: number, hasInfo: boolean }>} */
+  const byDir = new Map()
+  for (const f of loose) {
+    if (f.cloud) continue
+    const dir = dirname(f.path)
+    const key = pathKey(dir)
+    if (archiveDirs.has(key)) continue
+    let entry = byDir.get(key)
+    if (!entry) byDir.set(key, (entry = { dir, files: [], pics: 0, hasInfo: false }))
+    entry.files.push(f)
+    if (PICTURE.test(f.path)) entry.pics++
+    else if (isInfo(f.path)) entry.hasInfo = true
+  }
+  // If a parent folder has ComicInfo.xml and child image folders (no archives), group them into the parent volume.
+  const infoParents = [...byDir.values()].filter((g) => g.hasInfo).sort((a, b) => a.dir.length - b.dir.length)
+  for (const parent of infoParents) {
+    const pKey = pathKey(parent.dir)
+    for (const [key, child] of [...byDir]) {
+      if (key !== pKey && isIn(key, pKey)) {
+        parent.files.push(...child.files)
+        parent.pics += child.pics
+        byDir.delete(key)
+      }
+    }
+  }
+  const volumeKeys = [...archiveDirs, ...[...byDir.values()].filter((g) => g.pics > 0).map((g) => pathKey(g.dir))]
+  /** @type {import('../scan.mjs').FileRecord[]} */
+  const folders = []
+  for (const [key, group] of byDir) {
+    if (!group.pics) continue
+    // A single cover.jpg sitting in a series parent folder above actual volumes is not a 1-page comic.
+    if (group.pics === 1 && !group.hasInfo) {
+      const only = group.files.find((f) => PICTURE.test(f.path))
+      if (only && COVER_ONLY.test(basename(only.path)) && volumeKeys.some((other) => other !== key && isIn(other, key))) continue
+    }
+    const size = group.files.reduce((sum, f) => sum + f.size, 0)
+    const mtime = group.files.reduce((max, f) => Math.max(max, f.mtime), 0) + group.files.length * 1000
+    folders.push({ path: group.dir, root, size, mtime, kind: 'audio' })
+  }
+  return folders
+}
 const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathKey(path)).digest('hex').slice(0, 16)
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
@@ -47,12 +98,22 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   /** What was read of the files, one after another: an app that is closed half way goes on from here. */
   const keepKnown = () => (keeping = keeping.catch(() => {}).then(() => save(index, { reader: READER, files: Object.fromEntries(known) })))
   await mkdir(data, { recursive: true })
-  let folders = cleanFolders((await load(settings))?.folders)
+  const savedSettings = await load(settings)
+  let folders = cleanFolders(savedSettings?.folders)
+  /** User kind overrides (`'comic' | 'book'`) by volume ID, kept in settings without ever modifying the original file. @type {Map<string, import('./common.mjs').VolumeKind>} */
+  const kinds = new Map(
+    savedSettings?.kinds && typeof savedSettings.kinds === 'object'
+      ? Object.entries(savedSettings.kinds).filter(([, v]) => v === 'comic' || v === 'book')
+      : []
+  )
+  const saveSettings = () => save(settings, { folders, ...(kinds.size ? { kinds: Object.fromEntries(kinds) } : {}) })
   const kept = await load(index)
   /** By path. @type {Map<string, Known>} */
   let known = new Map(kept?.reader === READER && kept.files && typeof kept.files === 'object' ? Object.entries(kept.files) : [])
   /** @type {Shelved[]} */
   let volumes = []
+  /** Last scanned file list so user kind overrides rebuild the shelf immediately. @type {{ path: string, size: number, mtime: number }[]} */
+  let lastFiles = []
   /** Where each one is. @type {Map<string, { path: string, size: number, mtime: number }>} */
   let places = new Map()
   /** @type {Map<string, Partial<Status['folders'][number]>>} */
@@ -60,13 +121,26 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   /** @type {Status['phase']} */
   let phase = folders.length ? 'looking' : 'new'
   let [read, total, version, round] = [0, 0, 0, 0]
-  /** @type {Map<string, ReturnType<typeof openVolume>>} */
+  /** @type {Map<string, ReturnType<typeof openBook>>} */
   const open = new Map()
 
   /** @param {string} path @param {Known} it @returns {Shelved | null} */
-  const shelved = (path, it) => (it.trouble || !it.pages ? null : { id: idOf(path), series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null, mark: `${it.size}-${it.mtime}`, ...(it.author ? { author: it.author } : {}), ...(it.year ? { year: it.year } : {}) })
+  const shelved = (path, it) => {
+    if (it.trouble || !it.pages) return null
+    const id = idOf(path)
+    const kind = kinds.get(id) ?? it.kind ?? (it.book ? 'book' : 'comic')
+    return {
+      id, series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null,
+      mark: `${it.size}-${it.mtime}`, kind,
+      ...(it.author ? { author: it.author } : {}),
+      ...(it.year ? { year: it.year } : {}),
+      ...(it.mode ? { mode: it.mode } : {}),
+      ...(kind === 'book' ? { book: true } : {})
+    }
+  }
   /** @param {{ path: string, size: number, mtime: number }[]} files */
   function build(files) {
+    lastFiles = files
     const next = files.flatMap((f) => {
       const it = known.get(f.path)
       return it && it.size === f.size && it.mtime === f.mtime ? shelved(f.path, it) ?? [] : []
@@ -79,14 +153,17 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
 
   /** @param {{ path: string, size: number, mtime: number }} file @returns {Promise<Known | null>} null when it could not be told: it is tried again the next time */
   async function look({ path, size, mtime }) {
-    const zip = extname(path).toLowerCase() === '.zip'
+    const ext = extname(path).toLowerCase()
+    const looseZip = ext === '.zip' || ext === '.rar' || ext === '.7z'
     try {
-      const { volume: { series, number, title, pages, rtl, author, year }, strangers } = await openVolume(path, '')
-      if (zip && strangers) return { size, mtime, trouble: 'other' }
-      return { size, mtime, series, number, title, pages, rtl, author, year }
+      const { volume: { series, number, title, pages, rtl, kind, author, year, mode, book }, strangers } = await openBook(path, '')
+      if (looseZip && strangers) return { size, mtime, trouble: 'other' }
+      return { size, mtime, series, number, title, pages, rtl, kind, author, year, ...(mode ? { mode } : {}), ...(book ? { book } : {}) }
     } catch (error) {
       if (!(error instanceof ComicError)) return null
-      return { size, mtime, trouble: zip || error.code === 'unsupported_format' ? 'other' : 'broken' }
+      if (isProtectedError(error)) return { size, mtime, trouble: 'protected' }
+      if (error.code === 'archive_too_large') return { size, mtime, trouble: 'too_large' }
+      return { size, mtime, trouble: looseZip || error.code === 'unsupported_format' ? 'other' : 'broken' }
     }
   }
 
@@ -100,11 +177,15 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     for (const root of folders) {
       const got = await scan(root, { stopped, folders, kind: kindOf })
       if (stopped()) return
-      const here = got.files.filter((f) => f.kind === 'audio')
+      const archives = got.files.filter((f) => f.kind === 'audio')
+      const others = got.files.filter((f) => f.kind === 'image')
+      const loose = got.files.filter((f) => f.kind === 'cue')
+      const imageDirs = imageFoldersFrom(loose, [...archives, ...others], root)
+      const here = [...archives, ...imageDirs]
       files.push(...here.filter((f) => !f.cloud))
       found.set(root, {
         trouble: got.away ? 'away' : got.closed.includes(root) ? 'closed' : here.length ? null : 'empty',
-        others: got.files.length - here.length, cloud: here.filter((f) => f.cloud).length
+        others: others.length, cloud: here.filter((f) => f.cloud).length
       })
     }
     const todo = files.filter((f) => {
@@ -132,7 +213,9 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     if (stopped()) return
     for (const [root, says] of found) {
       const of = files.filter((f) => f.root === root).map((f) => known.get(f.path)?.trouble)
-      Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length })
+      const locked = of.filter((t) => t === 'protected').length
+      const huge = of.filter((t) => t === 'too_large').length
+      Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}) })
     }
     troubles = found
     build(files)
@@ -163,7 +246,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     if (!at || !volumes.some((v) => v.id === id)) return null
     if (await isStray(at.path, folders)) return null // changed for a link since it was found
     const key = `${id} ${at.size} ${at.mtime}`
-    const was = open.get(key) ?? openVolume(at.path, id)
+    const was = open.get(key) ?? openBook(at.path, id)
     open.delete(key)
     open.set(key, was)
     was.catch(() => open.delete(key))
@@ -186,14 +269,101 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     async setFolders(said) {
       folders = cleanFolders(said)
       troubles = new Map()
-      await save(settings, { folders })
+      await saveSettings()
       void refresh()
     },
-    /** One page, from 0; null when there is no such volume or page. @param {string} id @param {number} n @returns {Promise<{ bytes: Buffer, type: string } | null>} */
+    /** Lets the person override a volume's kind (`'comic'` or `'book'`, or `null` to reset to the file's default) and persists it in settings without modifying the original file. @param {string} id @param {import('./common.mjs').VolumeKind | null} kind */
+    async setKind(id, kind) {
+      if (typeof id !== 'string' || !id || id.length > 64) return false
+      if (kind !== 'comic' && kind !== 'book' && kind !== null) return false
+      if (kind === null) kinds.delete(id)
+      else kinds.set(id, kind)
+      await saveSettings()
+      build(lastFiles)
+      return true
+    },
+    /** One page, from 0; null when there is no such volume or page. For text books, page 0 returns the embedded cover if present. @param {string} id @param {number} n @returns {Promise<{ bytes: Buffer, type: string } | null>} */
     async page(id, n) {
       const comic = await opened(id)
-      if (!comic || !Number.isInteger(n) || n < 0 || n >= comic.volume.pages) return null
-      return comic.page(n)
+      if (!comic) return null
+      if (comic.mode === 'text') return n === 0 ? comic.cover() : null
+      if (!Number.isInteger(n) || n < 0 || n >= comic.volume.pages) return null
+      const out = await comic.page(n)
+      if (await comic.refreshMeta().catch(() => false)) {
+        const at = places.get(id)
+        if (at) {
+          const prev = known.get(at.path)
+          if (prev && !prev.trouble) {
+            known.set(at.path, {
+              ...prev,
+              series: comic.volume.series,
+              number: comic.volume.number,
+              title: comic.volume.title,
+              rtl: comic.volume.rtl,
+              ...(comic.volume.author ? { author: comic.volume.author } : {}),
+              ...(comic.volume.year ? { year: comic.volume.year } : {})
+            })
+            const cur = volumes.find((v) => v.id === id)
+            if (cur) {
+              Object.assign(cur, {
+                series: comic.volume.series,
+                number: comic.volume.number,
+                title: comic.volume.title,
+                rtl: comic.volume.rtl,
+                ...(comic.volume.author ? { author: comic.volume.author } : {}),
+                ...(comic.volume.year ? { year: comic.volume.year } : {})
+              })
+              version++
+              void keepKnown().catch(() => {})
+            }
+          }
+        }
+      }
+      return out
+    },
+    /** Live unpacking progress for large solid CBR/CB7 volumes on first read. @param {string} id */
+    progress(id) {
+      const at = places.get(id)
+      return at ? unpackProgressOf(at.path) : { busy: false, done: 0, total: 0, fraction: 0 }
+    },
+    /** Metadata and table of contents for a text book. @param {string} id */
+    async bookMeta(id) {
+      const comic = await opened(id)
+      if (!comic || comic.mode !== 'text') return null
+      const toc = (await comic.toc?.()) ?? []
+      return { format: comic.format, chapters: comic.chapters, pages: comic.volume.pages, title: comic.volume.title || comic.volume.series, author: comic.volume.author ?? '', rtl: Boolean(comic.volume.rtl), language: comic.language ?? null, toc }
+    },
+    /** One sanitized chapter of a text book, with local image URLs bound to `/api/book/:id/res/...`. @param {string} id @param {number} n */
+    async bookChapter(id, n) {
+      const comic = await opened(id)
+      if (!comic || comic.mode !== 'text' || !comic.chapter) return null
+      if (!Number.isInteger(n) || n < 0 || n >= comic.chapters) return null
+      const ch = await comic.chapter(n)
+      const html = ch.html.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/g, (_, pre, src, post) => `${pre}/api/book/${id}/res/${encodeURIComponent(src)}${post}`)
+      return { index: ch.index, title: ch.title, html, chapters: comic.chapters }
+    },
+    /** One embedded image resource of a text book. @param {string} id @param {string} href */
+    async bookResource(id, href) {
+      const comic = await opened(id)
+      if (!comic || comic.mode !== 'text' || !comic.resource) return null
+      return comic.resource(href)
+    },
+    /** A bounded byte slice of a volume's file (used for PDF range transport on PC and Android). @param {string} id @param {number} from @param {number} length */
+    async readRange(id, from, length) {
+      const at = places.get(id)
+      if (!at || !volumes.some((v) => v.id === id)) return null
+      if (!Number.isInteger(from) || !Number.isInteger(length) || from < 0 || length < 0 || length > (2 << 20)) return null
+      if (await isStray(at.path, folders)) return null
+      const fh = await openFile(at.path, 'r')
+      try {
+        const { size } = await fh.stat()
+        const want = Math.max(0, Math.min(length, size - from))
+        const buf = Buffer.alloc(want)
+        const { bytesRead } = want ? await fh.read(buf, 0, want, from) : { bytesRead: 0 }
+        return { bytes: buf.subarray(0, bytesRead), size }
+      } finally {
+        await fh.close()
+      }
     }
   }
 }

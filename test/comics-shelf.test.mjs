@@ -42,7 +42,7 @@ test('volumes in order, each with its direction, and what is not opened is count
   await Promise.all([
     book('all/Manga/Lamp/Lamp v10.cbz'), book('all/Manga/Lamp/Lamp v2.cbz'), book('all/Manga/Flip/Flip 1.cbz', [says('No')]), book('all/Comics/Bolt/Bolt 1.cbz'), book('all/Comics/Bolt/Bolt 2.cbz', [says('YesAndRightToLeft')]),
     book('all/Comic Manga/Mixed/Mixed 1.cbz'), book('all/Comic Manga/Mixed/Mixed 2.zip'), book('all/Comic Manga/Mixed/other.zip', [['program.exe', Buffer.from('x')]]),
-    put('all/Comics/Old/Old 1.cbr', 'Rar!'), put('all/Comics/Old/Old 2.pdf', '%PDF'), put('all/Comics/Old/really.cbz', 'Rar!\x1a\x07 and more than twenty-two bytes'), put('all/Comics/Old/broken.cbz', 'nothing at all, but long enough'), put('all/song.flac', 'x'), put('all/notes.txt', 'x')
+    put('all/Comics/Old/Old 1.cba', '**ACE**'), put('all/Comics/Old/Old 2.djvu', 'AT&TFORM'), put('all/Comics/Old/really.cbz', 'Rar!\x1a\x07 and more than twenty-two bytes'), put('all/Comics/Old/broken.cbz', 'nothing at all, but long enough'), put('all/song.flac', 'x'), put('all/notes.txt', 'x')
   ])
   const before = await Promise.all((await readdir(at, { recursive: true })).sort().map(async (name) => [name, (await stat(join(at, name))).mtimeMs]))
   const comics = await openComics({ data: join(root, 'data') })

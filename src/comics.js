@@ -2,6 +2,7 @@
 // and looked at shut, opening it until it is the open book of the reader, and back the same way. It is only loaded when there are some, and it knows nothing of the discs.
 import { Box3, Quaternion, Scene, Vector3 } from 'three'
 import { seeded } from './art.js'
+import { bookPictureOf, openBookReader } from './book-open.js'
 import { fill } from './library.js'
 import { openingsOf, openingWith, startOf } from './reader/book.js'
 import { createKeep } from './reader/keep.js'
@@ -39,6 +40,7 @@ const [TWO, FILLS] = [1.12, 0.975]
 const HAND = 3.4
 /** @param {Shelved} volume @param {boolean | null} rtl @returns {import('./volume/metrics.js').Kind} */
 export const kindOf = (volume, rtl) => {
+  if (volume.book) return 'book'
   const pages = effectivePages({ ...volume, rtl })
   return rtl || (rtl === null && pages >= BOUND) ? 'manga' : pages >= BOUND ? 'book' : 'comic'
 }
@@ -50,11 +52,7 @@ export function itemOf(volume) {
 }
 
 /** @param {Shelved} volume @param {number} n from 0 @returns {Promise<import('./reader/pages.js').Picture>} */
-async function pageOf({ id }, n) {
-  const answer = await fetch(`/api/comic/${id}/${n}`)
-  if (!answer.ok) throw new Error(`page ${n}: ${answer.status}`)
-  return { data: await answer.arrayBuffer(), width: 0, height: 0 }
-}
+const pageOf = (volume, n) => bookPictureOf(volume, n)
 const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 
 /**
@@ -703,18 +701,21 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const openReader = await load()
     if (out !== o || reader) return
     const rtl = rtlOf(volume)
-    reader = openReader({
-      into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id, volume.mark), music: music(),
-      volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), at: o.at },
-      picture: (_, n) => pageOf(volume, n),
-      left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
-      turned: (rtl) => setWay(volume.series, rtl),
-      tasted(to) {
-        Object.assign(tastes, to)
-        void keep.put('tastes', to).catch(() => {})
+    reader = await openBookReader({
+      volume, handheld, openPages: openReader, keep,
+      options: {
+        into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id, volume.mark), music: music(),
+        volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), at: o.at },
+        left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
+        turned: (rtl) => setWay(volume.series, rtl),
+        tasted(to) {
+          Object.assign(tastes, to)
+          void keep.put('tastes', to).catch(() => {})
+        }
       },
       closed: (last) => closed(o, last)
     })
+    if (out !== o) return reader?.end()
     // Once it is over the shelf, nobody sees the shelf.
     const root = document.querySelector('.reader')
     const mine = reader

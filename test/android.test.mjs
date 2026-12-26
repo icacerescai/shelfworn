@@ -186,11 +186,11 @@ test('the page made for Android asks for nothing outside, and carries the licenc
   const html = await readFile(join(web, 'index.html'), 'utf8')
   assert.match(html, /content-security-policy" content="default-src 'none'/)
   assert.doesNotMatch(html, /importmap|https?:\/\//)
-  for (const file of ['src/main.js', 'src/painter.js', 'library.js', 'models/case.glb', 'models/double.glb', 'font/schibsted-grotesk.woff2', 'font/literata-latin.woff2']) assert.ok((await stat(join(web, file))).size > 1000, file)
+  for (const file of ['src/main.js', 'src/painter.js', 'library.js', 'vendor/shelfworn-archive.wasm', 'vendor/pdfjs/build/pdf.min.mjs', 'vendor/pdfjs/build/pdf.worker.min.mjs', 'vendor/pdfjs/wasm/openjpeg.wasm', 'models/case.glb', 'models/double.glb', 'font/schibsted-grotesk.woff2', 'font/literata-latin.woff2']) assert.ok((await stat(join(web, file))).size > 1000, file)
   assert.doesNotMatch(await readFile(join(web, 'src/main.js'), 'utf8'), /stages print/, 'it carries the log of a build made to be measured')
   const licences = await readFile(join(web, 'licences.txt'), 'utf8')
   assert.ok(licences.startsWith(`Shelfworn ${version}\n`))
-  for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/]) assert.match(licences, what)
+  for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /libarchive 3\.8\.12/i, /XZ Utils/i, /zlib 1\.4/i, /bzip2 1\.0\.6/i, /OpenJPEG/i, /PDFium/i, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/]) assert.match(licences, what)
   // Whatever else esbuild puts in one day has to be named there too.
   assert.deepEqual(inside, ['base64-js', 'buffer', 'ieee754', 'three'])
 })

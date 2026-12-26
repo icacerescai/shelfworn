@@ -222,9 +222,9 @@ test('nothing runs in the page but its own files, nor in what it starts', async 
   assert.deepEqual(rules.get('default-src'), ["'none'"])
   // What is written in the page itself is let in by what it says, word for word.
   const own = [...String(page.bytes).matchAll(/<script(?![^>]*\ssrc=)[^>]*>([^]*?)<\/script>/g)].map(([, text]) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`)
-  assert.deepEqual(rules.get('script-src'), ["'self'", ...own])
-  // How the signature's drawing is placed is written on it. That runs nothing.
-  assert.ok(!/unsafe|https?:|\*/.test(String(page.policy).replace("style-src-attr 'unsafe-inline'", '')), page.policy)
+  assert.deepEqual(rules.get('script-src'), ["'self'", "'wasm-unsafe-eval'", ...own])
+  // How the signature's drawing is placed is written on it. That runs nothing; 'wasm-unsafe-eval' allows WebAssembly only, never JS eval.
+  assert.ok(!/unsafe|https?:|\*/.test(String(page.policy).replace("style-src-attr 'unsafe-inline'", '').replace(" 'wasm-unsafe-eval'", '')), page.policy)
   for (const what of ['base-uri', 'form-action', 'frame-ancestors']) assert.deepEqual(rules.get(what), ["'none'"], what)
   for (const worker of ['/src/painter.js', '/src/players/feeder.js']) assert.equal((await get(worker)).policy, page.policy, worker)
 })
