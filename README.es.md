@@ -1,6 +1,6 @@
 <p align="center"><a href="README.md"><img src="docs/readme/flag-gb.svg" height="13" alt=""> English</a> &nbsp;·&nbsp; <img src="docs/readme/flag-py.svg" height="13" alt=""> <b>Español</b></p>
 
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Cinco archivos de música se convierten, uno tras otro, en cinco CD en sus cajas."></picture></h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Cinco archivos de música y cómics se convierten, uno tras otro, en CD, un cómic y un manga."></picture></h1>
 
 <p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música y cómics en un estante 3D de discos y libros que podés agarrar, escuchar y leer.</p>
 
@@ -34,7 +34,7 @@ Elegí una carpeta de archivos CBZ para ver tus cómics y manga como libros en e
 
 ## Seis maneras de ver tu estante
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-es-dark.svg"><img src="docs/readme/4-views-es-light.svg" width="100%" alt="Los mismos discos pasan de una vista a otra: Cascada, Ola, Estante, Arco, Batea y Piso."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-es-dark.svg"><img src="docs/readme/4-views-es-light.svg" width="100%" alt="CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Arco, Batea y Piso."></picture>
 
 Teclas `1` a `6`, o los botones de abajo. Ordenalos por artista, álbum o año. `−` muestra más discos a la vez, y `0` vuelve al tamaño normal.
 
@@ -98,6 +98,6 @@ En inglés:
 
 ## Guardalo cuando termines
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/6-back-es-dark.svg"><img src="docs/readme/6-back-es-light.svg" width="100%" alt="Un estante de lomos. La caja que suena sobresale un poco de la fila, y vuelve a su lugar cuando la música para."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/6-back-es-dark.svg"><img src="docs/readme/6-back-es-light.svg" width="100%" alt="Un estante de lomos de CD y manga. La caja que suena sobresale un poco de la fila, y vuelve a su lugar cuando la música para."></picture>
 
 <p align="center"><b>O dejalo afuera. Es tu estante.</b></p>
