@@ -13,8 +13,8 @@ const TALLEST = {
 }
 /** A manga is not as much smaller than a comic as it really is, or its cover would not be seen. */
 const SMALLER = 0.88
-/** The thickness of what is thin, at least, once on the shelf: a stapled comic would be a line. */
-const THIN = 0.42
+/** The thickness of what is thin, at least, once on the shelf: a stapled comic would be a line. Where only the spines are seen, enough for its name to be read. @type {(view: { spines?: boolean }) => number} */
+const thinIn = (view) => (view.spines ? 0.7 : 0.42)
 
 /**
  * What a volume's own centimetres are multiplied by, and how far up its middle goes, in the row's. @param {VolumeMetrics} m @param {import('../layouts.js').Mix} mix
@@ -23,5 +23,8 @@ const THIN = 0.42
 export function standing(m, mix) {
   const tall = share(mix, (v) => TALLEST[v.id]?.tall ?? 14) * (m.height < 20 ? SMALLER : 1)
   const k = tall / m.height
-  return { scale: [k, k, Math.max(k, THIN / m.thickness)], up: (tall / 2 - FOOT) * share(mix, (v) => TALLEST[v.id]?.stands ?? 0) }
+  return { scale: [k, k, Math.max(k, share(mix, thinIn) / m.thickness)], up: (tall / 2 - FOOT) * share(mix, (v) => TALLEST[v.id]?.stands ?? 0) }
 }
+
+/** How thick a volume looks where only spines are seen, in its own centimetres: its letters are drawn for that. @param {VolumeMetrics} m */
+export const thickInRow = (m) => Math.max(m.thickness, (thinIn({ spines: true }) * m.height) / (TALLEST.shelf.tall * (m.height < 20 ? SMALLER : 1)))

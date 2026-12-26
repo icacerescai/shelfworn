@@ -1,6 +1,6 @@
-// node tools/comics/walk.mjs [phone|pc] [manga|comic|ask|rest ...]: goes the whole way as a person does, with real touches, mouse
-// and keys: a volume is taken out of the shelf, its pages are turned, it is closed, and it opens again where it was left,
-// while a disc goes on sounding. One hidden Chrome at a time, without the graphics card.
+// node tools/comics/walk.mjs [phone|pc] [hand|manga|comic|ask|rest ...]: goes the whole way as a person does, with real touches, mouse
+// and keys: a volume is taken out of the shelf to the hand, turned and looked at, opened, its pages are turned, it is closed, and
+// it opens again where it was left, while a disc goes on sounding. One hidden Chrome at a time, without the graphics card.
 import assert from 'node:assert/strict'
 import process from 'node:process'
 import { openApp, settled, wait } from './app.mjs'
@@ -71,16 +71,27 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
     })
     await tap(at.x, at.y)
   }
-  const open = async (/** @type {string} */ title) => {
+  /** To the hand, and no further: there it stays, shut. @param {string} title */
+  async function toHand(title) {
     await takeOut(title)
+    return until((s) => s?.holds === 'hand' && s.out.phase === 'held', `${title} does not come to the hand`)
+  }
+  const open = async (/** @type {string} */ title) => {
+    await toHand(title)
+    await tap(.../** @type {[number, number]} */ (await ev(() => [innerWidth / 2, innerHeight / 2])))
     const s = await until((s) => s?.holds === 'reading' && still(s), `${title} does not open`)
     await wait(300)
     return s.reader
   }
-  /** Closes it as each does: the Back of Android, or Escape. */
+  /** One step back, as each does it: the Back of Android, or Escape. */
+  const stepBack = () => (phone ? /** @type {any} */ (app).tellPage({ event: 'back' }) : page.keyboard.press('Escape'))
+  /** From its pages to the hand, and from there to the shelf. */
   async function close() {
-    if (phone) await /** @type {any} */ (app).tellPage({ event: 'back' })
-    else await page.keyboard.press('Escape')
+    if ((await comics()).holds === 'reading') {
+      await stepBack()
+      await until((s) => s.holds === 'hand' && s.out.phase === 'held' && s.out.cover === 0, 'it does not come back to the hand')
+    }
+    await stepBack()
     await until((s) => !s.holds && !s.going, 'it does not go back')
   }
 
@@ -125,8 +136,57 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
     const sounding = await now()
     if (phone) assert.equal(sounding.playing, true)
 
+    if (on('hand', ['hand', 'manga', 'comic', 'ask', 'rest'])) {
+      await check(`${where}: in the hand it stays shut, is turned to its back and held closer, and goes back unread; Read opens it`, async () => {
+        await toHand('The Lamp at Kilometre Nine 2')
+        const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewport())
+        const facing = () => ev(() => /** @type {any} */ (window).cds.comics.facing())
+        const shown = () => ev(() => ['views', 'close-up', 'read', 'play'].filter((id) => (/** @type {HTMLElement} */ (document.getElementById(id)).getClientRects().length > 0)))
+        assert.deepEqual(await shown(), ['close-up', 'read'])
+        const from = await facing()
+        const [x, y] = [width * 0.3, height * 0.5]
+        if (phone) {
+          await send('touchStart', [[x, y]])
+          for (let i = 1; i <= 10; i++) {
+            await wait(16)
+            await send('touchMove', [[x + i * width * 0.05, y]])
+          }
+          await wait(120)
+          await send('touchEnd', [])
+        } else {
+          await page.mouse.move(x, y)
+          await page.mouse.down()
+          for (let i = 1; i <= 10; i++) await page.mouse.move(x + i * width * 0.05, y)
+          await wait(120)
+          await page.mouse.up()
+        }
+        const turned = (await facing()).yaw - from.yaw
+        assert.ok(turned > 1, `it turns with the hand: ${turned}`)
+        assert.equal((await comics()).holds, 'hand', 'a drag does not open it')
+        if (phone) {
+          await send('touchStart', [[width * 0.4, y], [width * 0.6, y]])
+          for (let i = 1; i <= 6; i++) await send('touchMove', [[width * (0.4 - i * 0.04), y], [width * (0.6 + i * 0.04), y]])
+          await send('touchEnd', [])
+        } else {
+          await page.keyboard.press('+')
+          await page.keyboard.press('+')
+          await page.keyboard.press('ArrowLeft')
+        }
+        assert.ok((await comics()).out.closer > 1.3, 'it comes closer')
+        await tap(width * 0.04, height * 0.5) // beside it there is nothing, though the shelf is behind
+        await wait(150)
+        assert.equal((await comics()).holds, 'hand')
+        await close()
+        assert.equal(await ev(() => document.querySelectorAll('.reader').length), 0)
+        await toHand('The Lamp at Kilometre Nine 2')
+        await ev(() => /** @type {HTMLElement} */ (document.getElementById('read')).click())
+        await until((s) => s.holds === 'reading' && still(s), 'Read does not open it')
+        await close()
+      })
+    }
+
     for (const [kind, title, rtl] of /** @type {const} */ ([['manga', 'The Lamp at Kilometre Nine 2', true], ['comic', 'Bolt and Biscuit 3', false]])) {
-      if (!on(kind, ['manga', 'comic', 'ask', 'rest'])) continue
+      if (!on(kind, ['hand', 'manga', 'comic', 'ask', 'rest'])) continue
       await check(`${where}: ${kind}, read ${rtl ? 'right to left' : 'left to right'}: out of the shelf, four pages on, one back, closed, and again at the same page`, async () => {
         const first = await open(title)
         assert.equal(first.rtl, rtl, 'the way it is read')
@@ -155,17 +215,20 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       })
     }
 
-    if (on('ask', ['manga', 'comic', 'ask', 'rest'])) {
+    if (on('ask', ['hand', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: a series that nothing says how to read is asked about once, and the others of it follow`, async () => {
-        await takeOut('Paper Boats 1')
-        await page.waitForFunction(() => document.querySelector('.comic-ask[open]'), { timeout: 8000 })
+        const read = async () => {
+          await tap(.../** @type {[number, number]} */ (await ev(() => [innerWidth / 2, innerHeight / 2])))
+          await page.waitForFunction(() => document.querySelector('.comic-ask[open]'), { timeout: 8000 })
+        }
+        await toHand('Paper Boats 1')
+        await read()
         assert.match(await ev(() => document.querySelector('.comic-ask')?.textContent ?? ''), /Paper Boats/)
-        // Not said: it goes back, and nothing is decided.
-        if (phone) await /** @type {any} */ (app).tellPage({ event: 'back' })
-        else await page.keyboard.press('Escape')
-        await until((s) => !s.holds && !s.going, 'it does not go back')
-        await takeOut('Paper Boats 1')
-        await page.waitForFunction(() => document.querySelector('.comic-ask[open]'), { timeout: 8000 })
+        // Not said: it stays in the hand, and nothing is decided.
+        await stepBack()
+        await until((s) => s.holds === 'hand', 'it does not stay in the hand')
+        await wait(200)
+        await read()
         await page.click('.comic-ask button:first-of-type')
         const s = await until((s) => s.holds === 'reading' && still(s), 'it does not open')
         assert.equal(s.reader.rtl, true)
@@ -177,7 +240,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       })
     }
 
-    if (on('rest', ['manga', 'comic', 'ask', 'rest'])) {
+    if (on('rest', ['hand', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: all together, each opens as it is, and after starting again the shelf and the place are the same`, async () => {
         await ev(() => /** @type {any} */ (window).cds.showCollection('all'))
         await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'all', { timeout: 8000 })

@@ -108,7 +108,7 @@ function buildSoftCover({ width, height, thickness, spineSide, bevel, front, hin
   const xs = []
   for (let i = 0; i <= segsX; i++) {
     const t = i / segsX
-    // Cluster extra detail near spine crease (t ~ 0.05) and soft fore-edge (t ~ 0.98)
+    // Closer together by the spine
     const u = i === segsX ? 1 : t < 0.15 ? t * 0.55 : t
     xs.push(u)
   }
@@ -124,19 +124,13 @@ function buildSoftCover({ width, height, thickness, spineSide, bevel, front, hin
       const ux = xs[i]
       const x = xStart + dir * (ux * width)
       const edgeX = i === xs.length - 1 ? 1 : 0
-      // Subtle recessed groove right beside the spine hinge (t ~ 0.055)
-      const groove = Math.exp(-(((ux - 0.055) / 0.024) ** 2)) * 0.022
       const drop = (edgeX ? bevel * 0.75 : 0) + (edgeY ? bevel * 0.75 : 0)
-      const z = zFace + zSign * (-groove - drop)
+      const z = zFace + zSign * -drop
 
-      // Smoothly tilted normal at the soft jacket edges & hinge crease
-      let nx = edgeX * dir * 0.52
-      let ny = edgeY * 0.52
-      let nz = zSign * (1 - 0.15 * (Math.abs(edgeX) + Math.abs(edgeY)))
-      // Hinge groove normal perturbation
-      if (ux > 0.02 && ux < 0.09) {
-        nx += dir * ((ux - 0.055) / 0.024) * 0.12
-      }
+      // Smoothly tilted normal at the soft jacket edges
+      const nx = edgeX * dir * 0.52
+      const ny = edgeY * 0.52
+      const nz = zSign * (1 - 0.15 * (Math.abs(edgeX) + Math.abs(edgeY)))
       const len = Math.hypot(nx, ny, nz) || 1
       pos.push(x, y, z)
       nor.push(nx / len, ny / len, nz / len)
@@ -428,12 +422,15 @@ export function createMangaGeometry(m) {
   return { spine, backCover, frontCover, pageBlock, innerBoard, flap, edgeCap, backFlap, firstPage }
 }
 
+/** How thick a stapled comic is at its fold, by its own thickness. */
+const FOLD = 0.8
+
 /**
  * Builds a supple, slightly curved comic sheet (front cover, back cover, or interior cover)
  * with saddle-stitch spine pillowing and a gentle deterministic paper curve.
- * @param {{ width: number, height: number, thickness: number, spineSide: -1 | 1, curve: number, front: boolean, hingeOrigin: boolean, zOffset?: number }} o
+ * @param {{ width: number, height: number, thickness: number, spineSide: -1 | 1, curve: number, front: boolean, hingeOrigin: boolean, zOffset?: number, behind?: boolean }} o `behind`: the other side of that same sheet
  */
-function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, front, hingeOrigin, zOffset = 0 }) {
+function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, front, hingeOrigin, zOffset = 0, behind = false }) {
   const dir = -spineSide
   const xStart = hingeOrigin ? 0 : spineSide * (width / 2)
   const halfH = height / 2
@@ -449,7 +446,7 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
 
   const zAt = (/** @type {number} */ u, /** @type {number} */ v) => {
     // Saddle-stitch pinched spine profile: rounds cleanly into the folded spine at u = 0
-    const spinePinch = Math.pow(Math.min(1, u / 0.09), 0.55)
+    const spinePinch = FOLD + (1 - FOLD) * Math.sqrt(Math.min(1, u / 0.07))
     // Gentle organic paper wave/bow across width and subtly along height
     const bow = Math.sin(u * Math.PI) * curve * (0.78 + 0.22 * Math.cos((v - 0.5) * Math.PI))
     // Slight flutter near the outer fore-edge corner
@@ -472,7 +469,7 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
       const dzdv = (zAt(u, Math.min(1, v + eps)) - zAt(u, Math.max(0, v - eps))) / (Math.min(1, v + eps) - Math.max(0, v - eps))
       const dzdx = (dzdu / width) * dir
       const dzdy = dzdv / height
-      const sign = front ? 1 : -1
+      const sign = front !== behind ? 1 : -1
       let nx = -dzdx * sign
       let ny = -dzdy * sign
       let nz = sign
@@ -480,10 +477,7 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
 
       pos.push(x, y, z)
       nor.push(nx / len, ny / len, nz / len)
-      const coverU = front
-        ? (spineSide === -1 ? u : 1 - u)
-        : (spineSide === -1 ? 1 - u : u)
-      uv.push(coverU, v)
+      uv.push((front !== behind) === (spineSide === -1) ? u : 1 - u, v)
       bend.push(u)
     }
   }
@@ -495,7 +489,7 @@ function buildCurvedComicSheet({ width, height, thickness, spineSide, curve, fro
       const b = a + 1
       const c = a + cols + 1
       const d = a + cols
-      if ((front && dir > 0) || (!front && dir < 0)) {
+      if ((front !== behind) === dir > 0) {
         idx.push(a, b, c, a, c, d)
       } else {
         idx.push(a, c, b, a, d, c)
@@ -538,7 +532,7 @@ function buildComicSpine(m) {
       const u = i / segsZ
       const zNorm = s === -1 ? -1 + 2 * u : 1 - 2 * u
       const angle = (u - 0.5) * Math.PI
-      const z = zNorm * halfD * 0.65
+      const z = zNorm * halfD * FOLD
       const x = s * (halfW + Math.cos(angle) * bulge)
       let nx = s * Math.cos(angle * 0.9)
       let nz = Math.sin(angle * 0.9) * (s === -1 ? 1 : -1)
@@ -577,9 +571,9 @@ function buildComicSpine(m) {
 function buildComicStaples(m) {
   const s = m.spineSide
   const xBase = s * (m.width / 2 + m.thickness * 0.22 + 0.012)
-  const stapleLen = 1.25
-  const wireHalfW = 0.042
-  const wireHeight = 0.045
+  const stapleLen = 1.15
+  const wireHalfW = 0.024
+  const wireHeight = 0.022
   const parts = []
 
   for (const cy of m.staples) {
@@ -626,9 +620,10 @@ export function createComicGeometry(m) {
     thickness: m.thickness,
     spineSide: m.spineSide,
     curve: m.curve,
-    front: false,
+    front: true,
+    behind: true,
     hingeOrigin: true,
-    zOffset: m.thickness * 0.5 - 0.03
+    zOffset: -0.02
   })
   const backCover = buildCurvedComicSheet({
     width: m.width,
@@ -643,4 +638,35 @@ export function createComicGeometry(m) {
   const firstPage = buildFirstPage(m)
 
   return { spine, staples, frontCover, innerCover, backCover, pageBlock, firstPage }
+}
+
+/** How far round a volume its shadow goes, in centimetres. */
+const SHADE = 1.3
+/**
+ * The rim of the shadow a volume leaves on what is behind it: from under its back, where it is dark, out to where nothing of it is left.
+ * @param {VolumeMetrics} m
+ */
+export function createShadowGeometry(m) {
+  const [x, y, z] = [m.width / 2, m.height / 2, -m.thickness / 2 - 0.02]
+  /** @type {number[]} */
+  const pos = []
+  /** @type {number[]} */
+  const dark = []
+  /** @type {number[]} */
+  const idx = []
+  // Round each corner in three steps, and straight from one to the next.
+  const round = [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].flatMap(([sx, sy, q]) => [0, 1, 2, 3].map((k) => ({ sx, sy, turn: (q + k / 3) * (Math.PI / 2) })))
+  for (const { sx, sy, turn } of round) {
+    pos.push(sx * (x - 0.3), sy * (y - 0.3), z, sx * x + Math.cos(turn) * 0.32 * SHADE, sy * y + Math.sin(turn) * 0.32 * SHADE, z, sx * x + Math.cos(turn) * SHADE, sy * y + Math.sin(turn) * SHADE, z)
+    dark.push(1, 0.52, 0)
+  }
+  for (let i = 0; i < round.length; i++) for (const k of [0, 1]) {
+    const [a, b] = [i * 3 + k, ((i + 1) % round.length) * 3 + k]
+    idx.push(a, a + 1, b + 1, a, b + 1, b)
+  }
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  geo.setAttribute('dark', new Float32BufferAttribute(dark, 1))
+  geo.setIndex(idx)
+  return geo
 }

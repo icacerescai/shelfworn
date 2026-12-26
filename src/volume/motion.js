@@ -1,5 +1,5 @@
-// Take-out and opening choreography: off the shelf, turn to face the viewer, open cover to the first pages,
-// ending flat and aligned for the reader to take over. Fully interruptible at any instant without snapping.
+// Taking a volume out, holding it and opening it: off the shelf to the hand, where it is turned and looked at closed; from
+// there to the pages, flat, for the reader to take over; and back the same way. It can be sent elsewhere at any moment.
 // Pure math: no WebGL here, so node --test can check it.
 import { Euler, Quaternion, Vector3 } from 'three'
 import { pull } from '../spring.js'
@@ -11,149 +11,124 @@ import { DEG, easeOut } from '../views/pose.js'
  */
 
 /**
+ * Where it is, or where it goes. `shelf`, `held` and `open` are places where nothing moves by itself; `taking`, `opening`,
+ * `shutting` and `closing` are the ways to the hand, to the pages, back to the hand and back to the shelf.
+ * @typedef {'shelf' | 'taking' | 'held' | 'opening' | 'open' | 'shutting' | 'closing'} Phase
+ */
+/**
  * @typedef {{
- *   phase: 'shelf' | 'opening' | 'open' | 'closing',
- *   pull: number,
- *   pullSpeed: number,
- *   turn: number,
- *   turnSpeed: number,
- *   cover: number,
- *   coverSpeed: number,
- *   elapsed: number,
- *   covers: number
- * }} OpenState `covers`: 1 when its cover opens, 0 when it is left at its cover, which then is the page itself
+ *   phase: Phase,
+ *   pull: number, pullSpeed: number,
+ *   turn: number, turnSpeed: number,
+ *   near: number, nearSpeed: number,
+ *   cover: number, coverSpeed: number,
+ *   covers: number,
+ *   yaw: number, pitch: number, yawSpeed: number, pitchSpeed: number,
+ *   close: number, closer: number
+ * }} OpenState `pull`: out of the row; `turn`: facing the viewer; `near`: from the hand, 0, to where it is read, 1; `cover`: how
+ *   far it is open; `covers`: 1 when its cover opens, 0 when it is left at its cover, which then is the page itself; `yaw` and
+ *   `pitch`: how the hand turned it, in radians; `close`: how many times closer it is held, on its way to `closer`
  */
 
 /**
- * @typedef {{
- *   position: Vector3,
- *   quaternion: Quaternion,
- *   coverAngle: number,
- *   coverFlex: number,
- *   pageSpread: number,
- *   flatness: number,
- *   readyForReader: boolean,
- *   progress: number
- * }} OpenPose
+ * @typedef {{ position: Vector3, quaternion: Quaternion, coverAngle: number, coverFlex: number, flatness: number }} OpenPose
+ * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number }} ReadingFrame
  */
+
+/** The most it is turned up or down, and the closest it is held. */
+const [STEEP, CLOSEST] = [1.35, 2.6]
+
+/** On the shelf. @param {boolean} [covers] whether its cover opens too @returns {OpenState} */
+export const createOpenState = (covers = true) => ({
+  phase: 'shelf', pull: 0, pullSpeed: 0, turn: 0, turnSpeed: 0, near: 0, nearSpeed: 0, cover: 0, coverSpeed: 0, covers: covers ? 1 : 0,
+  yaw: 0, pitch: 0, yawSpeed: 0, pitchSpeed: 0, close: 1, closer: 1
+})
+
+/** To the hand, from the shelf or on its way back to it. @param {OpenState} state */
+export const beginTake = (state) => Object.assign(state, { phase: 'taking' })
+/** From the hand to its pages. @param {OpenState} state */
+export const beginOpen = (state) => Object.assign(state, { phase: 'opening', closer: 1 })
+/** From its pages to the hand. @param {OpenState} state */
+export const beginShut = (state) => Object.assign(state, { phase: 'shutting' })
+/** To the shelf, from wherever it is. @param {OpenState} state */
+export const beginClose = (state) => (state.phase === 'shelf' ? state : Object.assign(state, { phase: 'closing', closer: 1 }))
+
+/** The hand turns it: so much, and as fast as it goes on once let go. @param {OpenState} state @param {number} yaw @param {number} pitch @param {number} dt */
+export function turnBy(state, yaw, pitch, dt) {
+  state.yaw += yaw
+  state.pitch = Math.max(-STEEP, Math.min(STEEP, state.pitch + pitch))
+  state.yawSpeed = state.yawSpeed * 0.6 + (yaw / dt) * 0.4
+  state.pitchSpeed = state.pitchSpeed * 0.6 + (pitch / dt) * 0.4
+}
+/** It is held closer, or less. @param {OpenState} state @param {number} times @returns {number} how much of it was done */
+export function holdCloser(state, times) {
+  const was = state.closer
+  state.closer = Math.max(1, Math.min(CLOSEST, was * times))
+  return state.closer / was
+}
+
+/** What each way wants of each part, by how far the others are. @type {Record<Exclude<Phase, 'shelf' | 'held' | 'open'>, (s: OpenState) => { pull: number, turn: number, near: number, cover: number, free: boolean, then: Phase }>} */
+const WAYS = {
+  // It turns as soon as it is out of the row.
+  taking: (s) => ({ pull: 1, turn: s.pull > 0.28 ? 1 : 0, near: 0, cover: 0, free: true, then: 'held' }),
+  // The cover opens as it comes to face the viewer.
+  opening: (s) => ({ pull: 1, turn: s.pull > 0.28 ? 1 : 0, near: s.turn > 0.62 ? 1 : 0, cover: s.near > 0.3 ? s.covers : 0, free: false, then: 'open' }),
+  shutting: (s) => ({ pull: 1, turn: 1, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: true, then: 'held' }),
+  // Shut first, so that it goes through none of its neighbours.
+  closing: (s) => ({ pull: s.turn < 0.35 ? 0 : s.pull, turn: s.cover < 0.35 ? 0 : s.turn, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: false, then: 'shelf' })
+}
+/** A turn is over: it goes back straight by the short way. @param {number} angle */
+const short = (angle) => angle - Math.PI * 2 * Math.round(angle / (Math.PI * 2))
 
 /**
- * @typedef {{
- *   fov: number,
- *   aspect: number,
- *   singlePage?: boolean,
- *   margin?: number
- * }} ReadingFrame
+ * Moves it on by `dt` seconds. @param {OpenState} state @param {number} dt @param {boolean} [held] a hand has it now: it does not go on by itself
+ * @returns {boolean} whether something still moves
  */
-
-/** Creates an idle state resting on the shelf. @param {boolean} [covers] whether its cover opens too @returns {OpenState} */
-export function createOpenState(covers = true) {
-  return {
-    phase: 'shelf',
-    pull: 0,
-    pullSpeed: 0,
-    turn: 0,
-    turnSpeed: 0,
-    cover: 0,
-    coverSpeed: 0,
-    elapsed: 0,
-    covers: covers ? 1 : 0
-  }
-}
-
-/** Starts (or resumes) taking the volume out and opening it. Safe to call mid-close. @param {OpenState} state */
-export function beginOpen(state) {
-  state.phase = 'opening'
-  return state
-}
-
-/** Interrupts opening (or closes an open volume) and returns it smoothly to its shelf pose. @param {OpenState} state */
-export function beginClose(state) {
-  if (state.phase !== 'shelf') state.phase = 'closing'
-  return state
-}
-
-/**
- * Advances the spring-driven opening choreography by `dt` seconds.
- * Opening cascades: pull out -> turn upright -> swing cover open to flat.
- * Closing reverses cleanly: cover shuts first so it never clips neighbours on re-entry -> turn -> slide back.
- * @param {OpenState} state
- * @param {number} dt seconds
- * @returns {boolean} true while still moving
- */
-export function stepOpen(state, dt) {
+export function stepOpen(state, dt, held = false) {
   const step = Math.min(0.05, Math.max(0, dt))
-  if (step === 0) return state.phase === 'opening' || state.phase === 'closing'
-  state.elapsed += step
+  const way = state.phase in WAYS ? WAYS[/** @type {keyof typeof WAYS} */ (state.phase)](state) : null
+  if (step === 0) return way !== null
+  let moves = Math.abs(state.closer - state.close) > 0.0005
+  state.close = moves ? state.close + (state.closer - state.close) * (1 - Math.exp(-11 * step)) : state.closer
 
-  // Slightly brisker than default spring rate so taking a volume feels snappy and immediate (under ~0.95s).
-  const fast = step * 1.45
-  const coverDt = step * 1.35
+  if (way && !way.free) {
+    state.yaw = short(state.yaw)
+    for (const [at, speed] of /** @type {const} */ ([['yaw', 'yawSpeed'], ['pitch', 'pitchSpeed']])) [state[at], state[speed]] = pull(state[at], state[speed], 0, step * 1.6)
+  } else if (!held && Math.abs(state.yawSpeed) + Math.abs(state.pitchSpeed) > 0.002) {
+    const slower = Math.exp(-3.2 * step)
+    state.yaw += state.yawSpeed * step
+    state.pitch = Math.max(-STEEP, Math.min(STEEP, state.pitch + state.pitchSpeed * step))
+    state.yawSpeed *= slower
+    state.pitchSpeed *= slower
+    moves = true
+  } else if (!held) state.yawSpeed = state.pitchSpeed = 0
+  if (!way) return moves
 
-  if (state.phase === 'opening') {
-    const [p, ps] = pull(state.pull, state.pullSpeed, 1, fast)
-    state.pull = p
-    state.pullSpeed = ps
+  const [fast, folds] = [step * 1.45, step * (state.phase === 'opening' ? 1.35 : 1.7)]
+  ;[state.pull, state.pullSpeed] = pull(state.pull, state.pullSpeed, way.pull, fast)
+  ;[state.turn, state.turnSpeed] = pull(state.turn, state.turnSpeed, way.turn, fast)
+  ;[state.near, state.nearSpeed] = pull(state.near, state.nearSpeed, way.near, fast)
+  ;[state.cover, state.coverSpeed] = pull(state.cover, state.coverSpeed, way.cover, folds)
+  const last = WAYS[/** @type {keyof typeof WAYS} */ (state.phase)](state)
+  const there = (/** @type {'pull' | 'turn' | 'near' | 'cover'} */ part) => Math.abs(state[part] - last[part]) < 0.002
+  const ends = state.phase === 'closing' ? { pull: 0, turn: 0, near: 0, cover: 0 } : last
+  if (!(['pull', 'turn', 'near', 'cover'].every((part) => there(/** @type {any} */ (part)) && Math.abs(state[/** @type {'pull'} */ (part)] - ends[/** @type {'pull'} */ (part)]) < 0.002) && Math.abs(state.coverSpeed) + Math.abs(state.pullSpeed) < 0.02)) return true
+  if (!last.free && Math.abs(state.yaw) + Math.abs(state.pitch) > 0.002) return true
+  Object.assign(state, { pull: ends.pull, turn: ends.turn, near: ends.near, cover: ends.cover, pullSpeed: 0, turnSpeed: 0, nearSpeed: 0, coverSpeed: 0, phase: last.then })
+  if (!last.free) Object.assign(state, { yaw: 0, pitch: 0, yawSpeed: 0, pitchSpeed: 0, close: 1 })
+  return moves
+}
 
-    // Start turning as soon as it clears the shelf row (~30% pulled out).
-    const turnGoal = state.pull > 0.28 ? 1 : 0
-    const [t, ts] = pull(state.turn, state.turnSpeed, turnGoal, fast)
-    state.turn = t
-    state.turnSpeed = ts
-
-    // Open cover once mostly facing the viewer (~62% turned).
-    const coverGoal = state.turn > 0.62 ? state.covers : 0
-    const [c, cs] = pull(state.cover, state.coverSpeed, coverGoal, coverDt)
-    state.cover = c
-    state.coverSpeed = cs
-
-    if (
-      Math.abs(1 - state.pull) < 0.002 &&
-      Math.abs(1 - state.turn) < 0.002 &&
-      Math.abs(state.covers - state.cover) < 0.002 &&
-      Math.abs(state.coverSpeed) < 0.01
-    ) {
-      state.pull = state.turn = 1
-      state.cover = state.covers
-      state.pullSpeed = state.turnSpeed = state.coverSpeed = 0
-      state.phase = 'open'
-      return false
-    }
-    return true
-  }
-
-  if (state.phase === 'closing') {
-    const [c, cs] = pull(state.cover, state.coverSpeed, 0, coverDt * 1.25)
-    state.cover = c
-    state.coverSpeed = cs
-
-    // Turn back to shelf orientation once cover is mostly shut (< 0.35).
-    const turnGoal = state.cover < 0.35 ? 0 : state.turn
-    const [t, ts] = pull(state.turn, state.turnSpeed, turnGoal, fast)
-    state.turn = t
-    state.turnSpeed = ts
-
-    // Slide back into slot once aligned (< 0.35).
-    const pullGoal = state.turn < 0.35 ? 0 : state.pull
-    const [p, ps] = pull(state.pull, state.pullSpeed, pullGoal, fast)
-    state.pull = p
-    state.pullSpeed = ps
-
-    if (
-      Math.abs(state.pull) < 0.002 &&
-      Math.abs(state.turn) < 0.002 &&
-      Math.abs(state.cover) < 0.002 &&
-      Math.abs(state.pullSpeed) < 0.01
-    ) {
-      state.pull = state.turn = state.cover = 0
-      state.pullSpeed = state.turnSpeed = state.coverSpeed = 0
-      state.phase = 'shelf'
-      return false
-    }
-    return true
-  }
-
-  return false
+/** How it rests in the hand before anybody turns it: a little to the side of its spine, as a case does. */
+export const HELD = { yaw: 21 * DEG, pitch: 3.5 * DEG }
+/** How much of the window it takes in the hand: of its height, of its width, and how much higher than the middle it is, over the buttons. */
+const TAKES = { tall: 0.74, wide: 0.72, up: 0.035 }
+/** Where it is held: whole, however it is turned, and clear of the buttons. @param {VolumeMetrics} metrics @param {ReadingFrame} frame @param {number} [close] */
+export function holdingTarget(metrics, { fov, aspect }, close = 1) {
+  const half = Math.tan((fov * DEG) / 2)
+  const far = Math.max(metrics.height / 2 / (half * TAKES.tall), metrics.width / 2 / (half * aspect * TAKES.wide)) + metrics.width * 0.3
+  const z = -far / close
+  return { x: 0, y: -z * half * 2 * TAKES.up, z }
 }
 
 /**
@@ -183,56 +158,37 @@ export function readingTarget(metrics, { fov, aspect, singlePage, margin = 0.88 
 const IDENTITY = new Quaternion()
 
 /**
- * Evaluates the exact 3D pose and cover angle for a volume during take-out and opening.
- * @param {OpenState} state
- * @param {Pose} shelfPose where the volume rests in the current view
- * @param {VolumeMetrics} metrics
- * @param {ReadingFrame} frame
- * @param {{ pullDistance?: number, pullAxis?: Vector3 }} [options]
- * @returns {OpenPose}
+ * Where a volume is and how open, on its way or in the hand.
+ * @param {OpenState} state @param {Pose} shelfPose where it rests in the current view @param {VolumeMetrics} metrics @param {ReadingFrame} frame
+ * @param {{ pullDistance?: number, pullAxis?: Vector3 }} [options] @returns {OpenPose}
  */
 export function evaluateOpenPose(state, shelfPose, metrics, frame, options = {}) {
-  const pullK = Math.min(1, Math.max(0, state.pull))
-  const turnK = Math.min(1, Math.max(0, state.turn))
-  const coverK = Math.min(1, Math.max(0, state.cover))
+  const [pullK, turnK, nearK, coverK] = [state.pull, state.turn, state.near, state.cover].map((v) => Math.min(1, Math.max(0, v)))
+  const read = readingTarget(metrics, frame)
+  const hold = holdingTarget(metrics, frame, state.close)
 
-  const target = readingTarget(metrics, frame)
-
-  // Step 1: pull forward off the shelf cleanly past neighboring volumes before turning.
+  // Out of the row, past its neighbours, before it turns.
   const pullDist = options.pullDistance ?? Math.max(10.5, metrics.width * 0.92)
   const pullDir = options.pullAxis ? options.pullAxis.clone().normalize() : new Vector3(0, 0.06, 1).normalize()
-  const pulledPos = shelfPose.position.clone().addScaledVector(pullDir, pullDist * easeOut(pullK))
+  const pos = shelfPose.position.clone().addScaledVector(pullDir, pullDist * easeOut(pullK))
+  pos.lerp(new Vector3(hold.x, hold.y, hold.z), turnK)
+  // Shut, it comes to the middle of where it is read; as it opens it moves aside for its other page.
+  pos.lerp(new Vector3(read.x * coverK, read.y, read.z - 2.2 * state.covers * (1 - coverK)), nearK)
 
-  // Step 2: move to reading center while turning upright & flat facing +Z.
-  const centerPos = new Vector3(0, target.y, target.z - 2.2 * state.covers)
-  const openPos = new Vector3(target.x, target.y, target.z)
-
-  const pos = pulledPos.lerp(centerPos, turnK)
-  // Step 3: as the cover swings open, gently settle to the exact flat reader-handoff position.
-  pos.lerp(openPos, coverK)
-
-  // Slight dramatic 3/4 anticipation pitch/yaw during pull, settling smoothly to exact identity (flat facing viewer).
-  const anticipation = Math.sin(turnK * Math.PI) * (1 - coverK)
-  const handTilt = new Quaternion().setFromEuler(new Euler(-4.5 * DEG * anticipation, -metrics.openSign * 14 * DEG * anticipation, 0))
-  const quaternion = shelfPose.quaternion.clone().slerp(IDENTITY, turnK).multiply(handTilt)
-  if (coverK > 0.995) quaternion.copy(IDENTITY)
-
-  // Cover opens to 180 degrees (PI radians) around the spine edge so cover & first page end coplanar and flat.
-  const coverAngle = metrics.openSign * Math.PI * coverK
-  // Subtle organic paper flex during the swing, relaxing to 0 at rest (0 and 1) so the page ends completely flat.
-  const coverFlex = Math.sin(coverK * Math.PI) * (metrics.kind === 'comic' ? 0.24 : 0.14)
-  const flatness = coverK
-  const readyForReader = state.phase === 'open' || (state.phase === 'opening' && pullK > 0.99 && turnK > 0.99 && Math.abs(coverK - state.covers) < 0.01)
-  const progress = (pullK + turnK + coverK) / 3
+  const lean = Math.sin(turnK * Math.PI) * (1 - nearK)
+  const tilt = new Quaternion().setFromEuler(new Euler(
+    -4.5 * DEG * lean + (state.pitch + HELD.pitch * (1 - nearK)) * turnK,
+    -metrics.openSign * 14 * DEG * lean + (state.yaw - metrics.spineSide * HELD.yaw * (1 - nearK)) * turnK, 0
+  ))
+  const quaternion = shelfPose.quaternion.clone().slerp(IDENTITY, turnK)
+  if (turnK === 1) quaternion.copy(tilt)
+  else quaternion.multiply(tilt)
 
   return {
-    position: pos,
-    quaternion,
-    coverAngle,
-    coverFlex,
-    pageSpread: coverK,
-    flatness,
-    readyForReader,
-    progress
+    position: pos, quaternion,
+    coverAngle: metrics.openSign * Math.PI * coverK,
+    // It bows as it swings, and ends flat.
+    coverFlex: Math.sin(coverK * Math.PI) * (metrics.kind === 'comic' ? 0.24 : 0.14),
+    flatness: coverK
   }
 }

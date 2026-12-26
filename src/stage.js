@@ -63,7 +63,7 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number }} List its lines that stand out: `lit`, three at most; `mark` underlines the third
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
- * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, box: Box3, top: number, setFocus: (much: number) => void }} Book `top`: how far its upper edge is over a case's
+ * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, top: number, out: boolean, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `top`: how far its upper edge is over a case's; `out`: it is out of the row, over the rest
  * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3 }} Placed `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw
  */
 
@@ -600,6 +600,15 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     renderer.setRenderTarget(on.target)
   }
 
+  /** What grows dark behind a volume that is out. */
+  const dark = new ShaderMaterial({
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform float uMuch; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uMuch); }',
+    uniforms: { uMuch: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false
+  })
+  const night = new Scene()
+  night.add(Object.assign(new Mesh(full, dark), { frustumCulled: false }))
+
   const corner = new Vector3()
   /** The pixels a case can touch, and `pad` half pictures more, or null when it is off screen. @param {Box3} box @param {number} [pad] @returns {Rect | null} */
   function coverage(box, pad = 0) {
@@ -686,6 +695,15 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     }
   }
 
+  /** The shadow a volume leaves on what is behind it, which has to be there already. @param {Placed} c */
+  function shade(c) {
+    if (!c.book) return
+    setMatrices(c)
+    c.book.shade.matrix.copy(caseMatrix)
+    c.book.shadow.updateMatrixWorld(true)
+    renderer.render(c.book.shadow, camera)
+  }
+
   /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean, lean: boolean, far: boolean }} Seen `lean`: not one of the nearest, drawn without the plastic's own lines; `far`: too small for the rings in its corners to be seen: it is drawn without them */
   /**
    * Draws a case, the matrices set for it. It stops where its plastic bends what is behind: the picture so
@@ -760,7 +778,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
 
   /**
    * @param {Placed[]} cases
-   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean }} view `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
+   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean, dusk?: number }} view `dusk`: how dark it is behind the volume that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
    * @param {Placed[]} [turned] when nothing but these discs moved since the last picture, only they are drawn again
    */
   function draw(cases, view, turned) {
@@ -777,7 +795,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const far = howFar(cases, view.zoom)
     lightness = view.live && !light && !quickFailed && !turned ? waking.next(performance.now(), far) : 0
     const haze = !view.close && looked.haze
-    const hurries = haste.next(far) && moving < 1 && Boolean(view.live) && !view.close && !haze
+    const dusk = view.dusk ?? 0
+    const alone = dusk > 0.996
+    const hurries = haste.next(far) && moving < 1 && Boolean(view.live) && !view.close && !haze && !alone
     // What was drawn with fewer pixels is not there to be drawn over.
     if (hurries || hasty) turned = undefined
     hasty = hurries
@@ -817,7 +837,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const clear = !view.close
     /** @type {Seen[]} */
     const seen = []
+    /** @type {Placed[]} */
+    const outs = []
     for (const c of order) {
+      if (dusk && c.book?.out) outs.push(c)
+      if (alone || (dusk && c.book?.out)) continue
       setMatrices(c)
       const box = c.open > 0.01 ? (c.double ? SWEEP_DOUBLE : SWEEP) : boxOf(c)
       const rect = coverage(box, BENT * z)
@@ -836,6 +860,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       setMatrices(c)
       printed(c)
     }
+    // With fewer pixels nobody sees them, and the card has no time to spare.
+    if (first && !hurries) for (const { c } of seen) shade(c)
     for (const layer of inLayers(seen)) {
       // All of them up to where their plastic needs the picture so far, which is copied once for all; and on.
       let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first) }))
@@ -847,6 +873,17 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         })
         if (!going.length) break
         keepBehind(around(going.map(({ s }) => s.rect)))
+      }
+    }
+    if (dusk) {
+      if (!alone) {
+        dark.uniforms.uMuch.value = dusk
+        renderer.render(night, flat)
+      }
+      for (const c of outs) {
+        setMatrices(c)
+        c.seen = coverage(boxOf(c)) !== null
+        if (c.seen) printed(c)
       }
     }
     // With time to spare but not yet awake: work for nothing, or the card stays as it is, too slow for a whole picture.
@@ -920,7 +957,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   function compile() {
     renderer.setRenderTarget(on.target)
     const all = groups.map((scene) => renderer.compileAsync(scene, camera))
-    all.push(renderer.compileAsync(blur.scene, flat), renderer.compileAsync(veil, flat))
+    all.push(renderer.compileAsync(blur.scene, flat), renderer.compileAsync(veil, flat), renderer.compileAsync(night, flat))
     renderer.setRenderTarget(null)
     all.push(renderer.compileAsync(finish.scene, flat), renderer.compileAsync(stretch.scene, flat))
     return Promise.all(all)

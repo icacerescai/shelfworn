@@ -1,6 +1,60 @@
 // How the cases of discs of the trial page look, beside the volumes.
 import { DoubleSide, FrontSide, ShaderMaterial } from 'three'
-import { ROOM_COMMON, VOLUME_VERTEX } from '../../src/volume/materials.js'
+
+/** Moves a mesh to its place, and tells its pixels where they are. */
+const VOLUME_VERTEX = /* glsl */ `
+attribute float aBend;
+uniform float uFlex;
+uniform float uFlatten;
+uniform float uOpenSign;
+varying vec3 vNormalWorld;
+varying vec3 vWorld;
+varying vec2 vUv;
+varying vec3 vLocal;
+varying float vBend;
+
+void main() {
+  vUv = uv;
+  vBend = aBend;
+  vec3 pos = position;
+  vec3 nor = normal;
+
+  // Flatten comic curve smoothly as it opens for the 2D reader
+  if (uFlatten > 0.001) {
+    pos.z = mix(pos.z, sign(pos.z) * min(abs(pos.z), 0.14), uFlatten * 0.85);
+  }
+
+  // Organic paper bow while swinging open; vanishes at rest (0 and 1) so page ends flat
+  if (abs(uFlex) > 0.0005 && aBend > 0.001) {
+    float wave = sin(aBend * 3.14159265) * uFlex;
+    pos.z -= wave * 1.15;
+    float dWave = cos(aBend * 3.14159265) * 3.14159265 * uFlex * 0.085;
+    nor = normalize(nor + vec3(uOpenSign * dWave, 0.0, 0.0));
+  }
+
+  vLocal = pos;
+  vec4 world = modelMatrix * vec4(pos, 1.0);
+  vWorld = world.xyz;
+  vNormalWorld = normalize(mat3(modelMatrix) * nor);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`
+
+/** How the room is read. */
+const ROOM_COMMON = /* glsl */ `
+uniform samplerCube uRoom;
+varying vec3 vNormalWorld;
+varying vec3 vWorld;
+varying vec2 vUv;
+varying vec3 vLocal;
+varying float vBend;
+
+vec2 sampleRoom(vec3 d, float wide) {
+  return textureLod(uRoom, d, log2(wide * 100.0 + 1.0)).rg;
+}
+float roomLight(vec3 d, float wide) { return sampleRoom(d, wide).r; }
+float lampLight(vec3 d, float wide) { return sampleRoom(d, wide).g; }
+`
 
 /**
  * Disc label shader matching `case.glb` local disc coordinates (`DISC = (0.73, 0)`, `R = 5.65`)

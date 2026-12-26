@@ -8,7 +8,7 @@ import { seeded } from '../art.js'
 /**
  * Shared contract across library, reader, and 3D volume.
  * `pages`: total page count; `rtl`: right-to-left reading order (spine on the right); `at`: current page index from 0.
- * Optional `author` and `kind` enrich spine layout and physical build when available.
+ * Optional `kind` says how it is bound; `shape`, its cover's height by its width, how wide it is.
  * @typedef {{
  *   id: string,
  *   series: string,
@@ -18,7 +18,8 @@ import { seeded } from '../art.js'
  *   rtl: boolean,
  *   at: number,
  *   author?: string,
- *   kind?: Kind
+ *   kind?: Kind,
+ *   shape?: number
  * }} Volume
  */
 
@@ -67,6 +68,9 @@ export const MANGA_BASE = /** @type {const} */ ({ width: 11.5, height: 17.5, nom
 /** Standard American floppy comic base footprint (cm). */
 export const COMIC_BASE = /** @type {const} */ ({ width: 17.0, height: 26.0, minThickness: 0.3, maxThickness: 0.5 })
 
+/** How much narrower or wider than usual a volume is, at most, for the shape of its cover. */
+const [NARROW, WIDE] = [0.8, 1.25]
+
 /** @param {number} v @param {number} lo @param {number} hi */
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
@@ -103,7 +107,8 @@ export function thicknessOf(volume) {
  * Full physical dimensions and articulation geometry for a volume in centimetres.
  * For LTR (`rtl: false`), spine is on `-x` (left) and the front cover swings open towards `-x` (`openSign = -1`).
  * For RTL (`rtl: true`), spine is on `+x` (right) and the front cover swings open towards `+x` (`openSign = +1`).
- * @param {Pick<Volume, 'id' | 'kind' | 'rtl' | 'pages'>} volume
+ * As wide as its own cover is, within what books are: nothing of it is cut off nor stretched.
+ * @param {Pick<Volume, 'id' | 'kind' | 'rtl' | 'pages' | 'shape'>} volume
  * @returns {VolumeMetrics}
  */
 export function metricsOf(volume) {
@@ -113,9 +118,10 @@ export function metricsOf(volume) {
   const spineSide = volume.rtl ? 1 : -1
   const openSign = volume.rtl ? 1 : -1
 
+  const base = kind === 'manga' ? MANGA_BASE : COMIC_BASE
+  const { height } = base
+  const width = Number((volume.shape ? clamp(height / volume.shape, base.width * NARROW, base.width * WIDE) : base.width).toFixed(3))
   if (kind === 'comic') {
-    const width = COMIC_BASE.width
-    const height = COMIC_BASE.height
     return {
       kind,
       width,
@@ -135,7 +141,6 @@ export function metricsOf(volume) {
     }
   }
 
-  const { width, height } = kind === 'book' ? COMIC_BASE : MANGA_BASE
   return {
     kind,
     width,
@@ -169,7 +174,7 @@ export function wearOf(id) {
     spineRub: 0.1 + r() * 0.28,
     sheen: 0.88 + r() * 0.24,
     curveSign: r() < 0.5 ? -1 : 1,
-    curveAmount: 0.18 + r() * 0.16,
+    curveAmount: 0.015 + r() * 0.02,
     scuffSeed: Math.floor(r() * 1e9),
     bandColor: r(),
     hasObi: r() < 0.38,

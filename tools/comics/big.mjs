@@ -129,6 +129,8 @@ try {
       })
       const read = await reads(async () => {
         await page.evaluate(() => /** @type {any} */ (window).cds.choose(0))
+        await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 10000 })
+        await page.evaluate(() => /** @type {any} */ (window).cds.comics.open())
         await page.waitForFunction(() => { const s = /** @type {any} */ (window).cds.comics.state().reader; return s?.sharp && !s.moves }, { timeout: 30000 })
       })
       const goes = await reads(async () => {
