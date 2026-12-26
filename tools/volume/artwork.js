@@ -14,18 +14,18 @@ import { kindOf, wearOf } from '../../src/volume/metrics.js'
  * @type {Volume[]}
  */
 export const SAMPLE_VOLUMES = [
-  { id: 'manga-kiri-01', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns in the Fog', pages: 192, rtl: true, at: 0, author: 'Haruka Sato', kind: 'manga' },
+  { id: 'manga-kiri-01', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns in the Fog', pages: 192, rtl: true, at: 0, author: 'Satomi Horiuchi', kind: 'manga' },
   { id: 'comic-orbital-14', series: 'ORBITAL DRIFT', number: 14, title: 'Perihelion Burn', pages: 32, rtl: false, at: 0, author: 'M. Lindqvist', kind: 'comic' },
-  { id: 'manga-solar-07', series: 'SOLAR KILN', number: 7, title: 'Ash & Glaze', pages: 248, rtl: true, at: 44, author: 'Kenji Morita', kind: 'manga' },
-  { id: 'comic-canyon-03', series: 'RED CANYON', number: 3, title: 'Noon at Mesa Nine', pages: 48, rtl: false, at: 6, author: 'R. Alvarez', kind: 'comic' },
-  { id: 'manga-harbor-03', series: 'PAPER HARBOR', number: 3, title: 'Folded Tide', pages: 160, rtl: false, at: 12, author: 'Elena Cruz', kind: 'manga' },
+  { id: 'manga-solar-07', series: 'SOLAR KILN', number: 7, title: 'Ash & Glaze', pages: 248, rtl: true, at: 44, author: 'Taro Nishioka', kind: 'manga' },
+  { id: 'comic-canyon-03', series: 'VERMILION MESA', number: 3, title: 'Noon at Pillar Nine', pages: 48, rtl: false, at: 6, author: 'R. Alvarez', kind: 'comic' },
+  { id: 'manga-harbor-03', series: 'PAPER HARBOR', number: 3, title: 'Folded Tide', pages: 160, rtl: false, at: 12, author: 'Clara Mendizabal', kind: 'manga' },
   { id: 'comic-copper-07', series: 'COPPER MASK', number: 7, title: 'Rain on Pier Four', pages: 28, rtl: false, at: 0, author: 'D. Kowalski', kind: 'comic' },
-  { id: 'manga-tram-01', series: 'NIGHT TRAM 9', number: 1, title: 'Last Car South', pages: 312, rtl: true, at: 0, author: 'Daichi Mori', kind: 'manga' },
+  { id: 'manga-tram-01', series: 'NIGHT TRAM 9', number: 1, title: 'Last Car South', pages: 312, rtl: true, at: 0, author: 'Renji Kuroda', kind: 'manga' },
   { id: 'comic-garden-01', series: 'STATIC GARDEN', number: 1, title: 'Bloom Circuit', pages: 60, rtl: false, at: 2, author: 'S. Okafor', kind: 'comic' },
-  { id: 'manga-orchard-05', series: 'GLASS ORCHARD', number: 5, title: 'Winter Prune', pages: 184, rtl: true, at: 18, author: 'Mina Park', kind: 'manga' },
+  { id: 'manga-orchard-05', series: 'GLASS ORCHARD', number: 5, title: 'Winter Prune', pages: 184, rtl: true, at: 18, author: 'Natsuko Aida', kind: 'manga' },
   { id: 'comic-signal-09', series: 'SIGNAL ZERO', number: 9, title: 'Echo Bearing', pages: 36, rtl: false, at: 0, author: 'L. Navarro', kind: 'comic' },
-  { id: 'manga-tide-12', series: 'IRON TIDE', number: 12, title: 'Breakwater', pages: 210, rtl: false, at: 90, author: 'Tomas Vega', kind: 'manga' },
-  { id: 'manga-kiri-42', series: 'KIRI NO MACHI', number: 42, title: 'Bridge of Bells', pages: 204, rtl: true, at: 63, author: 'Haruka Sato', kind: 'manga' }
+  { id: 'manga-tide-12', series: 'IRON TIDE', number: 12, title: 'Breakwater', pages: 210, rtl: false, at: 90, author: 'Mateo Solis', kind: 'manga' },
+  { id: 'manga-kiri-42', series: 'KIRI NO MACHI', number: 42, title: 'Bridge of Bells', pages: 204, rtl: true, at: 63, author: 'Satomi Horiuchi', kind: 'manga' }
 ]
 
 /** Companion made-up CD albums for mixed-media view tests. */
@@ -46,7 +46,7 @@ const SERIES_LOOK = {
   'GLASS ORCHARD': { bg: '#26382d', ink: '#f4f0e4', accent: '#b7d48c', accent2: '#e59d78', paper: '#eef0e3', motif: 'botanical', jp: '硝子園' },
   'IRON TIDE': { bg: '#1b2838', ink: '#f2ece2', accent: '#e36e56', accent2: '#7ca2c4', paper: '#ece8df', motif: 'lighthouse' },
   'ORBITAL DRIFT': { bg: '#132752', ink: '#fff7e0', accent: '#f5b82e', accent2: '#e6493e', paper: '#f6f2e8', motif: 'starburst' },
-  'RED CANYON': { bg: '#cf4e2b', ink: '#1c1410', accent: '#f3d166', accent2: '#2d7d82', paper: '#f5efe0', motif: 'mesa' },
+  'VERMILION MESA': { bg: '#cf4e2b', ink: '#1c1410', accent: '#f3d166', accent2: '#2d7d82', paper: '#f5efe0', motif: 'mesa' },
   'COPPER MASK': { bg: '#17171d', ink: '#f5eedf', accent: '#d93d4b', accent2: '#d49a4c', paper: '#ede8de', motif: 'noir' },
   'STATIC GARDEN': { bg: '#1e132c', ink: '#f8f3eb', accent: '#eb4b98', accent2: '#5de2b8', paper: '#f3eff5', motif: 'circuit' },
   'SIGNAL ZERO': { bg: '#f4efe2', ink: '#17191f', accent: '#de3f33', accent2: '#33658a', paper: '#f4efe2', motif: 'radar' }

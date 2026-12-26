@@ -605,6 +605,13 @@ test('what is under the medium follows it: its controls, its orders and its fold
     assert.deepEqual([by('folders').hidden, by('comicFolders').hidden], [true, false])
     const [light, sound] = h.panel.findAll((e) => e.classList.contains('taste-row'))
     assert.deepEqual([light.children[0].textContent, light.children[2].textContent, sound.children[0].textContent, sound.children[2].textContent], ['Warm light', '35%', 'Paper sound', 'Off'])
+    state.language = 'es'
+    menu.speak(WORDS.es)
+    menu.draw()
+    assert.deepEqual([light.children[0].textContent, light.children[2].textContent, sound.children[0].textContent, sound.children[2].textContent], ['Luz cálida', '35 %', 'Sonido del papel', 'No'])
+    state.language = 'en'
+    menu.speak(WORDS.en)
+    menu.draw()
     sound.children[1].value = '0.5'
     sound.children[1].dispatchEvent({ type: 'input', stopImmediatePropagation() {} })
     assert.equal(called.at(-1), 'sound:0.5')

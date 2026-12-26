@@ -121,23 +121,23 @@ const DISCS = {
   },
   'rain-skylight': {
     id: 'rain-skylight',
-    title: 'Rain on the Skylight',
-    artist: 'Nobody in Particular',
+    title: 'Drizzle on Glass',
+    artist: 'Attic Window',
     year: 2026,
     tracks: 3,
     cover: '/covers/rain-skylight.webp'
   },
   'salt-road': {
     id: 'salt-road',
-    title: 'Salt Road',
-    artist: 'Horizon Four',
+    title: 'Chalk Flat Noon',
+    artist: 'Loom & Shale',
     year: 2025,
     tracks: 4,
     cover: '/covers/salt-road.webp'
   },
   'night-bus': {
     id: 'night-bus',
-    title: 'Night Bus',
+    title: 'Siding Nine',
     artist: 'Late Line',
     year: 2024,
     tracks: 4,
@@ -145,16 +145,16 @@ const DISCS = {
   },
   'cliff-road': {
     id: 'cliff-road',
-    title: 'Cliff Road',
-    artist: 'Coastline',
+    title: 'Amber Headland',
+    artist: 'Gable & Pine',
     year: 2023,
     tracks: 3,
     cover: '/covers/cliff-road.webp'
   },
   tale: {
     id: 'tale',
-    title: 'Archway',
-    artist: 'Still Room',
+    title: 'Arched Courtyard',
+    artist: 'Quiet Porch',
     year: 2025,
     tracks: 3,
     cover: '/covers/tale.webp'

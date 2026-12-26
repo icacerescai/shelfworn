@@ -291,8 +291,19 @@ export function volumeWear(id, wear, { width = 256, height = 384, rtl = false } 
   const fineNoise = periodicNoise(rand, 22)
   const hingePos = 0.042 + rand() * 0.022
   const hingeWobble = periodicNoise(rand, 6)
-  // Corner bias per corner so the 4 corners wear organically rather than identically.
-  const cornerBias = [0.8 + rand() * 0.4, 0.8 + rand() * 0.4, 0.8 + rand() * 0.4, 0.8 + rand() * 0.4]
+  // Per-volume corner variation so each book wears differently at its four corners.
+  const cornerBias = [0.58 + rand() * 0.72, 0.62 + rand() * 0.72, 0.55 + rand() * 0.65, 0.58 + rand() * 0.68]
+  // Localized hand-touch zones along the outer fore-edge (middle thumb-turn zone) and spine ends (pull points).
+  const thumbY = 0.46 + (rand() - 0.5) * 0.22
+  const thumbSpan = 0.11 + rand() * 0.09
+  const thumbStrength = 0.44 + rand() * 0.22
+  const spineTopReach = 0.11 + rand() * 0.08
+  const spineBotReach = 0.12 + rand() * 0.09
+  const spineEndStrength = 0.42 + rand() * 0.22
+  // Sparse shelf-slide scuff patch along the bottom edge (leaving clean gaps elsewhere along top & bottom).
+  const slideX = 0.32 + rand() * 0.36
+  const slideSpan = 0.07 + rand() * 0.09
+  const slideStrength = 0.26 + rand() * 0.20
 
   // Fixed spine stress creases radiating gently inward from the spine edge, each with its own birth threshold.
   const CREASES = 14
@@ -316,35 +327,42 @@ export function volumeWear(id, wear, { width = 256, height = 384, rtl = false } 
     const v = (py + 0.5) / height
     const topDist = v
     const botDist = 1 - v
-    const vEdgeDist = Math.min(topDist, botDist)
     const wobble = (hingeWobble(0.25, v) - 0.5) * 0.008
+    // Localized envelopes along the vertical edges (with zero-wear gaps between corners and middle).
+    const thumbEnv = smooth(thumbSpan, thumbSpan * 0.22, Math.abs(v - thumbY))
+    const spineEndEnv = Math.max(smooth(spineTopReach, 0.015, topDist), smooth(spineBotReach, 0.015, botDist))
 
     for (let px = 0; px < width; px++) {
       const u = (px + 0.5) / width
       const spineDist = rtl ? 1 - u : u
       const foreDist = rtl ? u : 1 - u
       const n = edgeNoise(u, v) * 0.65 + fineNoise(u, v) * 0.35
+      const grain = smooth(0.22, 0.82, n)
 
-      // 1. Pale edges: strongest along the open fore-edge and top/bottom edges, broken up by paper grain.
-      const foreReach = (0.008 + 0.032 * w) * (0.55 + 0.9 * n)
-      const tbReach = (0.006 + 0.024 * w) * (0.55 + 0.9 * n)
-      const foreRub = (1 - smooth(0, foreReach, foreDist)) * w * 0.52
-      const tbRub = (1 - smooth(0, tbReach, vEdgeDist)) * w * 0.44
-      const spineEdgeRub = (1 - smooth(0, (0.005 + 0.018 * w) * (0.5 + n), spineDist)) * w * 0.38
+      // 1. Localized edge rub: gathers at the fore-edge thumb zone, spine head/tail ends, and a sparse bottom shelf scuff — never an even halo.
+      const foreReach = (0.007 + 0.026 * w) * (0.45 + 0.95 * n)
+      const foreRub = thumbEnv > 0 ? (1 - smooth(0, foreReach, foreDist)) * thumbEnv * (0.35 + 0.65 * grain) * w * thumbStrength : 0
 
-      // 2. Rubbed corners: open fore-edge corners wear most, spine corners slightly less.
+      const spineReach = (0.006 + 0.020 * w) * (0.45 + 0.9 * n)
+      const spineEdgeRub = spineEndEnv > 0 ? (1 - smooth(0, spineReach, spineDist)) * spineEndEnv * (0.4 + 0.6 * grain) * w * spineEndStrength : 0
+
+      const slideEnv = smooth(slideSpan, slideSpan * 0.22, Math.abs(u - slideX))
+      const botReach = (0.005 + 0.017 * w) * (0.4 + 0.95 * n)
+      const tbRub = slideEnv > 0 ? (1 - smooth(0, botReach, botDist)) * slideEnv * grain * w * slideStrength : 0
+
+      // 2. Rubbed corners: open fore-edge corners wear most, spine corners slightly less, each biased per volume.
       const aspect = width / height
       const cTL = Math.hypot(foreDist * aspect, topDist)
       const cBL = Math.hypot(foreDist * aspect, botDist)
       const cTR = Math.hypot(spineDist * aspect, topDist)
       const cBR = Math.hypot(spineDist * aspect, botDist)
-      const foreCornerR = (0.016 + 0.072 * w) * (0.65 + 0.7 * n)
-      const spineCornerR = (0.012 + 0.048 * w) * (0.65 + 0.7 * n)
+      const foreCornerR = (0.014 + 0.064 * w) * (0.55 + 0.8 * n)
+      const spineCornerR = (0.011 + 0.044 * w) * (0.55 + 0.8 * n)
       const cornerRub = Math.max(
-        (1 - smooth(0, foreCornerR * cornerBias[0], cTL)) * 0.78,
-        (1 - smooth(0, foreCornerR * cornerBias[1], cBL)) * 0.78,
-        (1 - smooth(0, spineCornerR * cornerBias[2], cTR)) * 0.56,
-        (1 - smooth(0, spineCornerR * cornerBias[3], cBR)) * 0.56
+        (1 - smooth(0, foreCornerR * cornerBias[0], cTL)) * 0.76 * Math.min(1.1, 0.65 + 0.45 * cornerBias[0]),
+        (1 - smooth(0, foreCornerR * cornerBias[1], cBL)) * 0.78 * Math.min(1.1, 0.65 + 0.45 * cornerBias[1]),
+        (1 - smooth(0, spineCornerR * cornerBias[2], cTR)) * 0.58 * Math.min(1.1, 0.65 + 0.45 * cornerBias[2]),
+        (1 - smooth(0, spineCornerR * cornerBias[3], cBR)) * 0.58 * Math.min(1.1, 0.65 + 0.45 * cornerBias[3])
       ) * w
 
       // 3. Spine creases: one reading hinge line parallel to the spine + short horizontal stress ticks.

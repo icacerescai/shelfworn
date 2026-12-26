@@ -464,7 +464,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   // --- The bar ----------------------------------------------------------------------------------------------
   const bar = createBar({
-    words, pages: volume.pages, rtl: volume.rtl, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
+    words, language, pages: volume.pages, rtl: volume.rtl, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
     go: goTo, close: shut, reads: readTo,
     tasted(which) {
       tasted({ ...mode })
@@ -648,9 +648,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
 /**
  * The small bar: the page, the music, the light and the sound, and the way out.
- * @param {{ words: typeof WORDS.en, pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, tasted: (which: keyof Tastes) => void }} how
+ * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, tasted: (which: keyof Tastes) => void }} how
  */
-function createBar({ words, pages, rtl, music, mode, title, go, close, reads, tasted }) {
+function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, tasted }) {
   const ICONS = {
     close: 'M6 6l12 12M18 6L6 18', ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13', look: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4'
   }
@@ -709,7 +709,7 @@ function createBar({ words, pages, rtl, music, mode, title, go, close, reads, ta
   for (const [which, label] of /** @type {[keyof Tastes, string][]} */ ([['light', words.light], ['sound', words.sound]])) {
     const line = document.createElement('label')
     const value = document.createElement('output')
-    const say = () => { value.textContent = mode[which] ? `${Math.round(mode[which] * 100)} %` : words.off }
+    const say = () => { value.textContent = mode[which] ? `${Math.round(mode[which] * 100)}${language === 'es' ? ' %' : '%'}` : words.off }
     const s = slider(label, 20, mode[which] * 20, (v) => {
       mode[which] = v / 20
       say()
