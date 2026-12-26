@@ -186,14 +186,23 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.equal(stage.setLight(false), true)
     assert.equal(stage.hasQuick(), true, 'changing light mode resets quick failure state')
 
-    // Wear must compile nothing extra while off (wear omitted or 0) and at the lowest quality level (samples 0).
+    // Wear remains unallocated while off and the low shelf uses no worn materials.
     assert.equal(stage.wearCompiled(), false, 'wear must not compile anything while off')
     stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 0 }], view)
     assert.equal(stage.wearCompiled(), false, 'wear 0 must not compile worn shaders')
 
     assert.equal(stage.resize({ sharp: 0.5, samples: 0, clear: true }), true)
     stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 1 }], view)
-    assert.equal(stage.wearCompiled(), false, 'lowest quality level (samples 0) must not pay for wear shaders')
+    assert.equal(stage.wearCompiled(), false, 'lowest shelf does not allocate worn materials')
+    const preparing = stage.prepareWear()
+    assert.equal(stage.prepareWear(), preparing, 'wear preparation is shared instead of compiling again')
+    await preparing
+    assert.equal(stage.wearCompiled(), true, 'full wear prepares even at the lowest quality')
+    let closeWorn = 0
+    g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => { if (/** @type {any} */ (o).material?.defines?.WORN) closeWorn++ })
+    stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 1 }], { ...view, close: 1 })
+    delete g.__STAGE_HOOKS.onRender
+    assert.ok(closeWorn > 0, 'a held case uses the full worn materials at the lowest quality')
 
     assert.equal(stage.resize({ sharp: 1, samples: 4 }), true)
     stage.draw([{ position: new Vector3(0, 0, -20), quaternion: new Quaternion(), skin, open: 0, spin: 0, wear: 0.6, wearSeed: [0.1, 0.2, 1, 0] }], { ...view, close: 1 })
@@ -201,12 +210,13 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     // The phone saves the body's transparent pass only on the low-level trip, retaining its lid and restoring the body at rest.
     const phone = await createStage(canvas, { light: () => true, phone: true })
     phone.resize({ sharp: 0.5, samples: 0, moving: 0.7 })
+    let edgeFrost = -1
     const counts = (/** @type {boolean} */ trip, /** @type {boolean} */ live = true, /** @type {number} */ wear = 0) => {
       const seen = { body: 0, lid: 0, lines: 0, edges: 0, hollows: 0 }
       g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => {
         const m = /** @type {import('three').ShaderMaterial} */ (/** @type {import('three').Mesh} */ (o).material)
         if (m?.defines?.LINES) seen.lines++
-        if (m?.vertexShader?.includes('attribute vec3 along')) seen.edges++
+        if (m?.vertexShader?.includes('attribute vec3 along')) { seen.edges++; edgeFrost = m.uniforms.uShelfFrost.value }
         if (m?.colorWrite === false) seen.hollows++
         if (m?.defines?.PLAIN && m.uniforms.uTint.value === 0.1) seen.body++
         if (m?.defines?.PLAIN && m.uniforms.uTint.value === 0.045) seen.lid++
@@ -215,6 +225,12 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
       delete g.__STAGE_HOOKS.onRender
       return seen
     }
+    counts(false, false, 0.8)
+    assert.equal(edgeFrost, 0.8, 'the still low shelf frosts its existing edges')
+    counts(true, true, 0.8)
+    assert.equal(edgeFrost, 0.8, 'the remaining trip edge keeps its brightness')
+    counts(false, false, 0)
+    assert.equal(edgeFrost, 0, 'new cases remain new')
     const whole = counts(false)
     assert.ok(whole.body > 0 && whole.lid > 0 && whole.lines > 0 && whole.edges > 0 && whole.hollows > 1)
     assert.deepEqual(counts(true), { ...whole, body: 0, lines: 0, hollows: whole.hollows - 1 })
@@ -222,7 +238,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.deepEqual(counts(true, false), whole)
     phone.resize({ sharp: 0.5, samples: 4, moving: 0.7 })
     const wornWhole = counts(false, true, 0.8)
-    assert.deepEqual(counts(true, true, 0.8), wornWhole, 'a worn case keeps its plastic during a trip')
+    assert.deepEqual(counts(true, true, 0.8), { ...wornWhole, body: 0, lines: 0, hollows: wornWhole.hollows - 1 }, 'a worn case drops its tray during a trip')
     phone.resize({ sharp: 0.5, samples: 0, moving: 0.7 })
     phone.look({ shadows: 'off' })
     const width = (/** @type {boolean} */ trip, /** @type {number} */ x) => {

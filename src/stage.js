@@ -197,6 +197,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     uSize: { value: size },
     uBend: { value: 0.006 },
     uShine: { value: 1 },
+    uShelfFrost: { value: 0 },
     uWear: { value: 0 },
     uWearSeed: { value: new Vector4(0, 0, 1, 0) },
     uWearMap: { value: /** @type {Texture | null} */ (null) }
@@ -554,13 +555,17 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let room = 0
   /** Whether the rings in the corners go without their lines. */
   let fewer = false
-  /** Whether we are at the lowest quality level (no MSAA): wear skips extra shader cost there. */
+  /** Whether we are at the lowest quality level (no MSAA). */
   let least = false
   /** How many of the pixels, each way, while the shelf moves: under 1 on a telephone that cannot keep up, whose rings have fewer triangles too. */
   let moving = 1
   const haste = createHaste()
   /** Whether the last picture had only those. */
   let hasty = false
+  // The low shelf fades its edge frost in and out, rather than blinking as a drag begins or ends.
+  let frostMix = 1
+  let frostAt = 0
+  let frostChanging = false
   /** The video settings that are drawn, and not made. */
   const looked = { haze: true, detail: 0 }
   /**
@@ -735,7 +740,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
 
   /** Whether a case draws with wear right now; sets shared uniforms lazily if so. @param {Placed} c @param {boolean} allow */
   function setWear(c, allow) {
-    const w = allow && !least && c.wear && c.wear > 0 ? Math.min(1, c.wear) : 0
+    const w = allow && c.wear && c.wear > 0 ? Math.min(1, c.wear) : 0
     if (w <= 0) return false
     ensureWorn()
     shared.uWear.value = w
@@ -754,7 +759,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       return renderer.render(c.book.scene, camera)
     }
     const model = modelFor(c)
-    const worn = setWear(c, true)
+    const worn = setWear(c, close || !least)
     // In a case of two, the one that lies on the base is the second: the first hangs from the spine.
     const twin = !c.bare && model.leafDisc !== null
     shared.uPrint.value = twin ? c.skin.print2 ?? c.skin.print : c.skin.print
@@ -798,10 +803,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const inside = eye.set(0, 0, 0).applyMatrix4(inverse.copy(lidMatrix).invert()).z < LIST.z
     // Far to near: the lid is in front of the tray that hangs from the spine, and that of the one that does not.
     const order = pieces.leaf ? [pieces.body, pieces.leaf, pieces.lid] : [pieces.body, pieces.lid]
-    const allowPlasticWear = close || (!far && !lean)
+    const allowPlasticWear = close || (!least && !far && !lean)
+    shared.uShelfFrost.value = least && clear ? Math.min(1, c.wear ?? 0) * frostMix : 0
     for (const piece of fromFront ? order : order.reverse()) {
       shared.uBooklet.value = piece === pieces.lid && c.skin.front ? 1 : 0
-      renderer.render(spareBody && !(c.wear && !least) && piece === pieces.body ? pieces.body.edgeOnly : spareBody && !(c.wear && !least) && piece === pieces.lid ? pieces.lid.few : !close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
+      renderer.render(spareBody && piece === pieces.body ? pieces.body.edgeOnly : spareBody && piece === pieces.lid ? pieces.lid.few : !close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
       const list = piece === pieces.lid && c.open > 0.55 ? c.list : null
       if (list) inkList(list, c.open)
       const print = c.tall ? listOnItsSide : listPrint
@@ -809,7 +815,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       if (small || (piece === pieces.lid && !close)) {
         const { far: simple, coarse } = /** @type {any} */ (piece)
         const drawn = /** @type {{ hollow: import('three').Scene, plain: import('three').Scene, worn?: { plain: import('three').Scene } | null }} */ ((far && simple) || (moving < 1 && coarse) || piece)
-        if (!(spareBody && piece === pieces.body && !(c.wear && !least))) {
+        if (!(spareBody && piece === pieces.body)) {
           renderer.render(drawn.hollow, camera)
           const worn = setWear(c, allowPlasticWear)
           renderer.render(worn && drawn.worn ? drawn.worn.plain : drawn.plain, camera)
@@ -919,6 +925,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     // One case close up is cheap, and the whole picture: that one bends what is behind.
     const clear = !view.close
     const spareBody = phone && moving < 1 && Boolean(view.live && view.trip) && clear
+    const frostNow = performance.now()
+    const frostTarget = !view.live || far < 1 || spareBody ? 1 : 0
+    const frostStep = frostAt ? Math.min(0.1, Math.max(0, (frostNow - frostAt) / 700)) : 1
+    frostAt = frostNow
+    if (!view.live) frostMix = 1
+    else frostMix = Math.max(0, Math.min(1, frostMix + Math.sign(frostTarget - frostMix) * Math.min(frostStep, Math.abs(frostTarget - frostMix))))
+    frostChanging = least && clear && cases.some((c) => (c.wear ?? 0) > 0) && Math.abs(frostTarget - frostMix) > 0.001
     /** @type {Seen[]} */
     const seen = []
     for (const c of order) {
@@ -1249,15 +1262,17 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return ready
   }
 
-  /** Compiles the worn material programs asynchronously once wear is enabled; never called when wear is off. */
+  /** Prepares the held case before it can be brought close, including when wear starts off. */
+  /** @type {Promise<unknown> | null} */
+  let wearPreparation = null
   function prepareWear() {
-    if (least) return Promise.resolve()
+    if (wearPreparation) return wearPreparation
     ensureWorn()
     renderer.setRenderTarget(on.target)
     const ready = Promise.all(wornGroups.map((scene) => renderer.compileAsync(scene, camera)))
     renderer.setRenderTarget(null)
-    return ready
+    return wearPreparation = ready
   }
 
-  return { room: roomMap.texture, prepare, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty }
+  return { room: roomMap.texture, prepare, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging }
 }

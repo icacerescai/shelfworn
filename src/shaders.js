@@ -568,8 +568,10 @@ varying vec3 vWorld;
 varying vec3 vTurned;
 varying float vAside;   // pixels from the line
 varying float vWide;    // pixels the edge is seen wide
+varying float vShelfCorner;
 void main() {
   vec4 here = modelMatrix * vec4(position, 1.0);
+  vShelfCorner = smoothstep(5.4, 7.0, abs(position.x)) * smoothstep(4.5, 6.1, abs(position.y));
   vWorld = here.xyz;
   vec3 way = mat3(modelMatrix) * along;
   vTurned = normalize(mat3(modelMatrix) * normal);
@@ -593,6 +595,8 @@ const float LEAST = ${LEAST}, LIT = ${LIT};
 varying vec3 vTurned;
 varying float vAside;
 varying float vWide;
+varying float vShelfCorner;
+uniform float uShelfFrost;
 uniform float uFocus;
 void main() {
   float thin = ${THIN('1.57 / vWide')}; // an edge is a quarter of a turn
@@ -604,6 +608,7 @@ void main() {
   float l = room(reflect(-v, n), 1.2) * (0.10 + fresnel) + room(refract(-v, n, 0.67), 1.2) * 0.09;
   l = l * 4.9 + 0.05 + 0.375 * pow(1.0 - facing, 4.0);
   l = l * (1.0 + 0.9 * uFocus) + uFocus * 0.22;
+  l += uShelfFrost * (0.06 + 0.18 * vShelfCorner);
   float wide = max(vWide * LIT, LEAST);
   float here = clamp(wide * 0.5 + 0.5 - abs(vAside), 0.0, 1.0) * min(1.0, vWide / wide);
   gl_FragColor = vec4(vec3(0.95, 0.98, 1.0) * l * thin * here * mix(1.0, 0.45, uClose), 1.0);

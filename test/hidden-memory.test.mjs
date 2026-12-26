@@ -298,7 +298,7 @@ test('hidden eviction waits 60 s, keeps visible + neighbor + sounding skins, dro
                 return {
                   renderer: { getContext: () => ({}), domElement: globalThis.__M1_HOOKS.stageEl, resetState() {} },
                   card: 'NVIDIA GeForce RTX 4070', modest: false, anisotropy: 1,
-                  compile: async () => {}, warm() {}, look() {}, setLight: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed: () => false, send: () => Promise.resolve(),
                   shed() { globalThis.__M1_HOOKS.onShed() },
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,

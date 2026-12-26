@@ -3207,7 +3207,7 @@ function applyWear(list) {
   }
 }
 function redrawWear() {
-  if (wear.active()) void stage.prepareWear()
+  if ((wornSet.on && wornSet.level > 0) || wear.active()) void stage.prepareWear()
   if (frozen) render()
   else wake()
 }
@@ -3331,7 +3331,7 @@ async function measure() {
 let lastMeasure = null
 
 speak(language)
-await Promise.all([askRoom(), stage.compile(), Promise.race([readBefore, new Promise((resolve) => setTimeout(resolve, 1500))])])
+await Promise.all([askRoom(), stage.compile(), stage.prepareWear(), Promise.race([readBefore, new Promise((resolve) => setTimeout(resolve, 1500))])])
 fit()
 stage.warm()
 void askPace()
