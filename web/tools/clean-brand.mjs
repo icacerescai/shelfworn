@@ -1028,6 +1028,17 @@ function makeCarouselShots(lang) {
       width: 1080,
       height: 1350,
       mode: 'reader',
+      light: 0.14,
+      backdrop: {
+        center: [0.0105, 0.0082, 0.0160],
+        edge: [0.0014, 0.0011, 0.0024],
+        pool: [0.50, 0.56],
+        radius: [0.74, 0.46],
+        grain: 0.003,
+        shadows: [
+          { x: 0.50, y: 0.56, rx: 0.46, ry: 0.28, strength: 0.46 }
+        ]
+      },
       reader: {
         kind: 'manga',
         lang,
@@ -1038,11 +1049,11 @@ function makeCarouselShots(lang) {
         top: 392,
         thick: [24, 18],
         sheets: [44, 52],
-        light: 0.14,
+        light: 0.04,
         turn: { edge: 0.14, along: 0.56, tilt: 0.15, hold: 0.72 }
       },
       items: [],
-      overlay: head(copy.h3, true)
+      overlay: head(copy.h3, false)
     },
 
     // Slide 4: Music playing while reading — open CD jewel case clearly FIRST in foreground lower-left,
@@ -1424,10 +1435,10 @@ function buildStudioHtml() {
     font-family: "Schibsted Grotesk", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  #stage, #reader-stage {
+  #stage, #reader-stage, #composite-stage {
     position: fixed; inset: 0; width: 100%; height: 100%; display: block;
   }
-  #reader-stage { display: none; }
+  #reader-stage, #composite-stage { display: none; }
   #more, #fresh { display: none !important; }
   #overlay {
     position: fixed; inset: 0; pointer-events: none; z-index: 4;
@@ -1502,6 +1513,7 @@ function buildStudioHtml() {
 <body>
 <canvas id="stage"></canvas>
 <canvas id="reader-stage"></canvas>
+<canvas id="composite-stage"></canvas>
 <div id="overlay"></div>
 <button id="more" hidden></button>
 <button id="fresh" hidden></button>
@@ -1524,6 +1536,7 @@ import { SAMPLE_VOLUMES, drawInteriorPage, madeUp } from '/tools/volume/artwork.
 
 const canvas = document.getElementById('stage')
 const readerCanvas = document.getElementById('reader-stage')
+const compositeCanvas = document.getElementById('composite-stage')
 const overlay = document.getElementById('overlay')
 const menuEl = document.getElementById('menu')
 const moreBtn = document.getElementById('more')
@@ -1965,15 +1978,34 @@ let activeVeil = null
 window.renderShot = async function (shot, discs, wordmarkSvg) {
   if (menuEl.open) menuEl.close()
   if (shot.mode === 'reader') {
-    canvas.style.display = 'none'
-    readerCanvas.style.display = 'block'
-    readerCanvas.width = shot.width
-    readerCanvas.height = shot.height
+    const W = shot.width
+    const H = shot.height
+    compositeCanvas.width = W
+    compositeCanvas.height = H
+    const cctx = compositeCanvas.getContext('2d', { willReadFrequently: true })
+
+    // 1. Preload reader page textures BEFORE drawing WebGL canvases so no await happens between draw and drawImage.
+    readerCanvas.width = W
+    readerCanvas.height = H
     if (!readerPainter) readerPainter = createPainter(readerCanvas, { smooth: true, layers: 4 })
     const r = shot.reader
     const [rightTex, frontTex, backTex, underTex] = await Promise.all(
       r.pages.map((p) => fetchReaderTexture(readerPainter, r.kind, r.lang, p))
     )
+
+    // 2. Render the exact cool violet-black studio backdrop on #stage (same sharp: 1.25 as carousel-2/5) and copy immediately.
+    canvas.style.display = 'block'
+    if (activeBackdrop) { activeBackdrop.dispose(); activeBackdrop = null }
+    if (activeVeil) { activeVeil.dispose(); activeVeil = null }
+    stage.resize({ sharp: 1.25, samples: 4, clear: false, fullSize: true })
+    activeBackdrop = makeBackdrop({ ...shot.backdrop, aspect: W / H }, -165, [340, 380])
+    stage.draw([activeBackdrop.placed], {
+      fov: 27, wide: 0.8, fade: 1, close: 0.4, bend: 1, dim: 0, flat: 1, zoom: { z: 1, x: 0, y: 0 }, slide: 0
+    })
+    cctx.drawImage(canvas, 0, 0, W, H)
+    const bgImg = cctx.getImageData(0, 0, W, H)
+
+    // 3. Render the real open book with turning page via src/reader/paint.js on #reader-stage and copy immediately.
     const side = (tex) => ({ print: { tex }, box: [0, 0, 1, 1], part: [0, 1] })
     readerPainter.draw({
       leaves: [
@@ -1981,7 +2013,7 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
         { edge: 1, along: 0.5, tilt: 0, hold: 0.5, front: side(underTex), back: null, through: false, order: 0.001 },
         { edge: r.turn.edge, along: r.turn.along, tilt: r.turn.tilt, hold: r.turn.hold, front: side(frontTex), back: side(backTex), through: false, order: 0.002 }
       ],
-      spine: shot.width / 2,
+      spine: W / 2,
       top: r.top,
       width: r.pageWidth,
       height: r.pageHeight,
@@ -1997,8 +2029,67 @@ window.renderShot = async function (shot, discs, wordmarkSvg) {
       extras: true,
       part: 1
     })
+    cctx.drawImage(readerCanvas, 0, 0, W, H)
+    const rdImg = cctx.getImageData(0, 0, W, H)
+    const bg = bgImg.data
+    const rd = rdImg.data
+
+    // Flood-fill from the 4 corners over table pixels (table max RGB <= 34; book outer edges/paper >= 120).
+    const isTable = new Uint8Array(W * H)
+    const queue = new Int32Array(W * H)
+    let qh = 0
+    let qt = 0
+    const tryPush = (idx) => {
+      if (isTable[idx]) return
+      const p = idx * 4
+      if (Math.max(rd[p], rd[p + 1], rd[p + 2]) <= 36) {
+        isTable[idx] = 1
+        queue[qt++] = idx
+      }
+    }
+    tryPush(0); tryPush(W - 1); tryPush((H - 1) * W); tryPush(H * W - 1)
+    while (qh < qt) {
+      const idx = queue[qh++]
+      const x = idx % W
+      const y = (idx - x) / W
+      if (x > 0) tryPush(idx - 1)
+      if (x + 1 < W) tryPush(idx + 1)
+      if (y > 0) tryPush(idx - W)
+      if (y + 1 < H) tryPush(idx + W)
+    }
+
+    // Soft 1-pixel anti-aliased edge feathering between book and studio backdrop + natural table contact shadow.
+    const refLuma = (rd[40 * W * 4 + 40 * 4] + rd[40 * W * 4 + 40 * 4 + 1] + rd[40 * W * 4 + 40 * 4 + 2]) / 3 || 14
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const idx = y * W + x
+        const p = idx * 4
+        if (isTable[idx]) {
+          // Preserve the soft contact shadow cast by paint.js's TABLE shader near the book edges
+          const lum = (rd[p] + rd[p + 1] + rd[p + 2]) / 3
+          const sh = Math.min(1, Math.max(0.35, lum / refLuma))
+          rd[p] = Math.round(bg[p] * sh)
+          rd[p + 1] = Math.round(bg[p + 1] * sh)
+          rd[p + 2] = Math.round(bg[p + 2] * sh)
+        } else if (x > 0 && x + 1 < W && y > 0 && y + 1 < H) {
+          const adj = isTable[idx - 1] + isTable[idx + 1] + isTable[idx - W] + isTable[idx + W]
+          if (adj > 0) {
+            // Smooth 1px AA transition at the book perimeter
+            const cov = Math.min(1, Math.max(0, (Math.max(rd[p], rd[p + 1], rd[p + 2]) - 20) / 140))
+            rd[p] = Math.round(bg[p] * (1 - cov) + rd[p] * cov)
+            rd[p + 1] = Math.round(bg[p + 1] * (1 - cov) + rd[p + 1] * cov)
+            rd[p + 2] = Math.round(bg[p + 2] * (1 - cov) + rd[p + 2] * cov)
+          }
+        }
+      }
+    }
+    cctx.putImageData(rdImg, 0, 0)
+    canvas.style.display = 'none'
+    readerCanvas.style.display = 'none'
+    compositeCanvas.style.display = 'block'
   } else {
     readerCanvas.style.display = 'none'
+    compositeCanvas.style.display = 'none'
     canvas.style.display = 'block'
     if (activeBackdrop) {
       activeBackdrop.dispose()
