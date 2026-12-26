@@ -54,7 +54,7 @@ try {
       const look = () => page.evaluate((k) => {
         const e = /** @type {HTMLInputElement} */ (document.querySelectorAll('#menu input[type=range]')[k])
         const { left, top, width, height } = e.getBoundingClientRect()
-        return { name: e.getAttribute('aria-label') ?? '', shown: width > 0, off: e.disabled, value: Number(e.value), x: left, y: top + height / 2, width, scroll: /** @type {HTMLElement} */ (document.querySelector('#menu .menu-pages')).scrollTop, told: /** @type {any} */ (window).told ?? 0 }
+        return { name: e.getAttribute('aria-label') ?? '', shown: width > 0, off: e.disabled, step: Number(e.step) || 0, value: Number(e.value), x: left, y: top + height / 2, width, scroll: /** @type {HTMLElement} */ (document.querySelector('#menu .menu-pages')).scrollTop, told: /** @type {any} */ (window).told ?? 0 }
       }, k)
       /** Puts it at 0.3, with room to scroll both ways where there is. */
       const ready = async () => {
@@ -75,6 +75,8 @@ try {
       const first = await look()
       if (!first.shown || first.off) continue
       looked++
+      /** How far from the finger it may rest: one with few stops, like the wear, goes to the nearest. @param {number} step */
+      const near = (step) => 0.06 + (step > 0.1 ? step / 2 : 0)
       const at = (/** @type {{ x: number, width: number }} */ s, /** @type {number} */ part) => s.x + s.width * part
       /** @type {[string, (x: number, y: number) => [number, number][]][]} */
       const ways = [
@@ -101,7 +103,7 @@ try {
         await finger(way(was))
         const is = await look()
         console.log(`${was.name}: ${name}: ${was.value} to ${is.value}`)
-        if (Math.abs(is.value - goal) > 0.06) bad.push(`${was.name}: ${name} left it at ${is.value}, and not near ${goal}`)
+        if (Math.abs(is.value - goal) > near(is.step)) bad.push(`${was.name}: ${name} left it at ${is.value}, and not near ${goal}`)
       }
       const was = await ready()
       await page.evaluate((k) => /** @type {HTMLElement} */ (document.querySelectorAll('#menu input[type=range]')[k]).focus(), k)
@@ -114,7 +116,7 @@ try {
       await page.mouse.move(at(again, 0.6), again.y - 30, { steps: 4 })
       await page.mouse.up()
       const byMouse = await look()
-      if (Math.abs(byMouse.value - 0.6) > 0.06) bad.push(`${was.name}: the mouse left it at ${byMouse.value}`)
+      if (Math.abs(byMouse.value - 0.6) > near(byMouse.step)) bad.push(`${was.name}: the mouse left it at ${byMouse.value}`)
     }
   }
   assert.ok(looked >= 3, `only ${looked} sliders were seen`)
