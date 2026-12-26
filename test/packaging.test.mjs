@@ -52,3 +52,11 @@ test('the licences name what is built with, and esbuild is one of them', async (
   assert.ok('esbuild' in devDependencies)
   for (const name of ['esbuild', 'emnapi', 'tslib', 'detect-libc', 'semver']) assert.match(licences, new RegExp(name, 'i'), name)
 })
+
+test('nothing of trials, and no notes, is where the installer takes everything', async () => {
+  for (const folder of ['src', 'server', 'public']) {
+    const files = await readdir(new URL(`../${folder}/`, import.meta.url), { recursive: true })
+    assert.deepEqual(files.filter((f) => /\.md$|trial/i.test(f)), [], folder)
+  }
+  for (const name of await readdir(new URL('../src/volume/', import.meta.url))) assert.doesNotMatch(await read(`src/volume/${name}`), /SAMPLE_/, name)
+})

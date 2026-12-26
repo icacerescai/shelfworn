@@ -102,19 +102,22 @@ export async function enterBy({ intro, host, cds, still, pieces, piles, first })
   }
   stand(0)
   let over = false
-  const skip = () => intro.skip()
+  const skip = () => { if (intro.time < intro.duration) intro.skip() }
   addEventListener('pointerdown', skip, true)
   addEventListener('keydown', skip, true)
   const follow = () => {
     if (over) return
     stand(intro.time)
-    requestAnimationFrame(follow)
+    if (intro.time < intro.duration) requestAnimationFrame(follow)
   }
   follow()
-  await intro.play()
-  over = true
-  removeEventListener('pointerdown', skip, true)
-  removeEventListener('keydown', skip, true)
+  try {
+    await intro.play()
+  } finally {
+    over = true
+    removeEventListener('pointerdown', skip, true)
+    removeEventListener('keydown', skip, true)
+  }
   stand(intro.duration)
   await wait(650)
 

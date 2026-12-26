@@ -80,13 +80,13 @@ async function realLibrary() {
   return library
 }
 
-/** @param {{ width: number, height: number, gpu: boolean | 'integrated', query?: string, ask?: typeof silentDj, output?: string, card?: () => Promise<number | null>, collection?: Parameters<typeof createApp>[0], library?: import('../server/library/library.mjs').Library, choose?: (title: string) => Promise<string | null>, scale?: number, more?: string[], outside?: string, first?: boolean, signature?: boolean, running?: number, hz?: number, open?: boolean, before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} options `gpu`: the fast card, or the processor's own; `outside`: come by this name, as a telephone; `query`: the page's, and the drawing is the full one unless it says `light`, or `auto` for the page to choose; `first`: there are no discs yet, so there is no scene to wait for; `signature`: let it play, as the tools do without it; `running`: the port of a server that is already there; `hz`: as on a screen of that many pictures a second; `open`: without the page's policy, for a tool that puts something of its own in the sound; `before`: done to the page before it is asked for */
-export async function openPage({ width, height, gpu, query = '', ask = silentDj, output = 'direct', card, collection, library: given, choose, scale = 1, more = [], outside, first = false, signature = false, running, hz, open = false, before }) {
+/** @param {{ width: number, height: number, gpu: boolean | 'integrated', query?: string, ask?: typeof silentDj, output?: string, card?: () => Promise<number | null>, collection?: Parameters<typeof createApp>[0], library?: import('../server/library/library.mjs').Library, comics?: import('../server/library/comics/shelf.mjs').Comics, choose?: (title: string) => Promise<string | null>, scale?: number, more?: string[], outside?: string, first?: boolean, signature?: boolean, mobile?: boolean, running?: number, hz?: number, open?: boolean, before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} options `gpu`: the fast card, or the processor's own; `outside`: come by this name, as a telephone; `query`: the page's, and the drawing is the full one unless it says `light`, or `auto` for the page to choose; `first`: there are no discs yet, so there is no scene to wait for; `signature`: let it play, as the tools do without it; `running`: the port of a server that is already there; `hz`: as on a screen of that many pictures a second; `open`: without the page's policy, for a tool that puts something of its own in the sound; `before`: done to the page before it is asked for */
+export async function openPage({ width, height, gpu, query = '', ask = silentDj, output = 'direct', card, collection, library: given, comics, choose, scale = 1, more = [], outside, first = false, signature = false, mobile = false, running, hz, open = false, before }) {
   // SHELFWORN_CARD=integrated leaves the fast card to whoever is using it.
   if (gpu && process.env.SHELFWORN_CARD === 'integrated') gpu = 'integrated'
   if (gpu === true) await waitForCard()
   const library = given ?? (collection || running ? undefined : await realLibrary())
-  const server = createApp(collection ?? /** @type {NonNullable<typeof library>} */ (library), { library, choose, ask, output, card, outside, shrink: outside ? (await import('../server/shrink.mjs')).shrink : undefined })
+  const server = createApp(collection ?? /** @type {NonNullable<typeof library>} */ (library), { library, comics, choose, ask, output, card, outside, shrink: outside ? (await import('../server/shrink.mjs')).shrink : undefined })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)))
   const port = running ?? /** @type {import('node:net').AddressInfo} */ (server.address()).port
   const way = outside ? await bringHere(outside, port) : null
@@ -95,13 +95,16 @@ export async function openPage({ width, height, gpu, query = '', ask = silentDj,
     executablePath: CHROME,
     headless: true,
     userDataDir: profile,
-    defaultViewport: { width, height, deviceScaleFactor: scale, isMobile: Boolean(outside), hasTouch: Boolean(outside) },
+    defaultViewport: { width, height, deviceScaleFactor: scale, isMobile: Boolean(outside || mobile), hasTouch: Boolean(outside || mobile) },
     args: [...more, onlyHere(way ? `MAP ${outside} 127.0.0.1:${way.port}` : ''), ...(way ? [`--ignore-certificate-errors-spki-list=${way.key}`] : []), '--lang=en-US', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...(gpu ? FAST_CARD.map((a) => (gpu === 'integrated' ? a.replace('high_performance', 'low_power') : a)) : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'])]
   })
   const page = await browser.newPage()
   waitFromOutside(page)
   if (open) await page.setBypassCSP(true)
-  if (!signature) await page.evaluateOnNewDocument(() => sessionStorage.setItem('signed', '1'))
+  if (!signature) await page.evaluateOnNewDocument(() => {
+    // It runs in every document, also the blank one a tool reloads by asking for a phone before the page: no storage there.
+    try { sessionStorage.setItem('signed', '1') } catch { /* see above */ }
+  })
   if (hz) await page.evaluateOnNewDocument(atPaceOf, hz)
   page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text()))
   /** @type {Promise<never>} */

@@ -85,7 +85,9 @@ async function open(it, { language = 'en', width = 1280, height = 720, early = f
     width, height, gpu: false, collection: it.collection, library: it.library, choose: it.choose, query: 'auto', open: true, first: true, signature,
     before: async (page) => {
       if (small) await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
-      await page.evaluateOnNewDocument((language) => localStorage.setItem('language', language), language)
+      await page.evaluateOnNewDocument((language) => {
+        try { localStorage.setItem('language', language) } catch { /* the blank document has no storage */ }
+      }, language)
       // Whether the panel of what failed was ever shown.
       await page.evaluateOnNewDocument(() => addEventListener('DOMContentLoaded', () => {
         const panel = document.getElementById('stuck')

@@ -96,6 +96,11 @@ firstLanguages.addEventListener('click', (event) => {
 })
 
 function translateMusic() {
+  // The first time, with comics there too, the panel is for the whole collection: one part for each medium.
+  const both = onScreen === null && !$('comics-part').hidden
+  $('music-title').dataset.word = both ? 'where_collection' : 'where_music'
+  $('only-reads').dataset.word = both ? 'all_only_read' : 'only_reads'
+  $('music-medium').hidden = !both
   for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
   path.placeholder = words.or_write
   path.setAttribute('aria-label', words.or_write)
@@ -129,7 +134,8 @@ function firstController(time) {
   const directions = firstDirections.read(pressed, pad?.axes ?? [], time)
   const hit = (/** @type {number} */ i) => pressed[i] && !firstHeld[i]
   const stuck = /** @type {HTMLDialogElement | null} */ (document.getElementById('stuck'))
-  const activeDialog = stuck?.open ? stuck : consent.open ? consent : dialog
+  const comics = /** @type {HTMLDialogElement | null} */ (document.getElementById('comics'))
+  const activeDialog = stuck?.open ? stuck : consent.open ? consent : comics?.open ? comics : dialog
   if (activeDialog.open) {
     if (hit(1)) {
       if (activeDialog.dispatchEvent(new Event('cancel', { cancelable: true }))) activeDialog.close()
@@ -162,7 +168,23 @@ function draw() {
   }))
   for (const id of ['choose', 'browse', 'path', 'again']) $(id).toggleAttribute('disabled', busy)
   if (busy) browser.hidden = true
-  $('done').toggleAttribute('disabled', busy || !lines.some((l) => l.on))
+  allowDone()
+}
+function allowDone() {
+  $('done').toggleAttribute('disabled', busy || (!lines.some((l) => l.on) && !showComics))
+}
+/** What shows the comics that were read, the first time, when no folder of music is ticked. @type {(() => void) | null} */
+let showComics = null
+export function offerComics(/** @type {(() => void) | null} */ show) {
+  showComics = show
+  allowDone() // the list stays as it is: the keys may be on one of its boxes
+}
+/** The first time, by whichever button the person goes on: what is ticked is saved, and what no longer is, is not. */
+export async function keepTicked() {
+  const chosen = lines.filter((l) => l.on).map((l) => l.path)
+  if (chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])) return
+  await ask('/folders', { folders: chosen })
+  savedFolders = chosen.map((p) => p.toLowerCase())
 }
 /** What `#music-retry` does, while what is said is that something failed. @type {(() => void) | null} */
 let redo = null
@@ -276,7 +298,11 @@ export async function openMusic(to, version) {
   lines = status.folders.map(lineOf)
   say(version === null ? words.find_first : '')
   draw()
-  if (!dialog.open) dialog.showModal()
+  if (!dialog.open) {
+    dialog.showModal()
+    // Begin at the labelled heading: Enter must not change language or open a picker.
+    if (version === null) $('music-title').focus()
+  }
   void followLookups()
   if (status.phase === 'looking' || status.phase === 'reading') return follow(mine, version)
   if (status.phase !== 'new') return version === null && say(words.no_music)
@@ -288,10 +314,13 @@ export async function openMusic(to, version) {
     if (lines.some((l) => l.path === path)) continue
     lines.push({ path, on: n > 0, says: n ? `${more ? '+' : ''}${discs(words, n)}` : words.folder_empty, wrong: false })
   }
-  say(found.some((f) => f.discs) ? words.found_some : words.found_none)
+  const any = found.some((f) => f.discs)
+  say(any ? words.found_some : words.found_none)
   draw()
-  // Somebody may be writing one by now, or be in the list of folders: only what nobody chose yet is moved.
-  if (!busy && [document.body, dialog, $('choose')].includes(/** @type {HTMLElement} */ (document.activeElement))) $(found.some((f) => f.discs) ? 'done' : document.body.classList.contains('controller-connected') ? 'browse' : 'choose').focus()
+  // Somebody may be writing one by now, or be in the list of folders: only what nobody chose yet is moved. The first
+  // time with nothing found it stays on the heading: there is more than one way on, and Enter is to take none of them.
+  const unmoved = [document.body, dialog, $(version === null ? 'music-title' : 'choose')].includes(/** @type {HTMLElement} */ (document.activeElement))
+  if (!busy && unmoved && (any || version !== null)) $(any ? 'done' : document.body.classList.contains('controller-connected') ? 'browse' : 'choose').focus()
 }
 
 /** The discs on screen when the panel was opened. @type {number | null} */
@@ -359,6 +388,11 @@ $('add').addEventListener('submit', (e) => {
 })
 $('done').addEventListener('click', async () => {
   if (busy) return
+  if (showComics && !lines.some((l) => l.on)) {
+    // It may have been saved on the way to the comics, and unticked since.
+    try { await keepTicked() } catch { return failed(words.failed_saving, () => $('done').click()) }
+    return showComics()
+  }
   const mine = ++turn
   const chosen = lines.filter((l) => l.on).map((l) => l.path)
   const sameFolders = onScreen !== null && chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])

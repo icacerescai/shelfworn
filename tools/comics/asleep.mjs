@@ -1,0 +1,294 @@
+// The app started with the screen off, on the page of the Android app: no picture is drawn, volumes that were just added join
+// the shelf, a finger touches the bar and passes the shelf, and only then the screen is turned on. The shelf has to be there.
+//
+//   node tools/comics/asleep.mjs [--page where] [--only n]
+//        with a page already built, by `node android/web/build.mjs where`, instead of this one's; and only one of the starts
+import assert from 'node:assert/strict'
+import { link, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import sharp from 'sharp'
+import { COMICS, openPhone } from '../made-phone.mjs'
+import { wait } from './app.mjs'
+import { makeComics } from './made.mjs'
+
+const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' } } })
+/** How many volumes there were, and how many there are at the next start. */
+const [BEFORE, AFTER] = [25, 43]
+/**
+ * `told`: whether the page knows that nobody sees it, or only gets no pictures; `touched` and `shown`: when, in milliseconds
+ * from its start; `added`: whether volumes joined since the last time; `after`: hide once covers are made, empty every 2D canvas, and check returning from the hand, off-screen volumes made before hiding, and newly built page blocks.
+ * @type {{ told: boolean, touched: number, shown: number, added: boolean, after?: 'calm' | 'hidden-take' }[]}
+ */
+const STARTS = [
+  { told: true, touched: 6000, shown: 9000, added: true },
+  { told: true, touched: 1500, shown: 9000, added: true },
+  { told: true, touched: 700, shown: 2500, added: true },
+  { told: true, touched: 2500, shown: 3200, added: true },
+  { told: false, touched: 6000, shown: 9000, added: true },
+  { told: false, touched: 1500, shown: 9000, added: true },
+  { told: false, touched: 2500, shown: 3200, added: true },
+  { told: true, touched: 6000, shown: 9000, added: false },
+  { told: false, touched: 0, shown: 0, added: false, after: 'calm' },
+  { told: true, touched: 0, shown: 0, added: false, after: 'calm' },
+  { told: true, touched: 0, shown: 0, added: false, after: 'hidden-take' }
+]
+
+const folder = await mkdtemp(join(tmpdir(), 'shelfworn-asleep-'))
+const made = await makeComics()
+const some = join(made, 'Manga', 'Rainy Station')
+const files = (await readdir(some)).filter((name) => name.endsWith('.cbz'))
+const volume = (/** @type {number} */ n) => join(folder, 'Manga', `Series ${n % 4}`, `Series ${n % 4} ${String(n).padStart(2, '0')}.cbz`)
+for (let n = 0; n < 4; n++) await mkdir(join(folder, 'Manga', `Series ${n}`), { recursive: true })
+const add = async (/** @type {number} */ from, /** @type {number} */ to) => {
+  for (let n = from; n < to; n++) await link(join(some, files[n % files.length]), volume(n)).catch((e) => { if (e.code !== 'EEXIST') throw e })
+}
+const take = async (/** @type {number} */ from, /** @type {number} */ to) => {
+  for (let n = from; n < to; n++) await rm(volume(n), { force: true })
+}
+await add(0, BEFORE)
+
+const it = await openPhone({ discs: 30, comics: folder, given: values.page })
+const { page } = it
+// The screen: while it is off the page gets no pictures, and is told so or not. Its 2D canvases can be emptied while hidden, as Android may do.
+await page.evaluateOnNewDocument(() => {
+  /** @type {Set<HTMLCanvasElement>} */
+  const canvases = new Set()
+  const getCtx = /** @type {(type: string, ...rest: any[]) => any} */ (HTMLCanvasElement.prototype.getContext)
+  HTMLCanvasElement.prototype.getContext = /** @type {any} */ (function (/** @type {string} */ type, /** @type {any[]} */ ...rest) {
+    const ctx = getCtx.call(this, type, ...rest)
+    if (type === '2d' && ctx) canvases.add(this)
+    return ctx
+  })
+  const how = sessionStorage.getItem('asleep')
+  let off = Boolean(how && how !== 'awake')
+  let hidden = how === 'told'
+  /** @type {Map<number, FrameRequestCallback>} */
+  const held = new Map()
+  const [ask, drop] = [requestAnimationFrame.bind(window), cancelAnimationFrame.bind(window)]
+  let last = 1e6
+  window.requestAnimationFrame = (then) => {
+    if (!off) return ask(then)
+    held.set(++last, then)
+    return last
+  }
+  window.cancelAnimationFrame = (id) => void (held.delete(id) || drop(id))
+  if (how) {
+    Object.defineProperty(document, 'hidden', { get: () => hidden })
+    Object.defineProperty(document, 'visibilityState', { get: () => (hidden ? 'hidden' : 'visible') })
+  }
+  Object.assign(window, {
+    emptyCanvases() {
+      let n = 0
+      for (const c of canvases) {
+        const g = /** @type {CanvasRenderingContext2D | null} */ (getCtx.call(c, '2d'))
+        if (g && c.width > 0 && c.height > 0) {
+          g.clearRect(0, 0, c.width, c.height)
+          n++
+        }
+      }
+      return n
+    },
+    turnOff(tell = true) {
+      off = true
+      if (tell && !hidden) {
+        hidden = true
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
+    },
+    turnOn() {
+      off = false
+      const was = hidden
+      hidden = false
+      for (const then of held.values()) ask(then)
+      held.clear()
+      if (was) document.dispatchEvent(new Event('visibilitychange'))
+    }
+  })
+})
+const state = () => page.evaluate(() => {
+  const { cds } = /** @type {any} */ (window)
+  const { state: s, zoom, comics } = cds
+  const of = comics?.state()
+  return {
+    collection: cds.collection, volumes: of?.volumes, warm: of?.warm, objects: of?.objects, holds: of?.holds, ready: of?.ready, coming: of?.coming, view: s?.view, goal: s?.goal, scroll: s?.scroll, side: s?.side,
+    fade: s?.fade, since: s?.since, waits: Boolean(s?.then), zoom: zoom && { ...zoom }, placed: cds.placed().length, seen: cds.placed().filter((/** @type {any} */ p) => p.seen).length
+  }
+})
+/** How much of the middle of the picture has something in it, of 1. */
+async function filled() {
+  const { data } = await sharp(await page.screenshot()).extract({ left: 20, top: 130, width: 350, height: 520 }).greyscale().raw().toBuffer({ resolveWithObject: true })
+  return data.reduce((sum, v) => sum + (v > 40 ? 1 : 0), 0) / data.length
+}
+/** How much of the front volume's cover has its own colour (not blank grey sheen from an emptied 2D canvas), of 1. */
+async function colored(box = { left: 110, top: 340, width: 150, height: 200 }) {
+  const { data, info } = await sharp(await page.screenshot()).extract(box).raw().toBuffer({ resolveWithObject: true })
+  let n = 0
+  for (let i = 0; i < data.length; i += info.channels) {
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]]
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 18) n++
+  }
+  return n / (info.width * info.height)
+}
+const open = async (how = '') => {
+  await page.evaluate((as) => as ? sessionStorage.setItem('asleep', as) : sessionStorage.removeItem('asleep'), how)
+  await page.goto(`http://127.0.0.1:${it.port}/`)
+}
+const calm = (/** @type {number} */ volumes) => page.waitForFunction((n) => {
+  const { cds } = /** @type {any} */ (window)
+  const s = cds?.comics?.state()
+  return s?.volumes === n && cds.collection === 'comics' && cds.shown() && s.ready && !s.coming
+}, { timeout: 30000 }, volumes)
+const finger = await page.createCDPSession()
+const touch = (/** @type {string} */ type, /** @type {number} */ x, /** @type {number} */ y) => finger.send('Input.dispatchTouchEvent', { type: /** @type {'touchStart'} */ (type), touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+async function swipe(/** @type {number} */ by) {
+  await touch('touchStart', 200, 420)
+  for (let i = 1; i <= 6; i++) {
+    await touch('touchMove', 200 + (by * i) / 6, 420)
+    await wait(16)
+  }
+  await touch('touchEnd', 0, 0)
+}
+
+const wrong = []
+try {
+  await page.goto(`http://127.0.0.1:${it.port}/`)
+  await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
+  await page.waitForSelector('#choose:enabled')
+  await page.tap('#choose')
+  await page.waitForSelector('#folders input')
+  await page.tap('#done')
+  it.phone.picks = COMICS
+  await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
+  await page.evaluate(() => {
+    document.getElementById('more')?.click()
+    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]'))
+    folders.click()
+  })
+  await page.waitForSelector('#comics .choose:enabled')
+  await page.click('#comics .choose')
+  await page.waitForSelector('#comics .folders input')
+  await page.click('#comics > .row .main')
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0)
+  await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
+  await calm(BEFORE)
+  await wait(1500)
+  const whole = await filled()
+  const wholeColor = await colored()
+  console.log(`a start with the screen on fills ${whole.toFixed(2)} of the middle (cover colour ${wholeColor.toFixed(2)})`)
+  assert.ok(whole > 0.1 && wholeColor > 0.2, 'there is nothing to compare with')
+  for (const [n, { told, touched, shown, added, after: hideAfter }] of STARTS.entries()) {
+    if (values.only && Number(values.only) !== n) continue
+    if (n) {
+      await page.evaluate(() => sessionStorage.removeItem('asleep'))
+      await page.goto(`http://127.0.0.1:${it.port}/licences.txt`) // the page and its library are gone
+      await take(BEFORE, AFTER)
+      await page.goto(`http://127.0.0.1:${it.port}/`)
+      await calm(BEFORE)
+      await wait(300)
+    }
+    if (added) await add(BEFORE, AFTER)
+    if (hideAfter) {
+      await open('awake')
+      await calm(BEFORE)
+      await wait(600)
+      const before = await state()
+      const unshown = before.objects > before.seen ? before.seen : Math.min(BEFORE - 1, before.seen + 1)
+      await page.evaluate((tell) => /** @type {any} */ (window).turnOff(tell), told)
+      if (hideAfter === 'hidden-take') {
+        // Taking an unbuilt volume out while hidden must not leave blank 2D canvases on the card when shown.
+        await page.evaluate(() => {
+          const { cds } = /** @type {any} */ (window)
+          const item = cds.comics.items[14]
+          cds.state.goal = cds.state.scroll = 14
+          cds.comics.take(item, 14)
+        })
+        await wait(500)
+      }
+      const emptied = await page.evaluate(() => /** @type {any} */ (window).emptyCanvases())
+      await wait(300)
+      await page.evaluate(() => /** @type {any} */ (window).turnOn())
+      if (hideAfter === 'hidden-take') {
+        await page.waitForFunction(() => /** @type {any} */ (window).cds?.comics?.state().out?.wears === true, { timeout: 15000 })
+        await wait(400)
+        const handColor = await colored()
+        await page.evaluate(() => /** @type {any} */ (window).cds?.comics?.back())
+        await page.waitForFunction(() => !/** @type {any} */ (window).cds?.comics?.state().holds && /** @type {any} */ (window).cds?.comics?.state().going === 0, { timeout: 15000 })
+        await wait(500)
+        const backColor = await colored()
+        const ok = Math.min(handColor, backColor) > wholeColor * 0.4
+        console.log(`${ok ? '  ok ' : ' FAIL'} ${n} ${JSON.stringify(STARTS[n])} emptied=${emptied} handColor=${handColor.toFixed(2)} backColor=${backColor.toFixed(2)}`)
+        if (!ok || process.env.SAYS) {
+          await mkdir('shots', { recursive: true })
+          await page.screenshot({ path: `shots/asleep-${n}.png` }).catch(() => {})
+          console.log('   before', JSON.stringify(before), '\n   after', JSON.stringify(await state()))
+        }
+        if (!ok) wrong.push(n)
+        continue
+      }
+      // Put the front volume in the hand and back onto the shelf, then move to an off-screen volume that was already made before hiding.
+      await wait(600)
+      await touch('touchStart', 196, 420)
+      await touch('touchEnd', 0, 0)
+      await page.waitForFunction(() => /** @type {any} */ (window).cds?.comics?.state().out?.wears === true, { timeout: 15000 })
+      await page.evaluate(() => /** @type {any} */ (window).cds?.comics?.back())
+      await page.waitForFunction(() => !/** @type {any} */ (window).cds?.comics?.state().holds && /** @type {any} */ (window).cds?.comics?.state().going === 0, { timeout: 15000 })
+      await wait(500)
+      const backColor = await colored()
+      await page.evaluate((slot) => {
+        const { cds } = /** @type {any} */ (window)
+        cds.state.goal = slot
+        cds.wake()
+      }, unshown)
+      await page.waitForFunction((slot) => Math.abs(/** @type {any} */ (window).cds.state.scroll - slot) < 0.02, { timeout: 15000 }, unshown)
+      await wait(500)
+      const swipedColor = await colored()
+      const minColor = Math.min(backColor, swipedColor)
+      const ok = minColor > wholeColor * 0.4
+      console.log(`${ok ? '  ok ' : ' FAIL'} ${n} ${JSON.stringify(STARTS[n])} emptied=${emptied} backColor=${backColor.toFixed(2)} offscreenColor=${swipedColor.toFixed(2)} (slot ${unshown})`)
+      if (!ok || process.env.SAYS) {
+        await mkdir('shots', { recursive: true })
+        await page.screenshot({ path: `shots/asleep-${n}.png` }).catch(() => {})
+        console.log('   before', JSON.stringify(before), '\n   after', JSON.stringify(await state()))
+      }
+      if (!ok) wrong.push(n)
+      continue
+    }
+    await open(told ? 'told' : 'untold')
+    const from = performance.now()
+    const at = (/** @type {number} */ ms) => wait(Math.max(0, ms - (performance.now() - from)))
+    await at(touched)
+    const bar = await page.evaluate(() => {
+      const r = document.querySelector('#views [data-view=shelf]')?.getBoundingClientRect()
+      return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    })
+    await touch('touchStart', bar?.x ?? 100, bar?.y ?? 800)
+    await touch('touchEnd', 0, 0)
+    await wait(150)
+    await swipe(-150)
+    await wait(150)
+    await swipe(-150)
+    await at(shown)
+    await page.evaluate(() => /** @type {any} */ (window).emptyCanvases())
+    const before = await state()
+    await page.evaluate(() => /** @type {any} */ (window).turnOn())
+    await wait(3500)
+    const [fills, after] = [await filled(), await state()]
+    const ok = fills > whole * 0.4
+    console.log(`${ok ? '  ok ' : ' FAIL'} ${n} ${JSON.stringify(STARTS[n])} fills ${fills.toFixed(2)}`)
+    if (!ok || process.env.SAYS) {
+      await mkdir('shots', { recursive: true })
+      await page.screenshot({ path: `shots/asleep-${n}.png` }).catch(() => {})
+      console.log('   before', JSON.stringify(before), '\n   after', JSON.stringify(after))
+    }
+    if (!ok) wrong.push(n)
+  }
+  assert.deepEqual(it.wrong, [])
+  assert.deepEqual(wrong, [], 'the shelf is empty after these starts')
+  console.log('ok: the shelf is there however it was started')
+} finally {
+  await it.close()
+  await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+}
+process.exit()

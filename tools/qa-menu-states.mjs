@@ -29,6 +29,7 @@ try {
     await page.click('#more')
     await page.click('#menu .section-tab:nth-of-type(3)')
     await page.waitForSelector('#menu .appearance:not([hidden]) .choice button')
+    await page.keyboard.press('Tab') // the ring is only for who uses the keys
     const state = await page.evaluate(() => {
       const e = /** @type {HTMLElement} */ (document.querySelector('#menu .appearance .choice button[aria-pressed=true]'))
       e.focus()
@@ -61,7 +62,8 @@ try {
     const disabled = await page.$eval('#menu button[disabled]', e => ({ opacity: getComputedStyle(e).opacity, cursor: getComputedStyle(e).cursor }))
     assert.ok(Number(disabled.opacity) < 0.5 && disabled.cursor === 'default', 'disabled controls are distinct')
     await page.screenshot({ path: `${dir}/${phase}-${skin}-disabled.png` })
-    await page.click('#menu .section-tab:nth-of-type(4)')
+    await page.click('#menu .section-tab:nth-of-type(3)')
+    await page.click('#menu [data-sub=video]')
     await page.$eval('#menu .setting button', (e) => /** @type {HTMLElement} */ (e).focus())
     const hintBefore = await page.$eval('.video-hint', e => e.textContent)
     await page.evaluate(() => /** @type {any} */ (window).cds.speak('en'))

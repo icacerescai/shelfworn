@@ -182,32 +182,33 @@ def tray_set(sfx, dz, arms=False):
     lathe(bm, DISC, [(1.75, zt - 0.12), (1.72, zt - 0.03), (1.66, zt), (0.8, zt)], 96)
     add('tray' + sfx, bm, angle=28, closed=False)
 
-    # Corner rings: what is left of a torus outside the well.
-    bm = bmesh.new()
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            cx, cy = DISC[0] + sx * 4.12, DISC[1] + sy * 4.1
-            tube, major, nu, nv = 0.2, 1.1, 72, 28
-            keep = [i for i in range(nu) if math.hypot(cx + major * math.cos(2 * math.pi * i / nu) - DISC[0], cy + major * math.sin(2 * math.pi * i / nu) - DISC[1]) > R_WELL - 0.02]
-            start = next(i for i in keep if (i - 1) % nu not in keep)
-            rows = []
-            for k in range(len(keep)):
-                a = 2 * math.pi * ((start + k) % nu) / nu
-                taper = min(1, 0.55 + 0.25 * min(k, len(keep) - 1 - k))
-                row = []
-                for j in range(nv):
-                    b = 2 * math.pi * j / nv
-                    # Nearly square: flat faces stay clear and the four edges draw thin lines of light.
-                    cu, cv = (math.copysign(abs(f(b)) ** 0.42, f(b)) for f in (math.cos, math.sin))
-                    r = major + tube * taper * cu
-                    row.append(bm.verts.new(to_blender((cx + r * math.cos(a), cy + r * math.sin(a), zt + 0.02 + tube * taper * cv))))
-                rows.append(row)
-            for a, b in zip(rows, rows[1:]):
-                for j in range(nv):
-                    bm.faces.new((a[j], b[j], b[(j + 1) % nv], a[(j + 1) % nv]))
-            bm.faces.new(rows[0])
-            bm.faces.new(rows[-1][::-1])
-    add('rings' + sfx, bm, angle=60, closed=False)
+    # Corner rings: what is left of a torus outside the well. The second time with a fifth of the triangles, for a card that cannot keep up.
+    for name, nu, nv in (('rings', 72, 28), ('rings_few', 36, 12)):
+        bm = bmesh.new()
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                cx, cy = DISC[0] + sx * 4.12, DISC[1] + sy * 4.1
+                tube, major = 0.2, 1.1
+                keep = [i for i in range(nu) if math.hypot(cx + major * math.cos(2 * math.pi * i / nu) - DISC[0], cy + major * math.sin(2 * math.pi * i / nu) - DISC[1]) > R_WELL - 0.02]
+                start = next(i for i in keep if (i - 1) % nu not in keep)
+                rows = []
+                for k in range(len(keep)):
+                    a = 2 * math.pi * ((start + k) % nu) / nu
+                    taper = min(1, 0.55 + 0.25 * min(k, len(keep) - 1 - k) * (72 // nu))
+                    row = []
+                    for j in range(nv):
+                        b = 2 * math.pi * j / nv
+                        # Nearly square: flat faces stay clear and the four edges draw thin lines of light.
+                        cu, cv = (math.copysign(abs(f(b)) ** 0.42, f(b)) for f in (math.cos, math.sin))
+                        r = major + tube * taper * cu
+                        row.append(bm.verts.new(to_blender((cx + r * math.cos(a), cy + r * math.sin(a), zt + 0.02 + tube * taper * cv))))
+                    rows.append(row)
+                for a, b in zip(rows, rows[1:]):
+                    for j in range(nv):
+                        bm.faces.new((a[j], b[j], b[(j + 1) % nv], a[(j + 1) % nv]))
+                bm.faces.new(rows[0])
+                bm.faces.new(rows[-1][::-1])
+        add(name + sfx, bm, angle=60, closed=False)
 
     # Hub: twelve sprung fingers inside a collar.
     bm = bmesh.new()

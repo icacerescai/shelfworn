@@ -1,0 +1,77 @@
+// The app with a made-up collection of both, for the checks and the pictures: as on the PC, or as the page of the Android app.
+import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { openComics } from '../../server/library/comics/shelf.mjs'
+import { openLibrary } from '../../server/library/library.mjs'
+import { openPage } from '../browser.mjs'
+import { COMICS, openPhone } from '../made-phone.mjs'
+import { flacFile } from '../made.mjs'
+import { makeComics } from './made.mjs'
+
+const DRAWN = fileURLToPath(new URL('../../web/discs/covers/', import.meta.url))
+export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** @param {string} to @param {number} discs */
+async function makeMusic(to, discs) {
+  const covers = await readdir(DRAWN)
+  await Promise.all(Array.from({ length: discs }, async (_, i) => {
+    const dir = join(to, `Artist ${String(i % 17).padStart(2, '0')}`, `${1970 + i} - Album ${i}`)
+    await mkdir(dir, { recursive: true })
+    await cp(join(DRAWN, covers[i % covers.length]), join(dir, 'cover.webp'))
+    for (let n = 1; n <= 4; n++) await writeFile(join(dir, `0${n}.flac`), flacFile({ artist: `Artist ${i % 17}`, album: `Album ${i}`, title: `Song ${n}`, number: n, year: 1970 + i }, { seconds: 180 }))
+  }))
+}
+
+/**
+ * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated' }} [how] `folders`: of the comics, instead of the made-up ones
+ */
+export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false } = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
+  const places = folders ?? [await makeComics()]
+  const tidy = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+  if (phone) {
+    const it = await openPhone({ discs, scale, gpu, comics: places[0] })
+    if (width !== 393 || height !== 851) await it.page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: true, hasTouch: true })
+    await it.page.goto(`http://127.0.0.1:${it.port}/?${query}`)
+    // Its music, chosen as a person does. A telephone starts with no folder.
+    await it.page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 15000 })
+    await it.page.evaluate(async () => {
+      const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
+      while (get('choose').disabled) await new Promise((then) => setTimeout(then, 50))
+      get('choose').click()
+      while (get('done').disabled) await new Promise((then) => setTimeout(then, 50))
+      get('done').click()
+    })
+    it.phone.picks = COMICS
+    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
+    return { ...it, close: () => it.close().then(tidy), comics: null }
+  }
+  await makeMusic(join(root, 'Music'), discs)
+  const library = await openLibrary({ data: join(root, 'data'), before: '' })
+  await library.setFolders([join(root, 'Music')])
+  await library.refresh()
+  const comics = await openComics({ data: join(root, 'data') })
+  await comics.setFolders(places)
+  await comics.settled()
+  /** @type {string[]} */
+  const wrong = []
+  const it = await openPage({
+    width, height, scale, gpu, mobile, library, comics, query: gpu ? query : `${query}&light`, first: true,
+    before: async (page) => {
+      page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
+      page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+    }
+  })
+  return { ...it, wrong, phone: null, comics, close: () => it.close().then(tidy) }
+}
+/** @typedef {Awaited<ReturnType<typeof openApp>>} App */
+
+/** Waits for the page to be there, and for what is in sight to be drawn. @param {App} app @param {number} [most] milliseconds */
+export async function settled({ page }, most = 40000) {
+  await page.waitForFunction(() => {
+    const w = /** @type {any} */ (window)
+    return w.cds?.begun && w.cds.shown()
+  }, { timeout: most })
+}

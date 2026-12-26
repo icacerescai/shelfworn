@@ -75,12 +75,18 @@ function swap(text, what, to) {
 export async function buildPage(to) {
   await rm(to, { recursive: true, force: true })
   await mkdir(join(to, 'src'), { recursive: true })
+  await mkdir(join(to, 'src/reader'), { recursive: true })
+  await mkdir(join(to, 'src/volume'), { recursive: true })
+  await cp(join(ROOT, 'src/reader/reader.css'), join(to, 'src/reader/reader.css'))
   await cp(join(ROOT, 'public'), to, { recursive: true, filter: (path) => !path.endsWith('.d.ts') })
   // The server tells the language to its own page by a cookie: here there is no server.
   const page = { ...shared, inject: [join(HERE, 'fetch.js')], plugins: [seams], define: { ...shared.define, 'document.cookie': 'globalThis.untold' } }
   const made = await Promise.all([
     build({ ...page, entryPoints: [join(HERE, 'main.js')], outfile: join(to, 'src/main.js') }),
     build({ ...page, entryPoints: [join(ROOT, 'src/painter.js')], outfile: join(to, 'src/painter.js') }),
+    build({ ...page, entryPoints: [join(ROOT, 'src/signature-painter.js')], outfile: join(to, 'src/signature-painter.js') }),
+    build({ ...page, entryPoints: [join(ROOT, 'src/reader/decode.js')], outfile: join(to, 'src/reader/decode.js') }),
+    build({ ...page, entryPoints: [join(ROOT, 'src/volume/wear-worker.js')], outfile: join(to, 'src/volume/wear-worker.js') }),
     bundleLibrary(join(HERE, 'library.js'), join(to, 'library.js'))
   ])
   await writeFile(join(to, 'licences.txt'), await licences())

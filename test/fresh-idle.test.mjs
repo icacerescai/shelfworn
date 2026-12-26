@@ -227,7 +227,7 @@ function installPage() {
   const stageEl = new FakeElement('canvas', 'stage')
   for (const [id, tag] of [
     ['guides', 'div'], ['note', 'p'], ['note-says', 'span'], ['note-close', 'button'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'], ['lookup-failed', 'p'], ['hint', 'p'], ['fresh', 'button'], ['more', 'button'],
-    ['views', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['disc-pad-hint', 'span'],
+    ['views', 'nav'], ['media', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['read', 'button'], ['disc-pad-hint', 'span'],
     ['about', 'p'], ['keys', 'div'], ['languages', 'p'], ['to-music', 'p'],
     ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['music-says', 'p'],
     ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'], ['again', 'button'],
@@ -420,7 +420,7 @@ test('idle shelf #fresh polling causes zero glass stirs or redraws, and hidden p
                 return {
                   renderer: globalThis.__A1_HOOKS.renderer,
                   card: 'Test', modest: true,
-                  compile: async () => {}, warm() {}, look() {}, setLight: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,

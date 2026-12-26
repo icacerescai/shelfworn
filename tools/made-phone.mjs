@@ -12,12 +12,14 @@ import { CHROME, FAST_CARD, onlyHere, waitFromOutside } from './browser.mjs'
 import { flacFile, wordsFile } from './made.mjs'
 
 export const FOLDER = '/Internal storage/Music'
+/** Where its comics are, when it has them. */
+export const COMICS = '/Internal storage/Books'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
 
-/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, reading?: number, internet?: number, names?: (i: number) => string[] }} [how] `internet`: milliseconds that each lookup takes to answer that nothing is known, instead of having no connection; `reading`: milliseconds that each answer about the files takes, as Android's do; `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
-export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, reading = 0, internet = 0, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
+/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, reading?: number, internet?: number, comics?: string, profile?: string, names?: (i: number) => string[] }} [how] `comics`: a folder of this PC that the telephone has too; `profile`: a browser's from before, kept; `internet`: milliseconds that each lookup takes to answer that nothing is known, instead of having no connection; `reading`: milliseconds that each answer about the files takes, as Android's do; `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
+export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, reading = 0, internet = 0, comics, profile: before, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-android-'))
-  const [web, music, profile] = ['web', 'Music', 'profile'].map((name) => join(root, name))
+  const [web, music, profile] = ['web', 'Music', 'profile'].map((name) => (name === 'profile' && before) || join(root, name))
 
   // --- A collection ------------------------------------------------------------------------------------------
   const drawn = fileURLToPath(new URL('../web/discs/covers/', import.meta.url))
@@ -36,15 +38,18 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
 
   // --- The Android half, made up -----------------------------------------------------------------------------
   /** @type {Record<string, string>} */
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
   /** What the page asked of the internet. @type {string[]} */
   const lookups = []
+  /** How many bytes of each file were read, by where the page has it. @type {Map<string, number>} */
+  const reads = new Map()
   const server = createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url ?? '/', 'http://here')
     const send = (/** @type {number} */ status, /** @type {string | Uint8Array} */ body, type = 'application/json', more = {}) => void res.writeHead(status, { 'content-type': type, ...more }).end(body)
     const path = searchParams.get('path') ?? ''
-    const inside = path === FOLDER || path.startsWith(`${FOLDER}/`)
-    const file = join(music, path.slice(FOLDER.length))
+    const [, dir, folder] = /** @type {[string, string, string][]} */ ([['', music, FOLDER], ...(comics ? [['', comics, COMICS]] : [])]).find(([, , at]) => path === at || path.startsWith(`${at}/`)) ?? []
+    const inside = Boolean(folder)
+    const file = folder ? join(String(dir), path.slice(folder.length)) : music
     const says = async (/** @type {string} */ at) => {
       const s = await stat(at)
       return s.isDirectory() ? { dir: true, size: 0, mtime: 0 } : { dir: false, size: s.size, mtime: Math.round(s.mtimeMs) }
@@ -77,11 +82,13 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
             if (!bytesRead) break
             done += bytesRead
           }
+          reads.set(path, (reads.get(path) ?? 0) + done)
           return send(200, bytes.subarray(0, done), 'application/octet-stream', { 'x-size': size })
         } finally {
           await handle.close()
         }
       }
+      if (pathname === '/favicon.ico') return send(204, '', 'image/x-icon')
       const own = join(web, pathname === '/' ? 'index.html' : pathname)
       if (!own.startsWith(web + sep)) return send(403, '')
       send(200, await readFile(own), TYPES[extname(own)] ?? 'application/octet-stream')
@@ -102,7 +109,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     loading: false,
     /** An order to play is taken and then comes to nothing: its song cannot be read, or Android does not let it sound. @type {'unreadable' | 'refused' | null} */
     fails: null,
-    kept: /** @type {string[]} */ ([]), picker: true, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
+    kept: /** @type {string[]} */ ([]), picker: true, picks: FOLDER, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
     albumId: /** @type {string | null} */ (null), songs: /** @type {Song[]} */ ([]), index: 0, playing: false, at: 0, since: 0,
     /** The disc: whether it can be reached, whether it is held, and the seconds each movement of the hand was. */
     reached: false, held: false, tape: 100, turns: /** @type {number[]} */ ([]),
@@ -117,7 +124,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   function obey(how) {
     phone.heard.push(how.do)
     if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS }
-    if (how.do === 'choose') return phone.picker ? { path: FOLDER } : { path: null, picker: false }
+    if (how.do === 'choose') return phone.picker ? { path: phone.picks } : { path: null, picker: false }
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {
       const start = () => {
@@ -183,5 +190,5 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     server.closeAllConnections()
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
-  return { page, phone, port, lookups, wrong, tellPage, close, pid: Number(browser.process()?.pid) }
+  return { page, phone, port, lookups, reads, wrong, tellPage, close, pid: Number(browser.process()?.pid) }
 }

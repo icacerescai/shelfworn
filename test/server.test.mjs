@@ -200,7 +200,7 @@ test('outside it answers to one name, over HTTPS, and only to look and listen', 
       for (const method of ['GET', 'POST']) assert.equal((await get(path, { method, headers: from, body: method === 'POST' ? '{}' : undefined })).status, 403, path)
     }
     assert.deepEqual([asked.length, counts.length], [orders, windows], 'nothing was asked of AIMP and no window was counted')
-    assert.deepEqual(JSON.parse((await get('/api/config', { headers: from })).bytes), { output: 'direct', away: true, library: false, lyrics: false })
+    assert.deepEqual(JSON.parse((await get('/api/config', { headers: from })).bytes), { output: 'direct', away: true, library: false, comics: false, lyrics: false })
     assert.equal((await get('/api/config')).status, 403, 'this PC has its own port')
     for (let i = 0; i < 2; i++) assert.equal(String((await get('/api/cover/a1?size=512', { headers: from })).bytes), 'small whole')
     assert.deepEqual(sides, [512], 'made small once')

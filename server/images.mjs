@@ -17,9 +17,16 @@ export function imageDimensions(/** @type {Buffer} */ b) {
     width = b.readUInt32BE(16); height = b.readUInt32BE(20)
   } else if (type === TYPES.jpg) {
     let at = 2
-    while (at + 4 <= b.length && b[at] === 0xff) {
+    while (at + 4 <= b.length) {
+      // Stray bytes between segments are passed over, as browsers pass over them.
+      if (b[at] !== 0xff) {
+        at = b.indexOf(0xff, at)
+        if (at < 0) break
+        continue
+      }
       const marker = b[at + 1]
       if (marker === 0xff) { at++; continue }
+      if (marker === 0) { at += 2; continue }
       if (marker === 0xda || marker === 0xd9) break
       if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { at += 2; continue }
       const length = b.readUInt16BE(at + 2)

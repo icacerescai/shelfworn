@@ -19,9 +19,11 @@
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
 <aside id="tutorial" role="region" data-label="tutorial_label" hidden></aside>
 <nav id="views" data-label="views"></nav>
+<nav id="media" data-label="menu_show" hidden></nav>
 <div id="close-up" hidden>
   <button id="back"><span aria-hidden="true">←</span> <span data-word="back"></span></button>
   <button id="play"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2v9.6L10.5 6z" /></svg><span data-word="play"></span></button>
+  <button id="read" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5.6 2.7C4.3 1.9 2.7 1.6.8 1.7v7.6c1.9-.1 3.5.2 4.8 1zM6.4 2.7c1.3-.8 2.9-1.1 4.8-1v7.6c-1.9-.1-3.5.2-4.8 1z" /></svg><span data-word="read"></span></button>
   <span id="disc-pad-hint" hidden aria-hidden="true"></span>
 </div>
 <dialog id="menu" data-label="menu"></dialog>
@@ -46,17 +48,19 @@
 </dialog>
 <dialog id="music" aria-labelledby="music-title">
   <img class="logo" src="icon.svg" alt="" />
-  <h1 id="music-title" data-word="where_music"></h1>
+  <h1 id="music-title" data-word="where_music" tabindex="-1"></h1>
   <p id="first-languages" role="group" hidden></p>
+  <h2 class="medium" id="music-medium" data-word="show_music" hidden></h2>
   <p id="music-says" role="status"></p>
   <p class="row" id="music-failed"><button type="button" class="solid" id="music-retry" data-word="retry" hidden></button></p>
   <progress id="reading" hidden></progress>
   <ul id="folders"></ul>
   <form id="add"><button type="button" class="solid" id="choose" data-word="choose_folder"></button><button type="button" class="solid" id="browse" data-word="browse_folders"></button><input id="path" type="text" spellcheck="false" autocomplete="off" /></form>
   <section id="browser" hidden><p id="browse-path" class="small"></p><ul id="browse-list"></ul><p class="row"><button type="button" class="solid main" id="browse-add" data-word="browse_add"></button><button type="button" class="solid" id="browse-close" data-word="browse_close"></button></p></section>
+  <section id="comics-part" aria-labelledby="comics-medium" hidden><h2 class="medium" id="comics-medium" data-word="medium_comics"></h2><p class="small" data-word="comics_first"></p><p class="row"><button class="solid" id="to-comics" type="button" data-word="add_comics"></button></p></section>
   <p class="row"><button class="solid" id="again" data-word="read_again"></button><button class="solid" id="look" data-word="see_ready" hidden></button><button class="solid main" id="done" data-word="show_collection"></button><button class="solid" id="quit" data-word="quit" hidden></button></p>
   <label id="look-up"><input type="checkbox" id="online" /><span><span data-word="look_up"></span><small data-word="look_up_says"></small><small id="asking"></small></span></label>
-  <p class="small" data-word="only_reads"></p>
+  <p class="small" id="only-reads" data-word="only_reads"></p>
 </dialog>
 <script type="module" src="/src/main.js"></script>
 </body>

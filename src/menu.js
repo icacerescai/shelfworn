@@ -1,13 +1,20 @@
-// Everything the keys do, for a hand on a mouse, a finger, a keyboard, a remote or a controller:
-// three lean sections in a glass sheet, with second levels for fine-tuning video and the full controls list.
+// Everything the keys do, for a hand on a mouse, a finger, a keyboard, a remote or a controller: first which medium is on
+// the shelf, then three lean sections that follow it in a glass sheet, with second levels for fine-tuning video and the
+// full controls list. The sheet of a phone is pulled down to close it.
 import { CHOICES, KEYS, NAMES } from './video.js'
 import { KEYS as HELP_KEYS } from './words.js'
 import { keyGroups } from './keys.js'
 import { SKINS, getSkin, setSkin, onSkinChange } from './skin.js'
 import { createDirectionRepeater, focusNext, watchControllers } from './controller-input.js'
-import { CREDIT, GITHUB, PRIVACY } from './links.js'
+import { CREDIT, GITHUB, PRIVACY, SUPPORT } from './links.js'
+import { orderSays, ordersFor } from './order.js'
+import { bindPull } from './pull.js'
+import { WORDS as READS } from './reader/words.js'
+import { VIEWS } from './views/index.js'
 
-export const SECTIONS = /** @type {const} */ (['music', 'look', 'help'])
+export const SECTIONS = /** @type {const} */ (['shelf', 'look', 'help'])
+/** Whether the shelf offers its wear setting: see src/uses.js. */
+export const WORN_ROW = true
 /** @typedef {(typeof SECTIONS)[number]} Section */
 /** @param {number} index @param {number} delta */
 export const nextSection = (index, delta) => (index + delta + SECTIONS.length) % SECTIONS.length
@@ -19,10 +26,10 @@ export function controllerLabels(id) {
 }
 
 /**
- * How things are. `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, reports: boolean, guide?: boolean, language: string }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string }} Now
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial'} Act
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -42,6 +49,7 @@ const ICONS = {
   quit: 'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
+  comicFolders: 'M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h11M8.5 8h6M8.5 11h4',
   keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
   touches: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M7.2 9.5a4.8 4.8 0 1 1 8.6 0',
   still: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M16 4l4 4M20 4l-4 4',
@@ -49,6 +57,7 @@ const ICONS = {
   report: 'M4 5.5h16v11h-9l-4 3.5v-3.5H4zM12 8.5v3M12 13.8h.01',
   sliders: 'M4 7h10M18 7h2M14 5v4M4 12h4M12 12h8M8 10v4M4 17h12M20 17h0M16 15v4',
   guide: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5l6 3.5-6 3.5z',
+  support: 'M12 20s-7-4.4-7-9.4a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5-7 9.4-7 9.4z',
   chevR: 'M9 6l6 6-6 6',
   chevL: 'M15 6l-6 6 6 6'
 }
@@ -64,6 +73,7 @@ export function icon(name) {
   return svg
 }
 const clock = (/** @type {number} */ s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const pct = (/** @type {number} */ v, /** @type {string} */ lang) => `${Math.round(v * 100)}${lang === 'es' ? ' %' : '%'}`
 
 /** Pixels a finger goes before it is known where to. */
 const SLOP = 8
@@ -284,24 +294,83 @@ export function createMenu(opener, panel, page) {
   const lyricsBtn = button('lyrics', 'chip wide')
   const transportRow = make('div', 'transport-row', make('div', 'transport-btns', button('before', 'tbtn'), button('play', 'tbtn main-play'), button('after', 'tbtn')), lyricsBtn)
   const volRow = make('div', 'line vol-row', button('mute', 'round'), level, volSays)
+  /** What the shelf shows, as last drawn: what is below follows it. @type {import('./order.js').Medium} */
+  let medium = 'music'
+  const viewLabel = make('p', 'sec-label')
+  const views = choice(VIEWS.map(({ id }) => id), (id) => page.view?.(id))
+  views.classList.add('view-choice')
   const orderLabel = make('p', 'sec-label')
-  const order = choice(['artist', 'album', 'year'], page.order)
+  const order = choice(['artist', 'album', 'author', 'year', 'recent'], page.order)
+  order.classList.add('order-choice')
   const jumpRow = make('div', 'jump-row', button('first', 'jump-btn'), button('groupBefore', 'jump-btn'), button('groupAfter', 'jump-btn'), button('last', 'jump-btn'))
   const guidesState = make('span', 'row-state')
   const guidesBtn = button('guides', 'row-action', guidesState)
   const refresh = make('button', 'row-action refresh-btn')
   refresh.addEventListener('click', () => /** @type {HTMLElement} */ (document.getElementById('fresh')).click())
   const foldersBtn = button('folders', 'row-action', icon('chevR'))
+  const comicsBtn = button('comicFolders', 'row-action', icon('chevR'))
   const quitBtn = button('quit', 'row-action quit-btn')
+
+  // With no discs on the shelf, what sounds is one line: what it is, and whether it goes on.
+  const miniTitle = make('span', 'now-title')
+  const miniPlay = make('button', 'tbtn main-play', icon('pause'))
+  miniPlay.dataset.act = 'play'
+  miniPlay.addEventListener('click', () => {
+    waitUntil = performance.now() + 5000
+    page.act.play()
+    draw()
+  })
+  let miniShape = 'pause'
+  /** It was playing while the menu was open: the line stays for it to be taken up again. */
+  let accompanied = false
+
+  const caseLabel = make('p', 'sec-label')
+  const skins = choice([...SKINS], (key) => setSkin(key))
+
+  /** A name, a slider and what it says. @param {HTMLInputElement} input */
+  const tasteRow = (input) => {
+    const [name, says] = [make('span', 'taste-name'), make('span', 'time')]
+    return { name, input, says, e: make('div', 'line taste-row', name, input, says) }
+  }
+  const tasteRows = /** @type {const} */ (['light', 'sound']).map((which) => {
+    const row = tasteRow(slider(1, 0.05))
+    row.input.addEventListener('input', () => { page.taste?.(which, Number(row.input.value)); draw() })
+    return { which, ...row }
+  })
+
+  const wornState = make('span', 'row-state')
+  const wornName = make('span')
+  const wornSwitch = make('button', 'row-action worn-switch', wornName, wornState)
+  const wornRow = tasteRow(slider(1, 0.5))
+  const wornNow = () => page.now().worn ?? { on: true, level: 0.5 }
+  wornSwitch.addEventListener('click', () => { page.wear?.({ ...wornNow(), on: !wornNow().on }); draw() })
+  wornRow.input.addEventListener('input', () => { page.wear?.({ ...wornNow(), level: Number(wornRow.input.value) }); draw() })
+
+  const playBlock = make('section', 'play-block', nowRow, seek, transportRow, volRow)
+  const miniBlock = make('section', 'mini-block', make('div', 'mini-row', miniTitle, miniPlay))
+  const caseBlock = make('section', 'case-block', caseLabel, skins)
+  const readingBlock = make('section', 'reading-block', ...tasteRows.map((row) => row.e))
+  const wornBlock = make('section', 'worn-block', wornSwitch, wornRow.e)
+  const supportRowLabel = make('span')
+  const supportRow = Object.assign(make('a', 'row-action support-row', icon('support'), supportRowLabel, icon('chevR')), {
+    href: SUPPORT,
+    target: '_blank',
+    rel: 'noopener noreferrer'
+  })
+  Object.assign(supportRow.style, { color: 'var(--ash)', textDecoration: 'none', borderRadius: '0.72em', touchAction: 'manipulation', webkitTapHighlightColor: 'transparent' })
   main.append(
-    make('section', 'play-block', nowRow, seek, transportRow, volRow),
+    playBlock,
+    miniBlock,
+    make('section', 'view-block', viewLabel, views),
     make('section', 'shelf-block', orderLabel, order, jumpRow, guidesBtn),
-    make('section', 'ends', refresh, foldersBtn, quitBtn)
+    caseBlock,
+    readingBlock,
+    wornBlock,
+    make('section', 'ends', refresh, foldersBtn, comicsBtn, quitBtn),
+    make('section', 'support-end', supportRow)
   )
 
   // --- Section 2: Look & Video (Level 1 + Level 2 Fine-tune) -----------------------------------------
-  const caseLabel = make('p', 'sec-label')
-  const skins = choice([...SKINS], (key) => setSkin(key))
   onSkinChange(() => draw())
 
   const sizeLabel = make('p', 'sec-label')
@@ -335,7 +404,7 @@ export function createMenu(opener, panel, page) {
   /** @type {Map<string, HTMLElement>} */
   const settings = new Map()
   const pretty = {
-    scale: (/** @type {string | number} */ v) => `${Math.round(Number(v) * 100)}%`,
+    scale: (/** @type {string | number} */ v) => pct(Number(v), page.now().language),
     aa: (/** @type {string | number} */ v) => (Number(v) ? `${v}×` : words.video_off),
     detail: (/** @type {string | number} */ v) => (Number(v) ? String(v) : words.video_all),
     cap: (/** @type {string | number} */ v) => (Number(v) ? String(v) : words.video_screen)
@@ -361,7 +430,6 @@ export function createMenu(opener, panel, page) {
   videoFine.addEventListener('mouseover', describe)
 
   lookRoot.append(
-    make('section', 'look-group', caseLabel, skins),
     make('section', 'look-group', sizeLabel, sizeRow),
     make('section', 'look-group', touchesBtn, touchSliderRow, fullBtn),
     make('section', 'look-group video', videoLabel, presets, says, fineTrigger)
@@ -398,6 +466,8 @@ export function createMenu(opener, panel, page) {
   const about = make('p', 'help-intro about-line')
   const github = outside(GITHUB, 'GitHub')
   const privacy = outside(PRIVACY)
+  const support = make('p', 'help-intro support-line')
+  const supportLink = outside(SUPPORT)
   const credit = make('p', 'help-intro credit-line')
   const creditLink = outside(CREDIT, 'yi.xiang')
 
@@ -410,16 +480,23 @@ export function createMenu(opener, panel, page) {
   helpRoot.append(
     make('section', 'help-top', guideBtn, controlsTrigger),
     make('section', 'help-mid', langLabel, language, reportBtn),
-    make('section', 'about-foot', about, credit)
+    make('section', 'about-foot', about, support, credit)
   )
   helpControls.append(controlsBack, helpIntro, helpController, helpViews, helpKeys)
   help.append(helpRoot, helpControls)
 
   select(0)
 
+  // --- The head: the bar it is pulled by, the medium, and the sections -----------------------------------
+  const shows = choice(['music', 'comics', 'all'], (key) => page.show?.(key))
+  shows.classList.add('shows')
+  const bar = make('div', 'sheet-bar')
+  bar.setAttribute('aria-hidden', 'true')
+
   const prompts = make('p', 'menu-prompts')
   prompts.hidden = true
-  panel.append(tabs, content, prompts)
+  panel.append(make('div', 'sheet-head', bar, shows, tabs), content, prompts)
+  bindPull(panel, { bar, content, still: () => matchMedia('(prefers-reduced-motion: reduce)').matches })
 
   opener.append(icon('menu'))
   const viewBar = document.querySelector('#views')
@@ -462,7 +539,7 @@ export function createMenu(opener, panel, page) {
   function syncFresh() {
     const fresh = /** @type {HTMLButtonElement | null} */ (document.getElementById('fresh'))
     if (!fresh) return
-    refresh.hidden = fresh.hidden
+    refresh.hidden = fresh.hidden || medium !== 'music'
     refresh.disabled = fresh.disabled
     if (refresh.textContent !== fresh.textContent) refresh.textContent = fresh.textContent
   }
@@ -470,6 +547,12 @@ export function createMenu(opener, panel, page) {
   /** Shows how things are now. */
   function draw() {
     const now = page.now()
+    if (medium !== (now.medium ?? 'music')) {
+      medium = now.medium ?? 'music'
+      content.scrollTop = 0
+      accompanied = false
+    }
+    const music = medium === 'music'
     syncFresh()
     syncTimer(now)
     const b = (/** @type {string} */ act) => /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act)).e
@@ -492,11 +575,13 @@ export function createMenu(opener, panel, page) {
     shape('lyrics', 'lyrics', words.menu_lyrics)
     shape('guides', 'guides', words.menu_guides)
     for (const act of /** @type {const} */ (['first', 'groupBefore', 'groupAfter', 'last'])) {
-      const label = words[/** @type {'menu_first'} */ (`menu_${act}`)]
+      const own = (act === 'first' || act === 'last') && !music ? `_${medium}` : ''
+      const label = words[/** @type {'menu_first'} */ (`menu_${act}${own}`)]
       shape(act, act, label, '')
       if (b(act).title !== label) b(act).title = label
     }
     shape('folders', 'folders', words.menu_folders)
+    shape('comicFolders', 'comicFolders', words.menu_comic_folders)
     shape('quit', 'quit', words.menu_quit)
     shape('farther', 'farther', words.menu_farther, '')
     shape('closer', 'closer', words.menu_closer, '')
@@ -507,7 +592,7 @@ export function createMenu(opener, panel, page) {
 
     setDisabled(b('before'), !now.sounds)
     setDisabled(b('after'), !now.sounds)
-    const zoomPct = `${Math.round((now.zoom ?? 1) * 100)}%`
+    const zoomPct = pct(now.zoom ?? 1, now.language)
     if (sizeValue.textContent !== zoomPct) sizeValue.textContent = zoomPct
     const sizes = [b('farther'), b('closer'), b('normal')]
     const [farther, closer, normal] = sizes
@@ -518,7 +603,17 @@ export function createMenu(opener, panel, page) {
     if (sizes.some((e) => e.disabled && e === document.activeElement)) sizes.find((e) => !e.disabled)?.focus()
 
     b('full').hidden = !now.canFill
-    b('folders').hidden = !now.folders
+    // Each medium has its own folders; with nothing to choose between, both are here, or the other could not be added.
+    b('folders').hidden = !now.folders || !(music || !now.collection)
+    b('comicFolders').hidden = !now.comics || !(medium === 'comics' || !now.collection)
+    shows.hidden = !now.collection
+    // By when they were used there are no groups to jump between.
+    b('groupBefore').hidden = b('groupAfter').hidden = now.order === 'recent'
+    playBlock.hidden = caseBlock.hidden = !music
+    accompanied ||= !music && panel.open && now.playing
+    miniBlock.hidden = music || !(now.playing || (accompanied && Boolean(now.sounds)))
+    readingBlock.hidden = medium !== 'comics'
+    wornBlock.hidden = !WORN_ROW
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     b('report').hidden = !now.reports
     b('lyrics').hidden = now.lyrics === null
@@ -543,22 +638,64 @@ export function createMenu(opener, panel, page) {
     if (now.place) place.style.setProperty('--part', `${Number(place.value) * 100}%`)
     if (document.activeElement !== level || !level.matches(':active')) level.value = String(now.muted ? 0 : now.level)
     level.style.setProperty('--part', `${Number(level.value) * 100}%`)
-    const volText = `${Math.round(Number(level.value) * 100)}%`
+    const volText = pct(Number(level.value), now.language)
     say(volSays, volText)
     if (level.getAttribute('aria-valuetext') !== volText) level.setAttribute('aria-valuetext', volText)
 
     if (document.activeElement !== touchLevel || !touchLevel.matches(':active')) touchLevel.value = String(now.touchLevel)
     touchLevel.style.setProperty('--part', `${Number(touchLevel.value) * 100}%`)
-    const touchText = `${Math.round(Number(touchLevel.value) * 100)}%`
+    const touchText = pct(Number(touchLevel.value), now.language)
     say(touchSays, touchText)
     if (touchLevel.getAttribute('aria-valuetext') !== touchText) touchLevel.setAttribute('aria-valuetext', touchText)
 
+    const orders = ordersFor(medium)
     for (const e of order.children) {
-      const { key } = /** @type {HTMLElement} */ (e).dataset
-      say(e, words[/** @type {'artist'} */ (key)])
-      pressed(e, key === now.order)
+      const by = /** @type {import('./order.js').Order} */ (/** @type {HTMLElement} */ (e).dataset.key)
+      ;/** @type {HTMLElement} */ (e).hidden = !orders.includes(by)
+      say(e, words[/** @type {'artist'} */ (orderSays(by, medium))])
+      pressed(e, by === now.order)
     }
     say(orderLabel, words.menu_order)
+    for (const e of views.children) {
+      const { key } = /** @type {HTMLElement} */ (e).dataset
+      say(e, words[/** @type {'shelf'} */ (key)])
+      pressed(e, key === now.view)
+    }
+    say(viewLabel, words.views)
+    for (const e of shows.children) {
+      const { key } = /** @type {HTMLElement} */ (e).dataset
+      say(e, words[/** @type {'show_music'} */ (`show_${key}`)])
+      pressed(e, key === now.collection)
+    }
+
+    say(miniTitle, now.sounds)
+    const mini = now.playing ? 'pause' : 'play'
+    if (miniShape !== mini) miniPlay.replaceChildren(icon(miniShape = mini))
+    if (miniPlay.getAttribute('aria-label') !== words[mini]) miniPlay.setAttribute('aria-label', words[mini])
+
+    const reads = READS[now.language === 'es' ? 'es' : 'en']
+    /** @param {HTMLInputElement} input @param {Element} says @param {number} value @param {number} part of its way @param {string} text */
+    const sits = (input, says, value, part, text) => {
+      if (document.activeElement !== input || !input.matches(':active')) input.value = String(value)
+      input.style.setProperty('--part', `${part * 100}%`)
+      say(says, text)
+      if (input.getAttribute('aria-valuetext') !== text) input.setAttribute('aria-valuetext', text)
+    }
+    for (const { which, name, input, says } of tasteRows) {
+      const level = now.tastes?.[which] ?? 0
+      say(name, reads[which])
+      if (input.getAttribute('aria-label') !== reads[which]) input.setAttribute('aria-label', reads[which])
+      sits(input, says, level, level, level ? pct(level, now.language) : reads.off)
+    }
+    const worn = now.worn ?? { on: true, level: 0.5 }
+    say(wornName, words.menu_worn)
+    pressed(wornSwitch, worn.on)
+    say(wornState, worn.on ? words.video_on : words.video_off)
+    wornRow.e.hidden = !worn.on
+    const much = words[/** @type {'worn_1'} */ (`worn_${worn.level * 2}`)]
+    say(wornRow.name, words.menu_worn_level)
+    if (wornRow.input.getAttribute('aria-label') !== words.menu_worn_level) wornRow.input.setAttribute('aria-label', words.menu_worn_level)
+    sits(wornRow.input, wornRow.says, worn.level, worn.level, much)
     say(caseLabel, words.menu_case_style)
     say(sizeLabel, words.menu_size)
     say(videoLabel, words.menu_video_quality)
@@ -579,7 +716,7 @@ export function createMenu(opener, panel, page) {
     previous.setAttribute('aria-label', words.menu_previous_section)
     next.setAttribute('aria-label', words.menu_next_section)
     controllerHints()
-    tabButtons.forEach((tab, i) => say(tab, words[/** @type {'section_music'} */ (`section_${SECTIONS[i]}`)]))
+    tabButtons.forEach((tab, i) => say(tab, words[/** @type {'section_shelf'} */ (`section_${SECTIONS[i]}`)]))
 
     for (const e of skins.children) {
       const key = /** @type {HTMLElement} */ (e).dataset.key
@@ -590,6 +727,8 @@ export function createMenu(opener, panel, page) {
     const info = /** @type {{shelfworn?: {version?: string, build?: string | null}}} */ (window).shelfworn
     const aboutText = `${words.menu_about} · Shelfworn${info?.version ? ` ${info.version}` : ''}${info?.build ? ` (${words.menu_test_build} ${info.build})` : ''} · `
     if (about.firstChild?.textContent !== aboutText || privacy.textContent !== words.menu_privacy) about.replaceChildren(aboutText, github, ' · ', Object.assign(privacy, { textContent: words.menu_privacy }))
+    if (support.firstChild?.textContent !== words.menu_support_before || supportLink.textContent !== words.menu_support_link) support.replaceChildren(words.menu_support_before, Object.assign(supportLink, { textContent: words.menu_support_link }), '.')
+    say(supportRowLabel, words.menu_support_row)
     say(helpViews, words.help_view_descriptions)
     if (credit.firstChild?.textContent !== `${words.menu_credit} `) credit.replaceChildren(`${words.menu_credit} `, creditLink, '.')
 
@@ -679,23 +818,6 @@ export function createMenu(opener, panel, page) {
     }
   })
 
-  // Swipe-down gesture on the portrait bottom-sheet header closes the sheet naturally on touch.
-  let sheetDrag = /** @type {{ id: number, y: number, at: number } | null} */ (null)
-  panel.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || !isTouchOnly()) return
-    const box = panel.getBoundingClientRect()
-    if (e.clientY - box.top > 52) return
-    sheetDrag = { id: e.pointerId, y: e.clientY, at: e.timeStamp }
-  })
-  panel.addEventListener('pointerup', (e) => {
-    if (!sheetDrag || e.pointerId !== sheetDrag.id) return
-    const dy = e.clientY - sheetDrag.y
-    const dt = Math.max(1, e.timeStamp - sheetDrag.at)
-    sheetDrag = null
-    if (dy > 64 || (dy > 24 && dy / dt > 0.11)) panel.close()
-  })
-  panel.addEventListener('pointercancel', () => { sheetDrag = null })
-
   // Standard gamepad mapping: shoulders switch sections, D-pad moves focus, Cross activates, Circle goes back.
   let held = /** @type {boolean[]} */ ([])
   const directions = createDirectionRepeater()
@@ -712,6 +834,12 @@ export function createMenu(opener, panel, page) {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
   const activeFocusRoot = () => (subView === 'video' ? videoFine : subView === 'controls' ? helpControls : pages[section])
+  /** The D-pad goes about what is in front, and up from its top to the medium. @param {'up' | 'down' | 'left' | 'right'} way */
+  function steer(way) {
+    const media = shows.hidden || subView ? [] : /** @type {HTMLElement[]} */ ([...shows.children])
+    if (way !== 'down' && media.includes(/** @type {HTMLElement} */ (document.activeElement))) focusNext(shows, way)
+    else if (!focusNext(activeFocusRoot(), way) && way === 'up') media.find((e) => e.getAttribute('aria-pressed') === 'true')?.focus()
+  }
   function controllerHints() {
     const labels = padId === null ? null : controllerLabels(padId)
     document.body.classList.toggle('controller-connected', Boolean(labels))
@@ -749,6 +877,8 @@ export function createMenu(opener, panel, page) {
     const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
     const moved = directions.read(pressed, pad?.axes ?? [], time)
     const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : pressed[i] && !held[i]
+    // The reader has the controller while it is there.
+    if (page.reading?.()) return void (held = pressed)
     if (hit(9) && panel.open) panel.close()
     else if (hit(9) && !document.querySelector('dialog[open]')) open()
     else if (panel.open) {
@@ -758,7 +888,7 @@ export function createMenu(opener, panel, page) {
         if (!exitSub(true)) panel.close()
       } else if (hit(4) || hit(5)) select(nextSection(section, hit(4) ? -1 : 1), true)
       else if ((hit(14) || hit(15)) && document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range') adjust(document.activeElement, hit(15) ? 1 : -1)
-      else if (hit(12) || hit(13) || hit(14) || hit(15)) focusNext(activeFocusRoot(), hit(12) ? 'up' : hit(13) ? 'down' : hit(14) ? 'left' : 'right')
+      else if (hit(12) || hit(13) || hit(14) || hit(15)) steer(hit(12) ? 'up' : hit(13) ? 'down' : hit(14) ? 'left' : 'right')
       else if (hit(0) && document.activeElement instanceof HTMLElement && !(document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range')) document.activeElement.click()
     } else {
       const dialog = /** @type {HTMLDialogElement | null} */ (document.querySelector('dialog[open]'))
@@ -803,6 +933,7 @@ export function createMenu(opener, panel, page) {
   panel.addEventListener('close', () => {
     stopTimer()
     waitUntil = 0
+    accompanied = false
     freshObserver?.disconnect()
     seeking = false
     select(0)
@@ -823,6 +954,8 @@ export function createMenu(opener, panel, page) {
       level.setAttribute('aria-label', to.menu_volume)
       touchLevel.setAttribute('aria-label', to.menu_touch_volume)
       order.setAttribute('aria-label', to.menu_order)
+      views.setAttribute('aria-label', to.views)
+      shows.setAttribute('aria-label', to.menu_show)
       language.setAttribute('aria-label', to.language)
       draw()
     }

@@ -5,8 +5,8 @@ import { SECTIONS, nextSection, controllerLabels, createMenu } from '../src/menu
 import { WORDS } from '../src/words.js'
 import { KEYS, PRESETS } from '../src/video.js'
 
-test('sections stay in order (Music, Look & Video, Help) and wrap both ways', () => {
-  assert.deepEqual(SECTIONS, ['music', 'look', 'help'])
+test('sections stay in order (Collection, Look & Video, Help) and wrap both ways', () => {
+  assert.deepEqual(SECTIONS, ['shelf', 'look', 'help'])
   assert.equal(nextSection(0, -1), 2)
   assert.equal(nextSection(2, 1), 0)
 })
@@ -271,7 +271,7 @@ test('menu polling stops while hidden, paused or off the music section, and keep
 
     const padEvent = Object.assign(new Event('gamepadconnected'), { gamepad: { id: 'Vendor: 054c' } })
     h.winEvents.dispatchEvent(padEvent)
-    const tabs = h.panel.children[0]
+    const tabs = h.panel.children[0].children[2]
     const prompts = h.panel.children[2]
     assert.equal(prompts.hidden, false, 'gamepad prompt shows while menu is open')
     assert.ok(tabs.children[0].textContent.includes('L1'), 'section arrow shows pad label')
@@ -437,7 +437,7 @@ for (const [normal, at, farther] of /** @type {const} */ ([[1, '100%', '80%'], [
         farther() { zoom = Math.max(farthest, zoom * 0.8); called.push('farther') },
         normal() { zoom = normal; called.push('normal') },
         full() {}, first() {}, groupBefore() {}, groupAfter() {}, last() {}, guides() {},
-        folders() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}
+        folders() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}, comicFolders() {}
       },
       video: { choose() {}, set() {} },
       changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
@@ -559,3 +559,87 @@ test('every action the page offers in createMenu has a labeled control in the me
     h.restore()
   }
 })
+
+test('what is under the medium follows it: its controls, its orders and its folders', () => {
+  const h = makeHarness()
+  try {
+    /** @type {string[]} */
+    const called = []
+    const state = /** @type {any} */ ({
+      playing: true, sounds: 'Album · Artist', place: null, seeks: false, level: 0.8, muted: false,
+      video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
+      zoom: 1, zoomed: false, full: false, canFill: true, order: 'artist', view: 'wave', guides: false, touches: true, touchLevel: 1,
+      lyrics: false, folders: true, comics: true, medium: 'music', collection: 'music', tastes: { light: 0.35, sound: 0 }, worn: { on: true, level: 0.5 }, reports: true, language: 'en'
+    })
+    const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), {
+      act: /** @type {any} */ ({ play: () => void called.push('play') }),
+      video: { choose() {}, set() {} },
+      changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
+      gamepad() {}, camera() {}, seek() {}, volume() {}, touchVolume() {}, order: (by) => void called.push(`order:${by}`), speak() {},
+      show: (what) => void called.push(`show:${what}`), view: (id) => void called.push(`view:${id}`),
+      taste: (which, level) => void called.push(`${which}:${level}`),
+      now: () => state
+    })
+    menu.speak(WORDS.en)
+    menu.open()
+    const one = (/** @type {string} */ name) => h.panel.findAll((e) => e.classList.contains(name))[0]
+    const by = (/** @type {string} */ name) => h.panel.findAll((e) => e.dataset.act === name)[0]
+    const out = (/** @type {string[]} */ ...names) => names.map((name) => one(name).hidden)
+    const offered = () => one('order-choice').children.filter((e) => !e.hidden).map((e) => e.firstElementChild.textContent)
+
+    assert.equal(h.panel.children[0].children[1], one('shows'), 'the medium is the first thing in the sheet, over the sections')
+    assert.deepEqual(out('play-block', 'case-block', 'mini-block', 'reading-block'), [false, false, true, true])
+    assert.deepEqual(offered(), ['Artist', 'Album', 'Year', 'Last played'])
+    assert.deepEqual([by('folders').hidden, by('comicFolders').hidden], [false, true])
+    assert.equal(one('worn-block').hidden, false, 'music has a wear setting')
+
+    one('view-choice').children.find((/** @type {any} */ e) => e.dataset.key === 'crate').click()
+    one('shows').children.find((/** @type {any} */ e) => e.dataset.key === 'comics').click()
+    assert.deepEqual(called, ['view:crate', 'show:comics'])
+
+    Object.assign(state, { medium: 'comics', collection: 'comics' })
+    menu.draw()
+    assert.deepEqual(out('play-block', 'case-block', 'mini-block', 'reading-block'), [true, true, false, false])
+    assert.equal(one('worn-block').hidden, false, 'comics have the wear setting')
+    assert.deepEqual(offered(), ['Series', 'Author', 'Year', 'Last read'])
+    assert.deepEqual([by('folders').hidden, by('comicFolders').hidden], [true, false])
+    const [light, sound] = h.panel.findAll((e) => e.classList.contains('taste-row'))
+    assert.deepEqual([light.children[0].textContent, light.children[2].textContent, sound.children[0].textContent, sound.children[2].textContent], ['Warm light', '35%', 'Paper sound', 'Off'])
+    state.language = 'es'
+    menu.speak(WORDS.es)
+    menu.draw()
+    assert.deepEqual([light.children[0].textContent, light.children[2].textContent, sound.children[0].textContent, sound.children[2].textContent], ['Luz cálida', '35 %', 'Sonido del papel', 'No'])
+    state.language = 'en'
+    menu.speak(WORDS.en)
+    menu.draw()
+    sound.children[1].value = '0.5'
+    sound.children[1].dispatchEvent({ type: 'input', stopImmediatePropagation() {} })
+    assert.equal(called.at(-1), 'sound:0.5')
+
+    // What sounds is one line, which stays to take it up again once it has been paused from it.
+    one('mini-row').children[1].click()
+    state.playing = false
+    menu.draw()
+    assert.equal(called.at(-1), 'play')
+    assert.equal(one('mini-block').hidden, false)
+    menu.close()
+    menu.open()
+    assert.equal(one('mini-block').hidden, true, 'nothing plays: comics have no player')
+
+    Object.assign(state, { medium: 'all', collection: 'all', order: 'recent' })
+    menu.draw()
+    assert.deepEqual(out('play-block', 'case-block', 'reading-block'), [true, true, true])
+    assert.equal(one('worn-block').hidden, false, 'everything includes music')
+    assert.deepEqual(offered(), ['Name', 'Title', 'Year', 'Last used'])
+    assert.equal(by('groupBefore').hidden, true, 'by when they were used there are no groups')
+
+    // With nothing to choose between, both kinds of folders are here, or the other could not be added.
+    Object.assign(state, { medium: 'music', collection: null, order: 'artist' })
+    menu.draw()
+    assert.equal(one('shows').hidden, true)
+    assert.deepEqual([by('folders').hidden, by('comicFolders').hidden], [false, false])
+  } finally {
+    h.restore()
+  }
+})
+

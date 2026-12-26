@@ -2,13 +2,15 @@
 // no cookies, and weighs little until a disc is played. Each visit is a different one; three at a time, or the computer is too
 // busy for any of them to be right, and one by one when there is no card (SOFT=1).
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { lookForPrivate } from './private.mjs'
 import { SOFT, visit } from './visit.mjs'
 
 const FIRST_VIEW = 3e6
 const support = JSON.parse(await readFile(new URL('../dist/support.json', import.meta.url), 'utf8'))
+const appFile = (await readdir(new URL('../dist', import.meta.url))).find((name) => /^app\.[A-Z0-9]+\.js$/.test(name))
+const appChunk = appFile ? /import\("\.(\/part\.[A-Z0-9]+\.js)"\)/.exec(await readFile(new URL(`../dist/${appFile}`, import.meta.url), 'utf8'))?.[1] ?? '' : ''
 /** Other work on this computer can make everything slow. */
 const SLOW = 45000
 /** @typedef {Awaited<ReturnType<typeof visit>>} Visit */
@@ -87,7 +89,7 @@ async function watched(v) {
   return { gone, frames: frames.length }
 }
 
-/** @type {Record<string, [Parameters<typeof visit>[0], (v: Visit) => Promise<string>]>} */
+/** @type {Record<string, [Parameters<typeof visit>[0] | (() => Parameters<typeof visit>[0] & { extra?: any }), (v: Visit, extra?: any) => Promise<string>]>} */
 const VISITS = {
   'a telephone, all of its entrance': [{ screen: 'phone' }, async (v) => {
     await enter(v)
@@ -256,7 +258,18 @@ const VISITS = {
     assert.doesNotMatch(said, /[$€%]|\d{2}|undefined/, 'an amount, or a word missing')
     const { today, next, further } = support.goals
     assert.equal(await v.page.$$eval('#support-words li', (all) => all.length), [...today, ...next, ...further].length)
-    assert.deepEqual(await v.page.$$eval('#support-words a', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.sponsors, support.links.source])
+    assert.equal(await v.page.$eval('#giving a.main:not(.side)', (e) => e.textContent?.trim()), 'Apoyar Shelfworn')
+    assert.deepEqual(await v.page.$$eval('#support-words a', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.sponsors, support.links.source, support.links.source, support.links.issues])
+    // Without system share, "Contarle a alguien" copies the Spanish address and says so.
+    await v.page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      w.__copied = ''
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (/** @type {string} */ text) => { w.__copied = text } }, configurable: true })
+    })
+    await v.page.click('#support-words [data-share]')
+    await v.page.waitForFunction(() => document.querySelector('#support-words .free-note')?.textContent === 'Dirección copiada', { timeout: 5000 })
+    assert.equal(await v.page.evaluate(() => /** @type {any} */ (window).__copied), 'https://shelfworn.dev/es/')
     await v.page.keyboard.press('?')
     await v.page.waitForSelector('#help[open]')
     assert.equal(await v.page.$$eval('#keys section', (all) => all.length), 5, 'the keys screen is in five groups')
@@ -377,9 +390,11 @@ const VISITS = {
     await v.page.waitForSelector('#menu[open]')
     assert.ok(await v.page.$$eval('#menu [hidden]', (all) => all.length > 0 && all.every((e) => !e.getClientRects().length)), 'the menu shows what there is not')
     await v.wait(400)
+    await mkdir('shots', { recursive: true })
     await v.page.screenshot({ path: 'shots/phone-menu.jpg', type: 'jpeg', quality: 82 })
     await v.page.tap('#menu .round')
-    await touchscreen.tap(60, 770)
+    // The taller menu now reaches the old (60, 770) tap; use the visible backdrop.
+    await touchscreen.tap(5, 390)
     await v.page.waitForSelector('#menu:not([open])')
     assert.deepEqual(await of(() => v.page.tap('[data-tab=support]'), 2000), [[], 0], 'silenced')
     return 'each thing done is felt once, with its sound; not while dragging, and not when silenced'
@@ -418,19 +433,163 @@ const VISITS = {
     assert.ok(heard(v).length > 0, 'no music was asked for')
     v.errors.splice(0, v.errors.length, ...v.errors.filter((e) => !/WebGL/.test(e))) // it is what this visit is about
     return 'both downloads are the first thing, the discs are a list, and they play'
+  }],
+  'when the app fails after the door is pressed': [() => {
+    assert.ok(appChunk, 'dynamic app chunk found in web/dist')
+    /** @type {(ok: boolean) => void} */
+    let release = () => {}
+    const held = new Promise((resolve) => { release = resolve })
+    return {
+      screen: 'desk',
+      gate: (path) => (path === appChunk ? held : undefined),
+      before: async (page) => {
+        await page.evaluateOnNewDocument(() => {
+          const w = /** @type {any} */ (window)
+          w.__unhandled = []
+          w.__contexts = []
+          w.__liveNodes = 0
+          addEventListener('unhandledrejection', (e) => w.__unhandled.push(String(e.reason)))
+          const NativeAC = window.AudioContext
+          window.AudioContext = /** @type {any} */ (function (/** @type {AudioContextOptions | undefined} */ opts) {
+            const ctx = new NativeAC(opts)
+            w.__contexts.push(ctx)
+            return ctx
+          })
+          const { start } = AudioBufferSourceNode.prototype
+          AudioBufferSourceNode.prototype.start = function (/** @type {number | undefined} */ when, /** @type {number | undefined} */ offset, /** @type {number | undefined} */ duration) {
+            w.__liveNodes++
+            this.addEventListener('ended', () => { w.__liveNodes = Math.max(0, w.__liveNodes - 1) }, { once: true })
+            return start.call(this, when, offset, duration)
+          }
+        })
+      },
+      extra: { release: (/** @type {boolean} */ ok) => release(ok) }
+    }
+  }, async (v, extra) => {
+    await v.page.waitForSelector('#enter', { timeout: SLOW })
+    await v.page.click('#enter')
+    await v.page.waitForSelector('#signature svg', { timeout: 15000 })
+    await v.wait(800)
+    extra.release(false)
+    await v.page.waitForSelector('body.flat #plain li button', { timeout: 15000 })
+    await v.wait(1000)
+    const after = await v.page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      const leftOver = ['#door', '#signature', '#pieces'].filter((sel) => {
+        const el = document.querySelector(sel)
+        if (!el) return false
+        const r = el.getBoundingClientRect()
+        return getComputedStyle(el).display !== 'none' && (el.querySelector('svg') || (r.width > 0 && r.height > 0))
+      })
+      return {
+        flat: document.body.classList.contains('flat'),
+        signatureSvg: Boolean(document.querySelector('#signature svg')),
+        leftOver,
+        openContexts: w.__contexts.map((/** @type {AudioContext} */ c) => c.state).filter((/** @type {string} */ s) => s !== 'closed'),
+        unhandled: w.__unhandled
+      }
+    })
+    assert.equal(after.flat, true, 'flat page not shown')
+    assert.equal(after.signatureSvg, false, 'signature SVG left over the flat page')
+    assert.deepEqual(after.leftOver, [], `door/signature elements left visible: ${after.leftOver.join(', ')}`)
+    assert.deepEqual(after.openContexts, [], `door audio context still open: ${after.openContexts.join(', ')}`)
+    assert.deepEqual(after.unhandled, [], `unhandled rejections: ${after.unhandled.join('; ')}`)
+    await v.page.click('#plain li button')
+    await v.page.waitForSelector('#plain [aria-pressed=true]', { timeout: 5000 })
+    for (let i = 0; i < 50 && !heard(v).length; i++) await v.wait(100)
+    assert.ok(heard(v).length > 0, 'flat page cannot play audio')
+    v.errors.splice(0, v.errors.length, ...v.errors.filter((e) => !/503|Service Unavailable|Failed to fetch dynamically imported module|Importing a module script failed/i.test(e)))
+    return 'on a failed chunk after the press, the signature and sound stop at once, no unhandled rejection fires, and the flat page plays cleanly'
+  }],
+  'when the app takes fifteen seconds after the door is pressed': [() => {
+    assert.ok(appChunk, 'dynamic app chunk found in web/dist')
+    /** @type {(ok: boolean) => void} */
+    let release = () => {}
+    const held = new Promise((resolve) => { release = resolve })
+    return {
+      screen: 'desk',
+      gate: (path) => (path === appChunk ? held : undefined),
+      before: async (page) => {
+        await page.evaluateOnNewDocument(() => {
+          const w = /** @type {any} */ (window)
+          w.__unhandled = []
+          addEventListener('unhandledrejection', (e) => w.__unhandled.push(String(e.reason)))
+        })
+      },
+      extra: { release: (/** @type {boolean} */ ok) => release(ok) }
+    }
+  }, async (v, extra) => {
+    await v.page.waitForSelector('#enter', { timeout: SLOW })
+    const pressedAt = Date.now()
+    const timer = setTimeout(() => extra.release(true), 15000)
+    try {
+      await v.page.click('#enter')
+      await v.page.waitForSelector('#signature svg', { timeout: 15000 })
+      // Wait for the ~6 s signature animation to finish while the 15 s load is still pending.
+      await v.page.waitForFunction(() => {
+        const svg = document.querySelector('#signature svg')
+        if (!svg) return false
+        const bars = [...svg.querySelectorAll('svg > g:last-of-type > rect')].slice(-5)
+        const groups = [...svg.querySelectorAll('svg > g')]
+        const word = groups[0]
+        const tag = groups[1]
+        return bars.length === 5 && bars.every((b) => Number(b.getAttribute('opacity')) >= 0.99) && Boolean(word) && getComputedStyle(word).display !== 'none' && Boolean(tag) && getComputedStyle(tag).display !== 'none'
+      }, { timeout: 14000 })
+      // Sample the finished logo three times while the 15 s load is still pending: it must stay whole and still.
+      /** @type {{ outside: boolean, whole: boolean, boxes: number[][] }[]} */
+      const samples = []
+      for (let i = 0; i < 3; i++) {
+        await v.wait(1800)
+        samples.push(await v.page.evaluate(() => {
+          const svg = /** @type {SVGSVGElement | null} */ (document.querySelector('#signature svg'))
+          const bars = svg ? [...svg.querySelectorAll('svg > g:last-of-type > rect')].slice(-5) : []
+          const groups = svg ? [...svg.querySelectorAll('svg > g')] : []
+          const word = groups[0]
+          const tag = groups[1]
+          const boxes = [...bars, word, tag].filter(Boolean).map((el) => {
+            const r = el.getBoundingClientRect()
+            return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10)
+          })
+          const whole = Boolean(svg) && boxes.length === 7 && boxes.every(([l, t, w, h]) => w > 10 && h > 5 && l >= -1 && t >= -1 && l + w <= innerWidth + 1 && t + h <= innerHeight + 1)
+          return { outside: document.body.classList.contains('outside'), whole, boxes }
+        }))
+      }
+      assert.ok(Date.now() - pressedAt < 15000, 'samples completed before 15 s release')
+      for (const s of samples) {
+        assert.equal(s.outside, true, 'collection cut in before app was ready')
+        assert.equal(s.whole, true, `finished logo not whole while waiting: ${JSON.stringify(s.boxes)}`)
+      }
+      for (let i = 1; i < samples.length; i++) {
+        for (let b = 0; b < samples[0].boxes.length; b++) {
+          for (let c = 0; c < 4; c++) {
+            assert.ok(Math.abs(samples[i].boxes[b][c] - samples[0].boxes[b][c]) <= 0.5, `finished logo moved while waiting: ${JSON.stringify(samples[0].boxes[b])} vs ${JSON.stringify(samples[i].boxes[b])}`)
+          }
+        }
+      }
+      await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
+      await v.page.waitForFunction(() => !document.body.classList.contains('outside') && Boolean(/** @type {any} */ (window).cds?.shown?.()), { timeout: SLOW })
+      const unhandled = await v.page.evaluate(() => /** @type {any} */ (window).__unhandled)
+      assert.deepEqual(unhandled, [], `unhandled rejections: ${unhandled.join('; ')}`)
+      return `finished logo stayed whole and still across ${samples.length} samples during a 15 s load, then entered the collection cleanly`
+    } finally {
+      clearTimeout(timer)
+      extra.release(true)
+    }
   }]
 }
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--')).join(' ')
 const waiting = Object.entries(VISITS).filter(([name]) => name.includes(wanted))
 /** @param {(typeof waiting)[number]} visit */
-async function go([name, [how, act]]) {
+async function go([name, [howOrFn, act]]) {
+  const spec = typeof howOrFn === 'function' ? howOrFn() : howOrFn
+  const { extra, ...how } = /** @type {any} */ (spec)
   /** @type {Visit} */
   const v = await visit(how).catch((/** @type {Error} */ error) => {
     console.error(`NO  ${name}: it could not begin: ${error.message}`)
     throw error
   })
   try {
-    const found = await act(v)
+    const found = await /** @type {any} */ (act)(v, extra)
     assert.deepEqual(v.errors, [], 'errors')
     assert.deepEqual(v.outside, [], 'asked outside')
     assert.deepEqual(unsigned(v), [], 'without its content in its name')

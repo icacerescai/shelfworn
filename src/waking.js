@@ -14,6 +14,22 @@ const AGAIN = 4
 /** The most pictures at each step: a slow card is never soon, and one half awake does a whole picture just in time. */
 const MOST = [Infinity, 60, 15, 60]
 
+/** Pictures in a row that hardly move before the eye looks at them again, and how far one goes for it to follow them. */
+const RESTS = 3
+const FOLLOWS = 2
+/** Whether things move so that nobody can count their pixels, on a card that cannot keep up. A hand that slows down for a moment changes nothing. */
+export function createHaste() {
+  let slow = RESTS
+  return {
+    /** @param {number} far as for `next` below */
+    next(far) {
+      if (far < 1) slow++
+      else if (far >= FOLLOWS) slow = 0
+      return slow < RESTS
+    }
+  }
+}
+
 /**
  * 3: light; 2: light, with some work for nothing, as a card with time to spare does not wake further by itself;
  * 1: whole, but stretched simply; 0: whole. @typedef {0 | 1 | 2 | 3} Step

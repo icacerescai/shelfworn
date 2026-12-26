@@ -1,0 +1,106 @@
+// What is kept on the device of each volume: its small pictures are of one file, and go when it does.
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'node:test'
+import { createKeep, wholeShelf } from '../src/reader/keep.js'
+
+/** As much of IndexedDB as is asked of it: stores by key, answered a moment later. */
+function fakeBase() {
+  /** @type {Map<string, Map<string, [any, any]>>} */
+  const stores = new Map()
+  const later = (/** @type {unknown} */ result) => {
+    const asked = /** @type {any} */ ({ result })
+    queueMicrotask(() => asked.onsuccess?.())
+    return asked
+  }
+  const db = {
+    createObjectStore: (/** @type {string} */ name) => stores.set(name, new Map()),
+    transaction(/** @type {string} */ name) {
+      const rows = /** @type {Map<string, [any, any]>} */ (stores.get(name))
+      const inside = (/** @type {any} */ range) => [...rows.values()].filter(([key]) => !range || range.has(key))
+      const change = /** @type {any} */ ({
+        commit: () => queueMicrotask(() => change.oncomplete?.()),
+        objectStore: () => ({
+          get: (/** @type {unknown} */ key) => later(rows.get(JSON.stringify(key))?.[1]),
+          put: (/** @type {unknown} */ value, /** @type {unknown} */ key) => rows.set(JSON.stringify(key), [key, value]),
+          delete: (/** @type {unknown} */ key) => rows.delete(JSON.stringify(key)),
+          getAll: (/** @type {unknown} */ range) => later(inside(range).map(([, value]) => value)),
+          getAllKeys: (/** @type {unknown} */ range) => later(inside(range).map(([key]) => key))
+        })
+      })
+      return change
+    }
+  }
+  return {
+    open() {
+      const asked = /** @type {any} */ ({ result: db })
+      queueMicrotask(() => (asked.onupgradeneeded(), asked.onsuccess()))
+      return asked
+    }
+  }
+}
+
+beforeEach(() => {
+  Object.assign(globalThis, {
+    indexedDB: fakeBase(),
+    // Only the two bounds that are asked for: all of one volume's pages, and all the names that begin so.
+    IDBKeyRange: {
+      bound: (/** @type {any} */ from, /** @type {any} */ to) => ({
+        has: (/** @type {any} */ key) => (Array.isArray(from) ? key[0] === from[0] && key[1] >= from[1] && key[1] <= to[1] : key >= from && key <= to)
+      })
+    }
+  })
+})
+
+const small = (/** @type {number} */ width) => ({ file: new Blob(['x']), width, height: 2 * width })
+const settle = () => new Promise((done) => setTimeout(done, 5))
+
+test('the small pages of a file that was replaced are not used for the new one', async () => {
+  const keep = createKeep()
+  keep.smalls('aaaa', '10-1').keep(0, small(100))
+  keep.smalls('aaaa', '10-1').keep(1, small(101))
+  await settle()
+  assert.deepEqual([...(await keep.smalls('aaaa', '10-1').all()).keys()], [0, 1])
+  assert.equal((await keep.smalls('aaaa', '12-7').all()).size, 0, 'another size and date, so another file')
+  keep.smalls('aaaa', '12-7').keep(0, small(300))
+  await settle()
+  assert.equal((await keep.smalls('aaaa', '12-7').all()).get(0)?.width, 300)
+})
+
+test('the marks of use come back as they were, for that file and that way of reading', async () => {
+  const keep = createKeep()
+  const pixels = { data: Uint8ClampedArray.from({ length: 4 * 6 * 4 }, (_, i) => i), width: 4, height: 6 }
+  await keep.keepWear('aaaa', '10-1', true, pixels)
+  assert.deepEqual(await keep.wear('aaaa', '10-1', true), pixels)
+  assert.equal(await keep.wear('aaaa', '10-1', false), null, 'the spine is at the other side')
+  assert.equal(await keep.wear('aaaa', '12-7', true), null)
+  await keep.sweep([{ id: 'aaaa', mark: '12-7' }])
+  assert.equal(await keep.wear('aaaa', '10-1', true), null, 'its file is another one now')
+})
+
+test('what is kept of volumes no longer there is dropped, and nothing that is the person’s', async () => {
+  const keep = createKeep()
+  for (const id of ['same', 'changed', 'gone']) {
+    await keep.keepCover(id, '1-1', new Blob([id]))
+    keep.smalls(id, '1-1').keep(0, small(100))
+    keep.smalls(id, '1-1').keep(7, small(100))
+    await keep.put(`place:${id}`, 3)
+  }
+  await keep.put('tastes', { sound: 1 })
+  await settle()
+  await keep.sweep([{ id: 'same', mark: '1-1' }, { id: 'changed', mark: '2-2' }])
+  assert.ok(await keep.cover('same', '1-1'))
+  assert.equal((await keep.smalls('same', '1-1').all()).size, 2)
+  for (const id of ['changed', 'gone']) {
+    assert.equal(await keep.cover(id, '1-1'), null)
+    assert.equal((await keep.smalls(id, '1-1').all()).size, 0)
+  }
+  for (const id of ['same', 'changed', 'gone']) assert.equal(await keep.get(`place:${id}`), 3)
+  assert.deepEqual(await keep.get('tastes'), { sound: 1 })
+})
+
+test('the shelf is whole only once every folder was looked through', () => {
+  const told = (/** @type {string} */ phase, /** @type {(string | null)[]} */ ...troubles) => /** @type {any} */ ({ phase, folders: troubles.map((trouble) => ({ trouble })) })
+  assert.equal(wholeShelf(told('ready', null, 'empty')), true)
+  assert.equal(wholeShelf(told('new')), true)
+  for (const not of [told('looking', null), told('reading', null), told('ready', null, 'away'), told('ready', 'closed')]) assert.equal(wholeShelf(not), false)
+})

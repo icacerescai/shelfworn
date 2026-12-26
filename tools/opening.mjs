@@ -1,11 +1,17 @@
 // What the phone's page asks of the graphics while it opens. They are given nothing to stumble on: no picture before
 // there is something to draw it on, and no smaller sizes of what is already a single pixel, for which some phones close
-// the app. And if they are taken away meanwhile, the shelf comes by itself once they are back.
+// the app. That goes for the comics too, which show a plain volume before the first cover comes. And if they are taken
+// away meanwhile, the shelf comes by itself once they are back.
 //
 //   node tools/opening.mjs [--page folder]     with another build of the page
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { openPhone } from './made-phone.mjs'
+import sharp from 'sharp'
+import { COMICS, openPhone } from './made-phone.mjs'
+import { zipOf } from './reader/zip.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -22,11 +28,13 @@ function watch(fall) {
   const sizes = new WeakMap()
   const held = (/** @type {any} */ gl) => getParameter.call(gl, gl.TEXTURE_BINDING_2D)
   let framed = 0
-  for (const name of ['blitFramebuffer', 'invalidateFramebuffer', 'renderbufferStorageMultisample', 'texImage2D', 'texStorage2D', 'texSubImage2D', 'framebufferTexture2D', 'generateMipmap', 'drawElements', 'drawArrays']) {
+  for (const name of ['blitFramebuffer', 'invalidateFramebuffer', 'renderbufferStorageMultisample', 'texImage2D', 'texStorage2D', 'texSubImage2D', 'framebufferTexture2D', 'generateMipmap', 'drawElements', 'drawArrays', 'linkProgram']) {
     const own = proto[name]
     proto[name] = function (/** @type {any[]} */ ...args) {
       const answer = own.apply(this, args)
       if (fall === 'room' && name === 'framebufferTexture2D' && ++framed === 30) this.getExtension('WEBGL_lose_context').loseContext()
+      // Back in the worst moment: a program has just been asked for, and is waited for.
+      if (fall === 'room' && name === 'linkProgram' && isContextLost.call(this)) setTimeout(() => this.canvas.back?.())
       if (isContextLost.call(this) || fall) return answer
       if (args[0] === this.TEXTURE_2D) {
         if (name === 'texStorage2D') sizes.set(held(this), [args[3], args[4]])
@@ -39,12 +47,18 @@ function watch(fall) {
   }
   const canvases = /** @type {any} */ (HTMLCanvasElement.prototype)
   const { getContext } = canvases
-  canvases.getContext = function (/** @type {string} */ kind, /** @type {any} */ how) {
+  canvases.getContext = /** @this {any} */ function (/** @type {string} */ kind, /** @type {any} */ how) {
     const gl = getContext.call(this, kind, how)
     if (!fall || !gl || kind !== 'webgl2' || this.dataset.watched) return gl
     this.dataset.watched = 'yes'
     const tool = gl.getExtension('WEBGL_lose_context')
-    this.addEventListener('webglcontextlost', () => setTimeout(() => tool?.restoreContext(), 300))
+    this.addEventListener('webglcontextlost', () => {
+      this.back = () => {
+        this.back = null
+        tool?.restoreContext()
+      }
+      setTimeout(() => this.back?.(), fall === 'room' ? 3000 : 300)
+    })
     this.addEventListener('webglcontextrestored', () => card.back++)
     if (fall === 'models') setTimeout(() => tool?.loseContext())
     return gl
@@ -82,7 +96,41 @@ async function open(fall) {
   }
 }
 
-const whole = await open(null)
+/** Goes from the discs to the comics for the first time, with nothing kept of them. */
+async function openComics() {
+  const folder = await mkdtemp(join(tmpdir(), 'shelfworn-opening-'))
+  await mkdir(join(folder, 'Manga'))
+  for (let n = 1; n <= 6; n++) {
+    const page = await sharp({ create: { width: 300, height: 440, channels: 3, background: { r: 30 * n, g: 90, b: 140 } } }).png().toBuffer()
+    await writeFile(join(folder, 'Manga', `Plain Tale ${n}.cbz`), zipOf(Array.from({ length: 40 }, (_, i) => [`${100 + i}.png`, page])))
+  }
+  const { page, phone, port, wrong, close } = await openPhone({ discs: 6, given: values.page, comics: folder })
+  try {
+    await page.evaluateOnNewDocument(watch, null)
+    await page.goto(`http://127.0.0.1:${port}/`)
+    await page.waitForSelector('#music[open]')
+    await page.tap('#choose')
+    await page.waitForSelector('#folders input')
+    await page.tap('#done')
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
+    phone.picks = COMICS
+    await page.evaluate(() => { document.getElementById('more')?.click(); /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]')).click() })
+    await page.waitForFunction(() => !document.querySelector('#comics .choose')?.hasAttribute('disabled'))
+    await page.click('#comics .choose')
+    await page.waitForFunction(() => document.querySelector('#comics .folders input') && !document.querySelector('#comics > .row .main')?.hasAttribute('disabled'))
+    await page.evaluate(() => /** @type {any} */ (window).card.smaller.splice(0))
+    await page.click('#comics > .row .main')
+    await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.collection === 'comics' && cds.shown() }, { timeout: 60000 })
+    await wait(500)
+    const { errors, smaller } = await page.evaluate(() => /** @type {{ errors: string[], smaller: string[] }} */ (/** @type {any} */ (window).card))
+    return { errors, smaller, wrong }
+  } finally {
+    await close()
+    await rm(folder, { recursive: true, force: true })
+  }
+}
+
+const [whole, comics] = await Promise.all([open(null), openComics()])
 const [models, room] = await Promise.all([open('models'), open('room')])
 assert.ok(whole.lit > 0.1 && whole.smaller.length > 0, `there is a shelf to begin with: ${JSON.stringify(whole)}`)
 const back = (/** @type {typeof whole} */ { back, lit }) => back === 1 && lit > whole.lit * 0.8
@@ -91,6 +139,9 @@ assert.deepEqual(
   { errors: [], single: [], afterTheModels: true, afterTheRoom: true }
 )
 assert.deepEqual(whole.wrong, [])
+assert.ok(comics.smaller.length > 0, 'the comics came')
+assert.deepEqual({ errors: comics.errors, single: comics.smaller.filter((size) => size === '1x1'), wrong: comics.wrong }, { errors: [], single: [], wrong: [] }, 'the comics as they come in')
 console.log(`ok  the shelf opens with no complaint of the graphics, and none of ${whole.smaller.length} textures was asked in vain`)
+console.log(`ok  the comics come in the same way, with ${comics.smaller.length}`)
 console.log('ok  taken away as the models load or as the room is lit, and given back, the shelf comes')
 process.exit(0)

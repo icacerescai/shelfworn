@@ -17,7 +17,7 @@ import { browseAllowed, browseFolders, farEnd } from './library/scan.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/': 'public' }
 /** @type {Record<string, string>} */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' }
 
 /** What a report of a problem says of this PC: no name of it, nor of anybody. */
 const ABOUT = { version: JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version, windows: `${system()} ${release()}` }
@@ -33,7 +33,7 @@ const POLICY = [
 /** Part of every file's tag: a browser told that its copy is still good goes on with the policy it came with. */
 const RULES = createHash('sha1').update(POLICY).digest('hex').slice(0, 8)
 /** What opens the PC's folders or gives orders to AIMP: never without the page's own word for it. */
-const OURS = /^\/api\/(library|dj)(\/|$)/
+const OURS = /^\/api\/(library|dj|comics)(\/|$)/
 /** Where the program's window shows the key that the server gave it. */
 export const KEY = 'x-shelfworn-key'
 const same = (/** @type {string} */ a, /** @type {string} */ b) => {
@@ -107,14 +107,15 @@ export function rangeOf(range, size) {
  * @param {(bytes: Buffer, side: number) => Promise<{ bytes: Buffer, type: string }>} [options.shrink]
  * @param {number} [options.coverTimeout] maximum wait for a cover read
  * @param {typeof browseFolders} [options.folderBrowser] @param {typeof farEnd} [options.folderTarget]
- * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
+ * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
  */
-export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, choose = async () => null, coverTimeout = SLOW, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
+export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, comics, choose = async () => null, coverTimeout = SLOW, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
   let windows = 0
   const away = outside !== ''
   /** Squeezed files and small covers, as they were sent. */
   const once = createKeep(KEPT, (made) => (made?.bytes ?? made)?.length ?? 0)
   const turns = createTurns(4, 400)
+  const pages = createTurns(4, 100)
   const stalled = new Set()
   /** @type {Map<string, number>} */
   const pending = new Map()
@@ -194,6 +195,17 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         library.first?.(body.first)
         return send(200, library.status())
       }
+      if (/^\/api\/comics(\/|$)/.test(path)) {
+        if (!comics) return send(404, { error: 'not found' })
+        if (req.method !== 'POST') return send(405, { error: 'POST only' })
+        const body = await sent(65536)
+        if (body === TOO_LARGE) return send(413, { error: 'too large' })
+        if (path === '/api/comics/folders') await comics.setFolders(body.folders)
+        else if (path === '/api/comics/refresh') void comics.refresh()
+        else if (path === '/api/comics') comics.glance()
+        else return send(404, { error: 'not found' })
+        return send(200, { ...comics.status(), ...(body.version === comics.status().version ? {} : { shelf: comics.volumes }) })
+      }
       if (path.startsWith('/api/dj/')) {
         if (req.method !== 'POST') return send(405, { error: 'POST only' })
         const body = await sent(4096)
@@ -261,8 +273,21 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         }
         return cover ? send(200, cover.bytes, cover.type, size ? WEEK : 'private, max-age=3600') : send(404, { error: 'no cover' })
       }
+      if (path.startsWith('/api/comic/')) {
+        const [, , , id, n = ''] = path.split('/')
+        if (!comics || !/^\d{1,5}$/.test(n)) return send(404, { error: 'not found' })
+        const done = await pages.take()
+        if (!done) return send(503, { error: 'busy' })
+        // It stays in memory until it was taken, and nobody can hold on to it for ever.
+        res.on('close', done).setTimeout(SLOW * 2, () => void res.destroy())
+        if (res.destroyed) return done()
+        // A page that cannot be read is said by its number, and the rest of the volume is read.
+        const page = await comics.page(id, Number(n)).catch((/** @type {{ code?: string }} */ { code }) => ({ code: code ?? 'failed' }))
+        if (!page) return send(404, { error: 'not found' })
+        return 'bytes' in page ? send(200, page.bytes, page.type) : send(422, { error: page.code })
+      }
       if (path === '/api/card') return send(200, { free: await card() })
-      if (path === '/api/config') return send(200, away ? { output: 'direct', away, library: false, lyrics: Boolean(collection.lyrics) } : { output, away, library: Boolean(library), lyrics: Boolean(collection.lyrics), about: ABOUT })
+      if (path === '/api/config') return send(200, away ? { output: 'direct', away, library: false, comics: false, lyrics: Boolean(collection.lyrics) } : { output, away, library: Boolean(library), comics: Boolean(comics), lyrics: Boolean(collection.lyrics), about: ABOUT })
       if (path.startsWith('/api/tracks/')) return send(200, collection.tracks(path.slice('/api/tracks/'.length)))
       if (path.startsWith('/api/lyrics/')) return send(200, (await collection.lyrics?.(path.slice('/api/lyrics/'.length))) ?? null)
       if (path.startsWith('/api/audio/')) {

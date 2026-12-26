@@ -23,12 +23,12 @@ function cardIsFree() {
   if (process.platform === 'win32' && /javaw\.exe/i.test(execFileSync('tasklist', ['/fi', 'imagename eq javaw.exe'], { encoding: 'utf8', windowsHide: true }))) throw new Error('A game has the card (javaw.exe)')
 }
 
-/** @param {{ screen?: keyof typeof SCREENS, path?: string, query?: string, hash?: string, language?: string, webgl?: boolean, reduced?: boolean }} [how] */
-export async function visit({ screen = 'phone', path = '/', query = '', hash = '', language = 'en-US', webgl = true, reduced = false } = {}) {
+/** @param {{ screen?: keyof typeof SCREENS, path?: string, query?: string, hash?: string, language?: string, webgl?: boolean, reduced?: boolean, gate?: (path: string) => Promise<boolean | void> | boolean | void, before?: (page: import('puppeteer-core').Page) => Promise<void> | void }} [how] */
+export async function visit({ screen = 'phone', path = '/', query = '', hash = '', language = 'en-US', webgl = true, reduced = false, gate, before } = {}) {
   if (webgl && !SOFT) cardIsFree()
   /** What was asked for, and its bytes. @type {[string, number][]} */
   const sent = []
-  const server = serve((path, bytes) => sent.push([path, bytes]))
+  const server = serve((path, bytes) => sent.push([path, bytes]), gate)
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)))
   const { port } = /** @type {import('node:net').AddressInfo} */ (server.address())
   const origin = `http://127.0.0.1:${port}`
@@ -49,7 +49,8 @@ export async function visit({ screen = 'phone', path = '/', query = '', hash = '
   page.on('request', (r) => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && outside.push(r.url()))
   if ('isMobile' in SCREENS[screen]) await page.setUserAgent((await browser.userAgent()).replace('HeadlessChrome', 'Chrome').replace(/\(.*?\)/, '(Linux; Android 10; K)').replace(' Safari/', ' Mobile Safari/'))
   if (reduced) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
-  await page.goto(`${origin}${path}?${query}${hash}`)
+  if (before) await before(page)
+  await page.goto(`${origin}${path}?${query}${hash}`, gate ? { waitUntil: 'domcontentloaded' } : undefined)
   return {
     page, errors, outside, sent,
     wait: (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms)),

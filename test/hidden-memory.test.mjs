@@ -152,7 +152,7 @@ function installPage({ handheld = false } = {}) {
   const stageEl = new FakeElement('canvas', 'stage')
   for (const [id, tag] of [
     ['guides', 'div'], ['note', 'p'], ['note-says', 'span'], ['note-close', 'button'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'], ['lookup-failed', 'p'], ['hint', 'p'], ['fresh', 'button'], ['more', 'button'],
-    ['views', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['disc-pad-hint', 'span'],
+    ['views', 'nav'], ['media', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['read', 'button'], ['disc-pad-hint', 'span'],
     ['about', 'p'], ['keys', 'div'], ['languages', 'p'], ['to-music', 'p'],
     ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['music-says', 'p'],
     ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'], ['again', 'button'],
@@ -298,7 +298,7 @@ test('hidden eviction waits 60 s, keeps visible + neighbor + sounding skins, dro
                 return {
                   renderer: { getContext: () => ({}), domElement: globalThis.__M1_HOOKS.stageEl, resetState() {} },
                   card: 'NVIDIA GeForce RTX 4070', modest: false, anisotropy: 1,
-                  compile: async () => {}, warm() {}, look() {}, setLight: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed: () => false, send: () => Promise.resolve(),
                   shed() { globalThis.__M1_HOOKS.onShed() },
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,

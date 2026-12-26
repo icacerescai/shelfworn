@@ -1,7 +1,9 @@
 // A worker: the PC's own library over the telephone's folders, and what the PC's server answers about it.
+import { openComics } from '../../server/library/comics/shelf.mjs'
 import { createLrclib } from '../../server/library/lrclib.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
 import { createOnline } from '../../server/library/online.mjs'
+import { createTurns } from '../../server/limits.mjs'
 import { serve } from './calls.js'
 import { DATA, trouble, use } from './node/fs-promises.js'
 import { keptOnce } from './once.js'
@@ -62,17 +64,40 @@ const opened = keptOnce(() => openLibrary({ data: DATA, find: async () => [] }).
   return library
 }))
 void opened().catch(console.error) // before the page asks
+const comicsOpened = keptOnce(() => openComics({ data: DATA }).then((comics) => {
+  void comics.refresh()
+  return comics
+}))
+/** Each page being taken out of its volume is twice in memory, pressed and not: no more than two, whoever asks. */
+const pages = createTurns(2, 1000)
+/** The comics and manga, as the PC's server answers about them. @param {string} what @param {string} id @param {string} n @param {any} how */
+async function ofComics(what, id, n, how) {
+  const comics = await comicsOpened()
+  if (what === 'comic') {
+    const over = await pages.take()
+    const page = over && /^\d{1,5}$/.test(n) ? await comics.page(id, Number(n)).catch((/** @type {{ code?: string }} */ { code }) => ({ code: code ?? 'failed' })) : null
+    over?.()
+    if (!page) return { status: 404, body: '{"error":"not found"}' }
+    return 'bytes' in page ? { body: /** @type {Uint8Array<ArrayBuffer>} */ (page.bytes), type: page.type } : { status: 422, body: JSON.stringify({ error: page.code }) }
+  }
+  if (id === 'folders') await comics.setFolders(how.folders)
+  else if (id === 'refresh') void comics.refresh()
+  else if (!id) comics.glance()
+  else return { status: 404, body: '{"error":"not found"}' }
+  return { body: JSON.stringify({ ...comics.status(), ...(how.version === comics.status().version ? {} : { shelf: comics.volumes }) }) }
+}
 /** @typedef {Awaited<ReturnType<typeof opened>>} Library */
 
 /** A disc's tracks. The PC plays some formats that a telephone may not. @param {Library} library @param {string} id */
 const tracksOf = (library, id) => library.tracks(id).map((t) => (t.trouble || plays.has(t.codec) ? t : { ...t, trouble: 'format' }))
 /** @param {{ bytes: Uint8Array, type: string } | null} image */
-const picture = (image) => (image ? { body: new Blob([/** @type {Uint8Array<ArrayBuffer>} */ (image.bytes)], { type: image.type }) } : { status: 404, body: '{"error":"no cover"}' })
+const picture = (image) => (image ? { body: /** @type {Uint8Array<ArrayBuffer>} */ (image.bytes), type: image.type } : { status: 404, body: '{"error":"no cover"}' })
 
 serve(async ({ url, body }) => {
-  const library = await opened()
   const { pathname, searchParams } = new URL(url, location.origin)
-  const [, , what, id = ''] = pathname.split('/')
+  const [, , what, id = '', n = ''] = pathname.split('/')
+  if (what === 'comics' || what === 'comic') return ofComics(what, id, n, body ? JSON.parse(body) : {})
+  const library = await opened()
   const say = (/** @type {unknown} */ answer) => ({ body: JSON.stringify(answer) })
   if (what === 'albums') return say(library.albums)
   if (what === 'tracks') return say(tracksOf(library, id))

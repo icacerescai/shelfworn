@@ -16,7 +16,7 @@ const taken = (e) => {
 function menu() {
   const open = /** @type {HTMLDialogElement | null} */ (document.querySelector('#menu[open]'))
   if (open) return open.close()
-  if (!pageNow() || document.querySelector('dialog[open]')) return
+  if (!pageNow() || document.querySelector('dialog[open], .reader')) return
   // What had the focus gets it back when the menu closes: nothing, or OK would open it again.
   ;/** @type {HTMLElement | null} */ (document.activeElement)?.blur()
   document.getElementById('more')?.click()

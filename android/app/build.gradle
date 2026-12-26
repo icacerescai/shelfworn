@@ -8,12 +8,19 @@ android {
         applicationId 'dev.shelfworn.app'
         minSdk 26
         targetSdk 37
-        versionCode 6
+        versionCode 7
         versionName new groovy.json.JsonSlurper().parse(file('../../package.json')).version
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        manifestPlaceholders = [label: 'Shelfworn']
+        buildConfigField 'boolean', 'WEB_DEBUG', 'false'
     }
     // Nothing is shrunk: the page calls the bridge, and Android the service, by their names.
-    buildTypes { debug { applicationIdSuffix '.debug' }; release { minifyEnabled false; shrinkResources false } }
+    buildTypes {
+        debug { applicationIdSuffix '.debug'; buildConfigField 'boolean', 'WEB_DEBUG', 'true' }
+        release { minifyEnabled false; shrinkResources false }
+        // As the one that is released, but beside it on the telephone, and its page can be looked at from a PC: only to be tried.
+        trial { initWith release; applicationIdSuffix '.trial'; versionNameSuffix '-trial'; manifestPlaceholders = [label: 'Shelfworn trial']; buildConfigField 'boolean', 'WEB_DEBUG', 'true'; matchingFallbacks = ['release'] }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildFeatures { buildConfig true }
     // The reader of the disc runs in the tests of this PC too, where Android's own calls do nothing.
@@ -44,4 +51,11 @@ dependencies {
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
     androidTestImplementation 'androidx.test:core:1.7.0'
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
+}
+
+// The trial has its own version name; release and debug keep the published package version.
+androidComponents {
+    onVariants(selector().withBuildType('trial')) { variant ->
+        variant.outputs.each { output -> output.versionName.set('0.5.0-trial') }
+    }
 }

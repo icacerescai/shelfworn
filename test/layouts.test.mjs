@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { albumAt, CLOSE_UP, lensAt, lensFor, only, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, viewOf, windowOn } from '../src/layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensFor, only, plasticTrip, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, viewOf, windowOn } from '../src/layouts.js'
 import { VIEWS as ALL } from '../src/views/index.js'
 import { along } from '../src/views/pose.js'
 
@@ -15,6 +15,16 @@ const samePlace = (/** @type {Pose} */ a, /** @type {Pose} */ b, /** @type {numb
   assert.ok(a.position.distanceTo(b.position) <= eps, `${what}: ${a.position.toArray()} and ${b.position.toArray()}`)
   near(Math.abs(a.quaternion.dot(b.quaternion)), 1, eps, what)
 }
+
+test('only Floor and Cascade save plastic until the last cases arrive', () => {
+  for (const view of VIEWS) {
+    const dense = view === 'floor' || view === 'skewed'
+    assert.equal(plasticTrip(view, only(view), []), false)
+    assert.equal(plasticTrip(view, only('wave'), []), dense)
+    assert.equal(plasticTrip(view, only(view), [{ mix: only('wave') }]), dense)
+    assert.equal(plasticTrip(view, only(view), [{ mix: only(view) }]), false)
+  }
+})
 
 test('the shelf has no ends', () => {
   assert.deepEqual([-21, -1, 0, 19, 20, 41].map((i) => albumAt(i, 20)), [19, 19, 0, 19, 0, 1])

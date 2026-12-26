@@ -1,0 +1,96 @@
+// The trial page in the installed Chrome, hidden and without the graphics card, with fingers that Chrome takes for real.
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import puppeteer from 'puppeteer-core'
+import { serve } from './serve.mjs'
+
+const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+export const PHONE = { width: 393, height: 873, isMobile: true, hasTouch: true }
+export const DESK = { width: 1440, height: 810, isMobile: false, hasTouch: false }
+export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+/** @typedef {{ width: number, height: number, isMobile: boolean, hasTouch: boolean, deviceScaleFactor?: number }} Screen */
+
+/** @param {string} folder the built page @param {{ screen?: Screen, still?: boolean, lang?: string, profile?: string }} [how] */
+export async function openTrial(folder, { screen = PHONE, still = false, lang = 'en-US', profile: given } = {}) {
+  const profile = given ?? await mkdtemp(join(tmpdir(), 'shelfworn-reader-'))
+  const server = serve(resolve(folder))
+  // The same port each time: what the page kept belongs to its address.
+  await new Promise((done) => server.listen(47913, '127.0.0.1', () => done(null)))
+  const url = 'http://127.0.0.1:47913/'
+  const browser = await puppeteer.launch({
+    executablePath: CHROME, headless: true, userDataDir: profile, defaultViewport: { deviceScaleFactor: 1, ...screen },
+    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--lang=${lang}`, '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing', '--enable-precise-memory-info']
+  })
+  const page = (await browser.pages())[0]
+  /** What went wrong in the page. @type {string[]} */
+  const wrong = []
+  page.on('pageerror', (e) => wrong.push(String(e)))
+  page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }])
+  await page.goto(url)
+  await page.waitForSelector('#books button', { timeout: 10000 }).catch(async () => {
+    await browser.close()
+    throw new Error(`The page did not begin: ${wrong.join('; ')}`)
+  })
+  const cdp = await page.createCDPSession()
+
+  /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {[number, number][]} points */
+  const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+  const touch = {
+    down: (/** @type {[number, number][]} */ ...points) => send('touchStart', points),
+    move: (/** @type {[number, number][]} */ ...points) => send('touchMove', points),
+    up: () => send('touchEnd', []),
+    /** From one place to another in so many milliseconds. @param {[number, number]} from @param {[number, number]} to @param {number} ms @param {{ lift?: boolean, press?: boolean }} [how] */
+    async slide(from, to, ms, { lift = true, press = true } = {}) {
+      if (press) await touch.down(from)
+      const began = performance.now()
+      /** @type {Promise<unknown>} */
+      let last = Promise.resolve()
+      for (let t = 0; t < 1;) {
+        await wait(8)
+        t = Math.min(1, (performance.now() - began) / ms)
+        // A finger does not wait for the page.
+        last = touch.move([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t])
+      }
+      if (lift) await touch.up()
+      else await last
+    },
+    async tap(/** @type {number} */ x, /** @type {number} */ y) {
+      await touch.down([x, y])
+      await touch.up()
+    }
+  }
+  const state = () => page.evaluate(() => /** @type {any} */ (window).trial.state())
+  return {
+    page, cdp, touch, state, wrong, profile,
+    /** Until nothing moves and the page is as sharp as it gets. */
+    async rest() {
+      for (let i = 0; i < 400; i++) {
+        const s = await state()
+        if (s && !s.moves && s.sharp) return s
+        await wait(25)
+      }
+      throw new Error(`It does not rest: ${JSON.stringify(await state())}`)
+    },
+    async open(/** @type {string} */ id) {
+      await page.evaluate((id) => /** @type {any} */ (window).trial.read(id), id)
+      await this.rest()
+      await wait(220) // it comes out of the dark
+      return state()
+    },
+    /** @param {boolean} [kill] as when the system does away with an app: nothing is told, nothing is finished */
+    async close(kill = false) {
+      const pid = Number(browser.process()?.pid)
+      if (kill) {
+        spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)])
+        await wait(300)
+      } else await Promise.race([browser.close(), wait(4000)])
+      browser.process()?.kill()
+      server.close()
+      server.closeAllConnections()
+      if (!given && !kill) await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+    }
+  }
+}

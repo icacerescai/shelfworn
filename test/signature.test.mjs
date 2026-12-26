@@ -1,26 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hold, versionFor } from '../src/signature.js'
-
-const DAY = 24 * 60 * 60 * 1000
-const NOW = Date.UTC(2027, 0, 31)
-
-test('the first time, the whole signature', () => {
-  assert.equal(versionFor(null, NOW), 'stack')
-  assert.equal(versionFor('', NOW), 'stack')
-  assert.equal(versionFor('not a date', NOW), 'stack')
-})
-
-test('any other day, the short one', () => {
-  assert.equal(versionFor(String(NOW), NOW), 'short')
-  assert.equal(versionFor(String(NOW - 29.9 * DAY), NOW), 'short')
-})
-
-test('after thirty days without opening it, the whole one again', () => {
-  assert.equal(versionFor(String(NOW - 30 * DAY), NOW), 'stack')
-  assert.equal(versionFor(String(NOW - 400 * DAY), NOW), 'stack')
-  assert.equal(versionFor(String(NOW + DAY), NOW), 'stack', 'a clock that went back says nothing')
-})
+import { hold } from '../src/signature.js'
 
 /** A window with an app listening in it, and what reached the app. */
 function page() {

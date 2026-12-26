@@ -29,7 +29,7 @@ const WRITTEN = [
   /[\w-]+\.(ts\.net|local|lan|internal)\b/
 ]
 /** The app's own examples of how to write a folder. */
-const EXAMPLES = /D:\\\\(Music|M\\xFAsica|Música)/g
+const EXAMPLES = /D:\\\\(Music|M\\xFAsica|Música|Comics|C\\xF3mics|Cómics)/g
 
 /** @returns {Promise<{ found: string[], links: string[], files: number }>} */
 export async function lookForPrivate() {

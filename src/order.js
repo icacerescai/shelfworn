@@ -1,6 +1,6 @@
 // The orders the collection can be in, and the groups each one makes. Pure: node --test can check it.
 
-/** @typedef {{ id: string, title: string, artist: string, year: number | null }} Named */
+/** A volume says its author and its year in `volume`. @typedef {{ id: string, title: string, artist: string, year: number | null, volume?: { author?: string, year?: number | null } }} Named */
 
 const { compare } = new Intl.Collator('en', { sensitivity: 'base', numeric: true, ignorePunctuation: true })
 const ARTICLE = /^(?:(?:the|an?|el|l[ao]s?|un[ao]?s?|les?)\s+|l['’])(?=\S)/i
@@ -18,23 +18,52 @@ export function sought(name) {
 
 const byArtist = (/** @type {Named} */ a, /** @type {Named} */ b) => compare(sought(a.artist), sought(b.artist))
 const byTitle = (/** @type {Named} */ a, /** @type {Named} */ b) => compare(sought(a.title), sought(b.title))
-const byYear = (/** @type {Named} */ a, /** @type {Named} */ b) => (a.year ?? Infinity) === (b.year ?? Infinity) ? 0 : (a.year ?? Infinity) - (b.year ?? Infinity)
+const yearOf = (/** @type {Named} */ a) => (a.volume ? a.volume.year ?? null : a.year)
+const byYear = (/** @type {Named} */ a, /** @type {Named} */ b) => (yearOf(a) ?? Infinity) === (yearOf(b) ?? Infinity) ? 0 : (yearOf(a) ?? Infinity) - (yearOf(b) ?? Infinity)
+// An artist's discs go by year. A series goes by its numbers, whatever years its volumes say.
+const byRelease = (/** @type {Named} */ a, /** @type {Named} */ b) => (a.volume && b.volume ? 0 : byYear(a, b))
+const authorOf = (/** @type {Named} */ a) => a.volume?.author ?? ''
+// Those that say no author go after all who do.
+const byAuthor = (/** @type {Named} */ a, /** @type {Named} */ b) => Number(!authorOf(a)) - Number(!authorOf(b)) || compare(sought(authorOf(a)), sought(authorOf(b)))
 // Two discs alike in everything keep always the same order.
 const byId = (/** @type {Named} */ a, /** @type {Named} */ b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
+// A volume's series stands where a disc's artist does. `recent`: what was never used follows, in the first order.
 const RULES = {
-  artist: [byArtist, byYear, byTitle, byId],
+  artist: [byArtist, byRelease, byTitle, byId],
   album: [byTitle, byArtist, byYear, byId],
-  year: [byYear, byArtist, byTitle, byId]
+  year: [byYear, byArtist, byTitle, byId],
+  author: [byAuthor, byArtist, byRelease, byTitle, byId],
+  recent: [byArtist, byRelease, byTitle, byId]
 }
 /** @typedef {keyof typeof RULES} Order */
-export const ORDERS = /** @type {Order[]} */ (Object.keys(RULES))
-/** @param {string | null} name @returns {Order} */
-export const orderFor = (name) => ORDERS.find((o) => o === name) ?? ORDERS[0]
+/** The orders of the music, and of everything together; and those of the comics. @type {readonly Order[]} */
+export const ORDERS = ['artist', 'album', 'year', 'recent']
+/** @type {readonly Order[]} */
+export const COMIC_ORDERS = ['artist', 'author', 'year', 'recent']
+/** @typedef {'music' | 'comics' | 'all'} Medium */
+/** @param {Medium} medium */
+export const ordersFor = (medium) => (medium === 'comics' ? COMIC_ORDERS : ORDERS)
+/** @param {string | null} name @param {readonly Order[]} [orders] @returns {Order} */
+export const orderFor = (name, orders = ORDERS) => orders.find((o) => o === name) ?? orders[0]
 
-/** @template {Named} T @param {T[]} albums @param {Order} by @returns {T[]} */
-export const ordered = (albums, by) =>
+/** What each medium calls an order, as a key of words.js. @type {Record<Medium, Partial<Record<Order, string>>>} */
+const SAYS = {
+  music: { artist: 'artist', album: 'album', year: 'year', recent: 'order_played' },
+  comics: { artist: 'order_series', author: 'order_author', year: 'year', recent: 'order_read' },
+  all: { artist: 'order_name', album: 'order_title', year: 'year', recent: 'order_used' }
+}
+/** @param {Order} by @param {Medium} medium */
+export const orderSays = (by, medium) => SAYS[medium][by] ?? by
+
+/**
+ * @template {Named} T @param {T[]} albums @param {Order} by @param {(id: string) => number} [used] when each was last used, 0 for never
+ * @returns {T[]}
+ */
+export const ordered = (albums, by, used = () => 0) =>
   [...albums].sort((a, b) => {
+    const last = by === 'recent' ? used(b.id) - used(a.id) : 0
+    if (last) return last
     for (const rule of RULES[by]) {
       const d = rule(a, b)
       if (d) return d
@@ -49,19 +78,21 @@ const letter = (/** @type {string} */ name) => {
 
 /**
  * What the first disc of each group says, by its place in the row; null for the others. A letter, or
- * a year, or its decade when there are many years.
- * @param {Named[]} row in that order @param {Order} by
+ * a year, or its decade when there are many years. By when they were used there are no groups.
+ * @param {Named[]} row in that order @param {Order} by @param {boolean} [ends] it does not go round
  * @returns {({ letter: string } | { year: number | null, decade: boolean } | null)[]}
  */
-export function groups(row, by) {
-  const decade = new Set(row.map((a) => a.year)).size > 12
+export function groups(row, by, ends = false) {
+  if (by === 'recent') return row.map(() => null)
+  const decade = new Set(row.map(yearOf)).size > 12
   const says = row.map((a) => {
-    if (by !== 'year') return { letter: letter(by === 'artist' ? a.artist : a.title) }
-    return { year: a.year && decade ? Math.floor(a.year / 10) * 10 : a.year, decade }
+    if (by !== 'year') return { letter: letter(by === 'artist' ? a.artist : by === 'author' ? authorOf(a) : a.title) }
+    const year = yearOf(a)
+    return { year: year && decade ? Math.floor(year / 10) * 10 : year, decade }
   })
   const keys = says.map((s) => JSON.stringify(s))
-  // The row has no ends: before the first one comes the last.
-  return says.map((s, i) => (keys[i] !== keys.at(i - 1) || (i === 0 && new Set(keys).size === 1) ? s : null))
+  // Where the row has no ends, before the first one comes the last.
+  return says.map((s, i) => (keys[i] !== keys.at(i - 1) || (i === 0 && (ends || new Set(keys).size === 1)) ? s : null))
 }
 
 /**

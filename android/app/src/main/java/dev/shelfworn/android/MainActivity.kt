@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setupWebView() {
-        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        if (BuildConfig.WEB_DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
@@ -208,6 +208,8 @@ class MainActivity : ComponentActivity() {
           catch (_: FileNotFoundException) { error(404, "gone") }
           catch (_: IllegalArgumentException) { error(400, "bad") }
           catch (_: Exception) { error(500, "failed") }
+          // One answer that does not fit now is one that does not come, and not the end of the app.
+          catch (_: OutOfMemoryError) { error(503, "full") }
     }
     private fun JSONObject.removeName(): JSONObject { remove("name"); return this }
     private fun asset(path: String): WebResourceResponse {
