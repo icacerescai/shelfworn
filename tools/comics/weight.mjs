@@ -21,6 +21,8 @@ const VOLUMES = 25
 const SHOWN = 29 // with the strange ones: all but the one cut short, of which nothing is known
 /** Megabytes that the page's own process may take over what it has with only the music there, and that may be read of a volume to see its cover. */
 const [CEILING, OF_EACH] = [600, 12]
+/** Megabytes that the drawings of the covers may take once the card has them. */
+const DRAWINGS = 12
 /** And what the browser's own process may, which on Android is the app's: closed for its memory, everything is. It is far less than a volume. */
 const APP = 120
 
@@ -110,6 +112,9 @@ try {
     const names = await page.evaluate(() => /** @type {any} */ (window).cds.comics.items.map((/** @type {any} */ i) => i.title))
     assert.equal(names.filter((/** @type {string} */ n) => n.startsWith('The Heavy')).length, VOLUMES)
 
+    const { drawings } = await page.evaluate(() => /** @type {any} */ (window).cardHas())
+    console.log(`with ${last.objects} volumes made, the drawings of their covers take ${drawings} MB besides what the card has`)
+    assert.ok(drawings < DRAWINGS, 'the drawings of the covers stay once the card has them')
     const shelf = await targets()
     await page.evaluate(() => {
       const { comics } = /** @type {any} */ (window).cds

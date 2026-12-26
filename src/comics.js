@@ -8,7 +8,7 @@ import { createKeep } from './reader/keep.js'
 import { paperIn, TASTES } from './reader/light.js'
 import { createOpener } from './reader/opener.js'
 import { createPaper } from './reader/paper.js'
-import { insideOf, outsideOf, shapeOf } from './volume/dress.js'
+import { insideOf, letGo, outsideOf, shapeOf } from './volume/dress.js'
 import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
 import { standing, stepThickness } from './volume/stand.js'
@@ -241,6 +241,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       if (!stage().upload(tex)) sent.ok = false
     }
     const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
+    if (sent.ok) letGo(outside)
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
       const alone = new Scene()
       alone.matrixWorldAutoUpdate = false
@@ -565,7 +566,9 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       const { small: cover } = await decode({ ...none, data: (await pageOf(o.item.volume, 0)).data, cover: NEAR })
       const it = objects.get(o.item.id)
       if (cover && it && !over(o) && !document.hidden) {
-        it.object.setCover(outsideOf(bodyOf(o.item.volume, cover), cover, it.object.metrics, NEAR, it.object.metrics.binding === 'stapled'))
+        const outside = outsideOf(bodyOf(o.item.volume, cover), cover, it.object.metrics, NEAR, it.object.metrics.binding === 'stapled')
+        it.object.setCover(outside)
+        if (it.sent.ok) letGo(outside)
         o.near = 'yes'
         wake()
       }
