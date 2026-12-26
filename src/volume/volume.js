@@ -1,7 +1,7 @@
 // Builds a complete, articulated, disposable 3D Volume object (manga tankōbon or stapled comic)
 // from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
 import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace } from 'three'
-import { createComicGeometry, createMangaGeometry, createShadowGeometry, triangleCount } from './geometry.js'
+import { cardOf, createComicGeometry, createMangaGeometry, createShadowGeometry, hingeDepthOf, triangleCount } from './geometry.js'
 import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, grain } from './materials.js'
 import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
 
@@ -91,6 +91,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   const blockTex = trackTex(makeTexture(dress.block, anisotropy))
   let pageTex = makeTexture(dress.page ?? dress.inside, anisotropy)
 
+  const hinge = hingeDepthOf(metrics)
   const frontPivot = new Group()
   frontPivot.name = 'frontPivot'
 
@@ -98,7 +99,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   // A stapled comic is glossy; the jacket of a manga is soft; a bound book is between both.
   const gloss = { comic: 0.82, book: 0.55, manga: 0.3 }[metrics.kind]
   const { width, height, thickness, openSign } = metrics
-  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), wearMap: wearTexture, ...(screen ? { screen } : {}) }
+  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), thick: cardOf(metrics), wearMap: wearTexture, ...(screen ? { screen } : {}) }
 
   const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
   const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
@@ -151,7 +152,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     firstPageMesh.visible = false
     group.add(firstPageMesh)
 
-    frontPivot.position.set(metrics.hingeX, 0, 0)
+    frontPivot.position.set(metrics.hingeX, 0, hinge)
     frontMesh = new Mesh(trackGeo(g.frontCover), frontMat)
     frontPivot.add(frontMesh)
     frontPivot.add(new Mesh(trackGeo(g.innerCover), innerMat))
@@ -179,7 +180,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     firstPageMesh.visible = false
     group.add(firstPageMesh)
 
-    frontPivot.position.set(metrics.hingeX, 0, metrics.thickness / 2)
+    frontPivot.position.set(metrics.hingeX, 0, hinge)
     frontMesh = new Mesh(trackGeo(g.frontCover), frontMat)
     frontPivot.add(frontMesh)
     frontPivot.add(new Mesh(trackGeo(g.innerBoard), boardMat))
@@ -254,6 +255,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
    */
   function setOpen(coverAngle, coverFlex = 0, flatness = 0) {
     frontPivot.rotation.y = coverAngle
+    // The rest lies flatter as it opens: the hinge goes with it, or the cover would come off its spine.
+    frontPivot.position.z = hinge + (Math.min(hinge, 0.14) - hinge) * flatness * 0.85
     if (firstPageMesh) firstPageMesh.visible = Math.abs(coverAngle) > 0.004
     for (const m of flexMaterials) m.uniforms.uFlex.value = coverFlex
     for (const m of flattenMaterials) {
