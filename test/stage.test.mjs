@@ -110,7 +110,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
                 setClearColor() {}
                 clear() {}
                 render(scene) { globalThis.__STAGE_HOOKS.onRender?.(scene) }
-                compileAsync() { return Promise.resolve() }
+                compile() { return new Set() }
                 setPixelRatio() {}
                 setSize(w, h) { this.domElement.width = w; this.domElement.height = h }
               }

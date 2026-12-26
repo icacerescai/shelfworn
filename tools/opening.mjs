@@ -28,11 +28,13 @@ function watch(fall) {
   const sizes = new WeakMap()
   const held = (/** @type {any} */ gl) => getParameter.call(gl, gl.TEXTURE_BINDING_2D)
   let framed = 0
-  for (const name of ['blitFramebuffer', 'invalidateFramebuffer', 'renderbufferStorageMultisample', 'texImage2D', 'texStorage2D', 'texSubImage2D', 'framebufferTexture2D', 'generateMipmap', 'drawElements', 'drawArrays']) {
+  for (const name of ['blitFramebuffer', 'invalidateFramebuffer', 'renderbufferStorageMultisample', 'texImage2D', 'texStorage2D', 'texSubImage2D', 'framebufferTexture2D', 'generateMipmap', 'drawElements', 'drawArrays', 'linkProgram']) {
     const own = proto[name]
     proto[name] = function (/** @type {any[]} */ ...args) {
       const answer = own.apply(this, args)
       if (fall === 'room' && name === 'framebufferTexture2D' && ++framed === 30) this.getExtension('WEBGL_lose_context').loseContext()
+      // Back in the worst moment: a program has just been asked for, and is waited for.
+      if (fall === 'room' && name === 'linkProgram' && isContextLost.call(this)) setTimeout(() => this.canvas.back?.())
       if (isContextLost.call(this) || fall) return answer
       if (args[0] === this.TEXTURE_2D) {
         if (name === 'texStorage2D') sizes.set(held(this), [args[3], args[4]])
@@ -45,12 +47,18 @@ function watch(fall) {
   }
   const canvases = /** @type {any} */ (HTMLCanvasElement.prototype)
   const { getContext } = canvases
-  canvases.getContext = function (/** @type {string} */ kind, /** @type {any} */ how) {
+  canvases.getContext = /** @this {any} */ function (/** @type {string} */ kind, /** @type {any} */ how) {
     const gl = getContext.call(this, kind, how)
     if (!fall || !gl || kind !== 'webgl2' || this.dataset.watched) return gl
     this.dataset.watched = 'yes'
     const tool = gl.getExtension('WEBGL_lose_context')
-    this.addEventListener('webglcontextlost', () => setTimeout(() => tool?.restoreContext(), 300))
+    this.addEventListener('webglcontextlost', () => {
+      this.back = () => {
+        this.back = null
+        tool?.restoreContext()
+      }
+      setTimeout(() => this.back?.(), fall === 'room' ? 3000 : 300)
+    })
     this.addEventListener('webglcontextrestored', () => card.back++)
     if (fall === 'models') setTimeout(() => tool?.loseContext())
     return gl

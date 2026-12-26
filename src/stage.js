@@ -1181,9 +1181,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** @param {Scene} scene @param {import('three').Camera} from @param {import('three').WebGLRenderTarget | null} target */
   async function compiled(scene, from, target) {
     renderer.setRenderTarget(target)
-    const ready = renderer.compileAsync(scene, from)
+    const materials = renderer.compile(scene, from)
     renderer.setRenderTarget(null)
-    await ready
+    // Not with three's own compileAsync: if the card goes meanwhile that breaks, and what waits for it waits for ever.
+    const waits = () => [...materials].some((m) => /** @type {any} */ (renderer.properties.get(m)).currentProgram?.isReady() === false)
+    while (!lost && waits()) await new Promise((resolve) => setTimeout(resolve, 10))
     await done()
   }
   /**
