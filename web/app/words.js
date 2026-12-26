@@ -71,6 +71,12 @@ const en = {
   plain_comics: 'Comics and manga',
   plain_open: 'Preview sample pages',
   plain_close: 'Hide pages',
+  sample_tag: 'Sample',
+  sample_hint: '6-page sample',
+  sample_end_title: 'End of the 6-page sample.',
+  sample_end_says: 'Open your own CBZ comics and manga in Shelfworn.',
+  sample_download: 'Download',
+  sample_close: 'Close book',
   silent: 'This sample is silent'
 }
 /** @type {Record<keyof typeof en, string>} */
@@ -144,6 +150,12 @@ const es = {
   plain_comics: 'Cómics y manga',
   plain_open: 'Ver páginas de muestra',
   plain_close: 'Ocultar páginas',
+  sample_tag: 'Muestra',
+  sample_hint: 'Muestra de 6 páginas',
+  sample_end_title: 'Fin de la muestra de 6 páginas.',
+  sample_end_says: 'Abrí tus propios cómics y manga CBZ en Shelfworn.',
+  sample_download: 'Descargar',
+  sample_close: 'Cerrar tomo',
   silent: 'Esta muestra no tiene música'
 }
 /** @type {Record<Language, typeof en>} */

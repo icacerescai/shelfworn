@@ -177,4 +177,17 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 #plain .comic-preview[hidden] { display: none; }
 #plain .comic-preview img { width: 100%; height: auto; border-radius: 3px; grid-row: auto; }
 
-@media (prefers-reduced-motion: reduce) { #enter .box { animation: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } }
+/* Honest sample notice and end-of-sample card inside the website's reader. */
+.reader .sample-hint { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 99px; background: rgb(26 20 15 / 0.86); color: var(--cream); font-size: 0.875rem; pointer-events: none; transition: opacity 0.6s; }
+.reader .sample-hint.fade { opacity: 0; }
+.reader .sample-end { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(26rem, calc(100% - 28px)); padding: 1rem 1.15rem; border: 1px solid rgb(245 235 221 / 0.16); border-radius: 16px; background: rgb(22 17 13 / 0.97); backdrop-filter: blur(10px); box-shadow: 0 10px 34px rgb(0 0 0 / 0.6); color: var(--cream); text-align: center; transition: opacity 0.16s; }
+.reader:has(.reader-bar.shown) .sample-end { opacity: 0; pointer-events: none; }
+.reader .sample-end-title { margin: 0; font-size: 1rem; font-weight: 600; color: var(--cream); }
+.reader .sample-end-says { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; color: var(--ash); line-height: 1.4; }
+.reader .sample-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; }
+.reader .sample-end button { min-height: 2.75rem; padding: 0.55rem 1.05rem; border: 0; border-radius: 0.5rem; font: 600 0.9375rem/1.2 inherit; cursor: pointer; }
+.reader .sample-main { background: var(--cream); color: #241a30; }
+.reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px #6a6072; }
+.reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
+
+@media (prefers-reduced-motion: reduce) { #enter .box { animation: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }

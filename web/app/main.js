@@ -153,7 +153,16 @@ $('other').addEventListener('click', () => {
 
 /** @type {Promise<void> | null} */
 let comicsJoined = null
-/** Loads the three made-up volumes strictly after the entrance and splices them onto the shelf once idle. @param {any} cds */
+let lastTouch = 0
+let pointerDown = false
+addEventListener('pointerdown', () => { pointerDown = true; lastTouch = performance.now() }, true)
+addEventListener('pointermove', () => { if (pointerDown) lastTouch = performance.now() }, true)
+addEventListener('pointerup', () => { pointerDown = false; lastTouch = performance.now() }, true)
+addEventListener('pointercancel', () => { pointerDown = false; lastTouch = performance.now() }, true)
+addEventListener('wheel', () => { lastTouch = performance.now() }, { passive: true, capture: true })
+addEventListener('keydown', () => { lastTouch = performance.now() }, true)
+
+/** Loads the three made-up volumes strictly after the entrance and splices them onto the shelf only while idle. @param {any} cds */
 function joinComicsLater(cds) {
   if (comicsJoined) return
   comicsJoined = (async () => {
@@ -166,11 +175,12 @@ function joinComicsLater(cds) {
     for (const v of list) pagesMap[v.id] = v.samplePages
     Object.assign(globalThis, { __webComicPages: pagesMap })
     const shelf = list.map(({ id, series, number, title, pages, rtl, kind, mark }) => ({ id, series, number, title, pages, rtl, kind, mark }))
-    const waitFree = async () => {
-      while (cds.state.chosen || cds.state.then) await new Promise((r) => setTimeout(r, 250))
+    const quiet = () => !pointerDown && performance.now() - lastTouch >= 400 && !cds.state.chosen && !cds.state.then
+    for (;;) {
+      while (!quiet()) await new Promise((r) => setTimeout(r, 250))
+      if (await cds.joinComics(shelf, quiet)) break
+      await new Promise((r) => setTimeout(r, 250))
     }
-    await waitFree()
-    await cds.joinComics(shelf)
   })().catch(() => { comicsJoined = null })
 }
 

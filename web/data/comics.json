@@ -8,7 +8,7 @@
     "pages": 248,
     "rtl": true,
     "kind": "manga",
-    "samplePages": 6,
+    "samplePages": 5,
     "mark": "web-v1"
   },
   {
@@ -20,7 +20,7 @@
     "pages": 192,
     "rtl": true,
     "kind": "manga",
-    "samplePages": 6,
+    "samplePages": 5,
     "mark": "web-v1"
   },
   {
@@ -32,7 +32,7 @@
     "pages": 32,
     "rtl": false,
     "kind": "comic",
-    "samplePages": 6,
+    "samplePages": 5,
     "mark": "web-v1"
   }
 ]

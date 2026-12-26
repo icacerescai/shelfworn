@@ -18,7 +18,7 @@ const DIST = join(WEB, 'dist')
 const SITE = 'https://shelfworn.dev'
 
 /** Where the engine asks for one of these, it gets the page's own, which wraps it. */
-const SEAMS = { './stage.js': 'stage.js', './players/player.js': 'player.js', './players/headset.js': 'headset.js', './quality.js': 'quality.js', './library.js': 'library.js', './views/index.js': 'views.js', './layouts.js': 'layouts.js', './words.js': 'words.js', './signature.js': 'signature.js', './touches.js': 'touches.js' }
+const SEAMS = { './stage.js': 'stage.js', './players/player.js': 'player.js', './players/headset.js': 'headset.js', './quality.js': 'quality.js', './library.js': 'library.js', './menu.js': 'menu.js', './reader/reader.js': 'reader.js', './views/index.js': 'views.js', './layouts.js': 'layouts.js', './words.js': 'words.js', './signature.js': 'signature.js', './touches.js': 'touches.js' }
 /** @type {import('esbuild').Plugin} */
 const seams = {
   name: 'seams',
@@ -50,7 +50,7 @@ const assets = new Map()
 const lines = new Map([
   ["`/api/cover/${album.id}${reduced ? `?size=${size > 512 ? 1024 : 512}` : ''}`", { to: "`/covers/${reduced && size <= 512 ? 'small' : 'whole'}/${album.hasCover}.webp`", used: false }],
   ['`/api/cover/${id}?size=512`', { to: '`/covers/small/${album.hasCover}.webp`', used: false }],
-  ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p ? (n === 0 ? _p[0] : _p[1 + ((n - 1) % (_p.length - 1))]) : `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }]
+  ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p?.[n] ?? `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }]
 ])
 const signed = (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => path.replace(/\.\w+$/, (end) => `.${createHash('sha256').update(bytes).digest('hex').slice(0, 8).toUpperCase()}${end}`)
 function readdress(/** @type {string} */ text) {

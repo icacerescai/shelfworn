@@ -43,9 +43,9 @@ await mkdir(PAGES_DIR, { recursive: true })
 // 1. Interior pages from tools/reader/draw.mjs (pure Node + sharp, no browser)
 // Distinct page slices so the two manga have different spreads and the comic is full colour.
 const PAGE_SETS = {
-  'manga-solar-07': { book: BOOKS[0], indices: [2, 3, 5, 6, 7, 8] },
-  'manga-kiri-01': { book: BOOKS[0], indices: [9, 10, 11, 12, 14, 15] },
-  'comic-orbital-14': { book: BOOKS[1], indices: [1, 2, 3, 4, 5, 6] }
+  'manga-solar-07': { book: BOOKS[0], indices: [2, 3, 5, 6, 7] },
+  'manga-kiri-01': { book: BOOKS[0], indices: [9, 10, 11, 12, 14] },
+  'comic-orbital-14': { book: BOOKS[1], indices: [1, 2, 3, 4, 5] }
 }
 
 for (const vol of samples) {

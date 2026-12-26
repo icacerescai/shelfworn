@@ -639,6 +639,7 @@ const snakeDiscs = () => rows.row().filter((item) => !volumeOf(item))
 /** Who is in it, from the lowest notes to the highest. The row goes round, so a small collection fills it too. */
 const inSnake = () => {
   const list = snakeDiscs()
+  if (!list.length) return []
   return Array.from({ length: serpent.room().n }, (_, k) => list[albumAt(snake.head + k, list.length)])
 }
 /** Each cover's own colour, by its album. @type {Map<string, [number, number, number]>} */
@@ -678,7 +679,8 @@ function stepSnake(/** @type {number} */ dt) {
   const { n } = serpent.room()
   if (snake.ear && (snake.ear.n !== n || snake.ear.over())) deafen()
   if (snake.on) snake.ear ??= player.ear?.(n) ?? null
-  const ready = inSnake().every((a) => skins.get(a.id)?.skin)
+  const all = inSnake()
+  const ready = all.length > 0 && all.every((a) => skins.get(a.id)?.skin)
   const moves = serpent.step(dt, { on: snake.on, ready, aspect: aspect(), notes: now.playing && snake.ear ? snake.ear.hear() : null })
   if (!snake.on && !serpent.here()) deafen()
   return moves
@@ -2662,7 +2664,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: away && (going ?? collection) === 'all' ? 'music' : going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: albums.length && hasComics() ? going ?? collection : null, touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language
     }
   }
 })
@@ -3323,20 +3325,20 @@ Object.assign(window, {
   cds: {
     state, albums, frames, stage, glass, report, skins, show, choose, leave, toggleLid, wake, bringClose,
     showCollection,
-    /** Brings made-up volumes onto the shelf alongside the discs without fading or moving the focused item. @param {import('./comics.js').Item['volume'][]} shelf */
-    async joinComics(shelf) {
+    /** Brings made-up volumes onto the shelf alongside the discs only while idle, never jumping under a hand. @param {import('./comics.js').Item['volume'][]} shelf @param {() => boolean} [quiet] @returns {Promise<boolean>} */
+    async joinComics(shelf, quiet = () => true) {
       await bringComics(shelf)
-      if (!hasComics() || collection !== 'music') return
+      if (!hasComics() || collection !== 'music') return true
+      if (!quiet() || hand.down || state.chosen || state.then || comics?.holds() || snake.on || snake.awaits || Math.abs(state.goal - state.scroll) > 0.01 || Math.abs(state.goal - Math.round(state.goal)) > 0.01 || Math.abs(zoom.toZ - zoom.z) > 0.01) return false
       const front = rows.album(Math.round(state.goal))?.id ?? null
-      const delta = state.goal - state.scroll
       collection = 'all'
       fillRow()
       const at = rows.placeOf(front)
-      state.goal = at < 0 ? 0 : at
-      state.scroll = state.goal - delta
+      state.goal = state.scroll = at < 0 ? 0 : at
       drawMedia()
       menu.draw()
       wake()
+      return true
     },
     uses, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
     /** Before this there is nothing to stop. */
