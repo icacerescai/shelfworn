@@ -65,6 +65,17 @@ export function finest(need, has, free) {
   return first < 0 ? need.length - 1 : need.lastIndexOf(need[first])
 }
 
+/**
+ * How many volumes stay made on the card besides those in reach, so that going back over them is at once. Each takes some 5 MB on a
+ * PC and half as much on a telephone, whose card has no memory but the telephone's. The ones ahead are brought before they are seen, so these are few.
+ * @param {{ handheld: boolean, modest: boolean, free: number | null, memory?: number }} on `free`: megabytes of the card, null when nobody can tell; `memory`: gigabytes of the device, as the browser tells them
+ */
+export function volumesKept({ handheld, modest, free, memory = 0 }) {
+  if (handheld) return memory > 4 ? 6 : 3
+  if (modest || free === null) return 12
+  return Math.max(6, Math.min(24, Math.floor((free - SPARE) / 100)))
+}
+
 const LOOK = 20 // frames looked at before deciding
 const MISSES = 6 // pictures too late for the screen, of the last sixty: more are felt
 const PATIENCE = 8000 // milliseconds of good frames before trying a finer level
