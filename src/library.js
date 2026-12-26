@@ -179,6 +179,13 @@ export function offerComics(/** @type {(() => void) | null} */ show) {
   showComics = show
   allowDone() // the list stays as it is: the keys may be on one of its boxes
 }
+/** The first time, by whichever button the person goes on: what is ticked is saved, and what no longer is, is not. */
+export async function keepTicked() {
+  const chosen = lines.filter((l) => l.on).map((l) => l.path)
+  if (chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])) return
+  await ask('/folders', { folders: chosen })
+  savedFolders = chosen.map((p) => p.toLowerCase())
+}
 /** What `#music-retry` does, while what is said is that something failed. @type {(() => void) | null} */
 let redo = null
 /** @param {string} text @param {(() => void) | null} [again] */
@@ -381,7 +388,11 @@ $('add').addEventListener('submit', (e) => {
 })
 $('done').addEventListener('click', async () => {
   if (busy) return
-  if (showComics && !lines.some((l) => l.on)) return showComics()
+  if (showComics && !lines.some((l) => l.on)) {
+    // It may have been saved on the way to the comics, and unticked since.
+    try { await keepTicked() } catch { return failed(words.failed_saving, () => $('done').click()) }
+    return showComics()
+  }
   const mine = ++turn
   const chosen = lines.filter((l) => l.on).map((l) => l.path)
   const sameFolders = onScreen !== null && chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])

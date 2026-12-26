@@ -8,8 +8,11 @@ export const hello = await tell('hello')
 
 new Worker(`/library.js?formats=${hello.formats.join(',')}`, { type: 'module' })
 answerHere('/api/config', async () => ({ output: 'android', away: false, library: true, comics: true, lyrics: true, about: { version: hello.version, android: hello.android } }))
+/** Chosen and not saved by either yet: a panel may still have it ticked, so it is not given back. @type {Set<string>} */
+const chosen = new Set()
 answerHere('/api/library/choose', async () => {
   const got = await tell('choose')
+  if (got.path) chosen.add(got.path)
   const says = document.getElementById('music-says')
   // Said where the page says how the folders are: it would otherwise seem that the button does nothing.
   if (got.picker === false && says) {
@@ -25,14 +28,19 @@ async function toLibrary(url, how) {
 }
 const pathsOf = (/** @type {{ folders: { path: string }[] }} */ said) => said.folders.map((f) => f.path)
 // Android gives back the permission of the folders that are not used any more: it is told of the music's and the comics' together.
+/** @param {string[]} saved */
+function keep(saved) {
+  for (const path of saved) chosen.delete(path)
+  return tell('keep', { paths: [...new Set([...saved, ...chosen])] })
+}
 answerHere('/api/library/folders', async (how) => {
   const said = await toLibrary('/api/library/folders', how)
-  await tell('keep', { paths: [...new Set([...pathsOf(said), ...pathsOf(await toLibrary('/api/comics', {}))])] })
+  await keep([...pathsOf(said), ...pathsOf(await toLibrary('/api/comics', {}))])
   return said
 })
 answerHere('/api/comics/folders', async (how) => {
   const said = await toLibrary('/api/comics/folders', how)
-  await tell('keep', { paths: [...new Set([...pathsOf(await toLibrary('/api/library', {})), ...pathsOf(said)])] })
+  await keep([...pathsOf(await toLibrary('/api/library', {})), ...pathsOf(said)])
   return said
 })
 
