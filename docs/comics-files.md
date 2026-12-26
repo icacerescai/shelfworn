@@ -4,6 +4,10 @@
 
 A ComicInfo.xml that cannot be trusted does not keep anyone from reading: the names are used, and `trouble` says what was wrong with it.
 
+## Page formats
+
+JPEG, PNG, WebP, GIF and still AVIF pages are accepted. Animated AVIF pages are refused.
+
 ## Limits
 
 10,000 entries (or files and folders of a folder), 8 MiB of ZIP directory, 64 MiB a page, 200 to 1 of compression over 1 MiB, 24 folders one inside another, 256 KiB of ComicInfo.xml, 300 characters of each of its values, 16,384 pixels a side and 50 million pixels a page. Reading one page takes up to twice its size in memory; how many are asked for at once is the caller's to bound.
@@ -21,7 +25,7 @@ A `ComicError` with one of these as its `code`: `invalid_zip`, `truncated`, `uns
 - Not tried on a real telephone.
 - No ZIP64 (over 4 GiB or 65,534 files), no ZIP with something in front of it.
 - `width` and `height` are as stored: a rotation said by EXIF or AVIF swaps them on screen. An AVIF gives the largest size it declares.
-- Names that are not UTF-8 show wrong letters; their numbers still order them.
+- ZIP entry names are decoded as UTF-8 or CP932 where possible, with a byte-for-byte fallback; names in other encodings may show wrong letters.
 
 ## CBR, CB7 and PDF (not done)
 

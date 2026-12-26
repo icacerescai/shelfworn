@@ -33,7 +33,7 @@ Press `O`, or Options on a gamepad (or press the menu button on the screen; `?` 
 
 | Section | What is in it |
 | --- | --- |
-| **Music** | What is playing, and a way to its disc. Previous, play, next, lyrics and volume. *Sort by* artist, album or year. First disc, last disc, the group before and the next group. *Letters, years*. *Music folders*, with the switch for the internet. *Quit Shelfworn*, in the desktop app. |
+| **Collection** | Choose music, comics or both. Playback controls, sorting, navigation, music and comics folders, and online lookup settings are here. Sort comics by series, author or last used. *Quit Shelfworn* appears in the desktop app. |
 | **Look & Video** | *Case style*: *Translucent* or *Classic*. *Size*: farther, closer or normal. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). Full screen. *Video quality*, and *Fine-tune video*, below. |
 | **Help** | *Interactive guide*. *Keys & controls*. The language, English or Español. *Report a problem*. The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
 

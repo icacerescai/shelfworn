@@ -33,7 +33,7 @@ for (const where of ['phone', 'pc'].filter((w) => !asked.length || asked.include
   const wrong = []
   const phone = where === 'phone' ? await openPhone({ discs: 0, comics: place }) : null
   const it = phone ?? await openPage({
-    width: 1440, height: 810, query: 'light', first: true, gpu: false, library: await openLibrary({ data: join(root, 'data'), before: '' }), comics: await openComics({ data: join(root, 'data') }),
+    width: 1440, height: 810, query: 'light', first: true, gpu: false, library: await openLibrary({ data: join(root, 'data'), before: '', find: async () => [] }), comics: await openComics({ data: join(root, 'data') }),
     before: async (page) => void page.on('pageerror', (e) => wrong.push(String(e)))
   })
   const { page } = it

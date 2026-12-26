@@ -101,7 +101,10 @@ export async function openPage({ width, height, gpu, query = '', ask = silentDj,
   const page = await browser.newPage()
   waitFromOutside(page)
   if (open) await page.setBypassCSP(true)
-  if (!signature) await page.evaluateOnNewDocument(() => sessionStorage.setItem('signed', '1'))
+  if (!signature) await page.evaluateOnNewDocument(() => {
+    // It runs in every document, also the blank one a tool reloads by asking for a phone before the page: no storage there.
+    try { sessionStorage.setItem('signed', '1') } catch { /* see above */ }
+  })
   if (hz) await page.evaluateOnNewDocument(atPaceOf, hz)
   page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text()))
   /** @type {Promise<never>} */

@@ -86,6 +86,7 @@ kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0.
 dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream); text-align: center; letter-spacing: -0.03em; }
 #about { margin: 0.25em 0 1.5em; text-align: center; color: var(--ash); }
 #music, #comics { width: min(38rem, 94vw); }
+#music-title:focus { outline: none; } /* where the keys begin, with nothing there to press */
 #music-says, #comics .says { min-height: 1.35em; margin: 0.6em 0 1em; text-align: center; }
 #music-failed { margin: -0.3em 0 1em; }
 #music-failed:has(> [hidden]) { display: none; }
