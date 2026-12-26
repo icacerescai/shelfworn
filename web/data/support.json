@@ -1,9 +1,21 @@
 {
   "sponsors": "https://github.com/sponsors/icacerescai",
   "goals": {
-    "today": ["cds", "android"],
-    "next": ["looks", "cassettes", "vinyl"],
-    "further": ["video", "books", "comics", "games"]
+    "today": [
+      "cds",
+      "comics",
+      "android"
+    ],
+    "next": [
+      "looks",
+      "cassettes",
+      "vinyl"
+    ],
+    "further": [
+      "video",
+      "books",
+      "games"
+    ]
   },
   "links": {
     "windows": "https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe",

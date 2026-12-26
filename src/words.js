@@ -5,7 +5,7 @@ import { VIEWS } from './views/index.js'
 /** @typedef {'en' | 'es'} Language */
 
 const en = {
-  about: 'A physical media launcher',
+  about: 'Your collection, back on the shelf',
   collection: 'CD collection. Press ? for the keys',
   views: 'Views',
   skewed: 'Cascade',
@@ -367,7 +367,7 @@ const es = {
   video_shadows_hint: 'Muestra sombras y bruma suave alrededor de la colección.',
   video_detail_hint: 'Cuántas cajas cercanas muestran todos sus detalles.',
   video_cap_hint: 'Limita cuántas imágenes se dibujan por segundo.',
-  about: 'Un lanzador de medios físicos',
+  about: 'Tu colección, de vuelta en el estante',
   collection: 'Colección de CDs. Con ? se ven las teclas',
   views: 'Vistas',
   skewed: 'Cascada',
