@@ -25,9 +25,9 @@ async function makeMusic(to, discs) {
 }
 
 /**
- * @param {{ phone?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated' }} [how] `folders`: of the comics, instead of the made-up ones
+ * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated' }} [how] `folders`: of the comics, instead of the made-up ones
  */
-export async function openApp({ phone = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false } = {}) {
+export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
   const places = folders ?? [await makeComics()]
   const tidy = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
@@ -58,7 +58,7 @@ export async function openApp({ phone = false, discs = 24, width = phone ? 393 :
   /** @type {string[]} */
   const wrong = []
   const it = await openPage({
-    width, height, scale, gpu, library, comics, query: gpu ? query : `${query}&light`, first: true,
+    width, height, scale, gpu, mobile, library, comics, query: gpu ? query : `${query}&light`, first: true,
     before: async (page) => {
       page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
       page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
