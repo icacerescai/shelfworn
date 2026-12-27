@@ -103,9 +103,6 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 #folders input, #comics .folders input { accent-color: var(--cream); width: 1.1em; height: 1.1em; margin: 0; }
 #look-up { display: flex; gap: 0.8em; margin: 1.5em 0 0; padding: 0 0.3em; cursor: pointer; color: var(--cream); }
 /* The first time, with comics too: one part for each medium, the music's and the comics', then what shows them. */
-#music h2.medium { margin: 1.2em 0 0; font-size: 1em; font-weight: 600; color: var(--cream); text-align: center; letter-spacing: -0.01em; }
-#music h2.medium[hidden] { display: none; }
-#music h2.medium + #music-says { margin-top: 0.35em; }
 #comics-part { margin: 1.6em 0 0.4em; padding-top: 0.4em; border-top: 1px solid rgb(255 255 255 / 0.1); text-align: center; }
 #comics-part[hidden] { display: none; }
 #comics-part .small { margin: 0.35em 0 0.9em; }
@@ -611,7 +608,6 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   #music, #comics { padding: 10px 20px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
   #music .logo { width: 1.6em; height: 1.6em; margin-bottom: 0.2em; }
   #first-languages { margin: 0.15em 0; }
-  #music h2.medium { margin-top: 0.35em; }
   #music-says, #comics .says { margin: 0.15em 0 0.35em; }
   #add, #comics .add { margin: 0.35em 0 0.55em; }
   #music > .row, #comics > .row { position: sticky; bottom: 0; z-index: 2; margin: 6px -20px 0; padding: 6px 20px calc(6px + var(--safe-bottom)); border-top: 1px solid rgb(245 235 221 / 0.1); background: rgb(17 14 21); }
