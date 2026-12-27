@@ -6,6 +6,7 @@ import { cp, mkdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import sharp from 'sharp'
 import { openApp, settled, wait } from './comics/app.mjs'
 import { makeComics } from './comics/made.mjs'
 import { zipOf } from './reader/zip.mjs'
@@ -129,6 +130,30 @@ async function addComics(app) {
 
 const place = await makeShelves()
 
+// The covers made for the books that have none, side by side: as the page draws them.
+await part('covers', async () => {
+  const app = await openApp({ discs: 1, folders: [place] })
+  try {
+    const drawn = await app.page.evaluate(async (books) => {
+      const from = '/src/book-cover.js'
+      const { bookCover, lookOf } = await import(from)
+      return Promise.all(books.map(async ([author, title]) => ({
+        design: lookOf(title, author).design,
+        png: btoa(Array.from(new Uint8Array(await bookCover({ title, series: title, author })), (b) => String.fromCharCode(b)).join(''))
+      })))
+    }, BOOKS)
+    const designs = new Set(drawn.map((d) => d.design))
+    assert.ok(designs.size >= 3, `only ${[...designs]}`)
+    if (values.shots) {
+      const covers = await Promise.all(drawn.map(async ({ png }, i) => ({ input: await sharp(Buffer.from(png, 'base64')).resize(320, 480).toBuffer(), left: (i % 4) * 336 + 16, top: Math.floor(i / 4) * 496 + 16 })))
+      await sharp({ create: { width: 4 * 336 + 16, height: 2 * 496 + 16, channels: 3, background: '#111' } }).composite(covers).png().toFile(join(values.shots, 'covers.png'))
+    }
+    step(`covers: ${drawn.length} books in ${designs.size} designs`)
+  } finally {
+    await app.close()
+  }
+})
+
 await part('looks', async () => {
   for (const phone of [false, true]) {
     const where = phone ? 'telephone' : 'PC'
@@ -158,6 +183,13 @@ await part('looks', async () => {
         await at.shut()
       }
       step(`${where}: four words on the switch, each with its shelf and its menu`)
+
+      // What the pictures were drawn at: a telephone's own screen has up to three pixels for each of the page's.
+      const drawn = await page.evaluate(() => {
+        const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('canvas'))
+        return { pixels: +(canvas.width / canvas.clientWidth).toFixed(2), screen: devicePixelRatio, samples: /** @type {any} */ (window).cds.stage.videoState().samples }
+      })
+      step(`${where}: drawn with ${JSON.stringify(drawn)}`)
 
       // The die is the only way to a pick, but for a controller and a television's remote, which cannot reach it.
       await at.menu()

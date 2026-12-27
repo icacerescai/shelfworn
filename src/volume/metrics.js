@@ -125,7 +125,7 @@ export function kindOf(volume) {
 
 /**
  * Binding style from page count: stapled fold for thin leaflets (< 60 pages), square glued spine from 60 pages onward.
- * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null }} volume
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string }} volume
  * @returns {Binding}
  */
 export function bindingOf(volume) {
@@ -136,7 +136,7 @@ export function bindingOf(volume) {
  * Computes physical thickness in centimetres from the volume's paper stock and real leaf count (2 pages per sheet) plus two covers.
  * - Manga (uncoated ~0.115 mm/sheet + 0.5 mm covers): 4p -> 0.073 cm, 24p -> 0.188 cm, 60p -> 0.395 cm, 200p -> 1.200 cm, 450p -> 2.638 cm.
  * - Comic/Book (coated ~0.075 mm/sheet + 0.45 mm covers): 4p -> 0.060 cm, 24p -> 0.135 cm, 60p -> 0.270 cm, 200p -> 0.795 cm, 450p -> 1.733 cm.
- * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null }} volume
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string }} volume
  * @returns {number}
  */
 export function thicknessOf(volume) {
