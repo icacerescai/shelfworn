@@ -50,6 +50,9 @@ try {
     const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
     const until = (/** @type {string} */ what, ms = 60000) => page.waitForFunction(`(() => { const { cds } = window; return ${what} })()`, { timeout: ms, polling: 100 })
     const card = () => page.evaluate(() => /** @type {any} */ (window).cardHas())
+    /** @type {string[]} */
+    const pageErrors = []
+    page.on('pageerror', (error) => pageErrors.push(String(error)))
     try {
       await page.evaluateOnNewDocument(countCard)
       await page.reload()
@@ -61,7 +64,21 @@ try {
           const folders = /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]'))
           folders.click()
         })
-        await page.waitForSelector('#comics .choose:enabled')
+        await page.waitForSelector('#comics .choose:enabled').catch(async (error) => {
+          const state = await page.evaluate(() => {
+            const panel = /** @type {HTMLDialogElement | null} */ (document.querySelector('#comics'))
+            const choose = /** @type {HTMLButtonElement | null} */ (panel?.querySelector('.choose'))
+            return {
+              dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.id),
+              comicsOpen: panel?.open ?? false,
+              chooseDisabled: choose?.disabled ?? null,
+              says: panel?.querySelector('.says')?.textContent ?? null,
+              progress: panel?.querySelector('progress')?.outerHTML ?? null
+            }
+          }).catch((failure) => ({ error: String(failure) }))
+          console.error('phone comics setup:', JSON.stringify({ state, pageErrors }))
+          throw error
+        })
         await page.click('#comics .choose')
         await page.waitForSelector('#comics .folders input')
         await page.click('#comics > .row .main')

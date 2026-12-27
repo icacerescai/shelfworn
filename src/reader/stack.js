@@ -23,6 +23,11 @@ const REST = 0.07 // seconds without moving, for a page that is half way to lie 
 const AIR = 0.11 // seconds a page is in the air as they go by
 const FANNED = 7 // the most in the air at once
 
+/** @param {number} elapsed seconds since the previous picture @param {boolean} fanning */
+export function stackFrameTime(elapsed, fanning) {
+  return fanning ? Math.max(0.001, elapsed) : Math.min(0.05, Math.max(0.001, elapsed))
+}
+
 /** @param {number} value @param {number} speed @param {number} goal @param {number} dt @returns {[number, number]} */
 function spring(value, speed, goal, dt) {
   const d = value - goal
