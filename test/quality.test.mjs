@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createQuality, finest, fineness, isModest, LEVELS, needs, LIGHT, shownOf, PHONE } from '../src/quality.js'
+import { createQuality, finest, fineness, isModest, LEVELS, needs, LIGHT, shownOf, PHONE, volumesKept } from '../src/quality.js'
 
 /**
  * Plays `seconds` of movement. @param {ReturnType<typeof createQuality>} q @param {number} seconds
@@ -217,4 +217,12 @@ test('a phone draws sharper than before at every step, and never more than the b
     assert.ok(is > was, `step ${i}: ${is} for each of the page's pixels, and it was ${was}`)
     assert.ok((is / ratio) ** 2 * own < 2.08)
   })
+})
+
+test('the volumes that stay made go by what the device has', () => {
+  const pc = (/** @type {number | null} */ free) => volumesKept({ handheld: false, modest: false, free })
+  assert.deepEqual([null, 0, 700, 1500, 3000, 24000].map(pc), [12, 6, 6, 10, 24, 24])
+  assert.equal(volumesKept({ handheld: false, modest: true, free: 24000 }), 12)
+  // An old telephone of 4 GB or one that does not say it, and a new one.
+  assert.deepEqual([undefined, 4, 8].map((memory) => volumesKept({ handheld: true, modest: true, free: null, memory })), [3, 3, 6])
 })

@@ -60,16 +60,15 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 /**
  * @param {{
  *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
- *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, failed: (text: () => string) => void, heard?: () => number
- * }} page `stage`: it is only asked for once there is something to draw; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `heard`: how loud what the hand does on the shelf is, from 0 to 1
+ *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, heard?: () => number
+ * }} page `stage`: it is only asked for once there is something to draw; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */
-export async function createComics({ stage, handheld, wake, words, language, still, music, moved, turned, covered, failed, heard = () => 1 }) {
+export async function createComics({ stage, handheld, wake, words, language, still, music, moved, turned, covered, kept, failed, heard = () => 1 }) {
   const keep = createKeep()
   /** Which way the person said that a series is read. @type {Map<string, boolean>} */
   const said = await keep.all('rtl:').catch(() => new Map())
   /** @type {Item[]} */
   let items = []
-  const KEEP = handheld ? 26 : 80 // volumes that stay made, besides those in sight
   const WIDE = handheld ? 360 : 512 // pixels across a cover
   const NEAR = handheld ? 960 : 1280 // and in the hand
   const TRIES = 3 // times that a cover is tried
@@ -195,6 +194,8 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   const misses = new Map()
   /** @type {Item[]} */
   let near = []
+  /** Those that come next, if it goes on the same way. @type {Item[]} */
+  let ahead = []
   /** Whether it was made for the other way or another page count. @param {Item} item */
   const isStale = (item) => {
     const made = objects.get(item.id)
@@ -316,21 +317,19 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     }
     since.delete(id)
   }
-  /** Lets go of the ones seen longest ago. @param {ReadonlySet<string>} stay */
-  function trim(stay, most = KEEP) {
+  /** Lets go of the ones seen longest ago. @param {ReadonlySet<string>} stay @param {number} most how many more than those */
+  function trim(stay, most) {
     for (const id of named.keys()) if (!stay.has(id) && !outs().some((o) => o.item.id === id)) drop(id)
     for (const id of since.keys()) if (!stay.has(id)) since.delete(id)
-    if (objects.size <= most) return
-    for (const [id] of [...objects].sort((a, b) => a[1].used - b[1].used)) {
-      if (objects.size <= most) return
-      if (!stay.has(id) && !outs().some((o) => o.item.id === id)) drop(id)
-    }
+    const others = [...objects].filter(([id]) => !stay.has(id) && !outs().some((o) => o.item.id === id))
+    if (others.length <= most) return
+    for (const [id] of others.sort((a, b) => b[1].used - a[1].used).slice(most)) drop(id)
   }
 
   const AT_ONCE = handheld ? 2 : 4
   async function bring() {
     if (document.hidden || coming.size >= AT_ONCE) return
-    const item = near.find((i) => (!objects.has(i.id) || isStale(i)) && !waiting.has(i.id) && !coming.has(i.id) && !blind.has(i.id))
+    const item = [...near, ...ahead].find((i) => (!objects.has(i.id) || isStale(i)) && !waiting.has(i.id) && !coming.has(i.id) && !blind.has(i.id))
     if (!item) return
     coming.add(item.id)
     void bring()
@@ -723,10 +722,22 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const mine = reader
     const look = () => {
       if (reader !== mine) return
-      if (root?.classList.contains('open')) setTimeout(() => reader === mine && covered(true), 220)
-      else setTimeout(look, 60)
+      if (!root?.classList.contains('open')) return void setTimeout(look, 60)
+      setTimeout(() => {
+        if (reader !== mine) return
+        covered(true)
+        lighten(o)
+      }, 220)
     }
     look()
+  }
+  /** Under the reader only what is seen as it closes stays: the shelf in reach, and the front of this one. Its back comes again in the hand. @param {Out} o */
+  function lighten(o) {
+    ahead = []
+    trim(new Set(near.map((i) => i.id)), 0)
+    if (o.near !== 'yes') return
+    objects.get(o.item.id)?.object.resetCover(['spine', 'back'])
+    o.near = 'no'
   }
   /** The reader is closed: the volume has its last picture, is where the reader was, and goes back. @param {Out} o @param {import('./reader/reader.js').Last} last */
   function closed(o, { canvas, at, rtl, before, after }) {
@@ -831,16 +842,17 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     },
     /** Whether its spine is at the other side. @param {Item} item */
     rtl: (item) => rtlOf(item.volume) === true,
-    /** What is in reach, the nearest first: it is made in that order. @param {Item[]} all */
-    want(all) {
+    /** What is in reach, the nearest first: it is made in that order. @param {Item[]} all @param {Item[]} next and after those, the ones that would come into it */
+    want(all, next) {
       if (all.length !== near.length || all[0]?.id !== near[0]?.id) sought = performance.now()
       near = all
+      ahead = next
       mayName = true
       warmUp()
       if (makeOne()) wake()
       void bring()
       later()
-      trim(new Set(all.map((i) => i.id)))
+      trim(new Set([...all, ...next].map((i) => i.id)), kept())
     },
     step,
     /** @param {'light' | 'sound'} which @param {number} level */
@@ -963,7 +975,9 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       volumes: items.length, made, settled: settled.size, objects: objects.size, coming: coming.size + waiting.size, warm, holds: holds(), going: back.length, reader: reader?.state() ?? null,
       ready: warm && near.every(({ id }) => objects.has(id) || blind.has(id)), out: out && { id: out.item.id, at: out.at, ...out.state, wears: out.near === 'yes' }
     }),
-    reader: () => reader
+    reader: () => reader,
+    /** For the checks: whether it wears its own cover, and nothing stands in its place. @param {string} id */
+    wears: (id) => objects.has(id)
   }
   /** @returns {false | 'hand' | 'moving' | 'asking' | 'reading'} */
   function holds() {

@@ -20,7 +20,7 @@ import { createPlayer } from './players/player.js'
 import { shuffledPlayer } from './players/shuffled.js'
 import { createBag, MODES, modeFrom, runTo } from './shuffle.js'
 import { inMedium, media, mediumFor, shelfOf } from './media.js'
-import { createQuality, finest, isModest, LIGHT, needs, PHONE } from './quality.js'
+import { createQuality, finest, isModest, LIGHT, needs, PHONE, volumesKept } from './quality.js'
 import { bindScratch } from './scratch.js'
 import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
@@ -148,6 +148,7 @@ const handheld = touched && Math.min(screen.width, screen.height) <= 600
 const PAINTERS = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1))
 const AT_ONCE = PAINTERS * 2
 const KEEP = handheld ? 18 : 72 // skins kept on the graphics card; the ones not seen for longest go first
+const AHEAD = 6 // volumes made before they come into reach: their covers are there when they do
 
 /** The video settings: what was said, and for this card what they come to. */
 let video = readVideo(remember('video'))
@@ -285,6 +286,8 @@ const FINER_WAITS = 3000
 const finerWaits = handheld ? Infinity : FINER_WAITS
 /** Megabytes of the card the buffers take. */
 let taken = 0
+/** And those that were free when it was last asked, null when nobody can tell. @type {number | null} */
+let roomLeft = null
 const need = () => needs(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, levels)
 /**
  * Asks how much of the card is free, and keeps the quality within it. An answer that takes longer than
@@ -294,7 +297,7 @@ const need = () => needs(canvas.clientWidth, canvas.clientHeight, devicePixelRat
 async function askRoom(patience = 700) {
   if (fixed || light || document.hidden) return false // light takes little, and a telephone's card is not the PC's
   lastRoom = performance.now()
-  const asked = fetch('/api/card').then(async (res) => (res.ok ? /** @type {number | null} */ ((await res.json()).free) : null), () => null)
+  const asked = fetch('/api/card').then(async (res) => (res.ok ? /** @type {number | null} */ ((await res.json()).free) : null), () => null).then((free) => (roomLeft = free))
   let late = 0
   const free = await Promise.race([asked, new Promise((resolve) => { late = window.setTimeout(resolve, patience, 'late') })])
   clearTimeout(late)
@@ -1331,7 +1334,15 @@ function arrange() {
   const passes = handheld && covered && !restful.matches ? byFocus.filter((each) => !soon(each) && COMING_IN.some((t) => stage.inFrame(poseOf(each, t), 0))) : []
   const nearest = handheld ? [...byFocus.filter(soon), ...passes] : byFocus
   wanted = [...new Set([...(snake.on ? inSnake() : []), ...nearest.flatMap(({ album }) => (volumeOf(album) ? [] : [album]))])]
-  if (comics && collection !== 'music') comics.want([...new Set(nearest.flatMap(({ album }) => volumeOf(album) ?? []))])
+  if (comics && collection !== 'music') {
+    // As it goes, those it comes to; still, some at each side.
+    const way = Math.sign(state.goal - state.scroll)
+    const at = nearest.map(({ slot }) => slot)
+    const beyond = (/** @type {number} */ k) => rows.album(k > 0 ? Math.max(...at) + k : Math.min(...at) + k)
+    const next = at.length ? Array.from({ length: AHEAD }, (_, i) => beyond(way ? way * (i + 1) : i % 2 ? -(i + 1) / 2 : i / 2 + 1)) : []
+    const volumes = (/** @type {(Album | null | undefined)[]} */ all) => [...new Set(all.flatMap((album) => (album && volumeOf(album)) || []))]
+    comics.want(volumes(nearest.map(({ album }) => album)), volumes(next))
+  }
   if (!state.scroll && !state.goal && state.view === VIEWS[0].id) for (const { slot } of nearest) first.add(slot)
   if (handheld && state.scroll === state.goal) atRest = nearest.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), 0)).map(({ slot }) => slot - Math.round(state.goal))
   void makeNext()
@@ -3364,6 +3375,7 @@ async function bringComics(shelf) {
         tutorial.done('open')
       },
       turned: () => wake(),
+      kept: () => volumesKept({ handheld, modest: light, free: roomLeft, memory: /** @type {any} */ (navigator).deviceMemory }),
       covered(on) {
         underReader = on
         tally()
