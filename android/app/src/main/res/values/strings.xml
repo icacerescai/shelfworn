@@ -1,4 +1,7 @@
 <resources>
     <string name="webview_update">Shelfworn needs Android System WebView version 111 or newer.</string>
     <string name="update">Update</string>
+    <string name="fell">Shelfworn closed several times in a row. Your collection, your settings and your place in each volume are safe.</string>
+    <string name="try_again">Try again</string>
+    <string name="close">Close</string>
 </resources>

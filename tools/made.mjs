@@ -23,6 +23,8 @@ function vorbisComments({ title, artist, albumArtist, album, number, disc, year,
   const lines = Object.entries({ TITLE: title, ARTIST: artist, ALBUMARTIST: albumArtist, ALBUM: album, TRACKNUMBER: number, DISCNUMBER: disc, DATE: year, COMPILATION: compilation ? 1 : undefined, CUESHEET: cue, ...more }).flatMap(([k, v]) => (v === undefined ? [] : [Buffer.from(`${k}=${v}`)]))
   return Buffer.concat([u32(4), ascii('made'), u32(lines.length), ...lines.flatMap((l) => [u32(l.length), l])])
 }
+/** A front cover, as a FLAC carries it. @param {Buffer} jpeg */
+const pictureOf = (jpeg) => Buffer.concat([u32(3, true), u32(10, true), ascii('image/jpeg'), u32(0, true), Buffer.alloc(16), u32(jpeg.length, true), jpeg])
 /** A FLAC with everything but its sound. @param {Says} says @param {{ rate?: number, seconds?: number, bits?: number }} [how] */
 export function flacFile(says, { rate = 44100, seconds = 200, bits = 16 } = {}) {
   const block = (/** @type {number} */ type, /** @type {Buffer} */ body, last = false) => Buffer.concat([Buffer.from([type | (last ? 128 : 0), body.length >> 16, (body.length >> 8) & 255, body.length & 255]), body])
@@ -31,7 +33,7 @@ export function flacFile(says, { rate = 44100, seconds = 200, bits = 16 } = {}) 
   info.writeUInt16BE(4096, 2)
   info.writeUInt32BE(((rate << 12) | (1 << 9) | ((bits - 1) << 4)) >>> 0, 10)
   info.writeUInt32BE(rate * seconds, 14)
-  const picture = says.picture && Buffer.concat([u32(3, true), u32(10, true), ascii('image/jpeg'), u32(0, true), Buffer.alloc(16), u32(says.picture.length, true), says.picture])
+  const picture = says.picture && pictureOf(says.picture)
   return Buffer.concat([ascii('fLaC'), block(0, info), ...(picture ? [block(6, picture)] : []), block(4, vorbisComments(says), true), Buffer.alloc(64)])
 }
 /** @param {Says} says */
@@ -84,7 +86,7 @@ export function soundingFlac(tone, says) {
   let at = 4
   for (let last = false; !last; at += 4 + tone.readUIntBE(at + 1, 3)) last = tone[at] > 127
   const block = (/** @type {number} */ type, /** @type {Buffer} */ body) => Buffer.concat([Buffer.from([type, body.length >> 16, (body.length >> 8) & 255, body.length & 255]), body])
-  return Buffer.concat([ascii('fLaC'), tone.subarray(4, 42), block(4 | 128, vorbisComments(says)), tone.subarray(at)])
+  return Buffer.concat([ascii('fLaC'), tone.subarray(4, 42), ...(says.picture ? [block(6, pictureOf(says.picture))] : []), block(4 | 128, vorbisComments(says)), tone.subarray(at)])
 }
 /** Words of nobody's song, with the moment of each line or without. @param {boolean} timed */
 export const wordsFile = (timed) => Array.from({ length: 28 }, (_, n) => `${timed ? `[00:${String(n * 2).padStart(2, '0')}.00]` : ''}Line ${n + 1} of the words that were made up for this`).join('\n')

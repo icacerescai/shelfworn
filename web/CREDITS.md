@@ -19,6 +19,7 @@ Everything the site shows or plays, who made it, and under which licence. The pa
 | Simple Music Box | HoliznaCC0 | 2026 | Music Box 1; Music Box 2; Music Box 3 | CC0 1.0 | https://freemusicarchive.org/music/holiznacc0/simple-music-box |
 
 - "Take One Out" has no music of its own: it is a sampler of four tracks from the albums above.
+- The “Thank You” disc (Disco “Gracias”) plays "Still Life" from *Public Domain Lofi* by HoliznaCC0 (CC0 1.0, https://freemusicarchive.org/music/holiznacc0/public-domain-lofi).
 - "Rain on the Skylight" and "Summer, Burned at Home" are invented samples with no music.
 - The Open Goldberg Variations are offered by their own page as public domain, "free of copyright". The copy used is the one at https://archive.org/details/OpenGoldbergVariations, marked CC0 1.0.
 - The waltz was put there by Musopen, with the Public Domain Mark.
@@ -27,11 +28,13 @@ Everything the site shows or plays, who made it, and under which licence. The pa
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 Public Domain Mark 1.0: https://creativecommons.org/publicdomain/mark/1.0/
 
-## Covers and sample comics
+## Covers and sample volumes
 
 All disc covers were drawn by code for this site (`web/tools/covers.mjs`). They are not the covers those albums were published with. The musicians did not make, ask for or approve them.
 
 The three sample comics and manga (*Solar Kiln*, *Kiri no Machi*, and *Orbital Drift*) and their interior pages are invented works drawn by code (`tools/volume/artwork.js`, `tools/reader/draw.mjs`, and `web/tools/comics.mjs`).
+
+*Don Quijote de la Mancha*, by Miguel de Cervantes (1605), is in the public domain. Its six sample pages are the engraving that Gustave Doré drew and Héliodore Pisan cut for the first chapter (1863), also in the public domain, and the beginning of that chapter, set for this site (`web/tools/quijote.mjs`). The cover was made for Shelfworn.
 
 ## Sounds of the signature, the cases and the paper
 

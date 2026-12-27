@@ -4,8 +4,11 @@ import { listen, tell } from './native.js'
 import { hello } from './hello.js'
 import { createScratch } from './scratch.js'
 
-/** @typedef {import('../../src/players/direct.js').Track & { path: string }} Track */
+/** @typedef {import('../../src/players/direct.js').Song & { path: string, album: string, artist: string }} Track */
 const ARTWORK = 512 // pixels
+const [BEHIND, AHEAD, PIECE, ALL_AHEAD] = [20, 40, 40, 500]
+/** What Android is told of one. */
+const wire = (/** @type {Track} */ { id, title, path, seconds, from, to, albumId, album, artist }) => ({ id, title, path, seconds, albumId, album, artist, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) })
 
 /** An album's cover, small, for the notification. @param {string} albumId @returns {Promise<string | null>} */
 async function jpegOf(albumId) {
@@ -28,8 +31,96 @@ async function jpegOf(albumId) {
 export function createPlayer(_kind, { changed, heard, trouble }) {
   let now = hello.now
   let since = performance.now()
-  /** The songs of the disc that was put on last, by their ids. @type {Map<string, Track>} */
-  let songs = new Map()
+  /** What Android goes along, the whole of it, where in it the music is, and the part Android holds. @type {{ songs: Track[], index: number, from: number, end: number } | null} */
+  let line = null
+  /** The discs whose cover Android was given for what it holds. @type {Set<string>} */
+  const covered = new Set()
+  /** A song of the line, the nearest to where the music is. @param {string | null} trackId @returns {number} -1: it is not in it */
+  const find = (trackId) => {
+    if (!line) return -1
+    for (let d = 0; d < line.songs.length; d++) {
+      if (line.songs[line.index + d]?.id === trackId) return line.index + d
+      if (line.songs[line.index - d]?.id === trackId) return line.index - d
+    }
+    return -1
+  }
+  let all = false
+  let generation = 0
+  let suspended = false
+  let needsHold = false
+  /** @type {Promise<void> | null} */
+  let filling = null
+  const around = (/** @type {Track[]} */ songs, /** @type {number} */ index) => ({ songs, index, from: Math.max(0, index - BEHIND), end: Math.min(songs.length, index + 1 + AHEAD) })
+  function cancelFill() {
+    generation++
+    suspended = true
+    needsHold = false
+    filling = null
+    void tell('cancelLine').catch(() => {})
+  }
+  function fill() {
+    const mine = line
+    if (!mine || filling || asking || suspended || !now.playing) return
+    const version = generation
+    const work = (async () => {
+      let added = false
+      while (line === mine && version === generation) {
+        const limit = all ? Math.min(mine.songs.length, mine.index + 1 + ALL_AHEAD) : mine.songs.length
+        const before = !all && mine.from > 0 && mine.end >= limit
+        if (mine.end >= limit && !before) break
+        const start = before ? Math.max(0, mine.from - PIECE) : mine.end
+        const end = before ? mine.from : Math.min(limit, mine.end + PIECE)
+        const edge = mine.songs[before ? mine.from : mine.end - 1].id
+        await tell('extend', { before, edge, tracks: mine.songs.slice(start, end).map(wire) })
+        if (line !== mine || version !== generation) return
+        if (before) mine.from = start
+        else mine.end = end
+        added = true
+      }
+      if (added && line === mine && version === generation && now.albumId) {
+        covered.delete(now.albumId)
+        cover(now.albumId)
+      }
+    })()
+    filling = work
+    void work.catch(() => {}).finally(() => { if (filling === work) filling = null })
+  }
+  /** Android is given the new line around the song that goes on. */
+  async function hold() {
+    if (!line) return
+    const mine = line = around(line.songs, line.index)
+    const version = generation
+    covered.clear()
+    await tell('line', { tracks: mine.songs.slice(mine.from, mine.end).map(wire), index: mine.index - mine.from }).catch((e) => {
+      // Another song may have started while Android was resolving the line.
+      if (line === mine && version === generation) needsHold = true
+      throw e
+    })
+    if (line === mine && version === generation) { suspended = false; cover(now.albumId); fill() }
+  }
+  /** The cover goes to the songs of its disc that Android holds, once. @param {string | null} albumId */
+  function cover(albumId) {
+    if (!albumId || covered.has(albumId)) return
+    covered.add(albumId)
+    void jpegOf(albumId).catch(() => null).then((jpeg) => tell('artwork', { albumId, jpeg })).catch(() => {})
+  }
+  /** After each change: where the music is in the line, and whether Android is near an end of its part. */
+  function follows() {
+    const i = find(now.trackId)
+    if (!line || i < 0) return
+    line.index = i
+    cover(now.albumId)
+    if (!asking && (needsHold || (all && i - line.from > BEHIND * 2))) {
+      cancelFill()
+      void hold().catch(() => {})
+    } else fill()
+  }
+  /** A disc's songs, or null when they cannot be asked for. @param {string} albumId @returns {Promise<Track[] | null>} */
+  async function songs(albumId) {
+    const res = await fetch(`/api/songs/${albumId}`)
+    if (!res.ok) return null
+    return res.json()
+  }
   /** Each order to play leaves the ones before behind. */
   let turn = 0
   /**
@@ -48,18 +139,23 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
     if (told.event === 'now') {
       now = told
       since = performance.now()
+      follows()
       changed({ playing: now.playing, albumId: now.albumId, trackId: now.trackId })
     } else if (told.event === 'scratch') {
       if (!told.on || told.trackId !== now.trackId) {
         // The hand goes from song to song, and Android may say so a little later.
         const other = told.trackId !== now.trackId
-        now = { ...now, at: told.at, trackId: told.trackId, of: other ? songs.get(told.trackId)?.seconds ?? now.of : now.of }
+        const song = other ? line?.songs[find(told.trackId)] : undefined
+        now = { ...now, at: told.at, trackId: told.trackId, albumId: song?.albumId ?? now.albumId, of: song?.seconds ?? now.of }
         since = performance.now()
-        if (other) changed({ playing: now.playing, albumId: now.albumId, trackId: now.trackId })
+        if (other) {
+          follows()
+          changed({ playing: now.playing, albumId: now.albumId, trackId: now.trackId })
+        }
       }
     } else if (told.event === 'volume') heard?.(told.level)
     else if (told.event === 'trouble') {
-      const song = songs.get(told.trackId)
+      const song = line?.songs[find(told.trackId)]
       trouble(told.what, song?.title, song?.codec)
     }
   })
@@ -73,16 +169,18 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
     ...scratch,
     ownsVolume: true,
     coming: () => asking ?? (now.loading && now.albumId ? { albumId: now.albumId, held: false } : null),
-    async play(albumId, trackId) {
+    songs,
+    cancelFill,
+    queueAll: (/** @type {boolean} */ value) => { all = value },
+    async play(albumId, trackId, order) {
       const mine = ++turn
+      cancelFill()
       const wanted = { albumId, held: false }
       asking = wanted
       const answered = () => {
         if (asking === wanted) asking = null
       }
-      const [res, albums] = await Promise.all([fetch(`/api/songs/${albumId}`), fetch('/api/albums').then((r) => r.json())])
-      /** @type {Track[]} */
-      const all = res.ok ? await res.json() : []
+      const all = await songs(albumId) ?? []
       if (mine !== turn) return
       const tracks = all.filter((t) => !t.trouble)
       const asked = all.find((t) => t.id === trackId)
@@ -90,24 +188,40 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
       if (not?.trouble || !all.length) answered()
       if (not?.trouble) return trouble(not.trouble, not.title, not.codec)
       if (!all.length) return trouble('no_tracks')
-      songs = new Map(tracks.map((t) => [t.id, t]))
-      const { title, artist } = albums.find((/** @type {{ id: string }} */ a) => a.id === albumId) ?? { title: '', artist: '' }
-      const index = Math.max(0, tracks.findIndex((t) => t.id === trackId))
+      const at = tracks.findIndex((t) => t.id === trackId)
+      const made = order ? await order(tracks, tracks[at] ?? null) : { songs: tracks, index: Math.max(0, at) }
+      if (mine !== turn) return
+      const next = around(/** @type {Track[]} */ (made.songs), made.index)
       try {
         const paused = wanted.held
+        const first = next.songs[next.index]
         await tell('play', {
-          album: { id: albumId, title, artist }, index, at: 0, paused,
-          tracks: tracks.map(({ id, title, path, seconds, from, to }) => ({ id, title, path, seconds, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) }))
+          album: { id: first.albumId, title: first.album, artist: first.artist }, index: next.index - next.from, at: 0, paused,
+          tracks: next.songs.slice(next.from, next.end).map(wire)
         })
+        if (mine !== turn) { answered(); return }
+        line = next
+        suspended = false
+        covered.clear()
+        // Android may have said this song sounds before there was a line to find it in.
+        if (now.trackId === first.id) changed({ playing: now.playing, albumId: now.albumId, trackId: now.trackId })
         // A press while Android was getting the songs ready reached what was there before them.
         if (mine === turn && wanted.held !== paused) await tell(wanted.held ? 'pause' : 'resume')
         answered()
+        if (mine === turn) { cover(first.albumId); fill() }
       } catch {
         answered()
-        return fails()
+        if (mine === turn) return fails()
       }
-      const jpeg = await jpegOf(albumId).catch(() => null)
-      if (mine === turn) await tell('artwork', { albumId, jpeg }).catch(() => {})
+    },
+    line: () => {
+      const i = find(now.trackId)
+      return line && i >= 0 ? { songs: line.songs, index: i } : null
+    },
+    follow(songs, index) {
+      cancelFill()
+      line = around(/** @type {Track[]} */ (songs), index)
+      void hold().catch(() => {})
     },
     pause: () => {
       if (asking) asking.held = true

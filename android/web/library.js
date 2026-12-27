@@ -70,9 +70,41 @@ const comicsOpened = keptOnce(() => openComics({ data: DATA }).then((comics) => 
 }))
 /** Each page being taken out of its volume is twice in memory, pressed and not: no more than two, whoever asks. */
 const pages = createTurns(2, 1000)
-/** The comics and manga, as the PC's server answers about them. @param {string} what @param {string} id @param {string} n @param {any} how */
-async function ofComics(what, id, n, how) {
+/** The comics, manga, and books, as the PC's server answers about them. @param {string} what @param {string} id @param {string} n @param {string[]} rest @param {any} how @param {URLSearchParams} search */
+async function ofComics(what, id, n, rest, how, search) {
   const comics = await comicsOpened()
+  if (what === 'book') {
+    const over = await pages.take()
+    try {
+      if (!over) return { status: 503, body: '{"error":"busy"}' }
+      if (n === 'meta') {
+        const meta = await comics.bookMeta(id).catch(() => null)
+        return meta ? { body: JSON.stringify(meta) } : { status: 404, body: '{"error":"not found"}' }
+      }
+      if (n === 'chapter' && /^\d{1,5}$/.test(rest[0] ?? '')) {
+        const ch = await comics.bookChapter(id, Number(rest[0])).catch(() => null)
+        return ch ? { body: JSON.stringify(ch) } : { status: 404, body: '{"error":"not found"}' }
+      }
+      if (n === 'res' && rest.length) {
+        const href = decodeURIComponent(rest.join('/'))
+        const asset = await comics.bookResource(id, href).catch(() => null)
+        return asset ? { body: /** @type {Uint8Array<ArrayBuffer>} */ (asset.bytes), type: asset.type } : { status: 404, body: '{"error":"not found"}' }
+      }
+      return { status: 404, body: '{"error":"not found"}' }
+    } finally {
+      over?.()
+    }
+  }
+  if (what === 'comic-progress') {
+    return { body: JSON.stringify(comics.progress(id)) }
+  }
+  if (what === 'comic-range') {
+    const over = await pages.take()
+    const chunk = over ? await comics.readRange(id, Number(search.get('from') ?? '0'), Number(search.get('length') ?? '0')).catch(() => null) : null
+    over?.()
+    if (!chunk) return { status: 404, body: '{"error":"not found"}' }
+    return { body: /** @type {Uint8Array<ArrayBuffer>} */ (chunk.bytes), type: 'application/octet-stream', headers: { 'x-size': String(chunk.size) } }
+  }
   if (what === 'comic') {
     const over = await pages.take()
     const page = over && /^\d{1,5}$/.test(n) ? await comics.page(id, Number(n)).catch((/** @type {{ code?: string }} */ { code }) => ({ code: code ?? 'failed' })) : null
@@ -81,6 +113,9 @@ async function ofComics(what, id, n, how) {
     return 'bytes' in page ? { body: /** @type {Uint8Array<ArrayBuffer>} */ (page.bytes), type: page.type } : { status: 422, body: JSON.stringify({ error: page.code }) }
   }
   if (id === 'folders') await comics.setFolders(how.folders)
+  else if (id === 'kind') {
+    if (!(await comics.setKind(how.id, how.kind))) return { status: 400, body: '{"error":"invalid kind"}' }
+  }
   else if (id === 'refresh') void comics.refresh()
   else if (!id) comics.glance()
   else return { status: 404, body: '{"error":"not found"}' }
@@ -95,17 +130,18 @@ const picture = (image) => (image ? { body: /** @type {Uint8Array<ArrayBuffer>} 
 
 serve(async ({ url, body }) => {
   const { pathname, searchParams } = new URL(url, location.origin)
-  const [, , what, id = '', n = ''] = pathname.split('/')
-  if (what === 'comics' || what === 'comic') return ofComics(what, id, n, body ? JSON.parse(body) : {})
+  const [, , what, id = '', n = '', ...rest] = pathname.split('/')
+  if (what === 'comics' || what === 'comic' || what === 'comic-range' || what === 'comic-progress' || what === 'book') return ofComics(what, id, n, rest, body ? JSON.parse(body) : {}, searchParams)
   const library = await opened()
   const say = (/** @type {unknown} */ answer) => ({ body: JSON.stringify(answer) })
   if (what === 'albums') return say(library.albums)
   if (what === 'tracks') return say(tracksOf(library, id))
   if (what === 'songs') {
-    // Where each lies too, for the player: and one whose file went says so before it is tried.
+    // Where each lies too, and its disc for the player's notification.
+    const { title: album, artist } = library.albums.find((a) => a.id === id) ?? { title: '', artist: '' }
     return say(await Promise.all(tracksOf(library, id).map(async (t) => {
       const file = await library.audio(t.id)
-      return { ...t, path: file?.path, trouble: t.trouble ?? file?.missing ?? null }
+      return { ...t, albumId: id, album, artist, path: file?.path, trouble: t.trouble ?? file?.missing ?? null }
     })))
   }
   if (what === 'lyrics') return say(await library.lyrics(id))
@@ -119,6 +155,7 @@ serve(async ({ url, body }) => {
   else if (id === 'refresh') void library.refresh()
   else if (id === 'online') await library.setOnline(how.on === true)
   else if (id === 'connected') library.connected()
+  else if (id === 'keep') await library.settle()
   else if (id) return { status: 404, body: '{"error":"not found"}' }
   library.first(how.first)
   return say(library.status())

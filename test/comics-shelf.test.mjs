@@ -37,12 +37,36 @@ test('a folder that is named Manga or Comics says which way, the nearest first, 
   ])) assert.equal(folderSays(path), rtl, path)
 })
 
+test('a folder with audio is music: its covers, booklets and archives never become comics', async () => {
+  const at = join(root, 'one')
+  const picture = (/** @type {string} */ path) => put(`one/${path}`, page)
+  await Promise.all([
+    put('one/Music/Artist/Album/01.flac', 'x'), picture('Music/Artist/Album/cover.jpg'), picture('Music/Artist/Album/back.jpg'),
+    picture('Music/Artist/Album/Scans/1.jpg'), picture('Music/Artist/Album/Scans/2.jpg'), put('one/Music/Artist/Album/booklet.pdf', '%PDF-1.4'),
+    put('one/Music/Artist/Album/art.zip', zipOf([['1.jpg', page]])), picture('Music/Artist/artist.jpg'), picture('Music/Artist/fanart.jpg'),
+    put('one/Music/Artist/Double/CD1/01.mp3', 'x'), put('one/Music/Artist/Double/Disc 2/01.mp3', 'x'), picture('Music/Artist/Double/Booklet pages/1.jpg'),
+    picture('Music/Artist/Photos/1.jpg'), picture('Music/Artist/Photos/2.jpg'),
+    put('one/loose song.mp3', 'x'),
+    book('one/Comic/Lamp/Lamp 1.cbz'), picture('Comic/Folder of pages/1.jpg'), picture('Comic/Folder of pages/2.jpg'),
+    // A theme song beside a series does not take away the pages beside it.
+    put('one/Comic/Sung/theme.mp3', 'x'), book('one/Comic/Sung/Sung 1.cbz'), picture('Comic/Sung/Extra/1.jpg'), picture('Comic/Sung/Extra/2.jpg')
+  ])
+  const comics = await openComics({ data: join(root, 'data-one') })
+  await comics.setFolders([at])
+  await comics.settled()
+  assert.deepEqual(comics.volumes.map((v) => v.series).sort(), ['Extra', 'Folder of pages', 'Lamp', 'Sung'])
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 0, cloud: 0 }])
+  await comics.setFolders([join(at, 'Music')])
+  await comics.settled()
+  assert.deepEqual([comics.volumes, comics.status().folders.map((f) => f.trouble)], [[], [null]], 'a folder of music alone has nothing wrong with it')
+})
+
 test('volumes in order, each with its direction, and what is not opened is counted', async () => {
   const at = join(root, 'all')
   await Promise.all([
     book('all/Manga/Lamp/Lamp v10.cbz'), book('all/Manga/Lamp/Lamp v2.cbz'), book('all/Manga/Flip/Flip 1.cbz', [says('No')]), book('all/Comics/Bolt/Bolt 1.cbz'), book('all/Comics/Bolt/Bolt 2.cbz', [says('YesAndRightToLeft')]),
     book('all/Comic Manga/Mixed/Mixed 1.cbz'), book('all/Comic Manga/Mixed/Mixed 2.zip'), book('all/Comic Manga/Mixed/other.zip', [['program.exe', Buffer.from('x')]]),
-    put('all/Comics/Old/Old 1.cbr', 'Rar!'), put('all/Comics/Old/Old 2.pdf', '%PDF'), put('all/Comics/Old/really.cbz', 'Rar!\x1a\x07 and more than twenty-two bytes'), put('all/Comics/Old/broken.cbz', 'nothing at all, but long enough'), put('all/song.flac', 'x'), put('all/notes.txt', 'x')
+    put('all/Comics/Old/Old 1.cba', '**ACE**'), put('all/Comics/Old/Old 2.djvu', 'AT&TFORM'), put('all/Comics/Old/really.cbz', 'Rar!\x1a\x07 and more than twenty-two bytes'), put('all/Comics/Old/broken.cbz', 'nothing at all, but long enough'), put('all/song.flac', 'x'), put('all/notes.txt', 'x')
   ])
   const before = await Promise.all((await readdir(at, { recursive: true })).sort().map(async (name) => [name, (await stat(join(at, name))).mtimeMs]))
   const comics = await openComics({ data: join(root, 'data') })
@@ -66,6 +90,16 @@ test('volumes in order, each with its direction, and what is not opened is count
   await again.refresh()
   assert.equal(again.status().total, 1)
   assert.equal(again.volumes.find((v) => v.number === 2 && v.series === 'Lamp')?.rtl, false)
+})
+
+test('a folder containing only a damaged comic reports it as unreadable', async () => {
+  const at = join(root, 'damaged-only')
+  await put('damaged-only/broken.cbz', 'nothing at all, but long enough')
+  const comics = await openComics({ data: join(root, 'data-damaged') })
+  await comics.setFolders([at])
+  await comics.settled()
+  assert.deepEqual(comics.volumes, [])
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 1, cloud: 0 }])
 })
 
 test('closed while it reads them, it goes on from there the next day', async () => {

@@ -218,5 +218,9 @@ export function outsideOf(volume, picture, size, pixels, stapled = size.binding 
     back: isJacket(picture) ? filling(picture, { x: volume.rtl ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper)
   }
 }
+/** The card has them: here each would take as much again, for as long as the volume is made. @param {{ front: Canvas, spine: Canvas, back: Canvas }} outside */
+export function letGo({ front, spine, back }) {
+  for (const c of [front, spine, back]) c.width = c.height = 0
+}
 /** What it has inside and by its edges, and what stays the same however near it is seen. @param {Volume} volume @param {HTMLCanvasElement} flap */
 export const insideOf = (volume, flap) => ({ inside: plain([236, 230, 217]), block: blockOf(volume), flap })

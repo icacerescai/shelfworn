@@ -112,6 +112,7 @@ jobs:
           - { part: music, discs: 30 }
           - { part: update, discs: 30, over: v0.3.1-android }
           - { part: update, discs: 30, over: v0.3.2-apk }
+          - { part: update, discs: 30, over: v0.5.0-apk }
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

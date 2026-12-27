@@ -15,6 +15,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Timeline
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -316,6 +317,10 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
                 look()
             }
             override fun onPlayerError(error: PlaybackException) { end(false) }
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                // Another line around the same song: what was read is found by its place in the old one.
+                if (reader != null && reader!!.songs != songs()) { end(false); shut(); look() }
+            }
             override fun onPlaybackStateChanged(now: Int) { if (now == Player.STATE_ENDED || now == Player.STATE_IDLE) end(false) }
         })
     }

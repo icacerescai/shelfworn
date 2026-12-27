@@ -8,9 +8,10 @@ import { capacity, CHUNK, HISTORY } from './window.js'
  * What the page asks for, and what it is told. `rate`: an output at this rate is needed, and comes
  * back as `reel`; `ahead`: seconds kept decoded; `start`: a track's first sample is on the tape; `over`: nothing could be played.
  * @typedef {{ id: string, from?: number, to?: number }} Wanted a track; `from` and `to` are its part of a file that has more
- * @typedef {{ run: number, tracks: Wanted[], first: number, at: number, ahead: number } | { quit: true } | { reel: MessagePort, rate: number }} Ask
+ * `follow`: the line of the run is another past the track `after`; `redo`: what is past it was read already, so it has to start again.
+ * @typedef {{ run: number, tracks: Wanted[], first: number, at: number, ahead: number } | { session: number, follow: Wanted[], after: number } | { quit: true } | { reel: MessagePort, rate: number }} Ask
  * `waits`: the disk went, and it will go on if it comes back soon; `lost`: it did not.
- * @typedef {{ session: number, rate?: number, begin?: number, start?: { at: number, index: number, seconds: number }, broken?: string, index?: number, waits?: true, lost?: true, over?: true }} Told
+ * @typedef {{ session: number, rate?: number, begin?: number, start?: { at: number, index: number, seconds: number }, broken?: string, index?: number, waits?: true, lost?: true, over?: true, redo?: true }} Told
  */
 
 const PIECE = 1 << 17 // bytes asked for at a time
@@ -85,6 +86,9 @@ async function openFile(id) {
   return { total, read: async (from, size = PIECE) => (from < head.length ? head.slice(from, from + size) : read(from, size)) }
 }
 
+/** Changes what is past a track of the run of now, or says that it is too late for that. @type {((line: Wanted[], after: number) => void) | null} */
+let change = null
+
 /** @typedef {{ index: number, at: number, end: number, first: number, last: number, rate: number }} Span
  * at/end are on the reel. first/last are in the original file, excluding cue neighbours. */
 
@@ -107,9 +111,12 @@ async function run(tracks, first, at, mine) {
 
   // Discover neighbours only as the window reaches them. A skipped file has no length.
   let hz = 0
+  /** The furthest track that was looked at: past it, the line can still be another. */
+  let looked = first
   /** @param {number} index @param {number} boundary @param {1 | -1} direction */
   async function neighbour(index, boundary, direction) {
     for (let i = index; active() && i >= 0 && i < tracks.length; i += direction) {
+      looked = Math.max(looked, i)
       try {
         const sound = await source(i)
         const { rate } = sound
@@ -150,6 +157,10 @@ async function run(tracks, first, at, mine) {
   mark(anchor)
   let beginning = false
   let ending = false
+  change = (line, after) => {
+    if (ending || looked > after) return tell({ session: mine, redo: true })
+    tracks.splice(after + 1, tracks.length, ...line.slice(after + 1))
+  }
   /** @type {ReturnType<typeof blocks> | null} */
   let stream = null
   try {
@@ -269,7 +280,11 @@ addEventListener('message', (/** @type {MessageEvent<Ask>} */ { data }) => {
       }
       wake()
     }
+  } else if ('follow' in data) {
+    // Before it has anything on the tape there is nothing to change: it is asked to start again.
+    if (data.session === session) change ? change(data.follow, data.after) : tell({ session, redo: true })
   } else if ('run' in data) {
+    change = null
     session = data.run
     ahead = data.ahead
     scratched = false

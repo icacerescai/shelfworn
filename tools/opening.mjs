@@ -120,6 +120,13 @@ async function openComics() {
     await page.waitForFunction(() => document.querySelector('#comics .folders input') && !document.querySelector('#comics > .row .main')?.hasAttribute('disabled'))
     await page.evaluate(() => /** @type {any} */ (window).card.smaller.splice(0))
     await page.click('#comics > .row .main')
+    // The scan can finish before its status reaches the dialog. If it reports
+    // anything left out, the dialog stays open until the person acknowledges it.
+    await page.waitForFunction(() => {
+      const dialog = /** @type {HTMLDialogElement} */ (document.getElementById('comics'))
+      return !dialog.open || (/6 volumes/.test(document.querySelector('#comics .says')?.textContent ?? '') && !document.querySelector('#comics > .row .main')?.hasAttribute('disabled'))
+    }, { timeout: 60000 })
+    if (await page.$eval('#comics', (e) => /** @type {HTMLDialogElement} */ (e).open)) await page.click('#comics > .row .main')
     await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.collection === 'comics' && cds.shown() }, { timeout: 60000 })
     await wait(500)
     const { errors, smaller } = await page.evaluate(() => /** @type {{ errors: string[], smaller: string[] }} */ (/** @type {any} */ (window).card))
@@ -130,8 +137,10 @@ async function openComics() {
   }
 }
 
-const [whole, comics] = await Promise.all([open(null), openComics()])
-const [models, room] = await Promise.all([open('models'), open('room')])
+const whole = await open(null)
+const comics = await openComics()
+const models = await open('models')
+const room = await open('room')
 assert.ok(whole.lit > 0.1 && whole.smaller.length > 0, `there is a shelf to begin with: ${JSON.stringify(whole)}`)
 const back = (/** @type {typeof whole} */ { back, lit }) => back === 1 && lit > whole.lit * 0.8
 assert.deepEqual(

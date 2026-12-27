@@ -1,10 +1,40 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createStack, MOST } from '../src/reader/stack.js'
+import { createStack, MOST, stackFrameTime } from '../src/reader/stack.js'
 
 /** @param {ReturnType<typeof createStack>} stack @param {number} seconds */
 const run = (stack, seconds, dt = 1 / 60) => { for (let t = 0; t < seconds; t += dt) stack.step(dt) }
 const inAir = (/** @type {ReturnType<typeof createStack>} */ stack) => stack.sheets().filter(({ edge }) => Math.abs(edge) < 1)
+
+test('the thumb comes to rest in real time even when drawing has long gaps', () => {
+  const stack = createStack()
+  stack.set(200, 50)
+  stack.touchEdge()
+  for (let i = 0; i < 90; i++) {
+    stack.slide(4.6 / 90)
+    stack.step(1 / 60)
+  }
+  for (const elapsed of [0.12, 0.12, 0.11]) stack.step(stackFrameTime(elapsed, true))
+  assert.equal(stack.place(), 55)
+  assert.equal(inAir(stack).length, 0, 'a page is left in the air')
+  assert.equal(stack.step(stackFrameTime(0.016, true)), false, 'it moves with the thumb still')
+  assert.equal(stackFrameTime(0.12, false), 0.05, 'ordinary page motion stays bounded')
+})
+
+test('a slow thumb stops within 350 ms even when its last movements arrive together', () => {
+  const stack = createStack()
+  stack.set(200, 50)
+  stack.touchEdge()
+  for (let i = 0; i < 90; i++) {
+    stack.slide(3.6 / 90)
+    stack.step(1 / 60)
+  }
+  stack.slide(1)
+  for (let i = 0; i < 21; i++) stack.step(1 / 60)
+  assert.equal(stack.place(), 55)
+  assert.equal(inAir(stack).length, 0, 'a page is left in the air')
+  assert.equal(stack.step(1 / 60), false, 'it moves with the thumb still')
+})
 
 test('the edge of the page comes to the finger and stays under it', () => {
   const stack = createStack()

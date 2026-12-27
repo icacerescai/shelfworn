@@ -2,7 +2,7 @@
 
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Five music and comic files turn, one after another, into CDs, a comic and a manga."></picture></h1>
 
-<p align="center"><b>Your collection, back on the shelf</b><br>Shelfworn is a free app for Windows and Android that turns your music and comic files into a 3D shelf of CDs and books you can pick up, play and read.</p>
+<p align="center"><b>Your collection, back on the shelf</b><br>Shelfworn is a free app for Windows and Android that turns your music, comic and book files into a 3D shelf of CDs and books you can pick up, play and read. One folder is enough to start.</p>
 
 <p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
 
@@ -28,17 +28,19 @@ Press `L` while a disc plays, and the words appear beside its closed case, with 
 
 Press `G` to pick a line, and `Enter` plays from there. The lyrics come first from your own files: written inside the song, or in an `.lrc` file of the same name beside it. If you turn on the online lookups, a track that has none can get them from [LRCLIB](https://lrclib.net).
 
-## Comics and manga
+## Comics, manga and books
 
 ![A worn clear CD case beside a closed manga volume and an open manga showing its pages, all with made-up covers](docs/readme/comics.jpg)
 
-Choose a folder of CBZ files to see your comics and manga as books on the shelf. Pick one up and read it from left to right or right to left.
+One folder is enough: Shelfworn finds your music, comics, manga and books together, or you can add separate folders. Comics and manga open from CBZ, CBR, CB7, CBT, ZIP, PDF and folders of images, left to right or right to left.
+
+EPUB books stand beside them, with a cover made for those without one. Text EPUBs open with letter size, margins and night paper; fixed-layout image EPUBs and PDFs open page by page. Protected books (DRM or password) and Kindle files do not open.
 
 ## Six ways to look at your shelf
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-en-dark.svg"><img src="docs/readme/4-views-en-light.svg" width="100%" alt="CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor."></picture>
 
-Keys `1` to `6`, or the buttons below. Put them in order by artist, album or year. `−` shows more discs at once, and `0` goes back to normal size.
+Keys `1` to `6`, or the buttons below. Switch between Music, Comics, Books or All. Sort by artist, album, year, series, author or last used. Press `X` to shuffle a disc or all your music, or `R` (and the die on screen) for a disc, comic or book at random. `−` shows more items at once, and `0` goes back to normal size.
 
 ## Make it yours
 
@@ -71,11 +73,11 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 ## Your files stay yours
 
-Your music, comic and manga files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
+Your music, comic and book files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
 
-## What it plays
+## What it plays and opens
 
-FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the formats it plays, and it opens comics and manga in CBZ files. [All formats and disc details](docs/guide.md#what-it-plays).
+FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the music formats it plays. It opens comics, manga and books in CBZ, CBR, CB7, CBT, ZIP, image folders, PDF and EPUB. Protected books (DRM or password) and Kindle files do not open. [All formats and disc details](docs/guide.md#what-it-plays).
 
 ## If something goes wrong
 
@@ -84,7 +86,7 @@ FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the formats it plays, a
 ## Where it is going
 
 
-Today it brings music as CDs and CBZ comics and manga as books to Windows and Android. If you like where it is going, [your support](https://github.com/sponsors/icacerescai) helps it keep moving.
+Today it brings music as CDs, and comics, manga and books to Windows and Android. If you like where it is going, [your support](https://github.com/sponsors/icacerescai) helps it keep moving.
 
 ## Look inside
 
@@ -92,7 +94,7 @@ Today it brings music as CDs and CBZ comics and manga as books to Windows and An
 - [Listen from a telephone](docs/telephone.md), for who runs it from the code
 - [Licences](docs/licences.md) of the libraries, the sounds and the rest
 - [How the app for Android is made](docs/android.md)
-- [Release notes](docs/releases/0.5.0.md)
+- [Release notes](docs/releases/0.5.1.md)
 
 <sub>Shelfworn is made with AI agents. Shelfworn is free software under the [GPL, version 3 or later](LICENSE). The discs, the names and the verses in the drawings are invented. The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 and PS2 belong to their owner, who has nothing to do with Shelfworn.</sub>
 

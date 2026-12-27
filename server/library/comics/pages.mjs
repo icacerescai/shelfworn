@@ -1,79 +1,18 @@
 // The pages of a person's own CBZ or folder of pictures. Nothing is written, and only what is asked for is read, by ranges.
 import { open, readdir, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { ComicError, crc32, decodeName, fail, isInfo, isSafePath, LIMITS, ordered, PICTURE, range, skipped } from './common.mjs'
 
-/** Bytes, but for `entries`, `ratio` and `depth`. A bigger or stranger comic than this is refused. */
-export const LIMITS = Object.freeze({ entries: 10000, directory: 8 << 20, page: 64 << 20, ratio: 200, depth: 24, xml: 256 << 10 })
-
-/** `code` says what is wrong, and is what to look at. */
-export class ComicError extends Error {
-  constructor(/** @type {string} */ code) {
-    super(code)
-    this.name = 'ComicError'
-    this.code = code
-  }
-}
-/** @returns {never} */
-const fail = (/** @type {string} */ code) => {
-  throw new ComicError(code)
-}
+export { ComicError, LIMITS }
 
 /** @typedef {{ name: string, method: number, crc: number, packed: number, unpacked: number, local: number, raw: Buffer }} Packed a file inside a CBZ */
 /** @typedef {{ name: string, path: string }} Loose a file of a folder; `path` is where it really was when listed */
-
-const PICTURE = /\.(?:jpe?g|png|webp|gif|avif)$/i
-const isInfo = (/** @type {string} */ name) => /(?:^|\/)comicinfo\.xml$/i.test(name)
-/** Hidden files, what macOS and Windows leave behind, and thumbnails. */
-const skipped = (/** @type {string} */ name) => name.split('/').some((part) => (part.startsWith('.') && part !== '.') || /^(?:__macosx|thumbs?|thumbnails?)(?:\.\w+)?$/i.test(part))
-
-const collator = new Intl.Collator('en', { numeric: true })
-/** Natural order, folder by folder: 2 before 10. */
-function ordered(/** @type {{ name: string }} */ a, /** @type {{ name: string }} */ b) {
-  const x = a.name.split('/'), y = b.name.split('/')
-  for (let i = 0; i < x.length && i < y.length; i++) {
-    const by = collator.compare(x[i], y[i])
-    if (by) return by
-  }
-  return x.length - y.length || (a.name < b.name ? -1 : 1)
-}
-
-const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
-  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1
-  return n
-})
-/** node:zlib has one, but not the telephone. */
-function crc32(/** @type {Uint8Array} */ bytes) {
-  let c = -1
-  for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8)
-  return (c ^ -1) >>> 0
-}
-
-/** @param {import('node:fs/promises').FileHandle} file @param {number} from @param {number} length */
-async function range(file, from, length) {
-  const bytes = Buffer.alloc(length)
-  for (let done = 0; done < length;) {
-    const { bytesRead } = await file.read(bytes, done, length - done, from + done)
-    if (!bytesRead) fail('truncated')
-    done += bytesRead
-  }
-  return bytes
-}
 
 /**
  * A name as it was written: in UTF-8 when the entry says so or when it reads as that; else in CP932, as Japanese Windows writes it, where
  * it fits; else a letter for each byte, so that none is lost. It is decoded before it is split: in CP932 a `\` byte may be half a letter.
  */
-function nameOf(/** @type {Buffer} */ raw, /** @type {number} */ flags) {
-  if (flags & 0x800) return raw.toString('utf8')
-  for (const encoding of ['utf-8', 'shift_jis']) {
-    try {
-      return new TextDecoder(encoding, { fatal: true }).decode(raw)
-    } catch {
-      // not in this one
-    }
-  }
-  return raw.toString('latin1')
-}
+const nameOf = (/** @type {Buffer} */ raw, /** @type {number} */ flags) => decodeName(raw, Boolean(flags & 0x800))
 
 /** What the central directory at the end of a ZIP says it holds. @param {string} path @returns {Promise<{ entries: Packed[], strangers: number }>} */
 async function archive(path) {
@@ -106,7 +45,7 @@ async function archive(path) {
       const flags = directory.readUInt16LE(at + 8)
       // Some Windows programs write `\`. Nothing is ever unpacked to a path, but one that goes out says what made the file.
       const name = nameOf(raw, flags).replaceAll('\\', '/')
-      if (/^\/|^[a-z]:|(?:^|\/)\.\.(?:\/|$)|\0/i.test(name)) fail('unsafe_path')
+      if (!isSafePath(name)) fail('unsafe_path')
       if (flags & 1) fail('encrypted')
       if ((PICTURE.test(name) || isInfo(name)) && !skipped(name)) {
         const method = directory.readUInt16LE(at + 10), packed = directory.readUInt32LE(at + 20), unpacked = directory.readUInt32LE(at + 24), local = directory.readUInt32LE(at + 42)
@@ -214,16 +153,13 @@ async function loose(/** @type {Loose} */ entry, /** @type {number} */ most) {
   }
 }
 
-/** Opens a CBZ or a folder of pictures. `page` reads that page and no other. @param {string} path */
-export async function openComic(path) {
-  const isFolder = (await stat(path)).isDirectory()
-  const { entries: found, strangers } = isFolder ? { entries: await folder(path), strangers: 0 } : await archive(path)
+/** Builds the comic handle over a sorted entry list. @param {(entry: Packed | Loose, most: number) => Promise<Buffer>} read @param {(Packed | Loose)[]} found @param {number} strangers */
+function comicFrom(read, found, strangers) {
   const entries = found.sort(ordered)
   const pages = entries.filter((entry) => PICTURE.test(entry.name))
   if (!pages.length) fail('no_pages')
   // The nearest to the top, where there are several.
   const info = entries.filter((entry) => isInfo(entry.name)).sort((a, b) => a.name.split('/').length - b.name.split('/').length)[0]
-  const read = (/** @type {Packed | Loose} */ entry, /** @type {number} */ most) => ('path' in entry ? loose(entry, most) : unpack(path, entry, most))
   return {
     pages: pages.map((entry) => entry.name),
     /** Files that are neither pages nor what is always left out. */
@@ -236,4 +172,20 @@ export async function openComic(path) {
     /** ComicInfo.xml, or null. */
     metadata: async () => (info ? read(info, LIMITS.xml) : null)
   }
+}
+
+/** Opens a CBZ/ZIP by ranges. @param {string} path */
+export async function openZip(path) {
+  const { entries, strangers } = await archive(path)
+  return comicFrom((entry, most) => unpack(path, /** @type {Packed} */ (entry), most), entries, strangers)
+}
+
+/** Opens a folder of pictures. @param {string} path */
+export async function openFolder(path) {
+  return comicFrom((entry, most) => loose(/** @type {Loose} */ (entry), most), await folder(path), 0)
+}
+
+/** Opens a CBZ or a folder of pictures. `page` reads that page and no other. @param {string} path */
+export async function openComic(path) {
+  return (await stat(path)).isDirectory() ? openFolder(path) : openZip(path)
 }

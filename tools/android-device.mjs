@@ -14,9 +14,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
+import sharp from 'sharp'
 import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { startTurn } from './android-turn.mjs'
+import { zipOf } from './reader/zip.mjs'
 
 const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' }, over: { type: 'string' } } })
 if (!apk) throw new Error('which APK?')
@@ -204,10 +206,19 @@ try {
     await cp(join(drawn, covers[i % covers.length]), join(dir, 'cover.webp'))
     await Promise.all(Array.from({ length: 8 }, (_, n) => writeFile(join(dir, `0${n + 1}.flac`), soundingFlac(tone, { artist: `Artist ${i % 97}`, album: `Album ${i}`, title: `Song ${n + 1}`, number: n + 1, year: 1960 + (i % 60) }))))
   }
+  if (UPDATE) {
+    // In the same folder: Android's own panel is gone through once.
+    const paper = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#c8b89a' } }).jpeg().toBuffer()
+    await mkdir(join(music, 'Comics'))
+    await mkdir(join(music, '002 Covered'))
+    await writeFile(join(music, '002 Covered', '01.flac'), soundingFlac(tone, { title: 'Covered', artist: '002 Covered', album: 'Covered', number: 1, year: 2003, picture: paper }))
+    await writeFile(join(music, 'Comics', 'Made Up 01.cbz'), zipOf([['001.jpg', paper], ['002.jpg', paper], ['003.jpg', paper]]))
+  }
   await shell(`rm -rf /sdcard/${FOLDER}; mkdir -p /sdcard/Music`)
   await adb('push', '-q', music, '/sdcard/Music/')
-  const songs = discs * 8 + 4 + Math.max(1, made.length)
-  ok(`${discs + 2} discs, ${songs} songs on the device (${made.join(', ') || 'no ffmpeg'})`)
+  const songs = discs * 8 + 4 + Math.max(1, made.length) + (UPDATE ? 1 : 0)
+  const all = discs + (UPDATE ? 3 : 2)
+  ok(`${all} discs, ${songs} songs on the device (${made.join(', ') || 'no ffmpeg'})`)
 
   // Android looks through a new file when it is first opened, over the same storage. A person's music it already knows.
   await shell('nohup content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 &')
@@ -278,7 +289,7 @@ try {
     return (await state()).shown
   }, 'the shelf', 420000)
   const count = await page('cds.albums.length')
-  assert.equal(count, discs + 2)
+  assert.equal(count, all)
   const stop = Number(await page(() => sessionStorage.getItem('stop')))
   const took = (performance.now() - reading) / 1000
   ok(`${count} discs on the shelf ${took.toFixed(1)} s after the folder was chosen: ${(listing / 1000).toFixed(1)} s to list it, and ${((took * 1000 - listing) / songs).toFixed(1)} ms for each of its ${songs} songs; the page never stopped for more than ${stop} ms`)
@@ -295,6 +306,30 @@ try {
       const is = await shell(`dumpsys package ${APP}`)
       return { code: Number(/versionCode=(\d+)/.exec(is)?.[1]), name: /versionName=(\S+)/.exec(is)?.[1] }
     }
+    /** As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js. @param {string} url @param {object} [how] @returns {Promise<{ status: number, text: string }>} */
+    const toLibrary = (url, how) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
+      // The answer goes to whoever asked, and to nobody else.
+      const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
+      answers.onmessage = ({ data }) => {
+        api.close()
+        answers.close()
+        done({ status: data.status, text: typeof data.body === 'string' ? data.body : '' })
+      }
+      api.postMessage({ ask: 'check 1', url, method: body ? 'POST' : 'GET', body })
+    }), url, how ? JSON.stringify(how) : '')
+    const asked = async (/** @type {string} */ url, /** @type {object} */ how) => {
+      const { status, text } = await toLibrary(url, how)
+      assert.equal(status, 200, url)
+      return JSON.parse(text)
+    }
+    const comicsRead = () => until(async () => {
+      const { phase, folders, shelf = [] } = await asked('/api/comics', {})
+      return phase === 'ready' && {
+        folders: folders.map((/** @type {any} */ f) => f.path),
+        volumes: shelf.map((/** @type {any} */ v) => ({ id: v.id, series: v.series, number: v.number, pages: v.pages })),
+        worn: await page(() => localStorage.getItem('worn'))
+      }
+    }, 'the comics to be read', 120000)
     const knows = () => page(() => ({ discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id), language: localStorage.getItem('language'), touches: localStorage.getItem('touch-volume'), order: /** @type {any} */ (window).cds.rows.by() }))
     await page(() => { localStorage.setItem('language', 'es'); localStorage.setItem('touch-volume', '0.25'); localStorage.setItem('order', 'year') })
     // What lookups had saved for a disc without a cover, without asking anybody.
@@ -314,7 +349,21 @@ try {
       })
       return id
     }, [...JPEG])
-    const [older, known] = [await installed(), { ...await knows(), order: 'year' }]
+    const older = await installed()
+    // 0.5.0 is the first of them with comics: their folder, and how worn things look.
+    const withComics = older.name === '0.5.0'
+    if (withComics) {
+      await page(() => localStorage.setItem('worn', '{"on":true,"level":1}'))
+      const { folders } = await asked('/api/library', {})
+      assert.equal((await asked('/api/comics/folders', { folders: folders.map((/** @type {any} */ f) => f.path) })).folders.length, 1)
+    }
+    // The one whose cover is inside its song, and not beside it.
+    const cover = () => page(() => { const { id, hasCover } = /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.title === 'Covered'); return { id, hasCover } })
+    const covered = await cover()
+    assert.equal(covered.hasCover, true, 'the cover inside the song is not seen by the older one')
+    const comics = withComics ? await comicsRead() : null
+    if (comics) assert.equal(comics.volumes.length, 1)
+    const known = { ...await knows(), order: 'year' }
     await shell('input keyevent 3')
     await wait(8000) // Chromium writes down what a page keeps every few seconds
     await shell('logcat -c')
@@ -326,18 +375,11 @@ try {
     await connect()
     await until(async () => (await state()).shown, 'the shelf, after the update', 60000)
     assert.deepEqual(await knows(), known)
+    assert.deepEqual(await cover(), covered, 'the cover inside the song is not as it was')
+    assert.equal((await toLibrary(`/api/cover/${covered.id}`)).status, 200, 'the cover inside the song is gone')
+    if (comics) assert.deepEqual(await comicsRead(), comics, 'the comics, their folder or the wear are not as they were')
     assert.equal(await page((/** @type {string} */ id) => /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.id === id)?.hasCover, looked), true, 'what was looked up is forgotten')
-    // As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js.
-    assert.equal(await page((/** @type {string} */ id) => new Promise((done) => {
-      // The answer goes to whoever asked, and to nobody else.
-      const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
-      answers.onmessage = ({ data }) => {
-        api.close()
-        answers.close()
-        done(data.status)
-      }
-      api.postMessage({ ask: 'check 1', url: `/api/cover/${id}`, method: 'GET', body: '' })
-    }), looked), 200, 'the cover that was looked up is gone')
+    assert.equal((await toLibrary(`/api/cover/${looked}`)).status, 200, 'the cover that was looked up is gone')
     assert.equal((await state()).dialog, '', 'it asks for something again')
     assert.equal(await page(() => Boolean(document.getElementById('tutorial')?.hidden)), true, 'existing users are not forced into the tutorial on update')
     assert.equal(await page(() => Boolean(document.getElementById('help-button'))), true, 'existing users still get the ? help button')
@@ -347,7 +389,7 @@ try {
     // By artist again, for what follows: the disc to listen to comes first there.
     await page("void (() => { for (let i = 0; i < 5 && cds.rows.by() !== 'artist'; i++) cds.nextOrder() })()")
     await until(async () => (await page('cds.rows.by()')) === 'artist' && (await state()).shown, 'the shelf by artist', 60000)
-    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up`)
+    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up${comics ? ', and the comics with their folder' : ''}`)
   }
 
   // --- The hand --------------------------------------------------------------------------------------------
@@ -635,7 +677,7 @@ try {
     await start()
     await connect()
     await until(async () => (await state()).shown, 'the shelf, another day', 60000)
-    assert.equal(await page('cds.albums.length'), discs + 2)
+    assert.equal(await page('cds.albums.length'), all)
     ok(`opened again it remembers the folder: the shelf is there in ${((performance.now() - opened) / 1000).toFixed(1)} s, signature and all`)
   }
   const log = await shell('logcat -d -v brief')

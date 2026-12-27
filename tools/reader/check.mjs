@@ -9,9 +9,11 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { DESK, openTrial, PHONE, wait } from './browser.mjs'
+import { buildTrial } from './build.mjs'
 import { zipOf } from './zip.mjs'
 
 const FOLDER = fileURLToPath(new URL('../../dist/reader', import.meta.url))
+await buildTrial(FOLDER, false)
 const pageFile = (/** @type {string} */ id, /** @type {number} */ n) => join(FOLDER, 'pages', id, `${String(n).padStart(3, '0')}.webp`)
 /** @typedef {Awaited<ReturnType<typeof openTrial>>} Trial */
 let done = 0
@@ -72,7 +74,9 @@ async function gestures(t, id, rtl) {
         assert.ok(Math.abs(s.edge - on(x, s)) < 0.012, `the finger is at ${on(x, s)} and the edge at ${s.edge}`)
       }
       await wait(400)
-      const { drawn } = await t.state()
+      // Wait for pending page images and their final picture before measuring
+      // whether a still hand keeps the renderer awake.
+      const { drawn } = await t.rest()
       await wait(300)
       assert.equal((await t.state()).drawn, drawn, 'it draws with the finger still')
       await touch.up()
@@ -103,9 +107,9 @@ async function gestures(t, id, rtl) {
   })
   await check(`${said}: a flick turns it, however short`, async () => {
     const { page } = await t.rest()
-    await touch.slide(at(340), at(265), 70)
+    await touch.flick(at(340), at(265))
     assert.equal((await t.rest()).page, page + 1)
-    await touch.slide(at(60), at(135), 70)
+    await touch.flick(at(60), at(135))
     assert.equal((await t.rest()).page, page)
   })
   await check(`${said}: a tap on the side turns at once, and taps are not lost`, async () => {

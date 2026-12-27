@@ -55,8 +55,8 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
     await send('touchEnd', [])
   }
   const still = (/** @type {any} */ s) => s?.reader?.ready && s.reader.sharp && !s.reader.moves
-  /** Brings a volume to the front, and a hand touches it where it is. @param {string} title */
-  async function takeOut(title) {
+  /** Brings a volume to the front, and a hand touches it where it is. @param {string} title @param {() => Promise<void>} [beforeTap] */
+  async function takeOut(title, beforeTap) {
     await ev((title) => {
       const { cds } = /** @type {any} */ (window)
       cds.state.goal = cds.rows.row().findIndex((/** @type {any} */ a) => a.title === title)
@@ -70,11 +70,12 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       const c = cds.stage.discAt(p)
       return { x: (c.x / 2 + 0.5) * innerWidth, y: (0.5 - c.y / 2) * innerHeight }
     })
+    await beforeTap?.()
     await tap(at.x, at.y)
   }
   /** To the hand, and no further: there it stays, shut. @param {string} title */
-  async function toHand(title) {
-    await takeOut(title)
+  async function toHand(title, /** @type {() => Promise<void>} */ beforeTap = async () => {}) {
+    await takeOut(title, beforeTap)
     return until((s) => s?.holds === 'hand' && s.out.phase === 'held', `${title} does not come to the hand`)
   }
   const open = async (/** @type {string} */ title) => {
@@ -102,12 +103,15 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await ev(() => document.getElementById('more')?.click()) // on a phone it is out of sight until it is asked for
         await wait(250)
         await page.click('[data-act=comicFolders]')
-        await wait(300)
+        // Its buttons rest until the library has said which folders there are, and a click before that is lost.
+        await page.waitForFunction(() => document.querySelector('#comics[open] .choose:not([disabled])'), { timeout: 15000 })
         await page.click('#comics .choose')
-        await wait(200)
+        await page.waitForFunction(() => document.querySelectorAll('#comics .folders label').length === 2, { timeout: 15000 })
         await page.click('#comics > .row .main')
         await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 15000 })
-        assert.match(await ev(() => document.querySelector('#comics .folders small')?.textContent ?? ''), /One file was skipped: this version only opens CBZ/)
+        // The made-up .cbr has no archive bytes: the format is supported, but this file is broken.
+        // The music's folder is listed too, chosen the first time, and has nothing to say.
+        assert.equal(await ev(() => [...document.querySelectorAll('#comics .folders small')].map((e) => e.textContent).join('')), 'Could not be read: 1.')
         await page.click('#comics > .row .main')
       })
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 15000 })
@@ -155,7 +159,13 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
           if (first < from - 0.01 || first > from + long / 2) throw new Error(`the takes are not where they should be: ${first} and not ${from}`)
         }, TAKES)
         const heard = async () => (await ev(() => /** @type {any} */ (window).heard.splice(0))).filter((/** @type {string} */ name) => name !== 'flicks')
-        await toHand('The Lamp at Kilometre Nine 3')
+        await toHand('The Lamp at Kilometre Nine 3', async () => {
+          // The shelf has reached the book. Let its browse sound finish starting
+          // before measuring the tap: a 400 ms shelf clip has the same length as
+          // a quick page take when the audio device runs at 44.1 kHz.
+          await wait(200)
+          await heard()
+        })
         assert.deepEqual(await heard(), ['out'])
         await stepBack()
         await until((s) => !s.holds && !s.going, 'it does not go back')
@@ -163,7 +173,12 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         let { rtl } = await open('The Lamp at Kilometre Nine 3')
         await heard()
         for (let i = 0; i < 2; i++) {
-          await turn(true, rtl)
+          // A tap asks for a whole turn. A drag can already be almost finished
+          // when released on a slow runner, where it rightly makes a landing sound.
+          if (phone) {
+            const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewport())
+            await tap(width * (rtl ? 0.06 : 0.94), height * 0.5)
+          } else await turn(true, rtl)
           await until((s) => still(s) && s.reader.place === i + 1, 'it does not turn')
         }
         const pages = await heard()
@@ -287,6 +302,17 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await wait(400)
         const both = await ev(() => /** @type {any} */ (window).cds.rows.row().filter((/** @type {any} */ a) => a.volume).length)
         assert.equal(both, 23)
+        // The restart assertion below requires every cover to have actually reached IndexedDB first.
+        await page.waitForFunction((expected) => new Promise((done, fail) => {
+          const ask = indexedDB.open('shelfworn-reader')
+          ask.onerror = () => fail(ask.error)
+          ask.onsuccess = () => {
+            const db = ask.result
+            const count = db.transaction('smalls').objectStore('smalls').count(IDBKeyRange.bound(['cover', ''], ['cover', '\uffff']))
+            count.onerror = () => { db.close(); fail(count.error) }
+            count.onsuccess = () => { db.close(); done(count.result === expected) }
+          }
+        }), { timeout: 120000 }, both)
         const before = await open('Bolt and Biscuit 4')
         await turn(true, false)
         const { reader } = await until((s) => still(s) && s.reader.page !== before.page, 'the page does not turn')

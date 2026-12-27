@@ -1,19 +1,23 @@
 // The app started with the screen off, on the page of the Android app: no picture is drawn, volumes that were just added join
 // the shelf, a finger touches the bar and passes the shelf, and only then the screen is turned on. The shelf has to be there.
 //
-//   node tools/comics/asleep.mjs [--page where] [--only n]
-//        with a page already built, by `node android/web/build.mjs where`, instead of this one's; and only one of the starts
+//   node tools/comics/asleep.mjs [--page where] [--only n] [--repeat times] [--no-debugger]
+//        with a page already built, by `node android/web/build.mjs where`, instead of this one's; only one of the starts; and all of
+//        it so many times. If the page stops answering, what it was doing is written in
+//        shots/stuck-asleep-*.json: with its stack, unless it goes without the debugger, which changes how the page runs
 import assert from 'node:assert/strict'
-import { link, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { copyFile, link, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { COMICS, openPhone } from '../made-phone.mjs'
+import { watchStuck } from '../stuck.mjs'
 import { wait } from './app.mjs'
 import { makeComics } from './made.mjs'
+import { startComics } from './start.mjs'
 
-const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' } } })
+const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' }, repeat: { type: 'string', default: '1' }, 'no-debugger': { type: 'boolean' } } })
 /** How many volumes there were, and how many there are at the next start. */
 const [BEFORE, AFTER] = [25, 43]
 /**
@@ -42,7 +46,10 @@ const files = (await readdir(some)).filter((name) => name.endsWith('.cbz'))
 const volume = (/** @type {number} */ n) => join(folder, 'Manga', `Series ${n % 4}`, `Series ${n % 4} ${String(n).padStart(2, '0')}.cbz`)
 for (let n = 0; n < 4; n++) await mkdir(join(folder, 'Manga', `Series ${n}`), { recursive: true })
 const add = async (/** @type {number} */ from, /** @type {number} */ to) => {
-  for (let n = from; n < to; n++) await link(join(some, files[n % files.length]), volume(n)).catch((e) => { if (e.code !== 'EEXIST') throw e })
+  for (let n = from; n < to; n++) await link(join(some, files[n % files.length]), volume(n)).catch(async (e) => {
+    if (e.code === 'EXDEV') await copyFile(join(some, files[n % files.length]), volume(n))
+    else if (e.code !== 'EEXIST') throw e
+  })
 }
 const take = async (/** @type {number} */ from, /** @type {number} */ to) => {
   for (let n = from; n < to; n++) await rm(volume(n), { force: true })
@@ -51,6 +58,10 @@ await add(0, BEFORE)
 
 const it = await openPhone({ discs: 30, comics: folder, given: values.page })
 const { page } = it
+const stuck = await watchStuck(page, { pid: it.pid, name: 'asleep', debug: !values['no-debugger'], state: () => {
+  const { cds } = /** @type {any} */ (window)
+  return { comics: cds?.comics?.state(), collection: cds?.collection, shown: cds?.shown(), goal: cds?.state.goal, scroll: cds?.state.scroll, hidden: document.hidden, lost: cds?.stage.renderer.getContext().isContextLost() }
+} })
 // The screen: while it is off the page gets no pictures, and is told so or not. Its 2D canvases can be emptied while hidden, as Android may do.
 await page.evaluateOnNewDocument(() => {
   /** @type {Set<HTMLCanvasElement>} */
@@ -152,7 +163,9 @@ async function swipe(/** @type {number} */ by) {
 }
 
 const wrong = []
+let starts = 0
 try {
+  stuck.step('the first start, to compare with')
   await page.goto(`http://127.0.0.1:${it.port}/`)
   await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
   await page.waitForSelector('#choose:enabled')
@@ -170,17 +183,18 @@ try {
   await page.click('#comics .choose')
   await page.waitForSelector('#comics .folders input')
   await page.click('#comics > .row .main')
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0)
-  await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
+  // A transition can begin between two browser calls: only ask in the same turn that found it idle.
+  await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('comics'), ${BEFORE})`, { timeout: 60000 })
   await calm(BEFORE)
   await wait(1500)
   const whole = await filled()
   const wholeColor = await colored()
   console.log(`a start with the screen on fills ${whole.toFixed(2)} of the middle (cover colour ${wholeColor.toFixed(2)})`)
   assert.ok(whole > 0.1 && wholeColor > 0.2, 'there is nothing to compare with')
-  for (const [n, { told, touched, shown, added, after: hideAfter }] of STARTS.entries()) {
-    if (values.only && Number(values.only) !== n) continue
-    if (n) {
+  const chosen = [...STARTS.entries()].filter(([n]) => !values.only || Number(values.only) === n)
+  for (const [n, { told, touched, shown, added, after: hideAfter }] of Array.from({ length: Number(values.repeat) }, () => chosen).flat()) {
+    if (starts++ || n) {
+      stuck.step(`before start ${starts}, of kind ${n}: the page anew with ${BEFORE} volumes (${Math.round(freemem() / 1e6)} MB free)`)
       await page.evaluate(() => sessionStorage.removeItem('asleep'))
       await page.goto(`http://127.0.0.1:${it.port}/licences.txt`) // the page and its library are gone
       await take(BEFORE, AFTER)
@@ -188,6 +202,7 @@ try {
       await calm(BEFORE)
       await wait(300)
     }
+    stuck.step(`start ${starts}, of kind ${n}`)
     if (added) await add(BEFORE, AFTER)
     if (hideAfter) {
       await open('awake')
@@ -255,6 +270,7 @@ try {
       if (!ok) wrong.push(n)
       continue
     }
+    stuck.step(`start ${starts}, of kind ${n}: opened with the screen off`)
     await open(told ? 'told' : 'untold')
     const from = performance.now()
     const at = (/** @type {number} */ ms) => wait(Math.max(0, ms - (performance.now() - from)))
@@ -270,6 +286,7 @@ try {
     await wait(150)
     await swipe(-150)
     await at(shown)
+    stuck.step(`start ${starts}, of kind ${n}: the screen is turned on`)
     await page.evaluate(() => /** @type {any} */ (window).emptyCanvases())
     const before = await state()
     await page.evaluate(() => /** @type {any} */ (window).turnOn())
@@ -286,8 +303,12 @@ try {
   }
   assert.deepEqual(it.wrong, [])
   assert.deepEqual(wrong, [], 'the shelf is empty after these starts')
-  console.log('ok: the shelf is there however it was started')
+  console.log(`ok: the shelf is there however it was started, ${starts} times`)
+} catch (error) {
+  await stuck.failed(error)
+  throw error
 } finally {
+  await stuck.end()
   await it.close()
   await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }

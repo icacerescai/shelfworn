@@ -1,6 +1,6 @@
 # Comics and manga: reading the files
 
-`openVolume(path, id, at)` in `volume.mjs` takes a CBZ (or a ZIP) or a folder of pictures, and gives `{ volume, trouble, page }`. `volume` is `{ id, series, number, title, pages, rtl, at }`: `number` is a number or null, `title` is `''` when nothing says one. `page(n)`, from 0, gives `{ bytes, type, width, height }`. `id` and `at` are the caller's to keep. It only reads, by ranges, and needs no new package.
+`openSource(path)` in `formats.mjs` (and `openVolume` in `volume.mjs`) opens CBZ, CBR, CB7, CBT, ZIP, folders of pictures, PDF and EPUB. It only reads, by ranges where the format allows it. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) are refused and reported as skipped.
 
 A ComicInfo.xml that cannot be trusted does not keep anyone from reading: the names are used, and `trouble` says what was wrong with it.
 
@@ -22,12 +22,7 @@ A `ComicError` with one of these as its `code`: `invalid_zip`, `truncated`, `uns
 
 ## Not yet
 
-- Not tried on a real telephone.
+- Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX).
 - No ZIP64 (over 4 GiB or 65,534 files), no ZIP with something in front of it.
 - `width` and `height` are as stored: a rotation said by EXIF or AVIF swaps them on screen. An AVIF gives the largest size it declares.
 - ZIP entry names are decoded as UTF-8 or CP932 where possible, with a byte-for-byte fallback; names in other encodings may show wrong letters.
-
-## CBR, CB7 and PDF (not done)
-
-- **CBR and CB7:** `libarchive-wasm` 1.2.0 (wrapper MIT; libarchive BSD-2-Clause, its bundled notices to be checked): 613 KB of WebAssembly and about 165 KB of JavaScript. It takes the whole archive in memory, so reading by ranges needs another build or wrapper, and a solid archive has to be unpacked up to the page wanted. Its RAR5 reading would need trying. `node-unrar-js` should not be used: the UnRAR licence does not go with the GPL.
-- **PDF:** `pdfjs-dist` 6.5.438 (Apache-2.0): 1.75 MB for the two minified files, and about 0.4 MB of image decoders, more with its fonts and character maps. It can ask for ranges, and draws on a canvas, so it belongs with the reader and not here. On Android alone, the system's `PdfRenderer` adds nothing, but needs the native half.

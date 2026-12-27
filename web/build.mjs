@@ -9,6 +9,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
+import { cleanThanks } from './app/thanks.js'
 import { SAYS } from './app/words.js'
 
 const WEB = dirname(fileURLToPath(import.meta.url))
@@ -50,7 +51,9 @@ const assets = new Map()
 const lines = new Map([
   ["`/api/cover/${album.id}${reduced ? `?size=${size > 512 ? 1024 : 512}` : ''}`", { to: "`/covers/${reduced && size <= 512 ? 'small' : 'whole'}/${album.hasCover}.webp`", used: false }],
   ['`/api/cover/${id}?size=512`', { to: '`/covers/small/${album.hasCover}.webp`', used: false }],
-  ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p?.[n] ?? `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }]
+  ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p?.[n] ?? `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }],
+  // Nothing is unpacked here, so there is nobody to ask how it goes.
+  ['await fetch(`/api/comic-progress/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)', { to: 'null', used: false }]
 ])
 const signed = (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => path.replace(/\.\w+$/, (end) => `.${createHash('sha256').update(bytes).digest('hex').slice(0, 8).toUpperCase()}${end}`)
 function readdress(/** @type {string} */ text) {
@@ -142,7 +145,7 @@ for (const file of await readdir(join(WEB, 'discs/covers'))) {
   await Promise.all([writeFile(join(DIST, 'covers/whole', name), whole), writeFile(join(DIST, 'covers/small', name), small)])
 }
 await json('albums', discs.map(({ id, title, artist, year, tracks, licence, page }) => ({ id, title, artist, year, tracks: tracks.length, hasCover: covers.get(id), licence, page: page ?? (tracks.some((t) => t.file) ? '/credits.txt' : undefined) })))
-/** Made-up sample comics & manga with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic', samplePages: number, mark: string }[]} */
+/** Sample comics, manga and a book with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', samplePages: number, mark: string }[]} */
 const comicDefs = await read('comics.json')
 await mkdir(join(DIST, 'comics/covers'), { recursive: true })
 await mkdir(join(DIST, 'comics/pages'), { recursive: true })
@@ -162,6 +165,7 @@ for (const vol of comicDefs) {
   comicsApi.push({ id: vol.id, series: vol.series, number: vol.number, title: vol.title, author: vol.author, pages: vol.pages, rtl: vol.rtl, kind: vol.kind, mark: `${vol.mark}-${coverName.slice(-13, -5)}`, cover: coverName, samplePages: pageUrls })
 }
 await json('comics', comicsApi)
+await json('thanks', cleanThanks(await read('thanks.json').catch(() => [])))
 await json('config', { output: 'direct', away: true })
 await json('card', { free: null })
 /** A sampler has tracks of other discs: each file is copied once. @type {Map<string, { file: string, gain: number }>} */
@@ -198,15 +202,16 @@ const named = (/** @type {RegExp} */ what) => `/${made.map(([file]) => file.spli
 /** Both pages have their own address, metadata and real text before JavaScript runs. */
 const template = readdress(await readFile(join(WEB, 'index.html'), 'utf8')).replaceAll('{{here}}', SITE)
 const languages = {
-  en: { path: '/', title: 'Shelfworn — Your collection, back on the shelf', description: 'Shelfworn is a free app for Windows and Android that turns your music and comic files into a 3D shelf of CDs and books you can pick up, play and read.', share_alt: 'The Shelfworn logo and Your collection, back on the shelf beside a worn clear CD case and a manga volume with made-up covers', locale: 'en_US', alternate_locale: 'es_AR', noscript_title: 'Shelfworn — Your collection, back on the shelf', noscript_description: 'Shelfworn is a free app for Windows and Android that turns your music and comic files into a 3D shelf of CDs and books you can pick up, play and read.', noscript_javascript: 'The interactive collection on this page needs JavaScript.', artists: 'other people' },
-  es: { path: '/es/', title: 'Shelfworn — Tu colección, de vuelta en el estante', description: 'Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música y cómics en un estante 3D de discos y libros que podés agarrar, escuchar y leer.', share_alt: 'El logo de Shelfworn y la frase Your collection, back on the shelf junto a una caja de CD transparente gastada y un tomo de manga con tapas inventadas', locale: 'es_AR', alternate_locale: 'en_US', noscript_title: 'Shelfworn — Tu colección, de vuelta en el estante', noscript_description: 'Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música y cómics en un estante 3D de discos y libros que podés agarrar, escuchar y leer.', noscript_javascript: 'La colección interactiva de esta página necesita JavaScript.', artists: 'otras personas' }
+  en: { path: '/', title: 'Shelfworn — Your collection, back on the shelf', description: 'Shelfworn is a free app for Windows and Android that turns your music, comic and book files into a 3D shelf of CDs and books you can pick up, play and read.', share_alt: 'The Shelfworn logo and Your collection, back on the shelf beside a worn clear CD case and a manga volume with made-up covers', locale: 'en_US', alternate_locale: 'es_AR', noscript_title: 'Shelfworn — Your collection, back on the shelf', noscript_description: 'Shelfworn is a free app for Windows and Android that turns your music, comic and book files into a 3D shelf of CDs and books you can pick up, play and read.', noscript_javascript: 'The interactive collection on this page needs JavaScript.', artists: 'other people' },
+  es: { path: '/es/', title: 'Shelfworn — Tu colección, de vuelta en el estante', description: 'Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música, cómics y libros en un estante 3D de discos y libros que podés agarrar, escuchar y leer.', share_alt: 'El logo de Shelfworn y la frase Your collection, back on the shelf junto a una caja de CD transparente gastada y un tomo de manga con tapas inventadas', locale: 'es_AR', alternate_locale: 'en_US', noscript_title: 'Shelfworn — Tu colección, de vuelta en el estante', noscript_description: 'Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música, cómics y libros en un estante 3D de discos y libros que podés agarrar, escuchar y leer.', noscript_javascript: 'La colección interactiva de esta página necesita JavaScript.', artists: 'otras personas' }
 }
 const support = await read('support.json')
 /** @param {'en' | 'es'} lang */
 function page(lang) {
   const words = languages[lang]
   const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${words.path}`, downloadUrl: [support.links.windows, support.links.android].filter(Boolean), sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
-  const noscript_support = support.sponsors ? ` · <a href="${support.sponsors}">${SAYS[lang].donate}</a>` : ''
+  const primarySupport = support.links?.fourthwall || support.links?.sponsors || support.sponsors
+  const noscript_support = primarySupport ? ` · <a href="${primarySupport}">${support.links?.fourthwall ? SAYS[lang].support_card_paypal : SAYS[lang].donate}</a>` : ''
   const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
   return template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, string>} */ (values)[key] ?? (() => { throw new Error(`Unknown page value: ${key}`) })()))
     .replace(/(<(\w+)[^>]* data-say="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, opens, _tag, key, closes) => opens + SAYS[lang][/** @type {keyof typeof SAYS.en} */ (key)].replace('{artists}', words.artists) + closes)

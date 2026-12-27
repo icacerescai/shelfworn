@@ -7,6 +7,11 @@ Shelfworn is free software, under the [GPL, version 3 or later](../LICENSE) (`GP
 | What | Licence | What for |
 | --- | --- | --- |
 | [three.js](https://github.com/mrdoob/three.js) | MIT | WebGL, the only library of the page |
+| [libarchive 3.8.12](https://github.com/libarchive/libarchive) with [liblzma 5.8.5](https://tukaani.org/xz/), [zlib 1.4](https://zlib.net/) and [bzip2 1.0.6](https://sourceware.org/bzip2/), compiled to WebAssembly by `tools/build-libarchive-wasm.mjs` | [BSD-2-Clause](../licenses/libarchive.txt), [0BSD](../licenses/xz.txt), [zlib](../licenses/zlib.txt), [bzip2](../licenses/bzip2.txt) | streaming CBR (RAR4, RAR5), CB7 (7-Zip) and compressed CBT archives without UnRAR |
+| [PDF.js (`pdfjs-dist`)](https://github.com/mozilla/pdf.js), with OpenJPEG, PDFium JBIG2 and QCMS (without QuickJS sandbox) | [Apache-2.0](../licenses/apache-2.0.txt), BSD-2-Clause, BSD-3-Clause, MIT | rendering PDF pages on demand by byte ranges |
+| Liberation Sans 1.07.4, by Red Hat and Ascender, inside `pdfjs-dist`; [its source](https://packages.debian.org/source/bookworm/fonts-liberation) | GPL-2.0 with font exceptions, in its `LICENSE_LIBERATION` | the letters of a PDF that uses Helvetica or Arial and does not bring them, where the system has none like them |
+| The Foxit fonts, from PDFium, inside `pdfjs-dist`; [their source](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/core/fxge/fontdata/chromefontdata/) | BSD-3-Clause, in its `LICENSE_FOXIT` | the symbols of a PDF that does not bring them, and its Times and Courier where the system has none |
+| [core-js 3.51.0](https://github.com/zloirock/core-js), inside the build of PDF.js for older browsers | [MIT](../licenses/core-js.txt) | PDF on a phone whose WebView is behind; only in the Android app |
 | [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR), its idea to stretch | [MIT](../licenses/fsr1.txt) | the picture on screens larger than 1080p |
 | [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), with fewer characters | [SIL Open Font License 1.1](../public/font/OFL.txt) | the letters of the controls and of some discs |
 | [Atkinson Hyperlegible](https://github.com/googlefonts/atkinson-hyperlegible), with fewer characters | [SIL Open Font License 1.1](../public/font/OFL-atkinson-hyperlegible.txt) | the letters of some discs |

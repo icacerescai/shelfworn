@@ -100,7 +100,6 @@ function translateMusic() {
   const both = onScreen === null && !$('comics-part').hidden
   $('music-title').dataset.word = both ? 'where_collection' : 'where_music'
   $('only-reads').dataset.word = both ? 'all_only_read' : 'only_reads'
-  $('music-medium').hidden = !both
   for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
   path.placeholder = words.or_write
   path.setAttribute('aria-label', words.or_write)
@@ -222,6 +221,25 @@ function lineOf({ path, trouble, closed, skipped = [] }) {
   return { path, on: true, says: [problem, ...links].filter(Boolean).join(' '), wrong: Boolean(trouble || links.length) }
 }
 
+/** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<{ phase: string, volumes: number, folders: unknown[] } | null>} */
+const comicsTold = () => fetch('/api/comics', { method: 'POST', body: '{}' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+/** The first folders chosen are the whole collection's: comics and books are looked for in them too, unless theirs were chosen apart. @param {string[]} folders */
+async function shareWithComics(folders) {
+  const told = await comicsTold()
+  if (told?.folders?.length === 0) await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders }) }).catch(() => null)
+}
+/** Whether there are comics or books to show, waiting while they are read. @param {number} mine */
+async function comicsFound(mine) {
+  for (;;) {
+    const told = await comicsTold()
+    if (mine !== turn) return false
+    if (told?.volumes) return true
+    if (told?.phase !== 'looking' && told?.phase !== 'reading') return false
+    say(words.comics_looking)
+    await wait(300)
+  }
+}
+
 /** Follows the reading until it ends; then the collection is shown anew. @param {number} mine @param {number | null} version the discs already on screen @param {boolean} [closeIfSame] */
 async function follow(mine, version, closeIfSame = false) {
   busy = true
@@ -249,6 +267,9 @@ async function follow(mine, version, closeIfSame = false) {
       $('look').hidden = true
       if (s.discs && s.version !== version) return location.reload()
       if (s.discs && closeIfSame && version !== null) return dialog.close()
+      // The first time with no music at all: a shelf of comics or books opens the same way.
+      if (!s.discs && version === null && (await comicsFound(mine))) return location.reload()
+      if (mine !== turn) return
       return say(s.discs ? words.nothing_new : words.no_music)
     }
     if (s.total) Object.assign(bar, { max: s.total, value: s.read })
@@ -416,7 +437,9 @@ $('done').addEventListener('click', async () => {
     }
   }
   try {
+    const first = !savedFolders.length
     await ask('/folders', { folders: chosen })
+    if (first && onScreen === null) await shareWithComics(chosen)
   } catch {
     if (mine !== turn) return
     busy = false

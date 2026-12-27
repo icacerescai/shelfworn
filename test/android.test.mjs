@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import { mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -186,13 +187,34 @@ test('the page made for Android asks for nothing outside, and carries the licenc
   const html = await readFile(join(web, 'index.html'), 'utf8')
   assert.match(html, /content-security-policy" content="default-src 'none'/)
   assert.doesNotMatch(html, /importmap|https?:\/\//)
-  for (const file of ['src/main.js', 'src/painter.js', 'library.js', 'models/case.glb', 'models/double.glb', 'font/schibsted-grotesk.woff2', 'font/literata-latin.woff2']) assert.ok((await stat(join(web, file))).size > 1000, file)
+  for (const file of ['src/main.js', 'src/painter.js', 'library.js', 'vendor/shelfworn-archive.wasm', 'vendor/pdfjs/build/pdf.min.mjs', 'vendor/pdfjs/build/pdf.worker.min.mjs', 'vendor/pdfjs/wasm/openjpeg.wasm', 'models/case.glb', 'models/double.glb', 'font/schibsted-grotesk.woff2', 'font/literata-latin.woff2']) assert.ok((await stat(join(web, file))).size > 1000, file)
   assert.doesNotMatch(await readFile(join(web, 'src/main.js'), 'utf8'), /stages print/, 'it carries the log of a build made to be measured')
   const licences = await readFile(join(web, 'licences.txt'), 'utf8')
   assert.ok(licences.startsWith(`Shelfworn ${version}\n`))
-  for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/]) assert.match(licences, what)
+  for (const what of [/GNU GENERAL PUBLIC LICENSE/, /three\.js authors/i, /Feross/, /libarchive 3\.8\.12/i, /XZ Utils/i, /zlib 1\.4/i, /bzip2 1\.0\.6/i, /OpenJPEG/i, /PDFium/i, /Denis Pushkarev/, /SIL OPEN FONT LICENSE/i, /Apache License/, /B-Side contributors/, /LIBERATION FONT SOFTWARE/, /Liberation Sans 1\.07\.4.*https:\/\/packages\.debian\.org\//, /Foxit.*https:\/\/pdfium\.googlesource\.com\//, /Copyright 2014 PDFium Authors/]) assert.match(licences, what)
   // Whatever else esbuild puts in one day has to be named there too.
   assert.deepEqual(inside, ['base64-js', 'buffer', 'ieee754', 'three'])
+})
+
+test('a PDF opens where the WebView is behind: on Android 8 and 9 it stays at 138', async () => {
+  const web = join(root, 'web-behind')
+  await buildPage(web)
+  const at = (/** @type {string} */ file) => JSON.stringify(pathToFileURL(join(web, 'vendor/pdfjs/build', file)).href)
+  // In a process of its own, without what came to V8 after 138, whatever this Node has.
+  const { status, stdout, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    for (const [of, names] of [[Map.prototype, ['getOrInsert', 'getOrInsertComputed']], [WeakMap.prototype, ['getOrInsert', 'getOrInsertComputed']], [Uint8Array.prototype, ['toHex', 'toBase64', 'setFromHex', 'setFromBase64']], [Uint8Array, ['fromHex', 'fromBase64']], [Math, ['sumPrecise']]]) for (const name of names) delete of[name]
+    globalThis.DOMMatrix ??= class {}
+    const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 90 120] /Contents 4 0 R >>', '<< /Length 13 >>\\nstream\\n0 0 9 9 re f \\nendstream']
+    const pdf = await import(${at('pdf.min.mjs')})
+    pdf.GlobalWorkerOptions.workerSrc = ${at('pdf.worker.min.mjs')}
+    const data = new TextEncoder().encode('%PDF-1.4\\n' + objects.map((o, i) => (i + 1) + ' 0 obj\\n' + o + '\\nendobj\\n').join('') + 'trailer\\n<< /Size 5 /Root 1 0 R >>\\n%%EOF')
+    const book = await pdf.getDocument({ data, verbosity: 0 }).promise
+    const page = await book.getPage(1)
+    console.log(book.numPages, page.view.join(' '), (await page.getOperatorList()).fnArray.length > 0)
+    process.exit(0)
+  `], { encoding: 'utf8' })
+  assert.equal(status, 0, stderr.slice(-800))
+  assert.match(stdout, /^1 0 0 90 120 true$/m)
 })
 
 test('a report from a telephone says Android, and one from the PC says Windows', () => {

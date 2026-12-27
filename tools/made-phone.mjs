@@ -14,10 +14,12 @@ import { flacFile, wordsFile } from './made.mjs'
 export const FOLDER = '/Internal storage/Music'
 /** Where its comics are, when it has them. */
 export const COMICS = '/Internal storage/Books'
+/** And a third one, when its books are apart. */
+export const NOVELS = '/Internal storage/Novels'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
 
-/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, reading?: number, internet?: number, comics?: string, profile?: string, names?: (i: number) => string[] }} [how] `comics`: a folder of this PC that the telephone has too; `profile`: a browser's from before, kept; `internet`: milliseconds that each lookup takes to answer that nothing is known, instead of having no connection; `reading`: milliseconds that each answer about the files takes, as Android's do; `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
-export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, reading = 0, internet = 0, comics, profile: before, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
+/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, reading?: number, internet?: number, comics?: string, books?: string, beside?: string, profile?: string, names?: (i: number) => string[] }} [how] `comics`, `books`: folders of this PC that the telephone has too; `beside`: one whose contents are put beside the discs, inside the music's folder; `profile`: a browser's from before, kept; `internet`: milliseconds that each lookup takes to answer that nothing is known, instead of having no connection; `reading`: milliseconds that each answer about the files takes, as Android's do; `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
+export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, reading = 0, internet = 0, comics, books, beside, profile: before, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-android-'))
   const [web, music, profile] = ['web', 'Music', 'profile'].map((name) => (name === 'profile' && before) || join(root, name))
 
@@ -26,6 +28,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   const covers = await readdir(drawn)
   /** @type {Buffer[]} */
   const large = cover ? await Promise.all(covers.map((name) => sharp(join(drawn, name)).resize(cover, cover).jpeg({ quality: 90 }).toBuffer())) : []
+  if (beside) await cp(beside, music, { recursive: true })
   await Promise.all([given ? cp(given, web, { recursive: true }) : buildPage(web), ...Array.from({ length: discs }, async (_, i) => {
     const dir = join(music, `Artist ${String(i % 17).padStart(2, '0')}`, `${1970 + (i % 50)} - Album ${i}`)
     await mkdir(dir, { recursive: true })
@@ -47,7 +50,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     const { pathname, searchParams } = new URL(req.url ?? '/', 'http://here')
     const send = (/** @type {number} */ status, /** @type {string | Uint8Array} */ body, type = 'application/json', more = {}) => void res.writeHead(status, { 'content-type': type, ...more }).end(body)
     const path = searchParams.get('path') ?? ''
-    const [, dir, folder] = /** @type {[string, string, string][]} */ ([['', music, FOLDER], ...(comics ? [['', comics, COMICS]] : [])]).find(([, , at]) => path === at || path.startsWith(`${at}/`)) ?? []
+    const [, dir, folder] = /** @type {[string, string, string][]} */ ([['', music, FOLDER], ...(comics ? [['', comics, COMICS]] : []), ...(books ? [['', books, NOVELS]] : [])]).find(([, , at]) => path === at || path.startsWith(`${at}/`)) ?? []
     const inside = Boolean(folder)
     const file = folder ? join(String(dir), path.slice(folder.length)) : music
     const says = async (/** @type {string} */ at) => {
@@ -114,7 +117,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     /** The disc: whether it can be reached, whether it is held, and the seconds each movement of the hand was. */
     reached: false, held: false, tape: 100, turns: /** @type {number[]} */ ([]),
     place: () => phone.held ? phone.at : phone.at + (phone.playing ? (performance.now() - phone.since) / 1000 : 0),
-    now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
+    now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.songs[phone.index]?.albumId ?? phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
     move(/** @type {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} */ to) {
       Object.assign(phone, { at: phone.place(), ...to, since: performance.now() })
       void tellPage({ event: 'now', ...phone.now() })
@@ -139,6 +142,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
       }
       return phone.ready ? phone.ready.then(start) : start()
     }
+    // A new order around the song that sounds, which goes on.
+    if (how.do === 'line' && phone.songs[phone.index]?.id === how.tracks[how.index]?.id) Object.assign(phone, { songs: how.tracks, index: how.index })
     if (how.do === 'artwork') phone.artwork = how.jpeg
     if (how.do === 'pause') phone.move({ playing: false, loading: false })
     if (how.do === 'resume') phone.move({ playing: true, loading: false })

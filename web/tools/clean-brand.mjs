@@ -908,7 +908,7 @@ function makeCarouselShots(lang) {
   const pre = lang === 'es' ? 'carousel' : 'carousel-en'
   const copy = lang === 'es'
     ? {
-        h1: 'Discos, cómics y manga juntos.',
+        h1: 'Discos, cómics y libros juntos.',
         h2: 'Cada tomo con su grosor real.',
         h3: 'Abrilo y empezá a leer.',
         h4: 'Escuchá un disco mientras leés.',
@@ -917,7 +917,7 @@ function makeCarouselShots(lang) {
         free: 'Gratis'
       }
     : {
-        h1: 'CDs, comics and manga together.',
+        h1: 'CDs, comics and books together.',
         h2: 'Every volume, its real thickness.',
         h3: 'Open it and start reading.',
         h4: 'Play a disc while you read.',
@@ -2378,7 +2378,7 @@ async function makeContactSheet() {
     [join(OUT_DIR, 'carousel-en-5.jpg'), 'Carousel EN 5 (1080x1350)'],
     [join(OUT_DIR, 'carousel-en-6.jpg'), 'Carousel EN 6 (1080x1350)']
   ]
-  await buildContactSheet(join(OUT_DIR, 'contact-sheet.jpg'), 'Shelfworn 0.5.0 — Launch Picture Set', entries, 4)
+  await buildContactSheet(join(OUT_DIR, 'contact-sheet.jpg'), 'Shelfworn 0.5.1 — Launch Picture Set', entries, 4)
 }
 
 /**
@@ -2487,7 +2487,7 @@ async function makeWebContactSheet() {
     [join(WEB_OUT_DIR, 'launch-1440.png'), 'Website Fallback 1440 (0.5.0 copy)'],
     [join(WEB_OUT_DIR, 'launch-390.png'), 'Website Fallback 390 (0.5.0 copy)']
   ]
-  await buildContactSheet(join(WEB_OUT_DIR, 'contact-sheet.jpg'), 'Shelfworn 0.5.0 — Proposed Website & README Replacements', entries, 3)
+  await buildContactSheet(join(WEB_OUT_DIR, 'contact-sheet.jpg'), 'Shelfworn 0.5.1 — Proposed Website & README Replacements', entries, 3)
 }
 
 await mkdir(OUT_DIR, { recursive: true })

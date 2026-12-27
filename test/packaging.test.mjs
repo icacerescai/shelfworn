@@ -46,11 +46,43 @@ test('the installer leaves out sharp and everything sharp needs, none of which t
   for (const name of Object.keys(dependencies)) if (name !== 'sharp') assert.ok(!out.has(name), name)
 })
 
+test('of what a library only brings along, nothing goes in the installer', async () => {
+  const lock = JSON.parse(await read('package-lock.json')).packages
+  const { dependencies } = JSON.parse(await read('package.json'))
+  const used = Object.keys(dependencies).filter((name) => name !== 'sharp')
+  /** Whatever comes with those that the page does use: it draws with them alone. */
+  const brought = new Set()
+  /** @param {string} name */
+  const walk = (name) => {
+    const entry = lock[`node_modules/${name}`]
+    for (const next of Object.keys({ ...entry?.dependencies, ...entry?.optionalDependencies })) {
+      if (brought.has(next) || used.includes(next)) continue
+      brought.add(next)
+      walk(next)
+    }
+  }
+  for (const name of used) walk(name)
+  assert.ok(brought.has('@napi-rs/canvas-win32-x64-msvc'), 'the lock no longer shows what pdfjs-dist brings')
+  const [, listed] = /'!node_modules\/\{([^}]+)\}\/\*\*'/.exec(await read('electron-builder.yml')) ?? []
+  const out = new Set(listed?.split(','))
+  for (const name of brought) assert.ok(out.has(name) || out.has(name.split('/')[0]), `${name} would go in the installer`)
+})
+
 test('the licences name what is built with, and esbuild is one of them', async () => {
   const licences = await read('docs/licences.md')
   const { devDependencies } = JSON.parse(await read('package.json'))
   assert.ok('esbuild' in devDependencies)
   for (const name of ['esbuild', 'emnapi', 'tslib', 'detect-libc', 'semver']) assert.match(licences, new RegExp(name, 'i'), name)
+})
+
+test('the fonts that go with PDF.js are named with their licence and where their source is', async () => {
+  const licences = await read('docs/licences.md')
+  const fonts = (await readdir(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url))).sort()
+  for (const [family, source] of [['Liberation', /Liberation Sans 1\.07\.4.*https:\/\/packages\.debian\.org\/source\/bookworm\/fonts-liberation/], ['Foxit', /Foxit.*https:\/\/pdfium\.googlesource\.com\/pdfium/]]) {
+    assert.ok(fonts.some((name) => name.startsWith(/** @type {string} */ (family))) && fonts.includes(`LICENSE_${String(family).toUpperCase()}`), `${family} is not there any more, and need not be named`)
+    assert.match(licences, /** @type {RegExp} */ (source))
+  }
+  assert.deepEqual(fonts.filter((name) => !/^(?:Liberation|Foxit|LICENSE_)/.test(name)), [], 'others that nobody has named')
 })
 
 test('nothing of trials, and no notes, is where the installer takes everything', async () => {

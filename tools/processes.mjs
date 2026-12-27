@@ -36,10 +36,10 @@ export function watchProcesses(pid) {
 
 /**
  * Runs in the page, before anything else: counts what the page has on the graphics card, from what it asks for. In
- * `cardHas()`, megabytes of textures, of the buffers it draws in and of shapes, and how many there are of each.
+ * `cardHas()`, megabytes of textures, of the buffers it draws in, of shapes and of drawings that are not in the page, and how many there are of each.
  */
 export function countCard() {
-  /** @type {Map<object, { mb: number, of: 'textures' | 'targets' | 'shapes' }>} */
+  /** @type {Map<object, { mb: number, of: 'textures' | 'targets' | 'shapes', whole?: boolean }>} `whole`: its smaller sizes are counted already */
   const all = new Map()
   const P = /** @type {any} */ (WebGL2RenderingContext.prototype)
   /** Bytes of each pixel. @type {Record<number, number>} */
@@ -62,16 +62,29 @@ export function countCard() {
     put(bound(gl, target), mbOf(format, w * h), 'textures', level > 0 || target !== 0x0de1)
   })
   over('compressedTexImage2D', (gl, a) => put(bound(gl, a[0]), (a[6]?.byteLength ?? 0) / 1e6, 'textures', a[1] > 0))
-  over('texStorage2D', (gl, [target, levels, format, w, h]) => put(bound(gl, target), mbOf(format, w * h) * (levels > 1 ? 4 / 3 : 1) * (target === 0x8513 ? 6 : 1), 'textures'))
+  over('texStorage2D', (gl, [target, levels, format, w, h]) => {
+    const what = bound(gl, target)
+    put(what, mbOf(format, w * h) * (levels > 1 ? 4 / 3 : 1) * (target === 0x8513 ? 6 : 1), 'textures')
+    if (what) Object.assign(all.get(what) ?? {}, { whole: true })
+  })
   over('texStorage3D', (gl, [target, levels, format, w, h, d]) => put(bound(gl, target), mbOf(format, w * h * d) * (levels > 1 ? 4 / 3 : 1), 'textures'))
   over('generateMipmap', (gl, [target]) => {
     const it = all.get(bound(gl, target))
-    if (it) it.mb *= 4 / 3
+    if (it && !it.whole) Object.assign(it, { mb: (it.mb * 4) / 3, whole: true })
   })
   over('renderbufferStorage', (gl, [, format, w, h]) => put(gl.getParameter(gl.RENDERBUFFER_BINDING), mbOf(format, w * h), 'targets'))
   over('renderbufferStorageMultisample', (gl, [, samples, format, w, h]) => put(gl.getParameter(gl.RENDERBUFFER_BINDING), mbOf(format, w * h * Math.max(1, samples)), 'targets'))
   over('bufferData', (gl, [target, data]) => put(gl.getParameter(target === 0x8893 ? gl.ELEMENT_ARRAY_BUFFER_BINDING : target === 0x8a11 ? gl.UNIFORM_BUFFER_BINDING : gl.ARRAY_BUFFER_BINDING), (typeof data === 'number' ? data : data?.byteLength ?? 0) / 1e6, 'shapes'))
   for (const name of ['deleteTexture', 'deleteRenderbuffer', 'deleteBuffer']) over(name, (_, [what]) => void all.delete(what))
+  // The drawings the page makes by itself, which on most computers are on the card too.
+  /** @type {WeakRef<HTMLCanvasElement>[]} */
+  const drawings = []
+  const own = document.createElement.bind(document)
+  document.createElement = /** @type {any} */ ((/** @type {string} */ name, /** @type {any[]} */ ...more) => {
+    const e = own(name, ...more)
+    if (e instanceof HTMLCanvasElement) drawings.push(new WeakRef(e))
+    return e
+  })
   let pictures = 0
   const ask = requestAnimationFrame
   let drew = false
@@ -83,7 +96,8 @@ export function countCard() {
   })
   Object.assign(window, {
     cardHas() {
-      const has = { textures: 0, targets: 0, shapes: 0, many: all.size, pictures }
+      const has = { textures: 0, targets: 0, shapes: 0, drawings: 0, many: all.size, pictures }
+      for (const c of drawings.map((r) => r.deref())) if (c && !c.isConnected) has.drawings += (c.width * c.height * 4) / 1e6
       for (const { mb, of } of all.values()) has[of] += mb
       return Object.fromEntries(Object.entries(has).map(([k, v]) => [k, Math.round(v)]))
     },

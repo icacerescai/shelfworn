@@ -57,7 +57,7 @@
 </nav>
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
 
-<section id="support-words" class="page" inert aria-labelledby="support-title">
+<section id="support-words" class="page" tabindex="0" inert aria-labelledby="support-title">
   <h1 id="support-title" data-say="support_title">Your collection, back on the shelf.</h1>
   <p data-say="support_why"></p>
   <div id="giving"></div>
@@ -71,7 +71,7 @@
   <h2 data-say="who"></h2>
   <p data-say="who_why"></p>
 </section>
-<section id="download-words" class="page" inert aria-labelledby="download-title">
+<section id="download-words" class="page" tabindex="0" inert aria-labelledby="download-title">
   <h1 id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h1>
   <p data-say="download_why"></p>
   <div id="get"></div>
@@ -86,6 +86,25 @@
     <p id="foot-support" class="foot-support" hidden></p>
     <p><a class="act" href="/credits.txt" data-say="credits"></a> · <a class="act" href="https://github.com/icacerescai/shelfworn/blob/main/docs/privacy.md" data-say="privacy"></a></p>
   </div>
+</section>
+<section id="thanks-words" class="page thanks-page" tabindex="0" inert aria-labelledby="thanks-title">
+  <div class="thanks-head">
+    <h1 id="thanks-title" data-say="thanks_title">The “Thank You” disc</h1>
+    <div class="thanks-controls">
+      <button id="thanks-play" type="button" class="thanks-btn" data-say="thanks_play">Play lofi</button>
+      <button id="thanks-close" type="button" class="thanks-btn side" data-say="thanks_back">Close case</button>
+    </div>
+  </div>
+  <p id="thanks-welcome" class="thanks-welcome" role="status" hidden data-say="thanks_immediate"></p>
+  <article class="isa-note" aria-labelledby="isa-note-kicker">
+    <p id="isa-note-kicker" class="isa-note-kicker" data-say="isa_note_kicker"></p>
+    <p data-say="isa_note_p1"></p>
+    <p data-say="isa_note_p2"></p>
+    <p class="isa-note-sign" data-say="isa_note_sign"></p>
+  </article>
+  <ul id="thanks-list" class="thanks-list"></ul>
+  <p id="thanks-next" class="thanks-next" data-say="thanks_next"></p>
+  <p class="thanks-credit"><a class="act" href="https://freemusicarchive.org/music/holiznacc0/public-domain-lofi" target="_blank" rel="noopener" id="thanks-licence"></a></p>
 </section>
 
 <nav id="views" data-label="views"></nav>
@@ -113,8 +132,8 @@
 <div id="door">
   <button id="enter" type="button" aria-describedby="enter-what">
     <span class="box" aria-hidden="true"><span class="box-word" data-say="enter_word"></span></span>
+    <span id="enter-what" aria-hidden="true" data-say="enter_what"></span>
   </button>
-  <p id="enter-what" class="sr-only" data-say="enter_what"></p>
   <button id="door-sound" type="button" aria-pressed="false">
     <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
     <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>

@@ -75,6 +75,12 @@ export const COMIC_BASE = /** @type {const} */ ({ width: 17.0, height: 26.0, nom
 /** From this page count onward a volume has a square glued spine; fewer pages are folded and stapled. */
 export const GLUED_PAGES = 60
 
+/** A book that is text has no leaves of its own to count: it is bound and at least this thick, as a novel is. */
+export const TEXT_BOOK_PAGES = 240
+
+/** The leaves it is made with. @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string }} volume */
+const bulkOf = (volume) => (volume.mode === 'text' ? Math.max(TEXT_BOOK_PAGES, effectivePages(volume)) : effectivePages(volume))
+
 /** Minimum glued spine thickness (cm) wide enough to carry legible spine lettering (~5 mm). */
 export const SPINE_NAME_MIN = 0.5
 
@@ -119,23 +125,23 @@ export function kindOf(volume) {
 
 /**
  * Binding style from page count: stapled fold for thin leaflets (< 60 pages), square glued spine from 60 pages onward.
- * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null }} volume
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string }} volume
  * @returns {Binding}
  */
 export function bindingOf(volume) {
-  return effectivePages(volume) >= GLUED_PAGES ? 'glued' : 'stapled'
+  return bulkOf(volume) >= GLUED_PAGES ? 'glued' : 'stapled'
 }
 
 /**
  * Computes physical thickness in centimetres from the volume's paper stock and real leaf count (2 pages per sheet) plus two covers.
  * - Manga (uncoated ~0.115 mm/sheet + 0.5 mm covers): 4p -> 0.073 cm, 24p -> 0.188 cm, 60p -> 0.395 cm, 200p -> 1.200 cm, 450p -> 2.638 cm.
  * - Comic/Book (coated ~0.075 mm/sheet + 0.45 mm covers): 4p -> 0.060 cm, 24p -> 0.135 cm, 60p -> 0.270 cm, 200p -> 0.795 cm, 450p -> 1.733 cm.
- * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null }} volume
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string }} volume
  * @returns {number}
  */
 export function thicknessOf(volume) {
   const kind = kindOf(volume)
-  const sheets = Math.max(1, Math.ceil(effectivePages(volume) / 2))
+  const sheets = Math.max(1, Math.ceil(bulkOf(volume) / 2))
   const stock = kind === 'manga' ? PAPER.manga : PAPER.coated
   return Number(clamp(stock.covers + sheets * stock.sheet, 0.05, 6.0).toFixed(4))
 }

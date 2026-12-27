@@ -11,6 +11,7 @@ import { dataFolder, openLibrary } from '../server/library/library.mjs'
 import { createLrclib } from '../server/library/lrclib.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { opensOutside } from '../src/links.js'
+import { fallenPage, tooMany } from './fallen.mjs'
 import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
@@ -36,6 +37,22 @@ ipcMain.on('shelfworn:quit', () => app.quit())
 
 /** @type {BrowserWindow | undefined} */
 let window
+let quitting = false
+/** Writes what the library still has to; there is none until it opens. @type {(() => Promise<void>) | null} */
+let settle = null
+/** `asked`: it is being written; `done`: nothing holds the app any more. */
+const parting = { asked: false, done: false }
+app.on('before-quit', (event) => {
+  quitting = true
+  if (!settle || parting.done) return
+  event.preventDefault()
+  if (parting.asked) return
+  parting.asked = true
+  void settle().catch(console.error).then(() => {
+    parting.done = true
+    app.quit()
+  })
+})
 
 /** @param {import('node:http').Server} server @returns {Promise<string>} its address */
 async function listen(server) {
@@ -59,6 +76,7 @@ async function choose(title) {
 async function start() {
   // Somebody who had B-Side already said where the music is.
   const library = await openLibrary({ data: DATA, before: BUILD ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
+  settle = () => library.settle()
   const comics = await openComics({ data: DATA })
   // Another one each time, and only this window has it.
   const key = randomBytes(32).toString('base64url')
@@ -119,13 +137,34 @@ async function start() {
   window.webContents.on('will-navigate', (event, url) => !sameOrigin(url, address) && event.preventDefault())
   window.webContents.on('will-redirect', (event, url) => !sameOrigin(url, address) && event.preventDefault())
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
-  let fell = 0
+  /** When the page fell, of late. @type {number[]} */
+  let falls = []
+  let gaveUp = false
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let recovery
+  window.webContents.on('did-navigate', (_, url) => { if (sameOrigin(url, address)) gaveUp = false })
   window.webContents.on('render-process-gone', (_, { reason, exitCode }) => {
     console.error(`The page fell: ${reason} ${exitCode}`)
-    if (++fell < 3) window?.reload()
+    if (quitting || !window || window.isDestroyed()) return
+    clearTimeout(recovery)
+    // Not even the page that says so can be shown.
+    if (gaveUp) {
+      dialog.showErrorBox('Shelfworn', `${reason} ${exitCode}\n\n${DATA}`)
+      return app.exit(1)
+    }
+    falls = [...falls.filter((at) => Date.now() - at < 5 * 60000), Date.now()]
+    gaveUp = tooMany(falls)
+    if (gaveUp) falls = []
+    const next = gaveUp ? fallenPage(address, app.getLocale()) : address
+    // Not from in here: while the page was still opening, what is asked for now goes with the one that fell.
+    recovery = setTimeout(() => { if (!quitting && window && !window.isDestroyed()) void window.loadURL(next).catch(() => {}) }, 200)
   })
   app.on('child-process-gone', (_, { type, reason, exitCode }) => console.error(`${type} fell: ${reason} ${exitCode}`))
-  await window.loadURL(address)
+  await window.loadURL(address).catch(async (error) => {
+    // If it fell as it opened it is on its way again, and that may be said a little after this.
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    if (!falls.length && !gaveUp) throw error
+  })
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()

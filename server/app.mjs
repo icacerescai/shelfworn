@@ -15,9 +15,9 @@ import { createKeep, createTurns } from './limits.mjs'
 import { browseAllowed, browseFolders, farEnd } from './library/scan.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/': 'public' }
+const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/vendor/pdfjs/': 'node_modules/pdfjs-dist', '/': 'public' }
 /** @type {Record<string, string>} */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' }
 
 /** What a report of a problem says of this PC: no name of it, nor of anybody. */
 const ABOUT = { version: JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version, windows: `${system()} ${release()}` }
@@ -27,7 +27,7 @@ const OUTSIDE = /^\/api\/(albums$|config$|(cover|disc-art|tracks|lyrics|audio)\/
 const WRITTEN = [...(await readFile(join(ROOT, 'public', 'index.html'), 'utf8')).matchAll(/<script(?![^>]*\ssrc=)[^>]*>([^]*?)<\/script>/g)].map(([, text]) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`)
 /** What the page may load, run and ask: only this server's, and what it makes itself (`blob:`). A worker goes by what comes with its own file. */
 const POLICY = [
-  "default-src 'none'", `script-src ${["'self'", ...WRITTEN].join(' ')}`, "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self' blob:", "font-src 'self'", "connect-src 'self' blob:", "media-src blob:",
+  "default-src 'none'", `script-src ${["'self'", "'wasm-unsafe-eval'", ...WRITTEN].join(' ')}`, "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self' blob:", "font-src 'self'", "connect-src 'self' blob:", "media-src blob:",
   "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"
 ].join('; ')
 /** Part of every file's tag: a browser told that its copy is still good goes on with the policy it came with. */
@@ -107,7 +107,7 @@ export function rangeOf(range, size) {
  * @param {(bytes: Buffer, side: number) => Promise<{ bytes: Buffer, type: string }>} [options.shrink]
  * @param {number} [options.coverTimeout] maximum wait for a cover read
  * @param {typeof browseFolders} [options.folderBrowser] @param {typeof farEnd} [options.folderTarget]
- * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
+ * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'setKind' | 'readRange' | 'bookMeta' | 'bookChapter' | 'bookResource' | 'progress'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
  */
 export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, comics, choose = async () => null, coverTimeout = SLOW, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
   let windows = 0
@@ -201,6 +201,9 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         const body = await sent(65536)
         if (body === TOO_LARGE) return send(413, { error: 'too large' })
         if (path === '/api/comics/folders') await comics.setFolders(body.folders)
+        else if (path === '/api/comics/kind') {
+          if (!comics.setKind || !(await comics.setKind(body.id, body.kind))) return send(400, { error: 'invalid kind' })
+        }
         else if (path === '/api/comics/refresh') void comics.refresh()
         else if (path === '/api/comics') comics.glance()
         else return send(404, { error: 'not found' })
@@ -272,6 +275,47 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
           return send(504, { error: 'cover timed out' })
         }
         return cover ? send(200, cover.bytes, cover.type, size ? WEEK : 'private, max-age=3600') : send(404, { error: 'no cover' })
+      }
+      if (path.startsWith('/api/book/')) {
+        const [, , , id, kind = '', ...rest] = path.split('/')
+        if (!comics || !id) return send(404, { error: 'not found' })
+        const done = await pages.take()
+        if (!done) return send(503, { error: 'busy' })
+        res.on('close', done).setTimeout(SLOW * 2, () => void res.destroy())
+        if (res.destroyed) return done()
+        if (kind === 'meta' && comics.bookMeta) {
+          const meta = await comics.bookMeta(id).catch(() => null)
+          return meta ? send(200, meta) : send(404, { error: 'not found' })
+        }
+        if (kind === 'chapter' && comics.bookChapter && /^\d{1,5}$/.test(rest[0] ?? '')) {
+          const ch = await comics.bookChapter(id, Number(rest[0])).catch(() => null)
+          return ch ? send(200, ch) : send(404, { error: 'not found' })
+        }
+        if (kind === 'res' && comics.bookResource && rest.length) {
+          const href = rest.join('/')
+          const asset = await comics.bookResource(id, href).catch(() => null)
+          return asset ? send(200, asset.bytes, asset.type) : send(404, { error: 'not found' })
+        }
+        return send(404, { error: 'not found' })
+      }
+      if (path.startsWith('/api/comic-progress/')) {
+        const id = path.slice('/api/comic-progress/'.length)
+        if (!comics?.progress || !id || id.includes('/')) return send(404, { error: 'not found' })
+        return send(200, comics.progress(id))
+      }
+      if (path.startsWith('/api/comic-range/')) {
+        const id = path.slice('/api/comic-range/'.length)
+        const from = Number(url.searchParams.get('from') ?? '0')
+        const length = Number(url.searchParams.get('length') ?? '0')
+        if (!comics?.readRange || !id || id.includes('/')) return send(404, { error: 'not found' })
+        const done = await pages.take()
+        if (!done) return send(503, { error: 'busy' })
+        res.on('close', done).setTimeout(SLOW * 2, () => void res.destroy())
+        if (res.destroyed) return done()
+        const chunk = await comics.readRange(id, from, length).catch(() => null)
+        if (!chunk) return send(404, { error: 'not found' })
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'x-size': String(chunk.size), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+        return void res.end(chunk.bytes)
       }
       if (path.startsWith('/api/comic/')) {
         const [, , , id, n = ''] = path.split('/')

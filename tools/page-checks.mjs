@@ -1,0 +1,82 @@
+// The checks of the page that check.yml runs, in parts that each take a runner of their own. To add one, write its command
+// in a part: one that is not too long, as what takes longest is what a pull request waits for. They run one after another
+// and stop at the first that fails. A new part is also named in the matrix of the job `page` of check.yml.
+//
+//   node tools/page-checks.mjs keys
+import { spawnSync } from 'node:child_process'
+import { appendFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+
+/** @type {Record<string, string[]>} */
+export const PARTS = {
+  keys: [
+    'node tools/keyboard-flow.mjs',
+    'node tools/controller-flow.mjs',
+    'node tools/menu-controller.mjs --shots',
+    'node tools/help-fits.mjs',
+    'node tools/double-motion.mjs'
+  ],
+  looks: [
+    'node tools/menu-live-video.mjs',
+    'node tools/clearance.mjs',
+    'node tools/still.mjs',
+    'node tools/contrast.mjs',
+    'node tools/sliders.mjs',
+    'node tools/fling.mjs',
+    'node tools/fling.mjs --discs 500 --skin classic',
+    // The disc of 0.3.2 is made from its own source.
+    'git fetch --depth 1 origin tag v0.3.2',
+    'node tools/rim.mjs'
+  ],
+  hand: [
+    'node tools/scratch.mjs',
+    'node tools/swipe.mjs',
+    'node tools/opening.mjs',
+    'node tools/android.mjs --shots',
+    'node tools/android-remote.mjs'
+  ],
+  zoom: ['node tools/zoom.mjs'],
+  // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
+  trouble: ['node tools/trouble.mjs', 'node tools/fallen.mjs'],
+  more: [
+    // Closer than normal the discs still go by, with a finger and with what a PC has.
+    'node tools/closer.mjs --only phone',
+    'node tools/closer.mjs --only pc',
+    'node tools/first-covers.mjs --lookups',
+    'node tools/lyrics-finger.mjs'
+  ],
+  // Music, comics and books on one shelf, and what is taken at random.
+  shelves: [
+    'node tools/media.mjs',
+    'node tools/shuffle.mjs'
+  ],
+  // A volume taken out, read and put back, and the trial page of each way of reading.
+  reading: [
+    'node tools/comics/walk.mjs',
+    'node tools/reader/check.mjs'
+  ],
+  // What the volumes take of the card and of the memory.
+  memory: [
+    'node tools/comics/kept.mjs',
+    'node tools/comics/asleep.mjs'
+  ]
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const part = process.argv[2] ?? ''
+  if (!Object.hasOwn(PARTS, part)) throw new Error(`no part is called '${part}': there are ${Object.keys(PARTS).join(', ')}`)
+  for (const command of PARTS[part]) {
+    const [program, ...args] = command.split(' ')
+    console.log(`::group::${command}`)
+    const from = performance.now()
+    const { status } = spawnSync(program === 'node' ? process.execPath : program, args, { stdio: 'inherit' })
+    console.log('::endgroup::')
+    const line = `${status === 0 ? 'ok' : 'FAILED'} ${((performance.now() - from) / 1000).toFixed(0)} s: ${command}`
+    console.log(line)
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${line}\n`)
+    if (status !== 0) {
+      console.log(`::error::${command} failed`)
+      process.exit(1)
+    }
+  }
+}

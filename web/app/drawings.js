@@ -63,14 +63,26 @@ const comics = () => `<rect x="5" y="18" width="86" height="64" rx="4" fill="#5c
   <ellipse cx="67.5" cy="59" rx="10" ry="6" fill="${CREAM}" stroke="${INK}" stroke-width="1.4"/>
   <path d="M63 64l-2 4 5-3z" fill="${CREAM}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`
 
+const books = () => `<path d="M54 82v11l4.5-3.2L63 93V82z" fill="${PINK}"/>
+  <path d="M25 8h48a4 4 0 0 1 4 4v72H25a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="#5c5168" stroke="#7d7089"/>
+  <path d="M25 8h7v76h-7a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="#453a50"/>
+  <path d="M32 8v68" stroke="${INK}" stroke-width="1.6"/>
+  <path d="M25 75h51v8H25a4 4 0 0 1 0-8z" fill="${CREAM}"/>
+  <path d="M26 78.5h49M26 81h49" stroke="#cfc3b4" stroke-width="1"/>
+  <path d="M19 78a6 6 0 0 0 6 6h52" fill="none" stroke="#7d7089" stroke-width="1.4"/>
+  <rect x="40" y="19" width="29" height="20" rx="2" fill="${CREAM}"/>
+  <path d="M45 26h19M45 32h13" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M40 48h29" stroke="#f6a66b" stroke-width="2" stroke-linecap="round"/>
+  <path d="M40 55h18" stroke="${CREAM}" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>
+  <path d="M22 22h7M22 62h7" stroke="#f6a66b" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`
+
 /** Further on: only the outline of each thing, and what tells it apart. */
 const outline = (/** @type {string} */ edge, /** @type {string} */ inside) => `<g fill="none" stroke="#857a8e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><g stroke-dasharray="3.5 3.5">${edge}</g>${inside}</g>`
 
 /** @type {Record<string, () => string>} */
 const DRAWINGS = {
-  cds, comics, looks, cassettes, vinyl, android,
+  cds, comics, books, looks, cassettes, vinyl, android,
   video: () => outline('<rect x="9" y="5" width="46" height="62" rx="3"/>', '<path d="M15 5v62M28 27l15 9-15 9z"/>'),
-  books: () => outline('<path d="M14 8h36a3 3 0 0 1 3 3v56H14a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z"/>', '<path d="M9 62a5 5 0 0 1 5-5h39M23 21h20M23 28h13"/>'),
   games: () => outline('<path d="M19 33h26c9 0 13 10 14 21 1 9-3 13-7 13-5 0-7-9-11-9H23c-4 0-6 9-11 9-4 0-8-4-7-13 1-11 5-21 14-21z"/>', '<path d="M20 40v10M15 45h10"/><circle cx="42" cy="48" r="1.8"/><circle cx="48" cy="42" r="1.8"/>')
 }
 /** @param {string} id @param {string} box */

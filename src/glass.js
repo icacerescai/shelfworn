@@ -5,7 +5,7 @@
 // that the glass can stay light. Nothing outside its shape changes: the discs are what is looked at.
 import { ROOM } from './shaders.js'
 
-const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #note, dialog:not(#help):not(#menu)'
+const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, dialog:not(#help):not(#menu)'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
@@ -127,7 +127,8 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       if (records.some((r) => r.attributeName && /** @type {Element} */ (r.target).getAttribute(r.attributeName) !== r.oldValue)) stir()
     })
   ]
-  for (const e of [document.body, ...document.querySelectorAll(`${PIECES}, #close-up`)]) {
+  // Opening the menu changes the opacity of the controls behind it.
+  for (const e of [document.body, ...document.querySelectorAll(`${PIECES}, #close-up, #menu`)]) {
     states.observe(e, { attributes: true, attributeFilter: ['class', 'open', 'hidden'], attributeOldValue: true })
     if (e !== document.body) sizes.observe(e)
   }

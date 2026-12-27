@@ -83,7 +83,7 @@ function installDom() {
     ['asking', 'small'], ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'],
     ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
     ['stuck', 'dialog'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'],
-    ['music-title', 'h1'], ['music-medium', 'h2'], ['only-reads', 'p'], ['comics-part', 'section']
+    ['music-title', 'h1'], ['only-reads', 'p'], ['comics-part', 'section']
   ]) makeEl(tag, id)
   // As in index.html: the part for comics shows only when the page says there are comics.
   byId.get('comics-part').hidden = true
@@ -258,27 +258,51 @@ test('Music folders -> Show my collection does not reload or stop playback when 
   assert.equal(reloads, 1, 'first run reloads once discs are ready')
 })
 
+test('the first folders chosen are searched for comics and books too, unless theirs were chosen apart', async () => {
+  const { openMusic } = await import('../src/library.js')
+  for (const [theirs, shared] of /** @type {const} */ ([[[], [['D:\\Collection']]], [[{ path: 'E:\\Comics' }], []]])) {
+    byId.get('music').close()
+    /** @type {string[][]} */
+    const given = []
+    let phase = 'new'
+    globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ options) => {
+      const said = JSON.parse(options?.body ?? '{}')
+      if (url === '/api/comics') return new Response(JSON.stringify({ phase: 'ready', volumes: 0, folders: theirs }))
+      if (url === '/api/comics/folders') given.push(said.folders)
+      if (url === '/api/library/find') return new Response('[]')
+      if (url === '/api/library/folders') phase = 'ready'
+      return new Response(JSON.stringify({ phase, folders: phase === 'ready' ? [{ path: 'D:\\Collection' }] : [], discs: 0, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }))
+    })
+    await openMusic(WORDS.en, null)
+    byId.get('path').value = 'D:\\Collection'
+    byId.get('path').dispatchEvent({ type: 'change' })
+    byId.get('done').click()
+    await new Promise((r) => setTimeout(r, 40))
+    assert.deepEqual(given, shared)
+  }
+})
+
 test('the first time, with comics too, the panel is for the whole collection; later it is for the music', async () => {
   byId.get('music').close()
   const status = { phase: 'ready', folders: [{ path: 'D:\\Music' }], discs: 0, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }
   globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify(status)))
   const { openMusic } = await import('../src/library.js')
-  const parts = () => [byId.get('music-title').dataset.word, byId.get('music-medium').hidden, byId.get('only-reads').dataset.word]
+  const parts = () => [byId.get('music-title').dataset.word, byId.get('only-reads').dataset.word]
 
   byId.get('comics-part').hidden = false
   await openMusic(WORDS.es, null)
-  assert.deepEqual(parts(), ['where_collection', false, 'all_only_read'])
+  assert.deepEqual(parts(), ['where_collection', 'all_only_read'])
   byId.get('music').close()
 
   await openMusic(WORDS.es, 1)
-  assert.deepEqual(parts(), ['where_music', true, 'only_reads'], 'from the menu it is the music\'s folders only')
+  assert.deepEqual(parts(), ['where_music', 'only_reads'], 'from the menu it is the music\'s folders only')
   byId.get('music').close()
 
   byId.get('comics-part').hidden = true
   await openMusic(WORDS.es, null)
-  assert.deepEqual(parts(), ['where_music', true, 'only_reads'], 'without comics nothing of them is said')
+  assert.deepEqual(parts(), ['where_music', 'only_reads'], 'without comics nothing of them is said')
   byId.get('music').close()
-  for (const words of [WORDS.en, WORDS.es]) for (const key of /** @type {const} */ (['where_collection', 'medium_comics', 'add_comics', 'all_only_read'])) assert.ok(words[key])
+  for (const words of [WORDS.en, WORDS.es]) for (const key of /** @type {const} */ (['where_collection', 'comics_apart', 'add_comics', 'all_only_read'])) assert.ok(words[key])
 })
 
 test('the panel says what is left, that it waits for a connection, and when all is done', async () => {

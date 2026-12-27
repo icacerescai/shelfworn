@@ -1,8 +1,8 @@
 # Comics and manga on the shelf
 
-A beta. The person chooses the folders in the menu, in Comics folders. They are only read. Each CBZ, or ZIP with only pictures in it, is a volume on the shelf, with its own cover. Taken out, it stays in the hand, shut, to be turned and looked at from every side, as a case is. Read, or a tap on it, opens it in the [reader](reader.md) at the page where it was left. Closed, it comes back to the hand, and from there to the shelf. A disc goes on sounding all the while.
+The person chooses the folders in the menu, or uses the same folder as their music. They are only read. Comics and manga open from CBZ, CBR, CB7, CBT, ZIP, PDF and folders of pictures; books open from EPUB and PDF. Each is a volume on the shelf, with its own cover (or a generated one when a book has none). Taken out, it stays in the hand, shut, to be turned and looked at from every side, as a case is. Read, or a tap on it, opens it in the [reader](reader.md) (or the text reader, for reflowable EPUB books) at the page where it was left. Closed, it comes back to the hand, and from there to the shelf. A disc goes on sounding all the while.
 
-With discs and comics, the menu has Show: Music, Comics, or All together. Without comics nothing of this is there, and the shelf is drawn as before.
+With discs, comics or books, the menu and the switch over the shelf show Music, Comics, Books, or All. A volume that landed on the wrong side can be moved between Comics and Books from the menu. Without comics or books nothing of this is there, and the shelf is drawn as before.
 
 A shelf with volumes on it shows each one once, and has two ends, until there are so many (72) that going round shows none twice. Discs by themselves go round always.
 
@@ -24,7 +24,7 @@ The direction decides the side of the spine, so in Shelf a manga stands turned r
 - The covers in sight come first. The rest are made one at a time while the shelf is still, and only kept: nothing goes to the graphics card until a volume is near.
 - One page is open at a time in each worker (`src/reader/opener.js`), and a JPEG of over 12 million pixels is opened smaller. The worker is changed for another every 24 MB of files: a browser keeps each file that a worker was given for as long as the worker lives, and on Android that is the memory of the app itself.
 - A cover that is damaged has its volume's name in its place. One on which the app was closed three times is not opened again until its file changes.
-- What is skipped is said under its folder, in a line: CBR, CB7, PDF and EPUB, ZIPs with other things in them, damaged files, and those that are only in the cloud.
+- What is skipped is said under its folder, in a line: unsupported formats (such as Kindle files), protected files (DRM or password), solid archives too large for the device, damaged files, and those that are only in the cloud.
 
 ## Where it is
 
@@ -43,6 +43,8 @@ node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pict
 node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
 node tools/comics/weight.mjs                            # 25 of 630 MB with real pages, and some that go wrong: what comes first, going on after being closed, and the memory. 1.4 GB of the disk while it runs
+node tools/comics/kept.mjs [pc|phone]                   # 90 volumes gone over and one read: how many stay on the card, with a ceiling, and whether any is seen without its cover
+node tools/limited.mjs phone --comics <folder>            # the whole app as on a small machine: memory, card and processor in each thing a person does
 node tools/android-memory.mjs                           # the memory of the app on a real phone, with the comics it has
 ```
 
@@ -52,4 +54,4 @@ node tools/android-memory.mjs                           # the memory of the app 
 
 ## Not yet
 
-CBR, CB7, PDF, files over 4 GB, series in a slipcase, chapters, and covers taken away from IndexedDB when their volume is gone.
+Protected books (DRM or password), Kindle files (MOBI, AZW, AZW3, KFX), files over 4 GB, series in a slipcase, and covers taken away from IndexedDB when their volume is gone.

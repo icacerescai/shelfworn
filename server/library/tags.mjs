@@ -7,12 +7,12 @@ import { extname } from 'node:path'
 import { bestOf, MOST, syltOf, usltOf } from './lyrics.mjs'
 
 /**
- * @typedef {{ offset: number, length: number } | { packed: true }} Picture where a cover lies in its file; `packed`: written as text among the tags
+ * @typedef {{ offset: number, length: number } | { packed: true, index?: number }} Picture where an image lies in its file; `packed`: written as text among the tags
  * @typedef {{
  *   codec: string, title: string, artist: string, albumArtist: string, album: string,
  *   number: number | null, disc: number | null, year: number | null, compilation: boolean,
  *   sampleRate: number | null, channels: number | null, bits: number | null, durationMs: number | null,
- *   picture: Picture | null, cue: string, releaseId?: string, broken?: true, words?: (import('./lyrics.mjs').Said | { sylt: Buffer })[]
+ *   picture: Picture | null, discPicture?: Picture | null, cue: string, releaseId?: string, broken?: true, words?: (import('./lyrics.mjs').Said | { sylt: Buffer })[]
  * }} Tags `broken`: nothing in it says there is sound; `words`: only where they are asked for, what it brings of the song's; `cue`: a whole disc in one file can say where its tracks begin
  * @typedef {(pos: number, len: number) => Promise<Buffer>} Read
  */
@@ -95,17 +95,20 @@ function pictureHead(b) {
     const at = 12 + mimeLength + b.readUInt32BE(8 + mimeLength) + 16
     const length = b.readUInt32BE(at)
     if (!length || b.toString('latin1', 8, 8 + mimeLength) === '-->') return null // an address, not a picture
-    return { front: b.readUInt32BE(0) === 3, offset: at + 4, length }
+    return { type: b.readUInt32BE(0), offset: at + 4, length }
   } catch {
     return null
   }
 }
 
+/** The picture for the case: the front, or the one that says nothing of itself, or any other but the disc's own. @template {{ type: number } | null} T @param {T[]} pictures */
+const coverOf = (pictures) => pictures.find((x) => x?.type === 3) ?? pictures.find((x) => x?.type === 0) ?? pictures.find((x) => x && x.type !== 6)
+
 /** @param {Read} read @param {number} start @param {Tags} out */
 async function flac(read, start, out) {
   if ((await read(start, 4)).toString('latin1') !== 'fLaC') return false
   out.codec = 'FLAC'
-  /** @type {{ front: boolean, offset: number, length: number }[]} */
+  /** @type {{ type: number, offset: number, length: number }[]} */
   const pictures = []
   for (let p = start + 4, last = false, n = 0; !last && p < start + 4 * TAG && n < PARTS; n++) {
     const h = await read(p, 4)
@@ -131,8 +134,10 @@ async function flac(read, start, out) {
     }
     p += size
   }
-  const pic = pictures.find((x) => x.front) ?? pictures[0]
+  const pic = coverOf(pictures)
   if (pic) out.picture = { offset: pic.offset, length: pic.length }
+  const disc = pictures.find((x) => x.type === 6)
+  if (disc) out.discPicture = { offset: disc.offset, length: disc.length }
   return true
 }
 
@@ -161,7 +166,7 @@ function id3Text(b) {
   const raw = Buffer.from(body.subarray(marked ? 2 : 0, body.length & ~1))
   return clip((big ? raw.swap16() : raw).toString('utf16le').split('\0')[0])
 }
-/** Where the data starts in a picture's frame. @param {Buffer} b @param {boolean} old three letters for its kind instead of a type @returns {{ front: boolean, start: number } | null} */
+/** Where the data starts in a picture's frame. @param {Buffer} b @param {boolean} old three letters for its kind instead of a type @returns {{ type: number, start: number } | null} */
 function apicHead(b, old) {
   const mime = old ? 4 : b.indexOf(0, 1) + 1
   if (b.length < 8 || b[0] > 3 || mime === 0) return null
@@ -170,7 +175,7 @@ function apicHead(b, old) {
     while (p + 1 < b.length && (b[p] || b[p + 1])) p += 2
     p += 2
   } else p = b.indexOf(0, p) + 1
-  return p > mime && p < b.length ? { front: b[mime] === 3, start: p } : null
+  return p > mime && p < b.length ? { type: b[mime], start: p } : null
 }
 /** The names the oldest version gave its frames. @type {Record<string, string>} */
 const OLD = { TT2: 'TIT2', TP1: 'TPE1', TP2: 'TPE2', TAL: 'TALB', TRK: 'TRCK', TPA: 'TPOS', TYE: 'TYER', TCP: 'TCMP', PIC: 'APIC', ULT: 'USLT', SLT: 'SYLT' }
@@ -200,7 +205,7 @@ async function id3(read, at, out) {
   }
   /** @type {Record<string, string>} */
   const text = {}
-  /** @type {{ front: boolean, offset: number, length: number }[]} */
+  /** @type {{ type: number, offset: number, length: number }[]} */
   const pictures = []
   for (let n = 0; p + head <= limit && n < PARTS; n++) {
     const f = await part(p, head)
@@ -239,7 +244,7 @@ async function id3(read, at, out) {
       if (said) out.words.push(said)
     } else if (id === 'APIC' && !packed && !whole && !shifted && !(major === 4 && f[9] & 2) && length > 16) {
       const pic = apicHead(await part(p + extra, Math.min(length - extra, 1024)), major === 2)
-      if (pic) pictures.push({ front: pic.front, offset: at + 10 + p + extra + pic.start, length: length - extra - pic.start })
+      if (pic) pictures.push({ type: pic.type, offset: at + 10 + p + extra + pic.start, length: length - extra - pic.start })
     }
     p += length
   }
@@ -248,8 +253,10 @@ async function id3(read, at, out) {
     title: t('TIT2'), artist: t('TPE1'), albumArtist: t('TPE2'), album: t('TALB'), number: numberIn(t('TRCK')), disc: numberIn(t('TPOS')),
     year: yearIn(t('TDRC') || t('TYER') || t('TDOR') || t('TORY')), compilation: t('TCMP') === '1'
   })
-  const pic = pictures.find((x) => x.front) ?? pictures[0]
+  const pic = coverOf(pictures)
   if (pic) out.picture = { offset: pic.offset, length: pic.length }
+  const disc = pictures.find((x) => x.type === 6)
+  if (disc) out.discPicture = { offset: disc.offset, length: disc.length }
   return total
 }
 
@@ -423,7 +430,11 @@ async function ogg(read, size, out) {
     const tags = comments(second.subarray(commentsAt(first)))
     add(out, named(tags))
     sung(out, tags)
-    if (tags.METADATA_BLOCK_PICTURE?.length) out.picture = { packed: true }
+    const pictures = (tags.METADATA_BLOCK_PICTURE ?? []).map((text) => pictureHead(Buffer.from(text.slice(0, 4096), 'base64')))
+    const cover = coverOf(pictures)
+    const disc = pictures.findIndex((p) => p?.type === 6)
+    if (cover) out.picture = { packed: true, index: pictures.indexOf(cover) }
+    if (disc >= 0) out.discPicture = { packed: true, index: disc }
   }
   const tail = await read(Math.max(0, size - HEAD), HEAD)
   const last = tail.lastIndexOf('OggS')
@@ -631,7 +642,7 @@ export async function readPicture(path, picture) {
     if (!second) return null
     const all = (comments(second.subarray(commentsAt(first))).METADATA_BLOCK_PICTURE ?? []).map((text) => Buffer.from(text, 'base64'))
     const heads = all.map(pictureHead)
-    const i = Math.max(0, heads.findIndex((h) => h?.front))
+    const i = picture.index ?? Math.max(0, heads.findIndex((h) => h?.type === 3))
     const head = heads[i]
     return head ? all[i].subarray(head.offset, head.offset + head.length) : null
   } finally {

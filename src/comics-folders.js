@@ -16,10 +16,12 @@ async function ask(what, body = {}, signal) {
 export const comicsNow = (version, signal) => ask('/api/comics', { version }, signal)
 
 /** What there is to say of a folder: what is wrong with it, and what of it was left out. @param {Words} words @param {Status['folders'][number]} folder */
-export function folderSays(words, { trouble, others, broken, cloud }) {
+export function folderSays(words, { trouble, others, broken, cloud, protected: locked = 0, tooLarge = 0 }) {
   return [
     trouble ? words[/** @type {const} */ (`comics_${trouble}`)] : '',
     others ? (others === 1 ? words.comics_other : fill(words.comics_others, { n: others })) : '',
+    locked ? fill(words.comics_protected, { n: locked }) : '',
+    tooLarge ? fill(words.comics_too_large, { n: tooLarge }) : '',
     broken ? fill(words.comics_broken, { n: broken }) : '',
     cloud ? fill(words.comics_cloud, { n: cloud }) : ''
   ].filter(Boolean).join(' ')
@@ -94,7 +96,7 @@ function createPanel() {
   function take(told) {
     how.told(told)
     volumes = told.volumes
-    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud) }))
+    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge) }))
   }
   /** Follows the reading until it ends. @param {number} mine @param {boolean} shows whether the person waits to see them */
   async function follow(mine, shows) {

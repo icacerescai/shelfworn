@@ -1,6 +1,6 @@
 # Privacy
 
-Shelfworn plays the music files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports, no updates check.
+Shelfworn plays and opens the music, comic and book files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports, no updates check.
 
 The finished pictures of up to 24 discs, the ones you see as the app opens, are kept in the app's own storage on this device, so that they are there at once the next day. They are made again from your covers each time, and those of discs that are no longer seen first are deleted. On a phone, a small picture of each disc is kept there too, up to 2,000 of them, and deleted once the disc is no longer in your collection.
 

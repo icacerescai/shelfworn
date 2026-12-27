@@ -34,16 +34,16 @@ try {
       const e = /** @type {HTMLElement} */ (document.querySelector('#menu .appearance .choice button[aria-pressed=true]'))
       e.focus()
       const marker = getComputedStyle(/** @type {Element} */ (e.firstElementChild), '::before')
-      return { pressed: e.getAttribute('aria-pressed'), outline: getComputedStyle(e).outlineWidth, marker: marker.visibility }
+      return { pressed: e.getAttribute('aria-pressed'), outline: getComputedStyle(e).outlineWidth, marker: marker.content }
     })
     await page.screenshot({ path: `${dir}/${phase}-${skin}-focus.png` })
     const other = await page.evaluate(() => {
       const e = /** @type {HTMLElement} */ (document.querySelector('#menu .appearance .choice button[aria-pressed=false]'))
       e.focus()
       const active = /** @type {HTMLElement} */ (document.querySelector('#menu .appearance .choice button[aria-pressed=true]'))
-      return { focus: getComputedStyle(e).outlineWidth, active: getComputedStyle(/** @type {Element} */ (active.firstElementChild), '::before').visibility }
+      return { focus: getComputedStyle(e).outlineWidth, active: getComputedStyle(active, '::after').content }
     })
-    assert.deepEqual(other, { focus: '2px', active: 'visible' }, 'focus and active state remain distinct')
+    assert.deepEqual(other, { focus: '2px', active: '""' }, 'focus and active state remain distinct')
     await page.hover('#menu .appearance .choice button[aria-pressed=false]')
     await page.screenshot({ path: `${dir}/${phase}-${skin}-hover.png` })
     await page.evaluate(() => {
@@ -86,7 +86,7 @@ try {
   }
   await writeFile(`${dir}/${phase}-states.json`, JSON.stringify(out, null, 2))
   assert.ok(out.every(x => x.active.focused && x.active.mark !== 'none'), 'active help language is marked and focused')
-  assert.ok(out.every(x => x.state.outline === '2px' && x.state.marker === 'hidden'), 'focused active choice has a ring without the overlaid marker')
+  assert.ok(out.every(x => x.state.outline === '2px' && x.state.marker === 'none'), 'focused active choice has a ring without the overlaid marker')
   console.log('ok  language and menu focus states in both skins')
 } finally { await close() }
 

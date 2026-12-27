@@ -31,13 +31,22 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }])
   await page.goto(url)
   await page.waitForSelector('#books button', { timeout: 10000 }).catch(async () => {
+    // A silent startup can be the page script, or a pending saved-place read; keep the original limit and say which.
+    const state = await Promise.race([page.evaluate(async () => {
+      const trial = /** @type {any} */ (window).trial
+      const saved = trial?.keep ? await Promise.race([
+        trial.keep.get('place:comic').then(() => 'answered', (/** @type {unknown} */ error) => `failed: ${String(error)}`),
+        new Promise((done) => setTimeout(() => done('pending'), 1000))
+      ]) : 'unavailable'
+      return { ready: document.readyState, books: document.querySelector('#books')?.children.length ?? null, trial: Boolean(trial), saved }
+    }).catch((error) => ({ error: String(error) })), wait(2000).then(() => ({ error: 'page did not answer' }))])
     await browser.close()
-    throw new Error(`The page did not begin: ${wrong.join('; ')}`)
+    throw new Error(`The page did not begin: ${JSON.stringify(state)}; ${wrong.join('; ')}`)
   })
   const cdp = await page.createCDPSession()
 
-  /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {[number, number][]} points */
-  const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+  /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {[number, number][]} points @param {number} [timestamp] */
+  const send = (type, points, timestamp) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })), ...(timestamp === undefined ? {} : { timestamp }) })
   const touch = {
     down: (/** @type {[number, number][]} */ ...points) => send('touchStart', points),
     move: (/** @type {[number, number][]} */ ...points) => send('touchMove', points),
@@ -60,6 +69,14 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
     async tap(/** @type {number} */ x, /** @type {number} */ y) {
       await touch.down([x, y])
       await touch.up()
+    },
+    /** A 70 ms flick, with the times of the finger, even if the browser is busy. @param {[number, number]} from @param {[number, number]} to */
+    async flick(from, to) {
+      const at = Date.now() / 1000
+      await send('touchStart', [from], at)
+      await send('touchMove', [[(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]], at + 0.035)
+      await send('touchMove', [to], at + 0.065)
+      await send('touchEnd', [], at + 0.070)
     }
   }
   const state = () => page.evaluate(() => /** @type {any} */ (window).trial.state())

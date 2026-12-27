@@ -26,6 +26,20 @@ test('a disc that is not in the middle is found where it is', () => {
   assert.ok(Math.abs(found.x - 10) <= 2 && Math.abs(found.y - 60) <= 2)
 })
 
+test('a disc at the edge of a wide scan is found despite its scanner border', () => {
+  const width = 300, height = 220
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const edge = x === 0 || y === 0 || x === width - 1 || y === height - 1
+    const disc = Math.hypot(x - 238, y - 62) < 60
+    data.set(edge ? [100, 100, 100, 255] : disc ? [40, 20, 80, 255] : [250, 250, 250, 255], (y * width + x) * 4)
+  }
+  const found = discIn({ data, width, height })
+  assert.ok(Math.abs(found.x - 178) < 6, `x ${found.x}`)
+  assert.ok(Math.abs(found.y - 2) < 6, `y ${found.y}`)
+  assert.ok(Math.abs(found.side - 120) < 6, `side ${found.side}`)
+})
+
 test('a picture with no disc on it, or a speck, is taken whole', () => {
   assert.deepEqual(discIn(scan(100, 50, 50, 0)), { x: 0, y: 0, side: 100 })
   assert.deepEqual(discIn(scan(100, 50, 50, 5)), { x: 0, y: 0, side: 100 })

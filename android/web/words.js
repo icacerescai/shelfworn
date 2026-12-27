@@ -18,15 +18,15 @@ export const OWN = {
     away_wait: 'its card or disk is not connected. Press play when it is back',
     format: 'this phone cannot play {format}',
     no_card: 'The phone’s graphics do not answer. Close Shelfworn and open it again.',
-    find_first: 'Choose the folder your discs are in.',
-    searching: 'Choose the folder your discs are in.',
-    found_none: 'Choose the folder your discs are in.',
+    find_first: 'Choose a folder. One for your music, comics and books is enough.',
+    searching: 'Choose a folder. One for your music, comics and books is enough.',
+    found_none: 'Choose a folder. One for your music, comics and books is enough.',
     only_reads: 'Shelfworn reads that folder and nothing else on your phone. Nothing in it is changed or moved.',
     all_only_read: 'Shelfworn reads the folders you choose and nothing else on your phone. Nothing in them is changed or moved.',
     folder_closed: 'Android does not let it be read any more. Choose it again.',
     folder_away: 'Its card or disk is not connected. Its discs are kept, and will play when it is back.',
     failed_picker: 'The window to choose a folder could not be opened. Retry.',
-    no_picker: 'This device has no way to choose a folder, so Shelfworn cannot reach your music on it yet.',
+    no_picker: 'This device has no way to choose a folder, so Shelfworn cannot reach your collection on it yet.',
     licences: 'Licences',
     consent_detail: PC.en.consent_detail.replace('your PC', 'your phone'),
     touch_drag: 'Drag',
@@ -68,7 +68,10 @@ export const OWN = {
     tutorial_menu_pointer_all: 'Hold OK to open the menu: your folders, sort, look & help',
     tutorial_browse_pointer_comics: 'Press ← → to browse your comics',
     tutorial_open_pointer_comics: 'Press OK to take out a comic and read it',
-    tutorial_menu_pointer_comics: 'Hold OK to open the menu: your folders, the look & help'
+    tutorial_menu_pointer_comics: 'Hold OK to open the menu: your folders, the look & help',
+    tutorial_browse_pointer_books: 'Press ← → to browse your books',
+    tutorial_open_pointer_books: 'Press OK to take out a book and read it',
+    tutorial_menu_pointer_books: 'Hold OK to open the menu: your folders, the look & help'
   },
   es: {
     collection: 'Tu colección en el estante',
@@ -84,15 +87,15 @@ export const OWN = {
     away_wait: 'su tarjeta o disco no está conectado. Tocá reproducir cuando vuelva',
     format: 'este teléfono no puede reproducir {format}',
     no_card: 'Los gráficos del teléfono no responden. Cerrá Shelfworn y volvé a abrirla.',
-    find_first: 'Elegí la carpeta donde están tus discos.',
-    searching: 'Elegí la carpeta donde están tus discos.',
-    found_none: 'Elegí la carpeta donde están tus discos.',
+    find_first: 'Elegí una carpeta. Con una para tu música, cómics y libros alcanza.',
+    searching: 'Elegí una carpeta. Con una para tu música, cómics y libros alcanza.',
+    found_none: 'Elegí una carpeta. Con una para tu música, cómics y libros alcanza.',
     only_reads: 'Shelfworn lee esa carpeta y nada más de tu teléfono. No se cambia ni se mueve nada.',
     all_only_read: 'Shelfworn lee las carpetas que elegís y nada más de tu teléfono. No se cambia ni se mueve nada.',
     folder_closed: 'Android ya no deja leerla. Elegila otra vez.',
     folder_away: 'Su tarjeta o disco no está conectado. Sus discos se guardan, y suenan cuando vuelva.',
     failed_picker: 'No se pudo abrir la ventana para elegir carpeta. Reintentá.',
-    no_picker: 'Este aparato no tiene cómo elegir una carpeta, así que Shelfworn todavía no puede llegar a tu música en él.',
+    no_picker: 'Este aparato no tiene cómo elegir una carpeta, así que Shelfworn todavía no puede llegar a tu colección en él.',
     licences: 'Licencias',
     consent_detail: PC.es.consent_detail.replace('tu PC', 'tu teléfono'),
     touch_drag: 'Arrastrar',
@@ -133,7 +136,10 @@ export const OWN = {
     tutorial_menu_pointer_all: 'Mantené apretado OK para abrir el menú: carpetas, orden, aspecto y ayuda',
     tutorial_browse_pointer_comics: 'Apretá ← → para recorrer tus cómics',
     tutorial_open_pointer_comics: 'Apretá OK para sacar un cómic y leerlo',
-    tutorial_menu_pointer_comics: 'Mantené apretado OK para abrir el menú: tus carpetas, el aspecto y la ayuda'
+    tutorial_menu_pointer_comics: 'Mantené apretado OK para abrir el menú: tus carpetas, el aspecto y la ayuda',
+    tutorial_browse_pointer_books: 'Apretá ← → para recorrer tus libros',
+    tutorial_open_pointer_books: 'Apretá OK para sacar un libro y leerlo',
+    tutorial_menu_pointer_books: 'Mantené apretado OK para abrir el menú: tus carpetas, el aspecto y la ayuda'
   }
 }
 export const WORDS = { en: { ...PC.en, ...OWN.en }, es: { ...PC.es, ...OWN.es } }

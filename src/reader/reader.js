@@ -9,7 +9,7 @@ import { createPages, roomFor } from './pages.js'
 import { createPainter, roomOf } from './paint.js'
 import { createPace } from './pace.js'
 import { createPaper } from './paper.js'
-import { createStack, MOST } from './stack.js'
+import { createStack, MOST, stackFrameTime } from './stack.js'
 import { fill, WORDS } from './words.js'
 
 /** @typedef {import('./book.js').Volume} Volume */
@@ -220,11 +220,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   function tick(time) {
     frame = 0
     // The first picture after a rest answers the hand with the time of one, and not of the rest.
-    const dt = moves ? Math.min(0.05, Math.max(0.001, (time - before) / 1000)) : 0.016
+    const elapsed = (time - before) / 1000
+    const dt = moves ? stackFrameTime(elapsed, false) : 0.016
     if (moves) pace.took(time - before)
     before = time
     lasted = dt
-    const [sheets, near] = [stack.step(dt), closer.step(dt, still())]
+    // Fanning uses exponential motion and must keep up with real time even when a picture is late.
+    const stackDt = moves ? stackFrameTime(elapsed, stack.fanning()) : dt
+    const [sheets, near] = [stack.step(stackDt), closer.step(dt, still())]
     if (handled || stack.held()) paper.follow(stack.fanning() ? 0 : stack.speed())
     shown()
     moves = sheets || near

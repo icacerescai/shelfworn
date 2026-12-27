@@ -3,7 +3,7 @@
 
 /**
  * @typedef {{ ask: string, url: string, method: string, body: string }} Call `ask`: a name for it, to know its answer by
- * @typedef {{ answer: string, status: number, body: Uint8Array<ArrayBuffer> | string, type?: string }} Reply `type`: of what the bytes are
+ * @typedef {{ answer: string, status: number, body: Uint8Array<ArrayBuffer> | string, type?: string, headers?: Record<string, string> }} Reply `type`: of what the bytes are
  * @typedef {{ ready: true }} Ready the library has just come: whatever was asked before that is asked again
  */
 const channel = new BroadcastChannel('api')
@@ -30,7 +30,7 @@ mine.addEventListener('message', (/** @type {MessageEvent<Reply>} */ { data }) =
   waiting.delete(data.answer)
 })
 
-/** For the library: answers whatever is asked. @param {(call: Call) => Promise<{ status?: number, body: Reply['body'], type?: string }>} how */
+/** For the library: answers whatever is asked. @param {(call: Call) => Promise<{ status?: number, body: Reply['body'], type?: string, headers?: Record<string, string> }>} how */
 export function serve(how) {
   /** Being answered now: one can come twice when it was asked just as the library came. @type {Set<string>} */
   const busy = new Set()
@@ -39,14 +39,14 @@ export function serve(how) {
   channel.addEventListener('message', async (/** @type {MessageEvent<Call | Ready>} */ { data }) => {
     if (!('ask' in data) || busy.has(data.ask)) return
     busy.add(data.ask)
-    const { status = 200, body, type } = await how(data).catch((error) => {
+    const { status = 200, body, type, headers } = await how(data).catch((error) => {
       console.error(error)
-      return { status: 500, body: '{"error":"failed"}', type: undefined }
+      return { status: 500, body: '{"error":"failed"}', type: undefined, headers: undefined }
     })
     const [who] = data.ask.split(' ')
     const way = ways.get(who) ?? backTo(who)
     ways.set(who, way)
-    way.postMessage({ answer: data.ask, status, body, type })
+    way.postMessage({ answer: data.ask, status, body, type, ...(headers ? { headers } : {}) })
     busy.delete(data.ask)
   })
   channel.postMessage({ ready: true })

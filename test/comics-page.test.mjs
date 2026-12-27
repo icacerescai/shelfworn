@@ -9,7 +9,7 @@ Object.assign(globalThis, { document: any, window: any, requestAnimationFrame: (
 const { folderSays } = await import('../src/comics-folders.js')
 const { itemOf, kindOf } = await import('../src/comics.js')
 
-const volume = { id: 'a', series: 'Night Tram', number: /** @type {number | null} */ (3), title: 'Last Car', pages: 180, rtl: /** @type {boolean | null} */ (true), at: 0, mark: '1' }
+const volume = { id: 'a', series: 'Night Tram', number: /** @type {number | null} */ (3), title: 'Last Car', pages: 180, rtl: /** @type {boolean | null} */ (true), at: 0, mark: '1', kind: /** @type {'comic' | 'book'} */ ('comic') }
 
 test('a volume is named by its series and its number, or by its title when it has none', () => {
   assert.equal(itemOf(volume).title, 'Night Tram 3')
@@ -37,8 +37,10 @@ test('what was left out of a folder is said in a line, in both languages, and no
   for (const words of [WORDS.en, WORDS.es]) {
     assert.equal(folderSays(words, folder), '')
     assert.equal(folderSays(words, { ...folder, others: 1 }), words.comics_other)
-    const all = folderSays(words, { ...folder, others: 4, broken: 5, cloud: 6 })
-    for (const n of ['4', '5', '6']) assert.ok(all.includes(n), all)
+    const all = folderSays(words, { ...folder, others: 4, broken: 5, cloud: 6, protected: 2 })
+    for (const n of ['2', '4', '5', '6']) assert.ok(all.includes(n), all)
     assert.doesNotMatch(all, /[{}]|undefined/)
   }
+  assert.equal(folderSays(WORDS.en, { ...folder, broken: 1 }), 'Could not be read: 1.')
+  assert.equal(folderSays(WORDS.es, { ...folder, broken: 1 }), 'No se pudieron leer: 1.')
 })

@@ -27,9 +27,9 @@ export function controllerLabels(id) {
 
 /**
  * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -50,6 +50,9 @@ const ICONS = {
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
   comicFolders: 'M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h11M8.5 8h6M8.5 11h4',
+  unopened: 'M6 3.5h8l4 4V20.5H6zM14 3.5v4h4M12 11v4M12 17.6h.01',
+  // Two ways: from one shelf to the other.
+  move: 'M5 8h13M14 4l4 4-4 4M19 16H6M10 12l-4 4 4 4',
   keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
   touches: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M7.2 9.5a4.8 4.8 0 1 1 8.6 0',
   still: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M16 4l4 4M20 4l-4 4',
@@ -59,7 +62,9 @@ const ICONS = {
   guide: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5l6 3.5-6 3.5z',
   support: 'M12 20s-7-4.4-7-9.4a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5-7 9.4-7 9.4z',
   chevR: 'M9 6l6 6-6 6',
-  chevL: 'M15 6l-6 6 6 6'
+  chevL: 'M15 6l-6 6 6 6',
+  // A die, its five dots as rings small enough to be seen as dots.
+  surprise: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 8.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M16 8.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M12.5 12a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M9 15.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0M16 15.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0'
 }
 const SOLID = ['play', 'before', 'after']
 /** @param {string} name */
@@ -294,6 +299,12 @@ export function createMenu(opener, panel, page) {
   const lyricsBtn = button('lyrics', 'chip wide')
   const transportRow = make('div', 'transport-row', make('div', 'transport-btns', button('before', 'tbtn'), button('play', 'tbtn main-play'), button('after', 'tbtn')), lyricsBtn)
   const volRow = make('div', 'line vol-row', button('mute', 'round'), level, volSays)
+  const shuffleLabel = make('p', 'sec-label')
+  const shuffle = choice(['off', 'disc', 'all'], (key) => page.shuffle?.(key))
+  const shuffleRow = make('div', 'shuffle-row', shuffleLabel, shuffle)
+  const surpriseBtn = button('surprise', 'row-action surprise-btn')
+  const moveBtn = button('move', 'row-action move-btn')
+  const surpriseBlock = make('section', 'surprise-block', surpriseBtn, moveBtn)
   /** What the shelf shows, as last drawn: what is below follows it. @type {import('./order.js').Medium} */
   let medium = 'music'
   const viewLabel = make('p', 'sec-label')
@@ -310,6 +321,8 @@ export function createMenu(opener, panel, page) {
   const foldersBtn = button('folders', 'row-action', icon('chevR'))
   const comicsBtn = button('comicFolders', 'row-action', icon('chevR'))
   const quitBtn = button('quit', 'row-action quit-btn')
+  // What could not be opened is said here, once, and never over the shelf.
+  const unopenedBtn = button('unopened', 'row-action unopened-btn', icon('chevR'))
 
   // With no discs on the shelf, what sounds is one line: what it is, and whether it goes on.
   const miniTitle = make('span', 'now-title')
@@ -346,7 +359,7 @@ export function createMenu(opener, panel, page) {
   wornSwitch.addEventListener('click', () => { page.wear?.({ ...wornNow(), on: !wornNow().on }); draw() })
   wornRow.input.addEventListener('input', () => { page.wear?.({ ...wornNow(), level: Number(wornRow.input.value) }); draw() })
 
-  const playBlock = make('section', 'play-block', nowRow, seek, transportRow, volRow)
+  const playBlock = make('section', 'play-block', nowRow, seek, transportRow, shuffleRow, volRow)
   const miniBlock = make('section', 'mini-block', make('div', 'mini-row', miniTitle, miniPlay))
   const caseBlock = make('section', 'case-block', caseLabel, skins)
   const readingBlock = make('section', 'reading-block', ...tasteRows.map((row) => row.e))
@@ -361,12 +374,13 @@ export function createMenu(opener, panel, page) {
   main.append(
     playBlock,
     miniBlock,
+    surpriseBlock,
     make('section', 'view-block', viewLabel, views),
     make('section', 'shelf-block', orderLabel, order, jumpRow, guidesBtn),
     caseBlock,
     readingBlock,
     wornBlock,
-    make('section', 'ends', refresh, foldersBtn, comicsBtn, quitBtn),
+    make('section', 'ends', refresh, unopenedBtn, foldersBtn, comicsBtn, quitBtn),
     make('section', 'support-end', supportRow)
   )
 
@@ -488,7 +502,7 @@ export function createMenu(opener, panel, page) {
   select(0)
 
   // --- The head: the bar it is pulled by, the medium, and the sections -----------------------------------
-  const shows = choice(['music', 'comics', 'all'], (key) => page.show?.(key))
+  const shows = choice(['all', 'music', 'comics', 'books'], (key) => page.show?.(key))
   shows.classList.add('shows')
   const bar = make('div', 'sheet-bar')
   bar.setAttribute('aria-hidden', 'true')
@@ -580,8 +594,12 @@ export function createMenu(opener, panel, page) {
       shape(act, act, label, '')
       if (b(act).title !== label) b(act).title = label
     }
-    shape('folders', 'folders', words.menu_folders)
-    shape('comicFolders', 'comicFolders', words.menu_comic_folders)
+    // A medium with nothing in it takes no room on the switch: the way to it is the name of its folders.
+    const lacks = (/** @type {string[]} */ ...any) => Boolean(now.media?.length) && !any.some((m) => now.media?.includes(m))
+    shape('folders', 'folders', lacks('music') ? words.add_music : words.menu_folders)
+    shape('comicFolders', 'comicFolders', lacks('comics', 'books') ? words.add_comics : words.menu_comic_folders)
+    shape('unopened', 'unopened', now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0)))
+    b('unopened').hidden = !now.unopened
     shape('quit', 'quit', words.menu_quit)
     shape('farther', 'farther', words.menu_farther, '')
     shape('closer', 'closer', words.menu_closer, '')
@@ -589,6 +607,20 @@ export function createMenu(opener, panel, page) {
     shape('touches', now.touches ? 'touches' : 'still', words.menu_touches)
     shape('full', now.full ? 'small' : 'full', now.full ? words.menu_small : words.menu_full)
     shape('report', 'report', words.menu_report)
+    shape('surprise', 'surprise', words[`surprise_${medium}`])
+    shuffleRow.hidden = !now.shuffle
+    // The die on the shelf is the way to it. A controller and a television's remote cannot reach that one.
+    surpriseBtn.hidden = now.picks === false || (padId === null && !now.remote)
+    moveBtn.hidden = !now.moves
+    surpriseBlock.hidden = surpriseBtn.hidden && moveBtn.hidden
+    shape('move', 'move', words[`move_to_${now.moves ?? 'books'}`])
+    say(shuffleLabel, words.menu_shuffle)
+    shuffle.setAttribute('aria-label', words.menu_shuffle)
+    for (const e of shuffle.children) {
+      const { key } = /** @type {HTMLElement} */ (e).dataset
+      say(e, words[/** @type {'shuffle_off'} */ (`shuffle_${key}`)])
+      pressed(e, key === now.shuffle)
+    }
 
     setDisabled(b('before'), !now.sounds)
     setDisabled(b('after'), !now.sounds)
@@ -604,15 +636,15 @@ export function createMenu(opener, panel, page) {
 
     b('full').hidden = !now.canFill
     // Each medium has its own folders; with nothing to choose between, both are here, or the other could not be added.
-    b('folders').hidden = !now.folders || !(music || !now.collection)
-    b('comicFolders').hidden = !now.comics || !(medium === 'comics' || !now.collection)
+    b('folders').hidden = !now.folders || !(music || !now.collection || lacks('music'))
+    b('comicFolders').hidden = !now.comics || !(medium === 'comics' || medium === 'books' || !now.collection)
     shows.hidden = !now.collection
     // By when they were used there are no groups to jump between.
     b('groupBefore').hidden = b('groupAfter').hidden = now.order === 'recent'
     playBlock.hidden = caseBlock.hidden = !music
     accompanied ||= !music && panel.open && now.playing
     miniBlock.hidden = music || !(now.playing || (accompanied && Boolean(now.sounds)))
-    readingBlock.hidden = medium !== 'comics'
+    readingBlock.hidden = medium !== 'comics' && medium !== 'books'
     wornBlock.hidden = !WORN_ROW
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     b('report').hidden = !now.reports
@@ -666,6 +698,7 @@ export function createMenu(opener, panel, page) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       say(e, words[/** @type {'show_music'} */ (`show_${key}`)])
       pressed(e, key === now.collection)
+      ;/** @type {HTMLElement} */ (e).hidden = !now.media?.includes(String(key))
     }
 
     say(miniTitle, now.sounds)
@@ -836,7 +869,7 @@ export function createMenu(opener, panel, page) {
   const activeFocusRoot = () => (subView === 'video' ? videoFine : subView === 'controls' ? helpControls : pages[section])
   /** The D-pad goes about what is in front, and up from its top to the medium. @param {'up' | 'down' | 'left' | 'right'} way */
   function steer(way) {
-    const media = shows.hidden || subView ? [] : /** @type {HTMLElement[]} */ ([...shows.children])
+    const media = shows.hidden || subView ? [] : /** @type {HTMLElement[]} */ ([...shows.children]).filter((e) => !e.hidden)
     if (way !== 'down' && media.includes(/** @type {HTMLElement} */ (document.activeElement))) focusNext(shows, way)
     else if (!focusNext(activeFocusRoot(), way) && way === 'up') media.find((e) => e.getAttribute('aria-pressed') === 'true')?.focus()
   }
@@ -862,18 +895,23 @@ export function createMenu(opener, panel, page) {
     }
     page.onPadChange?.(labels)
   }
-  addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; controllerHints() })
+  /** What the menu has depends on there being a controller. */
+  const padChanged = () => {
+    controllerHints()
+    if (words && panel.open) draw()
+  }
+  addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; padChanged() })
   addEventListener('gamepaddisconnected', () => {
     padId = navigator.getGamepads?.().find((p) => p?.connected)?.id ?? null
     held = []
     directions.reset()
-    controllerHints()
+    padChanged()
   })
   function pollGamepad(/** @type {number} */ time) {
     const dt = Math.min(0.05, Math.max(0, (time - (lastPoll || time)) / 1000))
     lastPoll = time
     const pad = navigator.getGamepads?.().find((p) => p?.connected)
-    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; held = []; directions.reset(); controllerHints() }
+    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; held = []; directions.reset(); padChanged() }
     const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
     const moved = directions.read(pressed, pad?.axes ?? [], time)
     const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : pressed[i] && !held[i]
