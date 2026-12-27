@@ -52,7 +52,8 @@ async function runUnitChecks() {
   }
   assert.equal(SAYS.en.thanks_title, 'The “Thank You” disc')
   assert.equal(SAYS.es.thanks_title, 'Disco “Gracias”')
-  assert.ok(!('isa_note_sign' in SAYS.en) && !('isa_note_sign' in SAYS.es), 'the public note has no signature')
+  assert.equal(SAYS.en.isa_note_sign, 'With love, Isa <3')
+  assert.equal(SAYS.es.isa_note_sign, 'Con cariño, Isa <3')
   assert.equal(SAYS.en.thanks_first, 'For everyone who still keeps their records')
   assert.equal(SAYS.es.thanks_first, 'Para quienes todavía guardan sus discos')
 
@@ -343,14 +344,14 @@ async function runBrowserChecks() {
           items: [...document.querySelectorAll('#thanks-list .thanks-row')].map((el) => el.textContent?.trim()),
           next: document.getElementById('thanks-next')?.textContent?.trim() ?? '',
           note: document.querySelector('.isa-note')?.textContent ?? '',
-          signed: Boolean(document.querySelector('.isa-note-sign'))
+          sign: document.querySelector('.isa-note .isa-note-sign')?.textContent ?? ''
         }))
         if (emptyState.inert) failures.push(`${cfg.name} ${lang}: #thanks-words stayed inert after opening lid`)
         if (emptyState.items.length !== 1 || emptyState.items[0] !== SAYS[lang].thanks_first) {
           failures.push(`${cfg.name} ${lang}: unexpected empty thanks list: ${JSON.stringify(emptyState.items)}`)
         }
         if (!emptyState.next) failures.push(`${cfg.name} ${lang}: missing quiet next-track line`)
-        if (!emptyState.note.includes(SAYS[lang].isa_note_p1) || !emptyState.note.includes(SAYS[lang].isa_note_p2) || emptyState.signed) failures.push(`${cfg.name} ${lang}: public note missing or signed`)
+        if (!emptyState.note.includes(SAYS[lang].isa_note_p1) || !emptyState.note.includes(SAYS[lang].isa_note_p2) || emptyState.sign !== SAYS[lang].isa_note_sign) failures.push(`${cfg.name} ${lang}: public note or its signature missing`)
         const emptyBounds = await checkLidBounds(v.page, 'thanks', 'top')
         if (emptyBounds.length) failures.push(`${cfg.name} ${lang} thanks-0 bounds: ${emptyBounds.join(' | ')}`)
         checks += 4
@@ -558,10 +559,10 @@ async function runBrowserChecks() {
       xss: Boolean(/** @type {any} */ (window).__xss),
       injected: document.querySelectorAll('.plain-thanks img[src=x], .plain-thanks script').length,
       thanksText: document.querySelector('.plain-thanks')?.textContent ?? '',
-      signed: Boolean(document.querySelector('.plain-isa-note .isa-note-sign'))
+      sign: document.querySelector('.plain-isa-note .isa-note-sign')?.textContent ?? ''
     }))
     if (!flatCheck.afterVisible) failures.push('flat: #after-download did not appear')
-    if (!flatCheck.thanksText.includes(SAYS.es.isa_note_p1) || !flatCheck.thanksText.includes(SAYS.es.isa_note_p2) || flatCheck.signed) failures.push('flat: public note missing or signed')
+    if (!flatCheck.thanksText.includes(SAYS.es.isa_note_p1) || !flatCheck.thanksText.includes(SAYS.es.isa_note_p2) || flatCheck.sign !== SAYS.es.isa_note_sign) failures.push('flat: public note or its signature missing')
     if (flatCheck.xss || flatCheck.injected > 0) failures.push('flat: XSS not blocked')
     if (!flatCheck.thanksText.includes('Para quienes todavía guardan sus discos')) failures.push('flat: missing Spanish dedication track')
     if (!flatCheck.thanksText.includes('<img src=x onerror="window.__xss=1">')) failures.push('flat: missing literal plain-text name')

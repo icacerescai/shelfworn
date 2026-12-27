@@ -74,6 +74,7 @@ const en = {
   isa_note_kicker: 'Note from Isa · The “Thank You” disc',
   isa_note_p1: "When I started this project, I just wanted to make something I'd enjoy using every day. Knowing that people in different parts of the world enjoy it too means so much to me.",
   isa_note_p2: 'My dream is that one day, opening Shelfworn will feel like stepping back into the living room we grew up in, putting on a CD and letting it play while we pick out a comic or a book to read.',
+  isa_note_sign: 'With love, Isa <3',
   foot_support_before: 'Shelfworn is free. If it keeps you company, ',
   foot_support_link: 'you can support it',
 
@@ -192,6 +193,7 @@ const es = {
   isa_note_kicker: 'Nota de Isa · Disco “Gracias”',
   isa_note_p1: 'Cuando empecé este proyecto, simplemente quería crear algo que yo mismo disfrutaría usando todos los días. Saber que hoy hay personas en distintas partes del mundo que también lo disfrutan significa muchísimo para mí.',
   isa_note_p2: 'Mi sueño es que, algún día, abrir Shelfworn se sienta como volver al living de casa donde crecimos, poner un CD y dejar que suene mientras elegimos qué cómic o libro leer.',
+  isa_note_sign: 'Con cariño, Isa <3',
   foot_support_before: 'Shelfworn es gratis. Si te acompaña, ',
   foot_support_link: 'podés apoyarla',
 

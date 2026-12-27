@@ -59,7 +59,8 @@ export async function showPlain(language) {
       note.append(
         Object.assign(document.createElement('p'), { className: 'isa-note-kicker', textContent: says.isa_note_kicker }),
         Object.assign(document.createElement('p'), { textContent: says.isa_note_p1 }),
-        Object.assign(document.createElement('p'), { textContent: says.isa_note_p2 })
+        Object.assign(document.createElement('p'), { textContent: says.isa_note_p2 }),
+        Object.assign(document.createElement('p'), { className: 'isa-note-sign', textContent: says.isa_note_sign })
       )
       tracksBox.append(note)
       if (lofi?.file) {
