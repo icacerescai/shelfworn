@@ -257,7 +257,11 @@
   mix-blend-mode: multiply;
 }
 .text-reader.dark .text-reader-flow img {
-  filter: brightness(0.88) contrast(1.04);
+  filter: brightness(0.86) contrast(1.04);
+}
+.text-reader.dark .text-reader-flow img.mono {
+  filter: invert(0.9) sepia(0.14) contrast(1.05);
+  mix-blend-mode: screen;
 }
 .text-reader-flow figure {
   margin: 0.8em 0;
@@ -332,6 +336,9 @@
   gap: 10px;
   min-width: 0;
 }
+.text-reader-sheet.spread .text-reader-foot-left {
+  max-width: calc(50% - 44px);
+}
 .text-reader-foot-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -340,6 +347,11 @@
 .text-reader-foot-right {
   flex: 0 0 auto;
   white-space: nowrap;
+}
+.text-reader-sheet.spread .text-reader-foot-right {
+  max-width: calc(50% - 44px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .text-reader-back {
   border: 1px solid currentColor;
