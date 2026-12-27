@@ -83,7 +83,14 @@ try {
       const w = /** @type {any} */ (window)
       const cds = w.cds
       return cds.skin.get() === wanted && cds.state.chosen === w.beforeVideo.chosen && cds.state.chosen?.finer && Boolean(cds.state.chosen.finer.front) === (wanted === 'classic') && Boolean(cds.placed()[0]?.skin.front) === (wanted === 'classic') && cds.now.playing && (cds.player.position()?.at ?? 0) > previous
-    }, { timeout: 30000 }, skin, before)
+    }, { timeout: 30000 }, skin, before).catch(async (error) => {
+      console.error('skin did not settle', skin, await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        const c = w.cds
+        return { skin: c.skin.get(), same: c.state.chosen === w.beforeVideo.chosen, finer: Boolean(c.state.chosen?.finer), front: Boolean(c.state.chosen?.finer?.front), placed: Boolean(c.placed()[0]?.skin.front), playing: c.now.playing, at: c.player.position()?.at, menu: /** @type {HTMLDialogElement} */ (document.getElementById('menu')).open }
+      }))
+      throw error
+    })
     assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
   }
   await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())

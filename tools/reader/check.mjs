@@ -74,7 +74,9 @@ async function gestures(t, id, rtl) {
         assert.ok(Math.abs(s.edge - on(x, s)) < 0.012, `the finger is at ${on(x, s)} and the edge at ${s.edge}`)
       }
       await wait(400)
-      const { drawn } = await t.state()
+      // Wait for pending page images and their final picture before measuring
+      // whether a still hand keeps the renderer awake.
+      const { drawn } = await t.rest()
       await wait(300)
       assert.equal((await t.state()).drawn, drawn, 'it draws with the finger still')
       await touch.up()

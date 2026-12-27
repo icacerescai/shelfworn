@@ -29,18 +29,26 @@ for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) silence.writeUI
 silence.write('data', 36)
 const file = join(root, 'silence.wav')
 await writeFile(file, silence)
+// Building a thousand-disc line takes longer than a two-second track. Keep the
+// current song playing through that measurement, as a normal album would.
+const longSilence = Buffer.alloc(44 + 8000 * 180 * 2)
+silence.copy(longSilence, 0, 0, 44)
+longSilence.writeUInt32LE(longSilence.length - 8, 4)
+longSilence.writeUInt32LE(longSilence.length - 44, 40)
+const longFile = join(root, 'long-silence.wav')
+await writeFile(longFile, longSilence)
 
-/** Discs of a few songs that can be heard. @param {number} discs @param {number} songs @param {string[]} [broken] songs that cannot be read */
-function collection(discs, songs, broken = []) {
+/** Discs of a few songs that can be heard. @param {number} discs @param {number} songs @param {string[]} [broken] songs that cannot be read @param {boolean} [long] */
+function collection(discs, songs, broken = [], long = false) {
   const made = pretendCollection(discs)
   return /** @type {typeof made} */ ({
     ...made,
     albums: made.albums.map((a) => ({ ...a, tracks: songs })),
     tracks: (id) => Array.from({ length: songs }, (_, i) => {
       const track = `t${id.slice(1)}-${i}`
-      return { id: track, title: `Song ${i + 1}`, seconds: SECONDS, disc: 1, number: i + 1, ...(broken.includes(track) ? { trouble: 'file_gone' } : {}) }
+      return { id: track, title: `Song ${i + 1}`, seconds: long ? 180 : SECONDS, disc: 1, number: i + 1, ...(broken.includes(track) ? { trouble: 'file_gone' } : {}) }
     }),
-    audio: async () => ({ path: file, size: silence.length, missing: null, type: 'audio/wav' })
+    audio: async () => ({ path: long ? longFile : file, size: long ? longSilence.length : silence.length, missing: null, type: 'audio/wav' })
   })
 }
 
@@ -301,7 +309,7 @@ try {
   })
 
   await part('big', async () => {
-    const { page, close } = await openPage({ width: 1366, height: 768, gpu, collection: collection(1000, 2), query: 'auto' })
+    const { page, close } = await openPage({ width: 1366, height: 768, gpu, collection: collection(1000, 2, [], true), query: 'auto' })
     const at = hands(page)
     try {
       await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
@@ -317,7 +325,7 @@ try {
       step(`a thousand discs: out and sounding in ${took.join(', ')} ms`)
       const asked = Date.now()
       await page.evaluate(() => /** @type {any} */ (window).cds.setShuffle('all'))
-      await page.waitForFunction(() => /** @type {any} */ (window).cds.player.line().songs.length > 2, { timeout: 60000 })
+      await page.waitForFunction(() => (/** @type {any} */ (window).cds.player.line()?.songs.length ?? 0) > 2, { timeout: 60000 })
       const songs = await page.evaluate(() => new Set(/** @type {any} */ (window).cds.player.line().songs.map((/** @type {any} */ s) => s.id)).size)
       assert.ok(songs >= 1999, `${songs} songs in the line`)
       step(`a thousand discs: ${songs} songs in one line ${Date.now() - asked} ms after choosing it`)
