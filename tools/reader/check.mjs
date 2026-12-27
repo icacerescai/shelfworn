@@ -107,9 +107,9 @@ async function gestures(t, id, rtl) {
   })
   await check(`${said}: a flick turns it, however short`, async () => {
     const { page } = await t.rest()
-    await touch.slide(at(340), at(265), 70)
+    await touch.flick(at(340), at(265))
     assert.equal((await t.rest()).page, page + 1)
-    await touch.slide(at(60), at(135), 70)
+    await touch.flick(at(60), at(135))
     assert.equal((await t.rest()).page, page)
   })
   await check(`${said}: a tap on the side turns at once, and taps are not lost`, async () => {

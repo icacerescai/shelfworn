@@ -36,8 +36,8 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
   })
   const cdp = await page.createCDPSession()
 
-  /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {[number, number][]} points */
-  const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+  /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {[number, number][]} points @param {number} [timestamp] */
+  const send = (type, points, timestamp) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })), ...(timestamp === undefined ? {} : { timestamp }) })
   const touch = {
     down: (/** @type {[number, number][]} */ ...points) => send('touchStart', points),
     move: (/** @type {[number, number][]} */ ...points) => send('touchMove', points),
@@ -60,6 +60,14 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
     async tap(/** @type {number} */ x, /** @type {number} */ y) {
       await touch.down([x, y])
       await touch.up()
+    },
+    /** A 70 ms flick, with the times of the finger, even if the browser is busy. @param {[number, number]} from @param {[number, number]} to */
+    async flick(from, to) {
+      const at = Date.now() / 1000
+      await send('touchStart', [from], at)
+      await send('touchMove', [[(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]], at + 0.035)
+      await send('touchMove', [to], at + 0.065)
+      await send('touchEnd', [], at + 0.070)
     }
   }
   const state = () => page.evaluate(() => /** @type {any} */ (window).trial.state())
