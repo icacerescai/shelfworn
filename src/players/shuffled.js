@@ -23,6 +23,8 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
   let pool = null
   /** Each order to play, or to shuffle, leaves the ones before behind. */
   let turn = 0
+  /** @type {Promise<void> | null} */
+  let pending = null
 
   const player = create({
     ...listener,
@@ -83,14 +85,22 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
     /** @param {string} albumId @param {string} [trackId] */
     play(albumId, trackId) {
       turn++
-      return !shuffles || mode === 'off' ? player.play(albumId, trackId) : player.play(albumId, trackId, order)
+      player.queueAll?.(mode === 'all')
+      const playing = Promise.resolve(!shuffles || mode === 'off' ? player.play(albumId, trackId) : player.play(albumId, trackId, order))
+      pending = playing
+      void playing.then(() => { if (pending === playing) pending = null }, () => { if (pending === playing) pending = null })
+      return playing
     },
     /** The choice. What sounds goes on, and what comes after it follows the new one. @param {import('../shuffle.js').Mode} to */
     async setShuffle(to) {
       if (to === mode) return
+      player.cancelFill?.()
+      player.queueAll?.(to === 'all')
       mode = to
       done.clear()
       const mine = ++turn
+      if (pending) await pending.catch(() => {})
+      if (mine !== turn) return
       const before = player.line?.()
       const was = before?.songs[before.index]
       if (!was) return void (to === 'all' && shuffles && collection())

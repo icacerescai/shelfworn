@@ -137,6 +137,28 @@ try {
       sessionStorage.removeItem('signed')
       const w = /** @type {any} */ (window)
       w.opened = { left: 0, rows: [] }
+      // Install the gate before the app can create a painter. A workercreated
+      // handler runs too late to reliably hold the saved prints on a slow page.
+      const WorkerBefore = w.Worker
+      const held = /** @type {(() => void)[]} */ ([])
+      let holding = true
+      w.Worker = class extends WorkerBefore {
+        /** @param {string} url @param {WorkerOptions} options */
+        constructor(url, options) {
+          super(url, options)
+          if (!String(url).endsWith('/painter.js')) return
+          const add = /** @type {any} */ (this).addEventListener.bind(this)
+          this.addEventListener = (/** @type {string} */ type, /** @type {any} */ listener, /** @type {any} */ options) => {
+            if (type !== 'message') return add(type, listener, options)
+            return add(type, (/** @type {MessageEvent} */ event) => {
+              const deliver = () => typeof listener === 'function' ? listener.call(this, event) : listener.handleEvent(event)
+              if (holding) held.push(deliver)
+              else deliver()
+            }, options)
+          }
+        }
+      }
+      w.releasePainters = () => { holding = false; for (const deliver of held.splice(0)) deliver() }
       let cds = /** @type {any} */ (null)
       Object.defineProperty(w, 'cds', { get: () => cds, set(it) {
         cds = it
@@ -149,7 +171,6 @@ try {
         }
       } })
     })
-    page.on('workercreated', (worker) => void (worker.url().endsWith('/painter.js') && worker.evaluate(inPainter, 0).then(() => worker.evaluate(() => /** @type {any} */ (self).hold()))))
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.waitForFunction(() => /** @type {any} */ (window).opened.left && performance.now() > /** @type {any} */ (window).opened.left + 1000, { timeout: 60000 })
     const { rows, shown } = await page.evaluate(() => ({ rows: /** @type {number[]} */ (/** @type {any} */ (window).opened.rows), shown: /** @type {any} */ (window).cds.shown() }))
@@ -157,7 +178,7 @@ try {
     assert.ok(!shown, 'the prints were made all the same')
     const none = rows.filter((cases) => !cases).length
     assert.equal(none, 0, `the shelf was black as the app opened: ${none} of ${rows.length} pictures`)
-    await inEach(() => /** @type {any} */ (self).release())
+    await page.evaluate(() => /** @type {any} */ (window).releasePainters())
     await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
     console.log(`ok  with no print made in time, the app opened on ${rows.at(-1)} cases, in each of ${rows.length} pictures`)
   }

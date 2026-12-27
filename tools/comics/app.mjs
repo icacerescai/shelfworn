@@ -13,14 +13,22 @@ import { makeComics } from './made.mjs'
 const DRAWN = fileURLToPath(new URL('../../web/discs/covers/', import.meta.url))
 export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** @param {string} to @param {number} discs */
-async function makeMusic(to, discs) {
+/** @param {string} to @param {number} discs @param {boolean} [playable] */
+export async function makeMusic(to, discs, playable = false) {
   const covers = await readdir(DRAWN)
+  // A real, silent PCM track for journeys that check playback; the compact
+  // FLAC headers used by the other checks contain no audio frames.
+  const wav = Buffer.alloc(44 + 8000 * 180, 128)
+  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22)
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34)
+  wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40)
   await Promise.all(Array.from({ length: discs }, async (_, i) => {
     const dir = join(to, `Artist ${String(i % 17).padStart(2, '0')}`, `${1970 + i} - Album ${i}`)
     await mkdir(dir, { recursive: true })
     await cp(join(DRAWN, covers[i % covers.length]), join(dir, 'cover.webp'))
-    for (let n = 1; n <= 4; n++) await writeFile(join(dir, `0${n}.flac`), flacFile({ artist: `Artist ${i % 17}`, album: `Album ${i}`, title: `Song ${n}`, number: n, year: 1970 + i }, { seconds: 180 }))
+    if (playable) await writeFile(join(dir, '01.wav'), wav)
+    else for (let n = 1; n <= 4; n++) await writeFile(join(dir, `0${n}.flac`), flacFile({ artist: `Artist ${i % 17}`, album: `Album ${i}`, title: `Song ${n}`, number: n, year: 1970 + i }, { seconds: 180 }))
   }))
 }
 

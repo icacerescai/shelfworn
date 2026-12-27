@@ -9,9 +9,11 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { DESK, openTrial, PHONE, wait } from './browser.mjs'
+import { buildTrial } from './build.mjs'
 import { zipOf } from './zip.mjs'
 
 const FOLDER = fileURLToPath(new URL('../../dist/reader', import.meta.url))
+await buildTrial(FOLDER, false)
 const pageFile = (/** @type {string} */ id, /** @type {number} */ n) => join(FOLDER, 'pages', id, `${String(n).padStart(3, '0')}.webp`)
 /** @typedef {Awaited<ReturnType<typeof openTrial>>} Trial */
 let done = 0

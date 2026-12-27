@@ -57,7 +57,7 @@
 </nav>
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
 
-<section id="support-words" class="page" inert aria-labelledby="support-title">
+<section id="support-words" class="page" tabindex="0" inert aria-labelledby="support-title">
   <h1 id="support-title" data-say="support_title">Your collection, back on the shelf.</h1>
   <p data-say="support_why"></p>
   <div id="giving"></div>
@@ -71,7 +71,7 @@
   <h2 data-say="who"></h2>
   <p data-say="who_why"></p>
 </section>
-<section id="download-words" class="page" inert aria-labelledby="download-title">
+<section id="download-words" class="page" tabindex="0" inert aria-labelledby="download-title">
   <h1 id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h1>
   <p data-say="download_why"></p>
   <div id="get"></div>
@@ -113,8 +113,8 @@
 <div id="door">
   <button id="enter" type="button" aria-describedby="enter-what">
     <span class="box" aria-hidden="true"><span class="box-word" data-say="enter_word"></span></span>
+    <span id="enter-what" aria-hidden="true" data-say="enter_what"></span>
   </button>
-  <p id="enter-what" class="sr-only" data-say="enter_what"></p>
   <button id="door-sound" type="button" aria-pressed="false">
     <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
     <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>

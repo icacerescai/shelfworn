@@ -10,6 +10,8 @@ import { directPlayer } from './direct.js'
  *   play: (albumId: string, trackId?: string, order?: Order) => Promise<void>,
  *   songs?: (albumId: string) => Promise<import('./direct.js').Song[] | null>,
  *   line?: () => Line | null,
+ *   cancelFill?: () => void,
+ *   queueAll?: (on: boolean) => void,
  *   follow?: (songs: import('./direct.js').Song[], index: number) => void,
  *   pause: () => Promise<void>,
  *   resume: () => Promise<void>,

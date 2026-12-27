@@ -145,6 +145,41 @@ try {
         document.body.append(img)
       }))
       assert.equal(blocked, 'img-src', `${platform}: CSP blocks remote images`)
+      // A book whose file is away keeps its place, whether it is closed while it is asked for or once it has failed.
+      const places = await page.evaluate(async ({ module, id }) => {
+        const api = await import(module)
+        const chapters = 20
+        const rest = () => new Promise((done) => setTimeout(done, 60))
+        /** @param {{ meta: boolean, chapter: (n: number) => boolean }} answers @param {(reader: any) => void | Promise<void>} [then] */
+        const placeAfter = async (answers, then = () => {}) => {
+          /** @type {any} */
+          let place = { chapter: 12, fraction: 0.5 }
+          window.fetch = async (input) => {
+            const n = Number(/chapter\/(\d+)$/.exec(String(input))?.[1] ?? -1)
+            const there = n < 0 ? answers.meta : answers.chapter(n)
+            if (!there) return new Response('{}', { status: 404 })
+            return Response.json(n < 0 ? { chapters, toc: [] } : { html: '<p>Words</p>', chapters })
+          }
+          const keep = { get: async (/** @type {string} */ key) => (key.startsWith('text-place:') ? place : null), put: async (/** @type {string} */ key, /** @type {any} */ value) => { if (key.startsWith('text-place:')) place = value } }
+          const reader = api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 200 }, keep, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => {}, still: () => true })
+          await then(reader)
+          reader.close()
+          await rest()
+          return place
+        }
+        return {
+          away: await placeAfter({ meta: false, chapter: () => false }, rest),
+          atOnce: await placeAfter({ meta: true, chapter: () => true }),
+          metaOnly: await placeAfter({ meta: false, chapter: () => true }, rest),
+          lostOnTheWay: await placeAfter({ meta: true, chapter: (n) => n === 12 }, async (reader) => { await rest(); reader.turn(1); await rest() }),
+          read: await placeAfter({ meta: true, chapter: () => true }, async (reader) => { await rest(); reader.turn(1); await rest() })
+        }
+      }, { module, id })
+      assert.deepEqual(places.away, { chapter: 12, fraction: 0.5 }, `${platform}: a book that does not open keeps its place`)
+      assert.deepEqual(places.atOnce, { chapter: 12, fraction: 0.5 }, `${platform}: closed before it opens, it keeps its place`)
+      assert.equal(places.metaOnly.chapter, 12, `${platform}: without its contents it opens where it was`)
+      assert.equal(places.lostOnTheWay.chapter, 12, `${platform}: a chapter that does not come is not the place`)
+      assert.equal(places.read.chapter, 13, `${platform}: what is read is kept`)
       console.log(`${platform}: hostile EPUB, image, notes, chapter link and direct parser-confusion barrier passed under CSP`)
       await page.close()
     }

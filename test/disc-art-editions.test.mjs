@@ -191,6 +191,8 @@ test('non-CD formats (vinyl, cassette, DVD, Blu-ray, digital, mixed CD+DVD) and 
   // Matrix/Runout types and matrix/non-CD comments are filtered out of CAA images.
   assert.deepEqual(pickMediumImages([
     { types: ['Medium', 'Matrix/Runout'], image: 'https://archive.org/matrix.jpg' },
+    { types: ['Medium', 'Front'], image: 'https://archive.org/front.jpg' },
+    { types: ['Medium'], comment: 'Front cover', image: 'https://archive.org/cover.jpg' },
     { types: ['Medium'], comment: 'Matrix', image: 'https://archive.org/matrix2.jpg' },
     { types: ['Medium'], comment: 'Bonus DVD', image: 'https://archive.org/dvd.jpg' },
     { types: ['Medium'], comment: 'CD face', image: 'https://archive.org/cd.jpg' }
@@ -396,7 +398,7 @@ test('double album maps disc 1 and disc 2 accurately and leaves uncertain discs 
   const stopU = runningUnlabelled(libU.complete(netUnlabelled.online, { wait: () => pause() }))
   const uId = libU.albums[0].id
   await libU.discArt(uId, 1)
-  await waitFound(libU, join(dirUnlabelled, 'data'), (s) => s?.discs?.[uId]?.mediumVersion === 2)
+  await waitFound(libU, join(dirUnlabelled, 'data'), (s) => s?.discs?.[uId]?.mediumVersion === 4)
   await stopU()
   assert.equal(await libU.discArt(uId, 1), null, 'unlabelled 2-CD edition leaves disc 1 plain')
   assert.equal(await libU.discArt(uId, 2), null, 'unlabelled 2-CD edition leaves disc 2 plain')
@@ -531,7 +533,7 @@ test('discs checked before the update without a result get exactly one new look,
 
   const library = await openLibrary({ data })
   const stop = running(library.complete(net.online, { wait: () => pause() }))
-  await waitFound(library, data, (s) => [foundNow, stillNone].every(({ id }) => s?.discs?.[id]?.mediumVersion === 2))
+  await waitFound(library, data, (s) => [foundNow, stillNone].every(({ id }) => s?.discs?.[id]?.mediumVersion === 4))
   assert.deepEqual((await library.discArt(foundNow.id))?.bytes, newArt)
   assert.equal(await library.discArt(stillNone.id), null)
   const callsAfterOneLook = net.urls.length
@@ -804,4 +806,42 @@ test('old positive art gets one gradual re-check: kept meanwhile, replaced with 
   assert.deepEqual((await library.discArt(aBusy.id, 1))?.bytes, oldTape1, 'toggling offline never deletes saved disc 1')
   assert.deepEqual((await library.discArt(aBusy.id, 2))?.bytes, oldTape2, 'toggling offline never deletes saved disc 2')
   await stop()
+})
+
+test('art saved by the previous lookup stays where the new one finds nothing for it: it may have come from another edition than the matched one', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'shelfworn-second-look-'))
+  const running = tidy(t, dir)
+  const music = join(dir, 'music')
+  const data = join(dir, 'data')
+  await writeAlbum(music, 'Ana/SecondLook', [
+    { disc: 1, title: 'S1A', seconds: 120 }, { disc: 1, title: 'S1B', seconds: 140 },
+    { disc: 2, title: 'S2A', seconds: 160 }, { disc: 2, title: 'S2B', seconds: 180 }
+  ], { album: 'SecondLook' })
+
+  const seed = await openLibrary({ data })
+  await seed.setFolders([music])
+  await seed.setOnline(true)
+  while (seed.status().phase !== 'ready') await pause()
+  const [album] = seed.albums
+
+  // The matched release is vinyl, but version 2 took its pictures from a CD edition of the group.
+  const vinyl = release('second-vinyl', { title: 'SecondLook', group: 'g-second', media: [{ format: '12" Vinyl', trackCount: 2 }, { format: '12" Vinyl', trackCount: 2 }] })
+  const cd = release('second-cd', { title: 'SecondLook', group: 'g-second', media: [{ format: 'CD', trackCount: 2 }, { format: 'CD', trackCount: 2 }], caa: { artwork: true, count: 4, front: true, back: true } })
+  const [old1, old2, new1] = [jpeg(106), jpeg(107), jpeg(203)]
+  await mkdir(join(data, 'media'), { recursive: true })
+  await writeFile(join(data, 'media', album.id), old1)
+  await writeFile(join(data, 'media', `${album.id}.2`), old2)
+  await writeFile(join(data, 'found.json'), JSON.stringify({
+    discs: { [album.id]: { asked: Date.now() - 1000, about: 'legacy', cover: false, mediumChecked: true, medium: true, mediumVersion: 2, found: { release: vinyl.id, group: 'g-second', artist: 'Ana', title: 'SecondLook', year: 1981, tracks: {}, art: [] } } }
+  }))
+
+  const net = fixedNetwork([vinyl, cd], {
+    [cd.id]: { images: [{ types: ['Medium'], comment: 'Disc 1', image: 'https://archive.org/second-d1.jpg' }], files: { 'https://archive.org/second-d1.jpg': new1 } }
+  })
+  const library = await openLibrary({ data })
+  const stop = running(library.complete(net.online, { wait: () => pause() }))
+  await waitFound(library, data, (s) => s?.discs?.[album.id]?.mediumVersion === 4)
+  await stop()
+  assert.deepEqual((await library.discArt(album.id, 1))?.bytes, new1)
+  assert.deepEqual((await library.discArt(album.id, 2))?.bytes, old2)
 })

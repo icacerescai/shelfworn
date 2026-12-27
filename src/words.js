@@ -306,7 +306,7 @@ const en = {
   find_first: 'Choose your folders. One for everything is enough.',
   searching: 'Looking for music on this PC…',
   found_some: 'This is what there is. Leave marked what you want to see.',
-  found_none: 'No music was found in the usual places. Choose your folder.',
+  found_none: 'Nothing was found in the usual places. Choose a folder for your music, comics or books.',
   choose_folder: 'Choose a folder…',
   or_write: 'or write where it is, like \\\\nas\\music',
   whole_path: 'Write the whole place, like D:\\Music or \\\\nas\\music.',
@@ -331,7 +331,7 @@ const en = {
   asking_lyrics: 'lyrics ({discs})',
   asked_all: 'All done: everything has been looked up.',
   only_reads: 'Your music is only read: nothing in it is changed or moved.',
-  all_only_read: 'Your music and your comics are only read: nothing in them is changed or moved.',
+  all_only_read: 'Your music, comics and books are only read: nothing in them is changed or moved.',
   looking: 'Looking in your folders: {files} files',
   reading: 'Reading {read} of {total} files · {discs}',
   one_disc: '1 disc',
@@ -351,7 +351,7 @@ const en = {
   some_quiet: '{n} of {all} tracks will not play: {why}',
   unknown_artist: 'Unknown artist',
   loose: 'Loose tracks',
-  from_pc: 'There are no discs yet. Open Shelfworn on the PC and choose where the music is.'
+  from_pc: 'There is nothing on the shelf yet. Open Shelfworn on the PC and choose your folders.'
 }
 
 /** @type {Record<keyof typeof en, string>} */
@@ -657,7 +657,7 @@ const es = {
   find_first: 'Elegí tus carpetas. Una para todo alcanza.',
   searching: 'Buscando música en esta PC…',
   found_some: 'Esto es lo que hay. Dejá marcado lo que quieras ver.',
-  found_none: 'No se encontró música en los lugares de siempre. Elegí tu carpeta.',
+  found_none: 'No se encontró nada en los lugares de siempre. Elegí una carpeta para tu música, cómics o libros.',
   choose_folder: 'Elegir una carpeta…',
   or_write: 'o escribí dónde está, como \\\\nas\\musica',
   whole_path: 'Escribí el lugar completo, como D:\\Música o \\\\nas\\musica.',
@@ -682,7 +682,7 @@ const es = {
   asking_lyrics: 'letras ({discs})',
   asked_all: 'Listo: ya se buscó todo.',
   only_reads: 'Tu música solo se lee: no se cambia ni se mueve nada.',
-  all_only_read: 'Tu música y tus cómics solo se leen: no se cambia ni se mueve nada.',
+  all_only_read: 'Tu música, tus cómics y tus libros solo se leen: no se cambia ni se mueve nada.',
   looking: 'Buscando en tus carpetas: {files} archivos',
   reading: 'Leyendo {read} de {total} archivos · {discs}',
   one_disc: '1 disco',
@@ -702,7 +702,7 @@ const es = {
   some_quiet: '{n} de {all} temas no suenan: {why}',
   unknown_artist: 'Artista desconocido',
   loose: 'Temas sueltos',
-  from_pc: 'Todavía no hay discos. Abrí Shelfworn en la PC y elegí dónde está la música.'
+  from_pc: 'Todavía no hay nada en el estante. Abrí Shelfworn en la PC y elegí tus carpetas.'
 }
 
 /** @type {Record<Language, typeof en>} */

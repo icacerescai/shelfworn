@@ -265,44 +265,46 @@ export function glimpseOf(cover, album) {
  * @param {{ data: ArrayLike<number>, width: number, height: number }} picture @returns {{ x: number, y: number, side: number }}
  */
 export function discIn({ data, width, height }) {
-  const reach = Math.max(2, Math.round(Math.min(width, height) * 0.03))
+  const reach = Math.min(width, height, Math.max(2, Math.round(Math.min(width, height) * 0.03)))
   const at = (/** @type {number} */ x, /** @type {number} */ y) => (y * width + x) * 4
-  const corners = [[0, 0], [width - reach, 0], [0, height - reach], [width - reach, height - reach]]
+  const margin = Math.min(Math.floor(Math.min(width, height) * 0.01), Math.max(0, Math.min(width, height) - reach))
+  const corners = [[margin, margin], [width - reach - margin, margin], [margin, height - reach - margin], [width - reach - margin, height - reach - margin]]
   const paper = [0, 1, 2, 3].map((k) => {
-    let sum = 0
-    for (const [cx, cy] of corners) for (let y = cy; y < cy + reach; y++) for (let x = cx; x < cx + reach; x++) sum += data[at(x, y) + k]
-    return sum / (corners.length * reach * reach)
+    const samples = corners.map(([cx, cy]) => {
+      let sum = 0
+      for (let y = cy; y < cy + reach; y++) for (let x = cx; x < cx + reach; x++) sum += data[at(x, y) + k]
+      return sum / (reach * reach)
+    }).sort((a, b) => a - b)
+    return (samples[1] + samples[2]) / 2
   })
+  const cols = new Uint32Array(width), rows = new Uint32Array(height)
   let [x0, y0, x1, y1] = [width, height, -1, -1]
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
+  for (let y = margin; y < height - margin; y++) {
+    for (let x = margin; x < width - margin; x++) {
       const i = at(x, y)
       const off = Math.abs(data[i + 3] - paper[3]) > 40 || Math.max(Math.abs(data[i] - paper[0]), Math.abs(data[i + 1] - paper[1]), Math.abs(data[i + 2] - paper[2])) > 36
       if (!off) continue
-      x0 = Math.min(x0, x)
-      x1 = Math.max(x1, x)
-      y0 = Math.min(y0, y)
-      y1 = Math.max(y1, y)
+      cols[x]++
+      rows[y]++
     }
   }
+  for (let x = 0; x < width; x++) if (cols[x] >= Math.max(2, height * 0.01)) { x0 = Math.min(x0, x); x1 = x }
+  for (let y = 0; y < height; y++) if (rows[y] >= Math.max(2, width * 0.01)) { y0 = Math.min(y0, y); y1 = y }
   const side = Math.max(x1 - x0, y1 - y0) + 1
   // Nothing but paper, or hardly a disc: the whole picture.
-  if (x1 < 0 || side < Math.min(width, height) * 0.4) return { x: 0, y: 0, side: Math.min(width, height) }
+  if (x1 < 0 || side < Math.min(width, height) * 0.4 || side > Math.min(width, height)) return { x: (width - Math.min(width, height)) / 2, y: (height - Math.min(width, height)) / 2, side: Math.min(width, height) }
   return { x: Math.max(0, Math.min(width - side, (x0 + x1 + 1 - side) / 2)), y: Math.max(0, Math.min(height - side, (y0 + y1 + 1 - side) / 2)), side: Math.min(side, width, height) }
 }
 
 /** The real disc art, cut to the disc: what the mesh turns into the print. @param {CanvasImageSource & { width: number, height: number }} art @param {number} size */
 export function discArtPrint(art, size) {
   const { c, g } = canvas(size, size)
-  const whole = Math.min(art.width, art.height)
-  const [left, top] = [(art.width - whole) / 2, (art.height - whole) / 2]
-  const look = Math.min(LOOKED_AT, whole)
-  const seen = canvas(look, look)
-  seen.g.drawImage(art, left, top, whole, whole, 0, 0, look, look)
-  const part = discIn(seen.g.getImageData(0, 0, look, look))
-  const k = whole / look
+  const k = Math.max(art.width, art.height) / Math.min(LOOKED_AT, Math.max(art.width, art.height))
+  const seen = canvas(Math.max(1, Math.round(art.width / k)), Math.max(1, Math.round(art.height / k)))
+  seen.g.drawImage(art, 0, 0, art.width, art.height, 0, 0, seen.c.width, seen.c.height)
+  const part = discIn(seen.g.getImageData(0, 0, seen.c.width, seen.c.height))
   g.imageSmoothingQuality = 'high'
-  g.drawImage(art, left + part.x * k, top + part.y * k, part.side * k, part.side * k, 0, 0, size, size)
+  g.drawImage(art, part.x * art.width / seen.c.width, part.y * art.height / seen.c.height, part.side * art.width / seen.c.width, part.side * art.height / seen.c.height, 0, 0, size, size)
   return c
 }
 

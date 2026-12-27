@@ -62,6 +62,7 @@ const OTHERS = [
   ['zlib 1.4', 'licenses/zlib.txt'],
   ['bzip2 1.0.6', 'licenses/bzip2.txt'],
   ['pdf.js (pdfjs-dist)', 'node_modules/pdfjs-dist/LICENSE'],
+  ['core-js 3.51.0 (via pdfjs-dist)', 'licenses/core-js.txt'],
   ['OpenJPEG (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_OPENJPEG'],
   ['PDFium JBIG2 (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_JBIG2'],
   ['QCMS (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_QCMS'],
@@ -95,7 +96,8 @@ export async function buildPage(to) {
   await mkdir(join(to, 'vendor/pdfjs/build'), { recursive: true })
   await mkdir(join(to, 'vendor/pdfjs/wasm'), { recursive: true })
   await cp(join(ROOT, 'server/library/comics/vendor/shelfworn-archive.wasm'), join(to, 'vendor/shelfworn-archive.wasm'))
-  for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await cp(join(ROOT, 'node_modules/pdfjs-dist/build', f), join(to, 'vendor/pdfjs/build', f))
+  // The build for browsers that are behind: a phone's WebView can be, and on Android 8 and 9 it goes no further than 138.
+  for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await cp(join(ROOT, 'node_modules/pdfjs-dist/legacy/build', f), join(to, 'vendor/pdfjs/build', f))
   for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
   await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })
   await cp(join(ROOT, 'src/reader/reader.css'), join(to, 'src/reader/reader.css'))

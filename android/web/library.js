@@ -137,10 +137,11 @@ serve(async ({ url, body }) => {
   if (what === 'albums') return say(library.albums)
   if (what === 'tracks') return say(tracksOf(library, id))
   if (what === 'songs') {
-    // Where each lies too, for the player: and one whose file went says so before it is tried.
+    // Where each lies too, and its disc for the player's notification.
+    const { title: album, artist } = library.albums.find((a) => a.id === id) ?? { title: '', artist: '' }
     return say(await Promise.all(tracksOf(library, id).map(async (t) => {
       const file = await library.audio(t.id)
-      return { ...t, path: file?.path, trouble: t.trouble ?? file?.missing ?? null }
+      return { ...t, albumId: id, album, artist, path: file?.path, trouble: t.trouble ?? file?.missing ?? null }
     })))
   }
   if (what === 'lyrics') return say(await library.lyrics(id))

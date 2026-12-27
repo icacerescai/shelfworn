@@ -6,7 +6,7 @@
 //        it so many times. If the page stops answering, what it was doing is written in
 //        shots/stuck-asleep-*.json: with its stack, unless it goes without the debugger, which changes how the page runs
 import assert from 'node:assert/strict'
-import { link, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { copyFile, link, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -45,7 +45,10 @@ const files = (await readdir(some)).filter((name) => name.endsWith('.cbz'))
 const volume = (/** @type {number} */ n) => join(folder, 'Manga', `Series ${n % 4}`, `Series ${n % 4} ${String(n).padStart(2, '0')}.cbz`)
 for (let n = 0; n < 4; n++) await mkdir(join(folder, 'Manga', `Series ${n}`), { recursive: true })
 const add = async (/** @type {number} */ from, /** @type {number} */ to) => {
-  for (let n = from; n < to; n++) await link(join(some, files[n % files.length]), volume(n)).catch((e) => { if (e.code !== 'EEXIST') throw e })
+  for (let n = from; n < to; n++) await link(join(some, files[n % files.length]), volume(n)).catch(async (e) => {
+    if (e.code === 'EXDEV') await copyFile(join(some, files[n % files.length]), volume(n))
+    else if (e.code !== 'EEXIST') throw e
+  })
 }
 const take = async (/** @type {number} */ from, /** @type {number} */ to) => {
   for (let n = from; n < to; n++) await rm(volume(n), { force: true })

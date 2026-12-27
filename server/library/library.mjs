@@ -34,7 +34,7 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
  */
 
 const READER = 3 // what the reader finds in a file; another number reads all again
-const MEDIUM_VERSION = 2 // release-group CD disc art lookup: discs checked under an older version without art get one new look
+const MEDIUM_VERSION = 4 // older results may have come from an unverified edition or an image also labelled as a cover
 const AT_ONCE = 6 // files read at the same time
 /** @type {Record<string, string>} */
 const TYPES = { FLAC: 'audio/flac', MP3: 'audio/mpeg', AAC: 'audio/mp4', ALAC: 'audio/mp4', Vorbis: 'audio/ogg', Opus: 'audio/ogg', WAV: 'audio/wav', AIFF: 'audio/aiff' }
@@ -163,7 +163,7 @@ export function cleanFolders(said) {
 function cleanRecord(f) {
   if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.root !== 'string' || typeof f.path !== 'string' || !['audio', 'image', 'cue'].includes(f.kind) || !Number.isFinite(f.size) || f.size < 0 || !Number.isFinite(f.mtime)) return null
   const out = { ...f }
-  for (const key of ['cloud', 'sure', 'unread']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
+  for (const key of ['cloud', 'sure', 'unread', 'artRead']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
   if (f.tags !== undefined) {
     if (!f.tags || typeof f.tags !== 'object' || Array.isArray(f.tags)) delete out.tags
     else {
@@ -171,8 +171,10 @@ function cleanRecord(f) {
       for (const key of ['codec', 'title', 'artist', 'albumArtist', 'album', 'cue', 'releaseId']) if (key in tags && typeof tags[key] !== 'string') delete tags[key]
       for (const key of ['number', 'disc', 'year', 'sampleRate', 'channels', 'bits', 'durationMs']) if (key in tags && tags[key] !== null && !Number.isFinite(tags[key])) delete tags[key]
       for (const key of ['compilation', 'broken']) if (key in tags && typeof tags[key] !== 'boolean') delete tags[key]
-      const p = tags.picture
-      if (p && (typeof p !== 'object' || Array.isArray(p) || !(p.packed === true || (Number.isSafeInteger(p.offset) && p.offset >= 0 && Number.isSafeInteger(p.length) && p.length >= 0)))) delete tags.picture
+      for (const key of ['picture', 'discPicture']) {
+        const p = tags[key]
+        if (p && (typeof p !== 'object' || Array.isArray(p) || !((p.packed === true && (p.index === undefined || (Number.isSafeInteger(p.index) && p.index >= 0))) || (Number.isSafeInteger(p.offset) && p.offset >= 0 && Number.isSafeInteger(p.length) && p.length >= 0)))) delete tags[key]
+      }
       out.tags = tags
     }
   }
@@ -284,7 +286,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     discs = new Map(all.map((d) => [d.id, d]))
     for (const id of own.keys()) if (!discs.has(id)) own.delete(id)
     tracks = new Map(all.flatMap((d) => d.tracks.map((t) => /** @type {const} */ ([t.id, t]))))
-    albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, ...discsOf(d.tracks), hasCover: d.cover !== null || Boolean(answers.get(d.id)?.cover), hasDiscArt: Boolean(online && answers.get(d.id)?.medium) }))
+    albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, ...discsOf(d.tracks), hasCover: d.cover !== null || Boolean(answers.get(d.id)?.cover), hasDiscArt: Boolean(d.discPictures?.some(Boolean) || (online && answers.get(d.id)?.medium)) }))
     const now = JSON.stringify(albums.map((a) => ({ ...a, hasCover: true, hasDiscArt: true }))) // a cover or disc art that arrives is shown without starting again
     if (now !== seen) version++
     seen = now
@@ -306,6 +308,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const { cue, ...tags } = await read(f.path)
       // Only what is said is kept: there can be tens of thousands.
       f.tags = Object.fromEntries(Object.entries(tags).filter(([, v]) => v !== '' && v !== null && v !== false))
+      f.artRead = true
       if (cue) f.sheet = parseCue(cue)
       delete f.unread
     } catch {
@@ -543,7 +546,9 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const known = !wants(d) || was?.about === aboutOf(d)
       const names = !known || (wants(d) && !was?.found && isDue((was?.asked ?? 0) + AGAIN))
       const cover = !names && wants(d) && missing.cover && Boolean(was?.found) && !was?.cover && isDue(was?.coverOwed ? 0 : (was?.coverAsked ?? was?.asked ?? 0) + AGAIN)
-      const art = lookups.media && isDue(mediumDue(was))
+      const localFaces = d.discPictures ?? []
+      const completeLocally = Array.from({ length: Math.min(discsOf(d.tracks).discs, 2) }, (_, i) => localFaces[i]).every(Boolean)
+      const art = lookups.media && !completeLocally && isDue(mediumDue(was))
       const disc = discs.get(d.id)
       const about = source && disc && troubles.get(d.tracks[0].file.root)?.trouble !== 'away' ? songsAbout(disc) : ''
       const had = sung.get(d.id)
@@ -666,16 +671,17 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         halt(signal)
         // Look up CD disc art from the matched release first, then other CD editions in its release group.
         const oldPositive = Boolean(was?.medium && (was.mediumVersion ?? 1) < MEDIUM_VERSION)
+        // Version 1 only fetched the matched release; later versions could save a sibling whose source was not recorded.
         const { media: [medium = null, second = null], matchedNonCd } = await findDiscArt(disc, { tagged, found }, ask, async (release, most, meta) => {
           halt(signal)
           if (out.media) return out.media(release, most, signal, meta)
           const one = await out.medium?.(release, signal)
           return one ? [one] : []
-        }, { oldSource: oldPositive ? (tagged ?? was?.found?.release ?? null) : null })
+        }, { oldSource: oldPositive && (was?.mediumVersion ?? 1) < 2 ? (tagged ?? was?.found?.release ?? null) : null })
         halt(signal)
         const got = Boolean(medium || second)
-        // A picture saved before stays, unless there is another or it is known not to be of a CD.
-        const goes = oldPositive && (got || matchedNonCd)
+        // Keep each old face until a replacement arrives or its source is known not to be a CD.
+        const goes = oldPositive && matchedNonCd
         const faces = /** @type {const} */ ([[join(MEDIA, disc.id), medium], [join(MEDIA, `${disc.id}.2`), second]])
         if (got) await mkdir(MEDIA, { recursive: true })
         for (const [file, bytes] of faces) {
@@ -813,17 +819,46 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
   }
 
+  /** Old indexes are upgraded only as a case is viewed, never by rereading the whole collection at startup. */
+  const upgrading = /** @type {Map<string, Promise<void>>} */ (new Map())
+  /** @param {string} id @param {number} number */
+  async function upgradeArt(id, number) {
+    const key = `${id}:${number}`
+    const prior = upgrading.get(key)
+    if (prior) return prior
+    const work = (async () => {
+      const album = discs.get(id)
+      if (!album || album.discPictures?.[number - 1]) return
+      let changed = false
+      for (const track of album.tracks.filter((t) => t.disc === number)) {
+        const f = track.file
+        if (f.artRead || f.cloud || (await place(f)).missing) continue
+        await readOne(f)
+        if (!f.artRead) continue
+        changed = true
+        if (f.tags?.discPicture) break
+      }
+      if (changed) { build(); art++; await keep() }
+    })()
+    upgrading.set(key, work)
+    try { await work } finally { upgrading.delete(key) }
+  }
+
   return {
     get albums() {
       return albums
     },
     /** The disk a cover is read from, so one that stops answering does not hold up the others. */
-    coverSource: (/** @type {string} */ id, /** @type {boolean} */ medium) => medium ? data : discs.get(id)?.cover?.file.root ?? data,
+    coverSource: (/** @type {string} */ id, /** @type {boolean} */ medium) => medium ? discs.get(id)?.discPictures?.find(Boolean)?.file.root ?? data : discs.get(id)?.cover?.file.root ?? data,
     /** The page retries covers it drew blank when a slow disk starts answering again. */
     coverReadRecovered: () => { art++ },
     /** The cover's bytes, or null when there is none on this PC. @param {string} id */
     async cover(id) {
-      const from = discs.get(id)?.cover
+      let from = discs.get(id)?.cover
+      if (from?.picture && !from.file.artRead && !(await place(from.file)).missing) {
+        await readOne(from.file)
+        if (from.file.artRead) { build(); art++; await keep(); from = discs.get(id)?.cover }
+      }
       if (!from && answers.get(id)?.cover) {
         const bytes = await picture(join(COVERS, id)).catch(() => null)
         const type = bytes && imageDimensions(bytes) && imageType(bytes)
@@ -834,8 +869,16 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       const type = bytes && imageDimensions(bytes) && imageType(bytes)
       return type ? { bytes, type } : null
     },
-    /** The disc's own art, once it was found and as long as lookups are on. The second disc's, when the case has two and the archive has its image, else none. @param {string} id @param {number} [disc] 1 or 2 */
+    /** The disc's own art: what the files bring, always; what was looked up, while lookups are on. The second disc's, when the case has two and there is an image of it, else none. @param {string} id @param {number} [disc] 1 or 2 */
     async discArt(id, disc = 1) {
+      await upgradeArt(id, disc)
+      const local = discs.get(id)?.discPictures?.[disc - 1]
+      if (local) {
+        if ((await place(local.file)).missing) return null
+        const bytes = local.picture ? await readPicture(local.file.path, local.picture).catch(() => null) : await picture(local.file.path).catch(() => null)
+        const type = bytes && imageDimensions(bytes) && imageType(bytes)
+        return type ? { bytes, type } : null
+      }
       if (!discs.has(id) || !online) return null
       const was = answers.get(id)
       // One that is to be looked at again is shown as it was meanwhile.

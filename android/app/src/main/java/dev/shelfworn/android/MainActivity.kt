@@ -16,6 +16,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Base64
 import android.view.HapticFeedbackConstants
@@ -60,6 +61,8 @@ class MainActivity : ComponentActivity() {
     private var controller: MediaController? = null
     private var inset = JSONObject().put("top", 0).put("right", 0).put("bottom", 0).put("left", 0)
     private val worker = Executors.newSingleThreadExecutor()
+    /** When the page's process died, of late. */
+    private var falls = listOf<Long>()
     private val volumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) { emit(JSONObject().put("event", "volume").put("level", volume())) }
     }
@@ -143,9 +146,13 @@ class MainActivity : ComponentActivity() {
                 letGo()
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
                 view.destroy()
+                if (isFinishing || isDestroyed) return true
                 web = WebView(this@MainActivity)
                 setContentView(web)
-                setupWebView()
+                // One that dies each time it opens would go on for ever, and take the battery with it.
+                val now = SystemClock.elapsedRealtime()
+                falls = falls.filter { now - it < 5 * 60_000 } + now
+                if (falls.size < 3) setupWebView() else askToTryAgain()
                 return true
             }
         }
@@ -164,6 +171,14 @@ class MainActivity : ComponentActivity() {
             wi
         }
         web.loadUrl("$origin/")
+    }
+
+    private fun askToTryAgain() {
+        falls = emptyList()
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this).setMessage(R.string.fell).setCancelable(false)
+            .setPositiveButton(R.string.try_again) { _, _ -> setupWebView() }
+            .setNegativeButton(R.string.close) { _, _ -> finish() }.show()
     }
 
     /** A remote's menu key, or its OK held down. Android keeps the first from the page, and the second reaches it as one more OK. */
@@ -273,6 +288,8 @@ class MainActivity : ComponentActivity() {
             .put("trackId", song?.mediaId ?: JSONObject.NULL).put("at", held?.seconds ?: ((c?.currentPosition ?: 0L) / 1000.0))
             .put("of", of)
     }
+    private var lineVersion = 0
+    private var playVersion = 0
     private fun onMessage(message: WebMessageCompat, proxy: JavaScriptReplyProxy) {
         var id = -1
         try {
@@ -285,8 +302,10 @@ class MainActivity : ComponentActivity() {
                     .put("now", now()).put("volume", volume()).put("insets", inset)) }
                 "choose" -> choose(id, proxy)
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
-                "play" -> play(data, id, proxy)
-                "line" -> line(data, id, proxy)
+                "play" -> { lineVersion++; playVersion++; play(data, id, proxy) }
+                "line" -> { lineVersion++; line(data, id, proxy) }
+                "cancelLine" -> { lineVersion++; reply(proxy, id, JSONObject()) }
+                "extend" -> extend(data, id, proxy)
                 "artwork" -> { artwork(data); reply(proxy, id, JSONObject()) }
                 "pause" -> { player().pause(); reply(proxy, id, JSONObject()) }
                 "resume" -> { player().apply { if (playbackState == Player.STATE_IDLE) prepare(); play() }; reply(proxy, id, JSONObject()) }
@@ -372,10 +391,31 @@ class MainActivity : ComponentActivity() {
         val at = data.getDouble("at")
         require(index in 0 until tracks.length() && at.isFinite() && at >= 0)
         val paused = data.getBoolean("paused")
+        val version = playVersion
         worker.execute {
             try {
                 val items = items(tracks, album)
-                runOnUiThread { try { val c = player(); c.setMediaItems(items, index, (at * 1000).toLong()); c.prepare(); c.playWhenReady = !paused; emitNow(); reply(proxy, id, JSONObject()) } catch (_: Exception) { fail(proxy, id, "failed") } }
+                runOnUiThread { try { require(version == playVersion); val c = player(); c.setMediaItems(items, index, (at * 1000).toLong()); c.prepare(); c.playWhenReady = !paused; emitNow(); reply(proxy, id, JSONObject()) } catch (_: Exception) { fail(proxy, id, "failed") } }
+            } catch (_: Exception) { runOnUiThread { fail(proxy, id, "failed") } }
+        }
+    }
+    /** Adds a piece only while the same line and edge are still there. */
+    private fun extend(data: JSONObject, id: Int, proxy: JavaScriptReplyProxy) {
+        val tracks = data.getJSONArray("tracks")
+        val before = data.getBoolean("before")
+        val edge = data.getString("edge")
+        val version = lineVersion
+        require(tracks.length() in 1..40)
+        worker.execute {
+            try {
+                val added = items(tracks, null)
+                runOnUiThread { try {
+                    val c = player()
+                    require(version == lineVersion && c.mediaItemCount > 0)
+                    require(c.getMediaItemAt(if (before) 0 else c.mediaItemCount - 1).mediaId == edge)
+                    if (before) c.addMediaItems(0, added) else c.addMediaItems(added)
+                    reply(proxy, id, JSONObject())
+                } catch (_: Exception) { fail(proxy, id, "failed") } }
             } catch (_: Exception) { runOnUiThread { fail(proxy, id, "failed") } }
         }
     }
@@ -384,12 +424,13 @@ class MainActivity : ComponentActivity() {
         val tracks = data.getJSONArray("tracks")
         val index = data.getInt("index")
         require(index in 0 until tracks.length())
+        val version = lineVersion
         worker.execute {
             try {
                 val items = items(tracks, null)
                 runOnUiThread { try {
                     val c = player()
-                    require(c.currentMediaItem?.mediaId == items[index].mediaId)
+                    require(version == lineVersion && c.currentMediaItem?.mediaId == items[index].mediaId)
                     c.removeMediaItems(c.currentMediaItemIndex + 1, c.mediaItemCount)
                     c.addMediaItems(items.subList(index + 1, items.size))
                     c.removeMediaItems(0, c.currentMediaItemIndex)

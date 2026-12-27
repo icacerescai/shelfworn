@@ -45,16 +45,17 @@ test('every way of laying them out says how wide a window it needs', () => {
   for (const { id } of VIEWS) assert.ok(NEEDS[id] > 0, id)
 })
 
-test('on a telephone the case goes up with the words, and its lid still reaches the bottom', () => {
-  for (const [w, h] of [[393, 780], [320, 568], [430, 932]]) {
-    const bottom = (/** @type {number} */ read) => {
-      const { y, z } = standing(w, h, true, read)
-      const own = Math.min(h, 2 * w)
-      const middle = ((1 - y - 2 * 0.028 * (own / h) * z) * h) / 2
-      return { middle, end: middle + (0.881 * own * z) / 2 }
-    }
-    assert.ok(Math.abs(bottom(0).middle - bottom(100).middle - 100) < 0.01, 'as far as the words')
-    for (const read of [1, 200, 400, 2000]) assert.ok(bottom(read).end >= h, `${w}x${h}, ${read} read`)
+test('on a telephone the open page case stays whole inside the screen with its lid in view', () => {
+  for (const [w, h] of [[320, 568], [360, 640], [393, 780], [393, 851], [430, 932]]) {
+    const { y, z } = standing(w, h, true)
+    const own = Math.min(h, 2 * w)
+    const middle = ((1 - y - 2 * 0.028 * (own / h) * z) * h) / 2
+    const lid = (0.881 * own * z) / 2
+    const wide = 0.417 * own * z
+    assert.ok(wide <= w, `${w}x${h}: case wider than screen (${wide.toFixed(1)} > ${w})`)
+    assert.ok(middle >= 52, `${w}x${h}: spine above tabs (${middle.toFixed(1)})`)
+    assert.ok(middle + lid <= h, `${w}x${h}: lid past bottom (${(middle + lid).toFixed(1)} > ${h})`)
+    assert.ok(lid >= 260, `${w}x${h}: lid too short (${lid.toFixed(1)})`)
   }
 })
 
@@ -149,6 +150,13 @@ test('the volume goes from nothing to all there is, and never asks for more', ()
     assert.equal(volumeFor(0, gain), 0)
     assert.ok(volumeFor(0.5, gain) < volumeFor(0.7, gain) && volumeFor(1, gain) <= 1, String(gain))
   }
+})
+
+test('the entrance line and share text are distinct in both languages', () => {
+  assert.equal(SAYS.en.enter_what, 'Step up to your virtual shelf: music, comics and books.')
+  assert.equal(SAYS.es.enter_what, 'Da un paso a tu estante virtual: música, cómics y libros.')
+  assert.equal(SAYS.en.share_text, 'Your music, comics and books, on a 3D shelf.')
+  assert.equal(SAYS.es.share_text, 'Tu música, tus cómics y tus libros, en un estante 3D.')
 })
 
 test('the page of a lost address is in the letters of the site', async () => {

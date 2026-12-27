@@ -223,7 +223,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const here = [...archives, ...imageDirs]
       files.push(...here.filter((f) => !f.cloud))
       found.set(root, {
-        trouble: got.away ? 'away' : got.closed.includes(root) ? 'closed' : here.length ? null : 'empty',
+        // A folder of music is looked into for comics too: with none there, nothing is wrong.
+        trouble: got.away ? 'away' : got.closed.includes(root) ? 'closed' : here.length || sounds.size ? null : 'empty',
         others: others.length, cloud: here.filter((f) => f.cloud).length
       })
     }

@@ -6,8 +6,7 @@ import { createScratch } from './scratch.js'
 
 /** @typedef {import('../../src/players/direct.js').Song & { path: string, album: string, artist: string }} Track */
 const ARTWORK = 512 // pixels
-/** Of a line, the songs Android holds: a long one does not fit, and each takes a look for its file. It is given more well before it ends. */
-const [BEHIND, AHEAD, LOW] = [20, 40, 10]
+const [BEHIND, AHEAD, PIECE, ALL_AHEAD] = [20, 40, 40, 500]
 /** What Android is told of one. */
 const wire = (/** @type {Track} */ { id, title, path, seconds, from, to, albumId, album, artist }) => ({ id, title, path, seconds, albumId, album, artist, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) })
 
@@ -45,18 +44,59 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
     }
     return -1
   }
+  let all = false
+  let generation = 0
+  let suspended = false
+  let needsHold = false
+  /** @type {Promise<void> | null} */
+  let filling = null
   const around = (/** @type {Track[]} */ songs, /** @type {number} */ index) => ({ songs, index, from: Math.max(0, index - BEHIND), end: Math.min(songs.length, index + 1 + AHEAD) })
-  /** Android is given its part again, around where the music is, which goes on. */
+  function cancelFill() {
+    generation++
+    suspended = true
+    needsHold = false
+    filling = null
+    void tell('cancelLine').catch(() => {})
+  }
+  function fill() {
+    const mine = line
+    if (!mine || filling || asking || suspended || !now.playing) return
+    const version = generation
+    const work = (async () => {
+      let added = false
+      while (line === mine && version === generation) {
+        const limit = all ? Math.min(mine.songs.length, mine.index + 1 + ALL_AHEAD) : mine.songs.length
+        const before = !all && mine.from > 0 && mine.end >= limit
+        if (mine.end >= limit && !before) break
+        const start = before ? Math.max(0, mine.from - PIECE) : mine.end
+        const end = before ? mine.from : Math.min(limit, mine.end + PIECE)
+        const edge = mine.songs[before ? mine.from : mine.end - 1].id
+        await tell('extend', { before, edge, tracks: mine.songs.slice(start, end).map(wire) })
+        if (line !== mine || version !== generation) return
+        if (before) mine.from = start
+        else mine.end = end
+        added = true
+      }
+      if (added && line === mine && version === generation && now.albumId) {
+        covered.delete(now.albumId)
+        cover(now.albumId)
+      }
+    })()
+    filling = work
+    void work.catch(() => {}).finally(() => { if (filling === work) filling = null })
+  }
+  /** Android is given the new line around the song that goes on. */
   async function hold() {
     if (!line) return
     const mine = line = around(line.songs, line.index)
+    const version = generation
     covered.clear()
     await tell('line', { tracks: mine.songs.slice(mine.from, mine.end).map(wire), index: mine.index - mine.from }).catch((e) => {
-      // Refused: it had gone on to another song. What it holds is not this, so the next song asks again.
-      mine.end = mine.index
+      // Another song may have started while Android was resolving the line.
+      if (line === mine && version === generation) needsHold = true
       throw e
     })
-    if (line === mine) cover(now.albumId)
+    if (line === mine && version === generation) { suspended = false; cover(now.albumId); fill() }
   }
   /** The cover goes to the songs of its disc that Android holds, once. @param {string | null} albumId */
   function cover(albumId) {
@@ -68,17 +108,18 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
   function follows() {
     const i = find(now.trackId)
     if (!line || i < 0) return
-    const moved = i !== line.index
     line.index = i
     cover(now.albumId)
-    if (moved && ((line.end - i <= LOW && line.end < line.songs.length) || (i - line.from < 3 && line.from > 0))) void hold().catch(() => {})
+    if (!asking && (needsHold || (all && i - line.from > BEHIND * 2))) {
+      cancelFill()
+      void hold().catch(() => {})
+    } else fill()
   }
   /** A disc's songs, or null when they cannot be asked for. @param {string} albumId @returns {Promise<Track[] | null>} */
   async function songs(albumId) {
-    const [res, albums] = await Promise.all([fetch(`/api/songs/${albumId}`), fetch('/api/albums').then((r) => r.json())])
+    const res = await fetch(`/api/songs/${albumId}`)
     if (!res.ok) return null
-    const { title, artist } = albums.find((/** @type {{ id: string }} */ a) => a.id === albumId) ?? { title: '', artist: '' }
-    return (await res.json()).map((/** @type {Track} */ t) => ({ ...t, albumId, album: title, artist }))
+    return res.json()
   }
   /** Each order to play leaves the ones before behind. */
   let turn = 0
@@ -129,8 +170,11 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
     ownsVolume: true,
     coming: () => asking ?? (now.loading && now.albumId ? { albumId: now.albumId, held: false } : null),
     songs,
+    cancelFill,
+    queueAll: (/** @type {boolean} */ value) => { all = value },
     async play(albumId, trackId, order) {
       const mine = ++turn
+      cancelFill()
       const wanted = { albumId, held: false }
       asking = wanted
       const answered = () => {
@@ -155,17 +199,19 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
           album: { id: first.albumId, title: first.album, artist: first.artist }, index: next.index - next.from, at: 0, paused,
           tracks: next.songs.slice(next.from, next.end).map(wire)
         })
+        if (mine !== turn) { answered(); return }
         line = next
+        suspended = false
         covered.clear()
         // Android may have said this song sounds before there was a line to find it in.
         if (now.trackId === first.id) changed({ playing: now.playing, albumId: now.albumId, trackId: now.trackId })
         // A press while Android was getting the songs ready reached what was there before them.
         if (mine === turn && wanted.held !== paused) await tell(wanted.held ? 'pause' : 'resume')
         answered()
-        if (mine === turn) cover(first.albumId)
+        if (mine === turn) { cover(first.albumId); fill() }
       } catch {
         answered()
-        return fails()
+        if (mine === turn) return fails()
       }
     },
     line: () => {
@@ -173,6 +219,7 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
       return line && i >= 0 ? { songs: line.songs, index: i } : null
     },
     follow(songs, index) {
+      cancelFill()
       line = around(/** @type {Track[]} */ (songs), index)
       void hold().catch(() => {})
     },

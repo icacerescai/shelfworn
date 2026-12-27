@@ -5,6 +5,7 @@ directories: { output: dist, buildResources: desktop }
 # The page and the server as they are. What only the telephone's page or the tools need stays out.
 files:
   - desktop/main.mjs
+  - desktop/fallen.mjs
   - desktop/preload.cjs
   - desktop/version.mjs
   - server/**
@@ -12,7 +13,7 @@ files:
   - public/**
   - LICENSE
   - licenses/**
-  - '!node_modules/{sharp,@img,@emnapi,detect-libc,semver,tslib}/**'
+  - '!node_modules/{sharp,@img,@napi-rs,@emnapi,detect-libc,semver,tslib}/**'
   - '!node_modules/pdfjs-dist/{legacy,types,cmaps,iccs,web,image_decoders}/**'
   - '!node_modules/pdfjs-dist/build/!(pdf.min.mjs|pdf.worker.min.mjs)'
   - '!node_modules/pdfjs-dist/wasm/!(openjpeg.wasm|jbig2.wasm|qcms_bg.wasm|LICENSE*)'

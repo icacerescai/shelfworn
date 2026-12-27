@@ -2,7 +2,7 @@
 
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Cinco archivos de música y cómics se convierten, uno tras otro, en CD, un cómic y un manga."></picture></h1>
 
-<p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música y cómics en un estante 3D de discos y libros que podés agarrar, escuchar y leer.</p>
+<p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música, cómics y libros en un estante 3D de discos y libros que podés agarrar, escuchar y leer. Con una carpeta alcanza para empezar.</p>
 
 <p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
@@ -28,17 +28,19 @@ Presioná `L` mientras suena un disco, y la letra aparece junto a su caja cerrad
 
 Presioná `G` para elegir un verso, y `Enter` reproduce desde ahí. La letra sale primero de tus propios archivos: escrita dentro de la canción, o en un archivo `.lrc` con el mismo nombre al lado. Si activás las búsquedas en internet, un tema que no la tiene puede traerla de [LRCLIB](https://lrclib.net).
 
-## Cómics y manga
+## Cómics, manga y libros
 
 ![Una caja de CD transparente gastada junto a un tomo de manga cerrado y otro abierto mostrando sus páginas, todos con tapas inventadas](docs/readme/comics.jpg)
 
-Elegí una carpeta de archivos CBZ para ver tus cómics y manga como libros en el estante. Sacá uno y leelo de izquierda a derecha o de derecha a izquierda.
+Con una carpeta alcanza: Shelfworn encuentra tu música, cómics, manga y libros juntos, o podés agregar carpetas aparte. Los cómics y manga se abren desde CBZ, CBR, CB7, CBT, ZIP, PDF y carpetas de imágenes, de izquierda a derecha o de derecha a izquierda.
+
+Los libros EPUB están junto a ellos en el estante, con tapa propia cuando el archivo no trae una, y se abren en un lector con tamaño de letra, márgenes y papel noche; los PDF también se abren página por página. Los libros protegidos (DRM o contraseña) y los archivos de Kindle no se abren.
 
 ## Seis maneras de ver tu estante
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-es-dark.svg"><img src="docs/readme/4-views-es-light.svg" width="100%" alt="CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Arco, Batea y Piso."></picture>
 
-Teclas `1` a `6`, o los botones de abajo. Ordenalos por artista, álbum o año. `−` muestra más discos a la vez, y `0` vuelve al tamaño normal.
+Teclas `1` a `6`, o los botones de abajo. Pasá entre Música, Cómics, Libros o Todo. Ordenalos por artista, álbum, año, serie, autor o último uso. Presioná `X` para poner en aleatorio un disco o toda tu música, o `R` (y el dado en pantalla) para sacar un disco, cómic o libro al azar. `−` muestra más elementos a la vez, y `0` vuelve al tamaño normal.
 
 ## Hacelo tuyo
 
@@ -71,11 +73,11 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 ## Tus archivos siguen siendo tuyos
 
-Tus archivos de música, cómics y manga nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
+Tus archivos de música, cómics y libros nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
 
-## Qué reproduce
+## Qué reproduce y abre
 
-Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus, y abre cómics y manga en archivos CBZ. [Todos los formatos y detalles de los discos](docs/guide.es.md#qué-reproduce).
+Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. Abre cómics, manga y libros en CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los libros protegidos (DRM o contraseña) y los archivos de Kindle no se abren. [Todos los formatos y detalles de los discos](docs/guide.es.md#qué-reproduce).
 
 ## Si algo sale mal
 
@@ -84,7 +86,7 @@ Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus, y abre có
 ## Hacia dónde va
 
 
-Hoy lleva música como CD y cómics y manga CBZ como libros a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://github.com/sponsors/icacerescai) ayuda a que siga avanzando.
+Hoy lleva música como CD, además de cómics, manga y libros, a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://github.com/sponsors/icacerescai) ayuda a que siga avanzando.
 
 ## Mirá adentro
 
@@ -94,7 +96,7 @@ En inglés:
 - [Escucharlo desde un teléfono](docs/telephone.md), para quien lo abre desde el código
 - [Licencias](docs/licences.md) de las bibliotecas, los sonidos y lo demás
 - [Cómo está hecha la app para Android](docs/android.md)
-- [Notas de la versión](docs/releases/0.5.1.md), también en español
+- [Notas de la versión](docs/releases/0.5.1.md)
 
 <sub>Shelfworn está hecho con agentes de inteligencia artificial. Shelfworn es software libre bajo la [GPL, versión 3 o posterior](LICENSE). Los discos, los nombres y los versos de los dibujos son inventados. La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 y PS2 pertenecen a su dueño, que no tiene nada que ver con Shelfworn.</sub>
 

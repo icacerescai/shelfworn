@@ -47,6 +47,10 @@ export type Orders = {
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]
   /** What is held around the song that sounds, `tracks[index]`, which goes on. `failed` when another one sounds by now */
   line: [{ tracks: Song[], index: number }, {}]
+  /** Cancels pending changes to the line. */
+  cancelLine: [{}, {}]
+  /** Adds a small piece at either edge, if that edge is still present. */
+  extend: [{ before: boolean, edge: string, tracks: Song[] }, {}]
   artwork: [{ albumId: string, jpeg: string | null }, {}]
   pause: [{}, {}]
   resume: [{}, {}]

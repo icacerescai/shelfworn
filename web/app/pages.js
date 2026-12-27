@@ -76,7 +76,7 @@ export function write(language, support, artists) {
   if (!support) return
   const text = (/** @type {string} */ key) => says[/** @type {keyof typeof says} */ (key)]
   for (const when of /** @type {const} */ (['today', 'next'])) $(when).replaceChildren(...support.goals[when].map((id) => {
-    const li = make('li', {}, drawing(id, '0 0 96 96'), make('h4', {}, text(`goal_${id}`), ...(id === 'android' ? [' ', make('b', {}, says.fresh)] : [])), make('p', {}, text(`goal_${id}_is`)))
+    const li = make('li', {}, drawing(id, '0 0 96 96'), make('h4', {}, text(`goal_${id}`), ...(id === 'books' ? [' ', make('b', {}, says.fresh)] : [])), make('p', {}, text(`goal_${id}_is`)))
     inSight?.observe(li)
     return li
   }))
@@ -96,7 +96,7 @@ export function write(language, support, artists) {
   )
   shareButton.addEventListener('click', async () => {
     const address = language === 'es' ? 'https://shelfworn.dev/es/' : 'https://shelfworn.dev/'
-    const payload = { title: 'Shelfworn', text: says.enter_what, url: address }
+    const payload = { title: 'Shelfworn', text: says.share_text, url: address }
     if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(payload))) {
       try {
         await navigator.share(payload)
@@ -267,6 +267,79 @@ export function createPages(cds) {
     const inWords = e.target instanceof Element && e.target.closest('#tabs, .page')
     if ((inWords && ['Enter', ' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) || (e.key === 'Tab' && isPage(here ?? undefined))) e.stopImmediatePropagation()
   }, true)
-  for (const words of document.querySelectorAll('.page')) words.addEventListener('scroll', () => cds.wake(), { passive: true })
+  const stage = $('stage')
+  const activePage = () => {
+    if (!isPage(here ?? undefined) || !state.chosen || state.chosen.open <= 0.5 || document.querySelector('dialog[open]')) return null
+    const el = document.getElementById(`${here}-words`)
+    return el && !el.hasAttribute('inert') ? el : null
+  }
+  let flingRaf = 0
+  const stopFling = () => {
+    if (flingRaf) cancelAnimationFrame(flingRaf)
+    flingRaf = 0
+  }
+  /** @type {{ id: number, page: HTMLElement, lastY: number, time: number, vy: number, moved: boolean } | null} */
+  let touch = null
+  // A swipe that starts on the disc or spine half of an open page case scrolls its text too, so the page never feels stuck.
+  stage.addEventListener('pointerdown', (e) => {
+    const page = activePage()
+    if (!page || e.pointerType !== 'touch' || !e.isPrimary) return
+    stopFling()
+    touch = { id: e.pointerId, page, lastY: e.clientY, time: e.timeStamp || performance.now(), vy: 0, moved: false }
+    try { stage.setPointerCapture(e.pointerId) } catch { /* synthetic */ }
+    e.stopImmediatePropagation()
+  }, true)
+  stage.addEventListener('pointermove', (e) => {
+    if (!touch || e.pointerId !== touch.id) return
+    e.stopImmediatePropagation()
+    const now = e.timeStamp || performance.now()
+    const dy = e.clientY - touch.lastY
+    const dt = Math.max(1, now - touch.time)
+    if (Math.abs(dy) >= 0.5) {
+      touch.moved = true
+      touch.page.scrollTop -= dy
+      const v = dy / dt
+      touch.vy = touch.vy * 0.45 + v * 0.55
+      touch.lastY = e.clientY
+      touch.time = now
+      cds.wake()
+    }
+  }, true)
+  for (const ev of /** @type {const} */ (['pointerup', 'pointercancel'])) {
+    stage.addEventListener(ev, (e) => {
+      if (!touch || e.pointerId !== touch.id) return
+      e.stopImmediatePropagation()
+      const ended = touch
+      touch = null
+      const now = e.timeStamp || performance.now()
+      if (ev === 'pointerup' && ended.moved && !matchMedia('(prefers-reduced-motion: reduce)').matches && now - ended.time < 90 && Math.abs(ended.vy) > 0.12) {
+        let vy = Math.max(-3.5, Math.min(3.5, ended.vy))
+        let prev = performance.now()
+        const step = (/** @type {number} */ t) => {
+          const dt = Math.min(32, Math.max(1, t - prev))
+          prev = t
+          if (activePage() !== ended.page) return
+          const before = ended.page.scrollTop
+          ended.page.scrollTop -= vy * dt
+          vy *= Math.exp(-dt / 325)
+          if (Math.abs(vy) > 0.02 && ended.page.scrollTop !== before) flingRaf = requestAnimationFrame(step)
+        }
+        flingRaf = requestAnimationFrame(step)
+      }
+    }, true)
+  }
+  stage.addEventListener('wheel', (e) => {
+    const page = activePage()
+    if (!page || e.ctrlKey) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    const scale = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? page.clientHeight : 1
+    page.scrollTop += e.deltaY * scale
+    cds.wake()
+  }, { capture: true, passive: false })
+  for (const words of document.querySelectorAll('.page')) {
+    words.addEventListener('pointerdown', stopFling, { passive: true })
+    words.addEventListener('scroll', () => cds.wake(), { passive: true })
+  }
   return { follow, settle, go, credit }
 }

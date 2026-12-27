@@ -9,11 +9,11 @@ import { codecOf } from './tags.mjs'
 
 /**
  * @typedef {{ path: string, root: string, size: number, mtime: number, kind: 'audio' | 'image' | 'cue', cloud?: true, sure?: true,
- *   unread?: true, tags?: Partial<import('./tags.mjs').Tags>, sheet?: import('./cue.mjs').Sheet }} FileRecord
+ *   unread?: true, artRead?: boolean, tags?: Partial<import('./tags.mjs').Tags>, sheet?: import('./cue.mjs').Sheet }} FileRecord
  *   `cloud`: only in the cloud, never to be opened; `sure`: it takes no room on its disk and yet it is here; `unread`: it was not opened yet, or could not be
  * @typedef {{ id: string, title: string, seconds: number, codec: string, file: FileRecord, number: number | null, disc: number, named: boolean, taggedTitle?: boolean, lookupTitle?: string, from?: number, to?: number }} Track
  *   `named`: its title is one, and not “Track 1”; `taggedTitle`: its title came from tags (or CUE), not the file name; `from`, `to`: its part of a file with a whole disc, in seconds
- * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null, tagged?: { artist: boolean, title: boolean } }} Disc
+ * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null, discPictures?: ({ file: FileRecord, picture: import('./tags.mjs').Picture | null } | null)[], tagged?: { artist: boolean, title: boolean } }} Disc
  */
 
 export const VARIOUS = 'Various Artists'
@@ -130,6 +130,12 @@ function rank(path) {
   return (own >= 0 ? own : /\b(front|cover|folder)\b|^albumart.*large/.test(stem) ? 4 : 5) * 10 + KINDS.indexOf(kind)
 }
 const OWN = 40 // below it, the name says it is the cover
+/** A deliberately named disc face, and its optional number. @param {string} path */
+function discName(path) {
+  const stem = win32.basename(path, win32.extname(path)).toLowerCase()
+  const m = /^(?:disc|disk|cd|cdart|media|label)[\s._-]*(\d{1,2})?$/.exec(stem)
+  return m ? (m[1] ? Number(m[1]) : 0) : null
+}
 
 /**
  * How many CDs a case holds, and how many tracks each has: one case is one album however many discs it has.
@@ -252,17 +258,34 @@ export function buildModel(files) {
     const list = onceEach(all.sort((a, b) => a.disc - b.disc || (a.number ?? 1e9) - (b.number ?? 1e9) || compare(a.name, b.name)))
     const [{ album, dir }] = list
     const { name: artist, tagged: taggedArtist } = artistOf(list)
-    const around = [...new Set([dir, ...list.map((t) => win32.dirname(t.track.file.path))])].flatMap(picturesIn)
+    const dirs = [...new Set([dir, ...list.map((t) => win32.dirname(t.track.file.path))])]
+    const around = dirs.flatMap(picturesIn)
     const inside = list.find((t) => t.track.file.tags?.picture && !t.track.file.cloud)?.track.file
     const named = around.find((p) => p.rank < OWN)
-    const scans = () => ['Artwork', 'Covers', 'Cover', 'Scans', 'Art'].flatMap((sub) => picturesIn(win32.join(dir, sub)))
+    const scans = () => dirs.flatMap((base) => ['Artwork', 'Covers', 'Cover', 'Scans', 'Art'].flatMap((sub) => picturesIn(win32.join(base, sub))))
+    const candidates = [...around, ...scans()]
+    const discPictures = [1, 2].map((n) => {
+      const explicit = candidates.find(({ file }) => discName(file.path) === n)
+      if (explicit) return { file: explicit.file, picture: null }
+      const inDisc = candidates.find(({ file }) => {
+        if (discName(file.path) !== 0) return false
+        const parent = win32.dirname(file.path)
+        const folder = /^(?:artwork|covers?|scans|art)$/i.test(win32.basename(parent)) ? win32.dirname(parent) : parent
+        return Number(DISC_FOLDER.exec(win32.basename(folder))?.[1]) === n
+      })
+      if (inDisc) return { file: inDisc.file, picture: null }
+      const plain = n === 1 && new Set(list.map((t) => t.disc)).size === 1 ? candidates.find(({ file }) => discName(file.path) === 0) : null
+      if (plain) return { file: plain.file, picture: null }
+      const embedded = list.find((t) => t.disc === n && !t.track.file.cloud && t.track.file.tags?.discPicture)?.track.file
+      return embedded?.tags?.discPicture ? { file: embedded, picture: embedded.tags.discPicture } : null
+    })
     const cover = named ? { file: named.file, picture: null }
       : inside?.tags?.picture ? { file: inside, picture: inside.tags.picture }
-        : [...around.sort((a, b) => a.rank - b.rank), ...scans()].map(({ file }) => ({ file, picture: null }))[0] ?? null
+        : [...around.sort((a, b) => a.rank - b.rank), ...scans()].filter(({ file }) => discName(file.path) === null && !/\b(?:vinyl|cassette|tape)\b/i.test(win32.basename(file.path))).map(({ file }) => ({ file, picture: null }))[0] ?? null
     const years = list.flatMap((t) => t.year ?? [])
     const disc = {
       id: shortId('l', `${written(artist)}|${written(album)}|${pathKey(dir)}`),
-      title: album, artist, year: years.length ? mostOf(years) : null, cover,
+      title: album, artist, year: years.length ? mostOf(years) : null, cover, discPictures,
       tagged: { artist: taggedArtist, title: list.some((t) => t.taggedAlbum && t.album === album) },
       // On a disc by several, each track says whose it is.
       tracks: list.map(({ track, artist: by }) => (written(artist) === written(VARIOUS) && by && written(by) !== written(artist) ? { ...track, lookupTitle: track.title, title: `${by} – ${track.title}` } : track))

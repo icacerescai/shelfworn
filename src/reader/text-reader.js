@@ -191,6 +191,8 @@ export function openTextReader({
   let colGap = 64
   let isSpread = false
   let targetFraction = 0
+  /** Whether what is open is the chapter, and not the wait for it or its failure: only then is there a place to keep. */
+  let loaded = false
   /** @type {{ id: string, title: string, chapter: number, href?: string, hash?: string }[]} */
   let toc = []
   /** @type {TextPlace[]} */
@@ -343,6 +345,7 @@ export function openTextReader({
   }
 
   function savePlace() {
+    if (!loaded) return
     const fraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
     void keep.put(`text-place:${volume.id}`, /** @type {TextPlace} */ ({ chapter: chapterIdx, fraction })).catch(() => {})
     const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
@@ -463,6 +466,7 @@ export function openTextReader({
     const clamped = Math.max(0, Math.min(chaptersCount - 1, idx))
     chapterIdx = clamped
     targetFraction = fraction
+    loaded = false
     backBtn.hidden = backStack.length === 0
     flow.textContent = w.loading
     try {
@@ -501,6 +505,7 @@ export function openTextReader({
           }
         })
       }
+      loaded = true
       layoutColumns(false)
       if (hash) jumpToHash(hash)
       renderToc()
@@ -672,6 +677,8 @@ export function openTextReader({
     }
     const savedPlace = /** @type {TextPlace | null} */ (await keep.get(`text-place:${volume.id}`).catch(() => null))
     const startCh = savedPlace && Number.isInteger(savedPlace.chapter) ? savedPlace.chapter : 0
+    // Nobody said how many chapters there are: the one that was being read is asked for all the same.
+    if (!meta) chaptersCount = Math.max(1, startCh + 1)
     const startFrac = savedPlace && typeof savedPlace.fraction === 'number' ? savedPlace.fraction : 0
     applyTheme()
     await loadChapter(startCh, startFrac)

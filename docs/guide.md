@@ -7,11 +7,11 @@ For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bit
 1. [Download the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) and open it.
 2. **The installer is not signed**, so Windows may say *“Windows protected your PC”*. Choose **More info**, and then **Run anyway** if you trust the download.
 3. It installs by itself, leaves an icon on the desktop and in the Start menu, and opens.
-4. It shows the folders where it found music. Tick yours, or press *Browse…* and choose another one from the list of drives and folders, with the mouse, the keyboard or a gamepad. An external disk or a network folder works too. On a new installation, looking things up on the internet is off unless you tick it there. When upgrading from 0.1.0, Shelfworn asks before making any online lookup.
+4. It shows the folders where it found music. Tick yours, or press *Browse…* and choose another one from the list of drives and folders, with the mouse, the keyboard or a gamepad. One folder is enough: Shelfworn finds your music, comics and books in it, or you can add separate folders. An external disk or a network folder works too. On a new installation, looking things up on the internet is off unless you tick it there. When upgrading from 0.1.0, Shelfworn asks before making any online lookup.
 
 **The code is written with AI.** All of it is here, if you prefer to read it first.
 
-To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs and comics as well. Your files stay as they are either way.
+To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs, comics and books as well. Your files stay as they are either way.
 
 ### On Android
 
@@ -19,11 +19,11 @@ You need Android 8 or newer. So far it has been tried on few real phones.
 
 1. On the phone, [download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) and open it.
 2. If Android asks, allow your browser to install apps, and go back.
-3. Open Shelfworn and choose the folder your music is in. It reads that folder and nothing else. Looking things up on the internet is off unless you turn it on. When it is on, it also uses mobile data.
+3. Open Shelfworn and choose a folder. One for your music, comics and books is enough. It reads only the folders you choose. Looking things up on the internet is off unless you turn it on. When it is on, it also uses mobile data.
 
-Tap a case to take it out, and again to open it. Tap the bottom edge of the screen to bring the buttons. Drag with one finger to go along the discs, at any size. Two fingers change the size and move the picture, and on a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in the menu, under *Help*. To update, open the new file: your folder and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
+Tap a case or volume to take it out, and again to open or read it. Tap the bottom edge of the screen to bring the buttons. Drag with one finger to go along the shelf, at any size. Two fingers change the size and move the picture, and on a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in the menu, under *Help*. To update, open the new file: your folders and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
 
-**On a TV with Android**, the remote is enough. The arrows go along the discs, OK takes one out, opens it and plays the track you are on, and Back goes one step back. Hold OK, or press the menu key, for the menu. Many TVs have no way to choose a folder, and there Shelfworn cannot reach your music yet.
+**On a TV with Android**, the remote is enough. The arrows go along the shelf, OK takes an item out, opens it and plays or reads, and Back goes one step back. Hold OK, or press the menu key, for the menu. Many TVs have no way to choose a folder, and there Shelfworn cannot reach your collection yet.
 
 The rest of this guide is about the PC.
 
@@ -33,13 +33,13 @@ Press `O`, or Options on a gamepad (or press the menu button on the screen; `?` 
 
 | Section | What is in it |
 | --- | --- |
-| **Collection** | Choose music, comics or both. Playback controls, shuffle, a disc or comic at random, sorting, navigation, music and comics folders, and online lookup settings are here. Sort comics by series, author or last used. *Quit Shelfworn* appears in the desktop app. |
+| **Collection** | Choose Music, Comics, Books or All. Playback controls, shuffle, a disc, comic or book at random, sorting, navigation, folders, moving a volume between Comics and Books, and online lookup settings are here. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app. |
 | **Look & Video** | *Case style*: *Translucent* or *Classic*. *Size*: farther, closer or normal. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). Full screen. *Video quality*, and *Fine-tune video*, below. |
 | **Help** | *Interactive guide*. *Keys & controls*. The language, English or Español. *Report a problem*. The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
 
 **The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Help*, starts it again.
 
-**A disc at random.** The die on the screen, `R`, or *A disc at random* in the menu takes a disc off the shelf without looking and plays it. Whatever was out goes back first, and nothing says which one it is until it comes out. `Esc` stops it while the shelf is still going by. With comics on the shelf, the volume comes to your hand and stays closed.
+**A random pick.** The die on the screen, `R`, or the random pick in the menu takes a disc, comic or book off the shelf without looking. A disc starts playing; a comic or book comes to your hand and stays closed. Whatever was out goes back first, and nothing says which one it is until it comes out. `Esc` stops it while the shelf is still going by.
 
 **Shuffle.** In the menu, under the playback controls, or with `X`: *Off*, *This disc* or *All music*. No song comes again until every one has played, what you already heard included, and it stops when they have. Back goes through what really sounded. When the next song is from another disc, the case you took out changes with it. Shelfworn remembers the choice. With the sound going out to AIMP there is no shuffle here: use AIMP's.
 
@@ -81,7 +81,7 @@ Everything can be done with the keyboard, the mouse or a gamepad. The same list 
 | `Esc` | Close a message, or go back |
 | `Space` | Play or pause |
 | `,` `.` | Previous or next track |
-| `R` | A disc, or a comic, at random |
+| `R` | A disc, comic or book at random |
 | `X` | Shuffle: off, this disc, all music |
 | `↑` `↓` | Volume |
 | `M` | Mute |
@@ -146,6 +146,8 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | A damaged, empty or protected file | ✓ by its name | no |
 
 A track that cannot play is crossed out, and the open case says why.
+
+**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. EPUB books open in a reader with letter size, margins and night paper; PDFs and comics open page by page with zoom, warm light and paper sound. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
 
 <details>
 <summary><b>How it knows which disc is which</b></summary>

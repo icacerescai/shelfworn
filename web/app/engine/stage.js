@@ -40,6 +40,7 @@ export async function createStage(canvas, how) {
       const { x, y, z } = framing.moved()
       const { zoom } = view
       draw(cases, { ...view, wide, zoom: { z: zoom.z * z, x: zoom.x + x * zoom.z, y: zoom.y + y * zoom.z } }, turned)
+      framing.after(cases)
     }
   })
 }

@@ -15,7 +15,7 @@ const BUSY = 6 // times it is asked again when they say they are busy
 const ILL = 1 // and when what is ill is one server among the many that keep the pictures
 /** What says that nobody could even be reached. The Android half says it so too. */
 const NOBODY = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'ENETDOWN', 'EHOSTUNREACH', 'ECONNREFUSED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'])
-const NON_DISC_COMMENT = /\b(?:matrix|runout|run-out|underside|data\s*side|playing\s*side|mirror\s*band|back\s*of\s*(?:disc|cd)|dvd|blu-?ray|bd|vinyl|lp|cassette|tape|side\s*[a-d])\b/i
+const NON_DISC_COMMENT = /\b(?:matrix|runout|run-out|underside|data\s*side|playing\s*side|mirror\s*band|back\s*of\s*(?:disc|cd)|front\s*cover|back\s*cover|cover\s*art|booklet|sleeve|dvd|blu-?ray|bd|vinyl|lp|cassette|tape|side\s*[a-d])\b/i
 const DISC_LABEL = /(?:^|[\s([\-–—.,:])(?:cd|dis[ck]|disco|medium|media|part|vol(?:ume)?\.?|book)\s*#?\s*(0*\d{1,2}|one|two|three|iii|ii|i)(?:\s*(?:of|\/)\s*\d+)?(?=$|[\s)\]\-–—.,:])/gi
 const BARE_DISC = /^#?0*(\d{1,2})(?:\s*(?:of|\/)\s*\d+)?$/i
 /** @type {Record<string, number>} */
@@ -68,7 +68,7 @@ export function pickMediumImages(images, need = 2, { discs = need, titles = [] }
   const clean = []
   for (const image of Array.isArray(images) ? images : []) {
     if (!Array.isArray(image?.types) || !image.types.includes('Medium')) continue
-    if (image.types.some((/** @type {unknown} */ t) => typeof t === 'string' && t.toLowerCase() === 'matrix/runout')) continue
+    if (image.types.some((/** @type {unknown} */ t) => typeof t === 'string' && ['matrix/runout', 'front', 'back'].includes(t.toLowerCase()))) continue
     const comment = typeof image.comment === 'string' ? image.comment : ''
     if (comment && NON_DISC_COMMENT.test(comment)) continue
     const url = URL.parse(image.image ?? '')

@@ -1,14 +1,20 @@
 // node tools/media.mjs [--gpu] [--shots folder] [--only part,part]: music, comics and books on one shelf, in a real page
 // on the PC and on a made-up telephone, with a made-up collection. `looks` goes from one to another and takes a book at
-// random.
+// random; `covers` draws the covers made for books; `new`, `three` and `old` walk in as somebody new with one folder, with
+// three, and from 0.5.0 with only music, and count the taps to the first disc, comic and book.
 import assert from 'node:assert/strict'
-import { cp, mkdir, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { openApp, settled, wait } from './comics/app.mjs'
+import { openComics } from '../server/library/comics/shelf.mjs'
+import { openLibrary } from '../server/library/library.mjs'
+import { openPage } from './browser.mjs'
+import { makeMusic, openApp, settled, wait } from './comics/app.mjs'
 import { makeComics } from './comics/made.mjs'
+import { COMICS, NOVELS, openPhone } from './made-phone.mjs'
 import { zipOf } from './reader/zip.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
@@ -59,12 +65,7 @@ function hands(app, phone) {
     await wait(350)
   }
   const awake = async () => {
-    if (phone) await page.evaluate(() => /** @type {any} */ (window).cds.hud.come())
-    else {
-      // From one side to the other: a mouse that shakes on the spot brings nothing.
-      await page.mouse.move(600, 300)
-      await page.mouse.move(800, 340)
-    }
+    await page.evaluate(() => /** @type {any} */ (window).cds.hud.come())
     await wait(350)
   }
   const shot = async (/** @type {string} */ name) => {
@@ -77,10 +78,18 @@ function hands(app, phone) {
     await page.waitForFunction((to) => {
       const { cds } = /** @type {any} */ (window)
       return cds.collection === to && cds.shown() && (to === 'music' || cds.comics.state().ready)
-    }, { timeout: 90000 }, medium)
+    }, { timeout: 90000 }, medium).catch(async (error) => {
+      console.error('shelf did not arrive', medium, await page.evaluate(() => {
+        const { cds } = /** @type {any} */ (window)
+        return { collection: cds.collection, shown: cds.shown(), comics: cds.comics?.state(), dialogs: [...document.querySelectorAll('dialog[open]')].map((e) => e.id) }
+      }))
+      throw error
+    })
     await wait(1200)
   }
   const go = async (/** @type {string} */ medium) => {
+    // A shelf change is refused while the preceding transition is finishing.
+    await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.then, { timeout: 30000 })
     await awake()
     await press(`#media [data-medium=${medium}]`)
     await on(medium)
@@ -244,3 +253,207 @@ await part('looks', async () => {
     }
   }
 })
+
+// --- Somebody walking in --------------------------------------------------------------------------------------------
+const DISCS = 8
+const root = await mkdtemp(join(tmpdir(), 'shelfworn-walk-'))
+// What they have, each medium apart, with nothing in it that cannot be opened.
+const apart = { music: join(root, 'Music'), comics: join(root, 'Comics'), books: join(root, 'Novels') }
+await makeMusic(apart.music, DISCS, true)
+await cp(place, apart.comics, { recursive: true, filter: (path) => !/made\.txt$|\.cbr$|[\\/]Books$/.test(path) })
+await cp(join(place, 'Books'), apart.books, { recursive: true })
+
+/** @param {boolean} phone @param {'new' | 'three' | 'old'} who */
+async function walkIn(phone, who) {
+  const where = `${phone ? 'telephone' : 'PC'}, ${who === 'new' ? 'one folder' : who === 'three' ? 'three folders' : 'from 0.5.0'}`
+  // One folder with everything in it, as somebody keeps it.
+  const one = join(root, `one-${phone}-${who}`, 'Collection')
+  if (who === 'new') {
+    await cp(apart.comics, join(one, 'Comic'), { recursive: true })
+    await cp(apart.books, join(one, 'Book'), { recursive: true })
+    if (!phone) await makeMusic(join(one, 'Music'), DISCS, true)
+  }
+  const old = join(root, `old-${phone}`, 'Reading')
+  if (who === 'old') {
+    await cp(apart.comics, old, { recursive: true })
+    await cp(apart.books, join(old, 'Books'), { recursive: true })
+  }
+  // Which folder the window of folders gives back, in turn.
+  /** @type {string[]} */
+  let picks
+  /** @type {App} */
+  let app
+  /** @type {(folder: string) => void} */
+  let next = () => {}
+  if (phone) {
+    const it = await openPhone({ discs: DISCS, gpu, scale: gpu ? 2.75 : 1, ...(who === 'new' ? { beside: one } : { comics: who === 'old' ? old : apart.comics, books: apart.books }) })
+    await it.page.goto(`http://127.0.0.1:${it.port}/`)
+    picks = who === 'three' ? [it.phone.picks, COMICS, NOVELS] : who === 'old' ? [it.phone.picks, COMICS] : [it.phone.picks]
+    next = (folder) => { it.phone.picks = folder }
+    app = /** @type {App} */ (/** @type {unknown} */ (it))
+  } else {
+    picks = who === 'three' ? [apart.music, apart.comics, apart.books] : who === 'old' ? [old] : [one]
+    const data = join(root, `data-${who}`)
+    const library = await openLibrary({ data, before: '', find: async () => [] })
+    if (who === 'old') {
+      await library.setFolders([apart.music])
+      await library.refresh()
+    }
+    const comics = await openComics({ data })
+    const it = await openPage({ width: 1440, height: 810, gpu, library, comics, first: true, query: gpu ? '' : 'light', choose: async () => picks.shift() ?? null })
+    app = /** @type {App} */ (/** @type {unknown} */ (it))
+  }
+  const { page } = app
+  const at = hands(app, phone)
+  let taps = 0
+  const tap = async (/** @type {string} */ selector) => {
+    if (selector.startsWith('#media ')) await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.then, { timeout: 30000 })
+    taps++
+    await at.press(selector)
+  }
+  /** The window of folders of the telephone gives the next one. */
+  const choose = async (/** @type {string} */ selector) => {
+    if (phone) next(/** @type {string} */ (picks.shift()))
+    await tap(selector)
+  }
+  const begun = () => page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.shown(), { timeout: 90000 })
+  /** A tap on what is in front, where it is drawn. */
+  const front = async () => {
+    await page.waitForFunction(() => {
+      const { cds } = /** @type {any} */ (window)
+      return cds.state.scroll === cds.state.goal && !cds.state.then && cds.shown() && (cds.collection === 'music' || cds.comics.state().ready)
+    }, { timeout: 90000 })
+    await wait(900)
+    const { x, y } = await page.evaluate(() => {
+      const { cds } = /** @type {any} */ (window)
+      const c = cds.stage.discAt(cds.placed()[cds.slots().indexOf(Math.round(cds.state.goal))])
+      return { x: (c.x / 2 + 0.5) * innerWidth, y: (0.5 - c.y / 2) * innerHeight }
+    })
+    taps++
+    await (phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+    await wait(900)
+  }
+  const inHand = (/** @type {'comics' | 'books'} */ shelf) => page.waitForFunction((shelf) => {
+    const { cds } = /** @type {any} */ (window)
+    return cds.collection === shelf && cds.comics.holds() === 'hand'
+  }, { timeout: 30000 }, shelf)
+  const putBack = async () => {
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => {
+      const { cds } = /** @type {any} */ (window)
+      return !cds.state.chosen && !cds.state.then && !cds.comics?.holds()
+    }, { timeout: 30000 })
+    await wait(600)
+  }
+  /** Nothing is said over the shelf. */
+  const quiet = async () => assert.equal(await page.evaluate(() => document.querySelector('dialog[open], #note.on')?.id ?? null), null)
+  /** @type {string[]} */
+  const counted = []
+  try {
+    if (phone) await page.waitForFunction(() => document.getElementById('music'), { timeout: 30000 })
+    if (who === 'old') {
+      if (phone) {
+        // As 0.5.0 left it: the music's folder chosen, and none of comics.
+        await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled), { timeout: 30000 })
+        next(/** @type {string} */ (picks.shift()))
+        await page.click('#choose')
+        await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById('done')).disabled))
+        await page.click('#done')
+        await begun()
+        await page.evaluate(() => fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: [] }) }))
+        await page.reload()
+      }
+      await begun()
+      await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
+      await wait(1500)
+      await quiet()
+      assert.deepEqual(await at.offered(), [], 'with only music there is no switch')
+      counted.push('first disc on the shelf: 0 taps')
+      await at.awake()
+      await tap('#more')
+      assert.equal(await page.$eval('#menu [data-act=comicFolders]', (e) => e.getAttribute('aria-label')), 'Add comics or books…')
+      await at.shot('old-menu')
+      await tap('#menu [data-act=comicFolders]')
+      await choose('#comics .choose')
+      await tap('#comics > .row .main')
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 90000 })
+    } else {
+      await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled), { timeout: 30000 })
+      await wait(500)
+      await at.shot(`${who}-first-run`)
+      await choose('#choose')
+      if (who === 'three') {
+        await tap('#to-comics')
+        await choose('#comics .choose')
+        await choose('#comics .choose')
+        await tap('#comics > .row .main')
+        await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.collection === 'comics', { timeout: 90000 })
+      } else await tap('#done')
+      await begun()
+      await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
+      await wait(1000)
+      await quiet()
+    }
+    const toShelf = taps
+    if (who === 'new') counted.push(`first disc on the shelf: ${toShelf} taps`)
+    else counted.push(`first comic on the shelf: ${toShelf} taps`)
+    await page.waitForFunction(() => document.querySelectorAll('#media:not([hidden]) button:not([hidden])').length === 4, { timeout: 90000 })
+
+    // The first disc, comic and book, each in the hand: counted as from the shelf the person arrived at.
+    const arrived = await page.evaluate(() => /** @type {any} */ (window).cds.collection)
+    for (const medium of /** @type {const} */ (['music', 'comics', 'books'])) {
+      if (arrived !== await page.evaluate(() => /** @type {any} */ (window).cds.collection)) await at.go(arrived)
+      taps = toShelf
+      if (medium !== arrived) {
+        await at.awake()
+        await tap(`#media [data-medium=${medium}]`)
+        await at.on(medium)
+      }
+      await front()
+      if (medium === 'music') {
+        await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen, { timeout: 20000 })
+        counted.push(`first disc in the hand: ${taps} taps`)
+        await wait(2500)
+        if (!(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing))) {
+          // A closed case has no play button. Open it before asking to play.
+          const point = await page.evaluate(() => {
+            const { cds } = /** @type {any} */ (window)
+            const c = cds.stage.discAt(cds.placed()[0])
+            return { x: (c.x / 2 + 0.5) * innerWidth, y: (0.5 - c.y / 2) * innerHeight }
+          })
+          taps++
+          await (phone ? page.touchscreen.tap(point.x, point.y) : page.mouse.click(point.x, point.y))
+          await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.opening, { timeout: 20000 })
+          await at.awake()
+          await tap('#play')
+          await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 20000 })
+        }
+        counted.push(`first disc sounding: ${taps} taps`)
+      } else {
+        await inHand(medium)
+        counted.push(`first ${medium === 'comics' ? 'comic' : 'book'} in the hand: ${taps} taps`)
+      }
+      await putBack()
+    }
+    // The music goes on from one medium to another, and each keeps its place.
+    await at.go('comics')
+    await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.state.goal = 3; cds.wake() })
+    await wait(1500)
+    const left = await page.evaluate(() => /** @type {any} */ (window).cds.rows.album(3).id)
+    await at.go('books')
+    await at.go('comics')
+    assert.equal(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); return cds.rows.album(Math.round(cds.state.goal)).id }), left, 'it is where it was left')
+    assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing), 'the music goes on')
+    await quiet()
+    step(`${where}: ${counted.join('; ')}; the music goes on and each medium keeps its place`)
+  } finally {
+    await app.close()
+  }
+}
+try {
+  for (const who of /** @type {const} */ (['new', 'three', 'old'])) await part(who, async () => {
+    for (const phone of [false, true]) await walkIn(phone, who)
+  })
+} finally {
+  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+}

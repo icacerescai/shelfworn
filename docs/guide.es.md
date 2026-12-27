@@ -7,11 +7,11 @@ Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u
 1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
 2. **El instalador no tiene firma**, así que Windows puede decir *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas** si confiás en la descarga.
 3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
-4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Explorar…* y elegí otra de la lista de unidades y carpetas, con el mouse, el teclado o un gamepad. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marqués ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
+4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Explorar…* y elegí otra de la lista de unidades y carpetas, con el mouse, el teclado o un gamepad. Con una carpeta alcanza: Shelfworn encuentra tu música, cómics y libros ahí, o podés agregar carpetas aparte. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marqués ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
 
 **El código está escrito con IA.** Está todo acá, por si preferís leerlo antes.
 
-Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también querés borrar lo que sabe de tus discos. Tu música queda como está en los dos casos.
+Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también querés borrar lo que sabe de tus discos, cómics y libros. Tus archivos quedan como están en los dos casos.
 
 ### En Android
 
@@ -19,11 +19,11 @@ Necesitás Android 8 o posterior. Por ahora se probó en pocos teléfonos reales
 
 1. En el teléfono, [descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) y abrilo.
 2. Si Android pregunta, permití que tu navegador instale apps, y volvé.
-3. Abrí Shelfworn y elegí la carpeta donde está tu música. Lee esa carpeta y nada más. Buscar cosas en internet viene apagado salvo que lo actives. Si lo activás, también usa datos móviles.
+3. Abrí Shelfworn y elegí una carpeta. Con una para tu música, cómics y libros alcanza. Lee solo las carpetas que elegís. Buscar cosas en internet viene apagado salvo que lo actives. Si lo activás, también usa datos móviles.
 
-Tocá una caja para sacarla, y otra vez para abrirla. Tocá el borde de abajo de la pantalla para traer los botones. Arrastrá con un dedo para recorrer los discos, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen, y en un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en el menú, en *Ayuda*. Para actualizar, abrí el archivo nuevo: tu carpeta y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
+Tocá una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Tocá el borde de abajo de la pantalla para traer los botones. Arrastrá con un dedo para recorrer el estante, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen, y en un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en el menú, en *Ayuda*. Para actualizar, abrí el archivo nuevo: tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
 
-**En una TV con Android** alcanza con el control remoto. Las flechas recorren los discos, OK saca uno, lo abre y reproduce el tema en el que estás, y Atrás vuelve un paso. Con OK apretado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu música.
+**En una TV con Android** alcanza con el control remoto. Las flechas recorren el estante, OK saca un elemento, lo abre y reproduce o lee, y Atrás vuelve un paso. Con OK apretado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu colección.
 
 El resto de esta guía es sobre la PC.
 
@@ -33,13 +33,13 @@ Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantal
 
 | Sección | Qué tiene |
 | --- | --- |
-| **Colección** | Elegí música, cómics o ambos. Acá están los controles de reproducción, el aleatorio, un disco o un cómic al azar, el orden, la navegación, las carpetas de música y cómics y las búsquedas en internet. Ordená los cómics por serie, autor o último uso. *Salir de Shelfworn* aparece en la app de escritorio. |
+| **Colección** | Elegí Música, Cómics, Libros o Todo. Acá están los controles de reproducción, el aleatorio, un disco, cómic o libro al azar, el orden, la navegación, las carpetas, pasar un tomo entre Cómics y Libros, y las búsquedas en internet. Ordená cómics y libros por serie, autor, título o último leído. *Salir de Shelfworn* aparece en la app de escritorio. |
 | **Aspecto y video** | *Estilo de caja*: *Translúcida* o *Clásica*. *Tamaño*: alejar, acercar o normal. *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). Pantalla completa. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Ayuda** | *Guía interactiva*. *Teclas y controles*. El idioma, English o Español. *Informar un problema*. La versión (un instalador de prueba dice además *compilación de prueba* y su código). El crédito a [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
 
 **La guía** tiene cuatro pasos: recorrer, abrir una caja, reproducir un tema, abrir el menú. Aparece sola la primera vez que ves tus discos, y avanza a medida que hacés cada cosa. *Omitir* o `Esc` la cierran. *Guía interactiva*, en *Ayuda*, la empieza de nuevo.
 
-**Un disco al azar.** El dado en la pantalla, `R`, o *Un disco al azar* en el menú sacan un disco del estante sin mirar y lo ponen a sonar. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. `Esc` lo frena mientras el estante todavía está pasando. Con cómics en el estante, el tomo llega a tu mano y queda cerrado.
+**Algo al azar.** El dado en la pantalla, `R`, o la opción al azar en el menú sacan un disco, un cómic o un libro del estante sin mirar. Un disco se pone a sonar; un cómic o un libro llega a tu mano y queda cerrado. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. `Esc` lo frena mientras el estante todavía está pasando.
 
 **Aleatorio.** En el menú, debajo de los controles de reproducción, o con `X`: *No*, *Este disco* o *Toda la música*. Ningún tema se repite hasta que sonaron todos, contando los que ya habías escuchado, y ahí para. Atrás recorre lo que sonó de verdad. Cuando el tema siguiente es de otro disco, la caja que sacaste cambia con él. Shelfworn recuerda la elección. Con el sonido saliendo por AIMP acá no hay aleatorio: usá el de AIMP.
 
@@ -81,7 +81,7 @@ Todo se puede hacer con el teclado, el mouse o un gamepad. La misma lista está 
 | `Esc` | Cerrar un aviso, o volver |
 | `Espacio` | Reproducir o pausar |
 | `,` `.` | Tema anterior o siguiente |
-| `R` | Un disco, o un cómic, al azar |
+| `R` | Un disco, cómic o libro al azar |
 | `X` | Aleatorio: no, este disco, toda la música |
 | `↑` `↓` | Volumen |
 | `M` | Silenciar |
@@ -146,6 +146,8 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | Un archivo dañado, vacío o protegido | ✓ por su nombre | no |
 
 El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
+
+**Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los libros EPUB se abren en un lector con tamaño de letra, márgenes y papel noche; los PDF y cómics se abren página por página con zoom, luz cálida y sonido del papel. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
 
 <details>
 <summary><b>Cómo sabe qué disco es cada uno</b></summary>
