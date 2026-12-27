@@ -41,4 +41,6 @@ test('what was left out of a folder is said in a line, in both languages, and no
     for (const n of ['2', '4', '5', '6']) assert.ok(all.includes(n), all)
     assert.doesNotMatch(all, /[{}]|undefined/)
   }
+  assert.equal(folderSays(WORDS.en, { ...folder, broken: 1 }), 'Could not be read: 1.')
+  assert.equal(folderSays(WORDS.es, { ...folder, broken: 1 }), 'No se pudieron leer: 1.')
 })

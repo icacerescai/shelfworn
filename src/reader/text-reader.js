@@ -4,7 +4,7 @@
 import { paperIn, TASTES } from './light.js'
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
-import { bookHtml } from './book-html.js'
+import { bookAnchor, bookHtml } from './book-html.js'
 
 /** @typedef {{ size: number, margin: 'narrow' | 'medium' | 'wide', leading: number, font: 'serif' | 'hyper' | 'sans', theme: 'warm' | 'dark' }} TextTastes */
 /** @typedef {{ chapter: number, fraction: number }} TextPlace */
@@ -439,7 +439,7 @@ export function openTextReader({
   function jumpToHash(hash) {
     const clean = hash.replace(/^#/, '')
     if (!clean) return false
-    const target = flow.querySelector(`#${CSS.escape(clean)}`)
+    const target = flow.querySelector(`#${CSS.escape(bookAnchor(clean))}`)
     if (!target) return false
     const flowRect = flow.getBoundingClientRect()
     const elRect = target.getBoundingClientRect()

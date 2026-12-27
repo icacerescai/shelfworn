@@ -107,7 +107,8 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await wait(200)
         await page.click('#comics > .row .main')
         await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 15000 })
-        assert.match(await ev(() => document.querySelector('#comics .folders small')?.textContent ?? ''), /One file was skipped: this version only opens CBZ/)
+        // The made-up .cbr has no archive bytes: the format is supported, but this file is broken.
+        assert.equal(await ev(() => document.querySelector('#comics .folders small')?.textContent ?? ''), 'Could not be read: 1.')
         await page.click('#comics > .row .main')
       })
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 15000 })
@@ -287,6 +288,17 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await wait(400)
         const both = await ev(() => /** @type {any} */ (window).cds.rows.row().filter((/** @type {any} */ a) => a.volume).length)
         assert.equal(both, 23)
+        // The restart assertion below requires every cover to have actually reached IndexedDB first.
+        await page.waitForFunction((expected) => new Promise((done, fail) => {
+          const ask = indexedDB.open('shelfworn-reader')
+          ask.onerror = () => fail(ask.error)
+          ask.onsuccess = () => {
+            const db = ask.result
+            const count = db.transaction('smalls').objectStore('smalls').count(IDBKeyRange.bound(['cover', ''], ['cover', '\uffff']))
+            count.onerror = () => { db.close(); fail(count.error) }
+            count.onsuccess = () => { db.close(); done(count.result === expected) }
+          }
+        }), { timeout: 120000 }, both)
         const before = await open('Bolt and Biscuit 4')
         await turn(true, false)
         const { reader } = await until((s) => still(s) && s.reader.page !== before.page, 'the page does not turn')
