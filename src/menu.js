@@ -27,7 +27,7 @@ export function controllerLabels(id) {
 
 /**
  * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number }} Now
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
@@ -502,7 +502,7 @@ export function createMenu(opener, panel, page) {
   select(0)
 
   // --- The head: the bar it is pulled by, the medium, and the sections -----------------------------------
-  const shows = choice(['music', 'comics', 'books', 'all'], (key) => page.show?.(key))
+  const shows = choice(['all', 'music', 'comics', 'books'], (key) => page.show?.(key))
   shows.classList.add('shows')
   const bar = make('div', 'sheet-bar')
   bar.setAttribute('aria-hidden', 'true')
@@ -609,8 +609,10 @@ export function createMenu(opener, panel, page) {
     shape('report', 'report', words.menu_report)
     shape('surprise', 'surprise', words[`surprise_${medium}`])
     shuffleRow.hidden = !now.shuffle
-    surpriseBlock.hidden = now.picks === false
+    // The die on the shelf is the way to it. A controller and a television's remote cannot reach that one.
+    surpriseBtn.hidden = now.picks === false || (padId === null && !now.remote)
     moveBtn.hidden = !now.moves
+    surpriseBlock.hidden = surpriseBtn.hidden && moveBtn.hidden
     shape('move', 'move', words[`move_to_${now.moves ?? 'books'}`])
     say(shuffleLabel, words.menu_shuffle)
     shuffle.setAttribute('aria-label', words.menu_shuffle)
@@ -893,18 +895,23 @@ export function createMenu(opener, panel, page) {
     }
     page.onPadChange?.(labels)
   }
-  addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; controllerHints() })
+  /** What the menu has depends on there being a controller. */
+  const padChanged = () => {
+    controllerHints()
+    if (words && panel.open) draw()
+  }
+  addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; padChanged() })
   addEventListener('gamepaddisconnected', () => {
     padId = navigator.getGamepads?.().find((p) => p?.connected)?.id ?? null
     held = []
     directions.reset()
-    controllerHints()
+    padChanged()
   })
   function pollGamepad(/** @type {number} */ time) {
     const dt = Math.min(0.05, Math.max(0, (time - (lastPoll || time)) / 1000))
     lastPoll = time
     const pad = navigator.getGamepads?.().find((p) => p?.connected)
-    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; held = []; directions.reset(); controllerHints() }
+    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; held = []; directions.reset(); padChanged() }
     const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
     const moved = directions.read(pressed, pad?.axes ?? [], time)
     const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : pressed[i] && !held[i]

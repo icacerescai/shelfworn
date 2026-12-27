@@ -92,7 +92,7 @@ if (atFirst?.needsOnlineConsent) {
 }
 /** What the shelf shows: the music, the comics, the books, or all together. @typedef {import('./media.js').Medium} Collection */
 /** @returns {Collection} the one the person chose the last time */
-const wished = () => /** @type {const} */ (['comics', 'books']).find((c) => c === remember('collection')) ?? 'music'
+const wished = () => /** @type {const} */ (['all', 'comics', 'books']).find((c) => c === remember('collection')) ?? 'music'
 /** The comics as the server has them, when the shelf starts with them. It may be still looking at their folders. @type {import('./comics-folders.js').Told | null} */
 let toldComics = null
 if (config.comics && (!albums.length || wished() !== 'music')) {
@@ -169,13 +169,8 @@ const uses = createUses({ read: () => remember('uses'), write: (all) => void rem
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
 /** Everything the shelf has now. @returns {Thing[]} */
 const things = () => inMedium(collection, /** @type {Thing[]} */ (albums), comics?.items ?? [])
-/** The website puts discs and volumes on one shelf by itself (`joinComics`): only there is there a fourth thing to show. */
-let together = false
-/** The media there are to choose from. @returns {Collection[]} */
-const mediaNow = () => {
-  const there = media(albums.length, comics?.items.map((i) => i.volume) ?? [])
-  return together ? [...there, 'all'] : there
-}
+/** The media there are to choose from. */
+const mediaNow = () => media(albums.length, comics?.items.map((i) => i.volume) ?? [])
 /** Whether there are discs among what the shelf shows. */
 const discsShown = () => collection === 'music' || collection === 'all'
 /** Where each medium keeps its order: everything together shares the music's. @param {Collection} of */
@@ -2922,7 +2917,7 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 })
@@ -3529,7 +3524,7 @@ async function watchComics() {
   }
 }
 // --- The media: the one on the shelf, chosen over the views too; what is used of them, and how a page looks -----
-$('media').append(...(/** @type {const} */ (['music', 'comics', 'books', 'all'])).map((medium) => {
+$('media').append(...(/** @type {const} */ (['all', 'music', 'comics', 'books'])).map((medium) => {
   const b = document.createElement('button')
   Object.assign(b.dataset, { medium, word: `show_${medium}` })
   b.addEventListener('click', () => showCollection(medium))
@@ -3645,7 +3640,6 @@ Object.assign(window, {
       if (!hasComics() || collection !== 'music') return true
       if (!quiet() || hand.down || state.chosen || state.then || comics?.holds() || snake.on || snake.awaits || Math.abs(state.goal - state.scroll) > 0.01 || Math.abs(state.goal - Math.round(state.goal)) > 0.01 || Math.abs(zoom.toZ - zoom.z) > 0.01) return false
       const front = rows.album(Math.round(state.goal))?.id ?? null
-      together = true
       collection = 'all'
       fillRow()
       const at = rows.placeOf(front)

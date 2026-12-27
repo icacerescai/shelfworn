@@ -132,7 +132,7 @@ const place = await makeShelves()
 await part('looks', async () => {
   for (const phone of [false, true]) {
     const where = phone ? 'telephone' : 'PC'
-    const app = await openApp({ phone, discs: 12, folders: [place], gpu })
+    const app = await openApp({ phone, discs: 12, folders: [place], gpu, scale: phone && gpu ? 2.75 : 1 })
     const { page } = app
     const at = hands(app, phone)
     try {
@@ -146,9 +146,9 @@ await part('looks', async () => {
         await addComics(app)
         await at.go('music')
       }
-      await page.waitForFunction(() => document.querySelectorAll('#media:not([hidden]) button:not([hidden])').length === 3, { timeout: 90000 })
-      assert.deepEqual(await at.offered(), ['Music', 'Comics', 'Books'])
-      for (const medium of ['music', 'comics', 'books']) {
+      await page.waitForFunction(() => document.querySelectorAll('#media:not([hidden]) button:not([hidden])').length === 4, { timeout: 90000 })
+      assert.deepEqual(await at.offered(), ['All', 'Music', 'Comics', 'Books'])
+      for (const medium of ['all', 'music', 'comics', 'books']) {
         await at.go(medium)
         await at.awake()
         await at.shot(`shelf-${medium}`)
@@ -157,7 +157,42 @@ await part('looks', async () => {
         await at.shotEnd(`menu-${medium}-end`)
         await at.shut()
       }
-      step(`${where}: three words on the switch, each with its shelf and its menu`)
+      step(`${where}: four words on the switch, each with its shelf and its menu`)
+
+      // The die is the only way to a pick, but for a controller and a television's remote, which cannot reach it.
+      await at.menu()
+      assert.equal(await page.$eval('#menu [data-act=surprise]', (e) => /** @type {HTMLElement} */ (e).hidden), true)
+      await at.shut()
+      if (phone) {
+        // The narrowest telephone there is to speak of, in both languages: the four words stay on one line, inside.
+        await page.setViewport({ width: 360, height: 740, deviceScaleFactor: gpu ? 3 : 1, isMobile: true, hasTouch: true })
+        for (const language of ['es', 'en']) {
+          await page.evaluate((to) => /** @type {any} */ (window).cds.speak(to), language)
+          await at.go('all')
+          await at.awake()
+          await at.shot(`narrow-${language}`)
+          const fits = () => page.evaluate(() => {
+            const shown = (/** @type {string} */ words) => [...document.querySelectorAll(words)].filter((b) => b.checkVisibility())
+            return ['#media button', '#menu .shows button'].map((words) => shown(words).map((b) => {
+              const { left, right, top, height } = b.getBoundingClientRect()
+              return { left, right, top: Math.round(top), height, cut: b.scrollWidth > b.clientWidth + 1 }
+            }))
+          })
+          const onShelf = (await fits())[0]
+          await at.menu()
+          await at.shot(`narrow-${language}-menu`)
+          const inMenu = (await fits())[1]
+          await at.shut()
+          for (const row of [onShelf, inMenu]) {
+            assert.equal(row.length, 4)
+            assert.equal(new Set(row.map((b) => b.top)).size, 1, `${language}: on one line`)
+            assert.ok(row.every((b) => b.left >= 0 && b.right <= 360 && !b.cut), `${language}: ${JSON.stringify(row)}`)
+          }
+        }
+        step(`${where}: four words fit 360 px in Spanish and in English`)
+        await page.setViewport({ width: 393, height: 851, deviceScaleFactor: gpu ? 2.75 : 1, isMobile: true, hasTouch: true })
+      }
+      await at.go('books')
 
       // A book at random, to the hand.
       await at.awake()
