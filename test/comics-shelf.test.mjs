@@ -37,6 +37,27 @@ test('a folder that is named Manga or Comics says which way, the nearest first, 
   ])) assert.equal(folderSays(path), rtl, path)
 })
 
+test('a folder with audio is music: its covers, booklets and archives never become comics', async () => {
+  const at = join(root, 'one')
+  const picture = (/** @type {string} */ path) => put(`one/${path}`, page)
+  await Promise.all([
+    put('one/Music/Artist/Album/01.flac', 'x'), picture('Music/Artist/Album/cover.jpg'), picture('Music/Artist/Album/back.jpg'),
+    picture('Music/Artist/Album/Scans/1.jpg'), picture('Music/Artist/Album/Scans/2.jpg'), put('one/Music/Artist/Album/booklet.pdf', '%PDF-1.4'),
+    put('one/Music/Artist/Album/art.zip', zipOf([['1.jpg', page]])), picture('Music/Artist/artist.jpg'), picture('Music/Artist/fanart.jpg'),
+    put('one/Music/Artist/Double/CD1/01.mp3', 'x'), put('one/Music/Artist/Double/Disc 2/01.mp3', 'x'), picture('Music/Artist/Double/Booklet pages/1.jpg'),
+    picture('Music/Artist/Photos/1.jpg'), picture('Music/Artist/Photos/2.jpg'),
+    put('one/loose song.mp3', 'x'),
+    book('one/Comic/Lamp/Lamp 1.cbz'), picture('Comic/Folder of pages/1.jpg'), picture('Comic/Folder of pages/2.jpg'),
+    // A theme song beside a series does not take away the pages beside it.
+    put('one/Comic/Sung/theme.mp3', 'x'), book('one/Comic/Sung/Sung 1.cbz'), picture('Comic/Sung/Extra/1.jpg'), picture('Comic/Sung/Extra/2.jpg')
+  ])
+  const comics = await openComics({ data: join(root, 'data-one') })
+  await comics.setFolders([at])
+  await comics.settled()
+  assert.deepEqual(comics.volumes.map((v) => v.series).sort(), ['Extra', 'Folder of pages', 'Lamp', 'Sung'])
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 0, cloud: 0 }])
+})
+
 test('volumes in order, each with its direction, and what is not opened is counted', async () => {
   const at = join(root, 'all')
   await Promise.all([

@@ -6,6 +6,7 @@ import { basename, dirname, extname, join } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
 import { isIn, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
+import { isAudio } from '../tags.mjs'
 import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
 import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
 import { unpackProgressOf } from './unpack-cache.mjs'
@@ -23,6 +24,40 @@ const READER = 6 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
+
+/** Formats that are comics or books wherever they are. A picture, a PDF or a plain archive can be a disc's. */
+const ALWAYS_READ = /\.(cbz|cbr|cb7|cbt|cba|epub)$/i
+const DISC_FOLDER = /^(?:cd|dis[ck]|disco)[ ._-]*\d{1,2}(?!\d)/i
+const ARTWORK_FOLDER = /^(?:art|artworks?|covers?|scans?|booklets?|photos|libreto|car[aá]tulas?|portadas?)$/i
+
+/**
+ * A folder with audio is music: says which of the files found are a disc's, so they are neither shown nor counted as
+ * files that could not be opened. One folder can hold all the person has, and the covers in it never become comics.
+ * @param {Set<string>} sounds folders with audio right in them
+ * @param {{ path: string }[]} files what was found
+ * @param {string} root the folder chosen: what is loose in it says nothing of the folders inside
+ */
+function musicsOwn(sounds, files, root) {
+  const home = pathKey(root)
+  /** The keys of the folders a folder is inside, up to the one chosen. @param {string} dir */
+  const over = (dir) => {
+    const keys = []
+    for (let at = dir; pathKey(at) !== home && dirname(at) !== at;) keys.push(pathKey(at = dirname(at)))
+    return keys
+  }
+  // A disc in several parts is the folder that holds them.
+  const music = new Set([...sounds].flatMap((dir) => (DISC_FOLDER.test(basename(dir)) ? [pathKey(dir), pathKey(dirname(dir))] : [pathKey(dir)])))
+  const aboveMusic = new Set([...sounds].flatMap(over))
+  // Loose songs beside comics do not make music of the folders inside.
+  const read = new Set(files.filter((f) => ALWAYS_READ.test(f.path)).map((f) => pathKey(dirname(f.path))))
+  return (/** @type {{ path: string }} */ { path }) => {
+    if (ALWAYS_READ.test(path)) return false
+    const dir = dirname(path)
+    if (music.has(pathKey(dir)) || over(dir).some((key) => key !== home && music.has(key) && !read.has(key))) return true
+    // The picture of an artist, or a folder of artwork beside the discs.
+    return PICTURE.test(path) && (aboveMusic.has(pathKey(dir)) || (ARTWORK_FOLDER.test(basename(dir)) && aboveMusic.has(pathKey(dirname(dir)))))
+  }
+}
 
 /** `audio` = supported book/archive, `image` = known unsupported format, `cue` = loose picture or ComicInfo.xml for image folders. @param {string} path */
 const kindOf = (path) => (isSupportedPath(path) ? /** @type {const} */ ('audio') : isKnownOtherPath(path) ? /** @type {const} */ ('image') : (PICTURE.test(path) || isInfo(path)) && !skipped(basename(path)) ? /** @type {const} */ ('cue') : null)
@@ -175,11 +210,15 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     const found = new Map()
     phase = folders.length ? 'looking' : 'new'
     for (const root of folders) {
-      const got = await scan(root, { stopped, folders, kind: kindOf })
+      /** @type {Set<string>} */
+      const sounds = new Set()
+      const got = await scan(root, { stopped, folders, kind: (path) => (isAudio(path) && sounds.add(dirname(path)), kindOf(path)) })
       if (stopped()) return
-      const archives = got.files.filter((f) => f.kind === 'audio')
-      const others = got.files.filter((f) => f.kind === 'image')
-      const loose = got.files.filter((f) => f.kind === 'cue')
+      const musics = musicsOwn(sounds, got.files, root)
+      const theirs = got.files.filter((f) => !musics(f))
+      const archives = theirs.filter((f) => f.kind === 'audio')
+      const others = theirs.filter((f) => f.kind === 'image')
+      const loose = theirs.filter((f) => f.kind === 'cue')
       const imageDirs = imageFoldersFrom(loose, [...archives, ...others], root)
       const here = [...archives, ...imageDirs]
       files.push(...here.filter((f) => !f.cloud))
