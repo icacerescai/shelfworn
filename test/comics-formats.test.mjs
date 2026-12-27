@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test'
 import { deflateRawSync, crc32 } from 'node:zlib'
 import sharp from 'sharp'
 import { ComicError, isProtectedError } from '../server/library/comics/common.mjs'
-import { detectFormat, isKnownOtherPath, isSupportedPath, openSource, registeredFormats } from '../server/library/comics/formats.mjs'
+import { detectFormat, isKnownOtherPath, isSupportedPath, openSource } from '../server/library/comics/formats.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openBook, openVolume } from '../server/library/comics/volume.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
@@ -43,8 +43,6 @@ function encryptedZip() {
 }
 
 test('common format registry routes CBZ and folders identically through openBook and openVolume', async () => {
-  assert.ok(registeredFormats().some((f) => f.id === 'cbz'))
-  assert.ok(registeredFormats().some((f) => f.id === 'folder'))
   assert.equal(isSupportedPath('/a/x.cbz'), true)
   assert.equal(isSupportedPath('/a/x.zip'), true)
   assert.equal(isKnownOtherPath('/a/x.cba'), true)

@@ -4,6 +4,7 @@
 import { paperIn, TASTES } from './light.js'
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
+import { bookHtml } from './book-html.js'
 
 /** @typedef {{ size: number, margin: 'narrow' | 'medium' | 'wide', leading: number, font: 'serif' | 'hyper' | 'sans', theme: 'warm' | 'dark' }} TextTastes */
 /** @typedef {{ chapter: number, fraction: number }} TextPlace */
@@ -447,8 +448,7 @@ export function openTextReader({
       const data = await res.json()
       if (ended) return
       chaptersCount = Math.max(1, Number(data.chapters) || chaptersCount)
-      // Server sanitized HTML (no scripts, no external URLs, no event handlers).
-      flow.innerHTML = data.html || ''
+      flow.replaceChildren(bookHtml(data.html || '', volume.id))
       for (const img of flow.querySelectorAll('img')) {
         if (!img.complete) img.addEventListener('load', () => layoutColumns(true), { once: true })
       }

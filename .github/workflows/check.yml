@@ -52,6 +52,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: node tools/reader/book-security.mjs
 
   site:
     needs: plan
