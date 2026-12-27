@@ -34,7 +34,7 @@ Press `G` to pick a line, and `Enter` plays from there. The lyrics come first fr
 
 One folder is enough: Shelfworn finds your music, comics, manga and books together, or you can add separate folders. Comics and manga open from CBZ, CBR, CB7, CBT, ZIP, PDF and folders of images, left to right or right to left.
 
-EPUB books stand beside them on the shelf, with a cover of their own when the file has none, and open in a reader with letter size, margins and night paper; PDFs open page by page too. Protected books (DRM or password) and Kindle files do not open.
+EPUB books stand beside them, with a cover made for those without one. Text EPUBs open with letter size, margins and night paper; fixed-layout image EPUBs and PDFs open page by page. Protected books (DRM or password) and Kindle files do not open.
 
 ## Six ways to look at your shelf
 

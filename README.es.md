@@ -34,7 +34,7 @@ Presioná `G` para elegir un verso, y `Enter` reproduce desde ahí. La letra sal
 
 Con una carpeta alcanza: Shelfworn encuentra tu música, cómics, manga y libros juntos, o podés agregar carpetas aparte. Los cómics y manga se abren desde CBZ, CBR, CB7, CBT, ZIP, PDF y carpetas de imágenes, de izquierda a derecha o de derecha a izquierda.
 
-Los libros EPUB están junto a ellos en el estante, con tapa propia cuando el archivo no trae una, y se abren en un lector con tamaño de letra, márgenes y papel noche; los PDF también se abren página por página. Los libros protegidos (DRM o contraseña) y los archivos de Kindle no se abren.
+Los libros EPUB están junto a ellos, con una tapa hecha para los que no la traen. Los EPUB de texto se abren con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas y los PDF se abren página por página. Los libros protegidos (DRM o contraseña) y los archivos de Kindle no se abren.
 
 ## Seis maneras de ver tu estante
 
