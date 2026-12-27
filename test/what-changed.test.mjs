@@ -7,6 +7,7 @@ const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, 
 
 test('a change runs what it can break', () => {
   assert.deepEqual(groupsFor(['docs/guide.md', 'README.md', 'test/hud.test.mjs']), [])
+  assert.deepEqual(groupsFor(['.github/workflows/installer.yml', 'tools/checked-on-main.mjs', 'tools/zoom-cost.mjs']), [])
   assert.deepEqual(groupsFor(['web/index.html']), ['site'])
   assert.deepEqual(groupsFor(['android/app/src/main/java/dev/shelfworn/android/Deck.kt']), ['android'])
   assert.deepEqual(groupsFor(['android/web/build.mjs']), ['page', 'android'])
