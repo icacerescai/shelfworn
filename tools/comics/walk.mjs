@@ -103,9 +103,10 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await ev(() => document.getElementById('more')?.click()) // on a phone it is out of sight until it is asked for
         await wait(250)
         await page.click('[data-act=comicFolders]')
-        await wait(300)
+        // Its buttons rest until the library has said which folders there are, and a click before that is lost.
+        await page.waitForFunction(() => document.querySelector('#comics[open] .choose:not([disabled])'), { timeout: 15000 })
         await page.click('#comics .choose')
-        await wait(200)
+        await page.waitForFunction(() => document.querySelectorAll('#comics .folders label').length === 2, { timeout: 15000 })
         await page.click('#comics > .row .main')
         await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 15000 })
         // The made-up .cbr has no archive bytes: the format is supported, but this file is broken.

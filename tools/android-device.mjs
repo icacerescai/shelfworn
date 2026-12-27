@@ -358,12 +358,9 @@ try {
       assert.equal((await asked('/api/comics/folders', { folders: folders.map((/** @type {any} */ f) => f.path) })).folders.length, 1)
     }
     // The one whose cover is inside its song, and not beside it.
-    const cover = async () => {
-      const { id, hasCover } = await page(() => { const { id, hasCover } = /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.title === 'Covered'); return { id, hasCover } })
-      return { id, hasCover, status: (await toLibrary(`/api/cover/${id}`)).status }
-    }
+    const cover = () => page(() => { const { id, hasCover } = /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.title === 'Covered'); return { id, hasCover } })
     const covered = await cover()
-    assert.ok(covered.hasCover && covered.status === 200, `the cover inside the song: ${JSON.stringify(covered)}`)
+    assert.equal(covered.hasCover, true, 'the cover inside the song is not seen by the older one')
     const comics = withComics ? await comicsRead() : null
     if (comics) assert.equal(comics.volumes.length, 1)
     const known = { ...await knows(), order: 'year' }
@@ -379,6 +376,7 @@ try {
     await until(async () => (await state()).shown, 'the shelf, after the update', 60000)
     assert.deepEqual(await knows(), known)
     assert.deepEqual(await cover(), covered, 'the cover inside the song is not as it was')
+    assert.equal((await toLibrary(`/api/cover/${covered.id}`)).status, 200, 'the cover inside the song is gone')
     if (comics) assert.deepEqual(await comicsRead(), comics, 'the comics, their folder or the wear are not as they were')
     assert.equal(await page((/** @type {string} */ id) => /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.id === id)?.hasCover, looked), true, 'what was looked up is forgotten')
     assert.equal((await toLibrary(`/api/cover/${looked}`)).status, 200, 'the cover that was looked up is gone')
