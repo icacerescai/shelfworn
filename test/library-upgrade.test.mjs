@@ -155,8 +155,8 @@ test('a disc whose pictures changed comes out as it does from the whole collecti
     files.push({ path: at, root: music, size, mtime: mtimeMs, kind, tags: { ...tags, picture: tags.picture ?? discPicture } })
   }
   for (let n = 1; n <= 2; n++) {
-    // Two CDs in folders of their own, the pictures only on the second.
-    for (const cd of [1, 2]) await put(`Ana/Two/CD${cd}/${n}.flac`, song({ artist: 'Ana', album: 'Two', title: `Song ${cd}${n}`, number: n }, cd === 2 ? [[6, DISC]] : [[3, FRONT]]))
+    // Two CDs in folders of their own: a picture of the back on the first, which was its cover before too, and the disc's on the second.
+    for (const cd of [1, 2]) await put(`Ana/Two/CD${cd}/${n}.flac`, song({ artist: 'Ana', album: 'Two', title: `Song ${cd}${n}`, number: n }, cd === 2 ? [[6, DISC]] : [[4, FRONT]]))
     // The same one in two formats and two folders, and only the lesser copy has its pictures.
     await put(`Ana/Both/${n}.flac`, song({ artist: 'Ana', album: 'Both', title: `Song ${n}`, number: n }, []))
     await put(`Ana/Both (DSD)/${n}.dsf`, dsfFile({ artist: 'Ana', album: 'Both', title: `Song ${n}`, number: n, picture: FRONT }, { seconds: 200 }))
