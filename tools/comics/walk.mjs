@@ -172,7 +172,12 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         let { rtl } = await open('The Lamp at Kilometre Nine 3')
         await heard()
         for (let i = 0; i < 2; i++) {
-          await turn(true, rtl)
+          // A tap asks for a whole turn. A drag can already be almost finished
+          // when released on a slow runner, where it rightly makes a landing sound.
+          if (phone) {
+            const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewport())
+            await tap(width * (rtl ? 0.06 : 0.94), height * 0.5)
+          } else await turn(true, rtl)
           await until((s) => still(s) && s.reader.place === i + 1, 'it does not turn')
         }
         const pages = await heard()

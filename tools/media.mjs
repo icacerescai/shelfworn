@@ -75,7 +75,8 @@ function hands(app, phone) {
     await wait(350)
   }
   const awake = async () => {
-    await page.evaluate(() => /** @type {any} */ (window).cds.hud.come())
+    // Keep the controls up while a slow software-rendered page receives a tap.
+    await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
     await wait(350)
   }
   const shot = async (/** @type {string} */ name) => {
