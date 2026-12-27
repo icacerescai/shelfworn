@@ -255,11 +255,14 @@ const VISITS = {
     await v.page.waitForSelector('#support-words:not([inert])')
     const said = await v.page.$eval('#support-words', (e) => /** @type {HTMLElement} */ (e).innerText)
     assert.equal(await v.page.evaluate(`window.cds.albums.find(({ id }) => id === 'support').title`), 'Apoyar')
-    assert.doesNotMatch(said, /[$€%]|\d{2}|undefined/, 'an amount, or a word missing')
+    assert.doesNotMatch(said, /undefined|null/, 'a word is missing')
+    assert.doesNotMatch(said.replace(/US\$(?:5|15|30)\b/g, ''), /[$€%]|\d{2}/, 'an unexpected amount or number')
     const { today, next, further } = support.goals
     assert.equal(await v.page.$$eval('#support-words li', (all) => all.length), [...today, ...next, ...further].length)
-    assert.equal(await v.page.$eval('#giving a.main:not(.side)', (e) => e.textContent?.trim()), 'Apoyar Shelfworn')
-    assert.deepEqual(await v.page.$$eval('#support-words a', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.sponsors, support.links.source, support.links.source, support.links.issues])
+    assert.equal(await v.page.$eval('#giving a.main:not(.side)', (e) => /** @type {HTMLAnchorElement} */ (e).href), new URL(support.links.fourthwall).href)
+    assert.equal(await v.page.$eval('#giving a.main.side', (e) => /** @type {HTMLAnchorElement} */ (e).href), new URL(support.links.sponsors).href)
+    assert.deepEqual(await v.page.$$eval('#giving .support-amounts a', (all) => all.map((e) => e.textContent?.trim())), ['US$5', 'US$15', 'US$30'])
+    assert.deepEqual(await v.page.$$eval('#support-words .free-ways a', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.source, support.links.issues])
     // Without system share, "Contarle a alguien" copies the Spanish address and says so.
     await v.page.evaluate(() => {
       const w = /** @type {any} */ (window)
@@ -275,7 +278,7 @@ const VISITS = {
     assert.equal(await v.page.$$eval('#keys section', (all) => all.length), 5, 'the keys screen is in five groups')
     await v.page.keyboard.press('?')
     await v.page.waitForSelector('#help:not([open])')
-    return 'takes a case out, puts it back, opens Support with support.json and no amounts, and shows the grouped keys'
+    return 'takes a case out, puts it back, opens Support with both configured providers and amounts, and shows the grouped keys'
   }],
   'an address with #download, and the way back': [{ screen: 'phone', hash: '#download', reduced: true }, async (v) => {
     await enter(v)

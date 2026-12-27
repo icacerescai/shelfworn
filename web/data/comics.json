@@ -34,5 +34,17 @@
     "kind": "comic",
     "samplePages": 5,
     "mark": "web-v1"
+  },
+  {
+    "id": "book-don-quijote",
+    "series": "Don Quijote de la Mancha",
+    "number": null,
+    "title": "Don Quijote de la Mancha",
+    "author": "Miguel de Cervantes",
+    "pages": 408,
+    "rtl": false,
+    "kind": "book",
+    "samplePages": 6,
+    "mark": "web-v1"
   }
 ]

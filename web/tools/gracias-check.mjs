@@ -37,11 +37,11 @@ async function runUnitChecks() {
   assert.deepEqual(thanksRaw, [], 'web/data/thanks.json must ship empty with zero invented supporters')
 
   const supportRaw = JSON.parse(await readFile(new URL('../data/support.json', import.meta.url), 'utf8'))
-  assert.equal(supportRaw.links?.fourthwall, null, 'support.json links.fourthwall must stay empty (null) until Isa creates the shop')
+  assert.equal(supportRaw.links?.fourthwall, 'https://shelfworn-shop.fourthwall.com', 'published Fourthwall destination')
   assert.match(String(supportRaw.links?.sponsors ?? ''), /^https:\/\//, 'support.json links.sponsors must be https')
   assert.deepEqual(supportRaw.give?.amounts, [5, 15, 30], 'support.json give.amounts must be [5, 15, 30]')
-  assert.equal(supportRaw.give?.provider, 'github', 'support.json give.provider must be configured')
-  assert.equal(supportRaw.give?.needsAccount, true, 'support.json give.needsAccount must be explicit')
+  assert.equal(supportRaw.give?.provider, 'fourthwall', 'support.json give.provider must be configured')
+  assert.equal(supportRaw.give?.needsAccount, false, 'support.json give.needsAccount must be explicit')
   assert.equal(SAYS.en.support_card_paypal, 'Support with card or PayPal')
   assert.equal(SAYS.es.support_card_paypal, 'Apoyar con tarjeta o PayPal')
 
@@ -50,6 +50,9 @@ async function runUnitChecks() {
     const allCopy = Object.values(SAYS[lang]).join(' ')
     assert.doesNotMatch(allCopy, /\b(coffee|caf[eé]|cafecito|taza|cup)\b/i, `no coffee copy allowed (${lang})`)
   }
+  assert.equal(SAYS.en.thanks_title, 'The “Thank You” disc')
+  assert.equal(SAYS.es.thanks_title, 'Disco “Gracias”')
+  assert.ok(!('isa_note_sign' in SAYS.en) && !('isa_note_sign' in SAYS.es), 'the public note has no signature')
   assert.equal(SAYS.en.thanks_first, 'For everyone who still keeps their records')
   assert.equal(SAYS.es.thanks_first, 'Para quienes todavía guardan sus discos')
 
@@ -242,16 +245,18 @@ async function runBrowserChecks() {
         const dlState = await v.page.evaluate(() => {
           const clicks = /** @type {any[]} */ (/** @type {any} */ (window).__externalClicks)
           const box = document.getElementById('after-download')
-          const chips = [...document.querySelectorAll('#after-download a.after-chip')].map((a) => ({
+          const chips = [...document.querySelectorAll('#after-download .after-github a.after-chip')].map((a) => ({
             text: a.textContent?.trim() ?? '',
             href: a.getAttribute('href') ?? ''
           }))
           const text = box?.textContent ?? ''
-          return { lastClick: clicks.at(-1), hidden: box?.hidden, chips, text }
+          const main = document.querySelector('#after-download a.after-main')?.getAttribute('href')
+          return { lastClick: clicks.at(-1), hidden: box?.hidden, chips, text, main }
         })
         if (!dlState.lastClick || dlState.lastClick.defaultPrevented || !dlState.lastClick.href.startsWith('https://')) {
           failures.push(`${cfg.name} ${lang}: download link was blocked or missing (${JSON.stringify(dlState.lastClick)})`)
         }
+        if (dlState.main !== 'https://shelfworn-shop.fourthwall.com') failures.push(`${cfg.name} ${lang}: wrong Fourthwall destination`)
         if (dlState.hidden) failures.push(`${cfg.name} ${lang}: #after-download did not appear after clicking Download`)
         if (dlState.chips.length !== 4) failures.push(`${cfg.name} ${lang}: expected 4 support chips (US$5/US$15/US$30/Any), got ${dlState.chips.length}`)
         if (dlState.chips.slice(0, 3).map((c) => c.text).join(',') !== 'US$5,US$15,US$30') {
@@ -336,13 +341,16 @@ async function runBrowserChecks() {
         const emptyState = await v.page.evaluate(() => ({
           inert: document.getElementById('thanks-words')?.hasAttribute('inert'),
           items: [...document.querySelectorAll('#thanks-list .thanks-row')].map((el) => el.textContent?.trim()),
-          next: document.getElementById('thanks-next')?.textContent?.trim() ?? ''
+          next: document.getElementById('thanks-next')?.textContent?.trim() ?? '',
+          note: document.querySelector('.isa-note')?.textContent ?? '',
+          signed: Boolean(document.querySelector('.isa-note-sign'))
         }))
         if (emptyState.inert) failures.push(`${cfg.name} ${lang}: #thanks-words stayed inert after opening lid`)
         if (emptyState.items.length !== 1 || emptyState.items[0] !== SAYS[lang].thanks_first) {
           failures.push(`${cfg.name} ${lang}: unexpected empty thanks list: ${JSON.stringify(emptyState.items)}`)
         }
         if (!emptyState.next) failures.push(`${cfg.name} ${lang}: missing quiet next-track line`)
+        if (!emptyState.note.includes(SAYS[lang].isa_note_p1) || !emptyState.note.includes(SAYS[lang].isa_note_p2) || emptyState.signed) failures.push(`${cfg.name} ${lang}: public note missing or signed`)
         const emptyBounds = await checkLidBounds(v.page, 'thanks', 'top')
         if (emptyBounds.length) failures.push(`${cfg.name} ${lang} thanks-0 bounds: ${emptyBounds.join(' | ')}`)
         checks += 4
@@ -391,7 +399,7 @@ async function runBrowserChecks() {
       await v.wait(300)
       await v.page.click('#get a.main')
       await v.wait(200)
-      await v.page.click('#after-download a.after-chip:nth-child(2)')
+      await v.page.click('#after-download .after-github a.after-chip:nth-of-type(2)')
       await v.page.waitForFunction(() => {
         const { cds } = /** @type {any} */ (window)
         return cds.state.chosen?.album.id === 'thanks' && cds.state.chosen.open > 0.99 && !cds.state.then
@@ -549,9 +557,11 @@ async function runBrowserChecks() {
       afterVisible: !document.getElementById('after-download')?.hidden,
       xss: Boolean(/** @type {any} */ (window).__xss),
       injected: document.querySelectorAll('.plain-thanks img[src=x], .plain-thanks script').length,
-      thanksText: document.querySelector('.plain-thanks')?.textContent ?? ''
+      thanksText: document.querySelector('.plain-thanks')?.textContent ?? '',
+      signed: Boolean(document.querySelector('.plain-isa-note .isa-note-sign'))
     }))
     if (!flatCheck.afterVisible) failures.push('flat: #after-download did not appear')
+    if (!flatCheck.thanksText.includes(SAYS.es.isa_note_p1) || !flatCheck.thanksText.includes(SAYS.es.isa_note_p2) || flatCheck.signed) failures.push('flat: public note missing or signed')
     if (flatCheck.xss || flatCheck.injected > 0) failures.push('flat: XSS not blocked')
     if (!flatCheck.thanksText.includes('Para quienes todavía guardan sus discos')) failures.push('flat: missing Spanish dedication track')
     if (!flatCheck.thanksText.includes('<img src=x onerror="window.__xss=1">')) failures.push('flat: missing literal plain-text name')
@@ -566,7 +576,7 @@ async function runBrowserChecks() {
     await flat.close()
   }
 
-  // E. Fourthwall configured state (intercepting /support.json only in test; web/data/support.json stays empty).
+  // E. Fourthwall configured state with a fictional intercepted destination.
   const supportBase = JSON.parse(await readFile(new URL('../data/support.json', import.meta.url), 'utf8'))
   const fwUrl = 'https://shelfworn-example.fourthwall.com'
   const fwSupportPayload = JSON.stringify({ ...supportBase, links: { ...supportBase.links, fourthwall: fwUrl } })

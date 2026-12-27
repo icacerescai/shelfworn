@@ -9,11 +9,12 @@ SOFT=1 node web/tools/smoke.mjs # 3D entrance on / and /es/, desktop and phone, 
 npm run web:serve           # http://127.0.0.1:47900, with the headers below
 npm run web:check           # nothing from outside, no errors, no cookies, the first view's weight
 npm run web:flow            # the whole way through by touch, as a telephone, with its frame times
+node web/tools/quijote-check.mjs # the sample book, read to its end with a disc playing, in both languages and sizes
 node web/tools/passage.mjs  # the frames from the signature to the discs, in a window like a 4K television's
 node web/tools/edge.mjs     # the words at the top in full screen, in a real Edge nobody sees; needs Windows and Python
 ```
 
-The three before the last open the installed Chrome, hidden and muted, and refuse to start while a game has the graphics card. With `SOFT=1` before `web:check` the processor draws instead and the card is not touched: it takes a few minutes. A laptop has two cards: the tools take the fast one, and `CARD=low` the other, which is the one many browsers get.
+The four before the last open the installed Chrome, hidden and muted, and refuse to start while a game has the graphics card. With `SOFT=1` before `web:check` the processor draws instead and the card is not touched: it takes a few minutes. A laptop has two cards: the tools take the fast one, and `CARD=low` the other, which is the one many browsers get.
 
 ## What to edit
 

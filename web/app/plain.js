@@ -59,8 +59,7 @@ export async function showPlain(language) {
       note.append(
         Object.assign(document.createElement('p'), { className: 'isa-note-kicker', textContent: says.isa_note_kicker }),
         Object.assign(document.createElement('p'), { textContent: says.isa_note_p1 }),
-        Object.assign(document.createElement('p'), { textContent: says.isa_note_p2 }),
-        Object.assign(document.createElement('p'), { className: 'isa-note-sign', textContent: says.isa_note_sign })
+        Object.assign(document.createElement('p'), { textContent: says.isa_note_p2 })
       )
       tracksBox.append(note)
       if (lofi?.file) {
@@ -91,7 +90,7 @@ export async function showPlain(language) {
     list.append(item)
   }
   root.replaceChildren(Object.assign(document.createElement('p'), { textContent: says.plain }), list)
-  /** @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: string, cover: string, samplePages: string[] }[]} */
+  /** @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: string, cover: string, samplePages: string[] }[]} */
   const comics = await fetch('/api/comics').then((r) => (r.ok ? r.json() : [])).catch(() => [])
   if (comics.length) {
     const heading = Object.assign(document.createElement('h2'), { className: 'comics-heading', textContent: says.plain_comics })
@@ -114,8 +113,8 @@ export async function showPlain(language) {
       })
       item.append(
         Object.assign(new Image(), { src: comic.cover, alt: '', loading: 'lazy' }),
-        Object.assign(document.createElement('h2'), { textContent: `${comic.series} #${comic.number}` }),
-        Object.assign(document.createElement('p'), { textContent: `${comic.title} · ${comic.author}` }),
+        Object.assign(document.createElement('h2'), { textContent: comic.number === null ? comic.series : `${comic.series} #${comic.number}` }),
+        Object.assign(document.createElement('p'), { textContent: comic.title === comic.series ? comic.author : `${comic.title} · ${comic.author}` }),
         toggle,
         preview
       )

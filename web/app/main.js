@@ -213,11 +213,11 @@ addEventListener('pointercancel', () => { pointerDown = false; lastTouch = perfo
 addEventListener('wheel', () => { lastTouch = performance.now() }, { passive: true, capture: true })
 addEventListener('keydown', () => { lastTouch = performance.now() }, true)
 
-/** Loads the three made-up volumes strictly after the entrance and splices them onto the shelf only while idle. @param {any} cds */
+/** Loads the sample volumes strictly after the entrance and splices them onto the shelf only while idle. @param {any} cds */
 function joinComicsLater(cds) {
   if (comicsJoined) return
   comicsJoined = (async () => {
-    /** @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic', mark: string, samplePages: string[] }[] | null} */
+    /** @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', mark: string, samplePages: string[] }[] | null} */
     let list = null
     for (const delay of [0, 1500, 3500, 7000]) {
       if (delay) await new Promise((r) => setTimeout(r, delay))
@@ -235,7 +235,7 @@ function joinComicsLater(cds) {
     const pagesMap = {}
     for (const v of list) pagesMap[v.id] = v.samplePages
     Object.assign(globalThis, { __webComicPages: pagesMap })
-    const shelf = list.map(({ id, series, number, title, pages, rtl, kind, mark }) => ({ id, series, number, title, pages, rtl, kind, mark }))
+    const shelf = list.map(({ id, series, number, title, author, pages, rtl, kind, mark }) => ({ id, series, number, title, author, pages, rtl, kind, mark }))
     const quiet = () => !pointerDown && performance.now() - lastTouch >= 400 && !cds.state.chosen && !cds.state.then
     for (let tries = 0; tries < 3; tries++) {
       try {

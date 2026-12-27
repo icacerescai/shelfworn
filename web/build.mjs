@@ -51,7 +51,9 @@ const assets = new Map()
 const lines = new Map([
   ["`/api/cover/${album.id}${reduced ? `?size=${size > 512 ? 1024 : 512}` : ''}`", { to: "`/covers/${reduced && size <= 512 ? 'small' : 'whole'}/${album.hasCover}.webp`", used: false }],
   ['`/api/cover/${id}?size=512`', { to: '`/covers/small/${album.hasCover}.webp`', used: false }],
-  ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p?.[n] ?? `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }]
+  ['const answer = await fetch(`/api/comic/${id}/${n}`)', { to: 'const _p = globalThis.__webComicPages?.[id]; const _u = _p?.[n] ?? `/api/comic/${id}/${n}`; const answer = await fetch(_u)', used: false }],
+  // Nothing is unpacked here, so there is nobody to ask how it goes.
+  ['await fetch(`/api/comic-progress/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)', { to: 'null', used: false }]
 ])
 const signed = (/** @type {string} */ path, /** @type {Uint8Array} */ bytes) => path.replace(/\.\w+$/, (end) => `.${createHash('sha256').update(bytes).digest('hex').slice(0, 8).toUpperCase()}${end}`)
 function readdress(/** @type {string} */ text) {
@@ -143,7 +145,7 @@ for (const file of await readdir(join(WEB, 'discs/covers'))) {
   await Promise.all([writeFile(join(DIST, 'covers/whole', name), whole), writeFile(join(DIST, 'covers/small', name), small)])
 }
 await json('albums', discs.map(({ id, title, artist, year, tracks, licence, page }) => ({ id, title, artist, year, tracks: tracks.length, hasCover: covers.get(id), licence, page: page ?? (tracks.some((t) => t.file) ? '/credits.txt' : undefined) })))
-/** Made-up sample comics & manga with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic', samplePages: number, mark: string }[]} */
+/** Sample comics, manga and a book with signed covers and interior sample pages (loaded lazily after the first view). @type {{ id: string, series: string, number: number | null, title: string, author: string, pages: number, rtl: boolean, kind: 'manga' | 'comic' | 'book', samplePages: number, mark: string }[]} */
 const comicDefs = await read('comics.json')
 await mkdir(join(DIST, 'comics/covers'), { recursive: true })
 await mkdir(join(DIST, 'comics/pages'), { recursive: true })

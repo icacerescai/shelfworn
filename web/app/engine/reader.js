@@ -13,6 +13,7 @@ export function openReader(options) {
   const lang = options.language === 'es' ? 'es' : 'en'
   const says = SAYS[lang]
   const last = count - 1
+  const sampleHint = options.volume.kind === 'book' ? says.sample_book_hint : says.sample_hint
   const at = options.volume.at >= last ? 0 : options.volume.at
 
   /** @type {HTMLElement | null} */
@@ -91,7 +92,7 @@ export function openReader(options) {
       barTitle.textContent = `${barTitle.textContent} · ${says.sample_tag}`
     }
     // Quiet sample indicator on open (fades cleanly so the drawing stays clear).
-    hint = Object.assign(document.createElement('p'), { className: 'sample-hint', textContent: says.sample_hint })
+    hint = Object.assign(document.createElement('p'), { className: 'sample-hint', textContent: sampleHint })
     hint.setAttribute('role', 'status')
     root.append(hint)
     hintTimer = window.setTimeout(() => hint?.classList.add('fade'), 2600)
