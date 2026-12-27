@@ -76,6 +76,7 @@ try {
   await page.click('#menu .video-fine .sub-back')
   // How the cases look is with the shelf.
   await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[0]).click())
+  // Its fine print is painted by the processor in CI, where each one takes some 20 seconds.
   for (const skin of ['classic', 'translucent', 'classic']) {
     const before = await page.evaluate(() => /** @type {any} */ (window).cds.player.position().at)
     await page.click(`#menu .case-block [data-key=${skin}]`)
@@ -83,7 +84,7 @@ try {
       const w = /** @type {any} */ (window)
       const cds = w.cds
       return cds.skin.get() === wanted && cds.state.chosen === w.beforeVideo.chosen && cds.state.chosen?.finer && Boolean(cds.state.chosen.finer.front) === (wanted === 'classic') && Boolean(cds.placed()[0]?.skin.front) === (wanted === 'classic') && cds.now.playing && (cds.player.position()?.at ?? 0) > previous
-    }, { timeout: 30000 }, skin, before).catch(async (error) => {
+    }, { timeout: 90000 }, skin, before).catch(async (error) => {
       console.error('skin did not settle', skin, await page.evaluate(() => {
         const w = /** @type {any} */ (window)
         const c = w.cds
