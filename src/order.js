@@ -41,9 +41,11 @@ const RULES = {
 export const ORDERS = ['artist', 'album', 'year', 'recent']
 /** @type {readonly Order[]} */
 export const COMIC_ORDERS = ['artist', 'author', 'year', 'recent']
-/** @typedef {'music' | 'comics' | 'all'} Medium */
+/** @type {readonly Order[]} */
+export const BOOK_ORDERS = ['author', 'album', 'year', 'recent']
+/** @typedef {import('./media.js').Medium} Medium */
 /** @param {Medium} medium */
-export const ordersFor = (medium) => (medium === 'comics' ? COMIC_ORDERS : ORDERS)
+export const ordersFor = (medium) => (medium === 'comics' ? COMIC_ORDERS : medium === 'books' ? BOOK_ORDERS : ORDERS)
 /** @param {string | null} name @param {readonly Order[]} [orders] @returns {Order} */
 export const orderFor = (name, orders = ORDERS) => orders.find((o) => o === name) ?? orders[0]
 
@@ -51,6 +53,7 @@ export const orderFor = (name, orders = ORDERS) => orders.find((o) => o === name
 const SAYS = {
   music: { artist: 'artist', album: 'album', year: 'year', recent: 'order_played' },
   comics: { artist: 'order_series', author: 'order_author', year: 'year', recent: 'order_read' },
+  books: { author: 'order_author', album: 'order_title', year: 'year', recent: 'order_read' },
   all: { artist: 'order_name', album: 'order_title', year: 'year', recent: 'order_used' }
 }
 /** @param {Order} by @param {Medium} medium */

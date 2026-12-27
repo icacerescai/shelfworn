@@ -48,7 +48,9 @@ export const kindOf = (volume, rtl) => {
 /** Named for the row: by its series, and in it by its number. @param {Shelved} volume @returns {Item} */
 export function itemOf(volume) {
   const { id, series, number, title } = volume
-  return { id: `comic:${id}`, title: number === null ? title || series : `${series} ${number}`, artist: series, year: null, tracks: 0, hasCover: true, volume }
+  // A book goes by its title and by who wrote it; a comic by its series.
+  const book = volume.kind === 'book'
+  return { id: `comic:${id}`, title: book ? title || series : number === null ? title || series : `${series} ${number}`, artist: (book && volume.author) || series, year: null, tracks: 0, hasCover: true, volume }
 }
 
 /** @param {Shelved} volume @param {number} n from 0 @returns {Promise<import('./reader/pages.js').Picture>} */
@@ -809,7 +811,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     get items() { return items },
     /** @param {Shelved[]} shelf */
     set(shelf) {
-      const stamp = (/** @type {Item} */ i) => `${i.volume.mark}:${i.volume.pages ?? ''}`
+      const stamp = (/** @type {Item} */ i) => `${i.volume.mark}:${i.volume.pages ?? ''}:${i.volume.kind ?? ''}`
       const was = new Map(items.map((i) => [i.id, stamp(i)]))
       items = shelf.map(itemOf)
       if (items.length) setTimeout(paper.prepare, 1500) // after what is seen

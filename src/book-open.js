@@ -1,5 +1,6 @@
 // Format-aware bridge between src/comics.js and format-specific page/cover/reader engines (PDF and text books).
 // Keeping this logic outside src/comics.js keeps merge conflicts with memory-tuning work in src/comics.js minimal.
+import { bookCover } from './book-cover.js'
 import { createPdfSession, renderSinglePdfPage } from './reader/pdf-pages.js'
 
 /** @typedef {import('../server/library/comics/shelf.mjs').Shelved} Shelved */
@@ -13,6 +14,8 @@ export async function bookPictureOf(volume, n, { maxSide = 1280 } = {}) {
   const { id } = volume
   if (volume.mode === 'pdf') return renderSinglePdfPage(id, n, maxSide)
   const answer = await fetch(`/api/comic/${id}/${n}`)
+  // A text book has a page 0 only when its file has a cover.
+  if (answer.status === 404 && volume.mode === 'text' && n === 0) return { data: await bookCover(volume), width: 0, height: 0 }
   if (!answer.ok) throw new Error(`page ${n}: ${answer.status}`)
   return { data: await answer.arrayBuffer(), width: 0, height: 0 }
 }
