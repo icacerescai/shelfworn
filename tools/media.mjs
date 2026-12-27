@@ -61,6 +61,16 @@ function hands(app, phone) {
     await page.waitForSelector(selector, { visible: true, timeout: 20000 })
     // What comes and goes fades: a press before it is there goes to what is behind.
     await page.waitForFunction(() => !document.body.matches('.quiet, .coming'), { timeout: 20000 })
+    if (selector.startsWith('#media ')) await page.evaluate((selector) => {
+      const w = /** @type {any} */ (window)
+      const b = /** @type {HTMLButtonElement} */ (document.querySelector(selector))
+      const r = b.getBoundingClientRect()
+      w.mediaTrace = { clicked: false, hit: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.outerHTML.slice(0, 160), before: { collection: w.cds.collection, then: Boolean(w.cds.state.then), holds: w.cds.comics?.holds() } }
+      b.addEventListener('click', () => {
+        const { cds } = w
+        Object.assign(w.mediaTrace, { clicked: true, collection: cds.collection, then: Boolean(cds.state.then), holds: cds.comics?.holds(), pressed: b.getAttribute('aria-pressed') })
+      }, { once: true, capture: true })
+    }, selector)
     await (phone ? page.tap(selector) : page.click(selector))
     await wait(350)
   }
@@ -81,7 +91,7 @@ function hands(app, phone) {
     }, { timeout: 90000 }, medium).catch(async (error) => {
       console.error('shelf did not arrive', medium, await page.evaluate(() => {
         const { cds } = /** @type {any} */ (window)
-        return { collection: cds.collection, shown: cds.shown(), comics: cds.comics?.state(), dialogs: [...document.querySelectorAll('dialog[open]')].map((e) => e.id) }
+        return { collection: cds.collection, shown: cds.shown(), comics: cds.comics?.state(), dialogs: [...document.querySelectorAll('dialog[open]')].map((e) => e.id), trace: /** @type {any} */ (window).mediaTrace }
       }))
       throw error
     })
@@ -135,6 +145,12 @@ async function addComics(app) {
   await at.press('#comics > .row .main')
   await page.waitForFunction(() => /\d+ volumes/.test(document.querySelector('#comics .says')?.textContent ?? ''), { timeout: 60000 })
   if (await page.$eval('#comics', (e) => /** @type {HTMLDialogElement} */ (e).open)) await at.press('#comics > .row .main')
+  // Closing the panel starts a shelf transition asynchronously. Wait for it
+  // before asking for Music, or that request can overtake the pending Comics.
+  await page.waitForFunction(() => {
+    const { cds } = /** @type {any} */ (window)
+    return !(/** @type {HTMLDialogElement} */ (document.getElementById('comics')).open) && cds.collection === 'comics' && !cds.state.then && cds.shown()
+  }, { timeout: 90000 })
 }
 
 const place = await makeShelves()

@@ -55,8 +55,8 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
     await send('touchEnd', [])
   }
   const still = (/** @type {any} */ s) => s?.reader?.ready && s.reader.sharp && !s.reader.moves
-  /** Brings a volume to the front, and a hand touches it where it is. @param {string} title */
-  async function takeOut(title) {
+  /** Brings a volume to the front, and a hand touches it where it is. @param {string} title @param {() => Promise<void>} [beforeTap] */
+  async function takeOut(title, beforeTap) {
     await ev((title) => {
       const { cds } = /** @type {any} */ (window)
       cds.state.goal = cds.rows.row().findIndex((/** @type {any} */ a) => a.title === title)
@@ -70,11 +70,12 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       const c = cds.stage.discAt(p)
       return { x: (c.x / 2 + 0.5) * innerWidth, y: (0.5 - c.y / 2) * innerHeight }
     })
+    await beforeTap?.()
     await tap(at.x, at.y)
   }
   /** To the hand, and no further: there it stays, shut. @param {string} title */
-  async function toHand(title) {
-    await takeOut(title)
+  async function toHand(title, /** @type {() => Promise<void>} */ beforeTap = async () => {}) {
+    await takeOut(title, beforeTap)
     return until((s) => s?.holds === 'hand' && s.out.phase === 'held', `${title} does not come to the hand`)
   }
   const open = async (/** @type {string} */ title) => {
@@ -157,7 +158,13 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
           if (first < from - 0.01 || first > from + long / 2) throw new Error(`the takes are not where they should be: ${first} and not ${from}`)
         }, TAKES)
         const heard = async () => (await ev(() => /** @type {any} */ (window).heard.splice(0))).filter((/** @type {string} */ name) => name !== 'flicks')
-        await toHand('The Lamp at Kilometre Nine 3')
+        await toHand('The Lamp at Kilometre Nine 3', async () => {
+          // The shelf has reached the book. Let its browse sound finish starting
+          // before measuring the tap: a 400 ms shelf clip has the same length as
+          // a quick page take when the audio device runs at 44.1 kHz.
+          await wait(200)
+          await heard()
+        })
         assert.deepEqual(await heard(), ['out'])
         await stepBack()
         await until((s) => !s.holds && !s.going, 'it does not go back')
