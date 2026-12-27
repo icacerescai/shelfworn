@@ -27,8 +27,8 @@ export function controllerLabels(id) {
 
 /**
  * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise'} Act
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null }} Now
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise' | 'move'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
@@ -50,6 +50,8 @@ const ICONS = {
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
   comicFolders: 'M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h11M8.5 8h6M8.5 11h4',
+  // Two ways: from one shelf to the other.
+  move: 'M5 8h13M14 4l4 4-4 4M19 16H6M10 12l-4 4 4 4',
   keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
   touches: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M7.2 9.5a4.8 4.8 0 1 1 8.6 0',
   still: 'M9 20l-3-5.5a1.5 1.5 0 0 1 2.5-1.6L10 15V7.5a1.5 1.5 0 0 1 3 0V12l4.5 1a2 2 0 0 1 1.5 2v5M16 4l4 4M20 4l-4 4',
@@ -300,7 +302,8 @@ export function createMenu(opener, panel, page) {
   const shuffle = choice(['off', 'disc', 'all'], (key) => page.shuffle?.(key))
   const shuffleRow = make('div', 'shuffle-row', shuffleLabel, shuffle)
   const surpriseBtn = button('surprise', 'row-action surprise-btn')
-  const surpriseBlock = make('section', 'surprise-block', surpriseBtn)
+  const moveBtn = button('move', 'row-action move-btn')
+  const surpriseBlock = make('section', 'surprise-block', surpriseBtn, moveBtn)
   /** What the shelf shows, as last drawn: what is below follows it. @type {import('./order.js').Medium} */
   let medium = 'music'
   const viewLabel = make('p', 'sec-label')
@@ -496,7 +499,7 @@ export function createMenu(opener, panel, page) {
   select(0)
 
   // --- The head: the bar it is pulled by, the medium, and the sections -----------------------------------
-  const shows = choice(['music', 'comics', 'all'], (key) => page.show?.(key))
+  const shows = choice(['music', 'comics', 'books', 'all'], (key) => page.show?.(key))
   shows.classList.add('shows')
   const bar = make('div', 'sheet-bar')
   bar.setAttribute('aria-hidden', 'true')
@@ -600,6 +603,8 @@ export function createMenu(opener, panel, page) {
     shape('surprise', 'surprise', words[`surprise_${medium}`])
     shuffleRow.hidden = !now.shuffle
     surpriseBlock.hidden = now.picks === false
+    moveBtn.hidden = !now.moves
+    shape('move', 'move', words[`move_to_${now.moves ?? 'books'}`])
     say(shuffleLabel, words.menu_shuffle)
     shuffle.setAttribute('aria-label', words.menu_shuffle)
     for (const e of shuffle.children) {
@@ -623,14 +628,14 @@ export function createMenu(opener, panel, page) {
     b('full').hidden = !now.canFill
     // Each medium has its own folders; with nothing to choose between, both are here, or the other could not be added.
     b('folders').hidden = !now.folders || !(music || !now.collection)
-    b('comicFolders').hidden = !now.comics || !(medium === 'comics' || !now.collection)
+    b('comicFolders').hidden = !now.comics || !(medium === 'comics' || medium === 'books' || !now.collection)
     shows.hidden = !now.collection
     // By when they were used there are no groups to jump between.
     b('groupBefore').hidden = b('groupAfter').hidden = now.order === 'recent'
     playBlock.hidden = caseBlock.hidden = !music
     accompanied ||= !music && panel.open && now.playing
     miniBlock.hidden = music || !(now.playing || (accompanied && Boolean(now.sounds)))
-    readingBlock.hidden = medium !== 'comics'
+    readingBlock.hidden = medium !== 'comics' && medium !== 'books'
     wornBlock.hidden = !WORN_ROW
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     b('report').hidden = !now.reports
@@ -684,6 +689,7 @@ export function createMenu(opener, panel, page) {
       const { key } = /** @type {HTMLElement} */ (e).dataset
       say(e, words[/** @type {'show_music'} */ (`show_${key}`)])
       pressed(e, key === now.collection)
+      ;/** @type {HTMLElement} */ (e).hidden = !now.media?.includes(String(key))
     }
 
     say(miniTitle, now.sounds)
@@ -854,7 +860,7 @@ export function createMenu(opener, panel, page) {
   const activeFocusRoot = () => (subView === 'video' ? videoFine : subView === 'controls' ? helpControls : pages[section])
   /** The D-pad goes about what is in front, and up from its top to the medium. @param {'up' | 'down' | 'left' | 'right'} way */
   function steer(way) {
-    const media = shows.hidden || subView ? [] : /** @type {HTMLElement[]} */ ([...shows.children])
+    const media = shows.hidden || subView ? [] : /** @type {HTMLElement[]} */ ([...shows.children]).filter((e) => !e.hidden)
     if (way !== 'down' && media.includes(/** @type {HTMLElement} */ (document.activeElement))) focusNext(shows, way)
     else if (!focusNext(activeFocusRoot(), way) && way === 'up') media.find((e) => e.getAttribute('aria-pressed') === 'true')?.focus()
   }

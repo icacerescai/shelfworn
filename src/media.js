@@ -13,7 +13,6 @@ export function media(discs, volumes) {
   const there = []
   if (discs) there.push('music')
   for (const shelf of /** @type {const} */ (['comics', 'books'])) if (volumes.some((v) => shelfOf(v) === shelf)) there.push(shelf)
-  if (there.length > 1) there.push('all')
   return there
 }
 
