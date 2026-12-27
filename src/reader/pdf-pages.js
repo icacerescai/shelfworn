@@ -30,6 +30,33 @@ async function fetchRange(id, from, length) {
   return { bytes: new Uint8Array(await res.arrayBuffer()), size }
 }
 
+/** Maximum bytes asked per `/api/comic-range/:id` request (within shelf.mjs and Android MusicFiles.read 2 MiB caps). */
+export const MAX_PDF_RANGE = 1 << 20
+
+/**
+ * Fetches `[begin, min(end, total))` in sub-requests of at most `maxChunk` bytes and returns one contiguous `Uint8Array`.
+ * Keeps large PDF streams (> 2 MiB) within the server/Android range cap while satisfying PDFDataRangeTransport's contract.
+ * @param {(from: number, length: number) => Promise<{ bytes: Uint8Array }>} fetchSlice
+ * @param {number} total @param {number} begin @param {number} end @param {number} [maxChunk]
+ * @returns {Promise<Uint8Array>}
+ */
+export async function readChunkedRange(fetchSlice, total, begin, end, maxChunk = MAX_PDF_RANGE) {
+  const stop = Math.min(end, total)
+  const len = stop - begin
+  if (len <= 0) return new Uint8Array(0)
+  if (len <= maxChunk) return (await fetchSlice(begin, len)).bytes
+  const out = new Uint8Array(len)
+  let filled = 0
+  while (filled < len) {
+    const want = Math.min(maxChunk, len - filled)
+    const { bytes } = await fetchSlice(begin + filled, want)
+    if (!bytes.length) break
+    out.set(bytes, filled)
+    filled += bytes.length
+  }
+  return filled === len ? out : out.subarray(0, filled)
+}
+
 /** Opens a pdfjs loading task backed strictly by range requests (no full-file download, no PDF JS). @param {string} id */
 async function openPdfTask(id) {
   const pdfjs = await loadPdfJs()
@@ -37,7 +64,6 @@ async function openPdfTask(id) {
   const total = probe.size
   if (!total) throw new Error('empty pdf')
 
-  const MAX_RANGE = 1 << 20 // Keep every range request within shelf.mjs and Android MusicFiles.read limits (2 MiB).
   class RangeTransport extends pdfjs.PDFDataRangeTransport {
     /** @param {number} length @param {Uint8Array} initialData */
     constructor(length, initialData) {
@@ -45,26 +71,9 @@ async function openPdfTask(id) {
     }
     /** @param {number} begin @param {number} end */
     requestDataRange(begin, end) {
-      const stop = Math.min(end, total)
-      const len = stop - begin
-      if (len <= 0) return this.onDataRange(begin, new Uint8Array(0))
-      void (async () => {
-        if (len <= MAX_RANGE) {
-          const { bytes } = await fetchRange(id, begin, len)
-          this.onDataRange(begin, bytes)
-          return
-        }
-        const out = new Uint8Array(len)
-        let filled = 0
-        while (filled < len) {
-          const want = Math.min(MAX_RANGE, len - filled)
-          const { bytes } = await fetchRange(id, begin + filled, want)
-          if (!bytes.length) break
-          out.set(bytes, filled)
-          filled += bytes.length
-        }
-        this.onDataRange(begin, filled === len ? out : out.subarray(0, filled))
-      })().catch(() => this.abort())
+      void readChunkedRange((from, length) => fetchRange(id, from, length), total, begin, end)
+        .then((bytes) => this.onDataRange(begin, bytes))
+        .catch(() => this.abort())
     }
   }
 

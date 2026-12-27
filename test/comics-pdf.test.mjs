@@ -12,6 +12,7 @@ import { bundleLibrary } from '../android/web/build.mjs'
 import { createApp } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openBook } from '../server/library/comics/volume.mjs'
+import { MAX_PDF_RANGE, readChunkedRange } from '../src/reader/pdf-pages.js'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 /** @type {string} */
@@ -203,4 +204,71 @@ test('Android bundle inspects a large padded PDF strictly by range without readi
   const b = await phone.openBook('/p/padded.pdf', 'id')
   assert.deepEqual([b.format, b.mode, b.volume.pages, b.volume.title], ['pdf', 'pdf', 30, 'Range Only'])
   assert.ok(asked < 220000, `PDF range scan should skip 600KB body, read ${asked} bytes`)
+})
+
+test('PDF with a page stream over 2 MiB is read cleanly in bounded chunks through /api/comic-range', async () => {
+  // Build a valid PDF containing a single page whose content stream exceeds 2 MiB (2.5 MiB),
+  // matching the real-world large-stream PDF case where pdf.js asks RangeTransport for > 2 MiB at once.
+  const streamLen = (2 << 20) + (512 << 10) // 2.5 MiB
+  const payload = `%${'A'.repeat(streamLen - 2)}\n`
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Contents 4 0 R >>',
+    `<< /Length ${payload.length} >>\nstream\n${payload}endstream`
+  ]
+  const parts = [Buffer.from('%PDF-1.4\n', 'latin1')]
+  const offsets = [0]
+  let pos = parts[0].length
+  objs.forEach((body, i) => {
+    offsets.push(pos)
+    const buf = Buffer.from(`${i + 1} 0 obj\n${body}\nendobj\n`, 'latin1')
+    parts.push(buf)
+    pos += buf.length
+  })
+  const streamObjStart = offsets[4]
+  const streamObjEnd = pos
+  let xref = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`
+  for (let i = 1; i <= objs.length; i++) xref += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`
+  xref += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${pos}\n%%EOF\n`
+  parts.push(Buffer.from(xref, 'latin1'))
+  const pdfBytes = Buffer.concat(parts)
+
+  const dir = join(root, 'big-stream-pdf')
+  await put('big-stream-pdf/BigStream.pdf', pdfBytes)
+  const comics = await openComics({ data: join(root, 'big-stream-data') })
+  await comics.setFolders([dir])
+  await comics.settled()
+  assert.equal(comics.volumes.length, 1)
+  const id = comics.volumes[0].id
+
+  const app = createApp({ albums: [], cover: async () => null, tracks: () => [], audio: async () => null }, { comics })
+  await new Promise((done) => app.listen(0, '127.0.0.1', () => done(null)))
+  const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (app.address()).port}`
+  try {
+    const reqLen = streamObjEnd - streamObjStart
+    assert.ok(reqLen > (2 << 20), 'page stream object must exceed the 2 MiB single-request cap')
+
+    // Without chunking, a single > 2 MiB range request is rejected by /api/comic-range/:id.
+    const unchunked = await fetch(`${base}/api/comic-range/${id}?from=${streamObjStart}&length=${reqLen}`)
+    assert.equal(unchunked.status, 404)
+
+    // With readChunkedRange (used by RangeTransport), the > 2 MiB stream succeeds in <= 1 MiB sub-requests.
+    let subReqs = 0
+    let maxAsked = 0
+    const got = await readChunkedRange(async (from, length) => {
+      subReqs++
+      maxAsked = Math.max(maxAsked, length)
+      const res = await fetch(`${base}/api/comic-range/${id}?from=${from}&length=${length}`)
+      assert.equal(res.status, 200)
+      return { bytes: new Uint8Array(await res.arrayBuffer()) }
+    }, pdfBytes.length, streamObjStart, streamObjEnd)
+
+    assert.equal(got.length, reqLen)
+    assert.ok(subReqs >= 3 && maxAsked <= MAX_PDF_RANGE, `expected >=3 bounded sub-requests, got ${subReqs} (max ${maxAsked})`)
+    assert.deepEqual(Buffer.from(got), pdfBytes.subarray(streamObjStart, streamObjEnd))
+  } finally {
+    app.close()
+    app.closeAllConnections()
+  }
 })
