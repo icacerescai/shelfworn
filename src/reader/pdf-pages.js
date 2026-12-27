@@ -37,6 +37,7 @@ async function openPdfTask(id) {
   const total = probe.size
   if (!total) throw new Error('empty pdf')
 
+  const MAX_RANGE = 1 << 20 // Keep every range request within shelf.mjs and Android MusicFiles.read limits (2 MiB).
   class RangeTransport extends pdfjs.PDFDataRangeTransport {
     /** @param {number} length @param {Uint8Array} initialData */
     constructor(length, initialData) {
@@ -44,11 +45,26 @@ async function openPdfTask(id) {
     }
     /** @param {number} begin @param {number} end */
     requestDataRange(begin, end) {
-      const len = Math.min(end, total) - begin
+      const stop = Math.min(end, total)
+      const len = stop - begin
       if (len <= 0) return this.onDataRange(begin, new Uint8Array(0))
-      void fetchRange(id, begin, len)
-        .then(({ bytes }) => this.onDataRange(begin, bytes))
-        .catch(() => this.onDataRange(begin, new Uint8Array(0)))
+      void (async () => {
+        if (len <= MAX_RANGE) {
+          const { bytes } = await fetchRange(id, begin, len)
+          this.onDataRange(begin, bytes)
+          return
+        }
+        const out = new Uint8Array(len)
+        let filled = 0
+        while (filled < len) {
+          const want = Math.min(MAX_RANGE, len - filled)
+          const { bytes } = await fetchRange(id, begin + filled, want)
+          if (!bytes.length) break
+          out.set(bytes, filled)
+          filled += bytes.length
+        }
+        this.onDataRange(begin, filled === len ? out : out.subarray(0, filled))
+      })().catch(() => this.abort())
     }
   }
 
