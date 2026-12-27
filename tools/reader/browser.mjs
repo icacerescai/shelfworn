@@ -31,8 +31,17 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }])
   await page.goto(url)
   await page.waitForSelector('#books button', { timeout: 10000 }).catch(async () => {
+    // A silent startup can be the page script, or a pending saved-place read; keep the original limit and say which.
+    const state = await Promise.race([page.evaluate(async () => {
+      const trial = /** @type {any} */ (window).trial
+      const saved = trial?.keep ? await Promise.race([
+        trial.keep.get('place:comic').then(() => 'answered', (/** @type {unknown} */ error) => `failed: ${String(error)}`),
+        new Promise((done) => setTimeout(() => done('pending'), 1000))
+      ]) : 'unavailable'
+      return { ready: document.readyState, books: document.querySelector('#books')?.children.length ?? null, trial: Boolean(trial), saved }
+    }).catch((error) => ({ error: String(error) })), wait(2000).then(() => ({ error: 'page did not answer' }))])
     await browser.close()
-    throw new Error(`The page did not begin: ${wrong.join('; ')}`)
+    throw new Error(`The page did not begin: ${JSON.stringify(state)}; ${wrong.join('; ')}`)
   })
   const cdp = await page.createCDPSession()
 

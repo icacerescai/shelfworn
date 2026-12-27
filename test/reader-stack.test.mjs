@@ -21,6 +21,21 @@ test('the thumb comes to rest in real time even when drawing has long gaps', () 
   assert.equal(stackFrameTime(0.12, false), 0.05, 'ordinary page motion stays bounded')
 })
 
+test('a slow thumb stops within 350 ms even when its last movements arrive together', () => {
+  const stack = createStack()
+  stack.set(200, 50)
+  stack.touchEdge()
+  for (let i = 0; i < 90; i++) {
+    stack.slide(3.6 / 90)
+    stack.step(1 / 60)
+  }
+  stack.slide(1)
+  for (let i = 0; i < 21; i++) stack.step(1 / 60)
+  assert.equal(stack.place(), 55)
+  assert.equal(inAir(stack).length, 0, 'a page is left in the air')
+  assert.equal(stack.step(1 / 60), false, 'it moves with the thumb still')
+})
+
 test('the edge of the page comes to the finger and stays under it', () => {
   const stack = createStack()
   stack.set(10, 3)

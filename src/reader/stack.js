@@ -167,8 +167,9 @@ export function createStack({ still = () => false, halfway = () => 0, landed = (
         fan.at += (fan.goal - fan.at) * (1 - exp(-dt / (resting ? FOLLOW * 1.6 : FOLLOW)))
         if (abs(fan.goal - fan.at) < 0.004) fan.at = fan.goal
         const speed = dt > 0 ? (fan.at - was) / dt : 0
-        fan.speed += (speed - fan.speed) * (1 - exp(-dt / 0.04))
-        fan.spread += (1 + min(FANNED - 1, abs(fan.speed) * AIR) - fan.spread) * (1 - exp(-dt / 0.05))
+        // Once the thumb is still, the air from a burst of delayed movements settles quickly too.
+        fan.speed += (speed - fan.speed) * (1 - exp(-dt / (resting ? 0.03 : 0.04)))
+        fan.spread += (1 + min(FANNED - 1, abs(fan.speed) * AIR) - fan.spread) * (1 - exp(-dt / (resting ? 0.035 : 0.05)))
         const many = abs(floor(fan.at + 0.5) - floor(was + 0.5))
         if (many) passed(many, fan.speed)
         place = within(round(fan.at), 0, count - 1)
