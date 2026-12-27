@@ -15,7 +15,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Each screen on a runner of its own, with main and the branch measured there one after the other.
   cost:
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [upright, sideways, pc]
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -30,13 +35,13 @@ jobs:
         shell: bash
         run: |
           cp tools/zoom-cost.mjs tools/made-phone.mjs base/tools/
-          cd base && node tools/zoom-cost.mjs --out ../main.json
+          cd base && node tools/zoom-cost.mjs --only ${{ matrix.screen }} --out ../main.json
       - name: Measure this
-        run: node tools/zoom-cost.mjs --out branch.json
+        run: node tools/zoom-cost.mjs --only ${{ matrix.screen }} --out branch.json
       - name: One beside the other
         shell: bash
         run: node tools/zoom-cost.mjs --compare main.json branch.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: zoom-cost
+          name: zoom-cost-${{ matrix.screen }}
           path: '*.json'

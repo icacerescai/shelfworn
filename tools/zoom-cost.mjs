@@ -3,12 +3,12 @@
 // cannot go farther than normal measures normal twice. The times are of this machine and its processor: they compare
 // one with another, and say nothing of a telephone's card.
 //
-//   node tools/zoom-cost.mjs --out branch.json [--frames 30]
+//   node tools/zoom-cost.mjs --out branch.json [--frames 30] [--only upright|sideways|pc]
 //   node tools/zoom-cost.mjs --compare main.json branch.json        a table, for the summary of a run
 import { readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, frames: { type: 'string', default: '30' }, compare: { type: 'boolean' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, frames: { type: 'string', default: '30' }, only: { type: 'string' }, compare: { type: 'boolean' } } })
 
 /** @typedef {{ where: string, view: string, size: 'normal' | 'farthest', zoom: number, ms: number, slow: number, cases: number, triangles: number, skins: number, textures: number, memory: number }} Row */
 
@@ -78,7 +78,11 @@ async function measure(page, where, pid) {
   }
 }
 
-for (const [width, height] of [[412, 915], [915, 412]]) {
+const SCREENS = ['upright', 'sideways', 'pc']
+if (values.only && !SCREENS.includes(values.only)) throw new Error(`--only takes ${SCREENS.join(', ')}`)
+const wanted = (/** @type {string} */ screen) => !values.only || values.only === screen
+for (const [screen, width, height] of /** @type {const} */ ([['upright', 412, 915], ['sideways', 915, 412]])) {
+  if (!wanted(screen)) continue
   const phone = await openPhone({ discs: 120 })
   const { page, port } = phone
   try {
@@ -95,13 +99,15 @@ for (const [width, height] of [[412, 915], [915, 412]]) {
     await phone.close()
   }
 }
-const pc = await openPage({ width: 1280, height: 720, gpu: false, collection: pretendCollection(120), query: 'light&n=all' })
-try {
-  await pc.page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
-  await pc.page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 180000 })
-  await measure(pc.page, 'PC 1280x720', pc.pid)
-} finally {
-  await pc.close()
+if (wanted('pc')) {
+  const pc = await openPage({ width: 1280, height: 720, gpu: false, collection: pretendCollection(120), query: 'light&n=all' })
+  try {
+    await pc.page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
+    await pc.page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 180000 })
+    await measure(pc.page, 'PC 1280x720', pc.pid)
+  } finally {
+    await pc.close()
+  }
 }
 if (values.out) await writeFile(values.out, JSON.stringify(rows))
 process.exit()

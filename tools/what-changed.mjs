@@ -16,6 +16,8 @@ export const GROUPS = /** @type {const} */ (['page', 'program', 'site', 'upgrade
 const BREAKS = [
   [/^docs\/|^(README|README\.es|SECURITY)\.md$/, []],
   [/^test\/[^/]+\.test\.mjs$/, []],
+  // Workflows that check.yml does not call, and what only they run. installer.yml proves itself on a tag or by hand.
+  [/^\.github\/workflows\/(installer|nightly|published|zoom-cost)\.yml$|^tools\/(checked-on-main|zoom-cost)\.mjs$/, []],
   // Those covers are also the ones of the made-up discs.
   [/^web\/(?!discs\/)/, ['site']],
   [/^android\/web\//, ['page', 'android']],
