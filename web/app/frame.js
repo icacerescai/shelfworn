@@ -2,10 +2,13 @@
 import { restIn } from '../../src/layouts.js'
 import { framing, NEEDS } from './engine/framing.js'
 
-/** The two cases that are also pages. */
+/** The two cases that are also top-level tabs. */
 export const PAGES = /** @type {const} */ (['support', 'download'])
+/** All cases whose open lid holds HTML words inside the projected inner lid face. */
+export const LID_PAGES = /** @type {const} */ (['support', 'download', 'thanks'])
 /** @typedef {typeof PAGES[number]} Page */
 export const isPage = (/** @type {string | undefined} */ id) => PAGES.some((p) => p === id)
+export const isLidPage = (/** @type {string | undefined} */ id) => LID_PAGES.some((p) => p === id)
 
 /**
  * An open case in a tall window, as the app leaves it, in heights of the window: how wide and how high it is, and
@@ -30,8 +33,9 @@ const INNER_LID = { x0: -19.25, x1: -7.45, y0: -5.65, y1: 5.65, z0: -0.505, z1: 
 /**
  * Where an open case stands in a tall window. For a page case, it stays in view at its real proportions with the
  * entire lid inside the screen, so words scroll strictly inside the lid's inner edges just as on a PC.
- * @param {number} w @param {number} h @param {boolean} page @returns {import('./engine/framing.js').Moved} */
-export function standing(w, h, page) {
+ * @param {number} w @param {number} h @param {boolean} page @param {number} [_read] @returns {import('./engine/framing.js').Moved} */
+export function standing(w, h, page, _read = 0) {
+  void _read
   const own = Math.min(h, 2 * w)
   if (!page) {
     const near = Math.min(1, (h - TOP - BOTTOM) / (STANDING.high * own))
@@ -85,7 +89,7 @@ export function frameFor(cds) {
   }
   framing.moved = () => {
     const c = state.chosen
-    const page = isPage(c?.album.id)
+    const page = isLidPage(c?.album.id)
     const tall = restIn(innerWidth / innerHeight).tall
     if (!c) return { x: 0, y: 0, z: 1 }
     const { y, z } = tall ? standing(innerWidth, innerHeight, page) : lying(innerWidth, innerHeight)
@@ -93,7 +97,7 @@ export function frameFor(cds) {
   }
   framing.after = (cases) => {
     const c = state.chosen
-    if (!c || !isPage(c.album.id) || c.open < 0.9) return
+    if (!c || !isLidPage(c.album.id) || c.open < 0.9) return
     const placed = cases.find((/** @type {any} */ p) => p.album === c.album.id)
     if (!placed) return
     const rect = innerLidRect(cds.stage, placed)

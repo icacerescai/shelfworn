@@ -9,6 +9,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
+import { cleanThanks } from './app/thanks.js'
 import { SAYS } from './app/words.js'
 
 const WEB = dirname(fileURLToPath(import.meta.url))
@@ -162,6 +163,7 @@ for (const vol of comicDefs) {
   comicsApi.push({ id: vol.id, series: vol.series, number: vol.number, title: vol.title, author: vol.author, pages: vol.pages, rtl: vol.rtl, kind: vol.kind, mark: `${vol.mark}-${coverName.slice(-13, -5)}`, cover: coverName, samplePages: pageUrls })
 }
 await json('comics', comicsApi)
+await json('thanks', cleanThanks(await read('thanks.json').catch(() => [])))
 await json('config', { output: 'direct', away: true })
 await json('card', { free: null })
 /** A sampler has tracks of other discs: each file is copied once. @type {Map<string, { file: string, gain: number }>} */
@@ -206,7 +208,8 @@ const support = await read('support.json')
 function page(lang) {
   const words = languages[lang]
   const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${words.path}`, downloadUrl: [support.links.windows, support.links.android].filter(Boolean), sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
-  const noscript_support = support.sponsors ? ` · <a href="${support.sponsors}">${SAYS[lang].donate}</a>` : ''
+  const primarySupport = support.links?.fourthwall || support.links?.sponsors || support.sponsors
+  const noscript_support = primarySupport ? ` · <a href="${primarySupport}">${support.links?.fourthwall ? SAYS[lang].support_card_paypal : SAYS[lang].donate}</a>` : ''
   const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
   return template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, string>} */ (values)[key] ?? (() => { throw new Error(`Unknown page value: ${key}`) })()))
     .replace(/(<(\w+)[^>]* data-say="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, opens, _tag, key, closes) => opens + SAYS[lang][/** @type {keyof typeof SAYS.en} */ (key)].replace('{artists}', words.artists) + closes)

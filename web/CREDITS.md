@@ -19,6 +19,7 @@ Everything the site shows or plays, who made it, and under which licence. The pa
 | Simple Music Box | HoliznaCC0 | 2026 | Music Box 1; Music Box 2; Music Box 3 | CC0 1.0 | https://freemusicarchive.org/music/holiznacc0/simple-music-box |
 
 - "Take One Out" has no music of its own: it is a sampler of four tracks from the albums above.
+- "Thank You" ("Gracias") plays "Still Life" from *Public Domain Lofi* by HoliznaCC0 (CC0 1.0, https://freemusicarchive.org/music/holiznacc0/public-domain-lofi).
 - "Rain on the Skylight" and "Summer, Burned at Home" are invented samples with no music.
 - The Open Goldberg Variations are offered by their own page as public domain, "free of copyright". The copy used is the one at https://archive.org/details/OpenGoldbergVariations, marked CC0 1.0.
 - The waltz was put there by Musopen, with the Public Domain Mark.

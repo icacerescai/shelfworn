@@ -7,10 +7,11 @@ import { renewed, without } from './engine/stage.js'
 import { didTouch, handTouches } from './engine/touches.js'
 import { languageFor } from './engine/words.js'
 import { enterBy, pileOf, rehearse } from './entrance.js'
-import { frameFor, isPage, PAGES } from './frame.js'
-import { createPages, write } from './pages.js'
+import { frameFor, isLidPage, isPage, PAGES } from './frame.js'
+import { createPages, onSupport, write, writeThanks } from './pages.js'
 import { showPlain } from './plain.js'
 import { keepUnderBar } from './strip.js'
+import { cleanThanks } from './thanks.js'
 import { SAYS } from './words.js'
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
@@ -36,6 +37,21 @@ let silentDoor = kept('silent') === '1'
 let language = location.pathname === '/es/' || location.pathname === '/es/index.html' ? 'es' : languageFor(kept('language') ?? navigator.language)
 /** @type {import('./pages.js').Support | null} */
 let support = null
+/** @type {import('./thanks.js').ThanksEntry[]} */
+let thanks = []
+let thanksLoaded = false
+/** Loads approved supporter names lazily after the entrance so first load stays light. */
+function loadThanksLater() {
+  if (thanksLoaded) return
+  thanksLoaded = true
+  void fetch('/api/thanks')
+    .then((res) => (res.ok ? res.json() : []))
+    .then((raw) => {
+      thanks = cleanThanks(raw)
+      writeThanks(language, thanks)
+    })
+    .catch(() => { thanksLoaded = false })
+}
 /** Whose music the samples are. @type {string[]} */
 let artists = []
 const syncDoorSound = () => {
@@ -51,7 +67,7 @@ const syncDoorSound = () => {
 }
 const speak = () => {
   document.documentElement.lang = language
-  write(language, support, artists)
+  write(language, support, artists, thanks)
   syncDoorSound()
 }
 speak()
@@ -68,18 +84,20 @@ let appFailed = false
 const showFlat = () => (flatShown ??= (async () => {
   abortDoor?.()
   for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
-  name(await showPlain(language))
+  const { albums, thankNow } = await showPlain(language)
+  onSupport(thankNow)
+  name(albums)
 })())
 void fetch('/support.json').then((res) => res.json()).then((all) => {
   support = all
   speak()
 })
 
-/** The two cases that are pages have a name in each language, on their spines too. One that is out waits to be back. @param {any} cds */
+/** The page cases and Thank You disc have a name in each language, on their spines too. One that is out waits to be back. @param {any} cds */
 function nameCases(cds) {
   for (const album of cds.albums) {
-    if (!isPage(album.id) || cds.state.chosen?.album === album) continue
-    const title = SAYS[language][/** @type {'support_tab' | 'download_tab'} */ (`${album.id}_tab`)]
+    if (!isLidPage(album.id) || cds.state.chosen?.album === album) continue
+    const title = album.id === 'thanks' ? SAYS[language].thanks_title : SAYS[language][/** @type {'support_tab' | 'download_tab'} */ (`${album.id}_tab`)]
     if (album.title === title) continue
     album.title = title
     const painted = cds.skins.get(album.id)?.skin
@@ -114,12 +132,16 @@ const app = (async () => {
     const id = cds.state.chosen?.album.id ?? null
     if (id !== chosen) {
       chosen = id
+      if (id === 'thanks') loadThanksLater()
       queueMicrotask(() => {
         pages.follow()
         nameCases(cds)
       })
     }
-    queueMicrotask(pages.settle)
+    queueMicrotask(() => {
+      pages.syncThanks()
+      pages.settle()
+    })
   }
   const at = Math.max(0, cds.rows.placeOf('take-one-out'))
   cds.still({ view: 'pile', since: 60, goal: at, scroll: at })

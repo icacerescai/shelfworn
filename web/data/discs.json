@@ -28,6 +28,21 @@
     ]
   },
   {
+    "id": "thanks",
+    "title": "Thank You",
+    "artist": "Shelfworn",
+    "year": 2026,
+    "licence": "CC0 1.0",
+    "page": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi",
+    "tracks": [
+      {
+        "title": "For everyone who still keeps their records",
+        "file": "night-bus-3.webm",
+        "seconds": 134.8
+      }
+    ]
+  },
+  {
     "id": "open-goldberg",
     "title": "The Open Goldberg Variations",
     "artist": "Kimiko Ishizaka",
