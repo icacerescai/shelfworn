@@ -437,7 +437,7 @@ for (const [normal, at, farther] of /** @type {const} */ ([[1, '100%', '80%'], [
         farther() { zoom = Math.max(farthest, zoom * 0.8); called.push('farther') },
         normal() { zoom = normal; called.push('normal') },
         full() {}, first() {}, groupBefore() {}, groupAfter() {}, last() {}, guides() {},
-        folders() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}, comicFolders() {}, surprise() {}, move() {}
+        folders() {}, touches() {}, lyrics() {}, report() {}, quit() {}, tutorial() {}, comicFolders() {}, surprise() {}, move() {}, unopened() {}
       },
       video: { choose() {}, set() {} },
       changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,

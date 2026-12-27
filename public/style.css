@@ -284,6 +284,8 @@ body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#help, #
 #menu .guide-btn { background: rgb(245 235 221 / 0.08); box-shadow: inset 0 0 0 1px rgb(245 235 221 / 0.14); margin-bottom: 0.35em; }
 #menu .ends { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35em; }
 #menu section.ends:not(:has(> :not([hidden]))) { display: none; }
+#menu .ends .unopened-btn { flex: 1 0 100%; color: var(--ash); }
+#menu .ends .row-action[hidden] { display: none; }
 #menu .ends .refresh-btn { flex: 1 0 100%; background: rgb(245 235 221 / 0.12); justify-content: center; font-weight: 600; }
 #menu .ends .row-action:not(.refresh-btn) { flex: 1 1 auto; width: auto; }
 #menu .ends .quit-btn { flex: 0 0 auto; color: var(--ash); border-left: 1px solid rgb(245 235 221 / 0.14); border-radius: 0 0.72em 0.72em 0; padding-left: 0.75em; }

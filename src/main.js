@@ -2879,6 +2879,10 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
       menu.close()
       void moveVolume()
     },
+    unopened() {
+      menu.close()
+      comicFolders()
+    },
     report: () => void report(),
     tutorial() {
       tutorial.start({ manual: true, hasDiscs: hasGuide && things().length > 0, blocked: false })
@@ -2907,11 +2911,14 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0
     }
   }
 })
-$('menu').addEventListener('close', () => document.body.classList.remove('menu-instant'))
+$('menu').addEventListener('close', () => {
+  document.body.classList.remove('menu-instant')
+  if (unopened) remember('unopened-told', String(unopened))
+})
 
 const surpriseButton = document.getElementById('surprise')
 if (surpriseButton) {
@@ -3428,8 +3435,16 @@ function showCollection(to, albumId = null, close = false) {
 let awaited = wished() === collection ? null : wished()
 /** A volume on its way to the other shelf, which the page goes with. @type {{ id: string, to: 'comics' | 'books' } | null} */
 let moved = null
+/** Files of comics and books that could not be opened: how many there are, and how many the person has been told of. */
+let unopened = 0
+const toTell = () => (unopened > Number(remember('unopened-told') ?? 0) ? unopened : 0)
 /** What the server says of the comics is taken to the shelf. @param {import('./comics-folders.js').Told} told */
 async function takeComics(told) {
+  if (told.phase === 'ready') {
+    unopened = told.folders.reduce((n, f) => n + f.others + f.broken + f.cloud + (f.protected ?? 0) + (f.tooLarge ?? 0), 0)
+    // Fewer than were told: the ones that fail from now on are news.
+    if (unopened < Number(remember('unopened-told') ?? 0)) remember('unopened-told', String(unopened))
+  }
   if (told.shelf) {
     if (comics?.holds()) return
     comicsVersion = told.version

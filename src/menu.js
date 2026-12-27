@@ -27,8 +27,8 @@ export function controllerLabels(id) {
 
 /**
  * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise' | 'move'} Act
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number }} Now
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
@@ -50,6 +50,7 @@ const ICONS = {
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
   comicFolders: 'M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h11M8.5 8h6M8.5 11h4',
+  unopened: 'M6 3.5h8l4 4V20.5H6zM14 3.5v4h4M12 11v4M12 17.6h.01',
   // Two ways: from one shelf to the other.
   move: 'M5 8h13M14 4l4 4-4 4M19 16H6M10 12l-4 4 4 4',
   keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14h8',
@@ -320,6 +321,8 @@ export function createMenu(opener, panel, page) {
   const foldersBtn = button('folders', 'row-action', icon('chevR'))
   const comicsBtn = button('comicFolders', 'row-action', icon('chevR'))
   const quitBtn = button('quit', 'row-action quit-btn')
+  // What could not be opened is said here, once, and never over the shelf.
+  const unopenedBtn = button('unopened', 'row-action unopened-btn', icon('chevR'))
 
   // With no discs on the shelf, what sounds is one line: what it is, and whether it goes on.
   const miniTitle = make('span', 'now-title')
@@ -377,7 +380,7 @@ export function createMenu(opener, panel, page) {
     caseBlock,
     readingBlock,
     wornBlock,
-    make('section', 'ends', refresh, foldersBtn, comicsBtn, quitBtn),
+    make('section', 'ends', refresh, unopenedBtn, foldersBtn, comicsBtn, quitBtn),
     make('section', 'support-end', supportRow)
   )
 
@@ -591,8 +594,12 @@ export function createMenu(opener, panel, page) {
       shape(act, act, label, '')
       if (b(act).title !== label) b(act).title = label
     }
-    shape('folders', 'folders', words.menu_folders)
-    shape('comicFolders', 'comicFolders', words.menu_comic_folders)
+    // A medium with nothing in it takes no room on the switch: the way to it is the name of its folders.
+    const lacks = (/** @type {string[]} */ ...any) => Boolean(now.media?.length) && !any.some((m) => now.media?.includes(m))
+    shape('folders', 'folders', lacks('music') ? words.add_music : words.menu_folders)
+    shape('comicFolders', 'comicFolders', lacks('comics', 'books') ? words.add_comics : words.menu_comic_folders)
+    shape('unopened', 'unopened', now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0)))
+    b('unopened').hidden = !now.unopened
     shape('quit', 'quit', words.menu_quit)
     shape('farther', 'farther', words.menu_farther, '')
     shape('closer', 'closer', words.menu_closer, '')
@@ -627,7 +634,7 @@ export function createMenu(opener, panel, page) {
 
     b('full').hidden = !now.canFill
     // Each medium has its own folders; with nothing to choose between, both are here, or the other could not be added.
-    b('folders').hidden = !now.folders || !(music || !now.collection)
+    b('folders').hidden = !now.folders || !(music || !now.collection || lacks('music'))
     b('comicFolders').hidden = !now.comics || !(medium === 'comics' || medium === 'books' || !now.collection)
     shows.hidden = !now.collection
     // By when they were used there are no groups to jump between.
