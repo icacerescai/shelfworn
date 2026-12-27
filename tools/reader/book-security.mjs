@@ -94,6 +94,13 @@ try {
           return nativeFetch(input, init)
         }
         Object.assign(window, { pwned: 0, android: { postMessage: () => { /** @type {any} */ (window).pwned++ } } })
+        customElements.define('custom-tag', class extends HTMLElement {
+          constructor() { super(); /** @type {any} */ (window).pwned++ }
+        })
+        const appMenu = document.createElement('div')
+        appMenu.id = 'menu'
+        appMenu.textContent = 'App menu'
+        document.body.append(appMenu)
         api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 2 }, keep: { get: async () => null, put: async () => {} }, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => {}, still: () => true })
       }, { module, id, html, second: second.html })
       await page.waitForSelector('.text-reader.open img')
@@ -107,16 +114,19 @@ try {
       await page.evaluate(async ({ module, id }) => {
         document.querySelector('.text-reader')?.remove()
         const state = /** @type {any} */ (window)
-        state.testChapter = `<p id="ok" style="background:url(https://evil.invalid/x)" onclick="android.postMessage('bad')">safe</p><img src="https://evil.invalid/x" onerror="android.postMessage('bad')"><img src="/native/file?path=bad"><img src="/api/book/other/res/a"><img src="/api/book/${id}/res/..%2Fsecret"><a href="javascript:android.postMessage('bad')" data-book-href="javascript:bad">bad</a><iframe src="https://evil.invalid/"></iframe><form action="https://evil.invalid/"><input></form><svg><a><foreignObject><img src=x onerror="android.postMessage('bad')"></foreignObject></a></svg><math><mtext><table><mglyph><style><!--</style><img src=x onerror="android.postMessage('bad')">`
+        state.testChapter = `<p id="ok" style="background:url(https://evil.invalid/x)" onclick="android.postMessage('bad')">safe</p><font>one <b>two</b></font><center>three</center><big>four</big><tt>five</tt><address>six</address><details>seven</details><custom-tag>eight <i>nine</i></custom-tag><p id="menu">book menu</p><img src="https://evil.invalid/x" onerror="android.postMessage('bad')"><img src="/native/file?path=bad"><img src="/api/book/other/res/a"><img src="/api/book/${id}/res/..%2Fsecret"><a href="javascript:android.postMessage('bad')" data-book-href="javascript:bad">bad</a><iframe src="https://evil.invalid/"></iframe><form action="https://evil.invalid/"><input></form><svg><a><foreignObject><img src=x onerror="android.postMessage('bad')"></foreignObject></a></svg><math><mtext><table><mglyph><style><!--</style><img src=x onerror="android.postMessage('bad')">`
         const api = await import(module)
         api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 2 }, keep: { get: async () => null, put: async () => {} }, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => {}, still: () => true })
       }, { module, id })
-      await page.waitForSelector('.text-reader.open .text-reader-flow #ok')
+      await page.waitForSelector('.text-reader.open .text-reader-flow #shelfworn-book-anchor-ok')
       const direct = await page.evaluate(async () => {
         await new Promise((done) => setTimeout(done, 150))
-        return { html: document.querySelector('.text-reader-flow')?.innerHTML ?? '', pwned: /** @type {any} */ (window).pwned }
+        return { html: document.querySelector('.text-reader-flow')?.innerHTML ?? '', text: document.querySelector('.text-reader-flow')?.textContent ?? '', menu: document.getElementById('menu')?.textContent, pwned: /** @type {any} */ (window).pwned }
       })
       assert.match(direct.html, /safe/)
+      assert.match(direct.text, /one two\s*three\s*four\s*five\s*six\s*seven\s*eight nine/)
+      assert.equal(direct.menu, 'App menu')
+      assert.match(direct.html, /id="shelfworn-book-anchor-menu"/)
       assert.doesNotMatch(direct.html, /onclick|onerror|svg|math|iframe|form|javascript|evil|native\/file/i)
       assert.equal(direct.pwned, 0)
       assert.deepEqual(external, [], `${platform}: external requests`)

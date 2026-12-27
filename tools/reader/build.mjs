@@ -17,6 +17,7 @@ const shared = { bundle: true, format: 'iife', target: 'chrome111', minify: true
 const picked = {
   name: 'picked',
   setup(b) {
+    b.onResolve({ filter: /^\.\/formats\.mjs$/ }, ({ importer }) => importer.endsWith('volume.mjs') ? { path: join(HERE, 'formats.js') } : undefined)
     b.onResolve({ filter: /^node:/ }, ({ path }) => ({ path: path === 'node:fs/promises' ? join(HERE, 'picked.js') : join(NODE, `${path.slice(5)}.js`) }))
   }
 }

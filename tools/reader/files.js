@@ -13,7 +13,7 @@ here.onmessage = async (/** @type {MessageEvent<{ job: number, file?: File, id: 
       return here.postMessage({ job, volume: opened.volume })
     }
     const { bytes, type, width, height } = await /** @type {Awaited<ReturnType<typeof openVolume>>} */ (volumes.get(id)).page(n)
-    here.postMessage({ job, blob: new Blob([/** @type {any} */ (bytes)], { type }), width, height })
+    here.postMessage({ job, data: new Blob([/** @type {any} */ (bytes)], { type }), width, height })
   } catch (error) {
     here.postMessage({ job, error: String(/** @type {any} */ (error).code ?? error) })
   }
