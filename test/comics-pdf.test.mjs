@@ -118,12 +118,12 @@ test('PDF inspector reads classic xref and PDF 1.5 compressed XRef/ObjStm metada
   const classic = await put('Novel.pdf', makeClassicPdf(250, { title: 'The Long Walk', author: 'J. Doe', year: 2021, r2l: true }))
   const hashBefore = createHash('sha256').update(await readFile(classic)).digest('hex')
   const b1 = await openBook(classic, 'p1')
-  assert.deepEqual([b1.format, b1.mode, b1.book, b1.volume.pages, b1.volume.title, b1.volume.author, b1.volume.year, b1.volume.rtl], ['pdf', 'pdf', true, 250, 'The Long Walk', 'J. Doe', 2021, true])
+  assert.deepEqual([b1.format, b1.mode, b1.kind, b1.book, b1.volume.pages, b1.volume.title, b1.volume.author, b1.volume.year, b1.volume.rtl], ['pdf', 'pdf', 'comic', false, 250, 'The Long Walk', 'J. Doe', 2021, true])
   assert.equal(createHash('sha256').update(await readFile(classic)).digest('hex'), hashBefore, 'original PDF is untouched')
 
   const modern = await put('Modern.pdf', makeCompressedXrefPdf(120))
   const b2 = await openBook(modern, 'p2')
-  assert.deepEqual([b2.format, b2.mode, b2.volume.pages, b2.volume.title, b2.volume.author, b2.volume.year, b2.volume.rtl], ['pdf', 'pdf', 120, 'Shelf Book', 'Ana Ruiz', 2024, false])
+  assert.deepEqual([b2.format, b2.mode, b2.kind, b2.book, b2.volume.pages, b2.volume.title, b2.volume.author, b2.volume.year, b2.volume.rtl], ['pdf', 'pdf', 'book', true, 120, 'Shelf Book', 'Ana Ruiz', 2024, false])
 })
 
 test('encrypted and damaged PDFs are refused cleanly without decrypting', async () => {

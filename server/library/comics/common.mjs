@@ -106,6 +106,7 @@ export const isProtectedError = (error) => error instanceof ComicError && (error
 /**
  * @typedef {'cbz' | 'folder' | 'cbt' | 'cbr' | 'cb7' | 'pdf' | 'epub' | 'mobi' | 'azw3' | 'fb2'} FormatId
  * @typedef {'pages' | 'pdf' | 'text'} BookMode
+ * @typedef {'comic' | 'book'} VolumeKind
  * @typedef {{
  *   series?: string | null,
  *   number?: number | null,
@@ -114,6 +115,7 @@ export const isProtectedError = (error) => error instanceof ComicError && (error
  *   author?: string | null,
  *   year?: number | null,
  *   book?: boolean,
+ *   kind?: VolumeKind,
  *   language?: string | null
  * }} BookMetadata
  * @typedef {{ id: string, title: string, href?: string, hash?: string, chapter: number }} TocEntry
@@ -121,6 +123,7 @@ export const isProtectedError = (error) => error instanceof ComicError && (error
  * @typedef {{
  *   format: FormatId,
  *   mode: BookMode,
+ *   kind?: VolumeKind,
  *   book?: boolean,
  *   pages: number,
  *   chapters?: number,
