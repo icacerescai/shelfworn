@@ -22,8 +22,9 @@ function onWindows(/** @type {number} */ windows) {
   clearTimeout(leaving)
   if (!open || windows > 0) return
   // A reload closes and opens again at once.
-  leaving = setTimeout(() => {
+  leaving = setTimeout(async () => {
     closeBrowser()
+    await library.settle()
     process.exit()
   }, 1500)
 }

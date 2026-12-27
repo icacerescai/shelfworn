@@ -90,5 +90,5 @@ function join(one, other) {
   })
   const tagged = { artist: Boolean(large.disc.tagged?.artist || (less.disc.tagged?.artist && less.disc.artist === large.disc.artist)), title: Boolean(large.disc.tagged?.title || (less.disc.tagged?.title && less.disc.title === large.disc.title)) }
   const discPictures = [0, 1].map((i) => large.disc.discPictures?.[i] ?? less.disc.discPictures?.[i] ?? null)
-  return { ...large, list, disc: { ...large.disc, year: large.disc.year ?? less.disc.year, cover: large.disc.cover ?? less.disc.cover, discPictures, tagged, tracks } }
+  return { ...large, list, disc: { ...large.disc, year: large.disc.year ?? less.disc.year, cover: large.disc.cover ?? less.disc.cover, discPictures, dirs: [...new Set([...large.disc.dirs ?? [], ...less.disc.dirs ?? []])], tagged, tracks } }
 }

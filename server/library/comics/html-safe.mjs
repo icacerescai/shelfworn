@@ -1,6 +1,7 @@
 // Safe XML entity decoding, path normalization, and strict HTML/XHTML sanitization for EPUB, MOBI/AZW3, and FB2.
 // Never expands DTD entities (XXE/billion-laughs safe) and strips all scripts, event handlers, iframes, and external URLs.
 import { fail } from './common.mjs'
+import { between, elementIn, elementsIn, tagIn, tagsIn, upToLastTag, without } from './markup.mjs'
 
 const HTML_ENTITIES = /** @type {Record<string, string>} */ ({
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', ndash: '–', mdash: '—',
@@ -35,9 +36,15 @@ const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').r
 export function parseAttrs(attrText) {
   /** @type {Record<string, string>} */
   const out = {}
-  const re = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g
-  for (let m; (m = re.exec(attrText));) {
-    out[m[1].toLowerCase()] = decodeEntities(m[2] ?? m[3] ?? m[4] ?? '')
+  // Its name first, whole, and then what it says: looked for together, a long name with nothing after it would be tried from each of its letters.
+  const names = /[^\s=/>]+/g
+  const value = /\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/y
+  for (let name; (name = names.exec(attrText));) {
+    value.lastIndex = names.lastIndex
+    const m = value.exec(attrText)
+    if (!m) continue
+    out[name[0].toLowerCase()] = decodeEntities(m[1] ?? m[2] ?? m[3] ?? '')
+    names.lastIndex = value.lastIndex
   }
   return out
 }
@@ -81,27 +88,28 @@ const VOID_TAGS = new Set(['br', 'hr', 'img', 'wbr'])
  */
 export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLink = () => null } = {}) {
   // Extract <body>...</body> if present so <head>/<style>/<script> are discarded cleanly.
-  const bodyMatch = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(rawHtml)
-  let html = bodyMatch ? bodyMatch[1] : rawHtml
+  let html = elementIn(rawHtml, 'body')?.inner ?? rawHtml
   // Remove comments and XML processing instructions
-  html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>]*>/gi, '')
+  html = without(html, between(html, '<!--', '-->'))
+  html = without(html, between(html, '<?', '?>'))
+  html = upToLastTag(html, (some) => some.replace(/<!DOCTYPE[^>]*>/gi, ''))
   // Convert inline <svg><image href="..."/></svg> cover/illustration wrappers into safe <img> tags before stripping SVG
-  html = html.replace(/<svg\b[^>]*>([\s\S]*?)<\/svg>/gi, (_, inner) => {
-    const imgMatch = /<image\b([^>]*)>/i.exec(inner)
-    if (!imgMatch) return ''
-    const attrs = parseAttrs(imgMatch[1])
+  html = without(html, elementsIn(html, 'svg'), ({ inner }) => {
+    const image = tagIn(inner, 'image')
+    if (!image) return ''
+    const attrs = parseAttrs(image.attrs)
     const src = attrs.href || attrs['xlink:href']
     const url = src ? resolveImage(src) : null
     return url ? `<figure class="book-fig"><img src="${escapeHtml(url)}" alt="" /></figure>` : ''
   })
   // Strip dangerous container elements along with their content
   for (const tag of DROP_WITH_CONTENT) {
-    html = html.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi'), '')
-    html = html.replace(new RegExp(`<${tag}\\b[^>]*\\/?>`, 'gi'), '')
+    html = without(html, elementsIn(html, tag))
+    html = without(html, tagsIn(html, tag))
   }
 
   // Rewrite every remaining tag against the strict allowlist
-  return html.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*?)(\/?)>/g, (_, close, rawTag, rawAttrs, selfClose) => {
+  return upToLastTag(html, (some) => some.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*?)(\/?)>/g, (_, close, rawTag, rawAttrs, selfClose) => {
     const tag = rawTag.toLowerCase().replace(/^.*:/, '')
     if (!ALLOWED_TAGS.has(tag)) return ''
     if (close) return VOID_TAGS.has(tag) ? '' : `</${tag}>`
@@ -128,7 +136,7 @@ export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLi
     }
     const attrStr = kept.length ? ` ${kept.join(' ')}` : ''
     return VOID_TAGS.has(tag) || selfClose ? `<${tag}${attrStr} />` : `<${tag}${attrStr}>`
-  })
+  }))
 }
 
 /** Guesses safe image MIME type from file extension for embedded book resources. @param {string} path */

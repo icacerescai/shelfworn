@@ -101,6 +101,9 @@ function pictureHead(b) {
   }
 }
 
+/** The picture for the case: the front, or the one that says nothing of itself, or any other but the disc's own. @template {{ type: number } | null} T @param {T[]} pictures */
+const coverOf = (pictures) => pictures.find((x) => x?.type === 3) ?? pictures.find((x) => x?.type === 0) ?? pictures.find((x) => x && x.type !== 6)
+
 /** @param {Read} read @param {number} start @param {Tags} out */
 async function flac(read, start, out) {
   if ((await read(start, 4)).toString('latin1') !== 'fLaC') return false
@@ -131,7 +134,7 @@ async function flac(read, start, out) {
     }
     p += size
   }
-  const pic = pictures.find((x) => x.type === 3) ?? pictures.find((x) => x.type === 0)
+  const pic = coverOf(pictures)
   if (pic) out.picture = { offset: pic.offset, length: pic.length }
   const disc = pictures.find((x) => x.type === 6)
   if (disc) out.discPicture = { offset: disc.offset, length: disc.length }
@@ -250,7 +253,7 @@ async function id3(read, at, out) {
     title: t('TIT2'), artist: t('TPE1'), albumArtist: t('TPE2'), album: t('TALB'), number: numberIn(t('TRCK')), disc: numberIn(t('TPOS')),
     year: yearIn(t('TDRC') || t('TYER') || t('TDOR') || t('TORY')), compilation: t('TCMP') === '1'
   })
-  const pic = pictures.find((x) => x.type === 3) ?? pictures.find((x) => x.type === 0)
+  const pic = coverOf(pictures)
   if (pic) out.picture = { offset: pic.offset, length: pic.length }
   const disc = pictures.find((x) => x.type === 6)
   if (disc) out.discPicture = { offset: disc.offset, length: disc.length }
@@ -428,10 +431,9 @@ async function ogg(read, size, out) {
     add(out, named(tags))
     sung(out, tags)
     const pictures = (tags.METADATA_BLOCK_PICTURE ?? []).map((text) => pictureHead(Buffer.from(text.slice(0, 4096), 'base64')))
-    const cover = pictures.findIndex((p) => p?.type === 3)
-    const fallback = pictures.findIndex((p) => p?.type === 0)
+    const cover = coverOf(pictures)
     const disc = pictures.findIndex((p) => p?.type === 6)
-    if (cover >= 0 || fallback >= 0) out.picture = { packed: true, index: cover >= 0 ? cover : fallback }
+    if (cover) out.picture = { packed: true, index: pictures.indexOf(cover) }
     if (disc >= 0) out.discPicture = { packed: true, index: disc }
   }
   const tail = await read(Math.max(0, size - HEAD), HEAD)

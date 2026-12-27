@@ -75,6 +75,16 @@ test('the licences name what is built with, and esbuild is one of them', async (
   for (const name of ['esbuild', 'emnapi', 'tslib', 'detect-libc', 'semver']) assert.match(licences, new RegExp(name, 'i'), name)
 })
 
+test('the fonts that go with PDF.js are named with their licence and where their source is', async () => {
+  const licences = await read('docs/licences.md')
+  const fonts = (await readdir(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url))).sort()
+  for (const [family, source] of [['Liberation', /Liberation Sans 1\.07\.4.*https:\/\/packages\.debian\.org\/source\/bookworm\/fonts-liberation/], ['Foxit', /Foxit.*https:\/\/pdfium\.googlesource\.com\/pdfium/]]) {
+    assert.ok(fonts.some((name) => name.startsWith(/** @type {string} */ (family))) && fonts.includes(`LICENSE_${String(family).toUpperCase()}`), `${family} is not there any more, and need not be named`)
+    assert.match(licences, /** @type {RegExp} */ (source))
+  }
+  assert.deepEqual(fonts.filter((name) => !/^(?:Liberation|Foxit|LICENSE_)/.test(name)), [], 'others that nobody has named')
+})
+
 test('nothing of trials, and no notes, is where the installer takes everything', async () => {
   for (const folder of ['src', 'server', 'public']) {
     const files = await readdir(new URL(`../${folder}/`, import.meta.url), { recursive: true })
