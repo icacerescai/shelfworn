@@ -15,6 +15,7 @@ import { COMICS, openPhone } from '../made-phone.mjs'
 import { watchStuck } from '../stuck.mjs'
 import { wait } from './app.mjs'
 import { makeComics } from './made.mjs'
+import { startComics } from './start.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' }, repeat: { type: 'string', default: '1' }, 'no-debugger': { type: 'boolean' } } })
 /** How many volumes there were, and how many there are at the next start. */
@@ -182,11 +183,8 @@ try {
   await page.click('#comics .choose')
   await page.waitForSelector('#comics .folders input')
   await page.click('#comics > .row .main')
-  await page.waitForFunction(() => {
-    const { cds } = /** @type {any} */ (window)
-    return cds.comics?.state().volumes === 25 && !(/** @type {HTMLDialogElement} */ (document.getElementById('comics')).open) && !cds.state.then
-  }, { timeout: 60000 })
-  await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
+  // A transition can begin between two browser calls: only ask in the same turn that found it idle.
+  await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('comics'), ${BEFORE})`, { timeout: 60000 })
   await calm(BEFORE)
   await wait(1500)
   const whole = await filled()
