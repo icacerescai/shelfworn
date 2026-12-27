@@ -45,7 +45,7 @@ test('a slow native play survives next and a shuffle change', async () => {
       reply(msg.do === 'hello' ? { version: '0', android: '15', formats: [], volume: 1, insets: { top: 0, right: 0, bottom: 0, left: 0 }, now: { playing: false, loading: false, albumId: null, trackId: null, at: 0, of: 0 } } : {})
     }
   }
-  Object.assign(globalThis, { android, Worker: class {}, document: { documentElement: { lang: 'en', style: { setProperty() {} } } }, BroadcastChannel: class extends saved.BroadcastChannel { constructor(/** @type {string} */ name) { super(name); channels.push(this) } } })
+  Object.assign(globalThis, { android, Worker: class {}, document: { documentElement: { lang: 'en', style: { setProperty() {} } }, addEventListener() {} }, BroadcastChannel: class extends saved.BroadcastChannel { constructor(/** @type {string} */ name) { super(name); channels.push(this) } } })
   try {
     const calls = '../android/web/calls.js'
     const library = await import(`${calls}?slow-library`)

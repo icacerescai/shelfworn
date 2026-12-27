@@ -54,7 +54,7 @@ test('Android fills its line in pieces, and cancels obsolete pieces', async () =
     }
   }
   Object.assign(globalThis, {
-    android, Worker: class {}, document: { documentElement: { lang: 'en', style: { setProperty() {} } } },
+    android, Worker: class {}, document: { documentElement: { lang: 'en', style: { setProperty() {} } }, addEventListener() {} },
     BroadcastChannel: class extends saved.BroadcastChannel {
       constructor(/** @type {string} */ name) { super(name); channels.push(this) }
     }
