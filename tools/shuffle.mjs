@@ -1,5 +1,5 @@
 // Shuffle and the pick without looking, as a person does them: the real page and the real player, with silent songs of
-// two seconds, with a mouse, keys and a pad on a PC and a finger on a telephone. A hidden browser and no sound.
+// six seconds, with a mouse, keys and a pad on a PC and a finger on a telephone. A hidden browser and no sound.
 //
 //   node tools/shuffle.mjs [--gpu | --integrated] [--shots folder] [--only pc,few,big,phone,comics]
 import assert from 'node:assert/strict'
@@ -18,7 +18,7 @@ const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(r
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 if (values.shots) await mkdir(values.shots, { recursive: true })
 
-const SECONDS = 2
+const SECONDS = 6
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-shuffle-'))
 const silence = Buffer.alloc(44 + 8000 * SECONDS * 2)
 silence.write('RIFF', 0)
@@ -173,7 +173,7 @@ try {
       // Each time the disc changes by itself, the case that is out follows the music.
       let followed = 0
       let last = (await at.look()).album
-      for (let end = Date.now() + 60000; ; await wait(40)) {
+      for (let end = Date.now() + 15 * SECONDS * 1000 + 30000; ; await wait(40)) {
         const s = await at.look()
         if (!s.playing && (await at.sounded()).length > before.length + 3) break
         if (s.album !== last && s.playing) {
@@ -266,7 +266,7 @@ try {
       await at.record()
       await one.page.keyboard.press('r')
       await at.until((s) => s.playing, 'the only disc comes out')
-      await at.until((s) => !s.playing, 'and its round ends', 30000)
+      await at.until((s) => !s.playing, 'and its round ends', 4 * SECONDS * 1000 + 15000)
       const sounded = await at.sounded()
       assert.equal(new Set(sounded).size, 4)
       assert.equal(sounded.length, 4, `each song once: ${sounded}`)
