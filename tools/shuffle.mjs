@@ -152,12 +152,14 @@ try {
       // The songs end by themselves. After the third, back and on again.
       await page.waitForFunction((n) => /** @type {any} */ (window).sounded.length >= n, { timeout: 20000 }, before.length + 2)
       const [two, three] = (await at.sounded()).slice(-2)
+      const beforeBack = (await at.sounded()).length
       await page.keyboard.press(',')
       await at.until((s) => s.playing && s.track === two, 'previous goes back to what really played', 5000)
-      await wait(120)
+      await page.waitForFunction((n, track) => { const a = /** @type {any} */ (window).sounded; return a.length > n && a[n] === track }, { timeout: 5000 }, beforeBack, two)
+      const beforeNext = (await at.sounded()).length
       await page.keyboard.press('.')
       await at.until((s) => s.playing && s.track === three, 'next goes on along the same order', 5000)
-      await wait(120)
+      await page.waitForFunction((n, track) => { const a = /** @type {any} */ (window).sounded; return a.length > n && a[n] === track }, { timeout: 5000 }, beforeNext, three)
       step(`previous and next: ${three} → ${two} → ${three}`)
 
       // Each time the disc changes by itself, the case that is out follows the music.
@@ -177,8 +179,8 @@ try {
       // The stretch back and on again is the only repeat there may be.
       const round = sounded.slice(before.length - 1)
       // Going back and on again is the only repeat there may be: two and three, once more each.
-      const back = round.indexOf(two, round.indexOf(three) + 1)
-      const along = [...round.slice(0, back), ...round.slice(back + 2)]
+      const start = before.length - 1
+      const along = round.filter((_, i) => i + start !== beforeBack && i + start !== beforeNext)
       assert.equal(new Set(along).size, along.length, `no song twice: ${round}`)
       assert.ok(!round.slice(1).some((track) => before.slice(0, -1).includes(track)), `nothing from before: ${sounded}`)
       assert.equal(new Set(sounded).size, 15, `every song that can be read, once: ${sounded}`)

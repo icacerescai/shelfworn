@@ -182,7 +182,10 @@ try {
   await page.click('#comics .choose')
   await page.waitForSelector('#comics .folders input')
   await page.click('#comics > .row .main')
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0)
+  await page.waitForFunction(() => {
+    const { cds } = /** @type {any} */ (window)
+    return cds.comics?.state().volumes === 25 && !(/** @type {HTMLDialogElement} */ (document.getElementById('comics')).open) && !cds.state.then
+  }, { timeout: 60000 })
   await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
   await calm(BEFORE)
   await wait(1500)

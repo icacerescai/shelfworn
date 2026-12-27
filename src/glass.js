@@ -127,7 +127,8 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       if (records.some((r) => r.attributeName && /** @type {Element} */ (r.target).getAttribute(r.attributeName) !== r.oldValue)) stir()
     })
   ]
-  for (const e of [document.body, ...document.querySelectorAll(`${PIECES}, #close-up`)]) {
+  // Opening the menu changes the opacity of the controls behind it.
+  for (const e of [document.body, ...document.querySelectorAll(`${PIECES}, #close-up, #menu`)]) {
     states.observe(e, { attributes: true, attributeFilter: ['class', 'open', 'hidden'], attributeOldValue: true })
     if (e !== document.body) sizes.observe(e)
   }
