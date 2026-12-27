@@ -1,0 +1,145 @@
+// Headless browser regression for both reader layers and both platform CSPs.
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, extname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import puppeteer from 'puppeteer-core'
+import { build } from 'esbuild'
+import { buildPage } from '../../android/web/build.mjs'
+import { createApp } from '../../server/app.mjs'
+import { openEpub } from '../../server/library/comics/epub.mjs'
+import { zipOf } from './zip.mjs'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const temp = await mkdtemp(join(tmpdir(), 'shelfworn-book-security-'))
+const id = '0123456789abcdef'
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+const hostile = `<p id="note">Text <a href="#note">note</a> <a href="next.xhtml#end">next</a></p>
+  <img src="pic.png" alt="Picture"><script>window.pwned++</script>
+  <img src="https://evil.invalid/pixel" onerror="window.pwned++">
+  <svg><a><foreignObject><iframe src="https://evil.invalid/frame"></iframe></foreignObject></a></svg>
+  <math><mtext><table><mglyph><style><!--</style><img src=x onerror="window.pwned++">`
+const entry = (/** @type {string} */ name, /** @type {string | Buffer} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
+let browser
+try {
+  const epub = join(temp, 'hostile.epub')
+  await writeFile(epub, zipOf([
+    entry('mimetype', 'application/epub+zip'),
+    entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+    entry('book.opf', '<package><metadata><title>Test</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/><item id="two" href="next.xhtml" media-type="application/xhtml+xml"/><item id="pic" href="pic.png" media-type="image/png"/></manifest><spine><itemref idref="one"/><itemref idref="two"/></spine></package>'),
+    entry('one.xhtml', `<html><body>${hostile}</body></html>`),
+    entry('next.xhtml', '<html><body><p id="end">Second chapter</p></body></html>'),
+    entry('pic.png', png)
+  ]))
+  const book = await openEpub(epub)
+  const first = await book.chapter?.(0)
+  const second = await book.chapter?.(1)
+  assert.ok(first && second)
+  const html = first.html.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/g, (_, a, src, b) => `${a}/api/book/${id}/res/${encodeURIComponent(src)}${b}`)
+  const desktop = createApp(/** @type {any} */ ({}))
+  await new Promise((done) => desktop.listen(0, '127.0.0.1', () => done(null)))
+  const port = /** @type {import('node:net').AddressInfo} */ (desktop.address()).port
+  const policy = (await fetch(`http://127.0.0.1:${port}/`)).headers.get('content-security-policy')
+  desktop.close()
+  assert.ok(policy)
+  const android = join(temp, 'android')
+  await buildPage(android)
+  const index = await readFile(join(android, 'index.html'), 'utf8')
+  const phonePolicy = /<meta http-equiv="content-security-policy" content="([^"]+)"/.exec(index)?.[1]
+  assert.ok(phonePolicy)
+  // Same source, target, format and minification as Android's page build, with the reader exported for this harness.
+  const bundled = join(temp, 'reader.mjs')
+  await build({ entryPoints: [join(root, 'src/reader/text-reader.js')], outfile: bundled, bundle: true, format: 'esm', target: 'chrome111', minify: true })
+  /** @type {string[]} */
+  const seen = []
+  let activePolicy = policy
+  const server = createServer(async (req, res) => {
+    const path = new URL(req.url ?? '/', 'http://localhost').pathname
+    seen.push(path)
+    if (path === '/') return void res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': activePolicy }).end('<!doctype html><html><head></head><body></body></html>')
+    if (path === '/reader.mjs') return void res.writeHead(200, { 'content-type': 'text/javascript' }).end(await readFile(bundled))
+    if (path.startsWith('/api/book/') && path.includes('/res/')) return void res.writeHead(200, { 'content-type': 'image/png' }).end(png)
+    if (path.startsWith('/src/')) {
+      try {
+        const name = resolve(root, `.${path}`)
+        if (!name.startsWith(join(root, 'src') + '\\') && !name.startsWith(join(root, 'src') + '/')) throw new Error('outside')
+        return void res.writeHead(200, { 'content-type': extname(name) === '.css' ? 'text/css' : 'text/javascript' }).end(await readFile(name))
+      } catch { return void res.writeHead(404).end() }
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(null)))
+  const address = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`
+  browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--disable-gpu', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] })
+  try {
+    for (const [platform, module, csp] of /** @type {[string, string, string][]} */ ([['Windows', '/src/reader/text-reader.js', policy], ['Android bundle', '/reader.mjs', phonePolicy]])) {
+      activePolicy = csp
+      seen.length = 0
+      const page = await browser.newPage()
+      /** @type {string[]} */
+      const external = []
+      page.on('request', (request) => { if (!request.url().startsWith(address) && !request.url().startsWith('blob:') && !request.url().startsWith('data:')) external.push(request.url()) })
+      await page.goto(address)
+      await page.evaluate(async ({ module, id, html, second }) => {
+        const api = await import(module)
+        const nativeFetch = window.fetch
+        Object.assign(window, { testChapter: html })
+        window.fetch = async (input, init) => {
+          const url = String(input)
+          if (url.endsWith('/meta')) return Response.json({ chapters: 2, toc: [] })
+          if (url.endsWith('/chapter/0')) return Response.json({ html: /** @type {any} */ (window).testChapter, chapters: 2 })
+          if (url.endsWith('/chapter/1')) return Response.json({ html: second, chapters: 2 })
+          return nativeFetch(input, init)
+        }
+        Object.assign(window, { pwned: 0, android: { postMessage: () => { /** @type {any} */ (window).pwned++ } } })
+        api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 2 }, keep: { get: async () => null, put: async () => {} }, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => {}, still: () => true })
+      }, { module, id, html, second: second.html })
+      await page.waitForSelector('.text-reader.open img')
+      assert.equal(await page.$eval('.text-reader-flow img', (img) => img.getAttribute('alt')), 'Picture')
+      assert.equal(await page.$eval('.text-reader-flow a[data-book-href="#note"]', (a) => a.textContent), 'note')
+      await page.$eval('.text-reader-flow a[data-book-href="#note"]', (a) => /** @type {HTMLElement} */ (a).click())
+      await page.waitForFunction(() => !/** @type {HTMLButtonElement} */ (document.querySelector('.text-reader-back'))?.hidden)
+      await page.$eval('.text-reader-flow a[data-book-href="chapter:1#end"]', (a) => /** @type {HTMLElement} */ (a).click())
+      await page.waitForFunction(() => document.querySelector('.text-reader-flow')?.textContent?.includes('Second chapter'))
+      // Exercise the second barrier independently, as if upstream cleaning missed a hostile construct.
+      await page.evaluate(async ({ module, id }) => {
+        document.querySelector('.text-reader')?.remove()
+        const state = /** @type {any} */ (window)
+        state.testChapter = `<p id="ok" style="background:url(https://evil.invalid/x)" onclick="android.postMessage('bad')">safe</p><img src="https://evil.invalid/x" onerror="android.postMessage('bad')"><img src="/native/file?path=bad"><img src="/api/book/other/res/a"><img src="/api/book/${id}/res/..%2Fsecret"><a href="javascript:android.postMessage('bad')" data-book-href="javascript:bad">bad</a><iframe src="https://evil.invalid/"></iframe><form action="https://evil.invalid/"><input></form><svg><a><foreignObject><img src=x onerror="android.postMessage('bad')"></foreignObject></a></svg><math><mtext><table><mglyph><style><!--</style><img src=x onerror="android.postMessage('bad')">`
+        const api = await import(module)
+        api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 2 }, keep: { get: async () => null, put: async () => {} }, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => {}, still: () => true })
+      }, { module, id })
+      await page.waitForSelector('.text-reader.open .text-reader-flow #ok')
+      const direct = await page.evaluate(async () => {
+        await new Promise((done) => setTimeout(done, 150))
+        return { html: document.querySelector('.text-reader-flow')?.innerHTML ?? '', pwned: /** @type {any} */ (window).pwned }
+      })
+      assert.match(direct.html, /safe/)
+      assert.doesNotMatch(direct.html, /onclick|onerror|svg|math|iframe|form|javascript|evil|native\/file/i)
+      assert.equal(direct.pwned, 0)
+      assert.deepEqual(external, [], `${platform}: external requests`)
+      assert.ok(seen.some((path) => path.startsWith(`/api/book/${id}/res/`)), `${platform}: image loaded`)
+      assert.ok(!seen.some((path) => path.startsWith('/native/') || path.startsWith('/api/book/other/')), `${platform}: no unrelated local request`)
+      const blocked = await page.evaluate(() => new Promise((resolve) => {
+        const timeout = setTimeout(() => resolve('timeout'), 2000)
+        document.addEventListener('securitypolicyviolation', (event) => {
+          if (event.blockedURI.startsWith('https://evil.invalid/')) {
+            clearTimeout(timeout)
+            resolve(event.effectiveDirective)
+          }
+        })
+        const img = document.createElement('img')
+        img.src = 'https://evil.invalid/csp-probe'
+        document.body.append(img)
+      }))
+      assert.equal(blocked, 'img-src', `${platform}: CSP blocks remote images`)
+      console.log(`${platform}: hostile EPUB, image, notes, chapter link and direct parser-confusion barrier passed under CSP`)
+      await page.close()
+    }
+  } finally { server.close() }
+} finally {
+  await browser?.close()
+  await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+}

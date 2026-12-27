@@ -29,7 +29,7 @@ export function decodeEntities(text) {
 }
 
 /** Escapes text for safe insertion into HTML text nodes or attributes. @param {string} text */
-export const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** Parses HTML/XML tag attributes into a lowercased map. @param {string} attrText */
 export function parseAttrs(attrText) {

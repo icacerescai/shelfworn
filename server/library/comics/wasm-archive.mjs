@@ -75,7 +75,7 @@ async function withLock(fn) {
 }
 
 /** Loads (or recycles) the custom libarchive 3.8.12 WASM module. */
-export async function loadLibarchive() {
+async function loadLibarchive() {
   if (!cached) {
     /** @type {{ instantiateWasm?: (imports: WebAssembly.Imports, receive: (inst: WebAssembly.Instance, mod: WebAssembly.Module) => void) => Record<string, unknown>, locateFile?: () => string }} */
     const opts = {}

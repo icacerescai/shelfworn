@@ -20,14 +20,11 @@ const handlers = []
 const KNOWN_OTHER = new Set(['.cbr', '.cb7', '.cbt', '.cba', '.rar', '.7z', '.pdf', '.epub', '.mobi', '.azw', '.azw3', '.kfx', '.djvu', '.fb2'])
 
 /** Registers a reading format handler (idempotent by `id`). @param {FormatHandler} handler */
-export function registerFormat(handler) {
+function registerFormat(handler) {
   const index = handlers.findIndex((h) => h.id === handler.id)
   if (index >= 0) handlers[index] = handler
   else handlers.push(handler)
 }
-
-/** Returns all registered format handlers in priority order. */
-export const registeredFormats = () => /** @type {readonly FormatHandler[]} */ (handlers)
 
 /** Lowercased file extensions handled by at least one registered format. */
 export function supportedExtensions() {
