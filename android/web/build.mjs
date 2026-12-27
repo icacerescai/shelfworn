@@ -66,6 +66,8 @@ const OTHERS = [
   ['OpenJPEG (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_OPENJPEG'],
   ['PDFium JBIG2 (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_JBIG2'],
   ['QCMS (via pdfjs-dist)', 'node_modules/pdfjs-dist/wasm/LICENSE_QCMS'],
+  ['Liberation Sans 1.07.4 (via pdfjs-dist). Its source: https://packages.debian.org/source/bookworm/fonts-liberation', 'node_modules/pdfjs-dist/standard_fonts/LICENSE_LIBERATION'],
+  ['Foxit fonts, from PDFium (via pdfjs-dist). Their source: https://pdfium.googlesource.com/pdfium/', 'node_modules/pdfjs-dist/standard_fonts/LICENSE_FOXIT'],
   ['B-Side, its tag reader and its rules to work out the discs', 'server/library/LICENSE'],
   ['FidelityFX Super Resolution 1, its idea to stretch', 'licenses/fsr1.txt'],
   ['Schibsted Grotesk', 'public/font/OFL.txt'],
