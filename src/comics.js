@@ -229,7 +229,9 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   /** A volume as `src/volume/` wants it. @param {Shelved} volume @param {{ width: number, height: number }} cover */
   function bodyOf(volume, cover) {
     const rtl = rtlOf(volume)
-    return { ...volume, rtl: Boolean(rtl), at: 0, kind: kindOf(volume, rtl), shape: shapeOf(cover) }
+    // A text book is known by its title: that is what its spine says.
+    const series = volume.mode === 'text' ? volume.title || volume.series : volume.series
+    return { ...volume, series, rtl: Boolean(rtl), at: 0, kind: kindOf(volume, rtl), shape: shapeOf(cover) }
   }
   /** @param {{ volume: Shelved }} item @param {CanvasImageSource & { width: number, height: number }} cover @param {boolean} [fine] @param {import('./worn.js').VolumeWearPixels} [marks] @returns {Made} */
   function make({ volume }, cover, fine = !handheld, marks) {

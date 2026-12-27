@@ -75,6 +75,12 @@ export const COMIC_BASE = /** @type {const} */ ({ width: 17.0, height: 26.0, nom
 /** From this page count onward a volume has a square glued spine; fewer pages are folded and stapled. */
 export const GLUED_PAGES = 60
 
+/** A book that is text has no leaves of its own to count: it is bound and at least this thick, as a novel is. */
+export const TEXT_BOOK_PAGES = 240
+
+/** The leaves it is made with. @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string }} volume */
+const bulkOf = (volume) => (volume.mode === 'text' ? Math.max(TEXT_BOOK_PAGES, effectivePages(volume)) : effectivePages(volume))
+
 /** Minimum glued spine thickness (cm) wide enough to carry legible spine lettering (~5 mm). */
 export const SPINE_NAME_MIN = 0.5
 
@@ -123,7 +129,7 @@ export function kindOf(volume) {
  * @returns {Binding}
  */
 export function bindingOf(volume) {
-  return effectivePages(volume) >= GLUED_PAGES ? 'glued' : 'stapled'
+  return bulkOf(volume) >= GLUED_PAGES ? 'glued' : 'stapled'
 }
 
 /**
@@ -135,7 +141,7 @@ export function bindingOf(volume) {
  */
 export function thicknessOf(volume) {
   const kind = kindOf(volume)
-  const sheets = Math.max(1, Math.ceil(effectivePages(volume) / 2))
+  const sheets = Math.max(1, Math.ceil(bulkOf(volume) / 2))
   const stock = kind === 'manga' ? PAPER.manga : PAPER.coated
   return Number(clamp(stock.covers + sheets * stock.sheet, 0.05, 6.0).toFixed(4))
 }
