@@ -83,6 +83,26 @@ async function createPaperGrainUrl() {
   })
 }
 
+/** Classifies monochrome/grayscale illustrations (engravings, line art, text buttons) so dark mode blends them onto dark paper without inverting color photos. @param {HTMLImageElement} img */
+function classifyMonoImage(img) {
+  if (!img.naturalWidth || !img.naturalHeight) return
+  try {
+    const c = Object.assign(document.createElement('canvas'), { width: 16, height: 16 })
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, 16, 16)
+    ctx.drawImage(img, 0, 0, 16, 16)
+    const { data } = ctx.getImageData(0, 0, 16, 16)
+    let colored = 0
+    for (let i = 0; i < data.length; i += 4) {
+      const spread = Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2])
+      if (spread > 26) colored++
+    }
+    img.classList.toggle('mono', colored <= 12)
+  } catch { /* ignore */ }
+}
+
 /** Normalizes a BCP-47 language tag (or returns '' if absent/unknown). @param {string | null | undefined} raw */
 function normalizeLang(raw) {
   if (!raw || typeof raw !== 'string') return ''
@@ -297,6 +317,7 @@ export function openTextReader({
       root.style.backgroundColor = `rgb(${12 + Math.round(warmLift * 0.4)}, ${11 + Math.round(warmLift * 0.3)}, 10)`
       const bg = `rgb(${26 + warmLift}, ${24 + Math.round(warmLift * 0.7)}, ${22 + Math.round(warmLift * 0.4)})`
       sheet.style.backgroundColor = bg
+      flow.style.backgroundColor = bg
       edgeL.style.backgroundColor = `rgb(${32 + warmLift}, ${29 + Math.round(warmLift * 0.7)}, ${26 + Math.round(warmLift * 0.4)})`
       edgeR.style.backgroundColor = edgeL.style.backgroundColor
       sheet.style.color = `rgb(${222 - Math.round(mode.light * 8)}, ${214 - Math.round(mode.light * 10)}, ${198 - Math.round(mode.light * 14)})`
@@ -304,8 +325,10 @@ export function openTextReader({
     }
     const room = roomOf(mode.light).map((v) => Math.round(v * 255))
     const pageRgb = paperIn(mode.light).map((v) => Math.round(v * 255))
+    const paperCss = `rgb(${pageRgb.join(',')})`
     root.style.backgroundColor = `rgb(${room.join(',')})`
-    sheet.style.backgroundColor = `rgb(${pageRgb.join(',')})`
+    sheet.style.backgroundColor = paperCss
+    flow.style.backgroundColor = paperCss
     const edgeRgb = pageRgb.map((v) => Math.max(0, Math.round(v * 0.88)))
     edgeL.style.backgroundColor = `rgb(${edgeRgb.join(',')})`
     edgeR.style.backgroundColor = `rgb(${edgeRgb.join(',')})`
@@ -450,7 +473,8 @@ export function openTextReader({
       chaptersCount = Math.max(1, Number(data.chapters) || chaptersCount)
       flow.replaceChildren(bookHtml(data.html || '', volume.id))
       for (const img of flow.querySelectorAll('img')) {
-        if (!img.complete) img.addEventListener('load', () => layoutColumns(true), { once: true })
+        if (img.complete) classifyMonoImage(img)
+        else img.addEventListener('load', () => { classifyMonoImage(img); layoutColumns(true) }, { once: true })
       }
       for (const link of flow.querySelectorAll('a[data-book-href]')) {
         link.addEventListener('click', (e) => {
