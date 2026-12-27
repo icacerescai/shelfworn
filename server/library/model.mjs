@@ -13,7 +13,8 @@ import { codecOf } from './tags.mjs'
  *   `cloud`: only in the cloud, never to be opened; `sure`: it takes no room on its disk and yet it is here; `unread`: it was not opened yet, or could not be
  * @typedef {{ id: string, title: string, seconds: number, codec: string, file: FileRecord, number: number | null, disc: number, named: boolean, taggedTitle?: boolean, lookupTitle?: string, from?: number, to?: number }} Track
  *   `named`: its title is one, and not “Track 1”; `taggedTitle`: its title came from tags (or CUE), not the file name; `from`, `to`: its part of a file with a whole disc, in seconds
- * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null, discPictures?: ({ file: FileRecord, picture: import('./tags.mjs').Picture | null } | null)[], tagged?: { artist: boolean, title: boolean } }} Disc
+ * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null, discPictures?: ({ file: FileRecord, picture: import('./tags.mjs').Picture | null } | null)[], tagged?: { artist: boolean, title: boolean }, dirs?: string[] }} Disc
+ *   `dirs`: the folders it came from, those of its copies in other formats too
  */
 
 export const VARIOUS = 'Various Artists'
@@ -129,6 +130,7 @@ function rank(path) {
   const own = NAMES.indexOf(stem)
   return (own >= 0 ? own : /\b(front|cover|folder)\b|^albumart.*large/.test(stem) ? 4 : 5) * 10 + KINDS.indexOf(kind)
 }
+const SCANS = ['Artwork', 'Covers', 'Cover', 'Scans', 'Art'] // where the pictures of a disc are put, inside its folder
 const OWN = 40 // below it, the name says it is the cover
 /** A deliberately named disc face, and its optional number. @param {string} path */
 function discName(path) {
@@ -230,6 +232,9 @@ function wholeDiscs(files) {
   return sheets
 }
 
+/** Every folder that has to do with a disc, as `pathKey` gives them: from the files in these alone, it comes out as it does from all of them. @param {Disc} disc */
+export const foldersOf = ({ dirs = [] }) => [...new Set(dirs.flatMap((dir) => [dir, ...SCANS.map((sub) => win32.join(dir, sub))]).map(pathKey))]
+
 /** @param {FileRecord[]} files @returns {Disc[]} by artist, then year */
 export function buildModel(files) {
   /** @type {Map<string, FileRecord[]>} */
@@ -262,7 +267,7 @@ export function buildModel(files) {
     const around = dirs.flatMap(picturesIn)
     const inside = list.find((t) => t.track.file.tags?.picture && !t.track.file.cloud)?.track.file
     const named = around.find((p) => p.rank < OWN)
-    const scans = () => dirs.flatMap((base) => ['Artwork', 'Covers', 'Cover', 'Scans', 'Art'].flatMap((sub) => picturesIn(win32.join(base, sub))))
+    const scans = () => dirs.flatMap((base) => SCANS.flatMap((sub) => picturesIn(win32.join(base, sub))))
     const candidates = [...around, ...scans()]
     const discPictures = [1, 2].map((n) => {
       const explicit = candidates.find(({ file }) => discName(file.path) === n)
@@ -285,7 +290,7 @@ export function buildModel(files) {
     const years = list.flatMap((t) => t.year ?? [])
     const disc = {
       id: shortId('l', `${written(artist)}|${written(album)}|${pathKey(dir)}`),
-      title: album, artist, year: years.length ? mostOf(years) : null, cover, discPictures,
+      title: album, artist, year: years.length ? mostOf(years) : null, cover, discPictures, dirs,
       tagged: { artist: taggedArtist, title: list.some((t) => t.taggedAlbum && t.album === album) },
       // On a disc by several, each track says whose it is.
       tracks: list.map(({ track, artist: by }) => (written(artist) === written(VARIOUS) && by && written(by) !== written(artist) ? { ...track, lookupTitle: track.title, title: `${by} – ${track.title}` } : track))

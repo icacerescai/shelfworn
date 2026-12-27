@@ -38,7 +38,21 @@ ipcMain.on('shelfworn:quit', () => app.quit())
 /** @type {BrowserWindow | undefined} */
 let window
 let quitting = false
-app.on('before-quit', () => { quitting = true })
+/** Writes what the library still has to; there is none until it opens. @type {(() => Promise<void>) | null} */
+let settle = null
+/** `asked`: it is being written; `done`: nothing holds the app any more. */
+const parting = { asked: false, done: false }
+app.on('before-quit', (event) => {
+  quitting = true
+  if (!settle || parting.done) return
+  event.preventDefault()
+  if (parting.asked) return
+  parting.asked = true
+  void settle().catch(console.error).then(() => {
+    parting.done = true
+    app.quit()
+  })
+})
 
 /** @param {import('node:http').Server} server @returns {Promise<string>} its address */
 async function listen(server) {
@@ -62,6 +76,7 @@ async function choose(title) {
 async function start() {
   // Somebody who had B-Side already said where the music is.
   const library = await openLibrary({ data: DATA, before: BUILD ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
+  settle = () => library.settle()
   const comics = await openComics({ data: DATA })
   // Another one each time, and only this window has it.
   const key = randomBytes(32).toString('base64url')

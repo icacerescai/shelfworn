@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 
-test('desktop main keeps watch paused across power resume while the screen stays locked', async () => {
+test('desktop main keeps watch paused across power resume while the screen stays locked, and closes once the index is written', async () => {
   const power = new EventEmitter()
   /** @type {any} */
   let win = null
@@ -11,6 +11,9 @@ test('desktop main keeps watch paused across power resume while the screen stays
   let stopped = false
   let pauses = 0
   let resumes = 0
+  let quits = 0
+  /** @type {(() => void)[]} */
+  const writing = []
   /** @type {() => void} */
   let loaded = () => {}
   const ready = new Promise((resolve) => { loaded = () => resolve(undefined) })
@@ -46,7 +49,7 @@ test('desktop main keeps watch paused across power resume while the screen stays
       disableDomainBlockingFor3DAPIs() {},
       requestSingleInstanceLock: () => true,
       whenReady: () => Promise.resolve(),
-      quit() {},
+      quit() { quits++ },
       exit() {}
     }),
     BrowserWindow: FakeWindow,
@@ -68,6 +71,7 @@ test('desktop main keeps watch paused across power resume while the screen stays
       refresh: async () => {},
       watch: () => watchFn,
       complete() {},
+      settle: () => new Promise((resolve) => { writing.push(() => resolve(undefined)) }),
       useLyrics() {}
     })
   }
@@ -150,6 +154,21 @@ test('desktop main keeps watch paused across power resume while the screen stays
     assert.equal(power.listenerCount('suspend'), 0)
     assert.equal(power.listenerCount('resume'), 0)
     assert.ok(pauses >= 3)
+
+    // What was read of the files is written before the app goes, once, however many times it is told to.
+    const leave = () => {
+      let held = false
+      fakeElectron.app.emit('before-quit', { preventDefault: () => { held = true } })
+      return held
+    }
+    assert.equal(leave(), true, 'it waits for what is still to be written')
+    assert.equal(leave(), true)
+    assert.equal(writing.length, 1)
+    assert.equal(quits, 0)
+    writing[0]()
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(quits, 1)
+    assert.equal(leave(), false, 'and then it goes')
   } finally {
     hooks.deregister()
     delete g.__desktopWatchStubs

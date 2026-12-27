@@ -44,6 +44,9 @@ answerHere('/api/comics/folders', async (how) => {
   return said
 })
 
+// Once it is behind another app, Android can end this one without a word: what the library has still to write is written now.
+document.addEventListener('visibilitychange', () => { if (document.hidden) void ask('/api/library/keep', 'POST', '') })
+
 /** The room the bars and the camera take. @param {import('./bridge.js').Insets} insets */
 function keepClear(insets) {
   for (const side of /** @type {const} */ (['top', 'right', 'bottom', 'left'])) document.documentElement.style.setProperty(`--android-inset-${side}`, `${insets[side]}px`)

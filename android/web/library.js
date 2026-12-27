@@ -155,6 +155,7 @@ serve(async ({ url, body }) => {
   else if (id === 'refresh') void library.refresh()
   else if (id === 'online') await library.setOnline(how.on === true)
   else if (id === 'connected') library.connected()
+  else if (id === 'keep') await library.settle()
   else if (id) return { status: 404, body: '{"error":"not found"}' }
   library.first(how.first)
   return say(library.status())
