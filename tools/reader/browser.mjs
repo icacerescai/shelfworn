@@ -1,6 +1,6 @@
 // The trial page in the installed Chrome, hidden and without the graphics card, with fingers that Chrome takes for real.
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import puppeteer from 'puppeteer-core'
@@ -11,6 +11,25 @@ export const PHONE = { width: 393, height: 873, isMobile: true, hasTouch: true }
 export const DESK = { width: 1440, height: 810, isMobile: false, hasTouch: false }
 export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** @typedef {{ width: number, height: number, isMobile: boolean, hasTouch: boolean, deviceScaleFactor?: number }} Screen */
+
+/**
+ * Until nothing holds a file of the folder of a browser that was killed. On a busy machine Windows lets go of them up to seconds after
+ * the process is said to be gone, and a Chrome that starts meanwhile cannot open what it keeps, for as long as it runs: no page can
+ * help that. A folder with an open file in it cannot be given another name, and so it is known.
+ * @param {string} folder
+ */
+async function released(folder) {
+  for (const until = Date.now() + 15000; ;) {
+    try {
+      await rename(folder, `${folder}-free`)
+      break
+    } catch (error) {
+      if (Date.now() > until) throw new Error(`The browser that was killed still holds its files: ${String(error)}`)
+      await wait(20)
+    }
+  }
+  await rename(`${folder}-free`, folder)
+}
 
 /** @param {string} folder the built page @param {{ screen?: Screen, still?: boolean, lang?: string, profile?: string }} [how] */
 export async function openTrial(folder, { screen = PHONE, still = false, lang = 'en-US', profile: given } = {}) {
@@ -108,7 +127,7 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
       const pid = Number(browser.process()?.pid)
       if (kill) {
         spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)])
-        await wait(300)
+        await released(profile)
       } else await Promise.race([browser.close(), wait(4000)])
       browser.process()?.kill()
       server.close()
