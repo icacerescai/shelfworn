@@ -53,12 +53,27 @@ export function atPaceOf(hz) {
  */
 export function waitFromOutside(page) {
   page.setDefaultNavigationTimeout(90000) // a busy runner has taken over the 30 s that Puppeteer gives
+  // What took longer than that and came in the end is said, so that a start that became slow does not pass unseen.
+  const told = (/** @type {number} */ from, /** @type {unknown} */ what) => {
+    const s = Math.round((performance.now() - from) / 1000)
+    if (s > 30) console.log(`slow: ${s} s until ${what}`)
+  }
+  for (const how of /** @type {const} */ (['goto', 'reload'])) {
+    const go = /** @type {(...args: any[]) => Promise<any>} */ (page[how].bind(page))
+    page[how] = async (/** @type {any[]} */ ...args) => {
+      const from = performance.now()
+      const came = await go(...args)
+      told(from, `the page had loaded (${how})`)
+      return came
+    }
+  }
   const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
   // One that is not waited for any more must not keep the tool from ending, a minute after its last word.
   const atMost = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms).unref())
   page.waitForFunction = /** @type {any} */ (async (/** @type {string | Function} */ what, /** @type {{ timeout?: number, polling?: unknown }} */ { timeout = 30000, polling } = {}, /** @type {unknown[]} */ ...args) => {
     const asked = `(async () => Boolean(await (${typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`})))()`
-    const end = performance.now() + timeout
+    const from = performance.now()
+    const end = from + timeout
     let [is, times, answers] = [false, 0, 0]
     /** @type {unknown[]} */
     const broke = []
@@ -73,7 +88,7 @@ export function waitFromOutside(page) {
     }
     while (performance.now() < end) {
       await Promise.race([atMost(Math.min(5000, end - performance.now())), ask()])
-      if (is) return
+      if (is) return told(from, what)
       if (broke.length) throw broke[0]
       await wait(typeof polling === 'number' ? polling : 30)
     }
