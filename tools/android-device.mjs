@@ -317,14 +317,18 @@ try {
     }
     /** As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js. @param {string} url @param {object} [how] @returns {Promise<{ status: number, text: string }>} */
     const toLibrary = (url, how) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
-      // The answer goes to whoever asked, and to nobody else.
+      // The answer goes to whoever asked, and to nobody else. As the page does, each question has a name of its own, and it
+      // is said that the answer came: the library keeps it until then, for the same name asked again.
       const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
+      const ask = `check ${Math.random()}`
       answers.onmessage = ({ data }) => {
+        if (data.answer !== ask) return
+        api.postMessage({ came: ask })
         api.close()
         answers.close()
         done({ status: data.status, text: typeof data.body === 'string' ? data.body : '' })
       }
-      api.postMessage({ ask: 'check 1', url, method: body ? 'POST' : 'GET', body })
+      api.postMessage({ ask, url, method: body ? 'POST' : 'GET', body })
     }), url, how ? JSON.stringify(how) : '')
     const asked = async (/** @type {string} */ url, /** @type {object} */ how) => {
       const { status, text } = await toLibrary(url, how)
@@ -584,8 +588,9 @@ try {
     await shot('24-no-permission')
     const status = () => page(() => new Promise((done) => {
       const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
-      answers.onmessage = ({ data }) => { api.close(); answers.close(); done(JSON.parse(data.body)) }
-      api.postMessage({ ask: 'check 1', url: '/api/library', method: 'POST', body: '{}' })
+      const ask = `check ${Math.random()}`
+      answers.onmessage = ({ data }) => { if (data.answer !== ask) return; api.postMessage({ came: ask }); api.close(); answers.close(); done(JSON.parse(data.body)) }
+      api.postMessage({ ask, url: '/api/library', method: 'POST', body: '{}' })
     }))
     console.log('    the library says:', JSON.stringify((await status()).folders))
 

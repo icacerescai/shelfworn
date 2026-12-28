@@ -135,13 +135,19 @@ try {
   await knows(true)
 
   // Another track of the disc that sounds, and the key while the page is still reading its songs.
-  // What the page asks its library goes over a BroadcastChannel (android/web/calls.js): the question waits here.
+  // What the page asks its library goes over a BroadcastChannel (android/web/calls.js): the question waits here, however
+  // many times it is asked, as it is each second until it has an answer.
   await page.evaluate(() => {
     const send = BroadcastChannel.prototype.postMessage
+    /** @type {string | null} */
+    let holds = null
     BroadcastChannel.prototype.postMessage = function (/** @type {any} */ data) {
-      if (!data?.url?.startsWith('/api/songs/')) return send.call(this, data)
-      BroadcastChannel.prototype.postMessage = send
-      Object.assign(window, { songs: () => send.call(this, data) })
+      if (!data?.url?.startsWith('/api/songs/') || (holds && holds !== data.ask)) return send.call(this, data)
+      holds = data.ask
+      Object.assign(window, { songs: () => {
+        BroadcastChannel.prototype.postMessage = send
+        send.call(this, data)
+      } })
     }
   })
   await press('ArrowDown')
