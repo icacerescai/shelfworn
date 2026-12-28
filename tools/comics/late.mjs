@@ -1,0 +1,93 @@
+// node tools/comics/late.mjs: the reader of a book comes late, or not at all, and meanwhile the person went back, once or
+// twice: it does not open over what they do then, and the shelf is still theirs. One hidden Chrome, without the graphics card.
+import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
+import { zipOf } from '../reader/zip.mjs'
+import { openApp, wait } from './app.mjs'
+
+const root = await mkdtemp(join(tmpdir(), 'shelfworn-late-'))
+const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
+await writeFile(join(root, 'Made Up.epub'), zipOf([
+  entry('mimetype', 'application/epub+zip'),
+  entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+  entry('book.opf', '<package><metadata><title>Made Up</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="ltr"><itemref idref="one"/></spine></package>'),
+  entry('one.xhtml', `<html><body>${'<p>Written for this.</p>'.repeat(200)}</body></html>`)
+]))
+const app = await openApp({ discs: 6, folders: [root] })
+try {
+  const { page } = app
+  const until = (/** @type {string} */ what, ms = 15000) => page.waitForFunction(`(() => { const comics = window.cds?.comics, s = comics?.state(); return ${what} })()`, { timeout: ms, polling: 50 }).catch(async () => {
+    throw new Error(`never: ${what}, but ${JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).cds?.comics?.state()))}`)
+  })
+  const act = (/** @type {'back' | 'open'} */ what) => page.evaluate((what) => void /** @type {any} */ (window).cds.comics[what](), what)
+  const cdp = await page.createCDPSession()
+  /** The request for the reader's script, for as long as it is held back. */
+  let script = ''
+  cdp.on('Fetch.requestPaused', ({ requestId }) => { script = requestId })
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*/src/reader/text-reader.js' }] })
+  /** From the shelf to a book that is open, with no reader yet. */
+  async function openBook() {
+    script = ''
+    await page.reload()
+    await until('window.cds?.begun')
+    await page.evaluate(() => {
+      const { cds } = /** @type {any} */ (window)
+      cds.freeze(false)
+      cds.tutorial?.skip()
+    })
+    await until('comics?.items.length === 1')
+    await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('books'))
+    await until("window.cds.collection === 'books' && window.cds.shown() && s.ready && !s.coming")
+    await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items[0], 0) })
+    await until("s.out?.phase === 'held'")
+    await act('open')
+    for (let i = 0; i < 200 && !script; i++) await wait(50)
+    assert.ok(script, 'the reader was never asked for')
+  }
+  const comes = async () => {
+    await cdp.send('Fetch.continueRequest', { requestId: script })
+    await wait(1000)
+  }
+  const isOver = () => page.evaluate(() => Boolean(document.querySelector('.reader, .text-reader')) || document.body.classList.contains('reading'))
+  /** It is read, and shut again. */
+  async function reads() {
+    await act('open')
+    await until("s.holds === 'reading' && document.querySelector('.text-reader')")
+    await act('back')
+    await until("s.holds === 'hand' && s.out.phase === 'held'")
+  }
+
+  await openBook()
+  await act('back')
+  await comes()
+  assert.equal(await isOver(), false, 'the reader opened after the person had gone back')
+  await until("s.holds === 'hand' && s.out.phase === 'held'")
+  await reads()
+  console.log('  ok  back to the hand before the reader comes: it stays in the hand, and can be read then')
+
+  await openBook()
+  await act('back')
+  await act('back')
+  await comes()
+  assert.equal(await isOver(), false, 'the reader opened after the book had gone back')
+  await until('!s.holds && !s.going')
+  await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items[0], 0) })
+  await until("s.holds === 'hand' && s.out.phase === 'held'")
+  await reads()
+  console.log('  ok  back to the shelf before the reader comes: the shelf goes on, and the book can be taken out and read')
+
+  await openBook()
+  assert.deepEqual(app.wrong.filter((what) => !what.startsWith('Failed to load resource')), []) // it has no cover
+  await cdp.send('Fetch.failRequest', { requestId: script, errorReason: 'Failed' })
+  await until("s.holds === 'hand' && s.out.phase === 'held'")
+  assert.equal(await isOver(), false)
+  console.log('  ok  the reader does not come at all: the book is in the hand again')
+} finally {
+  await app.close()
+  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+}
+process.exit()

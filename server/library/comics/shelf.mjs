@@ -10,8 +10,8 @@ import { isAudio } from '../tags.mjs'
 import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
 import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
 import { upToLastTag } from './markup.mjs'
-import { unpackProgressOf } from './unpack-cache.mjs'
-import { openBook } from './volume.mjs'
+import { clearFallen, closeUnpackCache, unpackProgressOf } from './unpack-cache.mjs'
+import { namesOf, openBook } from './volume.mjs'
 
 /** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `kind` is `'comic'` or `'book'`; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
 /**
@@ -21,7 +21,7 @@ import { openBook } from './volume.mjs'
  */
 /** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large' }} Known */
 
-const READER = 6 // what is read of a file; another number reads all again
+const READER = 7 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
@@ -30,10 +30,18 @@ const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
 const ALWAYS_READ = /\.(cbz|cbr|cb7|cbt|cba|epub)$/i
 const DISC_FOLDER = /^(?:cd|dis[ck]|disco)[ ._-]*\d{1,2}(?!\d)/i
 const ARTWORK_FOLDER = /^(?:art|artworks?|covers?|scans?|booklets?|photos|libreto|car[aá]tulas?|portadas?)$/i
+/** What a disc comes with, whatever else its name says. */
+const ARTWORK = /(?<!\p{L})(?:art|artworks?|covers?|scans?|booklets?|photos?|inlays?|inserts?|lyrics?|cds?|dis[ck]s?|discos?|libretos?|letras?|fotos?|car[aá]tulas?|portadas?)(?!\p{L})/iu
+/** A folder of pages that says which volume it is. */
+const VOLUME_FOLDER = /(?:^|[\s._-])(?:v|vol|volume|volumen|t|tomo|ch|chapter|cap|cap[ií]tulo|#)[\s._-]*\d+/iu
+/** A file named as a volume of a series is: `Lamp v01.zip`, `Lamp 002.pdf`. A year or a larger number says nothing. @param {string} path */
+const isNumbered = (path) => (namesOf(path).number ?? 1000) < 1000
 
 /**
  * A folder with audio is music: says which of the files found are a disc's, so they are neither shown nor counted as
  * files that could not be opened. One folder can hold all the person has, and the covers in it never become comics.
+ * Songs can be loose beside comics too: what is named as a volume stays, and so do the archives and PDFs right in the
+ * folder chosen or beside a file that can only be a comic, unless they are named as what a disc comes with.
  * @param {Set<string>} sounds folders with audio right in them
  * @param {{ path: string }[]} files what was found
  * @param {string} root the folder chosen: what is loose in it says nothing of the folders inside
@@ -53,10 +61,13 @@ function musicsOwn(sounds, files, root) {
   const read = new Set(files.filter((f) => ALWAYS_READ.test(f.path)).map((f) => pathKey(dirname(f.path))))
   return (/** @type {{ path: string }} */ { path }) => {
     if (ALWAYS_READ.test(path)) return false
-    const dir = dirname(path)
-    if (music.has(pathKey(dir)) || over(dir).some((key) => key !== home && music.has(key) && !read.has(key))) return true
+    const dir = dirname(path), key = pathKey(dir)
+    if (music.has(key) || over(dir).some((key) => key !== home && music.has(key) && !read.has(key))) {
+      if (PICTURE.test(path) || isInfo(path)) return music.has(key) || ARTWORK.test(basename(dir)) || !VOLUME_FOLDER.test(basename(dir))
+      return ARTWORK.test(basename(path)) || !(key === home || read.has(key) || isNumbered(path))
+    }
     // The picture of an artist, or a folder of artwork beside the discs.
-    return PICTURE.test(path) && (aboveMusic.has(pathKey(dir)) || (ARTWORK_FOLDER.test(basename(dir)) && aboveMusic.has(pathKey(dirname(dir)))))
+    return PICTURE.test(path) && (aboveMusic.has(key) || (ARTWORK_FOLDER.test(basename(dir)) && aboveMusic.has(pathKey(dirname(dir)))))
   }
 }
 
@@ -133,6 +144,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   let keeping = Promise.resolve()
   /** What was read of the files, one after another: an app that is closed half way goes on from here. */
   const keepKnown = () => (keeping = keeping.catch(() => {}).then(() => save(index, { reader: READER, files: Object.fromEntries(known) })))
+  void clearFallen()
   await mkdir(data, { recursive: true })
   const savedSettings = await load(settings)
   let folders = cleanFolders(savedSettings?.folders)
@@ -209,12 +221,15 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     const files = []
     /** @type {typeof troubles} */
     const found = new Map()
+    /** Folders with songs: an archive there that is no comic is most likely a disc, and nothing to tell of. @type {Set<string>} */
+    const beside = new Set()
     phase = folders.length ? 'looking' : 'new'
     for (const root of folders) {
       /** @type {Set<string>} */
       const sounds = new Set()
       const got = await scan(root, { stopped, folders, kind: (path) => (isAudio(path) && sounds.add(dirname(path)), kindOf(path)) })
       if (stopped()) return
+      for (const dir of sounds) beside.add(pathKey(dir))
       const musics = musicsOwn(sounds, got.files, root)
       const theirs = got.files.filter((f) => !musics(f))
       const archives = theirs.filter((f) => f.kind === 'audio')
@@ -253,7 +268,10 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     await Promise.all(hands)
     if (stopped()) return
     for (const [root, says] of found) {
-      const of = files.filter((f) => f.root === root).map((f) => known.get(f.path)?.trouble)
+      const of = files.filter((f) => f.root === root).map((f) => {
+        const trouble = known.get(f.path)?.trouble
+        return trouble === 'other' && beside.has(pathKey(dirname(f.path))) ? undefined : trouble
+      })
       const locked = of.filter((t) => t === 'protected').length
       const huge = of.filter((t) => t === 'too_large').length
       Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}) })
@@ -362,10 +380,12 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       }
       return out
     },
+    /** Once, as the program closes: the pages unpacked for a while do not stay on the disk. */
+    close: closeUnpackCache,
     /** Live unpacking progress for large solid CBR/CB7 volumes on first read. @param {string} id */
     progress(id) {
       const at = places.get(id)
-      return at ? unpackProgressOf(at.path) : { busy: false, done: 0, total: 0, fraction: 0 }
+      return unpackProgressOf(at?.path ?? '')
     },
     /** Metadata and table of contents for a text book. @param {string} id */
     async bookMeta(id) {
