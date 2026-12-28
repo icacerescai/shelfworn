@@ -39,6 +39,8 @@ npm run portable   # dist/Shelfworn-Portable.exe, out of what the installer was 
 
 `Shelfworn-Portable.exe` is one file that opens with nothing installed. The first time, it unpacks the program in `Shelfworn-data\app`, beside itself, and from then on it only opens it. Settings, index and covers are in `Shelfworn-data` too, and `%LOCALAPPDATA%\Shelfworn` is not touched. Only `%TEMP%` is used for a while: for the packed program the first time, and for the pages of large comics. `desktop/portable.nsi` is that file, and `desktop/portable.mjs` is how the program knows it is one. `node tools/portable.mjs` opens it as a person would: twice, beside an installed one, on a drive whose letter changes, in a folder where nothing can be written, and after it was closed by force.
 
+`Shelfworn-data\drive.json` says where the portable was the last time. When it is somewhere else, the chosen folders inside its own folder follow it and the ones outside stay, but for the letter of its drive. A folder does not follow when its files are still where they were and are not in the new place. Ids are made of paths, and covers, wear and reading places are kept by id, so `names` in that file has what each place was called at first.
+
 ## Updating from inside
 
 The program and the Android app can look for a newer version, ask once, and put it in place. **It is off in what is published**: `shelfwornUpdates` in the packaged `package.json` says where the list is and which keys are good, and without it there is no button and no request. On Android the same goes for `UPDATES_LIST`, which only a debug build can have.

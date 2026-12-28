@@ -29,6 +29,19 @@ try {
   const page1 = bytes()
   ok(`the collection is on screen after ${seen} ms; ${(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length))} discs: ${page1.toFixed(2)} MB carried (${[...carried].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${(n / 1e6).toFixed(2)}`).join(', ')})`)
   carried.clear()
+  // How many seconds of music the page has ahead, as the one that sounds them says it.
+  await page.evaluateOnNewDocument(() => {
+    const Node = window.AudioWorkletNode
+    window.AudioWorkletNode = class extends Node {
+      /** @param {BaseAudioContext} context @param {string} name @param {AudioWorkletNodeOptions} [how] */
+      constructor(context, name, how) {
+        super(context, name, how)
+        this.port.addEventListener('message', ({ data }) => {
+          if (data?.written !== undefined) Object.assign(window, { ahead: { session: data.session, seconds: (data.written - data.played) / context.sampleRate } })
+        })
+      }
+    }
+  })
   await page.reload()
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.ready(), { timeout: 60000 })
   await wait(800)
@@ -114,6 +127,11 @@ try {
   await press('nexttrack')
   await until((s) => s.playing && s.track !== paused.track && s.title !== paused.title)
   ok('the headset’s buttons: pause, play and next')
+  // In one album it is said to play from the moment of the jump, before any of the next track is here: it is cut once there is more than what is asked for.
+  await page.waitForFunction(() => {
+    const { cds, ahead } = /** @type {any} */ (window)
+    return ahead?.session === cds.player.position()?.session && ahead.seconds > 6
+  }, { timeout: 30000 })
   lose(true)
   await wait(3000)
   assert.ok((await state()).playing, 'it went on without a connection')
