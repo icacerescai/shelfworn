@@ -6,7 +6,7 @@ import { createCloser } from './closer.js'
 import { createHand, pagesFor } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
-import { createPainter, roomOf } from './paint.js'
+import { clearDesk, createPainter, prepareDesk, roomOf } from './paint.js'
 import { createPace } from './pace.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST, stackFrameTime } from './stack.js'
@@ -28,6 +28,9 @@ const BAR = 3500 // milliseconds that the bar stays
 const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
 /** What this device can do is known once, and holds for the next volume. */
 const pace = createPace()
+const smooth = () => devicePixelRatio < 2
+/** A book may be opened soon, or none will. @param {boolean} soon */
+export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
 
 /**
  * @param {{
@@ -47,7 +50,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     e.append(...inside)
     return e
   }
-  const canvas = document.createElement('canvas')
+  const painter = createPainter({
+    smooth: smooth(), layers: roomFor(volume.pages),
+    back: () => {
+      pages.forget()
+      want()
+    }
+  })
+  const { canvas } = painter
   const number = make('output', { className: 'reader-number', hidden: true })
   const note = make('p', { className: 'reader-note', hidden: true })
   const root = make('section', { className: 'reader', tabIndex: -1 }, canvas, number, note)
@@ -78,13 +88,6 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   /** The question of which way it is read, while it is on the screen. @type {HTMLElement | null} */
   let asks = null
 
-  const painter = createPainter(canvas, {
-    smooth: devicePixelRatio < 2, layers: roomFor(volume.pages),
-    back: () => {
-      pages.forget()
-      want()
-    }
-  })
   const pages = createPages({
     pages: volume.pages, picture: (n) => picture(volume.id, n), painter, worker, smalls,
     idle: () => !frame && !stack.held(),
@@ -305,8 +308,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (box.width === width && box.height === height && density === dots) return
     ;[width, height, dots] = [box.width, box.height, density]
     const was = firstOf(now())
-    canvas.width = Math.round(width * dots)
-    canvas.height = Math.round(height * dots)
+    // It may still have the size it had for the last book, and to be given one is to be made again.
+    const [w, h] = [Math.round(width * dots), Math.round(height * dots)]
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
     two = width > height * UPSIDE
     openings = openingsOf(volume.pages, { two, wide, from: was })
     stack.set(openings.length, openingWith(openings, was))

@@ -1,6 +1,7 @@
 // Draws the open book: each sheet is a mesh that the graphics card bends as sheet.js says, with a page on each side.
 // WebGL by itself, without three.js: one mesh and one shader are all there is.
 import { seeded } from '../art.js'
+import { isSoftware } from '../quality.js'
 import { fromFor, pointAt, reach } from './sheet.js'
 
 /** A page as it is on the card: `tex`, as sharp as the screen; `layer`, its small version. @typedef {{ tex?: WebGLTexture, layer?: number }} Print */
@@ -194,16 +195,27 @@ function fibres() {
   return Uint8Array.from(high, (v) => Math.max(0, Math.min(255, Math.round(128 + v))))
 }
 
-/** Milliseconds a volume that was closed takes to be in its place, and some more. */
-const BACK = 2000
+/** What draws a book, without its pages. @typedef {ReturnType<typeof createDesk>} Desk */
+/** The one that no book lies on: made while a volume is in the hand, and kept from one book to the next. @type {Desk | null} */
+let spare = null
 
-/** @param {HTMLCanvasElement} canvas @param {{ smooth?: boolean, layers: number, lost?: () => void, back?: () => void }} how `layers`: for how many small pages there has to be room */
-export function createPainter(canvas, { smooth = false, layers, lost, back }) {
+/** The programs take the card some time, which nobody waits for if they are asked for before the book opens. @param {boolean} smooth */
+export function prepareDesk(smooth) {
+  if (spare && spare.smooth === smooth && !spare.gl.isContextLost()) return
+  spare?.letGo()
+  spare = createDesk(smooth)
+}
+/** Nobody is about to read. */
+export function clearDesk() {
+  spare?.letGo()
+  spare = null
+}
+
+/** @param {boolean} smooth */
+function createDesk(smooth) {
+  const canvas = document.createElement('canvas')
   const gl = /** @type {WebGL2RenderingContext} */ (canvas.getContext('webgl2', { alpha: false, antialias: smooth, powerPreference: 'low-power' }))
   if (!gl) throw new Error('no-webgl')
-  /** @type {ReturnType<typeof make>} */
-  let kit
-  let away = false
 
   /** @param {string} vertex @param {string} fragment */
   function program(vertex, fragment) {
@@ -216,6 +228,10 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     }
     gl.bindAttribLocation(made, 0, 'at')
     gl.linkProgram(made)
+    return made
+  }
+  /** Waits for it, if it is not there yet. @param {WebGLProgram} made */
+  function finished(made) {
     if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`The page's shader: ${gl.getProgramInfoLog(made)}`)
     /** @type {Record<string, WebGLUniformLocation | null>} */
     const names = {}
@@ -231,9 +247,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     gl.texParameteri(kind, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   }
   function make() {
-    const bent = program(VERTEX, FRAGMENT)
-    const edges = program(FLAT, EDGES)
-    const table = program(FLAT, TABLE)
+    const programs = [program(VERTEX, FRAGMENT), program(FLAT, EDGES), program(FLAT, TABLE)]
     const points = Array.from({ length: (ACROSS + 1) * (DOWN + 1) }, (_, i) => [(i % (ACROSS + 1)) / ACROSS, Math.floor(i / (ACROSS + 1)) / DOWN]).flat()
     const corners = Array.from({ length: ACROSS * DOWN }, (_, i) => {
       const a = i + Math.floor(i / ACROSS)
@@ -253,11 +267,6 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-    const small = gl.createTexture()
-    gl.activeTexture(gl.TEXTURE2)
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, small)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGB565, SMALL.width, SMALL.height, layers)
-    soft(gl.TEXTURE_2D_ARRAY)
     const fibre = gl.createTexture()
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D, fibre)
@@ -265,25 +274,55 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, FIBRE, FIBRE, 0, gl.RED, gl.UNSIGNED_BYTE, fibres())
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
     gl.generateMipmap(gl.TEXTURE_2D)
-    gl.useProgram(bent.made)
-    ;['front', 'back', 'small', 'fibre'].forEach((name, i) => gl.uniform1i(bent.at[name], i))
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-    return { bent, edges, table, mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
+    return { programs, mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
   }
-  kit = make()
+  let kit = make()
+  const card = gl.getExtension('WEBGL_debug_renderer_info')
+  return {
+    canvas, gl, smooth, soft, software: isSoftware(String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER))),
+    /** With room for the small version of so many pages. @param {number} layers */
+    lay(layers) {
+      const [bent, edges, table] = kit.programs.map(finished)
+      gl.useProgram(bent.made)
+      ;['front', 'back', 'small', 'fibre'].forEach((name, i) => gl.uniform1i(bent.at[name], i))
+      const small = gl.createTexture()
+      gl.activeTexture(gl.TEXTURE2)
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, small)
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGB565, SMALL.width, SMALL.height, layers)
+      soft(gl.TEXTURE_2D_ARRAY)
+      return { ...kit, bent, edges, table, small }
+    },
+    again: () => { kit = make() },
+    letGo: () => gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+}
+
+/** @param {{ smooth?: boolean, layers: number, lost?: () => void, back?: () => void }} how `layers`: for how many small pages there has to be room */
+export function createPainter({ smooth = false, layers, lost, back }) {
+  prepareDesk(smooth)
+  const desk = /** @type {Desk} */ (spare)
+  spare = null
+  const { canvas, gl, soft } = desk
+  let kit = desk.lay(layers)
+  let away = false
+  const pages = /** @type {Set<WebGLTexture>} */ (new Set())
+  const book = new AbortController()
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     away = true
     lost?.()
-  })
+  }, { signal: book.signal })
   canvas.addEventListener('webglcontextrestored', () => {
     away = false
-    kit = make()
+    pages.clear()
+    desk.again()
+    kit = desk.lay(layers)
     back?.()
-  })
+  }, { signal: book.signal })
 
   /** Where a picture with fewer pixels is drawn, to be stretched over the canvas. @param {number} width @param {number} height */
   function fewer(width, height) {
@@ -305,6 +344,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
   }
 
   return {
+    canvas,
     most: Math.min(4096, /** @type {number} */ (gl.getParameter(gl.MAX_TEXTURE_SIZE))),
     /** Puts a page on the card. @param {ImageBitmap} picture */
     page(picture) {
@@ -315,6 +355,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, picture.width, picture.height)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, picture)
       soft(gl.TEXTURE_2D)
+      pages.add(tex)
       return tex
     },
     /** @param {ImageBitmap} picture @param {number} layer */
@@ -324,7 +365,10 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, SMALL.width, SMALL.height, 1, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, picture)
     },
     /** @param {WebGLTexture} tex */
-    drop: (tex) => gl.deleteTexture(tex),
+    drop(tex) {
+      pages.delete(tex)
+      gl.deleteTexture(tex)
+    },
 
     /** @param {Scene} scene */
     draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, clip, dots, extras, part }) {
@@ -426,7 +470,20 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
       gl.blitFramebuffer(0, 0, wide, tall, 0, 0, canvas.width, canvas.height, gl.COLOR_BUFFER_BIT, gl.LINEAR)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     },
-    /** Lets go of the card, once the volume is back in its place: on a telephone that stops the page for a quarter of a second. */
-    end: () => void setTimeout(() => gl.getExtension('WEBGL_lose_context')?.loseContext(), BACK)
+    /** Leaves the desk for the next book: to let go of it stops a telephone for a quarter of a second, and to make it again keeps a reader waiting. */
+    end() {
+      book.abort()
+      if (spare || away || gl.isContextLost()) return desk.letGo()
+      for (const tex of [...pages, kit.small]) gl.deleteTexture(tex)
+      if (kit.less) {
+        gl.deleteFramebuffer(kit.less.target)
+        gl.deleteRenderbuffer(kit.less.colour)
+        gl.deleteRenderbuffer(kit.less.depth)
+      }
+      // Without a card Chrome does not give back what a canvas took before it changed its size.
+      if (desk.software) gl.clear(gl.COLOR_BUFFER_BIT)
+      else canvas.width = canvas.height = 1
+      spare = desk
+    }
   }
 }
