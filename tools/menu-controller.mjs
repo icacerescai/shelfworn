@@ -40,6 +40,8 @@ try {
     await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = false }, i)
     await new Promise((resolve) => setTimeout(resolve, 120))
   }
+  /** The phone's sheet slides in from under the screen: a tap aimed at a tab before it is there falls on what comes after it. */
+  const sheetThere = () => page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.querySelector('#menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 10000 })
   /** It is closed, and has been told so: what it does then is done. */
   const menuClosed = () => page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open, { timeout: 10000 }).then(() => new Promise((resolve) => setTimeout(resolve, 60)))
 
@@ -278,7 +280,7 @@ try {
     await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
 
     await page.tap('#more')
-    await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open)
+    await sheetThere()
     const tabHandles = await page.$$('#menu .section-tab')
     for (let i = 0; i < 3; i++) {
       await tabHandles[i].tap()
@@ -326,6 +328,7 @@ try {
       await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.hud.come(60000); /** @type {any} */ (window).cds.render() })
       await new Promise((resolve) => setTimeout(resolve, 150))
       await page.tap('#more')
+      await sheetThere()
       await (await page.$$('#menu .section-tab'))[0].tap()
       await new Promise((resolve) => setTimeout(resolve, 450))
       const narrowJumps = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height } }))

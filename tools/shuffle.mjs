@@ -379,7 +379,7 @@ try {
       await clear('with a disc out and sounding')
       await at.shot('phone-surprise-playing')
       await page.tap('#more')
-      await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).open)
+      await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.getElementById('menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 20000 }) // the sheet slides in
       const row = await page.evaluateHandle(() => {
         const e = [...document.querySelectorAll('#menu .shuffle-row button')].find((b) => b.textContent === 'Toda la música')
         e?.scrollIntoView({ block: 'center' })
