@@ -322,7 +322,7 @@ let making = 0
 /** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin, keeps?: boolean, sum?: number, unseen?: boolean, of?: string }, glimpsed?: (glimpse: import('./glimpses.js').Glimpse | null) => void) => Promise<import('./kept.js').Prints & { blind: boolean, same?: boolean, took: Record<string, number> }>} */
 const paint = painters.order
 /** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number] }>} */
-const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count) })
+const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld })
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
 
@@ -645,6 +645,8 @@ const sound = { level: Math.min(1, Math.max(0, Number(remember('volume') ?? 0.8)
 let seeking = null
 
 const EXIT = 0.16 // seconds to go dark between one thing and the next
+/** One shelf gives way to another while there is this much light left: at none the screen would be black for a picture. */
+const HALF_LIGHT = 0.3
 const toward = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ rate, /** @type {number} */ dt) =>
   Math.abs(b - a) < 0.0004 ? b : b + (a - b) * Math.exp(-rate * dt)
 
@@ -1197,12 +1199,12 @@ function step(/** @type {number} */ dt) {
   // Each touch move wakes the page. Between them a held case needs no duplicate pictures.
   let moving = (hand.down && !(handheld && state.chosen)) || state.then !== null || state.since < ENTER + 0.8 || state.fade < 1 || state.scroll !== state.goal || state.side !== 0
   if (state.then) {
-    state.fade = Math.max(0, state.fade - dt / EXIT)
-    if (state.fade === 0) {
+    state.fade = Math.max(HALF_LIGHT, state.fade - dt / EXIT)
+    if (state.fade === HALF_LIGHT) {
       state.then()
       state.then = null
       // They are on their way already: at the very beginning of it a short row is still out of the picture, which would be black.
-      state.since = restful.matches ? 60 : ENTER / 4
+      state.since = restful.matches ? 60 : ENTER / 2
       if (restful.matches) state.fade = 1
     }
   } else state.fade = Math.min(1, state.fade + dt / EXIT)
@@ -1358,9 +1360,9 @@ const eased = (t) => t * t * (3 - 2 * t)
 function placeOut(c, fov) {
   const skin = skinOf(c.album) ?? meanwhile(c.album)
   const { open: o, out: k } = c
-  const { tall, roll, y, lens } = restIn(aspect(), handheld)
+  const { tall, roll, y, up, lens } = restIn(aspect(), handheld)
   const place = withWords({
-    position: new Vector3(REST.shut.x, y * o, REST.shut.z + (REST.open.z - REST.shut.z) * o),
+    position: new Vector3(REST.shut.x, mixed(up, y, o), REST.shut.z + (REST.open.z - REST.shut.z) * o),
     quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
     skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer, ...(c.finer ? { front: c.finer.front, print2: c.finer.print2 } : {}) },
     open: o,
@@ -3638,7 +3640,7 @@ function fillRow() {
   glimpses?.again()
 }
 /**
- * Changes what the shelf shows, in the dark. @param {Collection} to @param {string | null} [albumId] the disc to be in front @param {boolean} [close] and to be taken out
+ * Changes what the shelf shows, in half light. @param {Collection} to @param {string | null} [albumId] the disc to be in front @param {boolean} [close] and to be taken out
  */
 function showCollection(to, albumId = null, close = false) {
   if ((state.then && !going) || comics?.holds() || !mediaNow().includes(to)) return
