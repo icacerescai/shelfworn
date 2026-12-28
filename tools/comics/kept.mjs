@@ -182,6 +182,17 @@ try {
       await wait(600)
       const again = /** @type {number} */ (await cds('cds.comics.state().made')) - Number(made)
       const little = await say('a little on and back')
+      // What draws the book is made in the hand, once, and serves the next reading: without a card Chrome does not give all of it back.
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        const own = /** @type {any} */ (HTMLCanvasElement.prototype).getContext
+        w.desks = new Set()
+        HTMLCanvasElement.prototype.getContext = /** @type {any} */ (function (/** @type {string} */ type, /** @type {any[]} */ ...rest) {
+          if (type === 'webgl2') w.desks.add(this)
+          return own.call(this, type, ...rest)
+        })
+      })
+      const desks = () => page.evaluate(() => /** @type {any} */ (window).desks.size)
       await cds('cds.comics.take(cds.comics.items[0], 0)')
       await until("cds.comics.state().out?.phase === 'held' && cds.comics.state().out.wears")
       await wait(1500)
@@ -190,9 +201,14 @@ try {
       await until("cds.comics.state().holds === 'reading' && cds.comics.reader().state().ready")
       await wait(1500)
       const read = await say('being read')
-      await cds('cds.comics.back()')
-      await until("cds.comics.state().holds === 'hand'")
-      await until("cds.comics.state().out?.phase === 'held' && cds.comics.state().out.wears")
+      for (let again = 0; again < 2; again++) {
+        await cds('cds.comics.back()')
+        await until("cds.comics.state().out?.phase === 'held' && cds.comics.state().out.wears")
+        if (again) break
+        await cds('cds.comics.open()')
+        await until("cds.comics.state().holds === 'reading' && cds.comics.reader().state().ready")
+      }
+      if (await desks() !== 1) bad.push(`${where}: ${await desks()} drawing contexts for two readings`)
       await cds('cds.comics.back()')
       await until(`!cds.comics.state().holds && !cds.comics.state().going && ${ready}`)
       await wait(600)

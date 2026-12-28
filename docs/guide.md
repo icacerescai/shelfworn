@@ -92,7 +92,7 @@ Everything can be done with the keyboard, the mouse or a gamepad. The same list 
 | `,` `.` | Previous or next track |
 | `R` | A disc, comic or book at random |
 | `X` | Shuffle: off, this disc, all music |
-| `↑` `↓` | Volume |
+| `↑` `↓` | Volume; in Floor, the row above or below |
 | `M` | Mute |
 | `L` | Show or hide the lyrics |
 | `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
@@ -109,13 +109,13 @@ Everything can be done with the keyboard, the mouse or a gamepad. The same list 
 
 ### Mouse
 
-Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it; drag the bead on the ring round the disc to go to another moment. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, turns a chosen case, and with the lid open changes the volume. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
+Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it; drag the bead on the ring round the disc to go to another moment. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, turns a chosen case, and with the lid open changes the volume. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
 
 ### Size
 
 You can go closer than normal size, or farther, to see more discs at once. Shelfworn remembers one size for the collection and another for a case you took out. Closer than normal is not kept.
 
-However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag.
+However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, in Floor both ways, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag.
 
 ### Gamepad
 
@@ -123,7 +123,7 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 
 | Button | What it does |
 | --- | --- |
-| D-pad or left stick | Go along the discs, choose tracks, or move in the lyrics and the menu |
+| D-pad or left stick | Go along the discs, in Floor both ways; choose tracks, or move in the lyrics and the menu |
 | ✕ / A | Choose |
 | ○ / B | Back |
 | □ / X | Play or pause |
