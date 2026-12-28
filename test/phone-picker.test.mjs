@@ -11,7 +11,7 @@ test('a folder chosen while Android had ended the app joins the others, and its 
   /** @type {BroadcastChannel[]} */ const channels = []
   /** @type {string[][]} */ const kept = []
   /** @type {Record<string, string[]>} */ const folders = { '/api/library': ['/Music'], '/api/comics': ['/Books'] }
-  let recovering = false, unavailable = false
+  let recovering = false, unavailable = false, musicRecovering = false
   /** @type {any} */ const android = {
     postMessage(/** @type {string} */ text) {
       const { id, do: order, paths } = JSON.parse(text)
@@ -29,8 +29,9 @@ test('a folder chosen while Android had ended the app joins the others, and its 
         const said = JSON.parse(body)
         folders[list] = said.folders
         if (list === '/api/comics' && said.recovered) recovering = false
+        if (list === '/api/library' && said.recovered) musicRecovering = false
       }
-      return { body: JSON.stringify({ folders: folders[list].map((path) => ({ path })), ...(list === '/api/comics' && recovering ? { recovering: true } : {}), ...(list === '/api/comics' && unavailable ? { settingsUnavailable: true } : {}) }) }
+      return { body: JSON.stringify({ folders: folders[list].map((path) => ({ path })), ...((list === '/api/comics' ? recovering : musicRecovering) ? { recovering: true } : {}), ...(list === '/api/comics' && unavailable ? { settingsUnavailable: true } : {}) }) }
     })
     await import('../android/web/hello.js')
     assert.deepEqual(folders, { '/api/library': ['/Music', '/Behind'], '/api/comics': ['/Books', '/Behind'] }, 'before the page asks for its discs')
@@ -55,6 +56,18 @@ test('a folder chosen while Android had ended the app joins the others, and its 
     assert.deepEqual(await (await fetch('/api/library/known')).json(), { paths: ['/Books', '/Music'] })
     await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: ['/Books'], recovered: true }) })
     assert.deepEqual(new Set(kept.at(-1)), new Set(['/Music', '/Books']))
+
+    // Nor does a damaged music list, whoever saves: the comics, or a folder that joins by itself.
+    const before = kept.length
+    musicRecovering = true
+    folders['/api/library'] = []
+    await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: ['/Books'] }) })
+    android.onmessage({ data: JSON.stringify({ event: 'chosen', path: '/New' }) })
+    await until(() => folders['/api/comics'].includes('/New'), 'the folder joined')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.equal(kept.length, before)
+    await fetch('/api/library/folders', { method: 'POST', body: JSON.stringify({ folders: ['/Music'], recovered: true }) })
+    assert.deepEqual(new Set(kept.at(-1)), new Set(['/Music', '/Books', '/New']))
     await new Promise((resolve) => setTimeout(resolve, 20))
   } finally {
     for (const channel of channels) channel.close()

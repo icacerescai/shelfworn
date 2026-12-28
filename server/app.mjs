@@ -188,7 +188,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
           return send(200, got)
         }
         if (path === '/api/library/choose') return send(200, { path: await choose(String(body.title ?? '').slice(0, 200)) })
-        if (path === '/api/library/folders') await library.setFolders(body.folders)
+        if (path === '/api/library/folders') await library.setFolders(body.folders, body.recovered === true)
         else if (path === '/api/library/refresh') void library.refresh()
         else if (path === '/api/library/online') await library.setOnline(body.on === true)
         else if (path === '/api/library/connected') library.connected?.()

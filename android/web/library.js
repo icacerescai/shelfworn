@@ -157,7 +157,7 @@ serve(async ({ url, body }) => {
   if (what !== 'library') return { status: 404, body: '{"error":"not found"}' }
   const how = body ? JSON.parse(body) : {}
   if (id === 'find') return say(await library.find())
-  if (id === 'folders') await library.setFolders(how.folders)
+  if (id === 'folders') await library.setFolders(how.folders, how.recovered === true)
   else if (id === 'refresh') void library.refresh()
   else if (id === 'online') await library.setOnline(how.on === true)
   else if (id === 'connected') library.connected()

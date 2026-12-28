@@ -202,7 +202,7 @@ export function offerComics(/** @type {(() => void) | null} */ show) {
 export async function keepTicked() {
   const chosen = lines.filter((l) => l.on).map((l) => l.path)
   if (chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])) return
-  await ask('/folders', { folders: chosen })
+  await ask('/folders', { folders: chosen, recovered: true })
   savedFolders = chosen.map((p) => p.toLowerCase())
 }
 /** What `#music-retry` does, while what is said is that something failed. @type {(() => void) | null} */
@@ -478,7 +478,7 @@ $('done').addEventListener('click', async () => {
   }
   try {
     const added = chosen.filter((p) => !savedFolders.includes(p.toLowerCase()))
-    await ask('/folders', { folders: chosen })
+    await ask('/folders', { folders: chosen, recovered: true })
     await shareWithComics(added)
   } catch {
     if (mine !== turn) return
