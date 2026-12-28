@@ -45,23 +45,23 @@ const ok = (/** @type {string} */ text) => {
 }
 const adb = async (/** @type {string[]} */ ...how) => (await run(ADB, how, { timeout: 240000, maxBuffer: 1 << 26, encoding: 'buffer' })).stdout
 const shell = async (/** @type {string} */ what) => String(await adb('shell', what))
-// Of the emulator that android/telephone.sh turned on. One that ended by itself is not waited for: it does not come back.
+// The emulator that android/telephone.sh turned on may end by itself. It does not come back, and what was asked of it
+// is never answered: it is looked at from beside every wait.
 const machine = Number(await readFile(new URL('../shots/emulator.pid', import.meta.url), 'utf8').catch(() => 0))
-const ended = () => {
-  if (!machine) return false
+if (machine) setInterval(() => {
   try {
-    return !process.kill(machine, 0)
+    process.kill(machine, 0)
   } catch {
-    return true
+    console.error('The emulator ended by itself')
+    process.exit(1)
   }
-}
+}, 1000).unref()
 /** @template T @param {() => Promise<T | false | null | undefined>} what @param {string} name @returns {Promise<T>} */
 async function until(what, name, ms = 30000) {
   let last
   for (const end = performance.now() + ms; performance.now() < end; await wait(250)) {
     const is = await what().catch((error) => void (last = error))
     if (is) return is
-    if (ended()) throw new Error(`The emulator ended while it waited for ${name}`)
   }
   throw new Error(`Waited ${ms / 1000} s for ${name}${last ? `: ${last}` : ''}`)
 }
