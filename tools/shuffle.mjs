@@ -323,12 +323,20 @@ try {
         took.push(Date.now() - asked)
       }
       step(`a thousand discs: out and sounding in ${took.join(', ')} ms`)
+      // Without a graphics card nearly all of the time went in drawing the shelf meanwhile, between one answer and the next:
+      // 20 to 60 seconds of the machine for less than two of the player. What is asked for here is the line.
+      await page.evaluate(() => {
+        const { stage } = /** @type {any} */ (window).cds
+        Object.assign(window, { drawn: stage.draw })
+        stage.draw = () => {}
+      })
       const asked = Date.now()
       await page.evaluate(() => /** @type {any} */ (window).cds.setShuffle('all'))
-      await page.waitForFunction(() => (/** @type {any} */ (window).cds.player.line()?.songs.length ?? 0) > 2, { timeout: 60000 })
+      await page.waitForFunction(() => (/** @type {any} */ (window).cds.player.line()?.songs.length ?? 0) > 2, { timeout: 15000 })
       const songs = await page.evaluate(() => new Set(/** @type {any} */ (window).cds.player.line().songs.map((/** @type {any} */ s) => s.id)).size)
       assert.ok(songs >= 1999, `${songs} songs in the line`)
       step(`a thousand discs: ${songs} songs in one line ${Date.now() - asked} ms after choosing it`)
+      await page.evaluate(() => void (/** @type {any} */ (window).cds.stage.draw = /** @type {any} */ (window).drawn))
     } finally {
       await close()
     }
