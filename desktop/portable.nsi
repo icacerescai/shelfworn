@@ -18,6 +18,7 @@ Var why
 Var process
 Var id
 Var seen
+Var previous
 
 !define MUI_PAGE_HEADER_TEXT "$title"
 !define MUI_PAGE_HEADER_SUBTEXT "$why"
@@ -36,6 +37,8 @@ LangString closed 1033 "Shelfworn cannot write in this folder:$\r$\n$EXEDIR$\r$\
 LangString closed 3082 "Shelfworn no puede escribir en esta carpeta:$\r$\n$EXEDIR$\r$\n$\r$\nGuarda tus ajustes y tu biblioteca a su lado. Movelo a una carpeta tuya, o a una memoria USB sin protección contra escritura, y abrilo de nuevo."
 LangString noRoom 1033 "Shelfworn could not unpack itself here:$\r$\n$EXEDIR$\r$\n$\r$\nIt needs about 500 MB free the first time."
 LangString noRoom 3082 "Shelfworn no pudo desempaquetarse acá:$\r$\n$EXEDIR$\r$\n$\r$\nNecesita unos 500 MB libres la primera vez."
+LangString oldOpened 1033 "Shelfworn could not prepare the new version, so the previous version is opening.$\r$\n$\r$\nFree some space and open the portable again to retry."
+LangString oldOpened 3082 "Shelfworn no pudo preparar la versión nueva, así que abre la versión anterior.$\r$\n$\r$\nLiberá espacio y abrí el portable de nuevo para reintentar."
 
 Function Open
   System::Call 'Kernel32::SetEnvironmentVariable(t, t)i ("SHELFWORN_LAUNCHER", "$EXEPATH").r0'
@@ -180,6 +183,39 @@ Function Clear
   FindClose $1
 FunctionEnd
 
+; What was there before stays until the replacement is whole and has started.
+Function UnpackFailed
+  RMDir /r "$app.new"
+  StrCpy $previous ""
+  FindFirst $1 $2 "$data\app\*"
+  ${DoWhile} $2 != ""
+    StrCpy $3 $2 "" -4
+    ${If} $2 != "."
+    ${AndIf} $2 != ".."
+    ${AndIf} $3 != ".new"
+    ${AndIf} $3 != ".old"
+    ${AndIf} "$data\app\$2" != $app
+    ${AndIf} ${FileExists} "$data\app\$2\${APP_EXECUTABLE_FILENAME}"
+      StrCpy $previous "$data\app\$2"
+    ${EndIf}
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+  ${If} $previous != ""
+    StrCpy $app $previous
+    Call Open
+    ${If} $process != 0
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(oldOpened)" /SD IDOK
+      SetErrorLevel 0
+      Call Show
+      Quit
+    ${EndIf}
+  ${EndIf}
+  MessageBox MB_OK|MB_ICONEXCLAMATION "$(noRoom)" /SD IDOK
+  SetErrorLevel 4
+  Quit
+FunctionEnd
+
 ; The bar goes round, because how long it takes is not known, until the program is on the screen.
 Function Show
   ${IfNot} ${Silent}
@@ -200,7 +236,14 @@ Section
     Call Show
     Return
   ${EndIf}
-  Call Clear
+  ; A cut while unpacking leaves a partial folder. Never mix it with this attempt.
+  ${If} ${FileExists} "$app.new\*.*"
+    ClearErrors
+    RMDir /r "$app.new"
+    ${If} ${Errors}
+      Call UnpackFailed
+    ${EndIf}
+  ${EndIf}
   InitPluginsDir
   SetCompress off
   ; Always the same name: one that was closed by force leaves it there, and the next one writes over it and takes it away.
@@ -216,10 +259,8 @@ Section
   ${GetSize} "$app.new" "/S=0K" $1 $2 $3
   IntOp $1 $1 + 2
   ${If} $1 < ${APP_64_UNPACKED_SIZE}
-    RMDir /r "$app.new"
-    MessageBox MB_OK|MB_ICONEXCLAMATION "$(noRoom)" /SD IDOK
-    SetErrorLevel 4
-    Quit
+  ${OrIfNot} ${FileExists} "$app.new\${APP_EXECUTABLE_FILENAME}"
+    Call UnpackFailed
   ${EndIf}
   ; An antivirus can hold a new file for a moment.
   StrCpy $4 0
@@ -233,11 +274,12 @@ Section
     Sleep 500
   ${LoopUntil} $4 > 20
   ${IfNot} ${FileExists} "$app\${APP_EXECUTABLE_FILENAME}"
-    MessageBox MB_OK|MB_ICONEXCLAMATION "$(noRoom)" /SD IDOK
-    SetErrorLevel 4
-    Quit
+    Call UnpackFailed
   ${EndIf}
   Call Open
+  ${If} $process = 0
+    Call UnpackFailed
+  ${EndIf}
   Call Show
   ; After an update the one before was still closing when this began.
   Call Clear

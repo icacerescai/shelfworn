@@ -150,6 +150,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The portable is built and tested only on a clean Windows runner, with its own made-up data.
+  portable:
+    needs: plan
+    if: needs.plan.outputs.upgrade == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+        with: { electron: true }
+      - run: npm run installer
+      - run: npm run portable
+      - run: node tools/portable-transaction.mjs
+
   android:
     needs: plan
     if: needs.plan.outputs.android == 'true'
@@ -157,7 +172,7 @@ jobs:
 
   # One answer for all of it. What was left out is what the plan left out.
   all:
-    needs: [plan, quick, site, page, program, upgrade, android]
+    needs: [plan, quick, site, page, program, upgrade, portable, android]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
