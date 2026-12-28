@@ -6,7 +6,7 @@
 
 <p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
 
-<p align="center"><sub>Shelfworn is free. If it keeps you company, <a href="https://github.com/sponsors/icacerescai">you can support it</a>.</sub></p>
+<p align="center"><sub>Shelfworn is free. If it keeps you company, <a href="https://shelfworn-shop.fourthwall.com/">you can support it</a>.</sub></p>
 
 ## 1. Take one out
 
@@ -73,7 +73,7 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 ## Your files stay yours
 
-Your music, comic and book files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
+Your music, comic and book files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Help*. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
 
 ## What it plays and opens
 
@@ -86,7 +86,7 @@ FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the music formats it pl
 ## Where it is going
 
 
-Today it brings music as CDs, and comics, manga and books to Windows and Android. If you like where it is going, [your support](https://github.com/sponsors/icacerescai) helps it keep moving.
+Today it brings music as CDs, and comics, manga and books to Windows and Android. If you like where it is going, [your support](https://shelfworn-shop.fourthwall.com/) helps it keep moving.
 
 ## Look inside
 

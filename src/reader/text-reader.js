@@ -45,13 +45,19 @@ const TEXT_WORDS = {
   }
 }
 
-let cssLoaded = false
-function ensureCss() {
-  if (cssLoaded || typeof document === 'undefined') return
-  cssLoaded = true
+/** @type {Promise<void> | null} */
+let styled = null
+/** How it looks, before it is there: without it the page and its bar would be seen as they are laid out, and go to their places. */
+export const styles = () => (styled ??= new Promise((done, wrong) => {
   const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/src/reader/text-reader.css' })
+  link.onload = () => done()
+  link.onerror = () => {
+    styled = null
+    link.remove()
+    wrong(new Error('text-reader.css'))
+  }
   document.head.append(link)
-}
+}))
 
 /** Generates a tiny tileable organic paper-fiber texture as a `blob:` URL (strictly CSP-safe, ~16 KB). @returns {Promise<string | null>} */
 async function createPaperGrainUrl() {
@@ -139,7 +145,7 @@ export function openTextReader({
   into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {},
   language = 'en', paper: lent = null, keep, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
-  ensureCss()
+  void styles().catch(() => {})
   const w = TEXT_WORDS[language] ?? TEXT_WORDS.en
   const mode = { sound: tastes.sound, light: tastes.light }
   /** @type {TextTastes} */

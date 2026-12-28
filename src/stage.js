@@ -913,6 +913,17 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     renderer.render(c.book.shadow, camera)
   }
 
+  /** What was there before, kept in `shown`, comes through what has been drawn over it. @param {Seen['rect']} rect @param {number} fade how much of that is seen */
+  function veiled(rect, fade) {
+    before.uniforms.uGone.value = 1 - fade
+    on.target.scissorTest = true
+    on.target.scissor.set(...rect)
+    renderer.setRenderTarget(on.target)
+    renderer.render(veil, flat)
+    on.target.scissorTest = false
+    renderer.setRenderTarget(on.target)
+  }
+
   /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean, lean: boolean, far: boolean }} Seen `lean`: not one of the nearest, drawn without the plastic's own lines; `far`: too small for the rings in its corners to be seen: it is drawn without them */
   /**
    * Draws a case, the matrices set for it. It stops where its plastic bends what is behind: the picture so
@@ -967,15 +978,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         renderer.render(pieces.leaf ? (sounding === pieces.leaf ? gaugeHung : gaugeLow) : gaugePrint, camera)
       }
     }
-    if (fade < 1) {
-      before.uniforms.uGone.value = 1 - fade
-      on.target.scissorTest = true
-      on.target.scissor.set(...rect)
-      renderer.setRenderTarget(on.target)
-      renderer.render(veil, flat)
-      on.target.scissorTest = false
-      renderer.setRenderTarget(on.target)
-    }
+    if (fade < 1) veiled(rect, fade)
   }
 
   const farthest = new Vector3()
@@ -1146,9 +1149,14 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       for (const c of outs) {
         setMatrices(c)
         if (c.book) {
-          c.seen = coverage(boxOf(c)) !== null
-          if (c.seen && isLight()) shade(c)
-          if (c.seen) printed(c, false)
+          const rect = coverage(boxOf(c))
+          const fade = c.fade ?? 1
+          c.seen = rect !== null && fade >= 0.004
+          if (!rect || !c.seen) continue
+          if (fade < 1) keepBehind(rect, on.shown)
+          if (isLight()) shade(c)
+          printed(c, false)
+          if (fade < 1) veiled(rect, fade)
           continue
         }
         const rect = coverage(c.open > 0.01 ? (c.double ? SWEEP_DOUBLE : SWEEP) : boxOf(c), BENT * z)

@@ -1,5 +1,5 @@
 // A newer Shelfworn, on a telephone: Updates.kt does it all, and src/updates.js draws it. An app without updates says so here,
-// as the one for people does today, and nothing of it is seen.
+// as a trial one, and nothing of it is seen.
 import { listen, tell } from './native.js'
 
 /** @type {import('../../src/updates.js').Bridge} */

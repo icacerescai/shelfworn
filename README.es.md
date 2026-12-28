@@ -6,7 +6,7 @@
 
 <p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
-<p align="center"><sub>Shelfworn es gratis. Si te acompaña, <a href="https://github.com/sponsors/icacerescai">podés apoyarla</a>.</sub></p>
+<p align="center"><sub>Shelfworn es gratis. Si te acompaña, <a href="https://shelfworn-shop.fourthwall.com/">podés apoyarla</a>.</sub></p>
 
 ## 1. Sacá uno
 
@@ -73,7 +73,7 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 ## Tus archivos siguen siendo tuyos
 
-Tus archivos de música, cómics y libros nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
+Tus archivos de música, cómics y libros nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ayuda*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
 
 ## Qué reproduce y abre
 
@@ -86,7 +86,7 @@ Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. Abre cómi
 ## Hacia dónde va
 
 
-Hoy lleva música como CD, además de cómics, manga y libros, a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://github.com/sponsors/icacerescai) ayuda a que siga avanzando.
+Hoy lleva música como CD, además de cómics, manga y libros, a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://shelfworn-shop.fourthwall.com/) ayuda a que siga avanzando.
 
 ## Mirá adentro
 

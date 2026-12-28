@@ -37,7 +37,8 @@ export async function bookPictureOf(volume, n, { maxSide = 1280 } = {}) {
  */
 export async function openBookReader({ volume, handheld, openPages, options, keep, closed, printed, comes, pixels }) {
   if (volume.mode === 'text') {
-    const { openTextReader } = await import('./reader/text-reader.js')
+    const { openTextReader, styles } = await import('./reader/text-reader.js')
+    await styles()
     return openTextReader({ ...options, keep, closed, printed, comes, pixels })
   }
   const session = volume.mode === 'pdf' ? createPdfSession(volume, handheld) : null
@@ -69,7 +70,7 @@ export async function openBookReader({ volume, handheld, openPages, options, kee
   const showProgress = (/** @type {number} */ pct) => {
     if (!pill) {
       pill = Object.assign(document.createElement('output'), { className: 'reader-note' })
-      pill.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:45;padding:7px 14px;border-radius:999px;background:rgb(var(--panel) / 0.9);color:var(--cream);font:13px/1.3 "Schibsted Grotesk",system-ui,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,0.4)'
+      pill.style.cssText = 'position:fixed;left:50%;bottom:calc(26px + var(--safe-bottom, 0px));transform:translateX(-50%);z-index:45;padding:7px 14px;border-radius:999px;background:rgb(var(--panel) / 0.9);color:var(--cream);font:13px/1.3 "Schibsted Grotesk",system-ui,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,0.4)'
       options.into.append(pill)
     }
     pill.textContent = pct > 0

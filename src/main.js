@@ -207,6 +207,21 @@ const notices = createNotices((notice) => {
     $('note-act').onclick = notice.remedy?.act ?? null
   }
 })
+/**
+ * With a panel open, nothing outside it is in front, nor for the hand: what is said goes with the panel, over it.
+ */
+function placeNote() {
+  const note = $('note')
+  const panel = [...document.querySelectorAll('dialog:modal')].at(-1)
+  const over = panel ?? document.body
+  if (note.parentElement === over) return
+  over.append(note)
+  if (panel && 'showPopover' in note) {
+    note.popover = 'manual'
+    note.showPopover()
+  } else note.removeAttribute('popover')
+}
+new MutationObserver(placeNote).observe(document.body, { subtree: true, attributeFilter: ['open'] })
 $('note-close').append(icon('close'))
 $('note-close').addEventListener('click', () => void notices.close())
 /** Without the card there is nothing but black: it is said, and stays said. */
@@ -909,6 +924,8 @@ const verses = createVerses($('guides'), (at) => { if (showsWords()) void player
 const sounds = (/** @type {Chosen | null} */ c) => c !== null && !c.opening && c.album.id === now.albumId
 const showsWords = () => reads && lyrics.now() !== null && sounds(state.chosen)
 
+/** Where the menu is a sheet over the lower half: as in style.css. */
+const sheet = matchMedia('(max-width: 600px) and (orientation: portrait)')
 /** Shows them, or hides them. Where they cannot be seen, it goes to where they can. */
 function toggleLyrics() {
   if (!lyrics.now() || state.then) return
@@ -3185,7 +3202,12 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: () => goToSounding(), mute: KEY.m.act,
     closer: KEY['+'].act, farther: KEY['-'].act, normal: zoomNormal, full: KEY.f.act,
     quit: () => /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit?.(),
-    first: KEY.Home.act, last: KEY.End.act, groupBefore: () => goToGroup(-1), groupAfter: () => goToGroup(1), guides: KEY.h.act, lyrics: toggleLyrics,
+    first: KEY.Home.act, last: KEY.End.act, groupBefore: () => goToGroup(-1), groupAfter: () => goToGroup(1), guides: KEY.h.act,
+    lyrics() {
+      toggleLyrics()
+      // The sheet of a window held upright lies over them.
+      if (reads && sheet.matches) menu.close()
+    },
     folders() {
       menu.close()
       $('to-music').click()

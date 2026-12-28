@@ -260,7 +260,8 @@ const VISITS = {
     const { today, next, further } = support.goals
     assert.equal(await v.page.$$eval('#support-words li', (all) => all.length), [...today, ...next, ...further].length)
     assert.equal(await v.page.$eval('#giving a.main:not(.side)', (e) => /** @type {HTMLAnchorElement} */ (e).href), new URL(support.links.fourthwall).href)
-    assert.equal(await v.page.$eval('#giving a.main.side', (e) => /** @type {HTMLAnchorElement} */ (e).href), new URL(support.links.sponsors).href)
+    assert.deepEqual(await v.page.$$eval('#giving a[href*=sponsors]', (all) => all.map((e) => [/** @type {HTMLAnchorElement} */ (e).href, e.className])), [[support.links.sponsors, 'act']], 'GitHub Sponsors is one small link')
+    assert.deepEqual(await v.page.$$eval('#giving .support-amounts a', (all) => [...new Set(all.map((e) => /** @type {HTMLAnchorElement} */ (e).href))]), [new URL(support.links.fourthwall).href])
     assert.deepEqual(await v.page.$$eval('#giving .support-amounts a', (all) => all.map((e) => e.textContent?.trim())), ['US$5', 'US$15', 'US$30'])
     assert.deepEqual(await v.page.$$eval('#support-words .free-ways a', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.source, support.links.issues])
     // Without system share, "Contarle a alguien" copies the Spanish address and says so.
@@ -278,7 +279,7 @@ const VISITS = {
     assert.equal(await v.page.$$eval('#keys section', (all) => all.length), 5, 'the keys screen is in five groups')
     await v.page.keyboard.press('?')
     await v.page.waitForSelector('#help:not([open])')
-    return 'takes a case out, puts it back, opens Support with both configured providers and amounts, and shows the grouped keys'
+    return 'takes a case out, puts it back, opens Support with the amounts and both ways to give, and shows the grouped keys'
   }],
   'an address with #download, and the way back': [{ screen: 'phone', hash: '#download', reduced: true }, async (v) => {
     await enter(v)
