@@ -186,6 +186,9 @@ export function openTextReader({
   })
 
   let ended = false
+  /** Where the pictures of the chapter are, for this page alone. @type {string[]} */
+  const pictures = []
+  let roomFrame = 0
   let rtl = Boolean(volume.rtl)
   let bookLang = ''
   let chaptersCount = 1
@@ -451,6 +454,36 @@ export function openTextReader({
     savePlace()
   }
 
+  /** The chapter's pictures, three at a time and in their order. They are asked for with `fetch`, the one way that both the PC's server and the Android app answer. @param {number} mine which chapter asked for them */
+  async function showPictures(mine) {
+    const left = [...flow.querySelectorAll('img')].values()
+    const some = async () => {
+      for (const img of left) {
+        try {
+          const res = await fetch(img.dataset.bookSrc ?? '')
+          const bytes = res.ok ? await res.blob() : null
+          if (ended || mine !== asked) return
+          if (!bytes) continue // its other text stays in its place
+          img.addEventListener('load', () => { classifyMonoImage(img); pictureCame() }, { once: true })
+          pictures.push(img.src = URL.createObjectURL(bytes))
+        } catch { /* the next ones may come */ }
+      }
+    }
+    await Promise.all([some(), some(), some()])
+  }
+
+  /** Makes room for the pictures that came, once for all those of a frame: a long chapter takes long to lay out. */
+  function pictureCame() {
+    roomFrame ||= requestAnimationFrame(() => {
+      roomFrame = 0
+      if (loaded) layoutColumns(true)
+    })
+  }
+
+  function dropPictures() {
+    for (const url of pictures.splice(0)) URL.revokeObjectURL(url)
+  }
+
   /** @param {number} idx @param {number} [fraction] @param {string} [hash] */
   async function loadChapter(idx, fraction = 0, hash = '') {
     const clamped = Math.max(0, Math.min(chaptersCount - 1, idx))
@@ -461,6 +494,7 @@ export function openTextReader({
     loaded = false
     backBtn.hidden = backStack.length === 0
     flow.textContent = w.loading
+    dropPictures()
     try {
       const res = await fetch(`/api/book/${volume.id}/chapter/${clamped}`)
       if (!res.ok) throw new Error(String(res.status))
@@ -469,10 +503,7 @@ export function openTextReader({
       coming = false
       chaptersCount = Math.max(1, Number(data.chapters) || chaptersCount)
       flow.replaceChildren(bookHtml(data.html || '', volume.id))
-      for (const img of flow.querySelectorAll('img')) {
-        if (img.complete) classifyMonoImage(img)
-        else img.addEventListener('load', () => { classifyMonoImage(img); layoutColumns(true) }, { once: true })
-      }
+      void showPictures(mine)
       for (const link of flow.querySelectorAll('a[data-book-href]')) {
         link.addEventListener('click', (e) => {
           e.preventDefault()
@@ -571,6 +602,8 @@ export function openTextReader({
     ended = true
     if (barTimer) clearTimeout(barTimer)
     if (grainUrl) { URL.revokeObjectURL(grainUrl); grainUrl = null }
+    cancelAnimationFrame(roomFrame)
+    dropPictures()
     quit.abort()
     ro.disconnect()
     root.remove()
