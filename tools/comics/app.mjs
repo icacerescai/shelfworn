@@ -53,7 +53,16 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
       get('done').click()
     })
     it.phone.picks = COMICS
-    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
+    // A slow runner has taken over 30 s. If it never comes, what is said tells a page that is stuck from one that is slow.
+    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 }).catch(async (error) => {
+      const got = await Promise.race([wait(5000).then(() => 'it does not answer'), it.page.evaluate(() => JSON.stringify({
+        document: document.readyState,
+        cds: 'cds' in window,
+        files: performance.getEntriesByType('resource').length,
+        seconds: Math.round(performance.now() / 1000)
+      })).catch(String)])
+      throw new Error(`The page did not start in 90 s. Where it was: ${got}. Its errors: ${it.wrong.join('; ') || 'none'}`, { cause: error })
+    })
     return { ...it, close: () => it.close().then(tidy), comics: null }
   }
   await makeMusic(join(root, 'Music'), discs)

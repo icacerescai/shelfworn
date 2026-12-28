@@ -275,6 +275,22 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
       setView(/** @type {import('three').Vector3} */ _eye, /** @type {number} */ softPad) { lastSoftPad = softPad }
     }
     const bookAt = (/** @type {number} */ x, out = true) => [{ position: new Vector3(x, 0, -40), quaternion: new Quaternion(), skin, open: 0, spin: 0, book: { ...fakeBook, out } }]
+    // Each book leaves its shadow on the one behind while they move too, or it is seen to go and to come back. The look has no haze here, so a drag is drawn in haste.
+    phone.resize({ sharp: 0.5, samples: 0, clear: true, moving: 0.7 })
+    const shadows = (/** @type {number} */ x, live = true) => {
+      let [cast, wide] = [0, 0]
+      g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => {
+        if (scene === fakeBook.shadow) cast++
+        scene.traverse((o) => { wide = /** @type {any} */ (o).material?.uniforms?.uPart?.value.x ?? wide })
+      }
+      phone.draw([0, 3, 6].flatMap((behind) => bookAt(x + behind, false).map((b) => ({ ...b, position: new Vector3(x + behind, 0, -40 - behind) }))), { ...view, live, dusk: 0 })
+      delete g.__STAGE_HOOKS.onRender
+      return { cast, hasty: wide < 1 }
+    }
+    assert.deepEqual(shadows(0, false), { cast: 3, hasty: false })
+    for (const x of [5, 10, 5]) assert.deepEqual(shadows(x), { cast: 3, hasty: true }, 'three books cast three shadows in a drag')
+    assert.deepEqual(shadows(5, false), { cast: 3, hasty: false })
+
     phone.resize({ sharp: 0.42, samples: 0, clear: true })
     // On the low shelf (samples 0), analytical edge AA is active.
     phone.draw(bookAt(0, false), { ...view, live: false, dusk: 0 })

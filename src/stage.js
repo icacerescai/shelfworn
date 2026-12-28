@@ -885,13 +885,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean, lean: boolean, far: boolean }} Seen `lean`: not one of the nearest, drawn without the plastic's own lines; `far`: too small for the rings in its corners to be seen: it is drawn without them */
   /**
    * Draws a case, the matrices set for it. It stops where its plastic bends what is behind: the picture so
-   * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst @param {boolean} spareBody @param {boolean} hurries
+   * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst @param {boolean} spareBody
    */
-  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst, spareBody, hurries) {
+  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst, spareBody) {
     // `shown` is free until the end: the picture without this case waits there.
     if (fade < 1) keepBehind(rect, on.shown)
     if (c.book) {
-      if (!hurries) shade(c)
+      shade(c) // while it moves too: it would be seen to go and to come back
       printed(c, close)
       return
     }
@@ -1085,7 +1085,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     }
     for (const layer of inLayers(seen)) {
       // All of them up to where their plastic needs the picture so far, which is copied once for all; and on.
-      let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first, spareBody, hurries) }))
+      let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first, spareBody) }))
       for (;;) {
         going = going.filter(({ s, steps }) => {
           setMatrices(s.c)
@@ -1120,7 +1120,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         // It is lit as on the shelf when it leaves it, and as in the hand when it gets there.
         shared.uClose.value = c.out ?? 0
         shared.uFocus.value = c.focus ?? 0
-        const steps = drawCase({ c, rect, own: rect, fade, alone: true, small: phone, lean: false, far: false }, true, false, false, false, hurries)
+        const steps = drawCase({ c, rect, own: rect, fade, alone: true, small: phone, lean: false, far: false }, true, false, false, false)
         while (!steps.next().done) {
           keepBehind(rect)
           setMatrices(c)
