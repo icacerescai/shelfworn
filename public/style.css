@@ -225,6 +225,7 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(245 235 221 / 
 body.simple-glass #menu { background: rgb(17 14 21 / 0.82); backdrop-filter: none; -webkit-backdrop-filter: none; }
 body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#settings, #help, #music, #comics, #stuck)[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
 #help, #music, #comics { font-size: min(var(--big), 3.6vw); border-radius: 1.5em; scrollbar-width: none; }
+#help { scrollbar-width: thin; }
 /* What failed, and what is asked before anything is seen: never smaller than 15 px. */
 #stuck, #lookup-consent { font-size: max(var(--ui), 0.9375rem); }
 /* The first one is long: that there is more of it has to show. */
