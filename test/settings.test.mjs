@@ -147,5 +147,5 @@ test('what is kept has the names it had in 0.5.1', () => {
   const skin = readFileSync(new URL('../src/skin.js', import.meta.url), 'utf8')
   for (const name of ['language', 'worn', 'video', 'touches', 'touch-volume', 'guides', 'unopened-told', 'lyrics']) assert.ok(main.includes(`remember('${name}'`), name)
   assert.match(skin, /'skin'/)
-  for (const name of ['tastes', 'text-tastes']) assert.ok(main.includes(`readerKeep.put('${name}'`), name)
+  for (const name of ['tastes', 'text-tastes']) assert.ok(main.includes(`createTaste(readerKeep, '${name}'`), name)
 })

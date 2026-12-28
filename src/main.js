@@ -12,6 +12,7 @@ import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './ord
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
+import { createTaste } from './reader/taste.js'
 import { DEFAULT_TEXT } from './reader/text-tastes.js'
 import { askOnlineConsent, connected, fill, forVersion, keepTicked, libraryNow, offerComics, openMusic } from './library.js'
 import { comicsNow, openComicFolders } from './comics-folders.js'
@@ -3116,7 +3117,7 @@ const panels = {
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
   taste,
-  text: tasteText,
+  text: (change) => textTastes.change(change),
   skin: setSkin,
   wear: keepWorn,
   gamepad(action) {
@@ -3219,7 +3220,7 @@ const panels = {
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, text: textTastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -3861,26 +3862,18 @@ function drawMedia() {
   }
 }
 
-/** How a page is lit and how its paper sounds: the reader's own setting, read and kept where it keeps it. */
 const readerKeep = createKeep()
-let tastes = TASTES
-/** How the letters of a book are, kept there too. */
-let textTastes = DEFAULT_TEXT
-const readTastes = () => void (config.comics && Promise.all([readerKeep.get('tastes'), readerKeep.get('text-tastes')]).then(([page, text]) => {
-  tastes = { ...TASTES, ...page }
-  textTastes = { ...DEFAULT_TEXT, ...text }
-  settings.draw()
-}).catch(() => {}))
-/** @param {Partial<import('./reader/text-tastes.js').TextTastes>} change */
-function tasteText(change) {
-  textTastes = { ...textTastes, ...change }
-  void readerKeep.put('text-tastes', textTastes).catch(() => {})
+/** How a page is lit and how its paper sounds, and how the letters of a book are: the reader's own settings, read and kept where it keeps them. */
+const [tastes, textTastes] = [createTaste(readerKeep, 'tastes', TASTES, () => settings.draw()), createTaste(readerKeep, 'text-tastes', DEFAULT_TEXT, () => settings.draw())]
+function readTastes() {
+  if (!config.comics) return
+  tastes.read()
+  textTastes.read()
 }
 /** @param {'light' | 'sound'} which @param {number} level */
 function taste(which, level) {
-  tastes = { ...tastes, [which]: level }
   comics?.taste(which, level)
-  void readerKeep.put('tastes', tastes).catch(() => {})
+  tastes.change({ [which]: level })
 }
 /** Whether the shelf shows its use, and how much: it is kept, for whatever draws it. */
 let wornSet = wornFrom(remember('worn'))
