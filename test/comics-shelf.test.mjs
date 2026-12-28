@@ -1,6 +1,6 @@
 // The person's comics folder: what is found in it, what is left out and said, and that nothing there is ever written.
 import assert from 'node:assert/strict'
-import { cp, mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -105,6 +105,31 @@ test('of the files that could not be read, the discs beside songs are not named,
   const shut = await openComics({ data: join(root, 'data-named'), scan: async () => ({ files: [], closed: [at], away: false }) })
   await shut.refresh()
   assert.deepEqual(told(shut), [{ ...says, trouble: 'closed' }])
+})
+
+test('after an update that reads the files anew, those that cannot be reached stay on the shelf until they can', async () => {
+  const at = join(root, 'updated'), data = join(root, 'data-updated')
+  await Promise.all([book('updated/Lamp 1.cbz'), book('updated/Lamp 2.cbz')])
+  const old = await openComics({ data })
+  await old.setFolders([at])
+  await old.settled()
+  const index = join(data, 'comics-index.json')
+  const kept = JSON.parse(await readFile(index, 'utf8'))
+  for (const it of Object.values(kept.files)) it.series = 'As it was read before'
+  await writeFile(index, JSON.stringify({ ...kept, reader: kept.reader - 1 }))
+  const series = (/** @type {Awaited<ReturnType<typeof openComics>>} */ comics) => comics.volumes.map((v) => v.series)
+
+  // The update came with the permission of the folder lost, and it was started twice like that.
+  for (let start = 0; start < 2; start++) {
+    const shut = await openComics({ data, scan: async () => ({ files: [], closed: [at], away: false }) })
+    await shut.refresh()
+    assert.deepEqual([series(shut), shut.status().folders[0].trouble], [['As it was read before', 'As it was read before'], 'closed'])
+  }
+  const again = await openComics({ data })
+  await again.refresh()
+  assert.deepEqual([series(again), again.status().read], [['Lamp', 'Lamp'], 2], 'and then they are read anew')
+  await again.refresh()
+  assert.equal(again.status().read, 0, 'once')
 })
 
 test('volumes in order, each with its direction, and what is not opened is counted', async () => {

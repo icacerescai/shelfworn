@@ -20,7 +20,7 @@ import { namesOf, openBook } from './volume.mjs'
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, volumes?: number, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number, left?: Left[] }[] }} Status
  *   `left`: the first of the files that were left out, by their place in the folder, and why; `volumes`: how many of a folder are on the shelf, once it was gone through; `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
  */
-/** What a file said when it was read; `songs`: it is no comic and there are songs beside it, so it is most likely a disc. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large', songs?: boolean }} Known */
+/** What a file said when it was read; `songs`: it is no comic and there are songs beside it, so it is most likely a disc; `old`: another version read it, and it is read again as soon as it can be. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large', songs?: boolean, old?: boolean }} Known */
 
 const READER = 7 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
@@ -163,7 +163,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   const saveSettings = () => save(settings, { folders, ...(kinds.size ? { kinds: Object.fromEntries(kinds) } : {}) })
   const kept = await load(index)
   /** By path. @type {Map<string, Known>} */
-  let known = new Map(kept?.reader === READER && kept.files && typeof kept.files === 'object' ? Object.entries(kept.files) : [])
+  let known = new Map(kept?.files && typeof kept.files === 'object' ? Object.entries(kept.files) : [])
+  if (kept?.reader !== READER) for (const it of known.values()) it.old = true
   /** @type {Shelved[]} */
   let volumes = []
   /** Last scanned file list so user kind overrides rebuild the shelf immediately. @type {{ path: string, size: number, mtime: number }[]} */
@@ -229,6 +230,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     const found = new Map()
     /** Folders with songs. @type {Set<string>} */
     const beside = new Set()
+    /** Chosen folders that let nobody in. @type {Set<string>} */
+    const closed = new Set()
     phase = folders.length ? 'looking' : 'new'
     for (const root of folders) {
       /** @type {Set<string>} */
@@ -244,6 +247,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const imageDirs = imageFoldersFrom(loose, [...archives, ...others], root)
       const shut = got.closed.some((dir) => pathKey(dir) === pathKey(root))
       // Nobody is let in, and all that was in it is still there: it stays on the shelf until it is known to be gone.
+      if (shut) closed.add(root)
       const were = shut ? [...known].flatMap(([path, { size, mtime }]) => (isIn(pathKey(path), pathKey(root)) ? [/** @type {import('../scan.mjs').FileRecord} */ ({ path, root, size, mtime, kind: 'audio' })] : [])) : []
       const here = [...archives, ...imageDirs, ...were]
       files.push(...here.filter((f) => !f.cloud))
@@ -256,7 +260,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     }
     const todo = files.filter((f) => {
       const it = known.get(f.path)
-      return !it || it.size !== f.size || it.mtime !== f.mtime
+      return !it || (it.old && !closed.has(f.root)) || it.size !== f.size || it.mtime !== f.mtime
     })
     ;[read, total] = [0, todo.length]
     build(files)
@@ -283,7 +287,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
         const it = known.get(path)
         if (it?.trouble !== 'other') return it?.trouble
         // In a folder that lets nobody in no songs are seen: what was known of it stays.
-        if (says.trouble !== 'closed') it.songs = beside.has(pathKey(dirname(path)))
+        if (!closed.has(root)) it.songs = beside.has(pathKey(dirname(path)))
         return it.songs ? undefined : it.trouble // a disc is nothing to tell of
       })
       const left = [...says.left ?? [], ...theirs.flatMap(({ path }, i) => { const why = of[i]; return why ? [leftOut(root, path, WHY[why])] : [] })]
