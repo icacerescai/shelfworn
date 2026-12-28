@@ -62,7 +62,7 @@ export function lightPage() {
   }
   all()
   // Dark letters on light are drawn thinner than light ones on dark: a little more weight makes up for it.
-  document.styleSheets[0].insertRule('#menu, #views, #media { font-weight: 500 }', 0)
+  document.styleSheets[0].insertRule('#menu, #views, #media, #help { font-weight: 540 }', 0)
   // And what is faint by being half there is fainter on light.
   document.styleSheets[0].insertRule('body #keys h2, body #keys section:last-child { opacity: 0.82 }', 0)
   document.addEventListener('load', all, true)

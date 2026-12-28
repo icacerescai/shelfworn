@@ -10,7 +10,7 @@ import { openLibrary } from '../../server/library/library.mjs'
 import { openPage } from '../browser.mjs'
 import { goTo, openBoth, STAGE, wait } from './app.mjs'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { only: { type: 'string' }, with: { type: 'string', default: 'room' }, to: { type: 'string', default: join(STAGE, 'room') }, theme: { type: 'string' }, glass: { type: 'string', default: 'edge' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { card: { type: 'string', default: 'fast' }, only: { type: 'string' }, with: { type: 'string', default: 'room' }, to: { type: 'string', default: join(STAGE, 'room') }, theme: { type: 'string' }, glass: { type: 'string', default: 'edge' } } })
 const phone = positionals.includes('phone')
 /** @typedef {{ medium: string, view: string, name: string, then?: 'out' | 'open' | 'back' | 'classic' | 'lyrics' | 'hand' | 'reading' | 'menu' }} Shot */
 const disc = (/** @type {string} */ name, view = 'arc', /** @type {Shot['then']} */ then = undefined) => /** @type {Shot} */ ({ medium: 'music', view, name, then })
@@ -29,7 +29,7 @@ const LINES = ['The lamp is on in the corner', 'and the needle finds the groove'
 await mkdir(values.to, { recursive: true })
 const theme = values.theme ? `theme=${values.theme}&glass=${values.glass}` : ''
 const ending = values.theme ? `-${values.theme}-${values.glass}` : ''
-const { page, close, wrong } = await openBoth({ phone, query: [phone ? '' : 'full&sharp=1', theme].filter(Boolean).join('&') })
+const { page, close, wrong } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: [phone ? '' : 'full&sharp=1', theme].filter(Boolean).join('&') })
 await wait(900)
 // Everything is there at once: what is looked at is where it ends.
 await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])

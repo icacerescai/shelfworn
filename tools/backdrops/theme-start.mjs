@@ -6,7 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { openBoth, wait } from './app.mjs'
 
-const { page, close } = await openBoth({ query: 'full&theme=light', width: 1280, height: 720 })
+const { page, close } = await openBoth({ gpu: process.argv.includes('--integrated') ? 'integrated' : true, query: 'full&theme=light', width: 1280, height: 720 })
 const OUT = 'stages/claro-052/start'
 await mkdir(OUT, { recursive: true })
 /** @type {{ at: number, light: number, bytes: Buffer }[]} */

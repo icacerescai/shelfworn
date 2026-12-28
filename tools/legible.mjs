@@ -58,11 +58,14 @@ const linear = Float64Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 
 
 const STILL = '*, *::before, *::after { transition: none !important; animation: none !important }'
 const READ = '#views button, #more, #close-up button, #note, #menu, #help'
-const CONTROLS = '#views, #close-up button, #fresh, #more, #note, dialog'
+const CONTROLS = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, dialog'
 /** Only the picture and the glass on it, and only the picture. */
 const GLASS_ONLY = `${STILL} #guides, :is(${CONTROLS}) * { opacity: 0 !important } :is(${CONTROLS}) { outline: none !important; box-shadow: none !important; -webkit-text-fill-color: transparent !important }`
 const PICTURE = `${STILL} body > :not(#stage), dialog { opacity: 0 !important }`
-const ALONE = `${STILL} html, body { background: #000 !important } #stage { opacity: 0 } body * { background-color: transparent !important; box-shadow: none !important; text-shadow: none !important; filter: none !important } :is(${READ}), :is(#menu, #help) * { -webkit-text-fill-color: #fff !important; color: #fff !important } #menu input { --cream: #fff } [aria-pressed]::before, [aria-pressed] span::before { display: none !important }`
+const ALONE = `${STILL} html, body, dialog::backdrop { background: #000 !important } #stage { opacity: 0 } body * { background-color: transparent !important; box-shadow: none !important; text-shadow: none !important; filter: none !important } :is(${READ}), :is(#menu, #help) * { -webkit-text-fill-color: #fff !important; color: #fff !important } #menu input { --cream: #fff } [aria-pressed]::before, [aria-pressed] span::before { display: none !important }`
+/** On a light page the letters are dark, and dark ones are drawn thinner: alone they are dark on white too, and seen the other way round. */
+const DARK = /\btheme=light\b/.test(values.query)
+const LETTERS = DARK ? ALONE.replaceAll('#000', '#t').replaceAll('#fff', '#000').replaceAll('#t', '#fff') : ALONE
 /** @param {import('puppeteer-core').Page} page */
 const shot = async (page) => {
   const { data, info } = await sharp(/** @type {Buffer} */ (await page.screenshot())).removeAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -138,8 +141,9 @@ async function contrast(page) {
     return all
   }))
   const as = await shot(page)
-  await set(page, ALONE)
+  await set(page, LETTERS)
   const mask = await shot(page)
+  if (DARK) mask.data.forEach((v, i) => (mask.data[i] = 255 - v))
   await set(page, '')
   const light = (/** @type {Uint8Array} */ d, /** @type {number} */ i) => 0.2126 * linear[d[i]] + 0.7152 * linear[d[i + 1]] + 0.0722 * linear[d[i + 2]]
   return boxes.map((b) => {
@@ -202,6 +206,7 @@ for (const over of values.over.split(',')) {
       const { cds } = /** @type {any} */ (window)
       cds.player.position = () => ({ at: 61, of: 200 })
       Object.assign(cds.now, { albumId: cds.albums[12].id, playing: true })
+      cds.tutorial.skip()
       cds.hud.come(6e6)
       cds.show(view)
     }, values.view)

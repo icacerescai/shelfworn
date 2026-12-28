@@ -8,7 +8,7 @@ import { zipOf } from '../reader/zip.mjs'
 import { goTo, openBoth, STAGE, wait } from './app.mjs'
 import { makeCollection } from './collection.mjs'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { theme: { type: 'string' }, only: { type: 'string' }, to: { type: 'string', default: join(STAGE, '../claro-052/look') } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { card: { type: 'string', default: 'fast' }, theme: { type: 'string' }, only: { type: 'string' }, to: { type: 'string', default: join(STAGE, '../claro-052/look') } } })
 const phone = positionals.includes('phone')
 await mkdir(values.to, { recursive: true })
 // A book of text beside the drawn ones: every word of it is made up.
@@ -22,7 +22,7 @@ await writeFile(join(comics, 'Zoe Arden - The Orange Ferry.epub'), zipOf(/** @ty
   ['a.xhtml', chapter], ['b.xhtml', chapter]
 ].map(([name, text]) => [name, Buffer.from(text)]))))
 
-const { page, close, wrong } = await openBoth({ phone, query: [phone ? '' : 'full&sharp=1', values.theme ? `theme=${values.theme}` : ''].filter(Boolean).join('&') })
+const { page, close, wrong } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: [phone ? '' : 'full&sharp=1', values.theme ? `theme=${values.theme}` : ''].filter(Boolean).join('&') })
 const run = (/** @type {() => void | Promise<void>} */ what) => page.evaluate(what)
 const pink = { medium: 'music', view: 'arc', name: 'Take One Out' }
 const open = (/** @type {string} */ medium, /** @type {string} */ name) => async () => {
