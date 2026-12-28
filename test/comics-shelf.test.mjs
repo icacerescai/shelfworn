@@ -55,7 +55,7 @@ test('a folder with audio is music: its covers, booklets and archives never beco
   await comics.setFolders([at])
   await comics.settled()
   assert.deepEqual(comics.volumes.map((v) => v.series).sort(), ['Extra', 'Folder of pages', 'Lamp', 'Sung'])
-  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 0, cloud: 0 }])
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, volumes: 4, others: 0, broken: 0, cloud: 0 }])
   await comics.setFolders([join(at, 'Music')])
   await comics.settled()
   assert.deepEqual([comics.volumes, comics.status().folders.map((f) => f.trouble)], [[], [null]], 'a folder of music alone has nothing wrong with it')

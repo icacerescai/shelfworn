@@ -7,7 +7,7 @@ import { LANGUAGES, WORDS } from './words.js'
 
 /** @typedef {import('../server/library/library.mjs').Status} Status */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
-/** @typedef {{ path: string, on: boolean, says: string, wrong: boolean }} Line */
+/** @typedef {{ path: string, on: boolean, says: string, wrong: boolean, lost?: boolean, empty?: boolean }} Line `lost`: nobody can go into it now; `empty`: it has no music */
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const dialog = /** @type {HTMLDialogElement} */ ($('music'))
@@ -218,15 +218,27 @@ function add(folder, on = true) {
 function lineOf({ path, trouble, closed, skipped = [] }) {
   const problem = trouble ? words[/** @type {const} */ (`folder_${trouble}`)] : closed ? fill(words.folders_closed, { n: closed }) : ''
   const links = skipped.map((link) => fill(words.folder_link_skipped, { path: link }))
-  return { path, on: true, says: [problem, ...links].filter(Boolean).join(' '), wrong: Boolean(trouble || links.length) }
+  return { path, on: true, says: [problem, ...links].filter(Boolean).join(' '), wrong: Boolean(trouble || links.length), lost: trouble === 'away' || trouble === 'closed', empty: trouble === 'empty' }
 }
 
 /** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<{ phase: string, volumes: number, folders: unknown[] } | null>} */
 const comicsTold = () => fetch('/api/comics', { method: 'POST', body: '{}' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-/** The first folders chosen are the whole collection's: comics and books are looked for in them too, unless theirs were chosen apart. @param {string[]} folders */
-async function shareWithComics(folders) {
+/** What is added here is looked through for comics and books too, as the panel says, beside the folders they have. @param {string[]} added */
+async function shareWithComics(added) {
+  const told = added.length ? await comicsTold() : null
+  if (told?.folders) await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: [...told.folders.map((f) => f.path), ...added] }) }).catch(() => null)
+}
+/** A folder with no music can have comics or books: then that is what it says, and nothing is wrong with it. @param {number} mine */
+async function sayVolumes(mine) {
+  if (!lines.some((l) => l.empty)) return
   const told = await comicsTold()
-  if (told?.folders?.length === 0) await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders }) }).catch(() => null)
+  if (mine !== turn) return
+  const has = new Map(told?.folders?.map((f) => [f.path, f.volumes ?? 0]))
+  for (const line of lines.filter((l) => l.empty && has.get(l.path))) {
+    const n = Number(has.get(line.path))
+    Object.assign(line, { says: n === 1 ? words.comics_volume : fill(words.comics_volumes, { n }), wrong: false, empty: false })
+  }
+  draw()
 }
 /** Whether there are comics or books to show, waiting while they are read. @param {number} mine */
 async function comicsFound(mine) {
@@ -281,6 +293,7 @@ async function follow(mine, version, closeIfSame = false) {
 }
 
 let following = false
+      void sayVolumes(mine)
 /** Says how the lookups go for as long as the panel is open and they are on. */
 async function followLookups() {
   if (following) return
@@ -342,6 +355,7 @@ export async function openMusic(to, version) {
   // time with nothing found it stays on the heading: there is more than one way on, and Enter is to take none of them.
   const unmoved = [document.body, dialog, $(version === null ? 'music-title' : 'choose')].includes(/** @type {HTMLElement} */ (document.activeElement))
   if (!busy && unmoved && (any || version !== null)) $(any ? 'done' : document.body.classList.contains('controller-connected') ? 'browse' : 'choose').focus()
+  void sayVolumes(mine)
 }
 
 /** The discs on screen when the panel was opened. @type {number | null} */
@@ -437,9 +451,9 @@ $('done').addEventListener('click', async () => {
     }
   }
   try {
-    const first = !savedFolders.length
+    const added = chosen.filter((p) => !savedFolders.includes(p.toLowerCase()))
     await ask('/folders', { folders: chosen })
-    if (first && onScreen === null) await shareWithComics(chosen)
+    await shareWithComics(added)
   } catch {
     if (mine !== turn) return
     busy = false

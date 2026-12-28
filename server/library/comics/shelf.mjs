@@ -256,7 +256,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const of = files.filter((f) => f.root === root).map((f) => known.get(f.path)?.trouble)
       const locked = of.filter((t) => t === 'protected').length
       const huge = of.filter((t) => t === 'too_large').length
-      Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}) })
+      const shown = of.length - of.filter(Boolean).length
+      Object.assign(says, { ...(shown ? { volumes: shown } : {}), others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}), ...(few.length ? { left: few } : {}) })
     }
     troubles = found
     build(files)
