@@ -1,5 +1,5 @@
 // Motion of a case of two: the first tray glides when the other CD begins to sound (it does not pop), and the
-// ring that tells the place never shows on a closed classic case.
+// ring that tells the place never shows on a closed classic case. And the paper of its spine is as wide as the spine.
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -20,6 +20,16 @@ const collection = /** @type {any} */ ({ ...pretendCollection(12, { doubleEvery:
 const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection, query: 'auto', open: true })
 try {
   await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 90000 })
+  // The case of two is deeper, and its paper reaches both sides: drawn, not its last column over and over.
+  const [one, two] = await page.evaluate(async () => {
+    const { blankCover, spineLabel } = await import(/** @type {string} */ ('/src/art.js'))
+    return [1, 2].map((discs) => {
+      const album = { id: 'two', artist: 'Somebody', title: 'Record', year: 2026, tracks: 10, discs, hasCover: false }
+      const { width, height } = spineLabel(blankCover(album), album)
+      return { width, height }
+    })
+  })
+  assert.ok(two.width > one.width * 2 && two.height === one.height, `the paper of a case of two is as wide as its spine: ${two.width} against ${one.width}`)
   await page.evaluate(() => { const c = /** @type {any} */ (window).cds; c.freeze(false); c.skin.set('classic'); return c.choose(2) })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
   // A closed classic case shows no ring.
