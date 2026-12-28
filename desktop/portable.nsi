@@ -64,6 +64,12 @@ Function .onInit
     SetErrorLevel 0
     Quit
   ${EndIf}
+  ; The first one may have ended between one look and the other.
+  ${If} ${FileExists} "$app\${APP_EXECUTABLE_FILENAME}"
+    Call Open
+    SetErrorLevel 0
+    Quit
+  ${EndIf}
 FunctionEnd
 
 Section
@@ -89,11 +95,12 @@ Section
 
   InitPluginsDir
   SetCompress off
-  File "/oname=$PLUGINSDIR\app.7z" "${APP_64}"
+  ; Always the same name: one that was closed by force leaves it there, and the next one writes over it and takes it away.
+  File "/oname=$TEMP\Shelfworn-Portable.7z" "${APP_64}"
   SetCompress auto
   SetOutPath "$app.new"
-  Nsis7z::Extract "$PLUGINSDIR\app.7z"
-  Delete "$PLUGINSDIR\app.7z"
+  Nsis7z::Extract "$TEMP\Shelfworn-Portable.7z"
+  Delete "$TEMP\Shelfworn-Portable.7z"
   ; Out of the folder that is to be renamed. Not to $EXEDIR: at the root of a drive that is "E:", which is wherever one already is on it.
   SetOutPath $PLUGINSDIR
 

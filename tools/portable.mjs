@@ -1,5 +1,5 @@
 // The portable, as a person has it: the one file in a folder, opened with nothing installed, twice, beside an installed
-// one, where nothing can be written, and on a drive that gets another letter.
+// one, where nothing can be written, on a drive that gets another letter, and closed by force while it unpacks.
 //
 //   node tools/portable.mjs [dist/Shelfworn-Portable.exe] [--beside dist/win-unpacked/Shelfworn.exe]
 //
@@ -103,6 +103,34 @@ try {
   assert.equal(await it.page.evaluate(() => localStorage.getItem('volume')), '0.33')
   assert.deepEqual(JSON.parse(await readFile(join(stick, 'Shelfworn-data', 'settings.json'), 'utf8')).folders, [`${letters[1]}\\Music`])
   step('with another letter for its drive the same discs are there, with what was kept of them')
+  await it.close()
+  await wait(500)
+
+  // A folder called as people call them. Closed by force in the middle of the first time, and then opened twice at once.
+  const named = join(dir, 'Música & cómics de Íñigo (100%)')
+  await mkdir(named)
+  const file = join(named, 'Shelfworn Portable & más.exe')
+  await copyFile(built, file)
+  const apps = join(named, 'Shelfworn-data', 'app')
+  const env = { ...process.env, SHELFWORN_HIDDEN: '1', LOCALAPPDATA: local, SHELFWORN_DATA: '' }
+  const cut = spawn(file, ['/S'], { env })
+  const over = new Promise((resolve) => cut.on('exit', resolve))
+  const half = async () => (await readdir(apps).catch(() => /** @type {string[]} */ ([]))).find((name) => name.endsWith('.new'))
+  for (const end = performance.now() + 30000; !existsSync(join(apps, (await half()) ?? '-', 'Shelfworn.exe')); await wait(5)) assert.ok(performance.now() < end && cut.exitCode === null, 'it was never caught unpacking')
+  cut.kill('SIGKILL')
+  await over
+  assert.deepEqual((await readdir(apps)).filter((name) => !name.endsWith('.new')), [], 'it was over before it was closed: nothing was tried')
+  const second = wait(300).then(() => spawn(file, ['/S'], { env })).then((twin) => new Promise((resolve) => twin.on('exit', resolve)))
+  it = await openProgram({ program: file, flags: ['/S', ...software], env: { LOCALAPPDATA: local, SHELFWORN_DATA: '' }, launched: true })
+  opened.push(it)
+  assert.equal(await second, 0)
+  await it.page.waitForSelector('#music[open]', { timeout: 30000 })
+  await wait(2000)
+  assert.deepEqual(await readdir(apps), [version], 'one program, whole, and nothing half done')
+  assert.ok(!existsSync(join(tmpdir(), 'Shelfworn-Portable.7z')), 'what it unpacks from is still there')
+  assert.deepEqual((await readdir(named)).sort(), ['Shelfworn Portable & más.exe', 'Shelfworn-data'])
+  assert.deepEqual(await ours(), [])
+  step('closed by force while it unpacks, and then opened twice at once, it comes out whole, in a folder with spaces, accents and an &')
   await it.close()
   await wait(500)
 

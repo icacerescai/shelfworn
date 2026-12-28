@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { followDrive, moved, portableAt } from '../desktop/portable.mjs'
-import { ownDrive, pathId, pathKey } from '../server/library/model.mjs'
+import { readFileSync } from 'node:fs'
+import { openComics } from '../server/library/comics/shelf.mjs'
+import { buildModel, ownDrive, pathId, pathKey } from '../server/library/model.mjs'
+import { idsOf } from './fixtures/ids.mjs'
 
 test('a portable is told by where it runs, and keeps everything beside the file that was opened', () => {
   assert.deepEqual(portableAt('E:\\Music\\Shelfworn-data\\app\\0.5.2-0123456789ab\\Shelfworn.exe', { SHELFWORN_LAUNCHER: 'E:\\Music\\My Shelfworn.exe' }),
@@ -56,4 +59,50 @@ test('what is on the drive of a portable keeps its id with another letter, and o
   assert.equal(pathId('F:\\Music\\A'), id)
   assert.equal(pathId('C:\\Music\\A'), other)
   assert.notEqual(id, other)
+})
+
+// Taken from the code of the published 0.5.1, commit 0577eb6. Covers, wear and reading positions are kept by these.
+const IDS_051 = {
+  'discs': [
+    'lG4ktPUzwWwbS tywOI-_p1ErVp tNyG2SVgoSJuj',
+    'lJ2Rm7DKLVzWJ tnfWHhSvNc6pq',
+    'ld_X3Q41G22u- toa7n1ZGcf1tE',
+    'lduoM8HxvV0Oz twAHEl387BzI_',
+    'let2lB0Sxyqe- tOO9-YfYC4ia_ tMU-79_qkAYQm',
+    'lh8lyulhUptyF tDv35LtQe47b3',
+    'ljP630mtKj50E t7DHZc8ZqDMEr',
+    'lm63crU4_bQcV teDkgT8EkA15J tIhEamZEPa6WQ',
+    'lnF-bYz6jl-gU tYtFJFMCCAam-',
+    'lo2PRmPet6MKs tFLmaFFcLujFY',
+    'loISu3fhuCQle tG6J61Df6Ssqj',
+    'ltollTcikZFiE tYLTs_z_725Dw tIwEhp1cmkzlc',
+    'luQKGqYnhDK0j tC1gu27VggTY8 tlaYTWNtGukyZ',
+    'luVj-GuJYjw9P tBk3vck5lwQUN',
+    'lz7_4nHjZ9ZZW t25SLaAXXiv7G'
+  ],
+  'volumes': {
+    'C:\\Comics': '3a5712375288aebf',
+    'D:\\': 'b2be69ce924bf3f2',
+    '\\\\nas\\comics': 'cab80e37139f0074',
+    '/storage/emulated/0/Comics': 'a7c090b00f282128'
+  }
+}
+const READER = Number(/^const READER = (\d+)/m.exec(readFileSync(new URL('../server/library/comics/shelf.mjs', import.meta.url), 'utf8'))?.[1])
+
+test('with nothing installed as a portable, every disc, track and volume has the id it had in 0.5.1', async (t) => {
+  t.after(() => ownDrive(''))
+  const same = async (/** @type {string} */ why) => {
+    const { discs, volumes } = await idsOf({ buildModel, openComics, reader: READER })
+    assert.deepEqual(discs, IDS_051.discs, why)
+    assert.ok(Object.keys(volumes).length > 0)
+    for (const [root, id] of Object.entries(volumes)) assert.equal(id, /** @type {Record<string, string>} */ (IDS_051.volumes)[root], `${root}: ${why}`)
+  }
+  await same('no drive was ever said')
+  ownDrive('')
+  await same('there is none')
+  ownDrive('z:')
+  await same('a portable on a drive that has none of it')
+  ownDrive('d:')
+  const { discs } = await idsOf({ buildModel, openComics, reader: READER })
+  assert.equal(discs.filter((id) => !IDS_051.discs.includes(id)).length, 3, 'only what is on the drive of the portable has others: this check sees a change when there is one')
 })
