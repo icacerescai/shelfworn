@@ -16,6 +16,22 @@
 .text-reader.open {
   opacity: 1;
 }
+/* It takes the place of a volume with the same words: those must not be seen twice, so only what the volume has not fades in. */
+.text-reader.worn {
+  transition: none;
+}
+.text-reader.worn.open {
+  animation: text-table 0.2s ease;
+}
+.text-reader.worn.open :is(.text-reader-gutter, .text-reader-edge, .text-reader-foot) {
+  animation: text-shade 0.2s ease;
+}
+@keyframes text-table {
+  from { background-color: transparent; }
+}
+@keyframes text-shade {
+  from { opacity: 0; }
+}
 /* The volume opens meanwhile, and is the hand's. */
 .text-reader:not(.open) {
   pointer-events: none;
@@ -224,6 +240,8 @@
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   text-rendering: optimizeLegibility;
 }
+/* Until it is seen it is laid out, and painted, at its page and in its place: not on the way there. */
+.text-reader:not(.open) :is(.text-reader-flow, .text-reader-edge),
 .text-reader.still .text-reader-flow {
   transition: none;
 }

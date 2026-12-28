@@ -10,12 +10,14 @@ import { zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-late-'))
+// No two pages are alike, so that one is not taken for another.
+const LINES = ['Written for this', 'a river at night', 'four', 'the long way home', 'rain', 'nobody else was awake', 'and then']
 const entry = (/** @type {string} */ name, /** @type {string} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
 await writeFile(join(root, 'Made Up.epub'), zipOf([
   entry('mimetype', 'application/epub+zip'),
   entry('META-INF/container.xml', '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
   entry('book.opf', '<package><metadata><title>Made Up</title></metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine page-progression-direction="ltr"><itemref idref="one"/></spine></package>'),
-  entry('one.xhtml', `<html><body>${'<p>Written for this.</p>'.repeat(200)}</body></html>`)
+  entry('one.xhtml', `<html><body>${Array.from({ length: 200 }, (_, i) => `<p>${LINES[i % 7]} ${LINES[(i * 3 + 1) % 5]} ${i}.</p>`).join('')}</body></html>`)
 ]))
 const app = await openApp({ discs: 6, folders: [root] })
 try {
@@ -101,6 +103,53 @@ try {
   await act('back')
   await until("s.holds === 'hand' && s.out.phase === 'held'")
   console.log('  ok  it opens at the page it was left at')
+
+  // The volume opens with the words of that page on, and they are just where the reader has them: the change from one to the other is not seen.
+  await read()
+  await wait(400)
+  const seen = async () => (await page.screenshot({ encoding: 'base64' }))
+  const live = await seen()
+  await page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    Object.assign(/** @type {HTMLElement} */ (document.querySelector('.text-reader')).style, { transition: 'none', animation: 'none', opacity: '0' })
+    cds.freeze(true)
+    cds.render()
+  })
+  const worn = await seen()
+  const lies = await page.evaluate(async (/** @type {string[]} */ shots) => {
+    const box = /** @type {HTMLElement} */ (document.querySelector('.text-reader-sheet')).getBoundingClientRect()
+    // Lines of words from the middle of each page, away from whatever else is on the screen.
+    const [w, h, far] = [Math.round(box.width * 0.3), Math.round(box.height * 0.3), 6]
+    const grey = await Promise.all(shots.map(async (shot) => {
+      const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (c) => c.charCodeAt(0))], { type: 'image/png' }))
+      const g = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(picture.width, picture.height).getContext('2d'))
+      g.drawImage(picture, 0, 0)
+      return (/** @type {number} */ x, /** @type {number} */ y) => {
+        const { data } = g.getImageData(x, y, w, h)
+        const light = Array.from({ length: w * h }, (_, i) => data[i * 4 + 1])
+        const middle = light.reduce((sum, v) => sum + v, 0) / light.length
+        return light.map((v) => v - middle)
+      }
+    }))
+    return [0.1, 0.6].map((part) => {
+      const [x, y] = [Math.round(box.left + box.width * part), Math.round(box.top + box.height * 0.35)]
+      const right = grey[0](x, y)
+      let best = { alike: -1, x: 0, y: 0 }
+      for (let dy = -far; dy <= far; dy++) for (let dx = -far; dx <= far; dx++) {
+        const other = grey[1](x + dx, y + dy)
+        let [both, one, two] = [0, 0, 0]
+        for (let i = 0; i < right.length; i++) { both += right[i] * other[i]; one += right[i] ** 2; two += other[i] ** 2 }
+        const alike = both / Math.sqrt(one * two || 1)
+        if (alike > best.alike) best = { alike: Number(alike.toFixed(2)), x: dx, y: dy }
+      }
+      return best
+    })
+  }, [live, worn])
+  assert.ok(lies.every(({ alike, x, y }) => alike > 0.5 && Math.abs(x) <= 1 && Math.abs(y) <= 1), `the words of the volume are not those of the reader, or not in their place: ${JSON.stringify(lies)}`)
+  await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.text-reader')).style.cssText += ';transition:;animation:;opacity:'; /** @type {any} */ (window).cds.freeze(false) })
+  await act('back')
+  await until("s.holds === 'hand' && s.out.phase === 'held'")
+  console.log(`  ok  the volume has the words of the reader, and in their place: ${lies.map(({ alike, x, y }) => `${alike} at ${x}, ${y}`).join('; ')}`)
 
   await openBook()
   await act('back')

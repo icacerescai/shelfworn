@@ -9,6 +9,7 @@ import { paperIn, TASTES } from './reader/light.js'
 import { createOpener } from './reader/opener.js'
 import { createPaper } from './reader/paper.js'
 import { insideOf, nameCover, outsideOf, shapeOf } from './volume/dress.js'
+import { sheetIn } from './volume/geometry.js'
 import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
 import { standing, stepThickness } from './volume/stand.js'
@@ -27,8 +28,8 @@ import { createVolumeObject, makeTexture } from './volume/volume.js'
 /**
  * One that is out of the row, or on its way. `at`: the page it opens at; `held`: a hand is turning it now; `reads`: it was asked to open, each time another; `ready`: all
  * that the reader needs is there; `known`: the page it opens at and the print of its pages are on their way, or there; `near`: it wears the cover made for the hand;
- * `print`: the pages it is open at, for its paper.
- * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, shuts: boolean, lands: boolean, comes: () => void }} Out `shuts`, `lands`: it has been heard to shut, and to go back in
+ * `print`: the pages it is open at, for its paper; `fit`: of a book of text, where in the window its reader has them, by parts of it from the middle.
+ * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, fit: import('./volume/motion.js').Fit | null, shuts: boolean, lands: boolean, comes: (worn: boolean) => void }} Out `shuts`, `lands`: it has been heard to shut, and to go back in
  */
 
 /** All that one is made of, once it has been drawn. @typedef {{ item: Item, body: import('./volume/metrics.js').Volume & { rtl: boolean }, outside: Outside, marks?: import('./worn.js').VolumeWearPixels }} Dressed */
@@ -710,7 +711,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const again = back.find((o) => o.slot === slot && o.item.id === item.id)
     back = back.filter((o) => o !== again)
     /** @type {Out} */
-    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, shuts: true, lands: false, comes: () => {} }
+    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, fit: null, shuts: true, lands: false, comes: () => {} }
     out = mine
     beginTake(mine.state)
     mine.lands = false
@@ -807,7 +808,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   /** Whether it is as good as open: the rest of its way is not seen, and waiting for it is. @param {import('./volume/motion.js').OpenState} s */
   const nearlyOpen = ({ phase, near, cover, covers }) => phase === 'open' || (phase === 'opening' && near > 0.97 && cover > covers - 0.04)
   /** The pages of a picture of the reader, for the volume. @param {import('./reader/reader.js').Last} last */
-  function printOf({ canvas, before, after }) {
+  function printOf({ canvas, before, after }, o = /** @type {Out | null} */ (null)) {
     // Not with more pixels than the shelf is drawn with: on a telephone copying them all takes longer than the book does to shut.
     const k = Math.min(1, stage().size.x / canvas.width)
     const cut = (/** @type {import('./reader/reader.js').Rect | null} */ r) => {
@@ -816,7 +817,19 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       paper.getContext('2d')?.drawImage(canvas, r.x, r.y, r.width, r.height, 0, 0, paper.width, paper.height)
       return paper
     }
-    return { before: cut(before), after: cut(after) }
+    // The next page is on paper a little smaller than the cover. Words are read there, and may not change size when the reader comes.
+    const paper = o?.item.volume.mode === 'text' ? objects.get(o.item.id)?.object.metrics : null
+    const { x, y, width, height } = paper ? sheetIn(paper) : { x: 0, y: 0, width: 1, height: 1 }
+    const next = after && { x: after.x + x * after.width, y: after.y + y * after.height, width: width * after.width, height: height * after.height }
+    return { before: cut(before), after: cut(next) }
+  }
+  /** Where the pages of a book of text are, for the volume to be just there. @param {Out} o @param {import('./reader/reader.js').Last} last */
+  function fitOf(o, { canvas, before, after }) {
+    const book = [before, after].filter((r) => r !== null)
+    if (o.item.volume.mode !== 'text' || !book.length) return null
+    const [left, right] = [Math.min(...book.map((r) => r.x)), Math.max(...book.map((r) => r.x + r.width))]
+    const { y, height } = book[0]
+    return { x: (left + right) / 2 / canvas.width - 0.5, y: 0.5 - (y + height / 2) / canvas.height, height: height / canvas.height, tall: height / book[0].width }
   }
   /** The table the reader's book lay on goes out around the volume, which is already on its way. @param {import('./reader/reader.js').Last} last */
   function fadeTable({ canvas, before, after }) {
@@ -854,11 +867,13 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       closed: (last) => closed(o, last),
       printed(last) {
         if (over(o, reads)) return
-        o.print = printOf(last)
+        o.print = printOf(last, o)
+        o.fit = fitOf(o, last)
         wear(o)
         wake()
       },
-      comes: new Promise((resolve) => { o.comes = resolve })
+      comes: new Promise((resolve) => { o.comes = resolve }),
+      pixels: () => Math.min(devicePixelRatio, stage().size.x / innerWidth)
     })
     // That of a book is only asked for now: the person may have gone back meanwhile, and even be opening it again.
     if (over(o, reads)) return opened.end()
@@ -893,7 +908,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     if (!seen) return shut(o)
     o.at = at
     o.two = before !== null || innerWidth > innerHeight * TWO
-    o.print = printOf(last)
+    o.print = printOf(last, o)
+    o.fit = fitOf(o, last)
     fadeTable(last)
     o.shuts = false
     if (objects.get(o.item.id)?.rtl !== rtl) {
@@ -956,7 +972,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       return false
     })
     if (back.length !== was) moving = true
-    if (out && nearlyOpen(out.state)) out.comes()
+    // Open at its words, the volume stops first: two of each would be seen, one over the other. Shut, with its cover to the front, there are none.
+    if (out && out.item.volume.mode === 'text' && out.state.covers ? out.fit && out.state.phase === 'open' : out && nearlyOpen(out.state)) out?.comes(Boolean(out.state.covers))
     // That of a book of text is made as its cover opens: its pages are for the volume first.
     if (out?.ready && !reader && (out.item.volume.mode === 'text' || nearlyOpen(out.state))) {
       const [o, { reads }] = [out, out]
@@ -1056,8 +1073,9 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const single = !o.two || !o.state.covers
       // In front it is as wide as its pages are, and not as its kind usually is: they lie just where the reader has them.
       const page = o.print.after ?? o.print.before
-      const wide = page ? Math.min(1.3, Math.max(0.75, metrics.height / metrics.width / (page.height / page.width))) : 1
-      const [own, frame] = [{ ...liveMetrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 0.98, sideways: handheld && eye.aspect > 1.2 }]
+      const tall = o.fit?.tall ?? (page ? page.height / page.width : 0)
+      const wide = tall ? Math.min(1.3, Math.max(o.fit ? 0.5 : 0.75, metrics.height / metrics.width / tall)) : 1
+      const [own, frame] = [{ ...liveMetrics, width: metrics.width * wide }, { ...eye, singlePage: single, margin: o.two ? FILLS : 0.98, fit: o.fit, sideways: handheld && eye.aspect > 1.2 }]
       depth = Math.min(readingTarget(own, frame).z, holdingTarget(liveMetrics, frame).z)
       const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, liveMetrics, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT, reads: own })
       const k = Math.min(1, Math.max(0, o.state.turn))
