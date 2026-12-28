@@ -43,9 +43,18 @@ npm run portable   # dist/Shelfworn-Portable.exe, out of what the installer was 
 
 The program and the Android app can look for a newer version, ask once, and put it in place. **It is off in what is published**: `shelfwornUpdates` in the packaged `package.json` says where the list is and which keys are good, and without it there is no button and no request. On Android the same goes for `UPDATES_LIST`, which only a debug build can have.
 
-- `desktop/update-list.mjs` reads the list, `Shelfworn-update.json`: the version, and the size and SHA-256 of each file, signed. `desktop/updater.mjs` does the steps on Windows, `Updates.kt` on Android, and `src/updates.js` draws them.
+- `desktop/update-list.mjs` reads the list, `updates/latest.json`: the version, and the size and SHA-256 of each file, signed. `desktop/updater.mjs` does the steps on Windows, `Updates.kt` on Android, and `src/updates.js` draws them.
 - `node tools/sign-update.mjs` makes the key and signs the list of a version. The key has a password, stays with whoever publishes, and is never on GitHub.
 - `node tools/update.mjs portable` makes two versions with a key of that run and updates one to the other; `setup` does it with the installer, only where Shelfworn never was. `tools/android-update.mjs` does it on an emulator. GitHub runs the three.
+
+The list is on `main`, and is read from `raw.githubusercontent.com`. It is not a file of the release because GitHub shows how many times each of those was downloaded, and with a daily look that would count the installations in public.
+
+Once it is on, each version ends with these steps. The files are published first, because an app that reads the list may download them at once.
+
+1. Download the installer, the portable and the signed APK from the draft release into an empty folder, and look at their SHA-256.
+2. With the version's tag checked out and `SHELFWORN_KEY_PASSWORD` set, run `node tools/sign-update.mjs --key <key.pem> --code <versionCode> <folder>`. It writes `updates/latest.json`.
+3. Publish the release.
+4. Take `updates/latest.json` to `main` in a pull request of its own, and merge it once the check `all` has passed. From then on people are asked.
 
 ## The Android app
 

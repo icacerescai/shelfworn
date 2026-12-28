@@ -1,4 +1,4 @@
-// What says that there is a newer Shelfworn: Shelfworn-update.json, signed by whoever publishes it. Nothing it says is
+// What says that there is a newer Shelfworn: updates/latest.json, signed by whoever publishes it. Nothing it says is
 // looked at until its signature is known to be good. tools/sign-update.mjs writes it; Updates.kt reads the same on a phone.
 import { createPublicKey, verify } from 'node:crypto'
 

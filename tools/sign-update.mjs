@@ -4,10 +4,11 @@
 //   node tools/sign-update.mjs --new-key <key.pem>                     makes a key, with the password in SHELFWORN_KEY_PASSWORD
 //   node tools/sign-update.mjs --key <key.pem> --code 9 <folder>       signs what is in the folder: the installer, the portable and the APK
 //
-// It leaves Shelfworn-update.json in the folder, with the version of package.json, to be put in the release with them.
+// It writes updates/latest.json here, with the version of package.json, to be put on main once those files are published:
+// docs/building.md has the steps. It is not a file of the release, because GitHub counts in public who downloads those.
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -50,7 +51,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
     const text = sealed(await listOf(folder, version, values.code ? Number(values.code) : undefined), key)
     openList(text, [publicOf(key)])
-    await writeFile(join(folder, 'Shelfworn-update.json'), text)
+    const to = new URL('../updates/latest.json', import.meta.url)
+    await mkdir(new URL('.', to), { recursive: true })
+    await writeFile(to, text)
     console.log(Buffer.from(JSON.parse(text).list, 'base64').toString('utf8'))
   }
 }

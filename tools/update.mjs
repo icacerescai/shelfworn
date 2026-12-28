@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path'
 import { openProgram } from './app.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { listOf, publicOf, sealed } from './sign-update.mjs'
+import { isRead, openReading, places, shutReading, writeReading } from './update-reading.mjs'
 
 const what = process.argv[2]
 assert.ok(what === 'portable' || what === 'setup', 'portable or setup?')
@@ -41,7 +42,7 @@ async function build(version) {
     const { status, stdout, stderr } = spawnSync(process.execPath, ['node_modules/electron-builder/cli.js', '--win', '--publish', 'never', '--config', config, ...args], { encoding: 'utf8', env: { ...process.env, ELECTRON_BUILDER_COMPRESSION_LEVEL: '1' } })
     assert.equal(status, 0, `${stdout}\n${stderr}`)
   }
-  const source = { list: `http://127.0.0.1:${PORT}/latest/Shelfworn-update.json`, files: `http://127.0.0.1:${PORT}/v{version}/{name}`, keys: [publicOf(ours)] }
+  const source = { list: `http://127.0.0.1:${PORT}/updates/latest.json`, files: `http://127.0.0.1:${PORT}/v{version}/{name}`, keys: [publicOf(ours)] }
   const program = join(to, 'program.json')
   await writeFile(program, JSON.stringify({ extends: 'electron-builder.yml', directories: { output: to, buildResources: 'desktop' }, extraMetadata: { version, shelfwornUpdates: source } }))
   run(program, '--dir')
@@ -58,7 +59,7 @@ const page = { list: '', file: Buffer.alloc(0), /** Half of the file waits for i
 const asked = []
 const server = createServer(({ url = '', headers }, answer) => {
   asked.push(`${url} ${headers['user-agent']} ${headers.cookie ?? ''}`.trim())
-  if (url.startsWith('/latest/')) return void answer.end(page.list)
+  if (url.startsWith('/updates/')) return void answer.end(page.list)
   const { file, rest } = page
   answer.write(file.subarray(0, file.length >> 1))
   void rest.then(() => answer.end(file.subarray(file.length >> 1)))
@@ -79,6 +80,7 @@ try {
   }
   await mkdir(join(music, 'Heard'))
   await writeFile(join(music, 'Heard', '01 Long.wav'), wavFile(300)) // it goes on for all that is looked at meanwhile
+  await writeReading(join(music, 'To read'))
   const home = join(dir, 'Mi música & más')
   await mkdir(home)
   const launcher = join(home, 'My Shelfworn.exe')
@@ -90,6 +92,8 @@ try {
     ? { program: launcher, flags: ['/S', ...software], env: { LOCALAPPDATA: join(dir, 'local'), SHELFWORN_DATA: '' }, launched: true }
     : { program: installed, flags: software, env: { SHELFWORN_DATA: '' } })
   const eval_ = (/** @type {string} */ text) => Promise.race([/** @type {NonNullable<typeof it>} */ (it).page.evaluate(text), wait(20000).then(() => { throw new Error(`the page did not answer: ${text}`) })])
+  /** @type {import('./update-reading.mjs').Run} */
+  const inPage = (what, ...args) => /** @type {NonNullable<typeof it>} */ (it).page.evaluate(/** @type {any} */ (what), ...args)
   const press = (/** @type {string} */ what) => eval_(`document.querySelector(${JSON.stringify(what)}).click()`)
   const [ROW, YES, NO] = ['.update-btn', '.update-card .main', '.update-card button:not(.main)']
   /** What the question says, empty while there is none. */
@@ -167,7 +171,7 @@ try {
 
   await again()
   assert.match(await until(card, /Shelfworn 9\.9\.9 is ready\. Update now\?/), /Update\s+Not now/)
-  assert.deepEqual(asked, ['/latest/Shelfworn-update.json Shelfworn'], 'who asks says only its name, and nothing is downloaded yet')
+  assert.deepEqual(asked, ['/updates/latest.json Shelfworn'], 'who asks says only its name, and nothing is downloaded yet')
   await wait(1000) // it comes in slowly
   await it.page.screenshot({ path: join(out, 'question.png') })
   await press(NO)
@@ -218,8 +222,13 @@ try {
   page.file = file
   let arrive = () => {}
   page.rest = new Promise((resolve) => { arrive = () => resolve(undefined) })
-  await press(ROW)
+  await openReading(inPage, 'comics')
+  await eval_("void window.shelfworn.updates.ask('look')")
+  await until(row, /Update to Shelfworn/)
+  await quiet('it asked over an open comic')
+  await shutReading(inPage)
   await until(card, /Update now/)
+  step('with a comic open it does not ask, and once it is shut it does')
   await press(YES)
   await until(card, /: [1-5]\d%/)
   await press(NO)
@@ -237,9 +246,26 @@ try {
   assert.ok(await eval_('window.cds.now.playing'), 'the music did not go on')
   step('with music playing it goes on downloading, and does not close')
 
+  // The music lasts until each is open: what stops the update then is only that.
+  for (const shelf of /** @type {const} */ (['comics', 'books'])) {
+    if (shelf === 'books') {
+      await press('#menu .main-play')
+      await until(() => inPage(() => String(/** @type {any} */ (window).cds.now.playing)), /true/)
+      await shutReading(inPage)
+    }
+    await openReading(inPage, shelf)
+    await press('#menu .main-play')
+    await until(() => inPage(() => String(/** @type {any} */ (window).cds.now.playing)), /false/)
+    await quiet(`it asked with ${shelf} open`)
+    assert.ok(await isRead(inPage), `${shelf}: it is no longer open`)
+    assert.match(await row(), /is downloaded/)
+  }
+  const left = await places(inPage)
+  step('with a comic or a book open, and no music, it does not close')
+
   const gone = new Promise((resolve) => it?.browser.once('disconnected', resolve))
-  await press('#menu .main-play')
-  await gone
+  await shutReading(inPage).catch(() => {}) // it may go before it answers
+  await Promise.race([gone, wait(60000).then(() => { throw new Error('it did not close once the book was shut') })])
   it = null
   const running = () => shell(`Get-CimInstance Win32_Process -Filter "Name='Shelfworn.exe'" | Where-Object { $_.Path -like '${what === 'portable' ? join(data, 'app', `${NEW}-*`) : installed}' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object ProcessId`)
   const from = performance.now()
@@ -255,13 +281,14 @@ try {
   await wait(3000)
   spawnSync('taskkill', ['/PID', id.split(/\s/)[0], '/T'])
   for (const end = performance.now() + 15000; running(); await wait(200)) if (performance.now() > end) spawnSync('taskkill', ['/PID', id.split(/\s/)[0], '/T', '/F'])
-  step('once the music stops it closes, and the new one opens by itself')
+  step('once the book is shut it closes, and the new one opens by itself')
 
   it = await open()
   await shelf()
   assert.equal(await eval_('window.shelfworn.version'), NEW)
   assert.deepEqual(await known(), ids)
   assert.deepEqual(await it.page.evaluate(got), ['0.21', 77])
+  assert.deepEqual(await places(inPage), left, 'where the comic and the book were left')
   assert.deepEqual(JSON.parse(await readFile(join(data, 'settings.json'), 'utf8')), JSON.parse(settings))
   assert.ok(!existsSync(join(data, 'window', 'update')), 'what was downloaded is still there')
   await press(ROW)

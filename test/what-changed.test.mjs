@@ -6,7 +6,7 @@ import { GROUPS, groupsFor } from '../tools/what-changed.mjs'
 const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
 test('a change runs what it can break', () => {
-  assert.deepEqual(groupsFor(['docs/guide.md', 'README.md', 'test/hud.test.mjs']), [])
+  assert.deepEqual(groupsFor(['docs/guide.md', 'README.md', 'test/hud.test.mjs', 'updates/latest.json']), [])
   assert.deepEqual(groupsFor(['.github/workflows/installer.yml', 'tools/checked-on-main.mjs', 'tools/zoom-cost.mjs']), [])
   assert.deepEqual(groupsFor(['web/index.html']), ['site'])
   assert.deepEqual(groupsFor(['eslint.config.js', '.gitignore']), [])

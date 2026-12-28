@@ -209,7 +209,8 @@ export function createUpdates({ icon, busy, bridge = /** @type {{ shelfworn?: { 
     state = next
     if (state.at === 'trouble' || state.at === 'found') agreed = false
     // Android came back without having let it: the question is there again, and it is not left waiting.
-    if (state.at === 'allow' && was !== 'allow') open()
+    // And before the window goes, it is said why, and nothing else can be begun.
+    if ((state.at === 'allow' && was !== 'allow') || state.at === 'installing') open()
     // A no to Android's own question is a no here too.
     if (state.at === 'found' && !state.ask && was !== 'found') card.close()
     show()

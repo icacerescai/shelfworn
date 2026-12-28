@@ -24,7 +24,7 @@ async function place(t, how = {}) {
   const page = { sealed: how.sealed ?? sealed(list(), ours), file: how.file ?? program, cut: how.cut ?? Infinity }
   const server = createServer(({ url = '', headers }, answer) => {
     asked.push({ url, agent: headers['user-agent'], cookie: headers.cookie })
-    if (url === '/latest/Shelfworn-update.json') return void setTimeout(() => answer.end(page.sealed), how.slow ?? 0)
+    if (url === '/updates/latest.json') return void setTimeout(() => answer.end(page.sealed), how.slow ?? 0)
     if (page.cut === Infinity) return void answer.end(page.file)
     answer.writeHead(200, { 'content-length': page.file.length })
     answer.write(page.file.subarray(0, page.cut), () => answer.destroy())
@@ -44,7 +44,7 @@ async function place(t, how = {}) {
   const said = []
   const clock = { day: '2026-12-28' }
   const make = (/** @type {string} */ version) => createUpdater({
-    source: { list: `${root}/latest/Shelfworn-update.json`, files: `${root}/v{version}/{name}`, keys }, version, kind: how.kind ?? 'setup', folder: join(dir, 'update'),
+    source: { list: `${root}/updates/latest.json`, files: `${root}/v{version}/{name}`, keys }, version, kind: how.kind ?? 'setup', folder: join(dir, 'update'),
     launcher: how.launcher === false ? null : launcher, fetch, leave: (then) => void left.push(then), say: (state) => said.push(state), quiet: 1000, today: () => clock.day
   })
   return { dir, root, clock, page, asked, left, said, launcher, make, updater: make(how.version ?? '0.5.2'), kept: () => readdir(join(dir, 'update')).catch(() => []) }
@@ -70,7 +70,7 @@ test('a list is believed with either of our keys, and with nobody else\'s', () =
 test('it looks, downloads and installs, one step for each time it is told', async (t) => {
   const it = await place(t)
   assert.deepEqual(await it.updater.look(), { at: 'found', version: '0.5.3', size: program.length, ask: true, daily: true })
-  assert.deepEqual(it.asked.map((a) => a.url), ['/latest/Shelfworn-update.json'], 'looking downloads nothing else')
+  assert.deepEqual(it.asked.map((a) => a.url), ['/updates/latest.json'], 'looking downloads nothing else')
   assert.deepEqual(await it.updater.download(), { at: 'ready', version: '0.5.3', ask: false, daily: true })
   assert.deepEqual(it.asked[1], { url: '/v0.5.3/Shelfworn-Setup.exe', agent: 'Shelfworn', cookie: undefined }, 'who asks says only its name')
   assert.equal(it.left.length, 0, 'downloading opens nothing')
@@ -225,7 +225,7 @@ test('by itself it says nothing of a connection there is not, of one that never 
 
 test('where it cannot write down that it looked, it does not look', async (t) => {
   const it = await place(t)
-  const nowhere = createUpdater({ source: { list: `${it.root}/latest/Shelfworn-update.json`, files: '', keys }, version: '0.5.2', kind: 'setup', folder: join(it.dir, 'My Shelfworn.exe', 'update'), fetch, leave: () => assert.fail('it left') })
+  const nowhere = createUpdater({ source: { list: `${it.root}/updates/latest.json`, files: '', keys }, version: '0.5.2', kind: 'setup', folder: join(it.dir, 'My Shelfworn.exe', 'update'), fetch, leave: () => assert.fail('it left') })
   assert.deepEqual(await nowhere.daily(), { at: 'idle', daily: true })
   assert.equal(it.asked.length, 0)
 })

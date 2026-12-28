@@ -16,6 +16,7 @@ import { parseArgs, promisify } from 'node:util'
 import { NAMES } from '../desktop/update-list.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { listOf, publicOf, sealed } from './sign-update.mjs'
+import { isRead, openReading, places, shutReading, writeReading } from './update-reading.mjs'
 
 const { values, positionals: [folder] } = parseArgs({ allowPositionals: true, options: { prepare: { type: 'string' } } })
 const [PORT, DOOR] = [47891, 9334]
@@ -163,7 +164,8 @@ try {
     await writeFile(join(music, `Disc ${i}`, '1.flac'), flacFile({ artist: 'Nobody', album: `Disc ${i}`, title: 'Song', number: 1, year: 1980 + i, picture: JPEG }))
   }
   await mkdir(join(music, 'Heard'))
-  await writeFile(join(music, 'Heard', '01 Long.wav'), wavFile(120, 220))
+  await writeFile(join(music, 'Heard', '01 Long.wav'), wavFile(600, 220)) // it goes on for all that is looked at meanwhile
+  await writeReading(join(music, 'To read'))
   await shell('rm -rf /sdcard/Music/Shelfworn; mkdir -p /sdcard/Music')
   await adb('push', '-q', music, '/sdcard/Music/')
   await shell(`pm uninstall ${APP}`).catch(() => {})
@@ -210,7 +212,7 @@ try {
     return { discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => [a.id, a.hasCover]).sort(), volume: localStorage.getItem('touch-volume'), worn: localStorage.getItem('worn'), place, folder: [read.status, (await read.json()).entries?.length] }
   })
   const known = await knows()
-  assert.deepEqual([known.folder, known.place, known.discs.length], [[200, 4], 77, 4])
+  assert.deepEqual([known.folder, known.place, known.discs.length], [[200, 5], 77, 4])
   await again(true)
   await quiet('with nobody to answer it said something')
   ok('without an answer it opens as always and says nothing')
@@ -272,8 +274,13 @@ try {
   // A slow one: meanwhile somebody puts a disc on.
   let arrive = () => {}
   Object.assign(feed, { file: whole, list: sealed(list, ours), rest: new Promise((resolve) => { arrive = () => resolve(undefined) }) })
-  await press(ROW)
+  await openReading(page, 'comics')
+  await page("void window.shelfworn.updates.ask('look')")
+  await says(row, /Update to Shelfworn/)
+  await quiet('it asked over an open comic')
+  await shutReading(page)
   await says(card, /Update now/)
+  ok('with a comic open it does not ask, and once it is shut it does')
   await press(YES)
   await says(card, /: [1-5]\d%/)
   await shot('02-downloading')
@@ -287,7 +294,23 @@ try {
   assert.match(await shell('dumpsys window | grep mCurrentFocus'), new RegExp(APP), 'it left the app')
   ok('with music playing it goes on downloading, and does not leave')
 
-  await press('#menu .main-play')
+  // The music lasts until each is open: what stops the update then is only that.
+  for (const shelf of /** @type {const} */ (['comics', 'books'])) {
+    if (shelf === 'books') {
+      await press('#menu .main-play')
+      await until(() => page('cds.now.playing'), 'the music again')
+      await shutReading(page)
+    }
+    await openReading(page, shelf)
+    await press('#menu .main-play')
+    await until(() => page('!cds.now.playing'), 'the music to stop')
+    await quiet(`it asked with ${shelf} open`)
+    assert.ok(await isRead(page), `${shelf}: it is no longer open`)
+    assert.match(await row(), /is downloaded/)
+  }
+  const left = await places(page)
+  ok('with a comic or a book open, and no music, it does not leave')
+  await shutReading(page)
   await says(card, /Android has to let Shelfworn install it/)
   await wait(1000)
   await shot('03-allow')
@@ -315,6 +338,7 @@ try {
   await shelf()
   assert.match(await shell(`dumpsys package ${APP}`), new RegExp(`versionCode=${CODE}[^]*versionName=${NEW.replaceAll('.', '\\.')}`))
   assert.deepEqual(await knows(), known)
+  assert.deepEqual(await places(page), left, 'where the comic and the book were left')
   assert.equal(await page("document.querySelector('dialog[open]')?.id ?? ''"), '', 'it asks for something again')
   assert.equal((await shell(`run-as ${APP} ls files/update 2>/dev/null || true`)).trim(), '', 'what was downloaded is still there')
   await press(ROW)
