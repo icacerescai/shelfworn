@@ -27,7 +27,7 @@ import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
 import { createBeams, colourOf } from './beams.js'
 import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.js'
-import { pull } from './spring.js'
+import { come, PACE, pull, restFor, speedOf } from './spring.js'
 import { printed, sinceStart, stage as reached } from './stages.js'
 import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
@@ -603,8 +603,12 @@ const state = {
   since: 0,
   scroll: 0,
   goal: 0,
-  /** Where they lie in rows, how far the picture is below the row in focus, in rows. */
+  /** How fast it goes along, in places a second, and where a throw takes it: anywhere else it goes by steps. */
+  speed: 0,
+  thrown: /** @type {number | null} */ (null),
+  /** Where they lie in rows, how far the picture is below the row in focus, in rows, and how fast that goes. */
   side: 0,
+  sideSpeed: 0,
   /** @type {Chosen | null} */
   chosen: null,
   fade: 1,
@@ -616,8 +620,8 @@ let placed = []
 /** The place on the shelf of each one in `placed`. @type {number[]} */
 let slots = []
 const now = { playing: false, albumId: /** @type {string | null} */ (null), trackId: /** @type {string | null} */ (null) }
-/** `moves`: it carries the picture, and not what is in it, until it lets go; `rings`: it takes the track along the ring round the disc. */
-const hand = { down: false, moves: false, rings: false, x: 0, y: 0, far: 0, at: 0, missed: 0 }
+/** `moves`: it carries the picture, and not what is in it, until it lets go; `rings`: it takes the track along the ring round the disc; `caught`: it came down on a shelf that was going by, and stopped it. */
+const hand = { down: false, moves: false, rings: false, x: 0, y: 0, far: 0, at: 0, missed: 0, caught: false, trail: /** @type {{ x: number, y: number, time: number }[]} */ ([]) }
 /** Whether the last thing used was the keyboard, and how much what it is on stands out. */
 const keyboard = { used: false, glow: 0, repeats: false }
 /** The marks round the disc: each shows until a moment, and then goes by itself. */
@@ -1160,8 +1164,9 @@ function step(/** @type {number} */ dt) {
   }
   if (state.scroll !== state.goal || state.side) keepFront()
   // With less motion, what is on its way is there.
-  state.scroll = restful.matches ? state.goal : toward(state.scroll, state.goal, 9, dt)
-  if (!hand.down) state.side = restful.matches ? 0 : toward(state.side, 0, 9, dt)
+  const pace = state.goal === state.thrown ? PACE.glide : PACE.step
+  ;[state.scroll, state.speed] = restful.matches ? [state.goal, 0] : come(state.scroll, state.speed, state.goal, dt, pace)
+  if (!hand.down) [state.side, state.sideSpeed] = restful.matches ? [0, 0] : come(state.side, state.sideSpeed, 0, dt, pace)
   keepPin()
   if (stepPick(dt)) moving = true
   if (stepSnake(dt)) moving = true
@@ -2388,13 +2393,43 @@ function settleSoon() {
   settle = window.setTimeout(() => {
     state.goal = Math.round(state.goal)
     wake()
-  }, 180)
+  }, 140)
 }
-function scrollBy(/** @type {number} */ amount) {
-  // At an end it gives a little under the hand, and comes back.
-  state.goal = rows.hold(state.goal + amount, 0.35)
+/** How far past an end a hand can take the shelf: the farther, the harder. */
+const GIVES = 0.5
+/** @param {number} amount in places @param {boolean} [held] it is where the hand has it, with nothing to catch up with */
+function scrollBy(amount, held = false) {
+  const past = state.goal - rows.hold(state.goal)
+  if (past * amount > 0) amount *= Math.max(0, 1 - Math.abs(past) / GIVES)
+  state.goal = rows.hold(state.goal + amount, GIVES)
+  if (held) Object.assign(state, { scroll: state.goal, speed: 0 })
   checkBrowseTutorial()
   settleSoon()
+  wake()
+}
+/** A hand comes down: a shelf that goes by stops under it. */
+function catchShelf() {
+  hand.caught = Math.abs(state.speed) > 2
+  if (state.scroll === state.goal || comics?.holds()) return
+  clearTimeout(settle)
+  Object.assign(state, { goal: state.scroll, speed: 0, sideSpeed: 0, thrown: null })
+}
+/** A hand lets go of the shelf: it goes on as fast as the hand left it, and comes to rest at a place. @param {number} along places a second @param {number} down rows a second */
+function letGo(along, down) {
+  if (comics?.holds()) return
+  clearTimeout(settle)
+  const smaller = Math.min(1, zoom.z)
+  if (down) {
+    const lines = restFor(state.side, down / smaller)
+    if (lines) changeRow(lines)
+    state.sideSpeed = down / smaller
+  }
+  state.goal = rows.hold(restFor(state.scroll, along / smaller))
+  // As fast as takes it there, when that is not as far as the hand threw it.
+  const [speed, far] = [along / smaller, (state.goal - state.scroll) * PACE.glide]
+  state.speed = speed * far > 0 ? Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(far) * 1.25) : 0
+  state.thrown = state.speed ? state.goal : null // a hand that stopped first only puts it right
+  checkBrowseTutorial()
   wake()
 }
 
@@ -2430,7 +2465,7 @@ const fingers = createTouchGestures({
   still: () => restful.matches,
   view: () => ({
     // A volume in the hand is a case that is shut: it is turned, comes closer, and a tap on it is the next step.
-    chosen: state.chosen !== null || inHand() !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, ...(inHand() ? { zoom: comics?.closeness() ?? 1, normal: 1 } : { zoom: zoom.toZ, normal: normalSize() }), busy: Boolean(state.then),
+    chosen: state.chosen !== null || inHand() !== null, opening: Boolean(state.chosen?.opening), open: state.chosen?.open ?? 0, ...(inHand() ? { zoom: comics?.closeness() ?? 1, normal: 1 } : { zoom: zoom.toZ, normal: normalSize() }), busy: Boolean(state.then) || hand.caught,
     width: canvas.clientWidth, height: canvas.clientHeight, pull: viewOf(state.view).pull, heavy: heavy(pullScale(canvas.clientWidth)), rows: viewOf(state.view).rows ?? 0
   }),
   pick: under,
@@ -2475,8 +2510,10 @@ const fingers = createTouchGestures({
   stopInertia() {
     if (inHand()) comics?.hold(true)
     if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0
+    else catchShelf()
   },
   scroll: goAlong,
+  letGo,
   ringStart(x, y) {
     clearTimeout(landing)
     ringTo(x, y, true)
@@ -2504,7 +2541,7 @@ for (const [what, does] of /** @type {const} */ ([['pointerdown', 'down'], ['poi
     hand.down = fingers.active()
     if (inHand()) comics?.hold(hand.down, false)
     if (!hand.down) keep() // also when Android took the fingers away
-    if (!hand.down && !state.chosen) settleSoon()
+    if (!hand.down && !state.chosen && !Number.isInteger(state.goal)) settleSoon()
   })
 }
 
@@ -2520,13 +2557,13 @@ function turnCase(dx, dy, dt, across) {
   c.dyaw = c.dyaw * 0.6 + ((dx * k) / dt) * 0.4
   c.dpitch = c.dpitch * 0.6 + ((dy * k) / dt) * 0.4
 }
-/** Takes the shelf with the hand. @param {number} along in discs @param {number} down in rows @param {boolean} [settles] whether it comes to rest at a disc: not under a finger that stays on it */
-function goAlong(along, down, settles = true) {
+/** Takes the shelf with the hand, and leaves it there until the hand lets go. @param {number} along in discs @param {number} down in rows */
+function goAlong(along, down) {
   if (comics?.holds()) return // a hand that was on the volume as it opened
   // Farther off the cases are smaller under the hand: as far a way takes more of them.
   const smaller = Math.min(1, zoom.z)
-  scrollBy(along / smaller)
-  if (!settles) clearTimeout(settle)
+  scrollBy(along / smaller, true)
+  clearTimeout(settle)
   if (!down) return
   state.side += down / smaller
   if (Math.abs(state.side) > 0.5) changeRow(Math.sign(state.side))
@@ -2535,12 +2572,20 @@ function goAlong(along, down, settles = true) {
 
 /** How far a click may stray, in pixels. */
 const SLACK = 5
+/** How many places along, and rows down, a way of the mouse is worth. @param {number} dx @param {number} dy @returns {[number, number]} */
+function byMouse(dx, dy) {
+  const { pull, rows } = viewOf(state.view)
+  const [across, down] = heavy()
+  const [x, y] = [(dx * pull[0]) / across, (dy * pull[1]) / down]
+  return rows ? [x, y] : [x + y, 0]
+}
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button > 1 || !e.isPrimary || e.pointerType === 'touch' || (comics?.holds() && !inHand())) return
   canvas.setPointerCapture(e.pointerId)
   const moves = e.ctrlKey || e.button === 1
-  Object.assign(hand, { down: true, moves, rings: !moves && onRing(e.clientX, e.clientY), x: e.clientX, y: e.clientY, far: 0, at: performance.now() })
+  Object.assign(hand, { down: true, moves, rings: !moves && onRing(e.clientX, e.clientY), x: e.clientX, y: e.clientY, far: 0, at: performance.now(), trail: [{ x: e.clientX, y: e.clientY, time: e.timeStamp }] })
   if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0
+  else if (!moves) catchShelf()
   if (inHand()) comics?.hold(true)
   if (hand.rings) {
     clearTimeout(landing) // the keys' own jump
@@ -2560,6 +2605,8 @@ canvas.addEventListener('pointermove', (e) => {
   const dy = e.clientY - hand.y
   const dt = Math.max(0.004, (performance.now() - hand.at) / 1000)
   Object.assign(hand, { x: e.clientX, y: e.clientY, at: performance.now(), far: hand.far + Math.hypot(dx, dy) })
+  hand.trail.push({ x: e.clientX, y: e.clientY, time: e.timeStamp })
+  if (hand.trail.length > 12) hand.trail.shift()
   const c = state.chosen
   if (hand.moves && inHand()) return
   if (hand.moves) {
@@ -2571,10 +2618,7 @@ canvas.addEventListener('pointermove', (e) => {
   reachFor(-1)
   if (c || inHand()) turnCase(dx, dy, dt, canvas.clientHeight)
   else {
-    const { pull, rows } = viewOf(state.view)
-    const [across, down] = heavy()
-    const [x, y] = [(dx * pull[0]) / across, (dy * pull[1]) / down]
-    goAlong(x + (rows ? 0 : y), rows ? y : 0)
+    goAlong(...byMouse(dx, dy))
   }
   wake()
 })
@@ -2591,8 +2635,12 @@ canvas.addEventListener('pointerup', (e) => {
   const stopped = performance.now() - hand.at > 90
   if (state.chosen && stopped) state.chosen.dyaw = state.chosen.dpitch = 0
   if (inHand()) comics?.hold(false, stopped)
+  if (!state.chosen && !hand.moves && !comics?.holds()) {
+    const { vx, vy } = clicked || restful.matches ? { vx: 0, vy: 0 } : speedOf(hand.trail, e.timeStamp)
+    if (!clicked || !Number.isInteger(state.goal)) letGo(...byMouse(vx * 1000, vy * 1000))
+  }
   wake()
-  if (!clicked || state.then) return
+  if (!clicked || state.then || hand.caught) return
   const i = under(e.clientX, e.clientY)
   if (i < 0) {
     // Twice on nothing: back to normal size, or at it, to the disc that sounds.
@@ -2617,6 +2665,7 @@ canvas.addEventListener('pointercancel', (e) => {
   if (hand.rings) seeking = null
   hand.down = hand.rings = false
   if (inHand()) comics?.hold(false)
+  else if (!state.chosen) settleSoon()
 })
 // Ctrl and the wheel, or two fingers on the touchpad, which Chrome reports the same way. Anywhere on the page, or the browser would do its own.
 addEventListener('wheel', (e) => {
@@ -2652,10 +2701,11 @@ canvas.addEventListener('wheel', (e) => {
   e.preventDefault()
   if (comics?.holds() && !inHand()) return
   // On the shelf they go along it, as a wheel does: many a mouse turns as finely as they do.
-  if (byFingers(e) && state.chosen && zoom.toZ > 1) return moveZoom((-2 * e.deltaX) / canvas.clientWidth, (2 * e.deltaY) / canvas.clientHeight)
+  const fine = byFingers(e)
+  if (fine && state.chosen && zoom.toZ > 1) return moveZoom((-2 * e.deltaX) / canvas.clientWidth, (2 * e.deltaY) / canvas.clientHeight)
   const d = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 30 : 1)
   if (inHand()) return comics?.nudge(d * 0.002, 0)
-  if (!state.chosen) return scrollBy(Math.max(-3, Math.min(3, d * 0.0085)))
+  if (!state.chosen) return scrollBy(Math.max(-3, Math.min(3, d * 0.0085)), fine && Math.abs(d) < 40 && !restful.matches)
   if (readOn(d < 0 ? -1 : 1, Math.abs(d) * 0.022)) return
   if (state.chosen.opening) return setVolume(sound.level - d * 0.0004)
   state.chosen.yaw += d * 0.002
