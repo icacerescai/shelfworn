@@ -20,7 +20,7 @@ export const SOLID_INLINE_LIMIT = 16 << 20
  *   touchReady: (key: string) => Promise<void>,
  *   readSlot: (key: string, slot: string, most: number) => Promise<Buffer>,
  *   stage: (key: string) => Promise<{ write: (slot: string, bytes: Buffer) => Promise<void>, commit: (totalBytes: number) => Promise<void>, abort: () => Promise<void> }>,
- *   trim: (keepKey: string) => Promise<void>,
+ *   trim: (held: { has: (key: string) => boolean }) => Promise<void>,
  *   clear: () => Promise<void>
  * }} CacheBackend
  */
@@ -71,7 +71,7 @@ function createDiskBackend() {
         abort: () => rm(tmp, { recursive: true, force: true }).catch(() => {})
       }
     },
-    async trim(keepKey) {
+    async trim(held) {
       const items = await readdir(CACHE_ROOT, { withFileTypes: true }).catch(() => [])
       /** @type {{ name: string, path: string, at: number, bytes: number }[]} */
       const dirs = []
@@ -79,12 +79,13 @@ function createDiskBackend() {
         if (!item.isDirectory()) continue
         const p = join(CACHE_ROOT, item.name)
         if (item.name.endsWith('.tmp')) {
+          if (held.has(item.name.slice(0, -'.tmp'.length))) continue
           await rm(p, { recursive: true, force: true }).catch(() => {})
           continue
         }
         const meta = parseReady(await readFile(join(p, '.ready'), 'utf8').catch(() => ''))
         if (!meta) {
-          await rm(p, { recursive: true, force: true }).catch(() => {})
+          if (!held.has(item.name)) await rm(p, { recursive: true, force: true }).catch(() => {})
           continue
         }
         dirs.push({ name: item.name, path: p, at: meta.at, bytes: meta.bytes })
@@ -93,7 +94,7 @@ function createDiskBackend() {
       let totalBytes = dirs.reduce((s, d) => s + d.bytes, 0)
       let count = dirs.length
       for (const d of dirs) {
-        if (d.name === keepKey) continue
+        if (held.has(d.name)) continue
         if (count <= MAX_VOLUMES && totalBytes <= MAX_CACHE_BYTES) break
         await rm(d.path, { recursive: true, force: true }).catch(() => {})
         totalBytes -= d.bytes
@@ -176,7 +177,7 @@ function createOpfsBackend() {
         abort: () => root.removeEntry(key, { recursive: true }).catch(() => {})
       }
     },
-    async trim(keepKey) {
+    async trim(held) {
       const root = await rootDir()
       /** @type {{ name: string, at: number, bytes: number }[]} */
       const dirs = []
@@ -184,7 +185,7 @@ function createOpfsBackend() {
         if (handle.kind !== 'directory') continue
         const meta = parseReady(await readOpfsText(handle, '.ready'))
         if (!meta) {
-          if (name !== keepKey) await root.removeEntry(name, { recursive: true }).catch(() => {})
+          if (!held.has(name)) await root.removeEntry(name, { recursive: true }).catch(() => {})
           continue
         }
         dirs.push({ name, at: meta.at, bytes: meta.bytes })
@@ -193,7 +194,7 @@ function createOpfsBackend() {
       let totalBytes = dirs.reduce((s, d) => s + d.bytes, 0)
       let count = dirs.length
       for (const d of dirs) {
-        if (d.name === keepKey) continue
+        if (held.has(d.name)) continue
         if (count <= MAX_VOLUMES && totalBytes <= MAX_CACHE_BYTES) break
         await root.removeEntry(d.name, { recursive: true }).catch(() => {})
         totalBytes -= d.bytes
@@ -229,8 +230,10 @@ function backend() {
 /** Deterministic short cache key for a file's path, size and mtime. @param {string} path @param {number} size @param {number} mtime */
 const cacheKey = (path, size, mtime) => createHash('sha1').update(`${path}|${size}|${Math.round(mtime)}`).digest('hex').slice(0, 16)
 
-/** @type {Map<string, Promise<string>>} */
+/** @type {Map<string, Promise<void>>} */
 const unpacking = new Map()
+/** How many are unpacking or reading each volume now: the clean-up leaves those alone. @type {Map<string, number>} */
+const held = new Map()
 /** Live progress for archives currently streaming into the temporary cache, keyed by archive path. @type {Map<string, { done: number, total: number, fraction: number }>} */
 const activeProgress = new Map()
 
@@ -246,33 +249,17 @@ export async function hasCachedArchive(path, size, mtime) {
   return store ? store.hasReady(cacheKey(path, size, mtime)) : false
 }
 
-/**
- * Ensures an archive's wanted entries are unpacked once via streaming WASM into the bounded temporary cache.
- * @param {string} path @param {number} size @param {number} mtime
- * @param {Map<string, { slot: string, most: number }>} wanted
- * @param {number} [declaredTotalBytes]
- * @returns {Promise<{ read: (slot: string, most: number) => Promise<Buffer> }>}
- */
-export async function ensureUnpackedArchive(path, size, mtime, wanted, declaredTotalBytes = 0) {
-  const store = backend()
-  if (!store) fail('archive_too_large')
-  if (declaredTotalBytes > MAX_CACHE_BYTES) fail('archive_too_large')
-  const key = cacheKey(path, size, mtime)
-  if (await store.hasReady(key)) {
-    await store.touchReady(key)
-    return { read: (slot, most) => store.readSlot(key, slot, most) }
-  }
-  const existing = unpacking.get(key)
-  if (existing) {
-    await existing
-    return { read: (slot, most) => store.readSlot(key, slot, most) }
-  }
-  const job = (async () => {
-    activeProgress.set(path, { done: 0, total: wanted.size, fraction: 0 })
-    await store.trim(key)
+/** @typedef {{ path: string, size: number, mtime: number, wanted: Map<string, { slot: string, most: number }>, total: number }} Unpackable a volume to unpack whole; `total`: the bytes its pages say they take */
+
+/** Streams a volume once through WASM into the cache, unless it is there. @param {Unpackable} volume @param {string} key @param {CacheBackend} store */
+async function unpack({ path, wanted }, key, store) {
+  if (await store.hasReady(key)) return store.touchReady(key)
+  activeProgress.set(path, { done: 0, total: wanted.size, fraction: 0 })
+  try {
+    await store.trim(held)
     const staged = await store.stage(key)
     try {
-      const totalWritten = await unpackStream(path, {
+      const written = await unpackStream(path, {
         wanted,
         maxTotalBytes: MAX_CACHE_BYTES,
         onEntry: (slot, bytes) => staged.write(slot, bytes),
@@ -280,23 +267,36 @@ export async function ensureUnpackedArchive(path, size, mtime, wanted, declaredT
           activeProgress.set(path, { done, total, fraction: total > 0 ? Math.min(1, done / total) : 0 })
         }
       })
-      await staged.commit(totalWritten)
-      await store.trim(key)
-      return key
+      await staged.commit(written)
     } catch (error) {
       await staged.abort()
       if (/** @type {{ name?: string }} */ (error)?.name === 'QuotaExceededError') fail('archive_too_large')
       throw error
-    } finally {
-      activeProgress.delete(path)
     }
-  })()
-  unpacking.set(key, job)
-  try {
-    await job
-    return { read: (slot, most) => store.readSlot(key, slot, most) }
+    await store.trim(held)
   } finally {
-    unpacking.delete(key)
+    activeProgress.delete(path)
+  }
+}
+
+/**
+ * One entry of a volume that is unpacked whole into the bounded temporary cache the first time.
+ * @param {Unpackable} volume @param {string} slot @param {number} most
+ */
+export async function readUnpacked(volume, slot, most) {
+  const store = backend()
+  if (!store || volume.total > MAX_CACHE_BYTES) fail('archive_too_large')
+  const key = cacheKey(volume.path, volume.size, volume.mtime)
+  held.set(key, (held.get(key) ?? 0) + 1)
+  try {
+    let job = unpacking.get(key)
+    if (!job) unpacking.set(key, job = unpack(volume, key, store).finally(() => unpacking.delete(key)))
+    await job
+    return await store.readSlot(key, slot, most)
+  } finally {
+    const left = (held.get(key) ?? 1) - 1
+    if (left) held.set(key, left)
+    else held.delete(key)
   }
 }
 
@@ -320,7 +320,8 @@ export async function openWasmArchive(path, format) {
   const wanted = new Map()
   pages.forEach((p, idx) => wanted.set(p.name, { slot: `p${idx}`, most: LIMITS.page }))
   if (info) wanted.set(info.name, { slot: 'meta', most: LIMITS.xml })
-  const declaredTotal = pages.reduce((s, p) => s + p.size, 0) + (info?.size ?? 0)
+  /** @type {Unpackable} */
+  const volume = { path, size: infoStat.size, mtime: infoStat.mtimeMs, wanted, total: pages.reduce((s, p) => s + p.size, 0) + (info?.size ?? 0) }
 
   /** @param {string} name @param {string} slot @param {number} most @param {boolean} allowDirect */
   async function readEntry(name, slot, most, allowDirect) {
@@ -329,8 +330,7 @@ export async function openWasmArchive(path, format) {
     if (allowDirect && isNearStart && !(await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs))) {
       return extractStreamEntry(path, name, most)
     }
-    const cached = await ensureUnpackedArchive(path, infoStat.size, infoStat.mtimeMs, wanted, declaredTotal)
-    return cached.read(slot, most)
+    return readUnpacked(volume, slot, most)
   }
 
   const infoIsLate = Boolean(info && size > SOLID_INLINE_LIMIT && (rawOrder.get(info.name) ?? Infinity) > 3)
@@ -354,8 +354,7 @@ export async function openWasmArchive(path, format) {
     async deferredMetadata() {
       if (!info || !infoIsLate) return null
       if (!(await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs))) return null
-      const cached = await ensureUnpackedArchive(path, infoStat.size, infoStat.mtimeMs, wanted, declaredTotal)
-      return cached.read('meta', LIMITS.xml).catch(() => null)
+      return readUnpacked(volume, 'meta', LIMITS.xml).catch(() => null)
     }
   }
 }
