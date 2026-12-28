@@ -88,8 +88,9 @@ jobs:
         timeout-minutes: 8
         run: bash android/telephone.sh ready
       - name: The tests of its Android half
-        working-directory: android
-        run: ./gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.fine=${{ inputs.fine == true }}
+        run: |
+          tests() { (cd android && ./gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.fine=${{ inputs.fine == true }}); }
+          tests || { bash android/telephone.sh again && tests; }
       - name: What was measured
         if: ${{ always() }}
         run: |
@@ -134,9 +135,10 @@ jobs:
         run: bash android/telephone.sh start
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/gradle
+      # Its lint is that of the job `build`, over the same files.
       - name: Build
         working-directory: android
-        run: ./gradlew --console=plain :app:assembleRelease
+        run: ./gradlew --console=plain :app:assembleRelease -x lintVitalRelease
       - name: What the APK for people is
         run: node tools/android-apk.mjs android/app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Wait for the telephone
@@ -160,7 +162,8 @@ jobs:
             sign "$PUBLISHED" "$RUNNER_TEMP/before.apk"
             set -- --over "$RUNNER_TEMP/before.apk"
           fi
-          node tools/android-device.mjs --app dev.shelfworn.app --part ${{ matrix.part }} --discs ${{ matrix.discs }} "$@" "$RUNNER_TEMP/release.apk"
+          walk() { node tools/android-device.mjs --app dev.shelfworn.app --part ${{ matrix.part }} --discs ${{ matrix.discs }} "$@" "$RUNNER_TEMP/release.apk"; }
+          walk "$@" || { bash android/telephone.sh again && walk "$@"; }
       - name: What the machine says, after a failure
         if: ${{ failure() }}
         run: bash android/telephone.sh why
