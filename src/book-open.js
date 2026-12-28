@@ -37,7 +37,8 @@ export async function bookPictureOf(volume, n, { maxSide = 1280 } = {}) {
  */
 export async function openBookReader({ volume, handheld, openPages, options, keep, closed, printed, comes, pixels }) {
   if (volume.mode === 'text') {
-    const { openTextReader } = await import('./reader/text-reader.js')
+    const { openTextReader, styles } = await import('./reader/text-reader.js')
+    await styles()
     return openTextReader({ ...options, keep, closed, printed, comes, pixels })
   }
   const session = volume.mode === 'pdf' ? createPdfSession(volume, handheld) : null

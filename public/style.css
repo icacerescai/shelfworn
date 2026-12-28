@@ -42,6 +42,9 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up svg { width: 0.8em; height: 0.8em; fill: currentColor; }
 /* The words let a finger through to the discs: only the button that closes them takes it. */
 #note { position: fixed; left: 50%; bottom: max(11.5vh, calc(2.9vh + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.6em 1.1em; border-radius: 1.3em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
+/* Over a panel the browser has a place and a look of its own for it: it keeps these. Under a window in the middle there is only the foot of the page. */
+#note[popover] { top: auto; right: auto; overflow: visible; border: 0; }
+body dialog:not(#menu) > #note[popover] { bottom: 2.9vh; }
 #note.on { opacity: 1; }
 #note.wrong { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.3em 0.3em 1.1em; text-align: left; }
 #note-close { flex: none; display: grid; place-items: center; width: 2.3em; height: 2.3em; padding: 0; color: var(--cream); pointer-events: auto; }
@@ -71,7 +74,7 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #lyrics p.seek-line:focus { outline: 2px solid var(--cream); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { #lyrics :is(div, p) { transition: none !important; } }
 /* It is where it was until it is gone, open or not: the browser would move one that closes. */
-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; overflow: auto; width: min(30rem, 92vw); max-height: 92vh; padding: 2.1em 2.4em 1.6em; border: 0; border-radius: 10px; font: 400 var(--ui) / 1.35 var(--letters); outline: none; }
+dialog { position: fixed; inset: 0; margin: auto; height: fit-content; overflow: auto; width: min(30rem, 92vw); max-height: 92vh; scroll-padding-block: 1em; padding: 2.1em 2.4em 1.6em; border: 0; border-radius: 10px; font: 400 var(--ui) / 1.35 var(--letters); outline: none; }
 dialog::backdrop { background: none; }
 dialog { opacity: 0; transition: opacity var(--goes), transform var(--goes) var(--slide), display var(--goes) allow-discrete, overlay var(--goes) allow-discrete; }
 dialog[open] { opacity: 1; transition-duration: var(--comes); }
@@ -214,7 +217,11 @@ body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#help, #
 /* What failed, and what is asked before anything is seen: never smaller than 15 px. */
 #stuck, #lookup-consent { font-size: max(var(--ui), 0.9375rem); }
 /* The first one is long: that there is more of it has to show. */
-#music, #comics { scrollbar-width: thin; }
+/* Its bar begins and ends with the straight part of the side, clear of the round corners. */
+#music, #comics { scrollbar-width: auto; }
+:is(#music, #comics)::-webkit-scrollbar { width: 8px; }
+:is(#music, #comics)::-webkit-scrollbar-track { margin-block: 1.5em; background: none; }
+:is(#music, #comics)::-webkit-scrollbar-thumb { border-radius: 4px; background: rgb(245 235 221 / 0.4); }
 #stuck { width: min(26rem, 92vw); background: rgb(17 14 21 / 0.82); }
 #stuck-says { margin: 0; text-align: center; }
 @media (min-width: 60rem) {
@@ -597,6 +604,8 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
     font-size: 15.5px;
     transform-origin: 50% 100%;
   }
+  /* What is said goes over the discs, and not over the sheet. */
+  body #menu > #note[popover] { inset: calc(var(--pad-top) + 8px) auto auto 50%; }
   /* It comes up from under the screen, and goes back there. */
   #menu { opacity: 1; transform: translateY(calc(100% + 48px)); transition-duration: 0.26s; }
   #menu[open] { transform: none; transition-duration: var(--slides); transition-timing-function: var(--slide); }

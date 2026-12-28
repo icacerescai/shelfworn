@@ -377,6 +377,19 @@ async function quietTracks(/** @type {'en' | 'es'} */ language = 'en', /** @type
       await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
       await noteBecomes(page, (said) => said === told, 'opening it again says nothing')
     }
+    // Over the menu, which is in front of all else, it is in front too, and closing it leaves the menu open.
+    await again()
+    await page.evaluate(() => document.getElementById('more')?.click())
+    await page.waitForSelector('#menu[open]', { timeout: SOON })
+    await wait(400)
+    assert.equal(await note(page), told, 'the menu took it away')
+    await shot(page, 'note-menu')
+    assert.ok(await pressable(page, '#note-close'), 'the menu lies over it')
+    await page.click('#note-close')
+    await noteBecomes(page, (said) => !said, 'the button does not close it over the menu')
+    assert.ok(await page.$('#menu[open]'), 'closing it closed the menu')
+    await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
+    await page.waitForFunction(() => document.getElementById('note')?.parentElement === document.body, { timeout: SOON })
     // A key.
     await again()
     await page.keyboard.press('Escape')
