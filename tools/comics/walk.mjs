@@ -111,7 +111,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 15000 })
         // The made-up .cbr has no archive bytes: the format is supported, but this file is broken.
         // The music's folder is listed too, chosen the first time, and has nothing to say.
-        assert.equal(await ev(() => [...document.querySelectorAll('#comics .folders small')].map((e) => e.textContent).join('')), 'Could not be read: 1.')
+        assert.equal(await ev(() => [...document.querySelectorAll('#comics .folders small')].map((e) => e.textContent).join('')), 'Could not be read: 1 (Comic Manga/Paper Boats/Paper Boats 04.cbr).')
         await page.click('#comics > .row .main')
       })
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 15000 })
