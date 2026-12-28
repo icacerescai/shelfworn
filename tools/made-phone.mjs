@@ -169,7 +169,9 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   const browser = await puppeteer.launch({
     executablePath: CHROME, headless: true, userDataDir: profile,
     defaultViewport: { width: 393, height: 851, deviceScaleFactor: scale, isMobile: true, hasTouch: true },
-    args: [...more, onlyHere(), '--lang=en-US', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...(gpu ? FAST_CARD.map((a) => (gpu === 'integrated' ? a.replace('high_performance', 'low_power') : a)) : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'])]
+    // Muted, it still plays to the device of the machine, and when a runner's failed the page was blamed for it. This one plays
+    // to none, at the same pace.
+    args: [...more, onlyHere(), '--lang=en-US', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required', ...(gpu ? FAST_CARD.map((a) => (gpu === 'integrated' ? a.replace('high_performance', 'low_power') : a)) : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'])]
   })
   const page = await browser.newPage()
   waitFromOutside(page)
