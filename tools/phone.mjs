@@ -98,7 +98,7 @@ try {
     const [xs, ys] = [0, 1].map((k) => on.map((p) => p[k]))
     return { id: list.tracks[2].id, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, high: Math.max(...ys) - Math.min(...ys) + 3 }
   })
-  // A finger needs at least 20. The open case is too small for that on a telephone until pull request 98: then `third.high >= 20` is asked for again.
+  assert.ok(third.high >= 20, `a line of the list is ${third.high} pixels high: too small for a finger`)
   await page.touchscreen.tap(third.x, third.y)
   await until((s) => s.playing && s.track === third.id)
   await wait(700)
