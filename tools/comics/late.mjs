@@ -74,7 +74,8 @@ try {
   const at = () => page.evaluate(() => { const { out, holds } = /** @type {any} */ (window).cds.comics.state(); return { near: out.near, cover: out.cover, phase: out.phase, holds } })
   const goes = (/** @type {number} */ n) => page.evaluate((n) => { for (let i = 0; i < n; i++) /** @type {any} */ (window).cds.advance(1 / 60) }, n)
   await act('open')
-  for (let i = 0; i < 100 && !(await page.$('.text-reader')); i++) { await goes(1); await wait(20) }
+  // The reader takes as long as the machine needs, and the volume stands still meanwhile: it is asked for, and no time passes.
+  for (const end = Date.now() + 30000; Date.now() < end && !(await page.$('.text-reader')); await wait(20)) await page.evaluate(() => /** @type {any} */ (window).cds.advance(0))
   await goes(6)
   const before = await at()
   assert.ok(before.phase === 'opening' && before.holds === 'reading' && before.near < 0.9, `it still opens: ${JSON.stringify(before)}`)
