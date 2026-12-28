@@ -35,7 +35,7 @@ try {
   await page.evaluateOnNewDocument((undrawn) => {
     sessionStorage.removeItem('signed')
     const w = /** @type {any} */ (window)
-    w.seen = { left: 0, waiting: -1, all: 0, cases: 0, kept: false, worn: new Map() }
+    w.seen = { left: 0, waiting: -1, all: 0, cases: 0, kept: new Set(), worn: new Map() }
     let still = false
     const look = () => {
       const cover = document.getElementById('signature')
@@ -43,7 +43,7 @@ try {
       // The first print each had: one that is made again is another.
       for (const [id, { skin }] of cds?.skins ?? []) if (skin && !w.seen.worn.has(id)) w.seen.worn.set(id, skin)
       // Only one kept from before has a sum to be looked at again.
-      if (!w.seen.kept) w.seen.kept = [...cds?.skins.values() ?? []].some(({ sum }) => sum !== undefined)
+      for (const [id, { sum }] of cds?.skins ?? []) if (sum !== undefined) w.seen.kept.add(id)
       if (undrawn && !still && cds?.inSight().cases > 4) cds.freeze(still = true)
       // Where it is cut short, as on a computer without a card, it can leave a moment before the first picture: that is the one to look at.
       if (cds && !w.seen.left && (!cover || cover.style.pointerEvents === 'none') && cds.inSight().cases) {
@@ -68,20 +68,21 @@ try {
     if (!values.undrawn) await new Promise((resolve) => setTimeout(resolve, 1500)) // what it keeps is kept once it rests
     return page.evaluate(() => {
       const { seen, stages } = /** @type {any} */ (window)
-      return { ...seen, worn: undefined, stages }
+      return { ...seen, kept: [...seen.kept], worn: undefined, stages }
     }).then(async (said) => ({ ...said, again: await madeAgain() }))
   }
   /**
    * A start with what was kept before it. Chrome can take over three seconds to open it on a machine of GitHub's: the page then
-   * goes on without it, as it should, and there is nothing kept to look at. It is started again, up to a minute in all.
-   * @param {string} name @param {() => Promise<unknown>} [before] each time, before it starts
+   * goes on with what was read by then, as it should, and what is looked at here may not be in it. It is started again, up to a
+   * minute in all. @param {string} name @param {() => Promise<string | void>} [before] each time, before it starts: whose print has
+   * to be there, or those of all in sight
    */
   const startKept = async (name, before = async () => {}) => {
     for (const until = Date.now() + 60000; ;) {
-      await before()
+      const whose = await before()
       const said = await start(name)
-      if (said.kept) return said
-      console.log(`${name} start: without what was kept`)
+      if (whose ? said.kept.includes(whose) : said.kept.length >= said.cases) return said
+      console.log(`${name} start: ${said.kept.length} of those kept were read in time, and not all that are looked at`)
       assert.ok(Date.now() < until, `the ${name} start never had the prints that were kept`)
     }
   }
@@ -130,7 +131,7 @@ try {
   if (!values.stages) {
     assert.deepEqual(all.second.map((r) => r.again), all.second.map(() => []), 'prints that were right were made again')
     let id = ''
-    await startKept('third', async () => { id = await spoil() })
+    await startKept('third', async () => (id = await spoil()))
     // It is made again when nobody waits for anything.
     await page.waitForFunction((id) => { const { cds, seen } = /** @type {any} */ (window); return cds.ready() && cds.skins.get(id)?.skin !== seen.worn.get(id) }, { timeout: 20000 }, id)
       .catch(() => assert.fail('the print kept wrong was not made again in 20 s'))

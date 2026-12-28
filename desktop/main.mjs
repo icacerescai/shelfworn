@@ -37,6 +37,9 @@ const HIDDEN = Boolean(process.env.SHELFWORN_HIDDEN)
 
 app.setAppUserModelId(BUILD ? 'dev.shelfworn.test' : PORTABLE ? 'dev.shelfworn.portable' : 'dev.shelfworn.app')
 app.setPath('userData', join(DATA, 'window'))
+/** On a USB stick or over a network, as its launcher says. A stick takes up to a second for each small write, and Chromium's caches are most of them: the music waited behind. From a disk of the PC they stay, because the reader moves better with them. */
+const SLOW = Boolean(PORTABLE && process.env.SHELFWORN_SLOW)
+if (SLOW) for (const cache of ['disable-http-cache', 'disable-gpu-shader-disk-cache']) app.commandLine.appendSwitch(cache)
 // On a laptop with two cards pages are drawn by the slow one unless they ask.
 if (!app.commandLine.hasSwitch('force_low_power_gpu')) app.commandLine.appendSwitch('force_high_performance_gpu')
 // A page whose card fell twice is otherwise left without 3D, black, until the program is opened again.
@@ -141,7 +144,7 @@ async function start() {
   window = new BrowserWindow({
     width: Math.round(Math.min(width * 0.9, 1600)), height: Math.round(Math.min(height * 0.9, 1000)), minWidth: 480, minHeight: 360,
     title: 'Shelfworn', backgroundColor: '#000000', show: false, autoHideMenuBar: true, ...(HIDDEN ? { x: -30000, y: -30000, skipTaskbar: true, focusable: false } : {}),
-    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', ...(SLOW ? { v8CacheOptions: 'none' } : {}) }
   })
   if (HIDDEN) {
     window.webContents.setAudioMuted(true)

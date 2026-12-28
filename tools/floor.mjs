@@ -108,7 +108,7 @@ async function telephone() {
     await page.tap('#done')
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 })
     const cdp = await page.createCDPSession()
-    const send = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ id: 0, x, y }] })
+    const send = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, x = 0, y = 0, /** @type {number | undefined} */ timestamp = undefined) => cdp.send('Input.dispatchTouchEvent', { type, timestamp, touchPoints: type === 'touchEnd' ? [] : [{ id: 0, x, y }] })
     const hand = { down: (/** @type {number} */ x, /** @type {number} */ y) => send('touchStart', x, y), move: (/** @type {number} */ x, /** @type {number} */ y) => send('touchMove', x, y), up: () => send('touchEnd') }
     for (const [name, width, height] of /** @type {[string, number, number][]} */ ([['phone upright', 393, 851], ['phone on its side', 851, 393]])) {
       await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
@@ -119,14 +119,18 @@ async function telephone() {
       await follows('a finger across', [-110, 0], hand)
       await follows('a finger up', [0, -110], hand)
       await follows('a finger aslant', [90, 90], hand)
+      // As fast on any machine: its moves say that they are 16 ms apart, whenever they come. Thrown much faster it would go a
+      // whole row across, which `goes` takes for one down.
       const flick = async (/** @type {number} */ dx, /** @type {number} */ dy) => {
+        const start = Date.now() / 1000
+        const at = (/** @type {number} */ i) => start + i * 0.016
         const [x, y] = [width / 2 - dx / 2, height / 2 - dy / 2]
-        const sent = [send('touchStart', x, y)]
+        const sent = [send('touchStart', x, y, at(0))]
         for (let i = 1; i <= 5; i++) {
           await wait(16)
-          sent.push(send('touchMove', x + (dx * i) / 5, y + (dy * i) / 5))
+          sent.push(send('touchMove', x + (dx * i) / 5, y + (dy * i) / 5, at(i)))
         }
-        await Promise.all([...sent, send('touchEnd')])
+        await Promise.all([...sent, send('touchEnd', 0, 0, at(5))])
       }
       await goes('thrown up', ([x, y]) => x === 0 && y >= 1, () => flick(0, -200))
       await goes('thrown aslant', ([x, y]) => Math.abs(x) >= 1 && y <= -1, () => flick(160, 160))
