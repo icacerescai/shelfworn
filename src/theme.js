@@ -4,7 +4,7 @@
 /** @typedef {'system' | 'light' | 'dark'} Theme */
 export const THEMES = /** @type {const} */ (['system', 'light', 'dark'])
 /** Old white plastic, panels, lines, ink and the second ink: those of style.css, for what is drawn. */
-export const CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#5a4d52'
+export const CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#4d4146'
 
 /** What was kept says, or dark: who never chose has it as it always was. @param {string | null} [kept] @returns {Theme} */
 export const themeFrom = (kept) => THEMES.find((t) => t === kept) ?? 'dark'

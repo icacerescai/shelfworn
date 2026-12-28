@@ -17,7 +17,7 @@
 /* Old white plastic. Dark letters on light are drawn thinner than light ones on dark: a little more weight makes up for it. */
 :root[data-theme="light"] {
   color-scheme: light; accent-color: var(--cream);
-  --page: #e6d6ab; --night: #f2e8cb; --cream: #1c1722; --bright: #1c1722; --ash: #5a4d52; --ash-panel: #5a4d52; --ash-sheet: #5a4d52; --warns: #8a3a12;
+  --page: #e6d6ab; --night: #f2e8cb; --cream: #1c1722; --bright: #1c1722; --ash: #4d4146; --ash-panel: #4d4146; --ash-sheet: #4d4146; --warns: #8a3a12;
   --ink: 28 23 34; --pure: 28 23 34;
   --panel: 242 232 203; --veil: 242 232 203; --thin: 0.3;
   --sheet-top: rgb(242 232 203 / 0.97); --sheet: rgb(242 232 203 / 0.99);

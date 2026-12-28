@@ -183,6 +183,14 @@ async function look(page, where) {
 const settle = (page) => page.evaluate(async (times) => {
   const { cds } = /** @type {any} */ (window)
   cds.freeze(true)
+  // The room takes a while to have its colour, and it is no control's doing.
+  const from = performance.now()
+  if (cds.backdrop.get() !== 'plain') {
+    cds.freeze(false)
+    cds.wake()
+    while (!cds.backdrop.settled() && performance.now() - from < 6000) await new Promise((resolve) => setTimeout(resolve, 50))
+    cds.freeze(true)
+  }
   while (!cds.ready()) { // the covers on their way are part of the picture
     cds.render()
     await new Promise((resolve) => setTimeout(resolve, 50))

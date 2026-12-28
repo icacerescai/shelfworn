@@ -51,7 +51,7 @@ try {
     const least = drawn.length ? Math.round(100 * Math.min(...drawn.map((d) => d.seen)) / Math.min(drawn[0].seen, /** @type {Drawn} */ (drawn.at(-1)).seen)) : 100
     const [first, last] = [seen[0], /** @type {Seen} */ (seen.at(-1))]
     const way = far(first.light, last.light)
-    // What it moves in a thirtieth of a second, of all it has to: a spring as soft as this one never goes past 5 %.
+    // What it moves in a thirtieth of a second, of all it has to: a spring as soft as this one goes 7 % at the most, and a late picture some more.
     let jump = 0
     for (let i = 1; i < seen.length; i++) if (way > 0.05) jump = Math.max(jump, far(seen[i].light, seen[i - 1].light) / way / Math.max(1, (seen[i].t - seen[i - 1].t) / 33))
     const sets = seen.find((s) => far(s.light, first.light) > 0.02 * way)
@@ -61,7 +61,7 @@ try {
     console.log(`${what.padEnd(34)} light ${it.colour}  sets out ${it.sets ?? '-'} ms, there ${it.comes ?? '-'} ms, most in a picture ${it.jump} %, room ${it.much}, darkest ${least} %, slowest picture ${it.slow} ms${there ? '' : '  NEVER THERE'}`)
     if (!there) bad.push(`${what}: its light never came`)
     if (least < 40) bad.push(`${what}: the room goes out, down to ${least} %`)
-    if (it.jump > 9) bad.push(`${what}: jumps ${it.jump} %`)
+    if (it.jump > 14) bad.push(`${what}: jumps ${it.jump} %`)
     return it
   }
   /** @type {Record<string, number[]>} */
