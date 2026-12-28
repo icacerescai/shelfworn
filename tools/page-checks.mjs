@@ -58,10 +58,9 @@ export const PARTS = {
     'node tools/reader/check.mjs'
   ],
   // What the volumes take of the card and of the memory.
-  memory: [
-    'node tools/comics/kept.mjs',
-    'node tools/comics/asleep.mjs'
-  ]
+  memory: ['node tools/comics/kept.mjs'],
+  // The shelf is there though the telephone was asleep while it was made.
+  asleep: ['node tools/comics/asleep.mjs']
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
