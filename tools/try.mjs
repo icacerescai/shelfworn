@@ -37,18 +37,19 @@ async function until(what, good, name, ms = 40000) {
     if (performance.now() > end) throw new Error(`${name}: still ${JSON.stringify(now)}`)
   }
 }
-/** Presses a view's button. They come when the hand moves and leave when it rests, which on a slow machine is before the click: then the hand moves again. @param {string} view */
+/** Presses a view's button as a hand does: it goes to where the button is, which comes as it moves, and stays while the mouse is on it. @param {string} view */
 async function choose(view) {
-  for (const end = performance.now() + 40000; ;) {
-    await page.mouse.move(width / 2, height / 2)
-    await page.mouse.move(width / 2 + 40, height / 2, { steps: 4 })
-    try {
-      return await page.click(`[data-view=${view}]`) // it presses nothing when something else is over the button
-    } catch (error) {
-      if (!/is covered by/.test(String(error)) || performance.now() > end) throw error
-    }
-    await wait(100)
-  }
+  const { x, y } = await page.evaluate((view) => {
+    const box = /** @type {Element} */ (document.querySelector(`[data-view=${view}]`)).getBoundingClientRect()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }, view)
+  await until(async () => {
+    await page.mouse.move(x, y - 60)
+    await page.mouse.move(x, y, { steps: 3 })
+    return page.evaluate((view, x, y) => document.querySelector(`[data-view=${view}]:hover`)?.contains(document.elementFromPoint(x, y)) ?? false, view, x, y)
+  }, (on) => on, `the mouse does not get to the button of ${view}`)
+  await page.mouse.down()
+  await page.mouse.up()
 }
 /** Until nothing of what is seen moves, but for a disc that turns: two pictures alike, or none asked for. */
 async function rest() {
