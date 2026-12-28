@@ -31,13 +31,14 @@ export async function bookPictureOf(volume, n, { maxSide = 1280 } = {}) {
  *   keep: ReturnType<typeof import('./reader/keep.js').createKeep>,
  *   closed: (last: import('./reader/reader.js').Last) => void,
  *   printed: (last: import('./reader/reader.js').Last) => void,
- *   comes: Promise<void>
- * }} how `printed`, `comes`: of a book of text, whose pages are only known once they are laid out
+ *   comes: Promise<boolean>,
+ *   pixels: () => number
+ * }} how `printed`, `comes`, `pixels`: of a book of text, whose pages are only known once they are laid out. It `comes` when the volume is open, and is told whether that has the same words on; `pixels`: how many to paint for each of the page
  */
-export async function openBookReader({ volume, handheld, openPages, options, keep, closed, printed, comes }) {
+export async function openBookReader({ volume, handheld, openPages, options, keep, closed, printed, comes, pixels }) {
   if (volume.mode === 'text') {
     const { openTextReader } = await import('./reader/text-reader.js')
-    return openTextReader({ ...options, keep, closed, printed, comes })
+    return openTextReader({ ...options, keep, closed, printed, comes, pixels })
   }
   const session = volume.mode === 'pdf' ? createPdfSession(volume, handheld) : null
   if (session) {

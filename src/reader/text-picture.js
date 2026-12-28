@@ -5,12 +5,13 @@
 const meet = (a, b) => a.width > 0 && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom
 
 /**
- * Paints what is seen of `flow` through `view` where it is on the screen, one pixel of the canvas for each of the page.
+ * Paints what is seen of `flow` through `view` where it is on the screen, as large as the canvas is scaled.
  * @param {CanvasRenderingContext2D} ctx @param {HTMLElement} flow @param {HTMLElement} view
  */
 export function paintText(ctx, flow, view) {
   const seen = view.getBoundingClientRect()
   const range = document.createRange()
+  const tall = ctx.getTransform().d // the browser puts a line of letters on a whole pixel of the screen
   ctx.save()
   ctx.beginPath()
   ctx.rect(seen.left, seen.top, seen.width, seen.height)
@@ -22,7 +23,8 @@ export function paintText(ctx, flow, view) {
     ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
     ctx.fillStyle = style.color
     ctx.direction = /** @type {CanvasDirection} */ (style.direction)
-    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ctx.measureText('x')
+    // A line's box is as high as the letters go up and down, each in whole pixels: that is where the browser puts them too.
+    const up = Math.round(ctx.measureText('x').fontBoundingBoxAscent)
     for (const { 0: word, index } of text.data.matchAll(/\S+/g)) {
       range.setStart(text, index)
       range.setEnd(text, index + word.length)
@@ -32,7 +34,7 @@ export function paintText(ctx, flow, view) {
       for (const [i, line] of lines.entries()) {
         let to = word.length
         if (i < lines.length - 1) for (to = from + 1; to < word.length && ctx.measureText(word.slice(from, to + 1)).width <= line.width + 0.5; to++);
-        if (meet(line, seen)) ctx.fillText(word.slice(from, to), line.left, line.top + (line.height * up) / (up + down))
+        if (meet(line, seen)) ctx.fillText(word.slice(from, to), line.left, Math.round((line.top + up) * tall) / tall)
         from = to
       }
     }

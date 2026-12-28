@@ -129,13 +129,14 @@ export function textPageMetrics(viewportWidth, contentWidth, gap) {
  *   keep: ReturnType<typeof import('./keep.js').createKeep>,
  *   closed: (last: import('./reader.js').Last) => void,
  *   printed?: (last: import('./reader.js').Last) => void,
- *   comes?: Promise<void>
- * }} how `printed`: is given its pages as they will be seen, for the volume to open at them; `comes`: once the volume is open, and this is to be seen
+ *   comes?: Promise<boolean>,
+ *   pixels?: () => number
+ * }} how `printed`: is given its pages as they will be seen, for the volume to open at them; `comes`: once the volume is open, and this is to be seen, and whether the volume has the same words on; `pixels`: how many to paint for each of the page
  * @returns {ReturnType<typeof import('./reader.js').openReader>}
  */
 export function openTextReader({
   into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {},
-  language = 'en', paper: lent = null, keep, printed = () => {}, comes = Promise.resolve(), still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  language = 'en', paper: lent = null, keep, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
   ensureCss()
   const w = TEXT_WORDS[language] ?? TEXT_WORDS.en
@@ -566,16 +567,18 @@ export function openTextReader({
   /** @returns {import('./reader.js').Last} what is on the screen now, for the volume to wear */
   function picture() {
     const rect = sheet.getBoundingClientRect()
-    const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(innerWidth)), height: Math.max(2, Math.round(innerHeight)) })
+    const k = pixels()
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(innerWidth * k)), height: Math.max(2, Math.round(innerHeight * k)) })
     const ctx = canvas.getContext('2d')
     if (ctx) {
+      ctx.scale(k, k)
       ctx.fillStyle = root.style.backgroundColor
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillRect(0, 0, innerWidth, innerHeight)
       ctx.fillStyle = sheet.style.backgroundColor
       ctx.fillRect(rect.left, rect.top, rect.width, rect.height)
       paintText(ctx, flow, viewport)
     }
-    const page = (/** @type {number} */ x, /** @type {number} */ width) => ({ x, y: rect.top, width, height: rect.height })
+    const page = (/** @type {number} */ x, /** @type {number} */ width) => ({ x: x * k, y: rect.top * k, width: width * k, height: rect.height * k })
     const [left, right] = [page(rect.left, rect.width / 2), page(rect.left + rect.width / 2, rect.width / 2)]
     const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
     const pages = isSpread ? { before: rtl ? right : left, after: rtl ? left : right } : { before: null, after: page(rect.left, rect.width) }
@@ -701,8 +704,10 @@ export function openTextReader({
     applyTheme()
     await loadChapter(startCh, startFrac)
     if (!ended) printed(picture())
-    await comes
+    const worn = await comes
     if (!ended) {
+      // The volume has these very words on, in the same place: they change in one picture, and only the shade of the page comes in.
+      if (worn) root.classList.add('worn')
       root.classList.add('open')
       root.focus({ preventScroll: true })
     }
