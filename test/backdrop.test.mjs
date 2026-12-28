@@ -170,20 +170,20 @@ test('the small lights breathe only while something sounds, slowly, and then the
   const before = added()
   await stay(0, { seconds: 2 })
   assert.equal(added(), before, 'a still room adds nothing')
-  const tints = () => /** @type {any} */ (room.adding()).uniforms.uTint.value.map((/** @type {any} */ v) => v.x)
-  let was = tints()
+  const breaths = () => /** @type {any} */ (room.adding()).uniforms.uHow.value.map((/** @type {any} */ v) => v.z)
+  let was = breaths()
   const lowest = [...was], highest = [...was]
   for (let i = 0; i < 60 * 25; i++) {
     await stay(0, { seconds: 1 / 60, plays: true })
-    tints().forEach((/** @type {number} */ v, /** @type {number} */ k) => {
+    breaths().forEach((/** @type {number} */ v, /** @type {number} */ k) => {
       assert.ok(Math.abs(v - was[k]) <= 0.006 * v + 1e-9, 'no flash')
       lowest[k] = Math.min(lowest[k], v)
       highest[k] = Math.max(highest[k], v)
     })
-    was = tints()
+    was = breaths()
   }
   assert.equal(says(), 'breathes')
-  LIGHTS.forEach(({ name, breathes }, k) => assert.equal(highest[k] / lowest[k] > 1.5, Boolean(breathes), name))
+  LIGHTS.forEach(({ name, breathes }, k) => assert.equal(highest[k] / lowest[k] > 1.4, Boolean(breathes), name))
   await stay(0, { seconds: 5 })
   assert.equal(says(), 'still')
   await stay(0, { seconds: 1, plays: true, still: true })

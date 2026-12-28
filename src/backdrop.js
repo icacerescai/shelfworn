@@ -1,7 +1,7 @@
 // What is behind the shelf: nothing, which is the page's own colour, or one of the backgrounds of the list below. It is one triangle under
 // the cases, with one look at a small picture that was blurred beforehand (tools/backdrops), so there is no blur to work out while the shelf
 // moves; and it asks for pictures only while the shelf moves or its own lights change: a still shelf costs nothing, as with none.
-import { DataTexture, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector3, WebGLRenderTarget } from 'three'
+import { DataTexture, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector3, WebGLRenderTarget } from 'three'
 import { DAYLIGHTS, LIGHTS, RANGE } from './room-lights.js'
 import { CREAM, isLight, lit } from './theme.js'
 
@@ -32,8 +32,8 @@ const EASES = 3
 const SWAYS = 5
 /** Seconds the small lights take to begin to breathe, and to stop. */
 const CALMS = 3
-/** How much of a light its breath takes and gives. */
-const BREATH = 0.3
+/** How much of a light its breath takes, at the most. */
+const BREATH = 0.35
 const SHAPES = { wide: 16 / 9, tall: 184 / 400 }
 
 const toLight = (/** @type {number} */ v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -91,21 +91,25 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0
 const TOGETHER = (many, range) => /* glsl */ `
 uniform sampler2D uLights;  // one over another, the first at the top
 uniform vec3 uTint[${many}];
-uniform vec2 uHow[${many}]; // how much of its own colour what it lights keeps, and how bright its picture is written
+uniform vec3 uHow[${many}]; // how much of its own colour what it lights keeps, how bright its picture is written, and how much of it its breath leaves
 uniform float uHigh;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   vec3 all = vec3(0.0);
+  vec2 breath = vec2(1e-5);
   for (int i = 0; i < ${many}; i++) {
     vec3 c = texelFetch(uLights, ivec2(at.x, at.y + (${many - 1} - i) * int(uHigh)), 0).rgb;
     // As tools/backdrops/make.mjs folded it to fit: a lamp is many times brighter than what it lights.
     float most = max(c.r, max(c.g, c.b));
     c *= most > 0.0 ? -${RANGE.toFixed(2)} * log(1.0 - min(most, 0.994)) / most * uHow[i].y : 0.0;
-    all += mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uHow[i].x) * uTint[i];
+    c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uHow[i].x) * uTint[i];
+    all += c;
+    breath += max(c.r, max(c.g, c.b)) * vec2(uHow[i].z, 1.0);
   }
   // What is brightest gives way as a whole and not colour by colour, or it would come out white.
   float k = max(all.r, max(all.g, all.b));
-  gl_FragColor = vec4(all * (1.0 - exp(-k / ${range.toFixed(2)})) / max(k, 1e-5), 1.0);
+  // And its breath is of what is seen: a lamp is so bright that a third less of it would be the same white.
+  gl_FragColor = vec4(all * (breath.x / breath.y) * (1.0 - exp(-k / ${range.toFixed(2)})) / max(k, 1e-5), 1.0);
 }`
 const FRAGMENT = /* glsl */ `
 varying vec2 vUv;
@@ -182,7 +186,7 @@ export function createBackdrop({ id: called, stage, full, wake }) {
     const lamps = lights.map((light) => /** @type {Lamp} */ ({ light, now: restOf(light), speed: new Vector3(), goal: restOf(light), next: null, own: 1, ownGoal: 1 }))
     const mixing = new ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: TOGETHER(lights.length, range), depthTest: false, depthWrite: false, blending: NoBlending,
-      uniforms: { uLights: { value: /** @type {Texture} */ (nothing) }, uHigh: { value: 1 }, uTint: { value: lights.map(() => new Vector3()) }, uHow: { value: lights.map(({ unit }) => new Vector2(1, unit)) } }
+      uniforms: { uLights: { value: /** @type {Texture} */ (nothing) }, uHigh: { value: 1 }, uTint: { value: lights.map(() => new Vector3()) }, uHow: { value: lights.map(({ unit }) => new Vector3(1, unit, 1)) } }
     })
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false })
     return { lamps, mixing, target, scene: over(mixing), stale: true }
@@ -272,9 +276,9 @@ export function createBackdrop({ id: called, stage, full, wake }) {
     const deep = breath * breath * (3 - 2 * breath) * BREATH
     of.lamps.forEach(({ now, own, light: { unit, breathes } }, i) => {
       // Each at its own pace, of seven seconds and more, so that they never go together.
-      const slow = breathes ? 1 + deep * Math.sin((performance.now() / 1000 * 2 * Math.PI) / breathes + i * 2.4) : 1
-      of.mixing.uniforms.uTint.value[i].copy(now).multiplyScalar(slow)
-      of.mixing.uniforms.uHow.value[i].set(own, unit)
+      const slow = breathes ? 1 - deep * (0.5 + 0.5 * Math.sin((performance.now() / 1000 * 2 * Math.PI) / breathes + i * 2.4)) : 1
+      of.mixing.uniforms.uTint.value[i].copy(now)
+      of.mixing.uniforms.uHow.value[i].set(own, unit, slow)
     })
     const was = renderer.getRenderTarget()
     renderer.setRenderTarget(of.target)
