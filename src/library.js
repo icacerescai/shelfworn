@@ -243,10 +243,18 @@ function lineOf({ path, trouble, closed, skipped = [] }) {
 
 /** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<import('../server/library/comics/shelf.mjs').Status | null>} */
 const comicsTold = () => fetch('/api/comics', { method: 'POST', body: '{}' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-/** What is added here is looked through for comics and books too, as the panel says, beside the folders they have. @param {string[]} added */
-async function shareWithComics(added) {
-  const told = added.length ? await comicsTold() : null
-  if (told?.folders) await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: [...told.folders.map((f) => f.path), ...added] }) }).catch(() => null)
+/**
+ * What is added here is looked through for comics and books too, as the panel says, beside the folders they have. In the
+ * first panel, with their settings damaged, it asked for the folders again: all that is ticked is the answer, also what was
+ * in the list already.
+ * @param {string[]} added @param {string[]} ticked
+ */
+async function shareWithComics(added, ticked) {
+  const told = added.length || onScreen === null ? await comicsTold() : null
+  if (!told?.folders) return
+  const recovered = onScreen === null && told.recovering === true
+  const more = recovered ? ticked : added
+  if (more.length) await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: [...told.folders.map((f) => f.path), ...more], recovered }) }).catch(() => null)
 }
 /** A folder with no music can have comics or books: then that is what it says, and nothing is wrong with it. @param {number} mine */
 async function sayVolumes(mine) {
@@ -479,7 +487,7 @@ $('done').addEventListener('click', async () => {
   try {
     const added = chosen.filter((p) => !savedFolders.includes(p.toLowerCase()))
     await ask('/folders', { folders: chosen, recovered: true })
-    await shareWithComics(added)
+    await shareWithComics(added, chosen)
   } catch {
     if (mine !== turn) return
     busy = false

@@ -14,7 +14,9 @@ export const PARTS = {
     'node tools/controller-flow.mjs',
     'node tools/menu-controller.mjs --shots',
     'node tools/help-fits.mjs',
-    'node tools/double-motion.mjs'
+    'node tools/double-motion.mjs',
+    // The question of a newer version, over the shelf.
+    'node tools/update-card.mjs'
   ],
   looks: [
     'node tools/menu-live-video.mjs',
@@ -59,8 +61,8 @@ export const PARTS = {
   settings: ['node tools/settings.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   shelves: ['node tools/media.mjs --only covers,looks,new'],
-  // Somebody with a folder of each, and somebody who comes from 0.5.0.
-  folders: ['node tools/media.mjs --only three,old', 'node tools/comics/shown.mjs'],
+  // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
+  folders: ['node tools/media.mjs --only three,old', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs'],
   // What is taken at random.
   shuffle: ['node tools/shuffle.mjs'],
   // A volume taken out, read and put back, and the trial page of each way of reading.
