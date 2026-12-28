@@ -62,7 +62,7 @@ const CONTROLS = '#views, #close-up button, #fresh, #more, #note, dialog'
 /** Only the picture and the glass on it, and only the picture. */
 const GLASS_ONLY = `${STILL} #guides, :is(${CONTROLS}) * { opacity: 0 !important } :is(${CONTROLS}) { outline: none !important; box-shadow: none !important; -webkit-text-fill-color: transparent !important }`
 const PICTURE = `${STILL} body > :not(#stage), dialog { opacity: 0 !important }`
-const ALONE = `${STILL} #stage { opacity: 0 } body * { background-color: transparent !important; box-shadow: none !important; text-shadow: none !important; filter: none !important } :is(${READ}), :is(#menu, #help) * { -webkit-text-fill-color: #fff !important; color: #fff !important } #menu input { --cream: #fff } [aria-pressed]::before, [aria-pressed] span::before { display: none !important }`
+const ALONE = `${STILL} html, body { background: #000 !important } #stage { opacity: 0 } body * { background-color: transparent !important; box-shadow: none !important; text-shadow: none !important; filter: none !important } :is(${READ}), :is(#menu, #help) * { -webkit-text-fill-color: #fff !important; color: #fff !important } #menu input { --cream: #fff } [aria-pressed]::before, [aria-pressed] span::before { display: none !important }`
 /** @param {import('puppeteer-core').Page} page */
 const shot = async (page) => {
   const { data, info } = await sharp(/** @type {Buffer} */ (await page.screenshot())).removeAlpha().raw().toBuffer({ resolveWithObject: true })

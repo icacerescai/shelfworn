@@ -52,7 +52,7 @@ export function lightPage() {
   }
   const all = () => {
     for (const sheet of document.styleSheets) {
-      if (done.has(sheet) || /text-reader/.test(sheet.href ?? '')) continue
+      if (done.has(sheet) || !sheet.href || /text-reader/.test(sheet.href)) continue
       try {
         each(sheet.cssRules)
         done.add(sheet)
@@ -60,6 +60,8 @@ export function lightPage() {
     }
   }
   all()
+  // Dark letters on light are drawn thinner than light ones on dark: a little more weight makes up for it.
+  document.styleSheets[0].insertRule('#menu, #views, #media { font-weight: 500 }', 0)
   document.addEventListener('load', all, true)
   const root = document.documentElement.style
   for (const [name, value] of Object.entries({ 'color-scheme': 'light', '--cream': INK, '--ash': FAINT, '--night': PANEL, '--glass': `rgb(${parts(PANEL).join(' ')} / 0.94)`, '--edge': `inset 0 0 0 1px ${LINE}` })) root.setProperty(name, value)
