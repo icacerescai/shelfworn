@@ -129,6 +129,9 @@ export const share = (mix, much) => VIEWS.reduce((sum, v) => sum + mix[v.id] * m
 /** The lens on the way between views. @param {Mix} mix */
 export const lensAt = (mix) => (2 / DEG) * Math.atan(Math.exp(share(mix, (v) => Math.log(halfTan(v.fov)))))
 
+/** The lens on the way from one to another, `k` from 0 to 1. @param {number} a @param {number} b @param {number} k */
+export const lensBetween = (a, b, k) => (k === 1 ? b : (2 / DEG) * Math.atan(halfTan(a) ** (1 - k) * halfTan(b) ** k))
+
 /** The other way round, about its own height. */
 const ROUND = turn(0, 180, 0)
 

@@ -16,7 +16,7 @@ import { pretendCollection } from './pretend.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, film: { type: 'string' }, measure: { type: 'boolean' }, still: { type: 'boolean' } } })
 /** Where the case that is followed is, in pixels, and how light the whole picture is, from 0 to 255. @typedef {{ x: number, y: number, size: number, light: number, scroll: number, goal: number, open: number, out: boolean }} Seen */
-/** @typedef {{ frame: (n?: number) => Promise<void>, mouse: (what: 'down' | 'move' | 'up', x: number, y: number) => Promise<void>, key: (key: string) => Promise<void>, follow: (o: number) => Promise<void>, at: () => Promise<{ x: number, y: number }>, seen: Seen[] }} Hand */
+/** @typedef {{ frame: (n?: number) => Promise<void>, mouse: (what: 'down' | 'move' | 'up', x: number, y: number) => Promise<void>, key: (key: string) => Promise<void>, follow: (o: number) => Promise<void>, at: () => Promise<{ x: number, y: number }>, shows: () => Promise<{ x: number, y: number }>, seen: Seen[] }} Hand */
 
 const round = (/** @type {number} */ v, digits = 1) => Number(v.toFixed(digits))
 /** @param {Seen[]} seen */
@@ -63,7 +63,7 @@ const SCENES = {
       await h.frame(75)
       return { ...answers(h.seen, from), ...smooth(h.seen, from), ...dark(h.seen, from), took: ends(h.seen, from) }
     },
-    right: (r) => r.answersIn === 1 && r.jump < 26 && r.darkest > 0.6 && r.took < 900
+    right: (r) => r.answersIn === 1 && r.jump < 4 && r.darkest > 0.6 && r.took < 900
   },
   // And goes back to where it was.
   back: {
@@ -77,7 +77,7 @@ const SCENES = {
       await h.frame(100)
       return { ...answers(h.seen, from), ...smooth(h.seen, from), ...dark(h.seen, from), took: ends(h.seen, from), fromHome: round(Math.hypot(last(h.seen).x - home.x, last(h.seen).y - home.y)) }
     },
-    right: (r) => r.answersIn === 1 && r.jump < 26 && r.darkest > 0.6 && r.took < 900 && r.fromHome < 0.5
+    right: (r) => r.answersIn === 1 && r.jump < 4 && r.darkest > 0.6 && r.took < 900 && r.fromHome < 0.5
   },
   // Taken out, sent back half way, and taken again before it is there.
   turnround: {
@@ -92,13 +92,13 @@ const SCENES = {
       await h.frame(75)
       return { ...answers(h.seen, from), ...smooth(h.seen, from), ...dark(h.seen, from), out: last(h.seen).out }
     },
-    right: (r) => r.answersIn === 1 && r.jump < 26 && r.darkest > 0.6 && r.out
+    right: (r) => r.answersIn === 1 && r.jump < 4 && r.darkest > 0.6 && r.out
   },
-  // One at the side is taken out.
+  // One at the side is taken out, by the part of it that shows.
   side: {
     async does(h) {
-      await h.follow(1)
-      const { x, y } = await h.at()
+      await h.follow(-1)
+      const { x, y } = await h.shows()
       await h.mouse('down', x, y)
       await h.frame(3)
       const from = h.seen.length
@@ -106,7 +106,7 @@ const SCENES = {
       await h.frame(75)
       return { ...answers(h.seen, from), ...smooth(h.seen, from), ...dark(h.seen, from), out: last(h.seen).out }
     },
-    right: (r) => r.answersIn === 1 && r.jump < 40 && r.darkest > 0.6 && r.out
+    right: (r) => r.answersIn === 1 && r.jump < 12 && r.darkest > 0.6 && r.out
   },
   // With one out, the next.
   next: {
@@ -254,17 +254,26 @@ try {
       const { x, y, size } = cds.stage.discAt(p)
       return { x: ((x + 1) / 2) * innerWidth, y: ((1 - y) / 2) * innerHeight, size }
     }
-    const tick = () => {
+    const step = () => {
       now += 1000 / 60
       for (const [k, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (t.at <= now) {
         timers.delete(k)
         t.act()
       }
       cds.advance(1 / 60)
+    }
+    const tick = () => {
+      step()
       return { ...where(), light: light(), scroll: cds.state.scroll, goal: cds.state.goal, open: cds.state.chosen?.open ?? 0, out: Boolean(cds.state.chosen) }
     }
     Object.assign(window, { film: {
       where, tick,
+      /** The middle of what no other covers of the one that is followed. */
+      shows() {
+        const at = []
+        for (let y = 4; y < innerHeight; y += 12) for (let x = 4; x < innerWidth; x += 12) if (cds.placed()[cds.stage.pick(cds.placed(), x, y)]?.album === id) at.push({ x, y })
+        return at[at.length >> 1]
+      },
       ticks: (/** @type {number} */ n) => Array.from({ length: n }, tick),
       follow: (/** @type {number} */ o) => { id = cds.rows.album(Math.round(cds.state.goal) + o).id },
       mouse: (/** @type {string} */ what, /** @type {number} */ x, /** @type {number} */ y) => give(canvas, new PointerEvent(`pointer${what}`, { clientX: x, clientY: y, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: what === 'move' ? -1 : 0, buttons: what === 'up' ? 0 : 1, bubbles: true, cancelable: true })),
@@ -273,9 +282,9 @@ try {
       },
       reset() {
         for (let i = 0; i < 3; i++) cds.stepBack()
-        for (let i = 0; i < 150; i++) tick()
+        for (let i = 0; i < 150; i++) step()
         cds.still({ view: 'skewed', since: 99, scroll: 4, goal: 4 })
-        for (let i = 0; i < 20; i++) tick()
+        for (let i = 0; i < 20; i++) step()
       }
     } })
   })
@@ -300,7 +309,7 @@ try {
           await writeFile(join(dir, `${String(seen.length - 1).padStart(4, '0')}.jpg`), await page.screenshot({ type: 'jpeg', quality: 82 }))
         }
       },
-      mouse: (...a) => film('mouse', ...a), key: (key) => film('key', key), follow: (o) => film('follow', o), at: () => film('where')
+      mouse: (...a) => film('mouse', ...a), key: (key) => film('key', key), follow: (o) => film('follow', o), at: () => film('where'), shows: () => film('shows')
     })
     if (dir) {
       await writeFile(join(dir, 'seen.json'), JSON.stringify(seen))

@@ -6,7 +6,7 @@ import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, spotOf, strideOf, viewOf, windowOn } from './layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, spotOf, standBack, strideOf, viewOf, windowOn } from './layouts.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
@@ -47,7 +47,7 @@ import { createPainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
 import { listLayout, rowAt, rowAtTouch } from './tracklist.js'
 import { VIEWS } from './views/index.js'
-import { easeOut, ENTER, GUIDE } from './views/pose.js'
+import { ENTER, GUIDE } from './views/pose.js'
 import { decadeIn, KEYS, languageFor, LANGUAGES, WORDS } from './words.js'
 import { createWear } from './worn.js'
 
@@ -593,8 +593,8 @@ giveChances()
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
  * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
  *   wide: number, vivid: [number, number, number], mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard
- * @typedef {{ album: Album, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
- *   open: number, opening: boolean, reading: number, words: number }} Chosen `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
+ * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
+ *   open: number, openSpeed: number, opening: boolean, reading: number, words: number }} Chosen `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
 const state = {
   /** The view's id. */
@@ -611,6 +611,11 @@ const state = {
   sideSpeed: 0,
   /** @type {Chosen | null} */
   chosen: null,
+  /** The ones on their way back to the shelf, the last first. @type {Chosen[]} */
+  back: [],
+  /** How far the picture is from that of the shelf, 0, to that of the case taken out, 1. */
+  near: 0,
+  nearSpeed: 0,
   fade: 1,
   /** What to do once the picture has gone dark. @type {(() => void) | null} */
   then: null
@@ -628,6 +633,13 @@ const keyboard = { used: false, glow: 0, repeats: false }
 const gauge = { track: 0, trackShows: 0, trackUntil: 0, volume: 0, volumeShows: 0, volumeUntil: 0 }
 /** The picture's size and place, and where they are going. `asked`: the size the hand asks for, before it stops at normal. */
 const zoom = { z: 1, x: 0, y: 0, toZ: 1, toX: 0, toY: 0, asked: 1 }
+/** The size and place that are not in use: the shelf's while a case is out, and those the last case had while it is not. */
+const other = { ...zoom }
+function swapZoom() {
+  const now = { ...zoom }
+  Object.assign(zoom, other)
+  Object.assign(other, now)
+}
 const sound = { level: Math.min(1, Math.max(0, Number(remember('volume') ?? 0.8) || 0)), muted: false }
 /** Where in the track the arrows are taking the disc, before it gets there. @type {number | null} */
 let seeking = null
@@ -873,9 +885,9 @@ function withWords(p, c) {
 }
 /** Puts them in the plane of their case, wherever it is. */
 function placeVerses() {
-  const c = state.chosen
+  const c = state.chosen ?? state.back[0]
   const shut = placed[0]
-  const much = c && shut ? c.words * state.fade * Math.min(1, state.since / 0.6) : 0
+  const much = c && shut ? c.words * state.fade * c.out : 0
   if (much && reading().stacked) {
     verses.placeStacked()
     return verses.show(much)
@@ -914,7 +926,7 @@ function stepZoom(dt) {
 /** The picture never shows what is outside of it, and there is always some case in its middle. */
 function holdZoom() {
   const most = zoom.toZ === normalSize() ? 0 : slack(zoom.toZ, farthest()) // at normal size it is in the middle
-  const [x0, y0, x1, y1] = stage.extent(placed)
+  const [x0, y0, x1, y1] = stage.extent(state.chosen ? placed.slice(0, 1) : placed)
   const within = (/** @type {number} */ v, /** @type {number} */ from, /** @type {number} */ to) =>
     Math.max(-most, -Math.max(0, to) * zoom.toZ, Math.min(most, -Math.min(0, from) * zoom.toZ, v))
   zoom.toX = within(zoom.toX, x0, x1)
@@ -1147,6 +1159,37 @@ function turnDiscs(dt) {
   return how
 }
 
+/** Moves on the case that comes to the hand, and those that go back. @param {number} dt @returns {boolean} whether any is on its way */
+function stepOut(dt) {
+  const c = state.chosen
+  const goal = c ? 1 : 0
+  const to = (/** @type {number} */ at, /** @type {number} */ speed, /** @type {number} */ goal, pace = PACE.out) => restful.matches ? /** @type {[number, number]} */ ([goal, 0]) : come(at, speed, goal, dt, pace)
+  const moving = state.near !== goal || state.back.length > 0 || (c !== null && c.out !== 1)
+  ;[state.near, state.nearSpeed] = to(state.near, state.nearSpeed, goal)
+  if (c) {
+    ;[c.out, c.outSpeed] = to(c.out, c.outSpeed, 1)
+    // Of those that a held key goes past, only the one it stays at.
+    if (!c.asked && (c.out > 0.5 || !keyboard.repeats)) {
+      c.asked = true
+      void printClose(c)
+      void printList(c)
+    }
+  }
+  for (const b of state.back) {
+    ;[b.out, b.outSpeed] = to(b.out, b.outSpeed, 0)
+    ;[b.open, b.openSpeed] = to(b.open, b.openSpeed, 0, PACE.lid)
+    ;[b.yaw, b.dyaw] = to(b.yaw, b.dyaw, 0)
+    ;[b.pitch, b.dpitch] = to(b.pitch, b.dpitch, 0)
+    b.reading = Math.max(0, b.reading - dt / 0.5)
+    b.words = Math.max(0, b.words - dt / 0.15)
+  }
+  if (state.back.some((b) => !b.out)) {
+    for (const b of state.back) if (!b.out) letBe(b)
+    state.back = state.back.filter((b) => b.out)
+  }
+  return moving
+}
+
 let besideWords = false
 /** Moves everything but the discs on by dt seconds. Returns whether anything is still moving. */
 function step(/** @type {number} */ dt) {
@@ -1164,7 +1207,8 @@ function step(/** @type {number} */ dt) {
   }
   if (state.scroll !== state.goal || state.side) keepFront()
   // With less motion, what is on its way is there.
-  const pace = state.goal === state.thrown ? PACE.glide : PACE.step
+  // One taken out leaves its place slower than it comes, or it would be swung past the hand.
+  const pace = state.goal === state.thrown || state.chosen ? PACE.glide : PACE.step
   ;[state.scroll, state.speed] = restful.matches ? [state.goal, 0] : come(state.scroll, state.speed, state.goal, dt, pace)
   if (!hand.down) [state.side, state.sideSpeed] = restful.matches ? [0, 0] : come(state.side, state.sideSpeed, 0, dt, pace)
   keepPin()
@@ -1174,6 +1218,7 @@ function step(/** @type {number} */ dt) {
   if (stepMarks(dt)) moving = true
   if (stepZoom(dt)) moving = true
   if (comics?.step(dt)) moving = true
+  if (stepOut(dt)) moving = true
   const c = state.chosen
   if (!c) return moving
   if (stepLyrics(c, dt)) moving = true
@@ -1183,7 +1228,7 @@ function step(/** @type {number} */ dt) {
   }
   const goal = c.opening ? 1 : 0
   moving ||= c.open !== goal
-  c.open = restful.matches ? goal : toward(c.open, goal, 7.5, dt)
+  ;[c.open, c.openSpeed] = restful.matches ? [goal, 0] : come(c.open, c.openSpeed, goal, dt, PACE.lid)
   if (!restful.matches && !hand.down && Math.abs(c.dyaw) + Math.abs(c.dpitch) > 0.002) {
     c.yaw += c.dyaw * dt
     c.pitch += c.dpitch * dt
@@ -1281,44 +1326,98 @@ function keepClear(c) {
   }
   c.kept = { yaw: c.yaw, pitch: c.pitch, low }
 }
+/** Where a case goes on the shelf. @param {ReturnType<typeof rows.inReach>[number]} each @param {number} fov the lens now @param {number} wider @param {number} [since] */
+function poseOnShelf({ album, at }, fov, wider, since = state.since) {
+  const { mix: parts, shares } = pastFor(at.reduce((sum, { o, share }) => sum + share * Math.min(12, Math.abs(o)), 0))
+  const chance = chances.get(album.id) ?? [0.5, 0.5, 0.5]
+  const volume = volumeOf(album)
+  const rtl = Boolean(volume && comics?.rtl(volume))
+  const pose = poseAmong(
+    at.map((l) => ({
+      share: shares[l.layer] ?? 0,
+      pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
+    })),
+    chance[0]
+  )
+  pose.position.z -= through().back
+  const { out } = discOf(album.id)
+  if (out) pose.position.add(new Vector3(...[0, 1, 2].map((axis) => out * share(parts, (v) => v.out?.[axis] ?? 0))))
+  return pose
+}
+
+/** From here on the shelf behind a case that is out is not seen, and not drawn. */
+const DARK = 0.996
+/** Smooth at both ends, from 0 to 1. @param {number} t */
+const eased = (t) => t * t * (3 - 2 * t)
+/**
+ * A case that is out, on its way from its place on the shelf to the hand or back, or in the hand. It goes in the lens of now: its
+ * place in the hand is taken from the plane that lens looks at, as the shelf's are.
+ * @param {Chosen} c @param {number} fov @returns {Placed & { album: string }}
+ */
+function placeOut(c, fov) {
+  const skin = skinOf(c.album) ?? meanwhile(c.album)
+  const { open: o, out: k } = c
+  const { tall, roll, y, lens } = restIn(aspect(), handheld)
+  const place = withWords({
+    position: new Vector3(REST.shut.x, y * o, REST.shut.z + (REST.open.z - REST.shut.z) * o),
+    quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
+    skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer, ...(c.finer ? { front: c.finer.front, print2: c.finer.print2 } : {}) },
+    open: o,
+    ...discsFor(c.album, discOf(c.album.id).spin + roll * o, o), // what is on the disc stays upright
+    tall,
+    album: c.album.id,
+    list: c.list,
+    gauge,
+    pivot: REST.open.x * o
+  }, c)
+  if (k === 1 && state.near > DARK) return place
+  place.position.z += standBack(mixed(lens, CLOSE_UP, c.reading)) - standBack(fov)
+  const home = homeOf(c, fov)
+  if (home) {
+    const { position, quaternion } = home
+    // It comes out towards the eye before it turns, as a hand takes it from between the others.
+    place.position.lerpVectors(position, place.position, k).z += 7 * Math.sin(Math.PI * k) * (1 - k)
+    place.quaternion.copy(quaternion.clone().slerp(place.quaternion, eased(k)))
+    place.pivot = (place.pivot ?? 0) * k
+  } else place.position.z -= 40 * (1 - k)
+  // Over a shelf that is not seen, it comes out of the dark and goes back to it.
+  const dark = Math.min(1, k / 0.45)
+  return { ...place, out: k, focus: keyboard.glow, fade: home ? mixed(1, dark, state.near) : dark }
+}
+/** Its place on the shelf, wherever that is; null when the shelf has none for it. @param {Chosen} c @param {number} fov */
+function homeOf({ slot, album }, fov) {
+  if (slot === null) return null
+  const each = rows.inReach(slot, 0, 0).find((e) => e.slot === slot && e.album === album)
+  return each ? poseOnShelf({ ...each, at: each.at.map((l) => ({ ...l, o: l.o + slot - state.scroll })) }, fov, widerNow()) : null
+}
 /** Moments of the shelf's coming in, in seconds. */
 const COMING_IN = [0, 0.25, 0.5]
 function arrange() {
   placed = []
   slots = []
   const c = state.chosen
-  if (c) {
-    const skin = skinOf(c.album) ?? (handheld ? meanwhile(c.album) : null)
-    if (!skin) return
-    const come = easeOut(state.since / 0.85)
-    const o = c.open
-    const { tall, roll, y } = restIn(aspect(), handheld)
-    placed.push(withWords({
-      position: new Vector3(REST.shut.x, y * o, REST.shut.z + (REST.open.z - REST.shut.z) * o - 9 * (1 - come)),
-      quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55) - 0.16 * (1 - come), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
-      skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer, ...(c.finer ? { front: c.finer.front, print2: c.finer.print2 } : {}) },
-      open: o,
-      ...discsFor(c.album, discOf(c.album.id).spin + roll * o, o), // what is on the disc stays upright
-      tall,
-      album: c.album.id,
-      list: c.list,
-      gauge,
-      pivot: REST.open.x * o
-    }, c))
-    slots.push(0)
-    followPin()
+  const view = seenNow()
+  const outs = c ? [c, ...state.back] : state.back
+  for (const each of outs) placed.push(placeOut(each, view.fov))
+  slots.push(...outs.map((each) => each.slot ?? Math.round(state.goal)))
+  if (c) followPin()
+  if (state.near > DARK) {
     // Phone controls are temporary overlays. In landscape even the resting lid
     // reaches behind them, so using them as a stop can block the entire turn.
-    if (!handheld && !clearing) keepClear(c)
+    if (c?.out === 1 && !handheld && !clearing) keepClear(c)
+    if (c && !wanted.includes(c.album)) {
+      wanted = [c.album, ...wanted]
+      void makeNext()
+    }
     return
   }
   if (serpent.here()) return arrangeSnake()
   const seen = VIEWS.filter(({ id: v }) => v === state.view || mix[v] !== 0 || trail.some((s) => s.mix[v] !== 0))
   // While the order changes the reach is always the same, so no disc on its way is left out, or let in, half way.
   // Farther than normal more of the row comes into the picture, from the start of the way there.
-  const wider = Math.max(seenBy(zoom), seenBy({ z: zoom.toZ, x: zoom.toX, y: zoom.toY }))
+  const wider = widerNow()
   const [before, after] = [0, 1].map((side) => Math.max(...(rows.changing() ? VIEWS : seen).map((v) => reachOf(v, light, wider)[side])))
-  const fov = lensAt(mix)
+  const { fov } = view
   if (!trail.length) held.clear()
   const beside = (viewOf(state.view).rows ?? 0) * state.side
   const reach = /** @type {[number, number]} */ ([before - Math.min(0, beside), after + Math.max(0, beside)])
@@ -1327,20 +1426,20 @@ function arrange() {
     reach[0] = Math.max(reach[0], state.scroll - slot)
     reach[1] = Math.max(reach[1], slot - state.scroll)
   }
-  const inReach = rows.inReach(state.scroll, ...reach)
+  const inReach = rows.inReach(state.scroll, ...reach).filter(({ slot, album }) => !outs.some((o) => o.slot === slot && o.album === album))
   // The ones nearest the focus are made first.
   const byFocus = [...inReach].sort((a, b) => Math.abs(a.slot - state.scroll) - Math.abs(b.slot - state.scroll))
   /** @type {Map<(typeof inReach)[number], import('./layouts.js').Pose>} */
   const posed = new Map(handheld ? inReach.map((each) => [each, poseOf(each)]) : [])
-  if (handheld) stage.lookFrom(shelfView())
+  if (handheld) stage.lookFrom(view)
   // A phone's window is narrow: it loads what is seen through it, or soon will be, and not all in reach.
   // What soon could be seen is a margin round the picture: in the cases' size, which farther off is smaller.
-  const margin = 0.3 * Math.min(1, zoom.z)
+  const margin = 0.3 * Math.min(1, shelfZoom().z)
   const soon = (/** @type {(typeof inReach)[number]} */ each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), margin)
   // Under the signature there is time for those that will only pass as the shelf comes in, after the others.
   const passes = handheld && covered && !restful.matches ? byFocus.filter((each) => !soon(each) && COMING_IN.some((t) => stage.inFrame(poseOf(each, t), 0))) : []
   const nearest = handheld ? [...byFocus.filter(soon), ...passes] : byFocus
-  wanted = [...new Set([...(snake.on ? inSnake() : []), ...nearest.flatMap(({ album }) => (volumeOf(album) ? [] : [album]))])]
+  wanted = [...new Set([...outs.map((o) => o.album), ...(snake.on ? inSnake() : []), ...nearest.flatMap(({ album }) => (volumeOf(album) ? [] : [album]))])]
   if (comics && collection !== 'music') {
     // As it goes, those it comes to; still, some at each side.
     const way = Math.sign(state.goal - state.scroll)
@@ -1357,31 +1456,18 @@ function arrange() {
   const waiting = new Set(handheld ? nearest : [])
   // While one is taken out, the rest make room for it.
   const out = comics?.away() ?? 0
-  comics?.look({ fov: lensFor(fov, aspect(), through().wide), aspect: aspect() })
+  comics?.look({ fov: lensFor(lensAt(mix), aspect(), through().wide), aspect: aspect() })
   let aside = 0
-  if (out && comics) {
+  if (out || state.near) {
     for (const each of inReach) if (!posed.has(each)) posed.set(each, poseOf(each))
     // As far back as it has to be for none to stand in front of it.
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
-    aside = out * Math.max(20, nearest - comics.depth() + 14)
+    const behind = (/** @type {number} */ depth) => Math.max(20, nearest - depth + 14)
+    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restIn(aspect(), handheld).lens) - standBack(fov)) : 0)
   }
-  /** Where a case goes. @param {(typeof inReach)[number]} each @param {number} [since] */
-  function poseOf({ album, at }, since = state.since) {
-    const { mix: parts, shares } = pastFor(at.reduce((sum, { o, share }) => sum + share * Math.min(12, Math.abs(o)), 0))
-    const chance = chances.get(album.id) ?? [0.5, 0.5, 0.5]
-    const volume = volumeOf(album)
-    const rtl = Boolean(volume && comics?.rtl(volume))
-    const pose = poseAmong(
-      at.map((l) => ({
-        share: shares[l.layer] ?? 0,
-        pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
-      })),
-      chance[0]
-    )
-    pose.position.z -= through().back
-    const { out } = discOf(album.id)
-    if (out) pose.position.add(new Vector3(...[0, 1, 2].map((axis) => out * share(parts, (v) => v.out?.[axis] ?? 0))))
-    return pose
+  /** @param {(typeof inReach)[number]} each @param {number} [since] */
+  function poseOf(each, since) {
+    return poseOnShelf(each, fov, wider, since)
   }
   for (const each of inReach) {
     const { album, slot } = each
@@ -1411,8 +1497,35 @@ const PAPER = { ...plain.classic, native: 1000 }
 const through = () => windowOn(mix, aspect(), handheld)
 const WHOLE = { z: 1, x: 0, y: 0 }
 const mixed = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ t) => a + (b - a) * t
+/** The shelf's own size and place, whichever is in use. */
+const shelfZoom = () => (state.chosen ? other : zoom)
+/** How many times more than at normal size is seen of the shelf, now or where it is going. */
+function widerNow() {
+  const { z, x, y, toZ, toX, toY } = shelfZoom()
+  return Math.max(seenBy({ z, x, y }), seenBy({ z: toZ, x: toX, y: toY }))
+}
+/**
+ * What the eye sees now: the shelf, the case taken out, or what is between them, for the picture goes from one to the other
+ * as the case does. @returns {{ fov: number, wide: number, zoom: import('./stage.js').Zoom, slide: number, dusk: number }}
+ */
+function seenNow() {
+  const shelf = shelfView()
+  const c = state.chosen ?? state.back[0]
+  if (!c || !state.near) return shelf
+  const rest = restIn(aspect(), handheld)
+  const { z, x, y } = state.chosen ? zoom : other
+  const [k, lens] = [state.near > DARK ? 1 : state.near, mixed(rest.lens, CLOSE_UP, c.reading)]
+  // By how much more the narrow window sees, which is what the eye sees change.
+  const more = (/** @type {number} */ wide) => Math.max(1, wide / aspect())
+  const wide = more(mixed(mixed(rest.shut, rest.wide, c.open), reading().wide, c.reading))
+  return {
+    fov: lensBetween(shelf.fov, lens, k), wide: mixed(more(shelf.wide), wide, k) * aspect(), slide: shelf.slide * (1 - k), dusk: Math.max(shelf.dusk, state.near),
+    zoom: { z: mixed(shelf.zoom.z, z, k), x: mixed(shelf.zoom.x, x + serpent.view().moved, k), y: mixed(shelf.zoom.y, y, k) }
+  }
+}
 /** The shelf, as the stage is asked for it. */
 function shelfView() {
+  const zoom = shelfZoom()
   // A volume is read as large as the window, whatever the shelf's size and place were.
   const out = comics?.away() ?? 0
   return { fov: lensAt(mix), wide: through().wide, zoom: { z: mixed(zoom.z, 1, out), x: mixed(zoom.x + serpent.view().moved, 0, out), y: mixed(zoom.y, 0, out) }, slide: through().x * (1 - out), dusk: out }
@@ -1425,11 +1538,11 @@ function render(onlyDiscs = false) {
     stage.draw(placed, { fov: lens(serpent.room()), wide: 0, fade: 1, close: 0, bend: 0, dim: 0, flat: 1, zoom: WHOLE, live: running })
     drawBeams()
   } else {
-    const { light: lit, moved } = serpent.view()
-    const c = state.chosen
-    const rest = restIn(aspect(), handheld)
-    const seenFrom = c ? { fov: mixed(rest.lens, CLOSE_UP, c.reading), wide: mixed(mixed(rest.shut, rest.wide, c.open), reading().wide, c.reading), zoom: { ...zoom, x: zoom.x + moved } } : shelfView()
-    stage.draw(placed, { ...seenFrom, fade: state.fade * lit, close: state.chosen ? 1 : 0, bend: state.chosen ? state.chosen.open : 0, dim: state.chosen ? 0 : share(mix, (v) => v.dim ?? 0), flat: state.chosen ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    const { light: lit } = serpent.view()
+    const alone = state.near > DARK
+    const open = (state.chosen ?? state.back[0])?.open ?? 0
+    const view = seenNow()
+    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   glass.draw(state.scroll - state.goal)
   if (onlyDiscs) return
@@ -1755,6 +1868,7 @@ function orderBy(by) {
   if (state.chosen) rows.settle()
   state.scroll += moved
   state.goal += moved
+  for (const o of outNow()) if (o.slot !== null) o.slot += moved
   remember(orderKept(collection), by)
   say(() => words[/** @type {'artist'} */ (orderSays(by, collection))], 1000)
   // What was used last is what is looked for: it comes to the front.
@@ -1762,14 +1876,59 @@ function orderBy(by) {
   wake()
 }
 
-/** Brings one album's case close. @param {Album} album @param {Partial<Chosen>} [pose] */
+/** The case that is out, and those on their way back. */
+const outNow = () => (state.chosen ? [state.chosen, ...state.back] : state.back)
+/** @param {Album} album @param {number | null} slot @returns {Chosen} */
+const caseOf = (album, slot) => ({ album, slot, out: 0, outSpeed: 0, asked: false, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, openSpeed: 0, opening: false, reading: 0, words: 0 })
+/** The nearest place of an album on the shelf, or null when it is not there. @param {Album} album */
+function placeFor(album) {
+  const at = rows.placeOf(album.id)
+  return at < 0 ? null : slotOf(at)
+}
+
+/**
+ * Takes a case out of the shelf, from wherever it is there: from its place, or half way back to it. One that was out goes back
+ * meanwhile. @param {Album} album @param {number | null} slot @param {boolean} [opening] whether its lid opens as it comes
+ */
+function takeOutOf(album, slot, opening = false) {
+  const was = state.chosen
+  if (was?.album === album && was.slot === slot) return
+  if (was) sendBack(was)
+  else swapZoom()
+  const again = state.back.find((b) => b.album === album && b.slot === slot)
+  state.back = state.back.filter((b) => b !== again)
+  const c = again ?? caseOf(album, slot)
+  c.opening = opening
+  state.chosen = c
+  zoomRest(state.near < 0.02)
+  if (slot !== null) {
+    // From far along the shelf, which nobody sees go by: from a little before.
+    if (state.near > DARK && Math.abs(slot - state.scroll) > 6) state.scroll = slot - 3 * Math.sign(slot - state.scroll)
+    state.goal = slot
+  }
+  if (!again && showsWords()) c.reading = 1 // it comes to its place already
+  controls()
+  wake()
+}
+/** @param {Chosen} c */
+function sendBack(c) {
+  Object.assign(c, { opening: false, asked: false, yaw: c.yaw - TURN * Math.round(c.yaw / TURN) })
+  state.chosen = null
+  state.back.unshift(c)
+  for (const old of state.back.splice(3)) letBe(old) // a key held down goes past many
+  pin = null
+  notices.gone('quiet')
+  notices.gone('list')
+}
+
+/** For the tools: one album's case is close, with nothing on its way. @param {Album} album @param {Partial<Chosen>} [pose] */
 function bringClose(album, pose) {
   putBack()
-  /** @type {Chosen} */
-  const c = { album, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, opening: false, reading: 0, words: 0, ...pose }
-  state.chosen = c
+  const c = { ...caseOf(album, placeFor(album)), out: 1, asked: true, ...pose }
+  swapZoom()
+  Object.assign(state, { chosen: c, near: 1, nearSpeed: 0 })
   zoomRest(true)
-  if (showsWords()) c.reading = 1 // it comes to its place already
+  if (showsWords()) c.reading = 1
   controls()
   return Promise.all([printClose(c), printList(c)])
 }
@@ -1805,7 +1964,7 @@ function dropReady() {
   ready = null
 }
 function makeReady() {
-  if (hand.down || state.chosen || Math.abs(state.scroll - state.goal) > 0.1) return
+  if (hand.down || state.near || Math.abs(state.scroll - state.goal) > 0.1) return
   const album = rows.album(Math.round(state.goal))
   const style = getSkin()
   if (serpent.here() || !skins.get(album.id)?.skin || (ready?.album === album && ready.style === style)) return
@@ -1840,22 +1999,30 @@ async function printList(c) {
   // On a phone after the case has come: under its lid nobody misses it, and its texture is the largest.
   if (handheld && !c.opening) await new Promise((resolve) => setTimeout(resolve, 900))
   if (state.chosen === c) await send(sheet)
-  if (state.chosen !== c) return sheet.dispose()
+  if (state.chosen !== c) {
+    c.listing = false
+    return sheet.dispose()
+  }
   const none = () => ({ row: -1, rect: null, amount: 0 })
   c.list = { tracks, layout: listLayout(tracks.length, discsOf(tracks).map((d) => d.count)), lengths, ink: sheet, wide: 1408, vivid, mark: 0, lit: [none(), none(), none()], over: -1 }
   tellQuiet(c)
   wake()
 }
 
-function putBack() {
-  const c = state.chosen
-  if (handheld && c?.finer) {
+/** A case is in its place again, or nobody will see it: what it had for the hand is let go. @param {Chosen} c */
+function letBe(c) {
+  if (handheld && c.finer) {
     // It is the case in focus, most times: it may well come out again.
     dropReady()
     ready = { album: c.album, style: getSkin(), finer: Promise.resolve(c.finer) }
-  } else if (c?.finer) freeSkin(c.finer)
-  state.chosen?.list?.ink.dispose()
-  state.chosen = null
+  } else if (c.finer) freeSkin(c.finer)
+  c.list?.ink.dispose()
+}
+/** Whatever is out is in its place at once, in the dark or for the tools. */
+function putBack() {
+  if (state.chosen) swapZoom()
+  for (const c of outNow()) letBe(c)
+  Object.assign(state, { chosen: null, back: [], near: 0, nearSpeed: 0 })
   notices.gone('quiet')
   notices.gone('list')
 }
@@ -1870,11 +2037,7 @@ function choose(/** @type {number} */ slot) {
     if (touching() && !restful.matches) shake?.(12)
     return wake()
   }
-  if (state.chosen) state.goal = slot // so the next arrow counts from there
-  cut(() => {
-    state.goal = state.scroll = slot
-    void bringClose(rows.album(slot))
-  })
+  if (!state.then) takeOutOf(rows.album(slot), slot)
 }
 
 /** Goes to the album that sounds, wherever it is. */
@@ -1964,11 +2127,12 @@ function turnTouches() {
 function leave() {
   if (!state.chosen) return
   touches.did('back')
-  cut(() => {
-    putBack()
-    zoomRest(true)
-    controls()
-  })
+  sendBack(state.chosen)
+  swapZoom()
+  // The shelf is as it was left; only the window may have changed.
+  if (zoom.toZ <= 1) zoomRest(true)
+  controls()
+  wake()
 }
 
 function toggleLid() {
@@ -2060,28 +2224,19 @@ const buttons = away ? headset(player, (id) => {
 
 if (!player.ownsVolume) player.volume(sound.level)
 
-/** The disc on the way to be shown because the music went to it. @type {string | null} */
-let followed = null
 /**
  * Shuffled, the next song can be of another disc. Whoever was looking at the one that sounded, taken out or in front,
  * sees the new one; whoever went to look at another is left there.
  * @param {string} was @param {Album} album
  */
 function matchDisc(was, album) {
-  if (taking || comics?.holds() || (state.then && !followed)) return
+  if (taking || comics?.holds() || state.then) return
   const c = state.chosen
   if (!c) {
     if (rows.album(Math.round(state.goal))?.id === was) goTo(rows.placeOf(album.id))
     return
   }
-  if ((followed ?? c.album.id) !== was) return
-  followed = album.id
-  cut(() => {
-    followed = null
-    const at = rows.placeOf(album.id)
-    if (at >= 0) state.goal = state.scroll = slotOf(at)
-    void bringClose(album, { opening: c.opening })
-  })
+  if (c.album.id === was) takeOutOf(album, placeFor(album), c.opening)
 }
 
 /** @param {import('./shuffle.js').Mode} to */
@@ -2163,9 +2318,8 @@ function stepPick(dt) {
   if (!taking) return false
   if (taking.out) {
     // The case has come: its lid opens, as by a hand.
-    if (state.then) return true
     if (state.chosen?.album.id !== taking.thing.id) taking = null
-    else if (state.since > 0.4 || restful.matches) {
+    else if (state.chosen.out > 0.6) {
       if (!state.chosen.opening) toggleLid()
       taking = null
     }
@@ -2178,7 +2332,7 @@ function stepPick(dt) {
       return false
     }
     // What was out is on its way back.
-    if (state.then || state.chosen || comics?.holds()) return true
+    if (state.then || state.chosen || state.near > 0.3 || comics?.holds()) return true
     const at = rows.placeOf(taking.thing.id)
     if (at < 0) {
       taking = null
@@ -2220,12 +2374,9 @@ function takeOut() {
     return choose(slot)
   }
   taking.out = true
-  cut(() => {
-    state.goal = state.scroll = slot
-    void bringClose(thing)
-    touches.did('play')
-    void player.play(thing.id)
-  })
+  takeOutOf(thing, slot)
+  touches.did('play')
+  void player.play(thing.id)
 }
 
 /** With a case close up, its album; anywhere else whatever was sounding, or else the album in front. */
@@ -2455,9 +2606,10 @@ function endRing(/** @type {boolean} */ seeks) {
   seeking = null
   wake()
 }
-/** What is under a point of the page, or -1. With a volume in the hand the shelf is dark, and there is nothing else. @param {number} x @param {number} y */
+/** What is under a point of the page, or -1. With a case or a volume in the hand the shelf is dark, and there is nothing else. @param {number} x @param {number} y */
 function under(x, y) {
   const i = stage.pick(placed, x, y)
+  if (state.chosen) return i === 0 ? 0 : -1
   return inHand() && !comics?.isOut(slots[i]) ? -1 : i
 }
 /** What fingers do. A mouse and a pen have their own way, below. */
@@ -3466,6 +3618,7 @@ const lefts = new Map()
 /** The shelf's row anew, for the collection of now. */
 function fillRow() {
   rows = rowsNow()
+  for (const o of outNow()) o.slot = placeFor(o.album)
   giveChances()
   first.clear()
   held.clear()
@@ -3503,7 +3656,7 @@ function showCollection(to, albumId = null, close = false) {
     zoomRest(true)
     controls()
     drawTutorial()
-    if (close) void bringClose(rows.album(state.goal))
+    if (close) takeOutOf(rows.album(state.goal), state.goal)
   })
 }
 /** The medium chosen the last time, while nothing of it has been read yet. @type {Collection | null} */
@@ -3657,7 +3810,7 @@ function tally(leaving = false) {
 /** By use, the row is put in order again as the person comes back to it, and never while a hand is on it. */
 function reorder() {
   if (rows.by() !== 'recent') { comicsDirty = false; return }
-  if (state.chosen || state.then || comics?.holds() || comics?.state().going || hand.down) return
+  if (state.near || state.then || comics?.holds() || comics?.state().going || hand.down) return
   comicsDirty = false
   if (!rows.outdated()) return
   const moved = rows.change('recent', Math.round(state.goal))
