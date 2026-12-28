@@ -8,7 +8,7 @@ import { VIEWS } from '../src/views/index.js'
 import { KEYS, WORDS } from '../src/words.js'
 
 const at = (/** @type {string} */ path) => new URL(`../${path}`, import.meta.url)
-const page = readFileSync(at('docs/features.md'), 'utf8')
+const page = readFileSync(at('docs/features.md'), 'utf8').replaceAll('\r', '')
 const [tables, ends] = page.split('\n## How many\n')
 /** Each function: its name, how it is used, Windows, portable, Android, website, and its check. */
 const rows = tables.split('\n').filter((line) => line.startsWith('| ') && !/^\| (Function|---)/.test(line)).map((line) => line.slice(2, -2).split(' | '))
