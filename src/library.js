@@ -8,7 +8,7 @@ import { LANGUAGES, WORDS } from './words.js'
 
 /** @typedef {import('../server/library/library.mjs').Status} Status */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
-/** @typedef {{ path: string, on: boolean, says: string, wrong: boolean, lost?: boolean, empty?: boolean }} Line `lost`: nobody can go into it now; `empty`: it has no music */
+/** @typedef {{ path: string, on: boolean, says: string, wrong: boolean, lost?: boolean, empty?: boolean, found?: { discs: number, more: boolean } }} Line `lost`: nobody can go into it now; `empty`: it has no music */
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const dialog = /** @type {HTMLDialogElement} */ ($('music'))
@@ -96,6 +96,7 @@ firstLanguages.addEventListener('click', (event) => {
   const key = Object.keys(before).find((k) => before[/** @type {keyof Words} */ (k)] === current)
   if (key) say(words[/** @type {keyof Words} */ (key)], again)
   translateMusic()
+  draw()
 })
 
 function translateMusic() {
@@ -176,7 +177,7 @@ function draw() {
       draw()
     })
     name.textContent = line.path
-    says.textContent = line.says
+    says.textContent = line.found ? line.found.discs ? `${line.found.more ? '+' : ''}${discs(words, line.found.discs)}` : words.folder_empty : line.says
     says.classList.toggle('wrong', line.wrong)
     label.append(box, name, says)
     item.append(label, ...(line.lost ? againFor(words, line.path, busy, (path) => {
@@ -381,7 +382,7 @@ export async function openMusic(to, version) {
   if (mine !== turn) return
   for (const { path, discs: n, more } of found) {
     if (lines.some((l) => l.path === path)) continue
-    lines.push({ path, on: n > 0, says: n ? `${more ? '+' : ''}${discs(words, n)}` : words.folder_empty, wrong: false })
+    lines.push({ path, on: n > 0, says: '', found: { discs: n, more }, wrong: false })
   }
   const any = found.some((f) => f.discs)
   say(any ? words.found_some : words.found_none)

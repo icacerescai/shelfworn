@@ -70,7 +70,7 @@ export const PARTS = {
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   shelves: ['node tools/media.mjs --only covers,looks,new'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
-  folders: ['node tools/media.mjs --only three,old', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs'],
+  folders: ['node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs'],
   // What is taken at random.
   shuffle: ['node tools/shuffle.mjs'],
   // A volume taken out, read and put back, and the trial page of each way of reading.
