@@ -2,6 +2,7 @@
 // Everything is drawn in memory and sent to the graphics card. Those seen as the app opens are kept: src/kept.js.
 import { drawing } from './frame.js'
 import { FACES } from './lettering.js'
+import { DOUBLE_SPINE, SPINE_TALL } from './case-display.js'
 import { listLayout, numbersOn, PRINT } from './tracklist.js'
 
 /** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
@@ -345,27 +346,28 @@ export function silverDisc(album, size, number = 0) {
  */
 export function spineLabel(cover, album, w = 128) {
   const k = w / 128 // the same wear at any size
-  const h = Math.round(w * 10.5)
+  const h = Math.round(w * SPINE_TALL)
+  const full = album.discs === 2 ? Math.round(w * DOUBLE_SPINE) : w // the lettering is as large on both
   const { random, top, block: share, swatch: [acrossCover, downCover], faces: { small: face }, artistFirst, upper } = chances(album.id)
   const { paper, ink, second } = coverColours(cover)
-  const { c, g } = canvas(w, h)
+  const { c, g } = canvas(full, h)
   g.fillStyle = css(paper)
-  g.fillRect(0, 0, w, h)
+  g.fillRect(0, 0, full, h)
 
   const block = Math.round(h * share)
   const swatch = () => {
-    const sh = Math.min(cover.height, (cover.width * block) / w)
-    const sw = (sh * w) / block
+    const sh = Math.min(cover.height, (cover.width * block) / full)
+    const sw = (sh * full) / block
     g.save()
     g.globalAlpha = 0.9
-    g.drawImage(cover, acrossCover * (cover.width - sw), downCover * (cover.height - sh), sw, sh, 0, top ? 0 : h - block, w, block)
+    g.drawImage(cover, acrossCover * (cover.width - sw), downCover * (cover.height - sh), sw, sh, 0, top ? 0 : h - block, full, block)
     g.restore()
   }
   swatch()
 
   // The lettering runs down the spine, as on a disc made for shelves read with the head tilted right.
   g.save()
-  g.translate(w / 2, 0)
+  g.translate(full / 2, 0)
   g.rotate(Math.PI / 2)
   g.textBaseline = 'middle'
   const from = (top ? block : 0) + h * 0.035
@@ -402,28 +404,28 @@ export function spineLabel(cover, album, w = 128) {
     const t = Math.max(0, Math.min(1, 1 - Math.max(low - v, v - high) / (soft * k)))
     return t * t * (3 - 2 * t)
   }
-  const lettered = Float64Array.from({ length: w }, (_, xx) => near(xx, w / 2 - px * 0.6, w / 2 + px * 0.6, 20))
+  const lettered = Float64Array.from({ length: full }, (_, xx) => near(xx, full / 2 - px * 0.6, full / 2 + px * 0.6, 20))
 
   // Wear, as a change of each pixel: fibres, ink that flaked off, and grey, rubbed edges.
-  const img = g.getImageData(0, 0, w, h)
+  const img = g.getImageData(0, 0, full, h)
   const px8 = img.data
   const cloud = cloudRows(random)
   const fibre = seeded(`${album.id} fibre`)
   const torn = Array.from({ length: 4 }, () => random() * 20)
   const light = luma(paper) > 0.42
   const worn = /** @type {Rgb} */ (light ? [226, 220, 206] : [138, 130, 117])
-  const us = Array.from({ length: w }, (_, x) => x / k)
+  const us = Array.from({ length: full }, (_, x) => x / k)
   const [wide, small, rubbed, broad, ragged] = [(/** @type {number} */ u) => u / 9, (/** @type {number} */ u) => u / 3.2 + 7, (/** @type {number} */ u) => u / 11 + 3, (/** @type {number} */ u) => u / 30 + 2, (/** @type {number} */ u) => torn[0] + u / 4].map((at) => cloud(us.map(at)))
   for (let y = 0; y < h; y++) {
     const v = y / k
     const along = near(y, start, x - px * 0.6, 90)
     const [wides, smalls, rubs, broads, tears] = [wide(v / 9), small(v / 3.2), rubbed(v / 34 + 11), broad(v / 46 + 5), ragged(torn[1] + v / 5)]
-    for (let xx = 0; xx < w; xx++) {
-      const i = (y * w + xx) * 4
+    for (let xx = 0; xx < full; xx++) {
+      const i = (y * full + xx) * 4
       const fine = fibre() - 0.5
       const u = us[xx]
       const blot = wides[xx] * 0.6 + smalls[xx] * 0.4
-      const edge = Math.min(u, (w - 1) / k - u, v * 1.2, ((h - 1) / k - v) * 1.2)
+      const edge = Math.min(u, (full - 1) / k - u, v * 1.2, ((h - 1) / k - v) * 1.2)
       const rub = Math.max(0, 1 - edge / (2 + 20 * rubs[xx] ** 2))
       const flake = Math.max(0, blot - 0.74) * 2.2
       const calm = 1 - 0.8 * along * lettered[xx]
@@ -431,7 +433,7 @@ export function spineLabel(cover, album, w = 128) {
       const grain = 1 + calm * (fine * 0.16 + (blot - 0.5) * 0.3 + (broads[xx] - 0.5) * 0.6)
       for (let k = 0; k < 3; k++) px8[i + k] = (px8[i + k] * (1 - fade) + worn[k] * fade) * grain
       const tear = 1.2 + 3.4 * tears[xx]
-      px8[i + 3] = Math.max(0, Math.min(1, (Math.min(v, (h - 1) / k - v) - tear * 1.6) / 1.5, (Math.min(u, (w - 1) / k - u) - tear * 0.35 + 0.8) / 1.2)) * 255
+      px8[i + 3] = Math.max(0, Math.min(1, (Math.min(v, (h - 1) / k - v) - tear * 1.6) / 1.5, (Math.min(u, (full - 1) / k - u) - tear * 0.35 + 0.8) / 1.2)) * 255
     }
   }
   g.putImageData(img, 0, 0)
@@ -440,10 +442,10 @@ export function spineLabel(cover, album, w = 128) {
     g.strokeStyle = `rgba(${light ? '90,84,74' : '190,186,176'},${0.06 + random() * 0.12})`
     g.lineWidth = (0.6 + random()) * k
     const y = random() * h
-    const xx = random() < 0.5 ? 0 : w
+    const xx = random() < 0.5 ? 0 : full
     g.beginPath()
     g.moveTo(xx, y)
-    g.quadraticCurveTo(w / 2, y + (random() * 24 - 12) * k, xx ? w * random() * 0.6 : w * (0.4 + random() * 0.6), y + (random() * 50 - 25) * k)
+    g.quadraticCurveTo(full / 2, y + (random() * 24 - 12) * k, xx ? full * random() * 0.6 : full * (0.4 + random() * 0.6), y + (random() * 50 - 25) * k)
     g.stroke()
   }
   return c

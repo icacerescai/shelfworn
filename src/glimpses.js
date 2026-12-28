@@ -15,7 +15,7 @@ export const MOST_MADE = 2000
 const READ = 8
 
 /** What a glimpse was made from: with another name, or a cover that came or went, it is made again. @param {Album} album */
-export const madeOf = (album) => `${album.title}\n${album.artist}\n${album.hasCover}`
+export const madeOf = (album) => `${album.title}\n${album.artist}\n${album.hasCover}${album.discs === 2 ? '\nwide' : ''}`
 
 /**
  * @template S
