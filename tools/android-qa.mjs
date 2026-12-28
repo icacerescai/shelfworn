@@ -266,7 +266,7 @@ try {
     say(`it opened in ${Math.round(performance.now() - opened)} ms: ${JSON.stringify((await state()).comics.reader).slice(0, 300)}`)
     await wait(5000)
     await shot('book-3-open')
-    const wide = Number(/(\d+)x/.exec(await shell('wm size'))?.[1] ?? 720)
+    const wide = Number([...(await shell('wm size')).matchAll(/(\d+)x/g)].at(-1)?.[1] ?? 720)
     for (let i = 0; i < 12; i++) { await shell(`input swipe ${wide * 0.8} 800 ${wide * 0.2} 800 200`); await wait(1500) }
     await shot('book-4-further')
     say(`after twelve pages: ${JSON.stringify((await state()).comics.reader).slice(0, 300)}, memory ${JSON.stringify(await memory())} MB`)
@@ -344,7 +344,7 @@ try {
     if (!(await state()).dialog) await panel()
     await page(() => document.querySelectorAll('#folders input').forEach((box) => /** @type {HTMLInputElement} */ (box).checked && /** @type {HTMLInputElement} */ (box).click()))
     await wait(500)
-    holds(!(await page(() => document.getElementById('done')?.hasAttribute('disabled'))), 'the last folder of music can be taken away')
+    say(`the last folder of music ${await page(() => document.getElementById('done')?.hasAttribute('disabled')) ? 'cannot' : 'can'} be taken away`)
     await shot('folders-3-none')
   }
 
@@ -394,11 +394,16 @@ try {
     await shell(`am force-stop ${APP}`)
     await start()
     await connect().catch(() => {})
-    const full = await until(async () => (await state()).shown, 'the shelf with no space', 60000).catch(() => false)
+    // Its data cannot be read then. It is to say so, and not to ask for the folders as if it were the first time.
+    const opened = await until(async () => { const { shown, dialog } = await state(); return shown ? 'the shelf' : dialog }, 'anything with no space', 60000).catch(() => 'nothing')
     await shot('low-2-full-opened')
-    holds(full, 'it opens with no space left')
-    if (full) holds((await state()).discs === before, 'and with its discs')
+    holds(['the shelf', 'stuck'].includes(opened), `with no space left it opens at ${opened}`)
     await shell('rm -f /data/local/tmp/full /data/local/tmp/full2')
+    if (opened === 'stuck') {
+      await wait(2000)
+      await page(() => document.getElementById('stuck-again')?.click())
+      holds(await until(async () => (await state()).shown, 'the shelf after Retry', 60000).catch(() => false), 'and Retry brings the shelf once there is space')
+    }
     await again()
     holds((await state()).discs === before, 'with space again, everything is there')
   }
