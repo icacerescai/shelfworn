@@ -50,6 +50,7 @@ export const PARTS = {
   away: [
     'node tools/screens.mjs',
     'node tools/phone.mjs',
+    'node tools/returns.mjs',
     'node tools/comics/epub-place.mjs',
     'node tools/comics/slow-book.mjs'
   ],

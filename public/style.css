@@ -18,6 +18,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 :is(.quiet, .coming) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise) { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #help-button, #surprise { transition: none !important; } }
 .quiet #stage { cursor: none; }
+/* Until there is something on the shelf, what is over it would be over black. */
+.bare :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #guides, #hint) { visibility: hidden; }
 #views { padding: 0.15em 0.35em; border-radius: 0.9em; }
 #close-up { gap: 0.6em; }
 /* One goes as the other comes, in the same place. */
