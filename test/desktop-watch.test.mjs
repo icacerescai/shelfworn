@@ -166,7 +166,8 @@ test('desktop main keeps watch paused across power resume while the screen stays
     assert.equal(writing.length, 1)
     assert.equal(quits, 0)
     writing[0]()
-    await new Promise((resolve) => setImmediate(resolve))
+    // The pages unpacked for a while go too, and they are on the disk.
+    for (const end = Date.now() + 5000; !quits && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 10))
     assert.equal(quits, 1)
     assert.equal(leave(), false, 'and then it goes')
   } finally {
