@@ -237,6 +237,7 @@ const stage = await createStage(canvas, {
     clearTimeout(unanswered)
     notices.gone('card')
     glimpses?.drop() // only the card had them
+    dropBare()
     comics?.reset()
     fit()
     wake()
@@ -316,7 +317,7 @@ async function askRoom(patience = 700) {
 
 // --- Skins: each album's textures, made when its case comes near -----------------------------------
 
-/** `style`: the look it was made for; `size`: its print's pixels; `busy`: another is being made to take its place; `sum`: it was kept from another day, and is still to be made again to see whether it is the same. @type {Map<string, { skin: Skin | null, used: number, style: import('./skin.js').Skin, size: number, busy?: boolean, sum?: number }>} */
+/** `style`: the look it was made for; `size`: its print's pixels; `busy`: another is being made to take its place; `sum`: it was kept from another day, and is still to be made again to see whether it is the same; `bare`: only the card has it. @type {Map<string, { skin: Skin | null, used: number, style: import('./skin.js').Skin, size: number, busy?: boolean, sum?: number, bare?: boolean }>} */
 const skins = new Map()
 /** @type {Album[]} */
 let wanted = []
@@ -451,7 +452,13 @@ async function wearKept() {
 async function makeNext() {
   if (unread || making >= (passing() ? PAINTERS : AT_ONCE) || document.hidden) return
   const album = nextToPaint()
-  if (!album) return void (making || keepStart().then(tendGlimpses))
+  if (!album) {
+    if (!making) {
+      lightenSkins()
+      void keepStart().then(tendGlimpses)
+    }
+    return
+  }
   // One from another day is there to be seen: it is made again when nobody waits for anything.
   if (skins.get(album.id)?.sum !== undefined && (covered || making)) return
   making++
@@ -463,7 +470,7 @@ async function makeNext() {
   // What was there stays on the case until its new look is ready.
   const made = await makeSkin(album, size, 128, style, entry.style === style && entry.size === size ? entry.sum : undefined)
   if (made && entry.skin) freeSkin(entry.skin)
-  Object.assign(entry, { skin: made ?? entry.skin, style, size, busy: false, sum: undefined })
+  Object.assign(entry, { skin: made ?? entry.skin, style, size, busy: false, sum: undefined, bare: entry.bare && !made })
   making--
   trimSkins()
   if (wanted.includes(album)) wake()
@@ -477,6 +484,31 @@ function trimSkins() {
     if (skins.size <= KEEP) break
     if (!old.skin || old.busy || wanted.some((a) => a.id === id)) continue
     freeSkin(old.skin)
+    skins.delete(id)
+  }
+}
+
+/**
+ * The card has the prints, and the page a copy for if the card goes: only of those in sight and next to them, which have to be there at once.
+ * The others would be the most that the page takes, and are painted again. A telephone keeps them all: they are few and small,
+ * and it takes the card from a page that is not seen.
+ */
+function lightenSkins() {
+  if (handheld) return
+  const keep = keepWhileHidden()
+  for (const [id, entry] of skins) {
+    if (!entry.skin || entry.busy || entry.bare || keep.has(id)) continue
+    const { print, print2, front, label } = entry.skin
+    if (!colours.has(id)) colours.set(id, colourOf(print.image.data))
+    for (const t of [print, print2, front, label]) if (t) t.image = { data: null, width: t.image.width, height: t.image.height }
+    entry.bare = true
+  }
+}
+/** The card came back with nothing, and the page has no copy of these. */
+function dropBare() {
+  for (const [id, entry] of skins) {
+    if (!entry.bare || !entry.skin) continue
+    freeSkin(entry.skin)
     skins.delete(id)
   }
 }
@@ -3507,7 +3539,7 @@ async function drawAgain() {
     if (!old?.blind || entry.busy || !album) continue
     const skin = await makeSkin(album, LIST_PRINT, 128)
     const leaves = skins.get(id) === entry ? old : skin
-    if (leaves === old) entry.skin = skin
+    if (leaves === old) Object.assign(entry, { skin, bare: false })
     freeSkin(leaves)
     wake()
   }

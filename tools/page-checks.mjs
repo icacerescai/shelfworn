@@ -68,7 +68,8 @@ export const PARTS = {
   memory: [
     'node tools/comics/kept.mjs',
     'node tools/comics/rest.mjs',
-    'node tools/comics/apart.mjs'
+    'node tools/comics/apart.mjs',
+    'node tools/bare-prints.mjs'
   ],
   // The shelf is there though the telephone was asleep while it was made.
   asleep: ['node tools/comics/asleep.mjs']
