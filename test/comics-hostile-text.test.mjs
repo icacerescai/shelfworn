@@ -17,10 +17,10 @@ after(() => rm(root, { recursive: true, force: true }))
 const K = 1 << 10
 /** @param {string} piece @param {number} size */
 const full = (piece, size) => piece.repeat(Math.ceil(size / piece.length)).slice(0, size)
-/** The least it took of three, in milliseconds. @param {() => unknown} work */
-async function least(work) {
+/** The least it took of so many times, in milliseconds. @param {() => unknown} work */
+async function least(work, times = 3) {
   let best = Infinity
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < times; i++) {
     const from = performance.now()
     await work()
     best = Math.min(best, performance.now() - from)
@@ -33,11 +33,17 @@ async function least(work) {
  * @param {string} what @param {number} size @param {(size: number) => () => unknown} made
  */
 async function bySize(what, size, made) {
-  const small = await least(made(size))
+  // Disturbed every time, the small one would let work by the square pass.
+  let small = await least(made(size), 12)
   const from = performance.now()
   await made(size * 4)()
   let large = performance.now() - from
-  if (large > Math.max(40, small * 9)) large = Math.min(large, await least(made(size * 4)))
+  // With other tests beside it, three times were not enough for one of them to go undisturbed. Work by the square does not
+  // come under it however often it is timed.
+  for (let i = 0; i < 6 && large > Math.max(40, small * 9); i++) {
+    large = Math.min(large, await least(made(size * 4)))
+    small = Math.min(small, await least(made(size)))
+  }
   assert.ok(large <= Math.max(40, small * 9), `${what}: ${small.toFixed(1)} ms for ${size} letters and ${large.toFixed(1)} ms for ${size * 4}`)
 }
 
