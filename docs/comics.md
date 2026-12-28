@@ -2,6 +2,8 @@
 
 The person chooses the folders in the menu, or uses the same folder as their music. They are only read. Comics and manga open from CBZ, CBR, CB7, CBT, ZIP, PDF and folders of pictures; books open from EPUB and PDF. In a folder with songs, a ZIP, a PDF or a folder of pictures is taken for the disc's own unless it is named as a volume (`Lamp v01.zip`); a ZIP or a PDF also counts when it is right in the folder chosen or beside a file that can only be a comic, such as a CBZ. Each is a volume on the shelf, with its own cover (or a generated one when a book has none). Taken out, it stays in the hand, shut, to be turned and looked at from every side, as a case is. Read, or a tap on it, opens it in the [reader](reader.md) (or the text reader, for reflowable EPUB books) at the page where it was left. Closed, it comes back to the hand, and from there to the shelf. A disc goes on sounding all the while.
 
+On the PC, if another program briefly holds a folder while a large archive is unpacked, Shelfworn retries the cache rename for a short time. If the page still cannot be opened, the reader says which page failed.
+
 With discs, comics or books, the menu and the switch over the shelf show Music, Comics, Books, or All. A volume that landed on the wrong side can be moved between Comics and Books from the menu. Without comics or books nothing of this is there, and the shelf is drawn as before.
 
 A shelf with volumes on it shows each one once, and has two ends, until there are so many (72) that going round shows none twice. Discs by themselves go round always.
