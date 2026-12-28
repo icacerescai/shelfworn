@@ -196,6 +196,8 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   let near = []
   /** Those that come next, if it goes on the same way. @type {Item[]} */
   let ahead = []
+  /** Whether the last picture had volumes in it. Only then is one made with each: behind a disc taken out, or with the music shown, nobody makes them, and there is nothing to draw for. */
+  let shows = false
   /** Whether it was made for the other way or another page count. @param {Item} item */
   const isStale = (item) => {
     const made = objects.get(item.id)
@@ -337,8 +339,10 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     void bring()
     try {
       const [cover, marks] = await Promise.all([coverOf(item.volume), safeMarks(item.volume)])
-      waiting.set(item.id, { cover, item, marks })
-      wake()
+      if ([...near, ...ahead].some((i) => i.id === item.id)) {
+        waiting.set(item.id, { cover, item, marks })
+        wake()
+      } else cover.close() // it is kept, for when it is come to again
     } catch (error) {
       console.warn(String(error))
       blind.add(item.id)
@@ -823,7 +827,8 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   }
   /** Moves them on. @param {number} dt @returns {boolean} whether something is on its way */
   function step(dt) {
-    let moving = waiting.size > 0
+    let moving = shows && waiting.size > 0
+    shows = false
     for (const entry of shown.values()) {
       if (stepThickness(entry, entry.target, dt, still())) moving = true
     }
@@ -892,12 +897,20 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       if (all.length !== near.length || all[0]?.id !== near[0]?.id) sought = performance.now()
       near = all
       ahead = next
+      shows = true
       mayName = true
       warmUp()
       if (makeOne()) wake()
       void bring()
       later()
       trim(new Set([...all, ...next].map((i) => i.id)), kept())
+    },
+    /** The shelf shows none of them from now on: what was still to come for it is let go. */
+    leave() {
+      near = ahead = []
+      for (const { cover } of waiting.values()) cover.close()
+      waiting.clear()
+      later()
     },
     step,
     /** @param {'light' | 'sound'} which @param {number} level */

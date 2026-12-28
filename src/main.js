@@ -3667,6 +3667,7 @@ function showCollection(to, albumId = null, close = false) {
     const front = rows.album(Math.round(state.goal))?.id
     if (front) lefts.set(collection, front)
     collection = to
+    if (to === 'music') comics?.leave()
     fillRow()
     settleView()
     const back = albumId ?? lefts.get(to)
