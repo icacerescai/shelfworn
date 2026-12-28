@@ -24,9 +24,11 @@ jobs:
           - { release: v0.3.0, os: windows-latest }
           - { release: v0.3.2, os: windows-latest }
           - { release: v0.5.0, os: windows-latest }
+          - { release: v0.5.1, os: windows-latest }
           - { release: v0.3.1-android, os: ubuntu-24.04 }
           - { release: v0.3.2-apk, os: ubuntu-24.04 }
           - { release: v0.5.0-apk, os: ubuntu-24.04 }
+          - { release: v0.5.1-apk, os: ubuntu-24.04 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

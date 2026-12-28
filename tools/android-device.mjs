@@ -374,8 +374,8 @@ try {
       return id
     }, [...JPEG])
     const older = await installed()
-    // 0.5.0 is the first of them with comics: their folder, and how worn things look.
-    const withComics = older.name === '0.5.0'
+    // 0.5 is the first of them with comics: their folder, and how worn things look.
+    const withComics = older.name?.startsWith('0.5.')
     if (withComics) {
       await page(() => localStorage.setItem('worn', '{"on":true,"level":1}'))
       const { folders } = await asked('/api/library', {})
