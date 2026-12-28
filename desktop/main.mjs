@@ -24,7 +24,7 @@ const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
 const PORTABLE = portableAt(process.execPath, process.env)
 /** @type {string | null} */
 let BUILD = null
-/** Where it looks for a newer one, and whose signature it believes. The public one has none of it, and does not look. @type {import('./updater.mjs').Source | null} */
+/** Where it looks for a newer one, and whose signature it believes. One without it does not look. @type {import('./updater.mjs').Source | null} */
 let UPDATES = null
 try {
   const about = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
