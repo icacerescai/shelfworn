@@ -495,7 +495,12 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     paper.ready()
     hand.down(touch(e))
   })
-  on(canvas, 'pointermove', (e) => hand.move(touch(e)))
+  // It comes once for each picture, with the last place: when pictures are late, a quick finger would seem slow, or the other
+  // way about, and more or fewer pages would go by than it asked for. Where it was in between comes along, except away from the PC.
+  on(canvas, 'pointermove', (e) => {
+    const all = e.getCoalescedEvents?.() ?? []
+    for (const each of all.length ? all : [e]) hand.move(touch(each))
+  })
   on(canvas, 'pointerup', (e) => hand.up(touch(e)))
   on(canvas, 'pointercancel', (e) => hand.cancel(e.pointerId))
   on(canvas, 'contextmenu', (e) => e.preventDefault())

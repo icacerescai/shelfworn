@@ -53,17 +53,23 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
     up: () => send('touchEnd', []),
     /** From one place to another in so many milliseconds. @param {[number, number]} from @param {[number, number]} to @param {number} ms @param {{ lift?: boolean, press?: boolean }} [how] */
     async slide(from, to, ms, { lift = true, press = true } = {}) {
-      if (press) await touch.down(from)
-      const began = performance.now()
+      // Each place goes with the time the finger was there. Without it the browser says when it heard of it, and on a busy
+      // machine many come at once: the finger would seem several times faster than it was.
+      const at = Date.now()
+      if (press) await send('touchStart', [from], at / 1000)
+      const began = Date.now()
       /** @type {Promise<unknown>} */
       let last = Promise.resolve()
-      for (let t = 0; t < 1;) {
+      for (let gone = 0; gone < ms;) {
         await wait(8)
-        t = Math.min(1, (performance.now() - began) / ms)
-        // A finger does not wait for the page.
-        last = touch.move([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t])
+        // A finger does not wait for the page, nor for this: what it did meanwhile is told too.
+        for (const now = Date.now() - began; gone < ms && gone < now;) {
+          gone = Math.min(ms, gone + 8)
+          const t = gone / ms
+          last = send('touchMove', [[from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]], (began + gone) / 1000)
+        }
       }
-      if (lift) await touch.up()
+      if (lift) await send('touchEnd', [], (began + ms) / 1000)
       else await last
     },
     async tap(/** @type {number} */ x, /** @type {number} */ y) {

@@ -154,6 +154,33 @@ async function gestures(t, id, rtl) {
     assert.ok((await t.rest()).page < back.page)
     await t.page.evaluate((soon) => void (window.requestAnimationFrame = soon), soon)
   })
+  if (book > 100) await check(`${said}: the same finger passes as many pages when the pictures come late`, async () => {
+    /** The pages of one quick stretch after a rest, with each picture so many milliseconds late: the page is busy, and is told of the finger once for each. @param {number} late */
+    const passes = async (late) => {
+      await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
+      await t.rest()
+      await t.page.evaluate((late) => {
+        const w = /** @type {any} */ (window)
+        w.busy = late > 0
+        const each = () => {
+          for (const from = performance.now(); performance.now() - from < late;);
+          if (w.busy) requestAnimationFrame(each)
+        }
+        if (w.busy) requestAnimationFrame(each)
+      }, late)
+      await touch.slide(at(382, 380), at(382, 420), 500, { lift: false })
+      const from = await t.rest()
+      await wait(1000)
+      await touch.slide(at(382, 420), at(382, 780), 260, { press: false, lift: false })
+      const to = await t.rest()
+      await touch.up()
+      await t.page.evaluate(() => void (/** @type {any} */ (window).busy = false))
+      return to.page - from.page
+    }
+    const [quick, late] = [await passes(0), await passes(300)]
+    if (process.env.SAYS) console.log(`    quick ${quick}, late ${late}`)
+    assert.ok(Math.abs(late - quick) <= quick * 0.1, `${quick} pages with quick pictures, and ${late} with late ones`)
+  })
   await check(`${said}: closer, a finger moves the page and never turns it`, async () => {
     await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
     const { page } = await t.rest()
