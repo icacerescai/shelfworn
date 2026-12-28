@@ -189,6 +189,7 @@ const settle = (page) => page.evaluate(async (times) => {
     cds.freeze(false)
     cds.wake()
     while (!cds.backdrop.settled() && performance.now() - from < 6000) await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((resolve) => setTimeout(resolve, 600)) // and it comes back to its place, after the shelf
     cds.freeze(true)
   }
   while (!cds.ready()) { // the covers on their way are part of the picture

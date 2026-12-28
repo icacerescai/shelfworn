@@ -937,7 +937,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       printed(c, close)
       return
     }
-    if (isLight() && !hurries) shade(c)
+    if (isLight()) shade(c)
     if (!printedFirst) printed(c, close)
     if (c.bare) return
     const { pieces } = modelFor(c)
