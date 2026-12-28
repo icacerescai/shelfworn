@@ -15,13 +15,17 @@ on:
         description: Only the tests on a telephone, with the sound measured to the hundredth of a second.
         type: boolean
         default: false
+      folder:
+        description: Only the permission of the folder, over the published versions.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: ${{ !inputs.fine }}
+    if: ${{ !inputs.fine && !inputs.folder }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -57,6 +61,7 @@ jobs:
 
   # Its Kotlin half, on a telephone.
   native:
+    if: ${{ !inputs.folder }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -103,7 +108,7 @@ jobs:
   # The app itself, as people will have it but for the key, which is of this run only and goes nowhere: from the first folder,
   # with many discs, and all that is heard, with a few. And put over the version people have.
   walk:
-    if: ${{ !inputs.fine }}
+    if: ${{ !inputs.fine && !inputs.folder }}
     strategy:
       fail-fast: false
       matrix:
@@ -167,6 +172,57 @@ jobs:
         if: ${{ always() }}
         with:
           name: android-device-${{ matrix.part }}${{ matrix.over && format('-{0}', matrix.over) }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What can take the permission of the folder away, with the two published versions as people have them, key and all.
+  folder:
+    if: ${{ inputs.folder }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { losing: update, android: 36 }
+          - { losing: moves, android: 36 }
+          - { losing: again, android: 36 }
+          - { losing: update, android: 30 }
+    env: { ANDROID: '${{ matrix.android }}' }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Another app of ours, to come and go
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleTrial
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - uses: ./.github/actions/published
+        id: before
+        with: { release: v0.5.0-apk }
+      - uses: ./.github/actions/published
+        id: after
+        with: { release: v0.5.1-apk }
+      - name: The permission of the folder
+        env: { BEFORE: '${{ steps.before.outputs.path }}', AFTER: '${{ steps.after.outputs.path }}' }
+        run: |
+          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$RUNNER_TEMP/trial.apk" android/app/build/outputs/apk/trial/app-trial-unsigned.apk
+          node tools/android-device.mjs --app dev.shelfworn.app --part folder --losing ${{ matrix.losing }} --discs 10 --over "$BEFORE" --other "$RUNNER_TEMP/trial.apk" "$AFTER"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-device-folder-${{ matrix.losing }}-${{ matrix.android }}
           path: shots/
           if-no-files-found: ignore
           retention-days: 14
