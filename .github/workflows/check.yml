@@ -53,6 +53,9 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: node tools/reader/book-security.mjs
+      # The code is written by hand, and a version with the same one as the last would be nothing new for a telephone.
+      - run: node tools/android-code.mjs
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
 
   site:
     needs: plan

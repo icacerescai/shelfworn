@@ -105,7 +105,18 @@ async function open(it, { language = 'en', width = 1280, height = 720, early = f
   const { page } = opened
   const words = WORDS[language]
   const booted = async () => {
-    await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 })
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 }).catch(async (error) => {
+      // How far it got: the page still loads, the stage is not made, or the prints do not come; and whether Chrome opens a base.
+      const got = page.evaluate(async () => {
+        const cds = /** @type {any} */ (window).cds
+        const base = await Promise.race([
+          new Promise((done) => Object.assign(indexedDB.open('trouble'), { onsuccess: () => done('opens'), onerror: () => done('fails') })),
+          new Promise((done) => setTimeout(done, 2000, 'does not answer'))
+        ])
+        return { ready: document.readyState, begun: cds?.begun, prints: cds?.inSight(), base, note: document.getElementById('note')?.textContent }
+      })
+      throw new Error(`${error.message}: ${JSON.stringify(await Promise.race([got.catch(String), wait(5000).then(() => 'the page does not answer')]))}`)
+    })
     await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
     await wait(300)
   }
