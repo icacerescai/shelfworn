@@ -49,6 +49,8 @@ export const PARTS = {
     // Closer than normal the discs still go by, with a finger and with what a PC has.
     'node tools/closer.mjs --only phone',
     'node tools/closer.mjs --only pc',
+    // Floor goes both ways, with whatever takes it.
+    'node tools/floor.mjs',
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs'
   ],
