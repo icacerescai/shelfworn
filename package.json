@@ -47,6 +47,14 @@
   },
   "author": "Shelfworn",
   "homepage": "https://shelfworn.dev",
+  "shelfwornUpdates": {
+    "list": "https://raw.githubusercontent.com/icacerescai/shelfworn/main/updates/latest.json",
+    "files": "https://github.com/icacerescai/shelfworn/releases/download/v{version}/{name}",
+    "keys": [
+      "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAES12XQd5kZ+3tTP4afU0yYFCylVt3aaTZb22eSxJ5TQ3+nDwrcJcMkP/jza3wZWMojBbKtBOzg63i4eBM+daluA==",
+      "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEomQcBat5UH8sqH66DZQ7Wf/WhxiKTwq7Gv8DWs49kiEHu+WO1OczeVfkV2LIlADPltKZfBxIywFFZZJ1kIvm2Q=="
+    ]
+  },
   "overrides": {
     "tar": "^8.1.10",
     "semver@~7.7.3": "^7.8.6"
