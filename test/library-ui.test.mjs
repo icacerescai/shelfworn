@@ -369,3 +369,37 @@ test('while the panel is open, what is left to look up moves by itself, and it s
   }
   assert.equal(polls, before)
 })
+
+// A browser closes the panel at once and says so later: here the word comes when the test gives it.
+test('the panel asked for again right after it closed opens, though the word that it closed comes later', async () => {
+  const music = byId.get('music')
+  const status = { online: false, phase: 'ready', discs: 1, version: 1, folders: [{ path: 'D:\\Music' }], asking: 0 }
+  globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify(status)))
+  const { openMusic } = await import('../src/library.js')
+  await openMusic(WORDS.en, 1)
+  assert.equal(music.open, true)
+  music.open = false
+  const again = openMusic(WORDS.en, 1)
+  music.dispatchEvent({ type: 'close' })
+  await again
+  assert.equal(music.open, true)
+  music.close()
+})
+
+test('the comics\' panel opened again right after it closed can be used, though the word that it closed comes later', async () => {
+  const told = { phase: 'ready', folders: [], volumes: 0, read: 0, total: 0, version: 1 }
+  globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify(told)))
+  const { openComicFolders } = await import('../src/comics-folders.js')
+  const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((resolve) => setImmediate(resolve)) }
+  const open = () => openComicFolders(WORDS.en, { told() {}, shown() {} })
+  open()
+  await settle()
+  const dialog = /** @type {any} */ (document.body.children[document.body.children.length - 1])
+  const says = dialog.children.find((/** @type {any} */ e) => e.className === 'says')
+  assert.equal(says.textContent, WORDS.en.comics_first)
+  dialog.open = false
+  open()
+  dialog.dispatchEvent({ type: 'close' })
+  await settle()
+  assert.equal(says.textContent, WORDS.en.comics_first)
+})

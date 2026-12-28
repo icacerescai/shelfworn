@@ -79,6 +79,8 @@ let lines = []
 let savedFolders = []
 /** Each opening leaves the one before behind. */
 let turn = 0
+/** The turn of an opening that waits for the server with the panel still closed. */
+let coming = 0
 let busy = false
 const firstLanguages = $('first-languages')
 firstLanguages.append(...Object.entries(LANGUAGES).map(([lang, name]) => Object.assign(document.createElement('button'), { type: 'button', lang, textContent: name })))
@@ -335,6 +337,7 @@ export async function openMusic(to, version) {
   words = to
   onScreen = version
   const mine = ++turn
+  if (!dialog.open) coming = mine
   firstLanguages.hidden = version !== null
   translateMusic()
   $('again').hidden = version === null
@@ -356,6 +359,7 @@ export async function openMusic(to, version) {
   draw()
   if (!dialog.open) {
     dialog.showModal()
+    coming = 0
     // Begin at the labelled heading: Enter must not change language or open a picker.
     if (version === null) $('music-title').focus()
   }
@@ -528,4 +532,7 @@ dialog.addEventListener('click', (e) => {
   const out = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom
   if (e.target === dialog && e.detail && out && onScreen !== null) dialog.close()
 })
-dialog.addEventListener('close', () => turn++)
+// The browser says it closed a moment after it did: by then the panel may have been asked for again, and that opening goes on.
+dialog.addEventListener('close', () => {
+  if (!dialog.open && coming !== turn) turn++
+})

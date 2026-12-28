@@ -225,7 +225,10 @@ function createPanel() {
     const box = dialog.getBoundingClientRect()
     if (e.target === dialog && e.detail && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) dialog.close()
   })
-  dialog.addEventListener('close', () => turn++)
+  // The browser says it closed a moment after it did: by then the panel may be open again, and that opening goes on.
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) turn++
+  })
 
   return {
     /** @param {Words} to @param {Parameters<typeof openComicFolders>[1]} then */
