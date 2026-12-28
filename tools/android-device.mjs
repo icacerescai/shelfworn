@@ -4,7 +4,7 @@
 //
 //   node tools/android-device.mjs <app.apk> [--discs 500] [--part shelf | music]
 //   node tools/android-device.mjs <app.apk> --part update --over <older.apk>
-//   node tools/android-device.mjs <app.apk> --part folder --over <older.apk> [--other <another app.apk>] [--losing update | moves | again]
+//   node tools/android-device.mjs <app.apk> --part folder --over <older.apk> [--other <another app.apk>] [--losing update | moves | again | kept-first | lost-first]
 //
 // `shelf` is what many discs and a hand on the shelf do; `music` all that is heard, for which a few discs are enough.
 // `update` starts with the older one, puts the app over it as a person would, and looks at what it still knows.
@@ -467,17 +467,48 @@ try {
       await start()
       await connect()
     }
+    /** The same folder is chosen again, as somebody would in the panel. */
+    const chosenAgain = async (/** @type {string} */ when) => {
+      await until(async () => (await state()).shown, `the shelf, ${when}`, 90000)
+      await page(() => /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('#menu button')].find((e) => /music folders|carpetas de música/i.test(e.textContent ?? '')))?.click())
+      await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
+      await wait(1500)
+      await shot('25-panel')
+      await tap(await middle('#choose'))
+      await wait(2500)
+      await shot('26-picker')
+      if (await onScreen(/^use this folder$/i) === null || !(await onScreen(/^(Shelfworn|000 Device)$/))) await tapOn(/^Music$/)
+      if (await onScreen(/^Shelfworn$/) && !(await onScreen(/^000 Device$/))) await tapOn(/^Shelfworn$/)
+      await tapOn(/^use this folder$/i)
+      await tapOn(/^allow$/i)
+      await wait(2000)
+      await said(when)
+      await page(() => /** @type {HTMLElement} */ (document.getElementById('done')).click())
+      await wait(5000)
+      await tries(when)
+    }
+    /** Each can go by itself, and at the same time as the others on another telephone. */
+    const goes = (/** @type {string} */ what) => ['all', what].includes(values.losing)
     await said('after choosing it')
     await tries('after choosing it')
     await wait(12000) // Android writes them down ten seconds after
+    // In the older one, before the update: with its permission kept, and with it lost already.
+    if (values.losing === 'lost-first') {
+      await shell(`pm clear ${PROVIDER}`)
+      await wait(2000)
+      await said('with the permission taken away, before the update')
+      await again()
+    }
+    if (['kept-first', 'lost-first'].includes(values.losing)) {
+      await chosenAgain('chosen again, before the update')
+      await wait(12000)
+    }
 
     await adb('install', '-r', apk)
     await said('after the update')
     await start()
     await connect()
     await tries('after the update')
-    /** Each can go by itself, and at the same time as the others on another telephone. */
-    const goes = (/** @type {string} */ what) => ['all', what].includes(values.losing)
     if (goes('update')) {
     await again()
     await said('closed and opened')
@@ -558,23 +589,7 @@ try {
     }))
     console.log('    the library says:', JSON.stringify((await status()).folders))
 
-    // The same folder is chosen again, as somebody would in the panel.
-    await page(() => /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('#menu button')].find((e) => /music folders|carpetas de música/i.test(e.textContent ?? '')))?.click())
-    await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
-    await wait(1500)
-    await shot('25-panel')
-    await tap(await middle('#choose'))
-    await wait(2500)
-    await shot('26-picker')
-    if (await onScreen(/^use this folder$/i) === null || !(await onScreen(/^(Shelfworn|000 Device)$/))) await tapOn(/^Music$/)
-    if (await onScreen(/^Shelfworn$/) && !(await onScreen(/^000 Device$/))) await tapOn(/^Shelfworn$/)
-    await tapOn(/^use this folder$/i)
-    await tapOn(/^allow$/i)
-    await wait(2000)
-    await said('with the same folder chosen again')
-    await page(() => /** @type {HTMLElement} */ (document.getElementById('done')).click())
-    await wait(5000)
-    await tries('with the same folder chosen again')
+    await chosenAgain('with the same folder chosen again')
     await again()
     await said('chosen again, then closed and opened')
     await tries('chosen again, then closed and opened')

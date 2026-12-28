@@ -190,6 +190,8 @@ jobs:
           - { losing: update, android: 36 }
           - { losing: moves, android: 36 }
           - { losing: again, android: 36 }
+          - { losing: kept-first, android: 36 }
+          - { losing: lost-first, android: 36 }
     env: { ANDROID: '${{ matrix.android }}' }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
