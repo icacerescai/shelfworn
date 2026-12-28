@@ -71,7 +71,7 @@ try {
           w.cds.freeze(false)
         })
         if (where === 'phone') {
-          await page.evaluate(() => { document.getElementById('more')?.click(); /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]')).click() })
+          await page.evaluate(() => { /** @type {any} */ (window).cds.settings.open('general'); /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
           await page.waitForSelector('#comics .choose:enabled')
           await page.click('#comics .choose')
           await page.waitForSelector('#comics .folders input')

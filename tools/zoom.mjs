@@ -214,7 +214,7 @@ async function telephone() {
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Closer', 'the focus was left on a button with nothing to do')
     assert.deepEqual(await sizes('Normal size'), ['Normal size'], 'the menu back at normal size')
     await until((s) => s.toZ === UPRIGHT, 'normal size from the menu')
-    await page.keyboard.press('Escape')
+    await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
     await rests('the menu closed')
     ok('the menu offers closer, farther and normal size where each has something to do')
 

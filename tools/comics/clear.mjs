@@ -39,9 +39,9 @@ try {
   const { page } = app
   const until = (/** @type {string} */ what) => page.waitForFunction(`(() => { const comics = window.cds?.comics, s = comics?.state(); return ${what} })()`, { timeout: 30000, polling: 50 })
   await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip() })
-  await page.evaluate(() => document.getElementById('more')?.click())
+  await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('general'))
   await wait(250)
-  for (const what of ['[data-act=comicFolders]', '#comics[open] .choose:not([disabled])', '#comics[open]:has(.folders li:nth-child(2)) > .row .main']) {
+  for (const what of ['[data-set=comicFolders]', '#comics[open] .choose:not([disabled])', '#comics[open]:has(.folders li:nth-child(2)) > .row .main']) {
     await page.waitForSelector(what, { timeout: 15000 })
     await page.click(what)
   }

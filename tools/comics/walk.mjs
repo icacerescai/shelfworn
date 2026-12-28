@@ -100,9 +100,9 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
   try {
     if (phone) {
       await check(`${where}: the folder of the comics is chosen from the menu, and what is not opened yet is said`, async () => {
-        await ev(() => document.getElementById('more')?.click()) // on a phone it is out of sight until it is asked for
+        await ev(() => /** @type {any} */ (window).cds.settings.open('general')) // on a phone it is out of sight until it is asked for
         await wait(250)
-        await page.click('[data-act=comicFolders]')
+        await page.click('[data-set=comicFolders]')
         // Its buttons rest until the library has said which folders there are, and a click before that is lost.
         await page.waitForFunction(() => document.querySelector('#comics[open] .choose:not([disabled])'), { timeout: 15000 })
         await page.click('#comics .choose')

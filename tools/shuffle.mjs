@@ -434,9 +434,9 @@ try {
       try {
         if (phone) {
           // A telephone starts with no folder of comics: it is chosen from the menu, as a person does.
-          await page.evaluate(() => document.getElementById('more')?.click())
+          await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('general'))
           await wait(300)
-          await page.click('[data-act=comicFolders]')
+          await page.click('[data-set=comicFolders]')
           await wait(300)
           await page.click('#comics .choose')
           await wait(300)

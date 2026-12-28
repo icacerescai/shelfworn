@@ -202,8 +202,8 @@ try {
   it.phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
   await page.evaluate(() => {
-    document.getElementById('more')?.click()
-    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]'))
+    /** @type {any} */ (window).cds.settings.open('general')
+    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
     folders.click()
   })
   await page.waitForSelector('#comics .choose:enabled')
