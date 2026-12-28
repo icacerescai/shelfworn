@@ -156,3 +156,29 @@ test('the server gives them only to its own page, and never outside', async () =
     for (const a of [app, away]) { a.close(); a.closeAllConnections() }
   }
 })
+
+test('a page is waited for while its volume is being unpacked, and dropped once that stops', async () => {
+  const progress = { busy: true, done: 0, total: 9, fraction: 0, steps: 0 }
+  /** @type {any} */
+  const comics = {
+    volumes: [], status: () => ({}), progress: () => ({ ...progress }),
+    async page(/** @type {string} */ id) {
+      for (let i = 0; i < 8; i++) {
+        await new Promise((done) => setTimeout(done, 60))
+        if (id === 'slow') progress.steps++
+      }
+      return { bytes: page, type: 'image/jpeg' }
+    }
+  }
+  const app = createApp({ albums: [], cover: async () => null, tracks: () => [], audio: async () => null }, { comics, pageTimeout: 150 })
+  await new Promise((done) => app.listen(0, '127.0.0.1', () => done(null)))
+  const at = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (app.address()).port}`
+  try {
+    const got = await fetch(`${at}/api/comic/slow/0`)
+    assert.deepEqual([got.status, Buffer.from(await got.arrayBuffer())], [200, page])
+    await assert.rejects(fetch(`${at}/api/comic/stuck/0`), 'it was waited for with nothing going on')
+  } finally {
+    app.close()
+    app.closeAllConnections()
+  }
+})

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { gzipSync } from 'node:zlib'
+import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { bundleLibrary } from '../android/web/build.mjs'
 
@@ -19,22 +19,21 @@ after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }))
 
 const jpg = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e0c8a8' } }).jpeg().toBuffer()
 
-/** @param {[string, Buffer][]} items */
-function tar(items) {
-  const parts = items.flatMap(([name, data]) => {
-    const head = Buffer.alloc(512)
-    head.write(name)
-    head.write('0000644\0', 100)
-    head.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124)
-    head.write('0', 156)
-    head.write('ustar\0', 257)
-    head.write('00', 263)
-    head.fill(' ', 148, 156)
-    head.write(`${head.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148)
-    return [head, data, Buffer.alloc((512 - (data.length % 512)) % 512)]
-  })
-  return Buffer.concat([...parts, Buffer.alloc(1024)])
+/** @param {string} name @param {number} size */
+function tarHead(name, size) {
+  const head = Buffer.alloc(512)
+  head.write(name)
+  head.write('0000644\0', 100)
+  head.write(`${size.toString(8).padStart(11, '0')}\0`, 124)
+  head.write('0', 156)
+  head.write('ustar\0', 257)
+  head.write('00', 263)
+  head.fill(' ', 148, 156)
+  head.write(`${head.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148)
+  return head
 }
+/** @param {[string, Buffer][]} items */
+const tar = (items) => Buffer.concat([...items.flatMap(([name, data]) => [tarHead(name, data.length), data, Buffer.alloc((512 - (data.length % 512)) % 512)]), Buffer.alloc(1024)])
 
 /** A compressed volume large enough to be unpacked whole. Its pages are a picture with noise after it. @param {string} name */
 async function large(name, pages = 6, megabytes = 3) {
@@ -54,6 +53,46 @@ async function together(open, from = root) {
 }
 
 test('large volumes opened at the same time are all unpacked', () => together(openBook))
+
+/** A solid RAR5 as its headers say it is: what is packed is nothing. @param {string} name @param {number} pages @param {number} packed @param {number} unpacked bytes of each page */
+async function solidRar(name, pages, packed, unpacked) {
+  const number = (/** @type {number} */ n) => {
+    const bytes = []
+    for (; n > 127; n = Math.floor(n / 128)) bytes.push((n % 128) | 128)
+    return Buffer.from([...bytes, n])
+  }
+  const block = (/** @type {(number | string)[]} */ ...fields) => {
+    const body = Buffer.concat(fields.map((f) => (typeof f === 'string' ? Buffer.from(f) : number(f))))
+    const sized = Buffer.concat([number(body.length), body])
+    const sum = Buffer.alloc(4)
+    sum.writeUInt32LE(crc32(sized))
+    return Buffer.concat([sum, sized])
+  }
+  const parts = [Buffer.from('Rar!\x1a\x07\x01\x00', 'latin1'), block(1, 0, 4)]
+  for (let i = 0; i < pages; i++) {
+    const page = `${String(i + 1).padStart(3, '0')}.jpg`
+    parts.push(block(2, 2, packed, 0, unpacked, 0, (i ? 0x40 : 0) | (3 << 7), 1, page.length, page), Buffer.alloc(packed))
+  }
+  await writeFile(join(root, name), Buffer.concat([...parts, block(5, 0, 0)]))
+  return join(root, name)
+}
+
+/** A compressed volume of blank pages, in as many pieces of the same megabyte. @param {string} name @param {number} pages @param {number} megabytes of each */
+async function blank(name, pages, megabytes) {
+  const none = gzipSync(Buffer.alloc(1 << 20)), noise = gzipSync(tar([['a.txt', randomBytes(17 << 20)]]).subarray(0, -1024), { level: 0 })
+  const heads = Array.from({ length: pages }, (_, i) => gzipSync(tarHead(`${String(i + 1).padStart(3, '0')}.jpg`, megabytes << 20)))
+  await writeFile(join(root, name), Buffer.concat([noise, ...heads.flatMap((head) => [head, ...Array(megabytes).fill(none)]), gzipSync(Buffer.alloc(1024))]))
+  return join(root, name)
+}
+
+test('a volume that takes more than there is room for is told when it is listed, not some pages later', async () => {
+  const large = { name: 'ComicError', code: 'archive_too_large' }
+  await assert.rejects(openBook(await solidRar('huge.cbr', 10, 2 << 20, 60 << 20), 'x'), large)
+  await assert.rejects(openBook(await blank('huge.cbt', 9, 60), 'x'), large)
+  // As many bytes, where no page needs the others.
+  assert.equal((await openBook(await solidRar('small.cbr', 10, 1 << 20, 60 << 20), 'x')).volume.pages, 10)
+  assert.equal((await openBook(await solidRar('fits.cbr', 8, 3 << 20, 60 << 20), 'x')).volume.pages, 8)
+})
 
 /** What a WebView keeps files in, as far as the library asks of it. */
 function folderInMemory() {
