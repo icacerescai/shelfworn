@@ -39,6 +39,9 @@ export const isModest = (name) =>
   /Radeon.*Graphics|Radeon(\(TM\))? \d{3}M\b/i.test(name) ||
   /Adreno|Mali|Immortalis|PowerVR|Xclipse|Apple GPU|Basic Render|SwiftShader|llvmpipe/i.test(name)
 
+/** Whether the processor draws, for want of a card. @param {string} name */
+export const isSoftware = (name) => /Basic Render|SwiftShader|llvmpipe/i.test(name)
+
 /** Megabytes of the card left for the others, and for the covers still to come. */
 const SPARE = 500
 

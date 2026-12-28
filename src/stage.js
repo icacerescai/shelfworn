@@ -11,7 +11,7 @@ import { hairlines } from './art.js'
 import { wearMap } from './worn.js'
 import { around, inLayers, touch } from './layers.js'
 import { depthsFor, lensFor } from './layouts.js'
-import { fineness, shownOf } from './quality.js'
+import { fineness, isSoftware, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SHADE, SOLID, STRETCH } from './shaders.js'
 import { CREAM, isLight, lit, onTheme, themed } from './theme.js'
@@ -633,6 +633,18 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       renderer.setSize(baseW, baseH, false)
     }
   }
+  /**
+   * Without a card Chrome never gives back what a canvas took before it changed its size, and each volume taken in the hand would
+   * change it twice. So from the first one on it keeps the larger size, and the shelf is stretched over it here and not by the page.
+   */
+  let holds = false
+  function holdCanvas() {
+    holds = true
+    if (!light || baseShows >= soloShows) return
+    baseShows = soloShows
+    stretched = true
+    finished.setSize(whole.x, whole.y)
+  }
   function shed() {
     dropSolo()
     if (!quick) return
@@ -705,7 +717,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     soloShows = ratio * (light ? Math.min(1, fullK) : shownOf(own))
     soloSamples = Math.min(4, most)
     stretched = !light && k < shownOf(own)
-    setCanvasScale(shows)
+    if (holds) holdCanvas()
+    setCanvasScale(baseShows)
     // A slower frame must not let a pinch go past what the print can show when the
     // phone draws at full quality again. Keep the PC's existing drawing dimensions.
     if (phone) zoomPixels.set(w, h).multiplyScalar(ratio * fineness(own, 1)).floor()
@@ -1047,6 +1060,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       soloNow = Boolean(solo)
     }
     if (!alone && dusk < 0.004) dropSolo()
+    if (soloNow && !holds && isSoftware(name)) holdCanvas()
     setCanvasScale(soloNow ? soloShows : baseShows)
     soloDrawn = soloNow
     const hurries = (haste.next(far) || Boolean(view.trip)) && moving < 1 && Boolean(view.live) && !view.close && !haze && !alone
@@ -1076,7 +1090,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     on.target.viewport.set(0, 0, size.x, size.y)
     shared.uBehind.value = on.copy.texture
     finish.uniforms.uSharp.value = before.uniforms.uBefore.value = on.shown.texture
-    stretch.uniforms.uSimply.value = lightness > 0
+    stretch.uniforms.uSimply.value = light || lightness > 0
     const changed = turned ? aroundDiscs(turned, 0.02 * z) : null
     // Near the edge of what is drawn the plastic bends in an old picture: that rim is not shown.
     const part = turned ? aroundDiscs(turned, 0.08 * z) : null

@@ -17,7 +17,7 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
     await until('cds?.begun')
     await page.evaluate(() => {
       const w = /** @type {any} */ (window)
-      w.did = { read: 0, programs: 0 }
+      w.did = { read: 0, programs: 0, still: 0 }
       const draws = CanvasRenderingContext2D.prototype
       const read = draws.getImageData
       // Every cover, spine and back is read as it is drawn, for its colours and its grain.
@@ -28,7 +28,8 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
       const card = WebGL2RenderingContext.prototype
       const link = card.linkProgram
       card.linkProgram = function (made) {
-        w.did.programs++
+        // Those of the reader are made once the volume is still in the hand: no picture waits for them there.
+        w.did[w.cds.comics?.state().out?.phase === 'held' ? 'still' : 'programs']++
         link.call(this, made)
       }
       w.cds.tutorial?.skip()
@@ -58,7 +59,9 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.choose(Math.round(cds.state.goal)) })
     await until("cds.comics.state().holds === 'hand'")
     await wait(1500) // and its cover from near
+    await page.waitForFunction((/** @type {number} */ from) => /** @type {any} */ (window).did.still > from, { timeout: 10000, polling: 50 }, shown.still).catch(() => {})
     const taken = await did()
+    tell('what the reader draws with is there before it opens', taken.still - shown.still === 3, `${taken.still - shown.still} programs made with the volume still`)
     tell('one is taken out', taken.programs === shown.programs && taken.read === shown.read, `${taken.programs - shown.programs} programs made as it comes, ${taken.read - shown.read} pictures read by the page`)
     assert.deepEqual(app.wrong, [])
   } finally { await app.close() }
