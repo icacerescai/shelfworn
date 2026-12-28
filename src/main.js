@@ -3761,8 +3761,19 @@ let moved = null
 let unopened = 0
 const toTell = () => (unopened > Number(remember('unopened-told') ?? 0) ? unopened : 0)
 let comicsRecoveryTold = false
-/** What the server says of the comics is taken to the shelf. @param {import('./comics-folders.js').Told} told */
-async function takeComics(told) {
+/** What is being taken to the shelf now. @type {Promise<void>} */
+let arriving = Promise.resolve()
+/**
+ * What the server says of the comics is taken to the shelf, one answer after another: the first volumes take a while to come,
+ * and an answer with nothing new in the meantime would find none of them there. @param {import('./comics-folders.js').Told} told
+ */
+function takeComics(told) {
+  const taken = arriving.then(() => putComics(told))
+  arriving = taken.catch(() => {})
+  return taken
+}
+/** @param {import('./comics-folders.js').Told} told */
+async function putComics(told) {
   if (!comicsRecoveryTold && (told.recovering || told.settingsUnavailable)) {
     comicsRecoveryTold = true
     notices.wrong('comics-settings', () => told.settingsUnavailable ? words.comics_unavailable : words.comics_recovered)
