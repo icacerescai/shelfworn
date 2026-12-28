@@ -46,3 +46,16 @@ test('on its side the list is read a quarter turn round, and all of it is on the
   const [from, to] = [onItsSide({ x: PRINT.width, y: 0 }), onItsSide({ x: 0, y: PRINT.height })]
   for (let n = 1; n <= 99; n++) for (const r of listLayout(n).rows) assert.ok(r.x > from.x && r.y > from.y && r.x + r.width < to.x + 0.35 && r.y + r.height < to.y, `${n} tracks`)
 })
+
+test('for a finger the lines spread over the lid: at least 20 pixels each on a phone 393 wide wherever that fits, and no more than 32', () => {
+  const CM = 17.5 / 0.88 // pixels of such a phone for each centimetre, as measured on the page
+  const high = (/** @type {Parameters<typeof listLayout>} */ ...of) => listLayout(...of).rows[0].height * CM
+  for (let n = 1; n <= 22; n++) assert.ok(high(n, [n], true) >= 20 && high(n, [n], true) <= 32, `${n} tracks: ${high(n, [n], true)}`)
+  assert.ok(high(20, [10, 10], true) >= 20, 'and a case of two')
+  // A longer one has no room for that: it takes what there is, in columns wide enough to read.
+  for (const n of [23, 30, 45, 99]) assert.ok(high(n, [n], true) >= high(n), `${n} tracks are no closer than for a mouse`)
+  for (let n = 1; n <= 99; n++) {
+    const { rows } = listLayout(n, [n], true)
+    assert.ok(rows.every((r) => r.y >= 0 && r.y + r.height <= PRINT.height && r.x + r.width <= PRINT.width), `${n} tracks stay on the lid`)
+  }
+})

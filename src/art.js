@@ -471,11 +471,11 @@ export function fitted(title, fits) {
  * The track list, as ink on the inside of the lid, in the spine's own lettering. Not a picture but
  * three masks: the ink as new in red, the ink that is left in green, the numbers in blue.
  * @param {CanvasImageSource} cover @param {Album} album @param {string[]} titles @param {number} [w] @param {number[]} [quiet] the ones that cannot sound: paler, and struck out
- * @param {number[]} [discs] how many tracks each CD of a double case has: each gets its own columns, under its name, and its tracks are numbered from 1
+ * @param {number[]} [discs] how many tracks each CD of a double case has: each gets its own columns, under its name, and its tracks are numbered from 1 @param {boolean} [touch] spread for a finger
  * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb }} how far each line reaches, and the ink of the one that sounds
  */
-export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length]) {
-  const { rows, size, heads } = listLayout(titles.length, discs)
+export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false) {
+  const { rows, size, heads } = listLayout(titles.length, discs, touch)
   const numbers = numbersOn(titles.length, discs)
   const cm = w / PRINT.width
   const { c, g } = canvas(w, Math.round(PRINT.height * cm))
