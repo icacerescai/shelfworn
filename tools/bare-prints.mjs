@@ -1,5 +1,6 @@
-// What the page keeps of the discs' prints: the card has them all, and the page a copy only of those in sight and next to them. And if the card
-// goes, those in sight are there with its first picture, and the others once they are come to. A telephone keeps every copy: it often takes the card from a page that is not seen. It counts bytes, not time.
+// What the page keeps of the discs' prints on a PC: the card has them all, and the page lets go of its copy of those out of
+// sight. One that comes back into sight stays without it, on purpose. So if the card goes, none that it lost is taken for made,
+// and all in sight are painted again. A telephone keeps every copy. It counts bytes, not time.
 //
 //   node tools/bare-prints.mjs [pc|phone]
 import assert from 'node:assert/strict'
@@ -43,7 +44,7 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
     for (let n = 0; n < DISCS; n += 6) await goTo(n)
     await wait(1500)
     const all = await kept()
-    tell('gone over, and at rest', all.prints >= 15 && (where === 'phone' ? all.copies === all.prints : all.far <= 8), `${all.prints} prints on the card, a copy of ${all.copies} (${all.megabytes} MB), ${all.far} of them out of sight`)
+    tell('gone over, and at rest', all.prints >= 15 && (where === 'phone' ? all.copies === all.prints : all.far <= 8), `${all.prints} prints on the card, a copy of ${all.copies} (${all.megabytes} MB), ${all.far} of them out of sight; ${all.blank} in sight without one`)
     const at = await page.evaluate(() => /** @type {any} */ (window).cds.state.goal)
     await goTo(0)
     await goTo(at)
@@ -73,6 +74,9 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
     })
     const { empty } = /** @type {{ empty: number }} */ (first)
     tell('the card went and came back', empty === 0, `${empty} prints that it no longer has are still taken for made`)
+    await until('cds.shown() && cds.ready()')
+    const seen = await page.evaluate(() => /** @type {any} */ (window).cds.inSight())
+    tell('and those in sight have their prints again', seen.cases > 0 && seen.own === seen.cases, `${seen.own} of ${seen.cases}`)
     await goTo(0)
     const again = await kept()
     tell('and back where it began', again.prints > 3, `${again.prints} prints made or kept`)

@@ -489,9 +489,10 @@ function trimSkins() {
 }
 
 /**
- * The card has the prints, and the page a copy for if the card goes: only of those in sight and next to them, which have to be there at once.
- * The others would be the most that the page takes, and are painted again. A telephone keeps them all: they are few and small,
- * and it takes the card from a page that is not seen.
+ * The card has the prints, and the page a copy for if the card goes: it lets go of those of the discs out of sight, which would
+ * be the most that it takes. One that comes back into sight does not get its copy again, on purpose: that would be painting at
+ * each stop for a card that hardly ever goes. If it goes, those without a copy have their stand-in until they are painted.
+ * A telephone keeps every copy: they are few and small, and it takes the card from a page that is not seen.
  */
 function lightenSkins() {
   if (handheld) return
