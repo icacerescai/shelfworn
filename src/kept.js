@@ -10,7 +10,7 @@
 
 const NAME = 'prints'
 const SMALL = 'glimpses'
-/** Milliseconds until it is taken for one that will not open. Now and then Chrome never says whether it did, and no print would come. */
+/** Milliseconds until it is taken for one that will not open. Chrome can take many times as long to say that it did, and no print would come meanwhile. */
 const OPENS = 3000
 /** @template T @param {IDBRequest<T>} asked @returns {Promise<T>} */
 const answer = (asked) => new Promise((resolve, reject) => {

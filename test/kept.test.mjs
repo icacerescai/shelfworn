@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-test('a base that never says whether it opened holds no print back, nor what was kept, nor a glimpse', async (t) => {
+test('a base that does not say whether it opened holds no print back, nor what was kept, nor a glimpse', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const saved = /** @type {any} */ (globalThis).indexedDB
   t.after(() => Object.assign(globalThis, { indexedDB: saved }))
