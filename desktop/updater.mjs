@@ -23,6 +23,9 @@ const QUIET = 30000 // milliseconds without a byte before it is given up
 /** The person's own day. */
 const thisDay = () => { const now = new Date(); return [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-') }
 
+/** Whole or not at all, and on the drive itself before it has its name: the power can go the moment after. @param {string} path @param {string} text */
+const keepText = (path, text) => saveBytes(path, Buffer.from(text), { write: (to, bytes) => writeFile(to, bytes, { flush: true }) })
+
 /** @param {string} path */
 async function sha256(path) {
   const hash = createHash('sha256')
@@ -71,7 +74,7 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
   /** Whole or not at all: one cut short would forget that it is not to look. @param {Kept} more */
   const keep = (more) => {
     kept = { ...kept, ...more }
-    const written = recall().then(() => saveBytes(book, Buffer.from(JSON.stringify(kept))))
+    const written = recall().then(() => keepText(book, JSON.stringify(kept)))
     writing = Promise.allSettled([writing, written])
     return written
   }
@@ -138,11 +141,12 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
     /** What was kept, and how the last one ended, said once: to be called as the program opens. It asks nobody anything. */
     async settle() {
       await recall().catch(() => {})
-      const last = await readFile(mark, 'utf8').then(JSON.parse, () => null)
-      if (last) {
+      const last = await readFile(mark, 'utf8').catch(() => null)
+      if (last !== null) {
         await clean().catch(() => {})
-        if (last.to === version && launcher) await rm(`${launcher}.old`, { force: true }).catch(() => {})
-        return last.to === version ? told() : set({ at: 'trouble', what: 'unfinished' })
+        let to = null
+        try { to = JSON.parse(last)?.to } catch { /* damaged: something was being put in place, and it is not known what */ }
+        return to === version ? told() : set({ at: 'trouble', what: 'unfinished' })
       }
       // It was wanted and downloaded, and the program was closed before there was a moment for it.
       const text = await readFile(waiting, 'utf8').catch(() => null)
@@ -207,7 +211,7 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
           await into.close()
         }
         if (got !== size || (await sha256(part)) !== hash) throw new Refused('not the one in the list')
-        await writeFile(waiting, list)
+        await keepText(waiting, list)
         await rename(part, file) // only one that is whole and right ever has a name that opens
         return set({ at: 'ready', version: to, ask: false })
       } catch (error) {
@@ -224,15 +228,12 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
       try {
         // Again: it may have waited here for days.
         if ((await stat(file)).size !== found.size || (await sha256(file)) !== found.sha256) throw new Refused('changed since')
-        await writeFile(mark, JSON.stringify({ to: found.version }))
+        await keepText(mark, JSON.stringify({ to: found.version }))
         if (kind === 'setup') leave({ file, args: ['--updated', '/S', '--force-run'] })
         else {
           const own = /** @type {string} */ (launcher)
-          await rename(own, `${own}.old`)
-          try { await rename(file, own) } catch (error) {
-            await rename(`${own}.old`, own)
-            throw error
-          }
+          // In one step, over the one before: there is never a moment with nothing under the name the person opens.
+          await rename(file, own)
           leave({ file: own, args: [] })
         }
         return told()

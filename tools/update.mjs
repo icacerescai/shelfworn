@@ -281,7 +281,6 @@ try {
   while (!(id = running())) assert.ok(performance.now() - from < 120000, 'the new one does not open by itself')
   console.log(`    closed, updated and open again in ${Math.round((performance.now() - from) / 1000)} s`)
   if (what === 'portable') {
-    for (const end = performance.now() + 30000; existsSync(`${launcher}.old`); await wait(100)) assert.ok(performance.now() < end, 'the old file is still there')
     assert.ok((await readFile(launcher)).equals(file))
     assert.deepEqual((await readdir(home)).sort(), ['My Shelfworn.exe', 'Shelfworn-data'])
     for (const end = performance.now() + 30000; (await readdir(join(data, 'app'))).length > 1; await wait(100)) assert.ok(performance.now() < end, 'the old program is still there')

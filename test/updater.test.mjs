@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { isNewer, openList, Refused } from '../desktop/update-list.mjs'
 import { createUpdater } from '../desktop/updater.mjs'
 import { publicOf, sealed } from '../tools/sign-update.mjs'
@@ -126,26 +128,47 @@ test('a file changed after it was downloaded is not opened either', async (t) =>
   assert.deepEqual(await it.kept(), [])
 })
 
-test('a portable takes the place of its own file, whatever it is called, and the old one waits until the new one opens', async (t) => {
+test('a portable takes the place of its own file, whatever it is called', async (t) => {
   const it = await place(t, { kind: 'portable' })
   await it.updater.look()
   await it.updater.download()
   assert.deepEqual(await it.updater.install(), { at: 'installing', daily: true })
   assert.deepEqual(it.left, [{ file: it.launcher, args: [] }])
   assert.deepEqual(await readFile(it.launcher), program)
-  assert.equal(await readFile(`${it.launcher}.old`, 'utf8'), 'the old one')
   await it.make('0.5.3').settle()
   assert.deepEqual((await readdir(it.dir)).sort(), ['My Shelfworn.exe', 'update.json'], 'and only what is kept from one day to the next')
+})
+
+test('whenever the power goes while a portable is put in place, there is a whole one under its usual name', async (t) => {
+  const it = await place(t, { kind: 'portable' })
+  await it.updater.look()
+  await it.updater.download()
+  const child = fileURLToPath(new URL('fixtures/killed-install.mjs', import.meta.url))
+  for (let step = 1, over = false; !over; step++) {
+    const dir = join(it.dir, `cut ${step}`)
+    const launcher = join(dir, 'My Shelfworn.exe')
+    await cp(join(it.dir, 'update'), join(dir, 'update'), { recursive: true })
+    await writeFile(launcher, 'the old one')
+    const { stdout } = spawnSync(process.execPath, [child, join(dir, 'update'), launcher, keys[0], String(step)], { encoding: 'utf8' })
+    over = stdout.trim() === 'installing'
+    assert.ok(over || stdout === '', stdout)
+    const there = await readFile(launcher).catch(() => null)
+    assert.ok(there, `after step ${step} there is nothing under its name`)
+    assert.ok(there.equals(program) || (!over && String(there) === 'the old one'), `after step ${step} it is not whole`)
+    assert.ok(step < 20)
+  }
 })
 
 test('a portable whose own file cannot be moved stays as it was', async (t) => {
   const it = await place(t, { kind: 'portable' })
   await it.updater.look()
   await it.updater.download()
-  await mkdir(`${it.launcher}.old`) // something is in the way
-  await writeFile(join(`${it.launcher}.old`, 'x'), '')
+  // A folder with something in it cannot be replaced, as a file that is held cannot.
+  await rm(it.launcher)
+  await mkdir(it.launcher)
+  await writeFile(join(it.launcher, 'x'), 'the old one')
   assert.deepEqual(await it.updater.install(), { at: 'trouble', what: 'failed', daily: true })
-  assert.equal(await readFile(it.launcher, 'utf8'), 'the old one')
+  assert.equal(await readFile(join(it.launcher, 'x'), 'utf8'), 'the old one')
   assert.equal(it.left.length, 0)
 })
 
@@ -156,6 +179,19 @@ test('an update that did not end is said when the old one opens again', async (t
   await it.updater.install()
   assert.deepEqual(await it.make('0.5.2').settle(), { at: 'trouble', what: 'unfinished', daily: true })
   assert.deepEqual(await it.make('0.5.2').settle(), { at: 'idle', daily: true }, 'and only once')
+})
+
+test('a mark of an update that was cut short, or is no mark at all, never keeps the program from opening', async (t) => {
+  for (const [why, text] of [['empty', ''], ['cut', '{"to":"0.5'], ['zeros', '\0\0\0\0'], ['another thing', '7'], ['nothing', 'null']]) {
+    const it = await place(t, { kind: 'portable' })
+    await it.updater.look()
+    await it.updater.download()
+    await writeFile(join(it.dir, 'update', 'going.json'), text)
+    const again = it.make('0.5.2')
+    assert.deepEqual(await again.settle(), { at: 'trouble', what: 'unfinished', daily: true }, why)
+    assert.deepEqual(await it.kept(), [], 'and it is not there the next time')
+    assert.equal((await again.look()).at, 'found')
+  }
 })
 
 test('without a connection it says so', async (t) => {

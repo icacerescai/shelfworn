@@ -108,9 +108,10 @@ async function choose(title) {
 }
 
 async function start() {
-  await updater?.settle()
+  // Neither what is left of an update nor another letter is worth not opening for.
+  await updater?.settle().catch(console.error)
   if (PORTABLE) {
-    await followDrive(DATA, PORTABLE.home, (path, text) => saveBytes(path, Buffer.from(text)))
+    await followDrive(DATA, PORTABLE.home, (path, text) => saveBytes(path, Buffer.from(text))).catch(console.error)
     ownDrive(driveOf(PORTABLE.home))
   }
   // Somebody who had B-Side already said where the music is.
