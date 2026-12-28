@@ -181,7 +181,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
   await page.exposeFunction('orderOfThePage', async (/** @type {string} */ text) => {
     const how = JSON.parse(text)
-    await tellPage({ id: how.id, ok: await obey(how) })
+    // As the one for people, it does not update from inside.
+    await tellPage(how.do === 'update' ? { id: how.id, error: 'bad' } : { id: how.id, ok: await obey(how) })
   })
   await page.evaluateOnNewDocument(() => {
     sessionStorage.setItem('signed', '1')

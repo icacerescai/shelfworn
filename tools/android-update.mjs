@@ -289,6 +289,7 @@ try {
 
   await press('#menu .main-play')
   await says(card, /Android has to let Shelfworn install it/)
+  await wait(1000)
   await shot('03-allow')
   await touch(YES)
   await tapOn(/allow from this source/i)

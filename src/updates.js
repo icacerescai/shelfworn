@@ -210,6 +210,8 @@ export function createUpdates({ icon, busy, bridge = /** @type {{ shelfworn?: { 
     if (state.at === 'trouble' || state.at === 'found') agreed = false
     // Android came back without having let it: the question is there again, and it is not left waiting.
     if (state.at === 'allow' && was !== 'allow') open()
+    // A no to Android's own question is a no here too.
+    if (state.at === 'found' && !state.ask && was !== 'found') card.close()
     show()
     if (waits() && !clock) {
       clock = window.setInterval(tick, 1000)
