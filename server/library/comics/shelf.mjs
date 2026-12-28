@@ -2,7 +2,7 @@
 // own folder keeps the folders chosen and what was read of each file, so that the next time only what changed is opened.
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open as openFile, readFile } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, win32 } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
 import { isIn, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
@@ -100,18 +100,23 @@ function imageFoldersFrom(loose, archives, root) {
     else if (isInfo(f.path)) entry.hasInfo = true
   }
   // If a parent folder has ComicInfo.xml and child image folders (no archives), group them into the parent volume.
-  const infoParents = [...byDir.values()].filter((g) => g.hasInfo).sort((a, b) => a.dir.length - b.dir.length)
-  for (const parent of infoParents) {
-    const pKey = pathKey(parent.dir)
-    for (const [key, child] of [...byDir]) {
-      if (key !== pKey && isIn(key, pKey)) {
-        parent.files.push(...child.files)
-        parent.pics += child.pics
-        byDir.delete(key)
-      }
+  const parents = (/** @type {string} */ key) => {
+    const out = []
+    for (let at = win32.dirname(key); at !== key; at = win32.dirname(at)) {
+      out.push(at)
+      key = at
     }
+    return out
+  }
+  for (const [key, child] of byDir) {
+    const parent = parents(key).map((at) => byDir.get(at)).filter((group) => group?.hasInfo).at(-1)
+    if (!parent) continue
+    parent.files.push(...child.files)
+    parent.pics += child.pics
+    byDir.delete(key)
   }
   const volumeKeys = [...archiveDirs, ...[...byDir.values()].filter((g) => g.pics > 0).map((g) => pathKey(g.dir))]
+  const aboveVolumes = new Set(volumeKeys.flatMap(parents))
   /** @type {import('../scan.mjs').FileRecord[]} */
   const folders = []
   for (const [key, group] of byDir) {
@@ -119,7 +124,7 @@ function imageFoldersFrom(loose, archives, root) {
     // A single cover.jpg sitting in a series parent folder above actual volumes is not a 1-page comic.
     if (group.pics === 1 && !group.hasInfo) {
       const only = group.files.find((f) => PICTURE.test(f.path))
-      if (only && COVER_ONLY.test(basename(only.path)) && volumeKeys.some((other) => other !== key && isIn(other, key))) continue
+      if (only && COVER_ONLY.test(basename(only.path)) && aboveVolumes.has(key)) continue
     }
     const size = group.files.reduce((sum, f) => sum + f.size, 0)
     const mtime = group.files.reduce((max, f) => Math.max(max, f.mtime), 0) + group.files.length * 1000
