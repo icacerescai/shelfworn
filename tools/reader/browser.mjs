@@ -91,9 +91,16 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
       if (lift) await send('touchEnd', [], (began + ms) / 1000)
       else await last
     },
-    async tap(/** @type {number} */ x, /** @type {number} */ y) {
-      await touch.down([x, y])
-      await touch.up()
+    /** Let go of after 40 ms, with the times of the finger: a page that is busy for half a second would see a long press. @param {number} x @param {number} y */
+    async tap(x, y) {
+      const at = Date.now() / 1000
+      await send('touchStart', [[x, y]], at)
+      await send('touchEnd', [], at + 0.040)
+    },
+    /** Two taps 110 ms apart, with the times of the finger. @param {[number, number]} first @param {[number, number]} second */
+    async twice(first, second) {
+      const at = Date.now() / 1000
+      await Promise.all([send('touchStart', [first], at), send('touchEnd', [], at + 0.040), send('touchStart', [second], at + 0.110), send('touchEnd', [], at + 0.150)])
     },
     /** A 70 ms flick, with the times of the finger, even if the browser is busy. @param {[number, number]} from @param {[number, number]} to */
     async flick(from, to) {

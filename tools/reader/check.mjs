@@ -183,9 +183,7 @@ async function gestures(t, id, rtl) {
   await check(`${said}: closer, a finger moves the page and never turns it`, async () => {
     await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
     const { page } = await t.rest()
-    await touch.tap(200, 380)
-    await wait(70)
-    await touch.tap(202, 384)
+    await touch.twice([200, 380], [202, 384])
     await wait(80)
     s = await t.rest()
     assert.ok(s.size > 2 && !s.bar, 'two taps did not bring it closer')
@@ -200,9 +198,7 @@ async function gestures(t, id, rtl) {
     await touch.tap(385, 400)
     await wait(350)
     assert.equal((await t.rest()).page, page, 'a tap on the side turned it')
-    await touch.tap(200, 300)
-    await wait(70)
-    await touch.tap(200, 300)
+    await touch.twice([200, 300], [200, 300])
     await wait(80)
     assert.equal((await t.rest()).size, 1)
     // Two fingers.
@@ -390,22 +386,33 @@ const PARTS = {
       await check('a controller turns, fans with its triggers, goes closer, opens the bar and closes', async () => {
         await t.page.evaluate(() => {
           const pad = { connected: true, id: 'made up', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
-          // When the page saw the right trigger down: with pictures that take long it sees it late, and only now and then.
-          // It is let go of here once it was seen down for `holds` milliseconds: from outside, a busy machine did it seconds late.
-          const w = /** @type {any} */ (Object.assign(window, { pad, pushed: [], holds: 0 }))
+          // A button is let go of here, once the page has seen it down for `holds` milliseconds: from outside a busy machine did it
+          // up to seconds late, and the page, which is right to, took it for one that is held. `seen`: when the page saw it down.
+          const w = /** @type {any} */ (Object.assign(window, { pad, down: -1, seen: [], holds: 0 }))
           navigator.getGamepads = () => {
-            if (pad.buttons[7].value && w.pushed.at(-1) - w.pushed[0] >= w.holds) pad.buttons[7] = { pressed: false, value: 0 }
-            if (pad.buttons[7].value) w.pushed.push(performance.now())
+            if (w.down >= 0 && w.seen.at(-1) - w.seen[0] >= w.holds) {
+              pad.buttons[w.down] = { pressed: false, value: 0 }
+              w.down = -1
+            }
+            if (w.down >= 0) w.seen.push(performance.now())
             return /** @type {any} */ ([pad])
           }
         })
         await t.open('comic')
         await t.page.evaluate(() => dispatchEvent(new Event('gamepadconnected')))
-        const press = async (/** @type {number} */ i, ms = 60, value = 1) => {
-          await t.page.evaluate((i, value) => { /** @type {any} */ (window).pad.buttons[i] = { pressed: true, value } }, i, value)
-          await wait(ms)
-          await t.page.evaluate((i) => { /** @type {any} */ (window).pad.buttons[i] = { pressed: false, value: 0 } }, i)
+        /** One button, until the page has seen it down for so long: once, or `ms`. Gives how long it was. @param {number} i @param {number} value @param {number} ms */
+        const hold = async (i, value, ms) => {
+          await t.page.evaluate((i, value, holds) => {
+            const w = /** @type {any} */ (Object.assign(window, { seen: [], holds, down: i }))
+            w.pad.buttons[i] = { pressed: true, value }
+          }, i, value, ms)
+          for (let n = 0; n < 400 && await t.page.evaluate(() => /** @type {any} */ (window).down >= 0); n++) await wait(20)
+          const took = await t.page.evaluate(() => /** @type {any} */ (window).seen.at(-1) - /** @type {any} */ (window).seen[0])
           await wait(60)
+          return took
+        }
+        const press = async (/** @type {number} */ i) => {
+          await hold(i, 1, 0)
           return t.rest()
         }
         let s = await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(0)).then(() => wait(50)).then(() => t.rest())
@@ -413,13 +420,10 @@ const PARTS = {
         assert.equal((await press(15)).page, 1)
         assert.equal((await press(5)).page, 3)
         assert.equal((await press(4)).page, 1)
-        /** The right trigger, until the page has seen it down for so long. @param {number} value @param {number} ms */
+        /** The right trigger, for so long: how many openings a second. @param {number} value @param {number} ms */
         const trigger = async (value, ms) => {
           const from = (await t.rest()).place
-          await t.page.evaluate((value, holds) => Object.assign(window, { pushed: [], holds }) && void (/** @type {any} */ (window).pad.buttons[7] = { pressed: true, value }), value, ms)
-          for (let i = 0; i < 400 && await t.page.evaluate(() => /** @type {any} */ (window).pad.buttons[7].value); i++) await wait(20)
-          const took = await t.page.evaluate(() => /** @type {any} */ (window).pushed.at(-1) - /** @type {any} */ (window).pushed[0])
-          await wait(60)
+          const took = await hold(7, value, ms)
           s = await t.rest()
           return (s.place - from) / took * 1000
         }
