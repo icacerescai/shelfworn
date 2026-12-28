@@ -93,10 +93,14 @@ async function touch(selector) {
   await shell(`input tap ${Math.round(x)} ${Math.round(y)}`)
 }
 const press = (/** @type {string} */ selector) => page((/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), selector)
+/** All that is on the screen, as Android tells it. */
+const nodes = async () => {
+  await shell('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml') // or, where it cannot, the last one would be read again
+  return [...(await shell('cat /sdcard/ui.xml')).matchAll(/<node [^>]*>/g)].map(([node]) => node)
+}
 /** Something of Android's own screens, by what it says. @param {RegExp} text */
 const onScreen = async (text) => {
-  await shell('uiautomator dump /sdcard/ui.xml')
-  for (const [node] of (await shell('cat /sdcard/ui.xml')).matchAll(/<node [^>]*>/g)) {
+  for (const node of await nodes()) {
     const [, name, about] = /\btext="([^"]*)".*?content-desc="([^"]*)"/.exec(node) ?? []
     if (!text.test(name) && !text.test(about)) continue
     const [a, b, c, d] = (/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node) ?? []).slice(1).map(Number)
@@ -104,10 +108,19 @@ const onScreen = async (text) => {
   }
   return null
 }
-async function tapOn(/** @type {RegExp} */ text, ms = 30000) {
-  const { x, y } = await until(() => onScreen(text), `${text} on the screen`, ms)
-  await shell(`input tap ${x} ${y}`)
-  await wait(900)
+/**
+ * A tap on something of Android's, and again if it was lost, as happens now and then to one on a window that has just come.
+ * @param {RegExp} text @param {number} [ms] to wait for it @param {() => Promise<boolean>} [taken] what shows that it was: it is gone, unless said
+ */
+async function tapOn(text, ms = 30000, taken = async () => !(await onScreen(text))) {
+  for (let taps = 1; ; taps++) {
+    const { x, y } = await until(() => onScreen(text), `${text} on the screen`, ms)
+    await shell(`input tap ${x} ${y}`)
+    await wait(900)
+    if (await until(taken, 'the tap', 5000).catch(() => false)) return
+    console.log(`tap ${taps} on ${text} was lost`)
+    assert.ok(taps < 3, `${text} takes no tap`)
+  }
 }
 
 // --- What this PC has for whoever asks ------------------------------------------------------------------------------------
@@ -179,8 +192,10 @@ try {
   await wait(700)
   await touch('#choose')
   await wait(1500)
-  if (!(await onScreen(/^Shelfworn$/))) await tapOn(/^Music$/)
-  await tapOn(/^Shelfworn$/)
+  // The name of a folder can stay over what is in it: whether the tap was taken is not seen there.
+  const inside = async () => true
+  if (!(await onScreen(/^Shelfworn$/))) await tapOn(/^Music$/, 30000, inside)
+  await tapOn(/^Shelfworn$/, 30000, inside)
   await tapOn(/^use this folder$/i)
   await tapOn(/^allow$/i)
   await until(() => page(() => document.querySelectorAll('#folders input').length === 1), 'the folder in the list')
@@ -315,7 +330,8 @@ try {
   await wait(1000)
   await shot('03-allow')
   await touch(YES)
-  await tapOn(/allow from this source/i)
+  // Back with the switch off is a no: then the app asks again, as it should.
+  await tapOn(/allow from this source/i, 30000, async () => (await nodes()).some((node) => /checkable="true".*checked="true"/.test(node)))
   await shot('04-switch')
   await shell('input keyevent 4')
   await until(() => onScreen(/^update$/i), "Android's own question", 60000)
