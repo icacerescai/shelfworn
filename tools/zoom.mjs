@@ -325,10 +325,8 @@ async function computer() {
     const mine = (await until((s) => s.z === s.toZ && s.z < 0.7, 'the menu goes farther than normal')).z
     await wait(1000)
     await shot('pc-farther')
-    await page.keyboard.press('+')
-    await page.keyboard.press('+')
-    await page.keyboard.press('+')
-    await page.keyboard.press('+')
+    // In one go: they pass by normal size, and one that is stayed at for a moment is taken for the person's own.
+    await Promise.all(Array.from({ length: 4 }, () => page.keyboard.press('+')))
     await until((s) => s.z === s.toZ && s.z > 1.3, 'closer, to look')
     await page.keyboard.press('Escape')
     await until((s) => s.z === mine, 'Escape goes back to the person’s own size')
