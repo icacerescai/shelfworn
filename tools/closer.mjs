@@ -124,7 +124,7 @@ async function telephone() {
       await show(id)
       await pinch()
       await check(id, 'three swipes', 3, () => swipe([300, 420], [120, 420]))
-      if (pull[1] > 0) await check(id, 'three swipes down', 3, () => swipe([180, 300], [180, 480]))
+      if (pull && pull[1] > 0) await check(id, 'three swipes down', 3, () => swipe([180, 300], [180, 480]))
       await check(id, 'two fingers', 0, () => fingers([[120, 400], [200, 400]], [[180, 430], [260, 430]], 300))
       await check(id, 'two fingers, back', 0, () => fingers([[180, 430], [260, 430]], [[120, 400], [200, 400]], 300))
       await check(id, 'one swipe after that', 1, () => fingers([[300, 420]], [[120, 420]], 110))
@@ -161,7 +161,7 @@ async function computer() {
       await show(id)
       await closer()
       await check(id, 'the mouse', 1, async () => (await drag(-300, 0), drag(-300, 0)))
-      if (pull[1] > 0) await check(id, 'the mouse, down', 1, () => drag(0, 260))
+      if (pull && pull[1] > 0) await check(id, 'the mouse, down', 1, () => drag(0, 260))
       await check(id, 'the wheel', 3, () => wheel({ deltaY: 100 }, 4))
       await check(id, 'the touchpad', 2, () => wheel({ deltaY: 13, deltaX: 1 }, 24))
       await check(id, 'Ctrl and the mouse', 0, async () => {

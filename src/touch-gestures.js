@@ -99,7 +99,7 @@ export function createTouchGestures(hooks) {
 
   /** How many places along, and rows down, a way of the finger is worth. @param {GestureView} v @param {number} dx @param {number} dy @returns {[number, number]} */
   function along(v, dx, dy) {
-    const [across, down] = [(dx * v.pull[0] * pullScale(v.width)) / v.heavy[0], (dy * v.pull[1]) / v.heavy[1]]
+    const [across, down] = [(dx * v.pull[0] * (v.rows ? 1 : pullScale(v.width))) / v.heavy[0], (dy * v.pull[1]) / v.heavy[1]]
     return v.rows ? [across, down] : [across + down, 0]
   }
 

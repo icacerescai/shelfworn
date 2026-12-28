@@ -117,6 +117,15 @@ export function strideOf(view, aspect, phone) {
   const [before, after] = [spotOf(view, aspect, phone, -0.5), spotOf(view, aspect, phone, 0.5)]
   return [between(before, after, 0), view.rows ? between(spotOf(view, aspect, phone, 0, -0.5), spotOf(view, aspect, phone, 0, 0.5), 1) : between(before, after, 1)]
 }
+/**
+ * How many places along a hand takes the shelf with each pixel across, and with each one down: places too, or rows where they lie
+ * in them. There the one in front stays under the hand. @param {View} view @param {number} aspect @param {boolean} phone @param {number} width @param {number} height @returns {[number, number]}
+ */
+export function pullOf(view, aspect, phone, width, height) {
+  if (view.pull) return view.pull
+  const [across, down] = strideOf(view, aspect, phone)
+  return [-2 / (across * width), -2 / (down * height)]
+}
 
 /** How much of each view there is in the picture: one of them 1 at rest, shared while it changes. By the views' ids. @typedef {Record<string, number>} Mix */
 
