@@ -2799,8 +2799,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (state.chosen && stopped) state.chosen.dyaw = state.chosen.dpitch = 0
   if (inHand()) comics?.hold(false, stopped)
   if (!state.chosen && !hand.moves && !comics?.holds()) {
-    // A picture brought closer is put where the mouse leaves it.
-    const { vx, vy } = clicked || restful.matches || zoom.toZ > 1 ? { vx: 0, vy: 0 } : speedOf(hand.trail, e.timeStamp)
+    const { vx, vy } = clicked || restful.matches ? { vx: 0, vy: 0 } : speedOf(hand.trail, e.timeStamp)
     if (!clicked || !Number.isInteger(state.goal)) letGo(...byMouse(vx * 1000, vy * 1000))
   }
   wake()

@@ -130,6 +130,18 @@ try {
   const sung = await still()
   await shot('sung')
 
+  // A button that makes room for the words leaves whole: its glass is drawn apart, and it must not stay behind, nor take a tap.
+  const glassOf = () => page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    const all = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views, #media, #close-up button, #fresh, #more, #help-button, #surprise'))]
+    const seen = all.filter((e) => e.getClientRects().length && Number(getComputedStyle(e).opacity) * Number(getComputedStyle(/** @type {Element} */ (e.parentElement)).opacity) > 0.004)
+    return { drawn: cds.glass.draw(), seen: seen.length, dice: seen.some((e) => e.id === 'surprise'), taps: getComputedStyle(/** @type {Element} */ (document.getElementById('surprise'))).pointerEvents }
+  })
+  await wait(700)
+  const glass = await glassOf()
+  assert.deepEqual(glass, { drawn: glass.seen, seen: glass.seen, dice: false, taps: 'none' }, 'a button left its glass behind')
+  step('the button that makes room for the words leaves with its glass, and takes no tap')
+
   // The song goes on to another line as the finger leaves.
   const moved = await drag(-150, { then: 38 })
   assert.ok(moved.up > sung.up + 90, `a finger did not move timed words: ${sung.up} to ${moved.up}`)
@@ -147,7 +159,7 @@ try {
 
   const away = await drag(160, { taps: 2 })
   assert.ok(away.up < back.up - 90, `down: ${back.up} to ${away.up}`)
-  await is(`window.lifts.length === 3 && Math.abs(window.read().up - ${back.up}) < 3`, 3500)
+  await is(`window.lifts.length === 3 && window.lifts[2].leaves > 0 && Math.abs(window.read().up - ${back.up}) < 3`, 3500)
   const tapped = (await lifts())[2]
   assert.ok(near(tapped.up, away.up), `they went back before the second tap: ${away.up} to ${tapped.up}`)
   assert.ok(tapped.leaves > 0 && tapped.leaves < WAIT * 500, `not at once: ${Math.round(tapped.leaves)} ms after the second tap`)
