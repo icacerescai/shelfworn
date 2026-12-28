@@ -1,0 +1,465 @@
+// What goes wrong on a telephone when things are not as they should be: a large collection shuffled, a PDF of 300 MB, folders
+// that come and go, an app that Android ends behind the picker, no memory and no space. It says what it saw and takes
+// pictures; only what is sure to be wrong makes it fail. On an emulator with root, with nothing of value on it.
+//
+//   node tools/android-qa.mjs <app.apk> --part shuffle | book | folders | low | sound
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { cp, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs, promisify } from 'node:util'
+import { soundingFlac, wavFile } from './made.mjs'
+
+const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { part: { type: 'string', default: 'folders' }, app: { type: 'string', default: 'dev.shelfworn.app' } } })
+const [APP, PART] = [values.app, values.part]
+const SHOTS = fileURLToPath(new URL('../shots/qa/', import.meta.url))
+const ADB = process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb'
+const run = promisify(execFile)
+const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const adb = async (/** @type {string[]} */ ...how) => (await run(ADB, how, { timeout: 300000, maxBuffer: 1 << 26, encoding: 'buffer' })).stdout
+const shell = async (/** @type {string} */ what) => String(await adb('shell', what))
+const shot = async (/** @type {string} */ name) => writeFile(join(SHOTS, `${name}.png`), await adb('exec-out', 'screencap', '-p'))
+const began = performance.now()
+const said = /** @type {string[]} */ ([])
+const say = (/** @type {string} */ text) => {
+  said.push(text)
+  console.log(`qa  ${((performance.now() - began) / 1000).toFixed(0)} s  ${text}`)
+}
+/** What it finds is not thrown at once: the rest is looked at too. @type {string[]} */
+const wrong = []
+const holds = (/** @type {unknown} */ yes, /** @type {string} */ text) => { say(`${yes ? 'ok   ' : 'WRONG'} ${text}`); if (!yes) wrong.push(text) }
+/** @template T @param {() => Promise<T | false | null | undefined>} what @param {string} name @returns {Promise<T>} */
+async function until(what, name, ms = 30000) {
+  let last
+  for (const end = performance.now() + ms; performance.now() < end; await wait(250)) {
+    const is = await what().catch((error) => void (last = error))
+    if (is) return is
+  }
+  throw new Error(`Waited ${ms / 1000} s for ${name}${last ? `: ${last}` : ''}`)
+}
+
+// --- The page ----------------------------------------------------------------------------------------------
+let line = /** @type {WebSocket | null} */ (null)
+let last = 0
+/** @type {Map<number, (said: any) => void>} */
+const waiting = new Map()
+async function connect() {
+  line?.close()
+  const pid = await until(async () => (await shell(`pidof ${APP}`)).trim(), 'the app')
+  await adb('forward', 'tcp:9334', `localabstract:webview_devtools_remote_${pid}`)
+  const target = await until(async () => /** @type {any[]} */ (await (await fetch('http://127.0.0.1:9334/json')).json()).find((t) => t.type === 'page' && t.url.startsWith('https://appassets')), 'its page', 60000)
+  const socket = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
+  socket.onmessage = ({ data }) => {
+    const { id, result, error } = JSON.parse(data)
+    waiting.get(id)?.(error ? { exceptionDetails: error } : result)
+    waiting.delete(id)
+  }
+  line = socket
+}
+/** @param {string | Function} what @param {...unknown} args @returns {Promise<any>} */
+async function page(what, ...args) {
+  const id = ++last
+  const expression = typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`
+  const result = await Promise.race([wait(90000).then(() => ({ exceptionDetails: 'no answer' })), new Promise((resolve) => {
+    waiting.set(id, resolve)
+    line?.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
+  })])
+  if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 500))
+  return result.result.value
+}
+const state = () => page(() => {
+  const { cds } = /** @type {any} */ (window)
+  return { shown: Boolean(cds?.shown()), dialog: document.querySelector('dialog[open]')?.id ?? '', discs: cds?.albums.length ?? 0, out: Boolean(cds?.state.chosen), collection: cds?.collection, comics: cds?.comics?.state() ?? null, note: document.getElementById('note')?.classList.contains('on') ? document.getElementById('note-says')?.textContent : '' }
+})
+const tap = async (/** @type {{ x: number, y: number }} */ { x, y }) => { const k = await page('devicePixelRatio'); await shell(`input tap ${Math.round(x * k)} ${Math.round(y * k)}`) }
+const middle = (/** @type {string} */ selector) => until(() => page((/** @type {string} */ s) => {
+  const r = document.querySelector(s)?.getBoundingClientRect()
+  return r?.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+}, selector), selector)
+/** The library, asked as the page asks. @param {string} url @param {object} [how] */
+const library = (url, how = {}) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
+  const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
+  const name = `check ${Math.random()}`
+  answers.onmessage = ({ data }) => { if (data.answer !== name) return; api.close(); answers.close(); done(typeof data.body === 'string' ? JSON.parse(data.body) : data.status) }
+  api.postMessage({ ask: name, url, method: 'POST', body })
+}), url, JSON.stringify(how))
+
+// --- Android ----------------------------------------------------------------------------------------------
+const onScreen = async (/** @type {RegExp} */ text) => {
+  await shell('uiautomator dump /sdcard/ui.xml')
+  for (const [node] of (await shell('cat /sdcard/ui.xml')).matchAll(/<node [^>]*>/g)) {
+    const [, name, about] = /\btext="([^"]*)".*?content-desc="([^"]*)"/.exec(node) ?? []
+    if (!text.test(name) && !text.test(about)) continue
+    const [a, b, c, d] = (/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node) ?? []).slice(1).map(Number)
+    return { x: (a + c) / 2, y: (b + d) / 2 }
+  }
+  return null
+}
+async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
+  const { x, y } = await until(() => onScreen(text), `${text} on the screen`, ms)
+  await shell(`input tap ${x} ${y}`)
+  await wait(900)
+}
+const start = () => shell(`am start -W -n $(cmd package resolve-activity --brief ${APP} | tail -n 1)`)
+const pick = async (/** @type {string} */ name) => {
+  await wait(1500)
+  const there = async () => Boolean(await onScreen(new RegExp(`^${name}$`)))
+  if (!(await there())) {
+    if (await onScreen(/^Music$/)) await tapOn(/^Music$/)
+    // It opens where it was the last time, inside a folder.
+    for (let i = 0; i < 3 && !(await there()); i++) { await shell('input keyevent 4'); await wait(1200) }
+  }
+  await tapOn(new RegExp(`^${name}$`))
+  await tapOn(/^use this folder$/i)
+  await tapOn(/^allow$/i)
+}
+const session = async () => {
+  const all = await shell('dumpsys media_session')
+  const mine = all.slice(all.indexOf(`package=${APP}`))
+  return { playing: /state=PlaybackState \{state=(?:\w+\()?(\d+)/.exec(mine)?.[1] === '3', about: /description=([^\n]*)/.exec(mine)?.[1]?.trim() ?? '' }
+}
+const memory = async () => {
+  const of = async (/** @type {string} */ name) => Number(/TOTAL PSS:\s+(\d+)/.exec(await shell(`dumpsys meminfo ${name}`))?.[1] ?? 0) >> 10
+  const pids = (await shell("ps -A -o PID,NAME | grep -i 'webview.*sandboxed' | awk '{print $1}'")).split(/\s+/).filter(Boolean)
+  return { app: await of(APP), page: Math.max(0, ...(await Promise.all(pids.map(of)))) }
+}
+const root = await mkdtemp(join(tmpdir(), 'shelfworn-qa-'))
+const music = join(root, 'QA')
+const drawn = fileURLToPath(new URL('../web/discs/covers/', import.meta.url))
+const covers = await readdir(drawn)
+const tone = await readFile(new URL('../test/tone.flac', import.meta.url))
+/** @param {number} many @param {string} [to] */
+async function discs(many, to = music) {
+  for (let i = 0; i < many; i++) {
+    const dir = join(to, `Artist ${String(i % 40).padStart(2, '0')}`, `Album ${i}`)
+    await mkdir(dir, { recursive: true })
+    await cp(join(drawn, covers[i % covers.length]), join(dir, 'cover.webp'))
+    await Promise.all(Array.from({ length: 8 }, (_, n) => writeFile(join(dir, `0${n + 1}.flac`), soundingFlac(tone, { artist: `Artist ${i % 40}`, album: `Album ${i}`, title: `Song ${n + 1}`, number: n + 1 }))))
+  }
+  const long = join(to, '000 Device', 'Long')
+  await mkdir(long, { recursive: true })
+  for (const n of [1, 2]) await writeFile(join(long, `0${n} - Note ${n}.wav`), wavFile(60, 180 + n * 40))
+}
+/** A PDF made of pictures that nothing presses, each of its own page. @param {string} path @param {number} pages @param {number} side */
+async function pdf(path, pages, side) {
+  const file = await open(path, 'w')
+  let at = 0
+  const offsets = [0]
+  const put = async (/** @type {string | Buffer} */ what) => { const bytes = Buffer.from(what); await file.write(bytes); at += bytes.length }
+  const object = async (/** @type {string} */ body, /** @type {Buffer | null} */ stream = null) => {
+    offsets.push(at)
+    await put(`${offsets.length - 1} 0 obj\n${body}\n`)
+    if (stream) { await put('stream\n'); await put(stream); await put('\nendstream\n') }
+    await put('endobj\n')
+  }
+  await put('%PDF-1.4\n')
+  await object('<< /Type /Catalog /Pages 2 0 R >>')
+  await object(`<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${pages} >>`)
+  const picture = Buffer.alloc(side * side * 3)
+  for (let i = 0; i < pages; i++) {
+    for (let k = 0; k < picture.length; k++) picture[k] = (k * 7 + i * 31 + (k >> 10)) & 255
+    const draw = Buffer.from('q 400 0 0 600 0 0 cm /P Do Q')
+    await object(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Contents ${4 + i * 3} 0 R /Resources << /XObject << /P ${5 + i * 3} 0 R >> >> >>`)
+    await object(`<< /Length ${draw.length} >>`, draw)
+    await object(`<< /Type /XObject /Subtype /Image /Width ${side} /Height ${side} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${picture.length} >>`, picture)
+  }
+  const table = at
+  await put(`xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`)
+  await file.close()
+  return at
+}
+const push = async (/** @type {string} */ from, /** @type {string} */ name) => { await shell(`rm -rf "/sdcard/Music/${name}"; mkdir -p /sdcard/Music`); await adb('push', '-q', from, `/sdcard/Music/${name}`) }
+/** From nothing to the shelf, with one folder. */
+async function first(name = 'QA') {
+  await shell(`pm uninstall ${APP}`).catch(() => {})
+  await adb('install', '-r', apk)
+  await shell('locksettings set-disabled true; settings put system accelerometer_rotation 0; settings put system user_rotation 0; svc power stayon true; input keyevent 224; wm dismiss-keyguard; cmd media_session volume --stream 3 --set 3; logcat -c')
+  await start()
+  await connect()
+  await until(async () => (await state()).dialog === 'music', 'the panel', 60000)
+  await page(() => sessionStorage.setItem('signed', '1'))
+  await wait(1000)
+  await tap(await middle('#choose'))
+  await pick(name)
+  await until(() => page(() => document.querySelectorAll('#folders input').length === 1), 'the folder in the list')
+  await page(() => document.getElementById('done')?.click())
+  await until(async () => { await connect(); return (await state()).shown }, 'the shelf', 420000)
+  await wait(2500)
+}
+const again = async () => {
+  await shell(`am force-stop ${APP}`)
+  await wait(1000)
+  await start()
+  await connect()
+  await until(async () => (await state()).shown, 'the shelf, again', 90000)
+}
+/** How long from the order to play until it sounds, as the page knows it. @param {string} mode */
+const sounds = (mode) => page((/** @type {string} */ mode) => new Promise((done) => {
+  const { cds } = /** @type {any} */ (window)
+  void cds.setShuffle(mode)
+  const from = performance.now()
+  const album = cds.albums[Math.floor(cds.albums.length / 2)].id
+  void cds.player.play(album)
+  const look = () => {
+    const at = cds.player.position()
+    if (cds.now.playing && cds.now.albumId && at?.at > 0.05) return done(Math.round(performance.now() - from))
+    if (performance.now() - from > 80000) return done(-1)
+    setTimeout(look, 20)
+  }
+  setTimeout(look, 20)
+}), mode)
+
+await rm(SHOTS, { recursive: true, force: true })
+await mkdir(SHOTS, { recursive: true })
+await adb('root').catch(() => {})
+await wait(3000)
+await adb('wait-for-device')
+try {
+  if (PART === 'shuffle') {
+    await discs(187)
+    await push(music, 'QA')
+    await first()
+    say(`${(await state()).discs} discs, ${187 * 8 + 2} songs`)
+    for (const mode of ['off', 'all']) {
+      const cold = []
+      const warm = []
+      for (let i = 0; i < 3; i++) {
+        await again()
+        await wait(4000)
+        cold.push(await sounds(mode))
+        await page('cds.player.pause()')
+        await wait(1000)
+        warm.push(await sounds(mode))
+        await page('cds.player.pause()')
+        await wait(500)
+      }
+      say(`shuffle ${mode}: the first sound after ${cold.join(', ')} ms just opened, and ${warm.join(', ')} ms the next time`)
+      if (mode === 'all') holds(Math.max(...warm) < 5000 && Math.min(...cold) > 0, 'shuffled, it sounds')
+    }
+    say(`memory: ${JSON.stringify(await memory())} MB`)
+  }
+
+  if (PART === 'book') {
+    await discs(2)
+    await mkdir(join(music, 'Books'))
+    const size = await pdf(join(music, 'Books', 'Large.pdf'), 100, 1000)
+    say(`a PDF of ${Math.round(size / 1e6)} MB, 100 pages`)
+    await push(music, 'QA')
+    await first()
+    const comics = await until(async () => { const c = await library('/api/comics'); return c.phase === 'ready' && c }, 'the books, read', 120000)
+    holds(comics.volumes === 1, `it is found: ${JSON.stringify(comics.folders)}`)
+    say(`memory with it on the shelf: ${JSON.stringify(await memory())} MB`)
+    await until(async () => (await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('books'); return cds.collection })) === 'books', 'the shelf of books', 60000)
+    await wait(6000)
+    await shot('book-1-shelf')
+    const centre = () => page('({ x: innerWidth / 2, y: innerHeight * 0.45 })')
+    await tap(await centre())
+    await until(async () => (await state()).comics?.holds === 'hand', 'it in the hand', 60000)
+    await wait(3000)
+    await shot('book-2-hand')
+    const opened = performance.now()
+    await tap(await centre())
+    await until(async () => (await state()).comics?.reader, 'the reader', 60000)
+    say(`it opened in ${Math.round(performance.now() - opened)} ms: ${JSON.stringify((await state()).comics.reader).slice(0, 300)}`)
+    await wait(5000)
+    await shot('book-3-open')
+    const wide = Number(/(\d+)x/.exec(await shell('wm size'))?.[1] ?? 720)
+    for (let i = 0; i < 12; i++) { await shell(`input swipe ${wide * 0.8} 800 ${wide * 0.2} 800 200`); await wait(1500) }
+    await shot('book-4-further')
+    say(`after twelve pages: ${JSON.stringify((await state()).comics.reader).slice(0, 300)}, memory ${JSON.stringify(await memory())} MB`)
+    await shell('settings put system user_rotation 1')
+    await wait(4000)
+    await shot('book-5-side')
+    holds((await state()).comics?.reader, 'it goes on being read on its side')
+    await shell('settings put system user_rotation 0')
+    await wait(3000)
+    const at = (await state()).comics.reader
+    await shell('input keyevent 4')
+    await until(async () => !(await state()).comics?.reader, 'Back leaves the reader', 15000).then(() => holds(true, 'Back leaves the reader'), () => holds(false, 'Back leaves the reader'))
+    await again()
+    say(`it was at ${JSON.stringify(at).slice(0, 200)}; the shelf is back with ${(await library('/api/comics')).volumes} book`)
+  }
+
+  if (PART === 'folders') {
+    await discs(3)
+    await push(music, 'QA')
+    await mkdir(join(root, 'Books'))
+    await pdf(join(root, 'Books', 'Small.pdf'), 4, 60)
+    await writeFile(join(root, 'Books', 'Hurt.pdf'), '%PDF-1.4\nnothing else, and long enough to be looked at')
+    await push(join(root, 'Books'), 'Books')
+    await discs(1, join(root, 'More'))
+    await push(join(root, 'More'), 'More')
+    await first()
+    const panel = async () => {
+      await page(() => document.getElementById('to-music')?.click())
+      await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
+      await wait(1200)
+    }
+    const lines = () => page(() => [...document.querySelectorAll('#folders li')].map((e) => e.textContent))
+    // A second folder, of books, among those of music.
+    await panel()
+    await tap(await middle('#choose'))
+    await pick('Books')
+    await until(async () => (await lines()).length === 2, 'both folders')
+    await page(() => document.getElementById('done')?.click())
+    await wait(5000)
+    const books = await until(async () => { const c = await library('/api/comics'); return c.phase === 'ready' && c }, 'the books')
+    holds(books.volumes === 1, `books in a folder added to the music are found: ${JSON.stringify(books.folders)}`)
+    if ((await state()).dialog) await shell('input keyevent 4')
+    await panel()
+    await wait(1500)
+    await shot('folders-1-panel')
+    say(`the panel says: ${JSON.stringify(await lines())}`)
+    await shell('input keyevent 4')
+    await wait(800)
+
+    // Behind the picker the app is not seen: with no memory left Android ends it there, and starts it again with what was chosen.
+    await panel()
+    await tap(await middle('#choose'))
+    await wait(2500)
+    const old = (await shell(`pidof ${APP}`)).trim()
+    await shell(`kill -9 ${old}`)
+    await wait(1500)
+    await pick('More')
+    await wait(4000)
+    await until(async () => { const pid = (await shell(`pidof ${APP}`)).trim(); return pid && pid !== old }, 'the app, started again')
+    await connect()
+    await wait(8000)
+    await shot('folders-2-ended-behind-the-picker')
+    const now = await state()
+    say(`after Android ended it behind the picker: ${JSON.stringify(now)}`)
+    const kept = (await library('/api/library')).folders.map((/** @type {any} */ f) => f.path)
+    holds(now.dialog === 'music' && (await lines()).some((/** @type {string} */ l) => /More/.test(l)) || kept.some((/** @type {string} */ p) => /More/.test(p)), 'a folder chosen while Android ended the app is not lost')
+    await again()
+
+    // One is taken away, and then all.
+    await panel()
+    await page(() => { for (const box of /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('#folders input'))) if (/Books|More/.test(box.closest('li')?.textContent ?? '')) box.click() })
+    await page(() => document.getElementById('done')?.click())
+    await wait(5000)
+    say(`with the others taken away: music ${JSON.stringify((await library('/api/library')).folders.map((/** @type {any} */ f) => f.path))}, books ${JSON.stringify((await library('/api/comics')).folders.map((/** @type {any} */ f) => f.path))}`)
+    if (!(await state()).dialog) await panel()
+    await page(() => document.querySelectorAll('#folders input').forEach((box) => /** @type {HTMLInputElement} */ (box).checked && /** @type {HTMLInputElement} */ (box).click()))
+    await wait(500)
+    holds(!(await page(() => document.getElementById('done')?.hasAttribute('disabled'))), 'the last folder of music can be taken away')
+    await shot('folders-3-none')
+  }
+
+  if (PART === 'low') {
+    await discs(4)
+    await push(music, 'QA')
+    await first()
+    const before = (await state()).discs
+    await page(() => void /** @type {any} */ (window).cds.player.play(/** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.artist === '000 Device').id))
+    await until(async () => (await session()).playing, 'the music')
+    // The page's own process is ended, as Android does when there is no memory left.
+    await shell("for p in $(ps -A -o PID,NAME | grep -i 'webview.*sandboxed' | awk '{print $1}'); do kill -9 $p; done")
+    await wait(1500)
+    holds((await session()).playing, 'the music goes on when the page falls')
+    await connect()
+    await until(async () => (await state()).shown, 'the shelf, by itself', 60000)
+    holds((await state()).discs === before, 'the page comes back by itself with its discs')
+    holds(await until(() => page('cds.now.playing'), 'the page to know what sounds', 10000).catch(() => false), 'and it knows what sounds')
+    for (const level of ['RUNNING_CRITICAL', 'UI_HIDDEN', 'COMPLETE']) await shell(`am send-trim-memory ${APP} ${level}`).catch(() => {})
+    await wait(1500)
+    holds((await session()).playing, 'and goes on when Android asks for memory')
+    say(`memory: ${JSON.stringify(await memory())} MB`)
+    // Behind another app, Android ends the whole of it.
+    await page('cds.player.pause()')
+    await shell('input keyevent 3')
+    await wait(3000)
+    await shell(`am kill ${APP}`)
+    await wait(1000)
+    say(`ended behind another app: ${(await shell(`pidof ${APP}`).catch(() => '')).trim() ? 'it is still there' : 'it is gone'}`)
+    await start()
+    await connect()
+    await until(async () => (await state()).shown, 'the shelf after that', 60000)
+
+    // No space left.
+    const free = async () => Number((await shell('df -k /data | tail -1')).trim().split(/\s+/)[3])
+    const all = await free()
+    await shell(`fallocate -l ${(all - 1024) * 1024} /data/local/tmp/full 2>/dev/null || dd if=/dev/zero of=/data/local/tmp/full bs=1M count=${(all >> 10) - 1} 2>/dev/null`).catch(() => {})
+    await shell('dd if=/dev/zero of=/data/local/tmp/full2 bs=4k 2>/dev/null').catch(() => {})
+    say(`space left: ${await free()} kB of ${all}`)
+    await page(() => void /** @type {any} */ (window).cds.player.play(/** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.artist === '000 Device').id))
+    holds(await until(async () => (await session()).playing, 'music with no space', 15000).catch(() => false), 'it plays with no space left')
+    const told = await library('/api/library/folders', { folders: (await library('/api/library')).folders.map((/** @type {any} */ f) => f.path) })
+    say(`folders saved with no space: ${JSON.stringify(told).slice(0, 200)}`)
+    await wait(3000)
+    say(`and then: ${JSON.stringify(await state())}`)
+    await shot('low-1-full')
+    await shell(`am force-stop ${APP}`)
+    await start()
+    await connect().catch(() => {})
+    const full = await until(async () => (await state()).shown, 'the shelf with no space', 60000).catch(() => false)
+    await shot('low-2-full-opened')
+    holds(full, 'it opens with no space left')
+    if (full) holds((await state()).discs === before, 'and with its discs')
+    await shell('rm -f /data/local/tmp/full /data/local/tmp/full2')
+    await again()
+    holds((await state()).discs === before, 'with space again, everything is there')
+  }
+
+  if (PART === 'sound') {
+    await discs(3)
+    await push(music, 'QA')
+    await first()
+    const long = () => page(() => void /** @type {any} */ (window).cds.player.play(/** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.artist === '000 Device').id))
+    await long()
+    await until(async () => (await session()).playing, 'the music')
+    await shell('am broadcast -a android.media.AUDIO_BECOMING_NOISY')
+    holds(await until(async () => !(await session()).playing, 'silence', 5000).catch(() => false), 'it stops when the headphones are pulled out')
+    await page('cds.player.resume()')
+    await until(async () => (await session()).playing, 'the music again')
+    await adb('emu', 'gsm', 'call', '5551234')
+    holds(await until(async () => !(await session()).playing, 'silence', 10000).catch(() => false), 'it stops for a call')
+    await adb('emu', 'gsm', 'accept', '5551234')
+    await wait(3000)
+    holds(!(await session()).playing, 'and says nothing during it')
+    await adb('emu', 'gsm', 'cancel', '5551234')
+    holds(await until(async () => (await session()).playing, 'music', 15000).catch(() => false), 'and goes on after it')
+    // Paused by hand, a call does not start it.
+    await page('cds.player.pause()')
+    await wait(1000)
+    await adb('emu', 'gsm', 'call', '5551234')
+    await wait(4000)
+    await adb('emu', 'gsm', 'cancel', '5551234')
+    await wait(4000)
+    holds(!(await session()).playing, 'paused by hand, it stays so after a call')
+    await page('cds.player.resume()')
+    await until(async () => (await session()).playing, 'the music once more')
+    await shell('input keyevent 223')
+    await wait(20000)
+    holds((await session()).playing, 'with the screen off it goes on')
+    await shell('dumpsys battery unplug; dumpsys deviceidle force-idle')
+    await wait(25000)
+    holds((await session()).playing, 'and with the telephone asleep for good')
+    await shell('dumpsys deviceidle unforce; dumpsys battery reset; input keyevent 224; wm dismiss-keyguard')
+    // Taken away from the recent ones: with music it goes on, and paused it leaves.
+    await shell('input keyevent 3')
+    await wait(1000)
+    const task = /Task\{[^}]*#(\d+)[^}]*dev\.shelfworn\.app/.exec(await shell('dumpsys activity activities'))?.[1]
+    if (task) {
+      await shell(`am stack remove ${task} || cmd activity task remove ${task}`).catch(() => {})
+      await wait(3000)
+      say(`taken away from the recent ones while it plays: ${(await session()).playing ? 'the music goes on' : 'the music stops'}`)
+    } else say('its task was not found')
+  }
+} catch (error) {
+  await shot('99-failed').catch(() => {})
+  wrong.push(String(error))
+  console.error(error)
+} finally {
+  await writeFile(join(SHOTS, 'said.txt'), `${said.join('\n')}\n`)
+  const log = String(await adb('logcat', '-d').catch(() => ''))
+  await writeFile(join(SHOTS, 'logcat.txt'), log)
+  if (new RegExp(`FATAL EXCEPTION[^]{0,400}${APP}|ANR in ${APP}`).test(log)) wrong.push('it broke: see the log')
+  for (const l of new Set(log.split('\n').filter((l) => /chromium.*(Uncaught|ERROR:CONSOLE)/.test(l)).map((l) => l.slice(l.indexOf('chromium'))))) say(`the page complained: ${l.slice(0, 300)}`)
+  line?.close()
+  await rm(root, { recursive: true, force: true }).catch(() => {})
+}
+assert.deepEqual(wrong, [])
+process.exit()

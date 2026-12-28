@@ -19,13 +19,17 @@ on:
         description: Only the permission of the folder, over the published versions.
         type: boolean
         default: false
+      qa:
+        description: Only what goes wrong with a large collection, a large book, no memory, no space and other sounds.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: ${{ !inputs.fine && !inputs.folder }}
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -61,7 +65,7 @@ jobs:
 
   # Its Kotlin half, on a telephone.
   native:
-    if: ${{ !inputs.folder }}
+    if: ${{ !inputs.folder && !inputs.qa }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -108,7 +112,7 @@ jobs:
   # The app itself, as people will have it but for the key, which is of this run only and goes nowhere: from the first folder,
   # with many discs, and all that is heard, with a few. And put over the version people have.
   walk:
-    if: ${{ !inputs.fine && !inputs.folder }}
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
     strategy:
       fail-fast: false
       matrix:
@@ -268,6 +272,47 @@ jobs:
         if: ${{ always() }}
         with:
           name: android-folder-11
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What a telephone does to the app when things are not as they should be. It takes long, and is asked for by hand.
+  qa:
+    if: ${{ inputs.qa }}
+    strategy:
+      fail-fast: false
+      matrix: { part: [shuffle, book, folders, low, sound] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleRelease
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - name: What goes wrong
+        run: |
+          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$RUNNER_TEMP/release.apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          node tools/android-qa.mjs --part ${{ matrix.part }} "$RUNNER_TEMP/release.apk"
+      - name: What the machine says, after a failure
+        if: ${{ failure() }}
+        run: bash android/telephone.sh why
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-qa-${{ matrix.part }}
           path: shots/
           if-no-files-found: ignore
           retention-days: 14
