@@ -77,7 +77,10 @@ try {
           await page.waitForSelector('#comics .folders input')
           await page.click('#comics > .row .main')
         }
-        await until('cds.comics?.items.length > 20')
+        // The page waits up to 3 s for what it kept, three times over, before it goes on without it: on GitHub's machines that happens.
+        await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 20, { timeout: 30000, polling: 50 }).catch(async () => {
+          throw new Error(`${where}: ${name}: the volumes did not come in 30 s: ${await page.evaluate(() => JSON.stringify({ here: /** @type {any} */ (window).cds.comics?.items.length ?? null, says: document.querySelector('#comics .says')?.textContent, open: [...document.querySelectorAll('dialog[open]')].map((d) => d.id) }))}`)
+        })
         await page.evaluate((to) => /** @type {any} */ (window).cds.showCollection(to), to)
         await until(`cds.collection === '${to}' && cds.comics.state().coming > 0 && window.asked > 0`)
         if (then === 'disc') {
