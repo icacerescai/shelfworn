@@ -8,12 +8,13 @@ import { flacFile } from './made.mjs'
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-bench-'))
 try {
   const music = join(root, 'music')
-  for (let i = 0; i < 2000; i++) {
-    const album = `Album ${i}`
+  // Some at a time: one after another, writing them takes longer than the scan that is measured.
+  for (let i = 0; i < 2000; i += 50) await Promise.all(Array.from({ length: 50 }, async (_, k) => {
+    const album = `Album ${i + k}`
     const dir = join(music, album)
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, '01.flac'), flacFile({ artist: 'Fixture', album, title: 'Track', number: 1 }))
-  }
+  }))
   const library = await openLibrary({ data: join(root, 'data') })
   const start = performance.now()
   await library.setFolders([music])
