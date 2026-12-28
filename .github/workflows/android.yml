@@ -328,7 +328,7 @@ jobs:
     if: ${{ inputs.qa }}
     strategy:
       fail-fast: false
-      matrix: { part: [shuffle, book, folders, low, sound] }
+      matrix: { part: [shuffle, book, folders, low, sound, bars] }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

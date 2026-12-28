@@ -33,6 +33,23 @@ try {
     }
   }
   assert.deepEqual(out, [], 'something of the list of keys goes out of its window')
+  // In a low window it scrolls: the mark of the keys on a language is seen whole.
+  await page.setViewport({ ...was, width: 1280, height: 720 })
+  await page.evaluate(() => /** @type {any} */ (window).cds.speak('en'))
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('help')).scrollTo(0, 0))
+  await page.keyboard.press('Tab')
+  for (const n of [0, 1]) {
+    const cut = await page.evaluate((n) => {
+      const help = /** @type {HTMLElement} */ (document.getElementById('help'))
+      const e = /** @type {HTMLElement} */ (document.querySelectorAll('#languages button')[n])
+      help.scrollTo(0, 0)
+      e.focus()
+      const { outlineOffset, outlineWidth } = getComputedStyle(e)
+      return e.getBoundingClientRect().bottom + parseFloat(outlineOffset) + parseFloat(outlineWidth) - help.getBoundingClientRect().bottom
+    }, n)
+    assert.ok(cut <= 0, `the mark on a language is cut by ${cut} px`)
+  }
+  console.log('ok  the mark of the keys on a language is seen whole in a low window')
   console.log('ok  the list of keys fits its window in English and in Spanish, in four sizes')
 } finally {
   await close()

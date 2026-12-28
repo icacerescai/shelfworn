@@ -29,7 +29,7 @@ import { createVolumeObject, makeTexture } from './volume/volume.js'
  * One that is out of the row, or on its way. `at`: the page it opens at; `held`: a hand is turning it now; `reads`: it was asked to open, each time another; `ready`: all
  * that the reader needs is there; `known`: the page it opens at and the print of its pages are on their way, or there; `near`: it wears the cover made for the hand;
  * `print`: the pages it is open at, for its paper; `fit`: of a book of text, where in the window its reader has them, by parts of it from the middle.
- * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, fit: import('./volume/motion.js').Fit | null, shuts: boolean, lands: boolean, comes: (worn: boolean) => void }} Out `shuts`, `lands`: it has been heard to shut, and to go back in
+ * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, fit: import('./volume/motion.js').Fit | null, gone: number, printed: boolean, shuts: boolean, lands: boolean, comes: (worn: boolean) => void }} Out `gone`: how much less it is seen, as another comes to the hand; `printed`: of a book of text, that it has the words of its reader on; `shuts`, `lands`: it has been heard to shut, and to go back in
  */
 
 /** All that one is made of, once it has been drawn. @typedef {{ item: Item, body: import('./volume/metrics.js').Volume & { rtl: boolean }, outside: Outside, marks?: import('./worn.js').VolumeWearPixels }} Dressed */
@@ -39,6 +39,8 @@ import { createVolumeObject, makeTexture } from './volume/volume.js'
 const BOUND = GLUED_PAGES
 /** As in the reader: how much wider than tall a screen is to show two pages, and how much of its height they take. */
 const [TWO, FILLS] = [1.12, 0.975]
+/** Seconds in which one that goes back is no longer seen, when another comes: as a case. */
+const GOES = 0.1
 /** How much of a turn a hand's whole way across the window is, in radians: as a case's. */
 const HAND = 3.4
 /** @param {Shelved} volume @param {boolean | null} rtl @returns {import('./volume/metrics.js').Kind} */
@@ -711,7 +713,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const again = back.find((o) => o.slot === slot && o.item.id === item.id)
     back = back.filter((o) => o !== again)
     /** @type {Out} */
-    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, fit: null, shuts: true, lands: false, comes: () => {} }
+    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, fit: null, gone: 0, printed: false, shuts: true, lands: false, comes: () => {} }
     out = mine
     beginTake(mine.state)
     mine.lands = false
@@ -732,7 +734,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     if (!o || reader || o.reads) return
     const { volume } = o.item
     const mine = o.reads = {}
-    o.held = false
+    o.held = o.printed = false
     document.body.classList.add('reading') // what is over the shelf is not over the volume
     moved()
     const stays = () => {
@@ -869,6 +871,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         if (over(o, reads)) return
         o.print = printOf(last, o)
         o.fit = fitOf(o, last)
+        o.printed = true
         wear(o)
         wake()
       },
@@ -953,6 +956,11 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     }
     for (const o of outs()) {
       if (reader && o === out && o.state.phase === 'open') continue // it lies under the reader
+      // The next one comes through where this one is: it is not left in front of it.
+      if (o === out || !out) o.gone = Math.max(0, o.gone - dt / GOES)
+      else if (o.state.turn - out.state.pull < 0.6) o.gone = Math.min(1, o.gone + dt / GOES)
+      // With less motion a book is open at once, so its cover stays until there are words to open it at.
+      if (still() && o.state.phase === 'opening' && o.state.covers && o.item.volume.mode === 'text' && !o.printed) continue
       if (still()) for (let i = 0; i < 400 && stepOpen(o.state, 0.05, o.held); i++); // at once
       else if (stepOpen(o.state, dt, o.held)) moving = true
       sounds(o)
@@ -1045,7 +1053,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     away: () => outs().reduce((most, { state }) => Math.max(most, Math.min(1, state.turn)), 0),
     /**
      * Where a volume is, and how it looks there. @param {Item} item @param {number} slot @param {{ position: Vector3, quaternion: import('three').Quaternion }} pose a case's, in that place @param {Mix} mix @param {number} focus @param {number} aside how far back the shelf is for the one that is out, in centimetres
-     * @returns {Pick<Placed, 'position' | 'quaternion' | 'scale' | 'book' | 'focus'> | null}
+     * @returns {Pick<Placed, 'position' | 'quaternion' | 'scale' | 'book' | 'focus' | 'fade'> | null}
      */
     place(item, slot, pose, mix, focus, aside) {
       if (!warm) return null
@@ -1080,7 +1088,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, liveMetrics, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT, reads: own })
       const k = Math.min(1, Math.max(0, o.state.turn))
       const scale = new Vector3(w + (1 + (wide - 1) * o.state.near - w) * k, h + (1 - h) * k, (d + (1 - d) * k) * zFit)
-      return { position: at.position, quaternion: at.quaternion, scale, focus: 0, book: bookOf(it, () => object.setOpen(at.coverAngle, at.coverFlex, at.flatness), o) }
+      return { position: at.position, quaternion: at.quaternion, scale, focus: 0, fade: 1 - o.gone, book: bookOf(it, () => object.setOpen(at.coverAngle, at.coverFlex, at.flatness), o) }
     },
     depth: () => depth,
     /** Where in the row the ones that are out go back to. */

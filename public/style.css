@@ -10,7 +10,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 #stage:focus-visible { outline: 2px solid rgb(245 235 221 / 0.6); outline-offset: -5px; }
 #stage.over { cursor: pointer; }
 #stage.dragging { cursor: grabbing; }
-#views, #close-up { position: fixed; left: 50%; bottom: 2.9vh; translate: -50% 0; display: flex; font: 400 var(--ui) / 1 var(--letters); }
+/* The lowest place for what is pressed. A telephone with a mouse counts as a PC here, and Android's own buttons are over it all the same. */
+:root { --low: max(2.9vh, calc(var(--safe-bottom) + 6px)); }
+#views, #close-up { position: fixed; left: 50%; bottom: var(--low); translate: -50% 0; display: flex; font: 400 var(--ui) / 1 var(--letters); }
 #views, #media, #close-up, #fresh, #more, #help-button, #surprise { transition: opacity var(--comes), display var(--goes) allow-discrete; }
 .quiet :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise) { opacity: 0; }
 :is(.quiet, .coming) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise) { pointer-events: none; }
@@ -22,11 +24,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 :is(#views, #close-up, #fresh, #surprise)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
 @starting-style { :is(#views, #media, #close-up, #fresh, #surprise) { opacity: 0; } }
 /* Which medium is on the shelf, small, over the views: it is there while they are. */
-#media { position: fixed; left: 50%; bottom: calc(2.9vh + min(var(--big), 3.2vw) * 3.2 + 8px); translate: -50% 0; display: flex; gap: 0.15em; padding: 0.2em; border-radius: 99px; font: 400 calc(min(var(--big), 3.2vw) * 0.82) / 1 var(--letters); white-space: nowrap; }
+#media { position: fixed; left: 50%; bottom: calc(var(--low) + min(var(--big), 3.2vw) * 3.2 + 8px); translate: -50% 0; display: flex; gap: 0.15em; padding: 0.2em; border-radius: 99px; font: 400 calc(min(var(--big), 3.2vw) * 0.82) / 1 var(--letters); white-space: nowrap; }
 #media[hidden], #views[hidden] ~ #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
 #media button { position: relative; padding: 0.55em 0.85em; }
 #media button[aria-pressed="true"] { color: #fff; font-weight: 600; background: rgb(245 235 221 / 0.16); }
-body:has(#media:not([hidden])) #note { bottom: calc(2.9vh + min(var(--big), 3.2vw) * 6 + 16px); }
+body:has(#media:not([hidden])) #note { bottom: calc(var(--low) + min(var(--big), 3.2vw) * 6 + 16px); }
 button { font: inherit; letter-spacing: inherit; color: var(--ash); background: none; border: 0; border-radius: 99px; padding: 0.62em 1.05em; cursor: pointer; transition: color 0.2s, background-color var(--comes), filter var(--comes), box-shadow var(--comes); }
 button:hover { color: var(--cream); }
 button:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
@@ -41,7 +43,10 @@ button:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up svg { width: 0.8em; height: 0.8em; fill: currentColor; }
 /* The words let a finger through to the discs: only the button that closes them takes it. */
-#note { position: fixed; left: 50%; bottom: max(11.5vh, calc(2.9vh + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.6em 1.1em; border-radius: 1.3em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
+#note { position: fixed; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.6em 1.1em; border-radius: 1.3em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
+/* Over a panel the browser has a place and a look of its own for it: it keeps these. Under a window in the middle there is only the foot of the page. */
+#note[popover] { top: auto; right: auto; overflow: visible; border: 0; }
+body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note.on { opacity: 1; }
 #note.wrong { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.3em 0.3em 1.1em; text-align: left; }
 #note-close { flex: none; display: grid; place-items: center; width: 2.3em; height: 2.3em; padding: 0; color: var(--cream); pointer-events: auto; }
@@ -71,7 +76,7 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #lyrics p.seek-line:focus { outline: 2px solid var(--cream); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { #lyrics :is(div, p) { transition: none !important; } }
 /* It is where it was until it is gone, open or not: the browser would move one that closes. */
-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; overflow: auto; width: min(30rem, 92vw); max-height: 92vh; padding: 2.1em 2.4em 1.6em; border: 0; border-radius: 10px; font: 400 var(--ui) / 1.35 var(--letters); outline: none; }
+dialog { position: fixed; inset: 0; margin: auto; height: fit-content; overflow: auto; width: min(30rem, 92vw); max-height: 92vh; scroll-padding-block: 1em; padding: 2.1em 2.4em 1.6em; border: 0; border-radius: 10px; font: 400 var(--ui) / 1.35 var(--letters); outline: none; }
 dialog::backdrop { background: none; }
 dialog { opacity: 0; transition: opacity var(--goes), transform var(--goes) var(--slide), display var(--goes) allow-discrete, overlay var(--goes) allow-discrete; }
 dialog[open] { opacity: 1; transition-duration: var(--comes); }
@@ -140,7 +145,7 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 .solid.main { text-shadow: none; color: var(--night); background: var(--cream); }
 .solid[disabled] { opacity: 0.4; cursor: default; }
 .solid[hidden], #to-music[hidden], #fresh[hidden], #surprise[hidden] { display: none; }
-#fresh { position: fixed; right: 2.4vh; bottom: 2.9vh; font: 400 var(--ui) / 1 var(--letters); }
+#fresh { position: fixed; right: 2.4vh; bottom: var(--low); font: 400 var(--ui) / 1 var(--letters); }
 #fresh[disabled] { cursor: default; }
 
 /*
@@ -178,7 +183,7 @@ dialog { color: var(--cream); }
 @starting-style { #menu[open] { transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { #menu, dialog, dialog::backdrop, #tutorial, #note, #guides span, #close-up button { transition: none !important; } }
 /* Under the bar Edge puts over the page with F11: src/strip.js. */
-:is(#more, #help-button, #surprise, #menu, #tutorial) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh)); }
+:is(#more, #help-button, #surprise, #menu, #tutorial) { --from-top: max(2.6vh, calc(var(--bar, 0px) + 1.2vh), calc(var(--safe-top) + 4px)); }
 #more, #help-button, #surprise { position: fixed; top: var(--from-top); width: 3.1em; height: 3.1em; padding: 0; display: grid; place-items: center; font-size: var(--big); box-shadow: none; touch-action: manipulation; }
 #more { right: 2.6vh; }
 #help-button { right: calc(2.6vh + 3.55em); }
@@ -214,7 +219,11 @@ body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#help, #
 /* What failed, and what is asked before anything is seen: never smaller than 15 px. */
 #stuck, #lookup-consent { font-size: max(var(--ui), 0.9375rem); }
 /* The first one is long: that there is more of it has to show. */
-#music, #comics { scrollbar-width: thin; }
+/* Its bar begins and ends with the straight part of the side, clear of the round corners. */
+#music, #comics { scrollbar-width: auto; }
+:is(#music, #comics)::-webkit-scrollbar { width: 8px; }
+:is(#music, #comics)::-webkit-scrollbar-track { margin-block: 1.5em; background: none; }
+:is(#music, #comics)::-webkit-scrollbar-thumb { border-radius: 4px; background: rgb(245 235 221 / 0.4); }
 #stuck { width: min(26rem, 92vw); background: rgb(17 14 21 / 0.82); }
 #stuck-says { margin: 0; text-align: center; }
 @media (min-width: 60rem) {
@@ -597,6 +606,8 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
     font-size: 15.5px;
     transform-origin: 50% 100%;
   }
+  /* What is said goes over the discs, and not over the sheet. */
+  body #menu > #note[popover] { inset: calc(var(--pad-top) + 8px) auto auto 50%; }
   /* It comes up from under the screen, and goes back there. */
   #menu { opacity: 1; transform: translateY(calc(100% + 48px)); transition-duration: 0.26s; }
   #menu[open] { transform: none; transition-duration: var(--slides); transition-timing-function: var(--slide); }

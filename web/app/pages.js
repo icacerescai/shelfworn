@@ -71,18 +71,6 @@ let supportHandler = null
 /** @type {ThanksEntry[]} */
 let latestThanks = []
 
-/** Builds a one-time support URL from the configured sponsors address. @param {string} base @param {number | null} amount */
-function sponsorLink(base, amount) {
-  try {
-    const url = new URL(base)
-    url.searchParams.set('frequency', 'one-time')
-    if (amount !== null) url.searchParams.set('amount', String(amount))
-    return url.toString()
-  } catch {
-    return base
-  }
-}
-
 /** Renders the Thank You / Gracias disc's keepsake tracklist strictly as plain text (never HTML). @param {Language} language @param {ThanksEntry[]} entries */
 export function writeThanks(language, entries = latestThanks) {
   latestThanks = entries
@@ -125,8 +113,7 @@ export function write(language, support, artists, thanks = latestThanks) {
   const fourthwallUrl = support.links.fourthwall?.trim() || null
   const sponsorsUrl = support.links.sponsors?.trim() || support.sponsors?.trim() || null
   const primarySupportUrl = fourthwallUrl ?? sponsorsUrl
-  const giveConfig = support.give ?? { provider: 'github', needsAccount: true, amounts: [5, 15, 30] }
-  const amounts = Array.isArray(giveConfig.amounts) && giveConfig.amounts.length ? giveConfig.amounts : [5, 15, 30]
+  const amounts = support.give?.amounts?.length ? support.give.amounts : [5, 15, 30]
   const text = (/** @type {string} */ key) => says[/** @type {keyof typeof says} */ (key)]
   for (const when of /** @type {const} */ (['today', 'next'])) $(when).replaceChildren(...support.goals[when].map((id) => {
     const li = make('li', {}, drawing(id, '0 0 96 96'), make('h4', {}, text(`goal_${id}`), ...(id === 'books' ? [' ', make('b', {}, says.fresh)] : [])), make('p', {}, text(`goal_${id}_is`)))
@@ -139,17 +126,11 @@ export function write(language, support, artists, thanks = latestThanks) {
     a.addEventListener('click', () => supportHandler?.())
     return a
   }
-  const give = fourthwallUrl
-    ? extSupport(fourthwallUrl, says.support_card_paypal, 'main')
-    : (() => {
-        const b = main(sponsorsUrl, says.donate, says.soon)
-        if (sponsorsUrl) {
-          for (const [k, v] of [['target', '_blank'], ['rel', 'noopener']]) b.setAttribute(k, v) // what plays goes on
-          b.addEventListener('click', () => supportHandler?.())
-        }
-        return b
-      })()
-  const githubSecondary = fourthwallUrl && sponsorsUrl ? extSupport(sponsorsUrl, says.support_github, 'main side') : null
+  const give = primarySupportUrl
+    ? extSupport(primarySupportUrl, fourthwallUrl ? says.support_card_paypal : says.donate, 'main')
+    : main(null, says.donate, says.soon)
+  // Everything goes to the one place that asks for no account; the other is there for who already has one.
+  const alsoGithub = fourthwallUrl && sponsorsUrl ? extSupport(sponsorsUrl, says.support_github, 'act') : null
   const repo = support.links.source ? make('a', { href: support.links.source, class: 'main side', target: '_blank', rel: 'noopener' }, says.github) : null
   const issuesUrl = support.links.issues ?? (support.links.source ? `${support.links.source}/issues/new` : null)
   const shareNote = make('span', { class: 'free-note', role: 'status' })
@@ -192,24 +173,19 @@ export function write(language, support, artists, thanks = latestThanks) {
     freeLink(support.links.source, says.free_star, says.free_star_is),
     freeLink(issuesUrl, says.free_fault, says.free_fault_is)
   )
-  const givingActions = fourthwallUrl
-    ? [give, ...(githubSecondary ? [githubSecondary] : []), ...(repo ? [repo] : [])]
-    : [give, ...(repo ? [repo] : [])]
-  const givingGithubChips = fourthwallUrl && sponsorsUrl
+  const givingAmounts = primarySupportUrl
     ? make(
         'div',
         { class: 'support-amounts' },
-        make('span', { class: 'support-amounts-label' }, says.after_download_or_github),
-        ...amounts.map((n) => extSupport(sponsorLink(sponsorsUrl, n), `US$${n}`, 'after-chip side'))
+        make('span', { class: 'support-amounts-label' }, says.support_amounts),
+        ...amounts.map((n) => extSupport(primarySupportUrl, `US$${n}`, 'after-chip side'))
       )
     : null
-  const givingNote = fourthwallUrl && sponsorsUrl
-    ? says.support_both_note
-    : primarySupportUrl ? says.hands : says.not_open
+  const givingNote = fourthwallUrl ? says.support_note : primarySupportUrl ? says.hands : says.not_open
   $('giving').replaceChildren(
-    make('div', { class: 'actions' }, ...givingActions),
-    ...(givingGithubChips ? [givingGithubChips] : []),
-    make('p', {}, givingNote),
+    make('div', { class: 'actions' }, give, ...(repo ? [repo] : [])),
+    ...(givingAmounts ? [givingAmounts] : []),
+    make('p', {}, givingNote, ...(alsoGithub ? [' ', alsoGithub, '.'] : [])),
     freeWays
   )
   const { windows, android, releases, source } = support.links
@@ -226,47 +202,26 @@ export function write(language, support, artists, thanks = latestThanks) {
     downloaded = false
     afterDownload.hidden = true
   }
-  const chip = (/** @type {string} */ label, /** @type {number | null} */ amount, /** @type {string} */ cls = 'after-chip') => {
-    const a = make('a', { href: sponsorLink(sponsorsUrl ?? '', amount), class: cls, target: '_blank', rel: 'noopener' }, label)
+  const chip = (/** @type {string} */ label, /** @type {string} */ cls = 'after-chip side') => {
+    const a = make('a', { href: primarySupportUrl ?? '', class: cls, target: '_blank', rel: 'noopener' }, label)
     a.addEventListener('click', () => {
       dismissCard()
       supportHandler?.()
     })
     return a
   }
-  const fourthwallChip = fourthwallUrl
-    ? (() => {
-        const a = make('a', { href: fourthwallUrl, class: 'after-chip after-main', target: '_blank', rel: 'noopener' }, says.support_card_paypal)
-        a.addEventListener('click', () => {
-          dismissCard()
-          supportHandler?.()
-        })
-        return a
-      })()
-    : null
   const dismiss = make('button', { type: 'button', class: 'after-dismiss' }, says.after_download_no)
-  const providerNote = fourthwallUrl && sponsorsUrl
-    ? says.after_download_both
-    : fourthwallUrl
-      ? says.after_download_external
-      : giveConfig.provider === 'github' && giveConfig.needsAccount !== false ? says.after_download_github : says.after_download_external
-  const afterControls = fourthwallChip
-    ? [
-        make('div', { class: 'after-chips after-primary' }, fourthwallChip, dismiss),
-        ...(sponsorsUrl
-          ? [make('div', { class: 'after-chips after-github' }, make('span', { class: 'after-github-label' }, says.after_download_or_github), ...amounts.map((n) => chip(`US$${n}`, n, 'after-chip side')), chip(says.after_download_any, null, 'after-chip side'))]
-          : [])
-      ]
-    : sponsorsUrl
-      ? [make('div', { class: 'after-chips' }, ...amounts.map((n) => chip(`US$${n}`, n)), chip(says.after_download_any, null), dismiss)]
-      : [make('div', { class: 'after-chips' }, dismiss)]
+  const afterControls = [
+    make('div', { class: 'after-chips after-primary' }, chip(fourthwallUrl ? says.support_card_paypal : says.donate, 'after-chip after-main'), dismiss),
+    make('div', { class: 'after-chips after-amounts' }, ...amounts.map((n) => chip(`US$${n}`)), chip(says.after_download_any))
+  ]
   const afterDownload = make(
     'aside',
     { id: 'after-download', class: 'after-download', role: 'region', 'aria-live': 'polite', 'aria-label': says.after_download_title },
     make('p', { class: 'after-title' }, says.after_download_title),
     make('p', { class: 'after-body' }, says.after_download_body),
     ...afterControls,
-    make('p', { class: 'after-note' }, providerNote)
+    make('p', { class: 'after-note' }, fourthwallUrl ? says.support_note : says.after_download_external)
   )
   dismiss.addEventListener('click', () => {
     dismissCard()

@@ -20,6 +20,9 @@ class LinksTest {
         assertFalse(opensOutside("https://example.com/"))
         assertTrue(opensOutside("https://github.com/icacerescai/shelfworn/blob/main/docs/privacy.md"))
         assertTrue(opensOutside("https://x.com/yixiang6688/status/2127591909258584370"))
+        assertTrue(opensOutside("https://shelfworn-shop.fourthwall.com/"))
+        for (url in listOf("http://shelfworn-shop.fourthwall.com/", "https://shelfworn-shop.fourthwall.com/admin", "https://shelfworn-shop.fourthwall.com/?to=x",
+            "https://shelfworn-shop.fourthwall.com.evil.example/", "https://fourthwall.com/", "https://shelfworn.dev/#support", "https://github.com/sponsors/icacerescai")) assertFalse(url, opensOutside(url))
         assertFalse(opensOutside("https://github.com/icacerescai/shelfworn/issues/new"))
         assertFalse(opensOutside("http://github.com/icacerescai/shelfworn"))
     }

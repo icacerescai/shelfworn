@@ -6,7 +6,7 @@
 
 <p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
-<p align="center"><sub>Shelfworn es gratis. Si te acompaña, <a href="https://github.com/sponsors/icacerescai">podés apoyarla</a>.</sub></p>
+<p align="center"><sub>Shelfworn es gratis. Si te acompaña, <a href="https://shelfworn-shop.fourthwall.com/">podés apoyarla</a>.</sub></p>
 
 ## 1. Sacá uno
 
@@ -86,7 +86,7 @@ Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. Abre cómi
 ## Hacia dónde va
 
 
-Hoy lleva música como CD, además de cómics, manga y libros, a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://github.com/sponsors/icacerescai) ayuda a que siga avanzando.
+Hoy lleva música como CD, además de cómics, manga y libros, a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://shelfworn-shop.fourthwall.com/) ayuda a que siga avanzando.
 
 ## Mirá adentro
 

@@ -272,6 +272,35 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       })
     }
 
+    if (!phone && on('hand', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
+      await check(`${where}: one that goes back is not left in front of the next, taken out at once`, async () => {
+        await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
+        await toHand('Bolt and Biscuit 1')
+        await ev(() => /** @type {any} */ (window).cds.freeze(true))
+        const goes = (/** @type {number} */ n) => ev((n) => { for (let i = 0; i < n; i++) /** @type {any} */ (window).cds.advance(1 / 60) }, n)
+        for (const key of /** @type {const} */ (['Escape', 'ArrowRight', 'Enter'])) {
+          await page.keyboard.press(key)
+          await goes(4)
+        }
+        let met = 0
+        for (let i = 0; i < 40; i++) {
+          await goes(2)
+          const { going, out, seen } = await ev(() => {
+            const { cds } = /** @type {any} */ (window)
+            const { going, out } = cds.comics.state()
+            return { going, out, seen: cds.placed().filter((/** @type {any} */ p) => p.book?.out && (p.fade ?? 1) > 0.01).length }
+          })
+          if (!going || !(out?.pull > 0.7)) continue
+          met++
+          assert.equal(seen, 1, `both are seen, with the next ${out.pull.toFixed(2)} of its way out`)
+        }
+        assert.ok(met > 3, 'the two were never out at once, and this proves nothing')
+        await ev(() => /** @type {any} */ (window).cds.freeze(false))
+        await until((s) => s.holds === 'hand' && s.out.phase === 'held', 'the next does not come to the hand')
+        await close()
+        await page.emulateMediaFeatures([])
+      })
+    }
     if (on('ask', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: a series that nothing says how to read is asked about once, and the others of it follow`, async () => {
         const read = async () => {
