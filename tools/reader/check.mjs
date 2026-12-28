@@ -178,7 +178,6 @@ async function gestures(t, id, rtl) {
       return to.page - from.page
     }
     const [quick, late] = [await passes(0), await passes(300)]
-    if (process.env.SAYS) console.log(`    quick ${quick}, late ${late}`)
     assert.ok(Math.abs(late - quick) <= quick * 0.1, `${quick} pages with quick pictures, and ${late} with late ones`)
   })
   await check(`${said}: closer, a finger moves the page and never turns it`, async () => {
@@ -392,9 +391,11 @@ const PARTS = {
         await t.page.evaluate(() => {
           const pad = { connected: true, id: 'made up', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
           // When the page saw the right trigger down: with pictures that take long it sees it late, and only now and then.
-          Object.assign(window, { pad, pushed: [] })
+          // It is let go of here once it was seen down for `holds` milliseconds: from outside, a busy machine did it seconds late.
+          const w = /** @type {any} */ (Object.assign(window, { pad, pushed: [], holds: 0 }))
           navigator.getGamepads = () => {
-            if (pad.buttons[7].value) /** @type {any} */ (window).pushed.push(performance.now())
+            if (pad.buttons[7].value && w.pushed.at(-1) - w.pushed[0] >= w.holds) pad.buttons[7] = { pressed: false, value: 0 }
+            if (pad.buttons[7].value) w.pushed.push(performance.now())
             return /** @type {any} */ ([pad])
           }
         })
@@ -415,11 +416,9 @@ const PARTS = {
         /** The right trigger, until the page has seen it down for so long. @param {number} value @param {number} ms */
         const trigger = async (value, ms) => {
           const from = (await t.rest()).place
-          await t.page.evaluate((value) => Object.assign(window, { pushed: [] }) && void (/** @type {any} */ (window).pad.buttons[7] = { pressed: true, value }), value)
-          const seen = () => t.page.evaluate(() => (/** @type {any} */ (window).pushed.at(-1) ?? 0) - (/** @type {any} */ (window).pushed[0] ?? 0))
-          for (let i = 0; i < 400 && await seen() < ms; i++) await wait(20)
-          await t.page.evaluate(() => void (/** @type {any} */ (window).pad.buttons[7] = { pressed: false, value: 0 }))
-          const took = await seen()
+          await t.page.evaluate((value, holds) => Object.assign(window, { pushed: [], holds }) && void (/** @type {any} */ (window).pad.buttons[7] = { pressed: true, value }), value, ms)
+          for (let i = 0; i < 400 && await t.page.evaluate(() => /** @type {any} */ (window).pad.buttons[7].value); i++) await wait(20)
+          const took = await t.page.evaluate(() => /** @type {any} */ (window).pushed.at(-1) - /** @type {any} */ (window).pushed[0])
           await wait(60)
           s = await t.rest()
           return (s.place - from) / took * 1000
