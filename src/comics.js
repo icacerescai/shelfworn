@@ -12,6 +12,7 @@ import { insideOf, nameCover, outsideOf, shapeOf } from './volume/dress.js'
 import { sheetIn } from './volume/geometry.js'
 import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
+import { isHard, softnessOf, stepBend, stockOf, straight } from './volume/soft.js'
 import { standing, stepThickness } from './volume/stand.js'
 import { createVolumeObject, makeTexture } from './volume/volume.js'
 
@@ -63,10 +64,13 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 /**
  * @param {{
  *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, send: (texture: import('three').DataTexture) => Promise<void>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
- *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, heard?: () => number
- * }} page `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
+ *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, heard?: () => number, soft?: string | null
+ * }} page `soft`: a sketch, see src/volume/soft.js; `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */
-export async function createComics({ stage, send, handheld, wake, words, language, still, music, moved, turned, covered, kept, failed, heard = () => 1 }) {
+export async function createComics({ stage, send, handheld, wake, words, language, still, music, moved, turned, covered, kept, failed, heard = () => 1, soft = null }) {
+  const softness = softnessOf(soft)
+  /** How those that are out bend now. @type {WeakMap<Out, import('./volume/soft.js').Bend>} */
+  const bends = new WeakMap()
   const keep = createKeep()
   /** Which way the person said that a series is read. @type {Map<string, boolean>} */
   const said = await keep.all('rtl:').catch(() => new Map())
@@ -278,7 +282,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       if (!stage().upload(tex)) sent.ok = false
       else if ('isDataTexture' in tex) letGo(/** @type {import('three').DataTexture} */ (tex))
     }
-    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
+    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, soft: softness && { stock: stockOf(it, softness), hard: isHard(it) }, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
       const alone = new Scene()
       alone.matrixWorldAutoUpdate = false
@@ -856,6 +860,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       volume, handheld, openPages: openReader, keep,
       options: {
         into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id, volume.mark), music: music(),
+        stock: softness && stockOf({ ...volume, kind: kindOf(volume, rtl) }, softness),
         volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), at: o.at },
         left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
         turned: (rtl) => setWay(volume.series, rtl),
@@ -948,6 +953,12 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   function step(dt) {
     let moving = shows && waiting.size + names.size > 0
     shows = false
+    if (softness) for (const o of outs()) {
+      const it = objects.get(o.item.id)
+      if (!bends.has(o)) bends.set(o, straight())
+      if (still() || (reader && o === out) || !it) bends.set(o, straight())
+      else if (stepBend(/** @type {import('./volume/soft.js').Bend} */ (bends.get(o)), o.state, it.object.metrics, dt)) moving = true
+    }
     for (const entry of shown.values()) {
       if (stepThickness(entry, entry.target, dt, still())) moving = true
     }
@@ -1067,7 +1078,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const o = outs().find((each) => each.slot === slot && each.item.id === item.id)
       if (!o) {
         position.z -= aside
-        return { position, quaternion: shelfQuat, scale: new Vector3(w, h, d * zFit), focus, book: bookOf(it, () => object.setOpen(0)) }
+        return { position, quaternion: shelfQuat, scale: new Vector3(w, h, d * zFit), focus, book: bookOf(it, () => { object.setOpen(0); object.setBend(null) }) }
       }
       object.setHeld(o.state.turn > 0.5)
       const single = !o.two || !o.state.covers
@@ -1080,7 +1091,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, liveMetrics, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT, reads: own })
       const k = Math.min(1, Math.max(0, o.state.turn))
       const scale = new Vector3(w + (1 + (wide - 1) * o.state.near - w) * k, h + (1 - h) * k, (d + (1 - d) * k) * zFit)
-      return { position: at.position, quaternion: at.quaternion, scale, focus: 0, book: bookOf(it, () => object.setOpen(at.coverAngle, at.coverFlex, at.flatness), o) }
+      return { position: at.position, quaternion: at.quaternion, scale, focus: 0, book: bookOf(it, () => { object.setOpen(at.coverAngle, softness ? 0 : at.coverFlex, at.flatness); object.setBend(bends.get(o) ?? null) }, o) }
     },
     depth: () => depth,
     /** Where in the row the ones that are out go back to. */
@@ -1167,8 +1178,9 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   }
   /** @param {Made} it @param {() => void} pose what it is like in this place: the same volume may be in more than one @param {Out | null} [o] when it is out @returns {Book} */
   function bookOf(it, pose, o = null) {
+    const bent = Math.abs((o && bends.get(o)?.body) ?? 0) * it.box.max.x * 2
     return {
-      scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : it.box, out: Boolean(o), top: it.object.metrics.height / 2 - 6.2,
+      scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : bent > 0.05 ? it.box.clone().expandByVector(new Vector3(0, 0, bent)) : it.box, out: Boolean(o), top: it.object.metrics.height / 2 - 6.2,
       setWear: (much) => it.object.setWear(much),
       setView: (localEye, softPad) => it.object.setView(localEye, softPad),
       setFocus(much) {

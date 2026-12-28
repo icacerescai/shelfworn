@@ -9,7 +9,7 @@ import { fromFor, pointAt, reach } from './sheet.js'
 /**
  * @typedef {{
  *   leaves: Leaf[], spine: number, top: number, width: number, height: number, way: number, two: boolean,
- *   thick: [number, number], sheets?: [number, number], gutter?: number, closer: { size: number, x: number, y: number }, light: number, clip: [number, number] | null, dots: number, extras: boolean, part: number
+ *   thick: [number, number], sheets?: [number, number], gutter?: number, closer: { size: number, x: number, y: number }, light: number, stock?: import('../volume/soft.js').Stock | null, clip: [number, number] | null, dots: number, extras: boolean, part: number
  * }} Scene in pixels of the canvas. `way`: 1 when the next page is at the right; `thick`: of the pages on each side, read and to read; `sheets`: sheets remaining on each side; `gutter`: spine fold shadow depth; `light`: how warm and dim, from 0 to 1;
  *   `dots`: pixels of the canvas in one of the page's; `extras` and `part`: see pace.js
  */
@@ -73,6 +73,7 @@ uniform vec4 look; // light, how much of the spine is seen, through, extras
 uniform vec2 empty; // how much is seen of paper with nothing on it, and of what is left round a picture that is smaller
 uniform vec2 drawn, grain; // the pixels there are, which may be fewer than the canvas's; how many times the fibre goes in a page
 uniform float way, proportion;
+uniform vec4 stock; // the tone of the paper, and how much of it is seen on what lies flat
 out vec4 colour;
 const vec3 BLANK = vec3(0.95, 0.935, 0.9);
 vec4 print(sampler2D own, float kind, vec4 box, vec2 part, float turned) {
@@ -100,6 +101,9 @@ void main() {
   }
   float solid = ink.a > 0.5 ? 1.0 : ink.a < -0.5 ? empty.x : empty.y;
   if (solid <= 0.0) discard;
+  // Colours are left as they were drawn: only bare paper, and black on it, has the tone.
+  float bare = 1.0 - smoothstep(0.05, 0.3, max(ink.r, max(ink.g, ink.b)) - min(ink.r, min(ink.g, ink.b)));
+  ink.rgb *= mix(vec3(1.0), stock.rgb, bare * max(0.4 * air, stock.a));
   if (look.w > 0.5) {
     // With the light behind it, a little of what is printed on the other side is seen.
     if (air > 0.0 && look.z < 0.5) {
@@ -327,7 +331,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     drop: (tex) => gl.deleteTexture(tex),
 
     /** @param {Scene} scene */
-    draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, clip, dots, extras, part }) {
+    draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, stock, clip, dots, extras, part }) {
       if (away) return
       const { bent, edges, table, mesh, square, corners } = kit
       const room = roomOf(light)
@@ -371,6 +375,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
       gl.uniform4f(bent.at.sheet, spine, top, width, height)
       gl.uniform3f(bent.at.closer, closer.size, closer.x, closer.y)
       gl.uniform1f(bent.at.way, way)
+      gl.uniform4f(bent.at.stock, ...(stock?.tone ?? /** @type {const} */ ([1, 1, 1])), stock?.rests ?? 0)
       gl.uniform1f(bent.at.proportion, height / width)
       const bends = leaves.map((leaf) => ({ ...leaf, from: fromFor(leaf.edge, leaf.along) }))
       // From the ones underneath to the ones on top: what lies flat, and then each side from the table up.
