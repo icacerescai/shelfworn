@@ -196,7 +196,7 @@ jobs:
           MSYS_NO_PATHCONV=1 ./Shelfworn-Setup.exe /S
       - shell: bash
         run: node tools/portable.mjs --beside "$LOCALAPPDATA/Programs/shelfworn/Shelfworn.exe"
-  # Updating from inside, which no public one does yet: two versions made here, with a key of this run only.
+  # Updating from inside: two versions made here, with a key of this run only.
   update:
     strategy:
       fail-fast: false
