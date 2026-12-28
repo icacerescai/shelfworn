@@ -8,7 +8,6 @@ app.on('web-contents-created', (_, contents) => {
       const wants = { backdrop: ${JSON.stringify(room)}, tutorial: 'done' }
       if (Object.entries(wants).every(([key, value]) => localStorage.getItem(key) === value)) return
       for (const [key, value] of Object.entries(wants)) localStorage.setItem(key, value)
-      localStorage.getItem('view') ?? localStorage.setItem('view', 'arc')
       location.reload()
     })()`).catch(console.error)
   })

@@ -48,8 +48,9 @@ try {
     const label = Object.assign(document.createElement('div'), { id: 'film-label' })
     label.style.cssText = 'position:fixed;left:2.6vw;top:4.2vh;z-index:99;font:600 2vw "Schibsted Grotesk",sans-serif;letter-spacing:-0.01em;color:#f5ebdd;opacity:.86;text-shadow:0 0 1em #000a'
     document.body.append(label)
-    const quiet = document.head.appendChild(document.createElement('style'))
-    quiet.textContent = ':is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #note, #guides) { opacity: 0 !important; transition: none !important }'
+    const quiet = new CSSStyleSheet()
+    document.adoptedStyleSheets.push(quiet)
+    quiet.replaceSync(':is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #note, #guides) { opacity: 0 !important; transition: none !important }')
     Object.assign(window, {
       tick(/** @type {number} */ ms) {
         clock += ms

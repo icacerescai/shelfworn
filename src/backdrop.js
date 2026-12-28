@@ -13,6 +13,8 @@ const LIT = { 'room-soft': 0.3, room: 0.6, 'room-strong': 1.05 }
 /** Milliseconds a cover has to stay in front before the room turns to it, and how fast it does: in 2.5 seconds it is there. */
 const RESTS = 320
 const EASES = 3
+/** And how fast it goes along with the shelf. */
+const SWAYS = 5
 /** @param {string | null} [asked] @returns {Backdrop | null} */
 export const backdropFor = (asked) => BACKDROPS.find((b) => b === asked) ?? null
 
@@ -241,6 +243,7 @@ export function createBackdrop({ how, stage, full, wake }) {
   let placed = ''
   let shown = 0
   let aim = 0
+  let sway = 0
   let there = how === 'art'
   const size = new Vector2()
   /** The light of the covers that were read, the one the room goes to, and how fast it goes: it neither starts nor stops at once. @type {Map<string, Vector3>} */
@@ -398,10 +401,13 @@ export function createBackdrop({ how, stage, full, wake }) {
       size.set(width, height)
       const window = width / Math.max(1, height)
       const own = how === 'art' ? window : SHAPES[shape]
-      const sway = still ? 0 : 0.018 * Math.tanh(travel / 3)
+      // Towards it, and not at once: a key pressed is a shelf that has a place more to go from one picture to the next.
+      const leans = still ? 0 : 0.018 * Math.tanh(travel / 3)
+      sway += (leans - sway) * (still ? 1 : 1 - Math.exp(-SWAYS * dt))
+      if (Math.abs(leans - sway) < 1e-4) sway = leans
       const part = 0.95
       Object.assign(uniforms.uPart.value, { x: part * Math.min(1, window / own), y: part * Math.min(1, own / window), z: sway, w: 0 })
-      return waits || lighting || turn < 1 || shown !== goal || (how === 'place' && uniforms.uNext.value !== uniforms.uPicture.value && uniforms.uTurn.value < 1)
+      return waits || lighting || sway !== leans || turn < 1 || shown !== goal || (how === 'place' && uniforms.uNext.value !== uniforms.uPicture.value && uniforms.uTurn.value < 1)
     },
     /** For the tools: whether what it shows is what it has to show. */
     settled: () => !lighting && !awaits && shown > 0 && shown === aim && turn === 1 && (how === 'art' || placed === place) && (how === 'art' || how === 'glow' ? to !== none : true) && (how !== 'place' || uniforms.uNext.value === uniforms.uPicture.value || uniforms.uTurn.value === 1),

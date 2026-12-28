@@ -83,7 +83,8 @@ async function roomWith(t, covers) {
     }
     return seen
   }
-  return { room, light, stay }
+  const part = () => /** @type {any} */ (room.scene.children[0]).material.uniforms.uPart.value.z
+  return { room, light, stay, part, look: (/** @type {number} */ travel) => room.look({ id: '0', cover: null, kind: 'music', travel, still: false, width: 1600, height: 900 }, 1 / 60) }
 }
 
 test('the room does not blink while the shelf runs, and turns slowly to where it stops', async (t) => {
@@ -103,6 +104,22 @@ test('the room does not blink while the shelf runs, and turns slowly to where it
   assert.ok(Math.max(...steps) < 0.03, `the largest step: ${Math.max(...steps)}`)
   const half = way.findIndex((now) => now[0] > (green[0] + pink[0]) / 2) / 60
   assert.ok(half > 0.6 && half < 1.4, `half way after ${half} s`)
+})
+
+test('the room goes along with the shelf without a hop, however far the shelf is sent at once, and comes back to rest', async (t) => {
+  const { part, look } = await roomWith(t, [])
+  let [travel, most, moving] = [0, 0, true]
+  for (let i = 0; i < 600; i++) {
+    if (i === 30) travel = 14
+    const was = part()
+    moving = look(travel)
+    most = Math.max(most, Math.abs(part() - was) * 1600)
+    travel *= Math.exp(-9 / 60)
+    if (travel < 0.001) travel = 0
+  }
+  assert.ok(most > 0.3 && most < 4, `${most} pixels in a picture`)
+  assert.equal(part(), 0)
+  assert.equal(moving, false, 'and asks for no more pictures')
 })
 
 test('one whose cover cannot be had leaves the room to its own lamps, and not to the colour of the one before', async (t) => {
