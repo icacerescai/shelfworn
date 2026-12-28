@@ -102,6 +102,72 @@ test('what cannot be opened at all is given up, and stays so: no place is writte
   assert.equal(await createKeep().get('place:aaaa'), 87)
 })
 
+/** A base that says nothing until it is woken. `what`: that it opened, or what is read of it. @param {'open' | 'get'} what */
+function sleepingBase(what) {
+  const { open } = globalThis.indexedDB
+  let awake = false
+  /** @type {(() => void)[]} */
+  const waiting = []
+  /** @param {any} asked */
+  const held = (asked) => {
+    const late = /** @type {any} */ ({ get result() { return asked.result } })
+    asked.onsuccess = () => (awake ? late.onsuccess?.() : waiting.push(() => late.onsuccess?.()))
+    return late
+  }
+  Object.assign(globalThis, {
+    indexedDB: {
+      open(/** @type {string} */ name) {
+        const asked = /** @type {any} */ (open(name))
+        if (what === 'open') return held(asked)
+        const { transaction } = asked.result
+        asked.result = { ...asked.result, transaction: (/** @type {any} */ ...of) => {
+          const change = transaction(...of)
+          const { objectStore } = change
+          return Object.assign(change, { objectStore: () => ({ ...objectStore(), get: (/** @type {any} */ key) => held(objectStore().get(key)) }) })
+        } }
+        return asked
+      }
+    }
+  })
+  return () => {
+    awake = true
+    for (const say of waiting.splice(0)) say()
+  }
+}
+
+for (const what of /** @type {const} */ (['open', 'get'])) {
+  test(`a book opens though the base does not answer (${what}), and its place is not written over when it wakes`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const turns = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)) }
+    await createKeep().put('place:aaaa', 87)
+    const wake = sleepingBase(what)
+    const keep = createKeep()
+    let place = 'waits'
+    // As src/comics.js asks before it opens one.
+    void keep.get('place:aaaa').catch(() => 0).then((at) => (place = at))
+    await turns()
+    t.mock.timers.tick(5000)
+    await turns()
+    assert.equal(place, 0)
+    await assert.rejects(keep.put('place:aaaa', 0))
+    wake()
+    await turns()
+    await assert.rejects(keep.put('place:aaaa', 1), /was not read/)
+    // Another book is kept, and this one again once its place was read.
+    await keep.put('place:bbbb', 5)
+    assert.equal(await keep.get('place:bbbb'), 5)
+    assert.equal(await keep.get('place:aaaa'), 87)
+    await keep.put('place:aaaa', 88)
+    assert.equal(await keep.get('place:aaaa'), 88)
+  })
+}
+
+test('a place written while it is being read again is kept', async () => {
+  const keep = createKeep()
+  await Promise.all([keep.put('place:aaaa', 90), keep.get('place:aaaa')])
+  assert.equal(await keep.get('place:aaaa'), 90)
+})
+
 test('the marks of use come back as they were, for that file and that way of reading', async () => {
   const keep = createKeep()
   const pixels = { data: Uint8ClampedArray.from({ length: 4 * 6 * 4 }, (_, i) => i), width: 4, height: 6 }

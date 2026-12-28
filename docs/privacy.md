@@ -1,6 +1,6 @@
 # Privacy
 
-Shelfworn plays and opens the music, comic and book files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports, no updates check.
+Shelfworn plays and opens the music, comic and book files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports. Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
 
 On a PC, what it knows of your collection is kept in one folder, called *Shelfworn's folder* from here on. For the installed Shelfworn it is `%LOCALAPPDATA%\Shelfworn`. For the portable, `Shelfworn-Portable.exe`, it is `Shelfworn-data`, beside that file: if it is on a USB stick, it goes with the stick. The two share nothing.
 
@@ -9,6 +9,16 @@ The finished pictures of up to 24 discs, the ones you see as the app opens, are 
 Some comics are packed in a way that no page can be read without the ones before it. When you read a large one, its pages are unpacked once into `%TEMP%\shelfworn-volume-cache`, up to 512 MiB in all, or more for a moment while you change from one to another. The portable does this too, on the PC where you read and not beside itself. They are deleted when Shelfworn closes. If it could not close as it should, because the PC was turned off for example, they are deleted the next time Shelfworn, installed or portable, opens on that PC. Uninstalling deletes them too, without asking. Up to version 0.5.1 they stayed after closing: installing a later version deletes those.
 
 The program shows its pages from your own PC (`127.0.0.1`, which only your PC can reach) and, apart from what follows, makes no connection to anywhere.
+
+## New versions
+
+**It is on until you turn it off.** The first time you open Shelfworn each day, it asks GitHub for one small file that says which version is the latest. It is the same file for everybody. If there is no newer version, no connection or no answer, it says nothing. Opened again the same day, it does not ask.
+
+What GitHub sees is what any website sees: the address of your PC, the time, and the name `Shelfworn`. Your version, Windows, collection and folders are not in the request, and neither is a number or a cookie that could tell you apart from others. Nothing reaches the people who make Shelfworn. GitHub handles the request under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+
+If there is a newer version, Shelfworn asks you once whether to update. Only if you say yes does it download it, from the GitHub release. That adds one to the number of downloads GitHub shows to everybody, as a download from the website does, and which version you download is seen by GitHub. If you say *Not now*, it does not ask again about that version.
+
+To turn it off, open the menu, then *Help*, and press *Look for new versions once a day*. After that nothing is asked unless you press *Look for a new version* there. The day it last asked, the version you did not want, the list of the latest version it has seen and whether it is off are kept on your PC, in `window\update.json` inside Shelfworn's folder.
 
 ## Online lookups: MusicBrainz, the Cover Art Archive and LRCLIB
 
@@ -25,7 +35,7 @@ Lyrics work the same way, under the same switch, with a third free service:
 
 Shelfworn asks LRCLIB about every track of your collection that has no lyrics in its own file and no `.lrc` beside it, without waiting for you to play it: the one you play goes first. It asks one track at a time (at most 85 questions a minute, and slower when LRCLIB says it is busy). What leaves your PC: the tagged artist, the tagged title, the tagged album (when present in your tags, or filled from a MusicBrainz match) and the length in seconds of that track, together with your address and the same program name as above. Names that come only from file or folder names are never sent, so a track without a tagged title or tagged artist is skipped. No file name, folder or file goes. Lyrics in your files or beside them always win, and are never looked up again. What LRCLIB answers is kept in `lyrics` inside Shelfworn's folder, so a track is asked about once (and, if LRCLIB has nothing, again after a month). Nothing is written in your music folders. Lyrics are other people's work and this is a lookup for your own listening; Shelfworn does not publish or share them.
 
-The three services receive these requests as any website would, and what they do with them is in their policies above.
+These three services receive these requests as any website would, and what they do with them is in their policies above.
 
 ### Turn them on, or off again
 
@@ -42,7 +52,8 @@ What is above holds for the app for Android too, with these differences:
 - It reads only the folders you choose with Android's own picker, and can only read them. It asks for no permission over the rest of your files. When you take a folder out of the list, it gives its permission back.
 - What it knows of your discs is kept in the app's own storage, which other apps cannot read and which is left out of Android's backups. Uninstalling the app deletes it.
 - The unpacked pages of large comics are kept in the app's own storage too, up to 512 MiB in all. Android closes an app when it wants, so they stay for the next time you read, until those of other comics take their place. Uninstalling the app, or clearing its storage in Android's settings, deletes them.
-- The same three services are asked, only if you turn lookups on, with the same words and the same name of the program. The app itself refuses any other address.
+- The same three services are asked, only if you turn lookups on, with the same words and the same name of the program. For those lookups the app refuses any other address.
+- New versions are looked for in the same way, with the same switch. Android asks you to confirm each update, and once whether Shelfworn may install it.
 - It asks Android to say when there is a connection (the permission `ACCESS_NETWORK_STATE`, which Android grants without a question), only to go on with the lookups. Which network it is goes nowhere.
 - They use mobile data too, when that is the connection there is.
 - It opens a link in your browser only when you tap it. *Report a problem* says the version of Android where the PC's says the version of Windows.
