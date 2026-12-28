@@ -1,7 +1,7 @@
 // Safe XML entity decoding, path normalization, and strict HTML/XHTML sanitization for EPUB, MOBI/AZW3, and FB2.
 // Never expands DTD entities (XXE/billion-laughs safe) and strips all scripts, event handlers, iframes, and external URLs.
 import { fail } from './common.mjs'
-import { between, elementIn, elementsIn, tagIn, tagsIn, upToLastTag, without } from './markup.mjs'
+import { anySpace, between, elementIn, elementsIn, tagsIn, upToLastTag, without } from './markup.mjs'
 
 const HTML_ENTITIES = /** @type {Record<string, string>} */ ({
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', ndash: '–', mdash: '—',
@@ -94,14 +94,12 @@ export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLi
   html = without(html, between(html, '<?', '?>'))
   html = upToLastTag(html, (some) => some.replace(/<!DOCTYPE[^>]*>/gi, ''))
   // Convert inline <svg><image href="..."/></svg> cover/illustration wrappers into safe <img> tags before stripping SVG
-  html = without(html, elementsIn(html, 'svg'), ({ inner }) => {
-    const image = tagIn(inner, 'image')
-    if (!image) return ''
+  // They keep the address the book gives them: every <img> is resolved below, once.
+  html = without(html, elementsIn(html, anySpace('svg')), ({ inner }) => [...tagsIn(inner, anySpace('image'))].map((image) => {
     const attrs = parseAttrs(image.attrs)
     const src = attrs.href || attrs['xlink:href']
-    const url = src ? resolveImage(src) : null
-    return url ? `<figure class="book-fig"><img src="${escapeHtml(url)}" alt="" /></figure>` : ''
-  })
+    return src && resolveImage(src) ? `<figure class="book-fig"><img src="${escapeHtml(src)}" alt="" /></figure>` : ''
+  }).join(''))
   // Strip dangerous container elements along with their content
   for (const tag of DROP_WITH_CONTENT) {
     html = without(html, elementsIn(html, tag))
@@ -145,7 +143,7 @@ export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLi
 /** Guesses safe image MIME type from file extension for embedded book resources. @param {string} path */
 export function bookImageMime(path) {
   const low = path.toLowerCase()
-  if (low.endsWith('.jpg') || low.endsWith('.jpeg')) return 'image/jpeg'
+  if (/\.(?:jpe?g|jpe|jfif)$/.test(low)) return 'image/jpeg'
   if (low.endsWith('.png')) return 'image/png'
   if (low.endsWith('.webp')) return 'image/webp'
   if (low.endsWith('.gif')) return 'image/gif'
