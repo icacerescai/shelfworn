@@ -570,7 +570,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const buttons = pad.buttons.map((b) => b.pressed)
     const was = pressed
     pressed = buttons
-    const dt = Math.min(0.05, (time - read) / 1000)
+    // All of the time that went by, also when pictures take long: a slow device would go by slower than it is told to. Only
+    // so much, for one that was not looked at meanwhile.
+    const dt = Math.min(0.5, (time - read) / 1000)
     read = time
     const hit = (/** @type {number} */ i) => buttons[i] && !was[i]
     for (const i of repeater.read(buttons, pad.axes, time)) {
@@ -590,11 +592,13 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     // The triggers are the thumb on the fore-edge: the harder, the faster.
     const push = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0)
     if (Math.abs(push) > 0.08) {
+      // Of the picture in which it is first seen down, who knows how long it was.
+      const pushed = thumb ? dt : Math.min(0.05, dt)
       if (!thumb) stack.touchEdge()
       thumb = true
       going = Math.sign(push)
       number.hidden = false
-      stack.slide(Math.sign(push) * (Math.abs(push) * 0.4 + push * push * openings.length * 0.4) * dt * 6)
+      stack.slide(Math.sign(push) * (Math.abs(push) * 0.4 + push * push * openings.length * 0.4) * pushed * 6)
       wake()
     } else if (thumb) {
       thumb = false
