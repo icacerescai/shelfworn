@@ -188,7 +188,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
           return send(200, got)
         }
         if (path === '/api/library/choose') return send(200, { path: await choose(String(body.title ?? '').slice(0, 200)) })
-        if (path === '/api/library/folders') await library.setFolders(body.folders)
+        if (path === '/api/library/folders') await library.setFolders(body.folders, body.recovered === true)
         else if (path === '/api/library/refresh') void library.refresh()
         else if (path === '/api/library/online') await library.setOnline(body.on === true)
         else if (path === '/api/library/connected') library.connected?.()
@@ -201,7 +201,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         if (req.method !== 'POST') return send(405, { error: 'POST only' })
         const body = await sent(65536)
         if (body === TOO_LARGE) return send(413, { error: 'too large' })
-        if (path === '/api/comics/folders') await comics.setFolders(body.folders)
+        if (path === '/api/comics/folders') await comics.setFolders(body.folders, body.recovered === true)
         else if (path === '/api/comics/kind') {
           if (!comics.setKind || !(await comics.setKind(body.id, body.kind))) return send(400, { error: 'invalid kind' })
         }

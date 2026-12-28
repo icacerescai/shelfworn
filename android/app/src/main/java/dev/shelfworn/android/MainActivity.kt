@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
         private fun say() = runOnUiThread { emit(JSONObject().put("event", "connected")) }
     }
     private val onDisc = { it: Deck.Report -> emit(JSONObject().put("event", "scratch").put("trackId", it.song).put("at", it.at).put("tape", if (it.tape.isNaN()) JSONObject.NULL else it.tape).put("rate", it.rate).put("held", it.held).put("on", it.on)) }
+    private val updates by lazy { if (BuildConfig.UPDATES_LIST.isEmpty()) null else Updates(this, { deck()?.at() != null || controller?.playWhenReady == true }) { emit(it.put("event", "update")) } }
     private val latency = if (BuildConfig.DEBUG) Latency { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() } else null
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val pending = pickerReply
@@ -306,6 +307,7 @@ class MainActivity : ComponentActivity() {
                     .put("formats", formats())
                     .put("now", now()).put("volume", volume()).put("insets", inset).put("chosen", unheard ?: JSONObject.NULL)); unheard = null }
                 "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else null)
+                "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
                 "play" -> { lineVersion++; playVersion++; play(data, id, proxy) }
                 "line" -> { lineVersion++; line(data, id, proxy) }
@@ -323,6 +325,7 @@ class MainActivity : ComponentActivity() {
                 "volume" -> { val level = data.getDouble("level"); require(level in 0.0..1.0); val audio = getSystemService(AUDIO_SERVICE) as AudioManager; audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0); reply(proxy, id, JSONObject()); emit(JSONObject().put("event", "volume").put("level", volume())) }
                 "open" -> { val url = data.getString("url"); require(opensOutside(url)); startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }
+                "update" -> { val u = updates; if (u == null) fail(proxy, id, "bad") else u.ask(data.getString("what")) { reply(proxy, id, it) } }
                 else -> fail(proxy, id, "bad")
             }
         } catch (_: org.json.JSONException) { fail(proxy, id, "bad") }

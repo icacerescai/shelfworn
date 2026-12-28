@@ -16,7 +16,7 @@ import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SOLID, STRETCH } from './shaders.js'
 import { onItsSide, PRINT } from './tracklist.js'
 import { createHaste, createWaking, SOON } from './waking.js'
-import { showDiscGauge, showFrontSpineLabel, showSideSpineLabel } from './case-display.js'
+import { DOUBLE_SPINE, showDiscGauge, showFrontSpineLabel, showSideSpineLabel } from './case-display.js'
 
 /** Where the disc lies in the model, in centimetres (blender/case.py). */
 const DISC = new Vector2(0.73, 0)
@@ -65,7 +65,7 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
  * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, top: number, out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `top`: how far its upper edge is over a case's; `out`: it is out of the row, over the rest
- * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number] }} Placed `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
+ * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number], out?: number }} Placed `out`: a case on its way to the hand, 1, or back to the shelf, 0: it is over the rest, which grows dark; `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
  */
 
 const full = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -747,7 +747,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     renderer.setRenderTarget(on.target)
   }
 
-  /** What grows dark behind a volume that is out. */
+  /** What grows dark behind a volume or a case that is out. */
   const dark = new ShaderMaterial({
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: 'uniform float uMuch; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uMuch); }',
@@ -843,8 +843,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const sideFacing = Math.abs(localEye.x) > Math.abs(localEye.z)
     frontPaper.uniforms.uBlank.value = showFrontSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
     sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
-    // The double case is deeper; leave the print at the width of the single case.
-    sidePaper.uniforms.uWide.value = c.double ? (0.89 + DROP) / 0.89 : 1
+    // The double case is deeper, and its paper as much wider: the lettering is as large as on the single case.
+    sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : 1
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
     bare.uniforms.uCard.value = c.skin.front ? 1 : 0
     const solidsScene = worn && model.worn ? (close ? model.worn.solids : model.worn.shelfSolids) : model.solids
@@ -961,7 +961,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
 
   /**
    * @param {Placed[]} cases
-   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean, trip?: boolean, dusk?: number }} view `trip`: cases travel into a dense view; `dusk`: how dark it is behind the volume that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
+   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean, trip?: boolean, dusk?: number }} view `trip`: cases travel into a dense view; `dusk`: how dark it is behind the volume or the case that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
    * @param {Placed[]} [turned] when nothing but these discs moved since the last picture, only they are drawn again
    */
   function draw(cases, view, turned) {
@@ -1057,8 +1057,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     /** @type {Placed[]} */
     const outs = []
     for (const c of order) {
-      if (dusk && c.book?.out) outs.push(c)
-      if (alone || (dusk && c.book?.out)) continue
+      const out = dusk > 0 && (Boolean(c.book?.out) || c.out !== undefined)
+      if (out) outs.push(c)
+      if (alone || out) continue
       setMatrices(c)
       const box = c.open > 0.01 ? (c.double ? SWEEP_DOUBLE : SWEEP) : boxOf(c)
       const rect = coverage(box, BENT * z)
@@ -1099,8 +1100,24 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       }
       for (const c of outs) {
         setMatrices(c)
-        c.seen = coverage(boxOf(c)) !== null
-        if (c.seen) printed(c, false)
+        if (c.book) {
+          c.seen = coverage(boxOf(c)) !== null
+          if (c.seen) printed(c, false)
+          continue
+        }
+        const rect = coverage(c.open > 0.01 ? (c.double ? SWEEP_DOUBLE : SWEEP) : boxOf(c), BENT * z)
+        c.seen = Boolean(rect)
+        const fade = c.fade ?? 1
+        if (!rect || fade < 0.004) continue
+        // It is lit as on the shelf when it leaves it, and as in the hand when it gets there.
+        shared.uClose.value = c.out ?? 0
+        shared.uFocus.value = c.focus ?? 0
+        const steps = drawCase({ c, rect, own: rect, fade, alone: true, small: phone, lean: false, far: false }, true, false, false, false, hurries)
+        while (!steps.next().done) {
+          keepBehind(rect)
+          setMatrices(c)
+        }
+        shared.uClose.value = view.close
       }
     }
     // With time to spare but not yet awake: work for nothing, or the card stays as it is, too slow for a whole picture.
@@ -1119,7 +1136,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       run(half, softB, 1, 0)
       run(softB, softA, 0, 1)
     }
-    finish.uniforms.uMist.value = haze ? 1 : 0
+    finish.uniforms.uMist.value = haze ? 1 - dusk : 0 // around one that is out there is none
     finish.uniforms.uFade.value = view.fade
     show(soloNow)
     soloPending = alone && soloNeeded && !soloFailed && !soloNow

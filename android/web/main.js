@@ -1,5 +1,6 @@
 // The page of the PC, inside the Android app: what the telephone needs around it, and then the page itself.
 import './shell.js'
+import './updates.js' // before the page: it looks for them as it is made
 import '../../src/main.js'
 import { fetch } from './fetch.js'
 import { WORDS } from './words.js'

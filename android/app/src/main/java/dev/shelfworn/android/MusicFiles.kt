@@ -26,6 +26,7 @@ class MusicFiles(private val context: Context) {
     }
 
     @Synchronized private fun roots(): JSONObject = JSONObject(prefs.getString("roots", "{}")!!)
+    @Synchronized fun chosenRoots(): JSONArray = JSONArray(roots().keys().asSequence().toList())
     @Synchronized fun choose(uri: Uri): String {
         // Also of a folder that is known: it is chosen again when Android has forgotten its permission, and what the picker
         // gives by itself goes when the app ends.

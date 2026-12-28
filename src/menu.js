@@ -9,6 +9,7 @@ import { createDirectionRepeater, focusNext, watchControllers } from './controll
 import { CREDIT, GITHUB, PRIVACY, SUPPORT } from './links.js'
 import { orderSays, ordersFor } from './order.js'
 import { bindPull } from './pull.js'
+import { createUpdates } from './updates.js'
 import { WORDS as READS } from './reader/words.js'
 import { VIEWS } from './views/index.js'
 
@@ -29,7 +30,7 @@ export function controllerLabels(id) {
  * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, idle?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -60,6 +61,8 @@ const ICONS = {
   report: 'M4 5.5h16v11h-9l-4 3.5v-3.5H4zM12 8.5v3M12 13.8h.01',
   sliders: 'M4 7h10M18 7h2M14 5v4M4 12h4M12 12h8M8 10v4M4 17h12M20 17h0M16 15v4',
   guide: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5l6 3.5-6 3.5z',
+  update: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14',
+  daily: 'M5 6.5h14V20H5zM5 10.5h14M8.5 4v4M15.5 4v4M9 15l2 2 4-4',
   support: 'M12 20s-7-4.4-7-9.4a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5-7 9.4-7 9.4z',
   chevR: 'M9 6l6 6-6 6',
   chevL: 'M15 6l-6 6 6 6',
@@ -474,6 +477,12 @@ export function createMenu(opener, panel, page) {
   const language = choice(['en', 'es'], page.speak)
   language.classList.add('language')
   const reportBtn = button('report', 'row-action', icon('chevR'))
+  const updates = createUpdates({ icon, busy() {
+    if (page.now().playing) return 'music'
+    if (page.reading?.()) return 'book'
+    // Another question, the menu, the tutorial, the drawing of the start, a case in the hand.
+    return document.querySelector('dialog[open], #tutorial:not([hidden]), #signature') || !page.idle?.() ? 'other' : null
+  } })
 
   /** A page outside, in the browser. @param {string} href @param {string} text */
   const outside = (href, text = '') => Object.assign(make('a'), { href, target: '_blank', rel: 'noopener noreferrer', textContent: text })
@@ -493,7 +502,7 @@ export function createMenu(opener, panel, page) {
 
   helpRoot.append(
     make('section', 'help-top', guideBtn, controlsTrigger),
-    make('section', 'help-mid', langLabel, language, reportBtn),
+    make('section', 'help-mid', langLabel, language, reportBtn, ...updates.rows),
     make('section', 'about-foot', about, support, credit)
   )
   helpControls.append(controlsBack, helpIntro, helpController, helpViews, helpKeys)
@@ -648,6 +657,7 @@ export function createMenu(opener, panel, page) {
     wornBlock.hidden = !WORN_ROW
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
     b('report').hidden = !now.reports
+    updates.draw()
     b('lyrics').hidden = now.lyrics === null
     pressed(b('lyrics'), Boolean(now.lyrics))
     pressed(b('guides'), now.guides)
@@ -816,9 +826,9 @@ export function createMenu(opener, panel, page) {
     }
     if (!isTouchOnly()) tabButtons[section].focus()
   }
-  /** Open, with the section that was left in front. */
+  /** Open at its first section; one that is open stays where it is. */
   function open() {
-    openAt(section)
+    openAt(panel.open ? section : 0)
   }
   /** Open directly to a named section (used by the "?" help button). @param {Section} name */
   function openSection(name) {
@@ -826,6 +836,7 @@ export function createMenu(opener, panel, page) {
     openAt(index >= 0 ? index : 0)
   }
   opener.addEventListener('click', () => {
+    if (!panel.open) select(0, false)
     draw()
     panel.showModal()
     const fresh = document.getElementById('fresh')
@@ -974,7 +985,6 @@ export function createMenu(opener, panel, page) {
     accompanied = false
     freshObserver?.disconnect()
     seeking = false
-    select(0)
     if (!opener.matches(':focus-visible')) opener.blur() // the next Space is for the disc
   })
 

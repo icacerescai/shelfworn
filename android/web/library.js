@@ -118,7 +118,7 @@ async function ofComics(what, id, n, rest, how, search) {
     if (!page) return { status: 404, body: '{"error":"not found"}' }
     return 'bytes' in page ? { body: /** @type {Uint8Array<ArrayBuffer>} */ (page.bytes), type: page.type } : { status: 422, body: JSON.stringify({ error: page.code }) }
   }
-  if (id === 'folders') await comics.setFolders(how.folders)
+  if (id === 'folders') await comics.setFolders(how.folders, how.recovered === true)
   else if (id === 'kind') {
     if (!(await comics.setKind(how.id, how.kind))) return { status: 400, body: '{"error":"invalid kind"}' }
   }
@@ -157,7 +157,7 @@ serve(async ({ url, body }) => {
   if (what !== 'library') return { status: 404, body: '{"error":"not found"}' }
   const how = body ? JSON.parse(body) : {}
   if (id === 'find') return say(await library.find())
-  if (id === 'folders') await library.setFolders(how.folders)
+  if (id === 'folders') await library.setFolders(how.folders, how.recovered === true)
   else if (id === 'refresh') void library.refresh()
   else if (id === 'online') await library.setOnline(how.on === true)
   else if (id === 'connected') library.connected()

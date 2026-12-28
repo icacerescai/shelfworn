@@ -129,6 +129,9 @@ export const share = (mix, much) => VIEWS.reduce((sum, v) => sum + mix[v.id] * m
 /** The lens on the way between views. @param {Mix} mix */
 export const lensAt = (mix) => (2 / DEG) * Math.atan(Math.exp(share(mix, (v) => Math.log(halfTan(v.fov)))))
 
+/** The lens on the way from one to another, `k` from 0 to 1. @param {number} a @param {number} b @param {number} k */
+export const lensBetween = (a, b, k) => (k === 1 ? b : (2 / DEG) * Math.atan(halfTan(a) ** (1 - k) * halfTan(b) ** k))
+
 /** The other way round, about its own height. */
 const ROUND = turn(0, 180, 0)
 
@@ -206,12 +209,13 @@ const TALL = 0.8
  */
 export function restIn(aspect, phone = false) {
   const tall = aspect < TALL
-  const pose = { tall, roll: tall ? 90 * DEG : 0, lens: CLOSE_UP, shut: 0.55 }
+  const pose = { tall, roll: tall ? 90 * DEG : 0, lens: CLOSE_UP, shut: 0.55, up: 0 }
   if (!phone) return { ...pose, y: tall ? 0.8 : 0, wide: tall ? 0.5 : 0.97 }
   // On its side the open pair gets taller as its near edge comes round. Leave
   // space for that edge above the buttons, even on a shorter phone.
   return tall ? { ...pose, shut: 0.62, y: 0.7, wide: Math.max(0.6, 1.32 * aspect) }
-    : { ...pose, y: 0.1, wide: 1.88, lens: 26.5 }
+    // There the buttons take the lowest part of so little height: shut and open, it ends over them.
+    : { ...pose, y: 0.35, wide: Math.max(1.88, 1.04 * aspect), lens: 26.5, shut: 1.08 * aspect, up: 1.05 }
 }
 /** How the case is framed while lyrics are shown: stacked vertically on portrait phones, side-by-side on wide windows. @param {number} aspect */
 export const readIn = (aspect) => (aspect < TALL ? { stacked: true, ...READ_PORTRAIT, wide: Math.max(READ_PORTRAIT.wide, 1.14 * aspect) } : { stacked: false, y: 0, ...READ })

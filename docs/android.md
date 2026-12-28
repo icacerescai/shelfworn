@@ -67,6 +67,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | --- | --- |
 | `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume, the insets. The page can start again with the music on, and learns it here |
 | `choose` | opens the system's folder picker, at the folder `at` if one is said, and keeps the permission to read, also of a folder that is known already. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs |
+| `roots` | the names of the folders whose permissions are kept, so they can be offered again if comics settings need to be recovered |
 | `keep` | the folders in use: the permission of any other is given back. The same list twice changes nothing |
 | `play` | plays these songs from `index`, at the second `at`; `paused` leaves it ready. What was playing goes |
 | `line` | other songs before and after the one that sounds, which goes on untouched; `tracks[index]` has to be it. Shuffled, the songs are of several discs, each says its own, and the page sends a part of the whole order and more before it runs out |
@@ -76,6 +77,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `pause`, `resume` | |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
+| `update` | one step of an update from inside, named in `what`: `state`, `daily`, `look`, `download`, `install`, `allow`, `skip`, `on` or `off`. The answer is how it is now, and it comes without being asked too, as the event `update`. `bad` where the app has no updates, as the one for people |
 | `ready` | the disc can be reached by a hand, or no longer: the music around it is kept decoded meanwhile. A grab works without it, but the disc takes longer to stop |
 | `grab` | a hand is on the disc, which stops under it. `failed` if nothing plays |
 | `turn` | the hand moved it: `by` seconds of music, signed, at the moment `at` of the page. A whole turn is 1.8 |

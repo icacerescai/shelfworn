@@ -22,7 +22,7 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
  *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
  * @typedef {'cloud_only' | 'away' | 'closed' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
- * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
+ * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[] }[] }} Status
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
  *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about, for anything;
@@ -222,11 +222,14 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   const [SETTINGS, INDEX, FOUND, COVERS, MEDIA, SUNG] = ['settings.json', 'library.json', 'found.json', 'covers', 'media', 'lyrics'].map((name) => join(data, name))
   await mkdir(data, { recursive: true })
   const protectedFiles = new Set()
-  const protect = (/** @type {string} */ path, /** @type {unknown} */ error) => { protectedFiles.add(pathKey(path)); console.error(`Cannot preserve ${path}; leaving it unchanged`, error) }
-  const saveBackup = async (/** @type {string} */ path) => { try { await stateBackup(path) } catch (error) { protect(path, error) } }
+  /** The list of folders could not be read: until the person chooses them again, the ones it had are not taken for given up. */
+  let recovering = false
+  const protect = (/** @type {string} */ path, /** @type {unknown} */ error) => { recovering ||= path === SETTINGS; protectedFiles.add(pathKey(path)); console.error(`Cannot preserve ${path}; leaving it unchanged`, error) }
+  const saveBackup = async (/** @type {string} */ path) => { recovering ||= path === SETTINGS; try { await stateBackup(path) } catch (error) { protect(path, error) } }
   const saveState = (/** @type {string} */ path, /** @type {unknown} */ value) => protectedFiles.has(pathKey(path)) ? Promise.resolve() : save(path, value)
   const settings = await state(SETTINGS, stateRead, saveBackup, protect)
   if (settings && (('folders' in settings && (!Array.isArray(settings.folders) || settings.folders.some((/** @type {any} */ p) => typeof p !== 'string'))) || ('online' in settings && typeof settings.online !== 'boolean') || ('lookupConsent' in settings && !['pending', 'answered'].includes(settings.lookupConsent)))) await saveBackup(SETTINGS)
+  recovering ||= settings?.recovering === true
   let folders = cleanFolders(settings?.folders)
   const kept = await state(INDEX, stateRead, saveBackup, protect)
   const cleaned = Array.isArray(kept?.files) ? kept.files.map(cleanRecord).filter(Boolean) : []
@@ -238,7 +241,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   // A fresh installation records its offline default the first time it saves settings.
   let consentRecorded = !settings || Boolean(settings?.lookupConsent) || needsOnlineConsent
   let online = !needsOnlineConsent && settings?.online === true
-  const keepSettings = () => saveState(SETTINGS, { folders, online, ...(consentRecorded ? { lookupConsent: needsOnlineConsent ? 'pending' : 'answered' } : {}) })
+  const keepSettings = () => saveState(SETTINGS, { folders, online, ...(consentRecorded ? { lookupConsent: needsOnlineConsent ? 'pending' : 'answered' } : {}), ...(recovering ? { recovering } : {}) })
   // Save the pending decision before a scan can upgrade the old index.
   if (needsOnlineConsent) await keepSettings()
   if (!settings && before) {
@@ -1026,7 +1029,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       wakeComplete()
     },
     /** @returns {Status} */
-    status: () => ({ needsOnlineConsent, phase, ...count, discs: albums.length, version, art, online, ...howLookupsGo(), songs, folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),
+    status: () => ({ needsOnlineConsent, phase, ...count, discs: albums.length, version, art, online, ...howLookupsGo(), songs, ...(recovering ? { recovering } : {}), folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),
     /** Where there may be music, to choose from. */
     find: () => find(),
     refresh,
@@ -1108,9 +1111,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         }
       })
     },
-    /** @param {unknown} said */
-    async setFolders(said) {
+    /** @param {unknown} said @param {boolean} [recovered] the person chose them, seeing the list */
+    async setFolders(said, recovered = false) {
       folders = cleanFolders(said)
+      if (recovered && !protectedFiles.has(pathKey(SETTINGS))) recovering = false
       await keepSettings()
       const keeps = wanted()
       files = files.filter((f) => keeps.has(pathKey(f.root)))

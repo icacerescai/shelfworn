@@ -8,6 +8,7 @@ export const hello = await tell('hello')
 
 new Worker(`/library.js?formats=${hello.formats.join(',')}`, { type: 'module' })
 answerHere('/api/config', async () => ({ output: 'android', away: false, library: true, comics: true, lyrics: true, about: { version: hello.version, android: hello.android } }))
+answerHere('/api/library/known', async () => tell('roots'))
 /** Chosen and not saved by either yet: a panel may still have it ticked, so it is not given back. @type {Set<string>} */
 const chosen = new Set()
 answerHere('/api/library/choose', async () => {
@@ -28,13 +29,18 @@ async function toLibrary(url, how) {
 }
 const pathsOf = (/** @type {{ folders: { path: string }[] }} */ said) => said.folders.map((f) => f.path)
 // Android gives back the permission of the folders that are not used any more: it is told of the music's and the comics' together.
-/** @param {string[]} saved */
-function keep(saved) {
+// While either does not know which ones it had, nothing is given back.
+/** @param {{ folders: { path: string }[], recovering?: boolean, settingsUnavailable?: boolean }[]} both */
+function keep(...both) {
+  if (both.some((one) => one.recovering || one.settingsUnavailable)) return Promise.resolve()
+  const saved = both.flatMap(pathsOf)
   for (const path of saved) chosen.delete(path)
   return tell('keep', { paths: [...new Set([...saved, ...chosen])] })
 }
 const BOTH = ['/api/library', '/api/comics']
-const keepBoth = async () => keep((await Promise.all(BOTH.map((url) => toLibrary(url, {})))).flatMap(pathsOf))
+const keepBoth = async () => {
+  return keep(...await Promise.all(BOTH.map((url) => toLibrary(url, {}))))
+}
 /**
  * A folder chosen again, because Android forgot its permission or it has another place now. The same one keeps its path, and
  * with it all that is known of what it has; another one takes its place among the music's and the comics'.
@@ -64,12 +70,12 @@ async function takeIn(path) {
 }
 answerHere('/api/library/folders', async (how) => {
   const said = await toLibrary('/api/library/folders', how)
-  await keep([...pathsOf(said), ...pathsOf(await toLibrary('/api/comics', {}))])
+  await keep(said, await toLibrary('/api/comics', {}))
   return said
 })
 answerHere('/api/comics/folders', async (how) => {
   const said = await toLibrary('/api/comics/folders', how)
-  await keep([...pathsOf(await toLibrary('/api/library', {})), ...pathsOf(said)])
+  await keep(await toLibrary('/api/library', {}), said)
   return said
 })
 

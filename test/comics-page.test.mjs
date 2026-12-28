@@ -36,6 +36,7 @@ test('what was left out of a folder is said in a line, in both languages, and no
   const folder = { path: 'C:/x', trouble: null, others: 0, broken: 0, cloud: 0 }
   for (const words of [WORDS.en, WORDS.es]) {
     assert.equal(folderSays(words, folder), '')
+    assert.equal(folderSays(words, { ...folder, closed: 2 }), words.folders_closed.replace('{n}', '2'))
     assert.equal(folderSays(words, { ...folder, others: 1 }), words.comics_other)
     const all = folderSays(words, { ...folder, others: 4, broken: 5, cloud: 6, protected: 2 })
     for (const n of ['2', '4', '5', '6']) assert.ok(all.includes(n), all)

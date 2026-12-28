@@ -457,6 +457,16 @@ function buildFrontInsideAndFlap(m) {
 }
 
 /**
+ * Where the first page lies on the whole side of an open volume, by parts of it, from the left and from the top: the paper is a
+ * little smaller than its cover, so what is printed on it is cut to that, and not squeezed into it.
+ * @param {VolumeMetrics} m @returns {{ x: number, y: number, width: number, height: number }}
+ */
+export function sheetIn(m) {
+  const [spine, fore, top] = [(m.binding === 'stapled' ? -m.pageInsetX : spineSection(m).from) / m.width, m.pageInsetX / m.width, m.pageInsetY / m.height]
+  return { x: m.spineSide < 0 ? -spine : fore, y: top, width: 1 + spine - fore, height: 1 - top * 2 }
+}
+
+/**
  * Builds the flat (or gently curved for comics) first interior page lying on top of the page block,
  * revealed as the cover swings open. For comics, follows the comic's curve slightly behind the front cover
  * so it can never poke through when closed, and flattens cleanly via `uFlatten` when opened.

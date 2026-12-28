@@ -34,9 +34,10 @@ async function makeMany(to) {
 
 /**
  * Without a card, which is told as little free: megabytes of textures at most once all was gone over and under the reader, and volumes made. Before they were
- * kept by what the device has it was 428, 483 and 80 on the PC, and 141, 187 and 26 on the telephone.
+ * kept by what the device has it was 428, 483 and 80 on the PC, and 141, 187 and 26 on the telephone. The prints of the discs are told apart and are not in the
+ * ceilings: on the PC they were 22 to 68 of those megabytes, by how fast it was, with the same 171 and 126 of the volumes.
  */
-const CEILINGS = { pc: { over: 240, read: 190, made: 36 }, phone: { over: 145, read: 160, made: 25 } }
+const CEILINGS = { pc: { over: 200, read: 150, made: 36 }, phone: { over: 103, read: 118, made: 25 } }
 /** @type {string[]} */
 const bad = []
 
@@ -104,9 +105,16 @@ try {
         }
       })
       const bare = () => page.evaluate(() => { const w = /** @type {any} */ (window); const was = w.bare; w.bare = { pictures: 0, some: 0, volumes: 0 }; return was })
+      /** Megabytes of the discs' prints: as many are painted as the computer had time for before the comics came, and it is not of the volumes. */
+      const ofDiscs = () => page.evaluate(() => {
+        let mb = 0
+        for (const { skin } of /** @type {any} */ (window).cds.skins.values()) for (const t of [skin?.print, skin?.print2, skin?.front, skin?.label]) if (t) mb += (t.image.width * t.image.height * 4 * 4) / 3 / 1e6
+        return Math.round(mb)
+      })
       const say = async (/** @type {string} */ name) => {
-        const [c, s, b] = [await card(), /** @type {any} */ (await cds('cds.comics.state()')), await bare()]
-        console.log(`${where.padEnd(6)}${name.padEnd(30)} textures ${String(c.textures).padStart(4)} MB, targets ${String(c.targets).padStart(3)}, shapes ${c.shapes}, volumes made ${String(s.objects).padStart(3)}; without their cover ${b.volumes} in ${b.some} of ${b.pictures} pictures`)
+        const [all, discs, s, b] = [await card(), await ofDiscs(), /** @type {any} */ (await cds('cds.comics.state()')), await bare()]
+        const c = { ...all, textures: all.textures - discs }
+        console.log(`${where.padEnd(6)}${name.padEnd(30)} textures ${String(c.textures).padStart(4)} MB and ${String(discs).padStart(2)} of the discs, targets ${String(c.targets).padStart(3)}, shapes ${c.shapes}, volumes made ${String(s.objects).padStart(3)}; without their cover ${b.volumes} in ${b.some} of ${b.pictures} pictures`)
         return { ...c, ...s, bare: b }
       }
       /** From one place to another, a volume each so often, as a finger that goes on. @param {number} from @param {number} to @param {number} every */
@@ -148,8 +156,32 @@ try {
       const first = await say('gone over, first time')
       await along(VOLUMES - 1, 0, EVERY)
       const back = await say('and back')
+      // A slow machine goes by faster than covers are made, and one that was never made does not come back: each is made once first.
+      await page.waitForFunction((/** @type {number} */ all) => new Promise((done, failed) => {
+        const asked = indexedDB.open('shelfworn-reader', 1)
+        asked.onerror = () => failed(asked.error)
+        asked.onsuccess = () => {
+          const keys = asked.result.transaction('smalls').objectStore('smalls').getAllKeys(IDBKeyRange.bound(['cover'], ['cover', []]))
+          keys.onerror = () => failed(keys.error)
+          keys.onsuccess = () => { asked.result.close(); done(keys.result.length === all) }
+        }
+      }), { timeout: 120000, polling: 200 }, VOLUMES)
+      await bare()
+      // Nor does the card draw meanwhile, and the page does all the rest: without one a picture takes longer than from one volume to
+      // the next, and a cover comes back in a few pictures.
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        const gl = /** @type {any} */ (WebGL2RenderingContext.prototype)
+        const calls = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].map((name) => [name, gl[name]])
+        for (const [name] of calls) gl[name] = () => {}
+        w.drawAgain = () => { for (const [name, how] of calls) gl[name] = how; w.cds.wake() }
+      })
+      const made = await cds('cds.comics.state().made')
       await along(0, 25, EVERY)
       await along(25, 0, EVERY)
+      await page.evaluate(() => /** @type {any} */ (window).drawAgain())
+      await wait(600)
+      const again = /** @type {number} */ (await cds('cds.comics.state().made')) - Number(made)
       const little = await say('a little on and back')
       await cds('cds.comics.take(cds.comics.items[0], 0)')
       await until("cds.comics.state().out?.phase === 'held' && cds.comics.state().out.wears")
@@ -174,6 +206,7 @@ try {
           check(it.objects <= most.made, `${it.objects} volumes stay made`)
         }
         check(read.textures <= most.read, `${read.textures} MB of textures under the reader`)
+        check(again === 0, `${again} covers were made again, a little on and back: they are kept to be taken from there`)
         check(little.bare.some <= little.bare.pictures * 0.05, `without their covers in ${little.bare.some} of ${little.bare.pictures} pictures, a little on and back`)
       }
       assert.deepEqual(app.wrong, [])

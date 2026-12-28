@@ -25,7 +25,8 @@
     "bench:video": "node tools/video.mjs",
     "settings": "node tools/settings.mjs",
     "app": "electron .",
-    "installer": "electron-builder --win --publish never"
+    "installer": "electron-builder --win --publish never",
+    "portable": "electron-builder --win --prepackaged dist/win-unpacked --publish never --config desktop/portable.yml"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",

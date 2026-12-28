@@ -46,6 +46,7 @@ export type Orders = {
   hello: [{}, Hello]
   /** `at`: the folder it opens at, by its path, to choose it again */
   choose: [{ at?: string }, { path: string | null, picker?: false }]
+  roots: [{}, { paths: string[] }]
   keep: [{ paths: string[] }, {}]
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]
   /** What is held around the song that sounds, `tracks[index]`, which goes on. `failed` when another one sounds by now */
@@ -70,6 +71,8 @@ export type Orders = {
   volume: [{ level: number }, {}]
   open: [{ url: string }, {}]
   leave: [{}, {}]
+  /** One step of an update, by its name in src/updates.js. `bad` where the app has none */
+  update: [{ what: import('../../src/updates.js').Step }, import('../../src/updates.js').State]
 }
 export type Order = keyof Orders
 export type Answer = { id: number, ok: unknown } | { id: number, error: 'bad' | 'failed' }
@@ -89,3 +92,5 @@ export type Told =
   | { event: 'menu' }
   /** There is a connection to the internet, and there was none, or another */
   | { event: 'connected' }
+  /** How the update goes, and nobody asked */
+  | ({ event: 'update' } & import('../../src/updates.js').State)

@@ -48,5 +48,5 @@ test('and only when the whole of it passed', () => {
 test('no release without the checks: run on the tag, or already passed on main', () => {
   const installer = read('.github/workflows/installer.yml')
   assert.match(installer, /needs\.checks\.result == 'success' \|\| needs\.checks\.result == 'skipped' && needs\.checked\.outputs\.reuse == 'true'/)
-  assert.match(installer, /needs: \[checked, checks, windows, page, upgrade\]/)
+  assert.match(installer, /needs: \[checked, checks, windows, page, upgrade, portable\]/)
 })
