@@ -34,7 +34,7 @@ Press `O`, or Options on a gamepad (or press the menu button on the screen; `?` 
 | Section | What is in it |
 | --- | --- |
 | **Collection** | Choose Music, Comics, Books or All. Playback controls, shuffle, a disc, comic or book at random, sorting, navigation, folders, moving a volume between Comics and Books, and online lookup settings are here. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app. |
-| **Look & Video** | *Case style*: *Translucent* or *Classic*. *Size*: farther, closer or normal. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). Full screen. *Video quality*, and *Fine-tune video*, below. |
+| **Look & Video** | *Theme*: *Follow the system*, *Light* or *Dark*. *Background*: *Plain*, or *Room*, a room out of focus behind the shelf that takes the colour of the cover in front. *Case style*: *Translucent* or *Classic*. *Size*: farther, closer or normal. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). Full screen. *Video quality*, and *Fine-tune video*, below. |
 | **Help** | *Interactive guide*. *Keys & controls*. The language, English or Español. *Report a problem*. The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
 
 **The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Help*, starts it again.

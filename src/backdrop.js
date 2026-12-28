@@ -371,7 +371,7 @@ export function createBackdrop({ id: called, stage, full, wake }) {
       aim = goal
       if (!there) shown = 0
       shown = still ? goal : goal > shown ? Math.min(goal, shown + dt / 0.6) : Math.max(goal, shown - dt / 0.3)
-      uniforms.uMuch.value = (byDay ? 1 : MUCH) * shown * (shape === 'tall' ? 1.35 : 1)
+      uniforms.uMuch.value = shown * (shape === 'tall' ? byDay ? 0.85 : MUCH * 1.35 : byDay ? 1 : MUCH) // a telephone by day has the armchair, red, right behind the case
       uniforms.uSides.value = shape === 'tall' ? 0.15 : 0.62
       // The piece of the picture that fills the window, a little less than all: it goes a little with the shelf, and comes back.
       const window = width / Math.max(1, height)

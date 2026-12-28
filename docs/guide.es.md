@@ -34,7 +34,7 @@ Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantal
 | Sección | Qué tiene |
 | --- | --- |
 | **Colección** | Elegí Música, Cómics, Libros o Todo. Acá están los controles de reproducción, el aleatorio, un disco, cómic o libro al azar, el orden, la navegación, las carpetas, pasar un tomo entre Cómics y Libros, y las búsquedas en internet. Ordená cómics y libros por serie, autor, título o último leído. *Salir de Shelfworn* aparece en la app de escritorio. |
-| **Aspecto y video** | *Estilo de caja*: *Translúcida* o *Clásica*. *Tamaño*: alejar, acercar o normal. *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). Pantalla completa. *Calidad de video* y *Ajuste fino de video*, abajo. |
+| **Aspecto y video** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. *Fondo*: *Liso* o *Cuarto*, un cuarto fuera de foco detrás del estante que toma el color de la tapa que está adelante. *Estilo de caja*: *Translúcida* o *Clásica*. *Tamaño*: alejar, acercar o normal. *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). Pantalla completa. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Ayuda** | *Guía interactiva*. *Teclas y controles*. El idioma, English o Español. *Informar un problema*. La versión (un instalador de prueba dice además *compilación de prueba* y su código). El crédito a [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
 
 **La guía** tiene cuatro pasos: recorrer, abrir una caja, reproducir un tema, abrir el menú. Aparece sola la primera vez que ves tus discos, y avanza a medida que hacés cada cosa. *Omitir* o `Esc` la cierran. *Guía interactiva*, en *Ayuda*, la empieza de nuevo.

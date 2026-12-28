@@ -20,12 +20,13 @@ const kept = join(data, 'window', 'theme')
 async function start(next) {
   const it = await openProgram({ program: resolve(process.argv[2] ?? 'node_modules/electron/dist/electron.exe'), flags: [resolve('.')], env: { SHELFWORN_DATA: data, LOCALAPPDATA: join(dir, 'local') } })
   try {
-    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.theme, { timeout: 40000 })
+    // With no music chosen there is no shelf, only the question of where it is: by then the page has told what it had to.
+    await it.page.waitForSelector('#music[open]', { timeout: 40000 })
     const says = () => it.page.evaluate(() => ({ system: matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark', page: getComputedStyle(document.body).backgroundColor }))
     const first = await says()
     if (next) {
       // As the menu does it: it keeps it, and tells the window.
-      await it.page.evaluate((theme) => { localStorage.setItem('theme', theme); /** @type {any} */ (window).cds.theme.set(theme); /** @type {any} */ (window).shelfworn.ground(theme) }, next)
+      await it.page.evaluate((theme) => { localStorage.setItem('theme', theme); /** @type {any} */ (window).shelfworn.ground(theme) }, next)
       await it.page.waitForFunction((theme) => theme === 'system' || matchMedia(`(prefers-color-scheme: ${theme})`).matches, { timeout: 5000 }, next)
     }
     const ground = async () => {

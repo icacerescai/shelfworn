@@ -60,17 +60,27 @@ async function watch(act, ms) {
 /** @param {string} what @param {number[]} light */
 function noFlash(what, light) {
   const [first, last] = [light[0], /** @type {number} */ (light.at(-1))]
-  // At once one way, and at once back. A room that comes little by little is none.
+  // At once one way, and at once back. A room that comes little by little is none, though a busy PC shows it in a few steps.
   const steps = light.slice(1).map((v, i) => v - light[i])
-  const out = Math.min(Math.max(0, ...steps), -Math.min(0, ...steps))
+  const [up, down] = [Math.max(0, ...steps), -Math.min(0, ...steps)]
+  const out = Math.min(up, down)
   console.log(`${what.padEnd(36)} ${light.length} pictures, from ${first.toFixed(0)} to ${last.toFixed(0)} of 255, ${out.toFixed(1)} there and back`)
-  if (out > 6) bad.push(`${what}: a flash of ${out.toFixed(0)} levels: ${light.map((v) => v.toFixed(0)).join(' ')}`)
+  if (out > 6 && out > Math.max(up, down) / 5) bad.push(`${what}: a flash of ${out.toFixed(0)} levels: ${light.map((v) => v.toFixed(0)).join(' ')}`)
 }
 const row = { theme: 'look_theme', background: 'look_background' }
 /** A press of a controller's button. @param {number} button */
 async function pad(button) {
-  await page.evaluate((button) => /** @type {any} */ (window).padPress(button, true), button)
-  await wait(120)
+  // Until it is heard and no longer: one that is held goes on along the row.
+  await page.evaluate((button) => {
+    const { activeElement: was } = document
+    const from = performance.now()
+    const { padPress } = /** @type {any} */ (window)
+    padPress(button, true)
+    return new Promise((then) => {
+      const look = () => (document.activeElement !== was || performance.now() - from > 150 ? then(null) : requestAnimationFrame(look))
+      look()
+    })
+  }, button)
   await page.evaluate((button) => /** @type {any} */ (window).padPress(button, false), button)
   await wait(120)
 }
