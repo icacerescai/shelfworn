@@ -37,16 +37,18 @@ async function until(what, good, name, ms = 40000) {
     if (performance.now() > end) throw new Error(`${name}: still ${JSON.stringify(now)}`)
   }
 }
-/** Presses a view's button. They go away from a still hand, and come when it moves. @param {string} view */
+/** Presses a view's button. They come when the hand moves and leave when it rests, which on a slow machine is before the click: then the hand moves again. @param {string} view */
 async function choose(view) {
-  await page.mouse.move(width / 2, height / 2)
-  await page.mouse.move(width / 2 + 40, height / 2, { steps: 4 })
-  await page.waitForFunction((view) => {
-    const button = /** @type {Element} */ (document.querySelector(`[data-view=${view}]`))
-    const { x, y, width, height } = button.getBoundingClientRect()
-    return button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
-  }, {}, view)
-  await page.click(`[data-view=${view}]`)
+  for (const end = performance.now() + 40000; ;) {
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.move(width / 2 + 40, height / 2, { steps: 4 })
+    try {
+      return await page.click(`[data-view=${view}]`) // it presses nothing when something else is over the button
+    } catch (error) {
+      if (!/is covered by/.test(String(error)) || performance.now() > end) throw error
+    }
+    await wait(100)
+  }
 }
 /** Until nothing of what is seen moves, but for a disc that turns: two pictures alike, or none asked for. */
 async function rest() {
