@@ -186,8 +186,16 @@ async function first(name = 'QA') {
   await until(async () => (await state()).dialog === 'music', 'the panel', 60000)
   await page(() => sessionStorage.setItem('signed', '1'))
   await wait(1000)
-  await tap(await middle('#choose'))
-  await pick(name)
+  // The picker is Android's: on 14 it is left now and then by the step back that looks for the folder.
+  for (let again = 2; ; again--) {
+    await start()
+    await tap(await middle('#choose'))
+    const lost = await pick(name).then(() => null, (error) => error)
+    if (!lost) break
+    await shot(`picker-lost-${again}`)
+    say(`the picker was lost: ${lost}`)
+    if (!again) throw lost
+  }
   await until(() => page(() => document.querySelectorAll('#folders input').length === 1), 'the folder in the list')
   await page(() => document.getElementById('done')?.click())
   await until(async () => { await connect(); return (await state()).shown }, 'the shelf', 420000)

@@ -420,7 +420,7 @@ async function runBrowserChecks() {
           playPressed: document.getElementById('thanks-play')?.getAttribute('aria-pressed')
         }
       })
-      if (!imm.lastClick || imm.lastClick.defaultPrevented || !imm.lastClick.href.includes('amount=15')) {
+      if (!imm.lastClick || imm.lastClick.defaultPrevented || imm.lastClick.href !== 'https://shelfworn-shop.fourthwall.com/') {
         failures.push(`${cfg.name} ${lang} immediate: $15 chip link did not open cleanly (${JSON.stringify(imm.lastClick)})`)
       }
       if (imm.welcomeHidden || !imm.welcomeText) failures.push(`${cfg.name} ${lang} immediate: #thanks-welcome did not appear`)
