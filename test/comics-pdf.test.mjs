@@ -141,6 +141,25 @@ test('encrypted and damaged PDFs are refused cleanly without decrypting', async 
   await assert.rejects(openBook(huge, 'h'), { name: 'ComicError', code: 'too_many_entries' })
 })
 
+/**
+ * Its table of objects as an old Acrobat wrote it, whose lines before the objects end in a carriage return alone, and which
+ * from the object `from` on says each is 512 bytes before where it is. @param {Buffer} file @param {number} from
+ */
+function damaged(file, from) {
+  const text = file.toString('latin1')
+  const table = text.lastIndexOf('\nxref\n') + 1
+  let n = 0
+  return Buffer.from(text.slice(0, table) + text.slice(table)
+    .replace(/^xref\n(\d+ \d+)\n(.*)\n/, 'xref\r$1 \r$2\r\n')
+    .replace(/^(\d{10})(?= \d{5} n)/gm, (at) => (++n < from ? at : String(Math.max(0, Number(at) - 512)).padStart(10, '0'))), 'latin1')
+}
+
+test('a PDF whose table of objects ends its lines in a carriage return, and is wrong for some of its pages, has all its pages', async () => {
+  const file = await put('Damaged.pdf', damaged(makeClassicPdf(40, { title: 'Old Patterns', author: 'Nobody' }), 30))
+  const { volume } = await openBook(file, 'd')
+  assert.deepEqual([volume.pages, volume.title, volume.author], [40, 'Old Patterns', 'Nobody'])
+})
+
 /** The same PDF once more after itself, as a program that adds to the end leaves it: all its objects anew, and what the last trailer says is what counts. @param {Buffer} was @param {Buffer} now */
 function revised(was, now) {
   const text = now.toString('latin1')

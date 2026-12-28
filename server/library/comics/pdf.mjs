@@ -285,7 +285,8 @@ export async function openPdf(path) {
         len = Math.min(size - offset, len * 2)
       }
       if (trailerIdx < 0) fail('invalid_pdf')
-      const table = text.slice(4, trailerIdx).trim().split(/\r?\n/)
+      // A line may end in a carriage return alone, and in one file some do and others do not.
+      const table = text.slice(4, trailerIdx).trim().split(/\r\n?|\n/)
       let curObj = 0, left = 0
       for (const rawLine of table) {
         const line = rawLine.trim()

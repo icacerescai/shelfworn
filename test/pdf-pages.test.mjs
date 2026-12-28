@@ -13,7 +13,8 @@ registerHooks({
 const PAGES = 300
 /** The page whose drawing is far from everything else in the file: opening it, or drawing another, does not bring it. */
 const FAR = 200
-function madeUpPdf() {
+/** @param {number} [wrong] from this page on, and for thirty, the table of objects says each is 512 bytes before where it is: pdf.js looks at the last page by itself, and not at these */
+function madeUpPdf(wrong = Infinity) {
   let text = '%PDF-1.4\n'
   /** @type {number[]} */
   const at = []
@@ -25,25 +26,27 @@ function madeUpPdf() {
   const apart = ' '.repeat(200000)
   for (let i = 0; i < 3; i++) add(`<< /Length ${apart.length} >>\nstream\n${apart}\nendstream`)
   const table = text.length
-  text += `xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`
+  text += `xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((n, i) => `${String(i >= wrong + 2 && i < wrong + 32 ? n - 512 : n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`
   return Buffer.from(text, 'latin1')
 }
-const FILE = madeUpPdf()
+const SOUND = madeUpPdf()
+let file = SOUND
 
 /** What becomes of a request for a part of the file. @type {(from: number, length: number) => Response} */
 let answer
-const whole = (/** @type {number} */ from, /** @type {number} */ length) => new Response(FILE.subarray(from, from + length), { headers: { 'x-size': String(FILE.length) } })
+const whole = (/** @type {number} */ from, /** @type {number} */ length) => new Response(file.subarray(from, from + length), { headers: { 'x-size': String(file.length) } })
 const busy = () => new Response('', { status: 503 })
 const short = (/** @type {number} */ from, /** @type {number} */ length) => whole(from, length >> 1)
 /** Only the parts past the first one are lost. @param {typeof answer} lost @returns {typeof answer} */
 const later = (lost) => (from, length) => (from ? lost : whole)(from, length)
 
 before(() => {
-  // Here its worker is in this same thread, and what it was at when it is told to stop is nobody's.
+  // Here its worker is in this same thread, and what it was at when it is told to stop is nobody's. Of an object that is not
+  // where the table says it tells who asked, and once more nobody.
   const told = process.listeners('unhandledRejection')
   process.removeAllListeners('unhandledRejection')
   process.on('unhandledRejection', (error, of) => {
-    if (!(error instanceof Error && error.message === 'Worker was terminated')) for (const tell of told) tell(error, of)
+    if (!(error instanceof Error && (error.message === 'Worker was terminated' || error.name === 'XRefEntryException'))) for (const tell of told) tell(error, of)
   })
   Object.assign(globalThis, {
     fetch: async (/** @type {string} */ url) => {
@@ -62,6 +65,7 @@ let session = null
 afterEach(async () => {
   await session?.close()
   session = null
+  file = SOUND
 })
 const open = () => (session = createPdfSession({ id: 'made-up', pages: PAGES }, true))
 /** How many times it was opened: each begins at the start of the file. */
@@ -101,3 +105,28 @@ for (const [what, lost] of /** @type {const} */ ([['does not come', busy], ['com
     assert.equal(await comes(renderSinglePdfPage('made-up', 0)), 'a page')
   })
 }
+
+test('the pages that a damaged table of objects lost are found, and the file is opened again for it only once', { timeout: 60000 }, async () => {
+  answer = whole
+  file = madeUpPdf(250)
+  const pdf = open()
+  assert.equal(await comes(pdf.picture(0)), 'a page')
+  assert.equal(await comes(pdf.picture(260)), 'a page', 'one that the table lost')
+  const before = openings
+  for (const n of [250, 279, PAGES - 1, 1, FAR]) assert.equal(await comes(pdf.picture(n)), 'a page')
+  assert.equal(openings, before)
+})
+
+test('a page of a PDF that cannot be drawn is the only one that fails', { timeout: 60000 }, async () => {
+  answer = whole
+  const drawing = `\n${PAGES + 4} 0 obj\n<<`
+  file = Buffer.from(SOUND.toString('latin1').replace(drawing, drawing.replace('<<', ')<')), 'latin1')
+  const pdf = open()
+  assert.equal(await comes(pdf.picture(0)), 'a page')
+  assert.equal(await comes(pdf.picture(FAR)), 'no page')
+  for (const n of [FAR - 1, FAR + 1, PAGES - 1]) assert.equal(await comes(pdf.picture(n)), 'a page')
+  const before = openings
+  assert.equal(await comes(pdf.picture(FAR)), 'no page')
+  assert.equal(await comes(pdf.picture(1)), 'a page')
+  assert.equal(openings, before, 'what it lacks is looked for once')
+})
