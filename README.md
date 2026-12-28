@@ -6,7 +6,7 @@
 
 <p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
 
-<p align="center"><sub>Shelfworn is free. If it keeps you company, <a href="https://github.com/sponsors/icacerescai">you can support it</a>.</sub></p>
+<p align="center"><sub>Shelfworn is free. If it keeps you company, <a href="https://shelfworn-shop.fourthwall.com/">you can support it</a>.</sub></p>
 
 ## 1. Take one out
 
@@ -86,7 +86,7 @@ FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis and Opus are among the music formats it pl
 ## Where it is going
 
 
-Today it brings music as CDs, and comics, manga and books to Windows and Android. If you like where it is going, [your support](https://github.com/sponsors/icacerescai) helps it keep moving.
+Today it brings music as CDs, and comics, manga and books to Windows and Android. If you like where it is going, [your support](https://shelfworn-shop.fourthwall.com/) helps it keep moving.
 
 ## Look inside
 

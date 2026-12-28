@@ -109,7 +109,8 @@ async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
 const start = () => shell(`am start -W -n $(cmd package resolve-activity --brief ${APP} | tail -n 1)`)
 const pick = async (/** @type {string} */ name) => {
   await wait(1500)
-  const there = async () => Boolean(await onScreen(new RegExp(`^${name}$`)))
+  // What is inside a folder comes after the folder: a look too soon would go back out of the picker.
+  const there = () => until(() => onScreen(new RegExp(`^${name}$`)), name, 6000).then(Boolean, () => false)
   if (!(await there())) {
     if (await onScreen(/^Music$/)) await tapOn(/^Music$/)
     // It opens where it was the last time, inside a folder.
@@ -484,7 +485,7 @@ try {
       await wait(4000)
       await again()
       await page(() => /** @type {any} */ (window).cds.tutorial?.skip())
-      say(`${name}: Android's bar is at ${JSON.stringify(await taken())}, and the page was told ${await page("getComputedStyle(document.documentElement).getPropertyValue('--android-inset-bottom')")}`)
+      say(`${name}: Android's bar is at ${JSON.stringify(await taken())}, and the page was told ${await page("getComputedStyle(document.documentElement).getPropertyValue('--android-inset-bottom')")}, by ${await page("matchMedia('(pointer: coarse)').matches") ? 'a finger' : 'a mouse'}, in Chrome ${await page("/Chrome.(\\d+)/.exec(navigator.userAgent)?.[1]")}`)
       for (const side of /** @type {const} */ ([0, 1])) {
         const where = `${name}, ${side ? 'sideways' : 'upright'}`
         const file = `bars-${mode}-${side ? 'sideways' : 'upright'}`
@@ -551,25 +552,33 @@ try {
         await until(async () => !(await state()).out, 'the disc, put back')
 
         for (const [kind, title] of [['comic', 'Comic'], ['pdf', 'Papers'], ['book', 'Words']]) {
-          await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('all') })
-          await until(() => page((/** @type {string} */ title) => { const { cds } = /** @type {any} */ (window); const s = cds.comics?.state(); return cds.shown() && s?.ready && !s.coming && cds.comics.items.some((/** @type {any} */ i) => i.title.includes(title)) }, title), `the ${kind}`, 60000)
-          await page((/** @type {string} */ title) => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items.find((/** @type {any} */ i) => i.title.includes(title)), 0) }, title)
-          await until(() => page("cds.comics.state().out?.phase === 'held'"), `the ${kind} in the hand`, 60000)
-          await page(() => void /** @type {any} */ (window).cds.comics.open())
-          await until(() => page("cds.comics.state().holds === 'reading' && cds.comics.state().reader?.ready !== false"), `the ${kind}, open`, 60000)
-          await wait(3000)
-          // The bar comes with a finger in the middle, and goes by itself.
-          await until(async () => {
-            if (!(await state()).comics.reader?.bar) await tap(await page('({ x: innerWidth / 2, y: innerHeight * 0.45 })'))
-            await wait(700)
-            return (await state()).comics.reader?.bar
-          }, `the bar of the ${kind}`)
-          await clear(`${where}, ${kind}`, '.reader-bar, .text-reader-bar')
-          await shot(`${file}-${kind}`)
-          await page(() => /** @type {any} */ (window).cds.comics.reader().close())
-          await until(() => page("cds.comics.state().out?.phase === 'held'"), `the ${kind}, shut`, 30000)
-          await page(() => /** @type {any} */ (window).cds.comics.back())
-          await until(() => page('!cds.comics.state().holds && !cds.comics.state().going'), `the ${kind}, put back`, 30000)
+          // One that does not open is said, and the others are still looked at.
+          await (async () => {
+            await page(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('all') })
+            await until(() => page((/** @type {string} */ title) => { const { cds } = /** @type {any} */ (window); const s = cds.comics?.state(); return cds.shown() && s?.ready && !s.coming && cds.comics.items.some((/** @type {any} */ i) => i.title.includes(title)) }, title), `the ${kind}`, 60000)
+            await page((/** @type {string} */ title) => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items.find((/** @type {any} */ i) => i.title.includes(title)), 0) }, title)
+            await until(() => page("cds.comics.state().out?.phase === 'held'"), `the ${kind} in the hand`, 60000)
+            await page(() => void /** @type {any} */ (window).cds.comics.open())
+            await until(() => page("cds.comics.state().holds === 'reading' && cds.comics.state().reader?.ready !== false"), `the ${kind}, open`, 60000)
+            await wait(3000)
+            // The bar comes with a finger in the middle, and goes by itself.
+            await until(async () => {
+              if (!(await state()).comics.reader?.bar) await tap(await page('({ x: innerWidth / 2, y: innerHeight * 0.45 })'))
+              await wait(700)
+              return (await state()).comics.reader?.bar
+            }, `the bar of the ${kind}`)
+            await clear(`${where}, ${kind}`, '.reader-bar, .text-reader-bar')
+            await shot(`${file}-${kind}`)
+            await page(() => /** @type {any} */ (window).cds.comics.reader().close())
+            await until(() => page("cds.comics.state().out?.phase === 'held'"), `the ${kind}, shut`, 30000)
+            await page(() => /** @type {any} */ (window).cds.comics.back())
+            await until(() => page('!cds.comics.state().holds && !cds.comics.state().going'), `the ${kind}, put back`, 30000)
+          })().catch(async (error) => {
+            await shot(`${file}-${kind}-failed`)
+            holds(false, `${where}, ${kind}: ${String(error).slice(0, 200)}`)
+            await again()
+            await page(() => /** @type {any} */ (window).cds.tutorial?.skip())
+          })
         }
       }
     }

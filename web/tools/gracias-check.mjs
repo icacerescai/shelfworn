@@ -246,7 +246,7 @@ async function runBrowserChecks() {
         const dlState = await v.page.evaluate(() => {
           const clicks = /** @type {any[]} */ (/** @type {any} */ (window).__externalClicks)
           const box = document.getElementById('after-download')
-          const chips = [...document.querySelectorAll('#after-download .after-github a.after-chip')].map((a) => ({
+          const chips = [...document.querySelectorAll('#after-download .after-amounts a.after-chip')].map((a) => ({
             text: a.textContent?.trim() ?? '',
             href: a.getAttribute('href') ?? ''
           }))
@@ -263,13 +263,13 @@ async function runBrowserChecks() {
         if (dlState.chips.slice(0, 3).map((c) => c.text).join(',') !== 'US$5,US$15,US$30') {
           failures.push(`${cfg.name} ${lang}: expected US$5,US$15,US$30 chip labels, got ${dlState.chips.map((c) => c.text).join(',')}`)
         }
-        if (!dlState.chips.every((c) => c.href.startsWith('https://github.com/sponsors/') && c.href.includes('frequency=one-time'))) {
+        if (!dlState.chips.every((c) => c.href === 'https://shelfworn-shop.fourthwall.com')) {
           failures.push(`${cfg.name} ${lang}: support chip URLs invalid: ${JSON.stringify(dlState.chips)}`)
         }
         if (/\b(coffee|caf[eé]|cafecito|taza|cup)\b/i.test(dlState.text)) {
           failures.push(`${cfg.name} ${lang}: coffee mention found in #after-download`)
         }
-        if (!/GitHub/i.test(dlState.text)) failures.push(`${cfg.name} ${lang}: missing GitHub account disclosure in #after-download`)
+        if (/GitHub/i.test(dlState.text)) failures.push(`${cfg.name} ${lang}: GitHub Sponsors in #after-download, where everything goes to Fourthwall`)
         checks += 4
 
         const dlBounds = await checkLidBounds(v.page, 'download', 'top')
@@ -400,7 +400,7 @@ async function runBrowserChecks() {
       await v.wait(300)
       await v.page.click('#get a.main')
       await v.wait(200)
-      await v.page.click('#after-download .after-github a.after-chip:nth-of-type(2)')
+      await v.page.click('#after-download .after-amounts a.after-chip:nth-of-type(2)')
       await v.page.waitForFunction(() => {
         const { cds } = /** @type {any} */ (window)
         return cds.state.chosen?.album.id === 'thanks' && cds.state.chosen.open > 0.99 && !cds.state.then
@@ -603,7 +603,7 @@ async function runBrowserChecks() {
         await enterShelf(v, cfg)
         await trapExternalLinks(v.page)
 
-        // 1. Support section: Fourthwall is main button, GitHub Sponsors is second with US$5/US$15/US$30.
+        // 1. Support section: the main button and US$5/US$15/US$30 go to Fourthwall; GitHub Sponsors is one small link.
         await v.page.click('[data-tab=support]')
         await v.page.waitForFunction(() => {
           const { cds } = /** @type {any} */ (window)
@@ -614,8 +614,8 @@ async function runBrowserChecks() {
         const sup = await v.page.evaluate(() => ({
           mainText: document.querySelector('#giving a.main:not(.side)')?.textContent?.trim() ?? '',
           mainHref: document.querySelector('#giving a.main:not(.side)')?.getAttribute('href') ?? '',
-          secondText: document.querySelector('#giving a.main.side')?.textContent?.trim() ?? '',
-          secondHref: document.querySelector('#giving a.main.side')?.getAttribute('href') ?? '',
+          secondText: document.querySelector('#giving > p a.act')?.textContent?.trim() ?? '',
+          secondHref: document.querySelector('#giving > p a.act')?.getAttribute('href') ?? '',
           chips: [...document.querySelectorAll('#giving .support-amounts a')].map((a) => ({
             text: a.textContent?.trim() ?? '',
             href: a.getAttribute('href') ?? ''
@@ -628,8 +628,8 @@ async function runBrowserChecks() {
         if (sup.secondText !== SAYS[lang].support_github || !sup.secondHref.startsWith('https://github.com/sponsors/')) {
           failures.push(`${cfg.name} ${lang} fourthwall support second wrong: ${JSON.stringify(sup)}`)
         }
-        if (sup.chips.map((c) => c.text).join(',') !== 'US$5,US$15,US$30') {
-          failures.push(`${cfg.name} ${lang} fourthwall support GitHub chips wrong: ${JSON.stringify(sup.chips)}`)
+        if (sup.chips.map((c) => c.text).join(',') !== 'US$5,US$15,US$30' || sup.chips.some((c) => c.href !== fwUrl)) {
+          failures.push(`${cfg.name} ${lang} fourthwall support amounts wrong: ${JSON.stringify(sup.chips)}`)
         }
         if (/\b(coffee|caf[eé]|cafecito|taza|cup)\b/i.test(sup.note)) {
           failures.push(`${cfg.name} ${lang} fourthwall support note mentions coffee`)
@@ -642,7 +642,7 @@ async function runBrowserChecks() {
           await v.page.screenshot({ path: join(values.shots, `${cfg.name}-${lang}-support-fourthwall.png`) })
         }
 
-        // 2. Download post-download message: Fourthwall is main button, GitHub Sponsors is second with US$5/US$15/US$30 + Any amount.
+        // 2. Download post-download message: the main button, US$5/US$15/US$30 and any amount go to Fourthwall.
         await v.page.click('[data-tab=download]')
         await v.page.waitForFunction(() => {
           const { cds } = /** @type {any} */ (window)
@@ -656,7 +656,7 @@ async function runBrowserChecks() {
           hidden: Boolean(document.getElementById('after-download')?.hidden),
           mainText: document.querySelector('#after-download a.after-main')?.textContent?.trim() ?? '',
           mainHref: document.querySelector('#after-download a.after-main')?.getAttribute('href') ?? '',
-          ghChips: [...document.querySelectorAll('#after-download .after-github a')].map((a) => ({
+          chips: [...document.querySelectorAll('#after-download .after-amounts a')].map((a) => ({
             text: a.textContent?.trim() ?? '',
             href: a.getAttribute('href') ?? ''
           }))
@@ -664,8 +664,8 @@ async function runBrowserChecks() {
         if (dlFw.hidden || dlFw.mainText !== SAYS[lang].support_card_paypal || dlFw.mainHref !== fwUrl) {
           failures.push(`${cfg.name} ${lang} fourthwall download main wrong: ${JSON.stringify(dlFw)}`)
         }
-        if (dlFw.ghChips.slice(0, 3).map((c) => c.text).join(',') !== 'US$5,US$15,US$30' || dlFw.ghChips.length !== 4) {
-          failures.push(`${cfg.name} ${lang} fourthwall download GitHub chips wrong: ${JSON.stringify(dlFw.ghChips)}`)
+        if (dlFw.chips.slice(0, 3).map((c) => c.text).join(',') !== 'US$5,US$15,US$30' || dlFw.chips.length !== 4 || dlFw.chips.some((c) => c.href !== fwUrl)) {
+          failures.push(`${cfg.name} ${lang} fourthwall download amounts wrong: ${JSON.stringify(dlFw.chips)}`)
         }
         const dlFwBounds = await checkLidBounds(v.page, 'download', 'top')
         if (dlFwBounds.length) failures.push(`${cfg.name} ${lang} fourthwall download bounds: ${dlFwBounds.join(' | ')}`)

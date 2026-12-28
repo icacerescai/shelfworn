@@ -369,7 +369,7 @@ export function createMenu(opener, panel, page) {
   const wornBlock = make('section', 'worn-block', wornSwitch, wornRow.e)
   const supportRowLabel = make('span')
   const supportRow = Object.assign(make('a', 'row-action support-row', icon('support'), supportRowLabel, icon('chevR')), {
-    href: SUPPORT.en,
+    href: SUPPORT,
     target: '_blank',
     rel: 'noopener noreferrer'
   })
@@ -490,7 +490,7 @@ export function createMenu(opener, panel, page) {
   const github = outside(GITHUB, 'GitHub')
   const privacy = outside(PRIVACY)
   const support = make('p', 'help-intro support-line')
-  const supportLink = outside(SUPPORT.en)
+  const supportLink = outside(SUPPORT)
   const credit = make('p', 'help-intro credit-line')
   const creditLink = outside(CREDIT, 'yi.xiang')
 
@@ -772,7 +772,6 @@ export function createMenu(opener, panel, page) {
     if (about.firstChild?.textContent !== aboutText || privacy.textContent !== words.menu_privacy) about.replaceChildren(aboutText, github, ' · ', Object.assign(privacy, { textContent: words.menu_privacy }))
     if (support.firstChild?.textContent !== words.menu_support_before || supportLink.textContent !== words.menu_support_link) support.replaceChildren(words.menu_support_before, Object.assign(supportLink, { textContent: words.menu_support_link }), '.')
     say(supportRowLabel, words.menu_support_row)
-    supportRow.href = supportLink.href = SUPPORT[now.language === 'es' ? 'es' : 'en']
     say(helpViews, words.help_view_descriptions)
     if (credit.firstChild?.textContent !== `${words.menu_credit} `) credit.replaceChildren(`${words.menu_credit} `, creditLink, '.')
 
