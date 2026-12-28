@@ -3804,6 +3804,8 @@ let moved = null
 let unopened = 0
 const toTell = () => (unopened > Number(remember('unopened-told') ?? 0) ? unopened : 0)
 let comicsRecoveryTold = false
+/** The last volumes that were told of, on their way to the shelf: the first time their code has to come too. */
+let onTheWay = Promise.resolve()
 /** What the server says of the comics is taken to the shelf. @param {import('./comics-folders.js').Told} told */
 async function takeComics(told) {
   if (!comicsRecoveryTold && (told.recovering || told.settingsUnavailable)) {
@@ -3825,7 +3827,8 @@ async function takeComics(told) {
   if (told.shelf) {
     if (!told.shelf.length && !comics) return
     const front = collection === 'music' ? null : rows.album(Math.round(state.goal))?.id ?? null
-    await bringComics(told.shelf)
+    onTheWay = bringComics(told.shelf)
+    await onTheWay
     const follow = moved
     moved = null
     const there = mediaNow()
@@ -3864,6 +3867,8 @@ const comicFolders = () => openComicFolders(words, {
   async shown() {
     settings.close() // they are seen where they are
     await comicsNow(comicsVersion).then(takeComics).catch(() => {})
+    // Somebody else may have been told of them before, and be still bringing them.
+    await onTheWay.catch(() => {})
     if (collection === 'music') showCollection(mediaNow().includes('comics') ? 'comics' : 'books')
   }
 })
