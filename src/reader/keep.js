@@ -3,9 +3,9 @@
 
 /**
  * Whether what the server says is all of the comics: every folder looked through, and none only out of reach.
- * @param {Pick<import('../comics-folders.js').Told, 'phase' | 'folders'>} told
+ * @param {Pick<import('../comics-folders.js').Told, 'phase' | 'folders' | 'recovering' | 'settingsUnavailable'>} told
  */
-export const wholeShelf = ({ phase, folders }) => (phase === 'ready' || phase === 'new') && !folders.some((f) => f.trouble === 'away' || f.trouble === 'closed')
+export const wholeShelf = ({ phase, folders, recovering, settingsUnavailable }) => !recovering && !settingsUnavailable && (phase === 'ready' || phase === 'new') && !folders.some((f) => f.trouble === 'away' || f.trouble === 'closed' || f.closed)
 
 /** How long until the base is asked for again, each time, in milliseconds. */
 const HELD = [100, 200, 400]

@@ -225,3 +225,17 @@ test('server exposes /api/book endpoints, shelf counts DRM EPUB as protected, an
   assert.deepEqual(textPageMetrics(800, 2480, 40), { stride: 840, total: 3 })
   assert.doesNotMatch(sanitizeBookHtml('<p>ok</p><script>x()</script><img src="javascript:alert(1)"/>'), /script|javascript/i)
 })
+
+test('pictures in text books meet the same dimensions and type limits as pages', async () => {
+  const huge = Buffer.from(pagePng)
+  huge.writeUInt32BE(20000, 16)
+  const opf = '<package><metadata><title>Pictures</title></metadata><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>'
+  const epub = await put('pictures.epub', makeEpub([
+    ['OEBPS/content.opf', opf], ['OEBPS/c.xhtml', '<html><body><p>Pictures</p><img src="ok.png"/></body></html>'],
+    ['OEBPS/ok.png', pagePng], ['OEBPS/huge.png', huge], ['OEBPS/wrong.png', 'not an image']
+  ]))
+  const book = await openBook(epub, 'pictures')
+  assert.deepEqual((await book.resource?.('OEBPS/ok.png'))?.bytes, pagePng)
+  await assert.rejects(book.resource?.('OEBPS/huge.png'))
+  await assert.rejects(book.resource?.('OEBPS/wrong.png'))
+})

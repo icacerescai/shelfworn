@@ -7,6 +7,7 @@ import { after, before, test } from 'node:test'
 import sharp from 'sharp'
 import { createApp } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
+import { scanFolder } from '../server/library/scan.mjs'
 import { folderSays } from '../server/library/comics/volume.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
 
@@ -104,7 +105,7 @@ test('of the files that could not be read, the discs beside songs are not named,
   // Nobody is let into the folder: its songs are not seen, and what was known of it is.
   const shut = await openComics({ data: join(root, 'data-named'), scan: async () => ({ files: [], closed: [at], away: false }) })
   await shut.refresh()
-  assert.deepEqual(told(shut), [{ ...says, trouble: 'closed' }])
+  assert.deepEqual(told(shut), [{ ...says, trouble: 'closed', closed: 1 }])
 })
 
 test('after an update that reads the files anew, those that cannot be reached stay on the shelf until they can', async () => {
@@ -254,4 +255,100 @@ test('a page is waited for while its volume is being unpacked, and dropped once 
     app.close()
     app.closeAllConnections()
   }
+})
+
+test('damaged comics settings are saved aside and folders can be chosen again', async () => {
+  const data = join(root, 'data-settings-unreadable')
+  await mkdir(data, { recursive: true })
+  const settings = join(data, 'comics.json')
+  await writeFile(settings, '{')
+  const index = join(data, 'comics-index.json')
+  const originalIndex = JSON.stringify({ reader: 8, files: { [join(root, 'old.cbz')]: { size: 1, mtime: 1, pages: 1 } } })
+  await writeFile(index, originalIndex)
+  const comics = await openComics({ data })
+  assert.equal(comics.status().recovering, true)
+  const backup = (await readdir(data)).find((name) => /^comics\.json\..*\.backup$/.test(name))
+  assert.ok(backup)
+  assert.equal(await readFile(join(data, backup), 'utf8'), '{')
+  assert.equal((await openComics({ data })).status().recovering, true, 'the choice survives a restart')
+  await comics.setFolders([join(root, 'chosen-again')])
+  await comics.settled()
+  assert.equal(await readFile(index, 'utf8'), originalIndex, 'an automatic folder addition cannot prune the old index')
+  await comics.setFolders([join(root, 'chosen-again')], true)
+  assert.equal(comics.status().recovering, undefined)
+})
+
+test('a damaged comics index is saved aside and rebuilt', async () => {
+  const data = join(root, 'data-index-damaged'), at = join(root, 'index-damaged')
+  await book('index-damaged/Lamp 1.cbz')
+  const first = await openComics({ data })
+  await first.setFolders([at])
+  await first.settled()
+  const index = join(data, 'comics-index.json')
+  await writeFile(index, '{')
+  const comics = await openComics({ data })
+  await comics.refresh()
+  assert.equal(comics.volumes.length, 1)
+  const backup = (await readdir(data)).find((name) => /^comics-index\.json\..*\.backup$/.test(name))
+  assert.ok(backup)
+  assert.equal(await readFile(join(data, backup), 'utf8'), '{')
+  await writeFile(index, '{"reader":8,"files":{"bad":null}}')
+  const malformed = await openComics({ data })
+  await malformed.refresh()
+  assert.equal(malformed.volumes.length, 1)
+})
+
+test('temporarily unreadable comics state is not replaced and is retried', async () => {
+  const data = join(root, 'data-settings-busy'), settings = join(data, 'comics.json')
+  await mkdir(data, { recursive: true })
+  const original = JSON.stringify({ folders: [join(root, 'busy-folder')] })
+  await writeFile(settings, original)
+  let busy = true
+  const comics = await openComics({ data, stateRead: (path) => busy && path === settings ? Promise.reject(Object.assign(new Error('busy'), { code: 'EBUSY' })) : readFile(path) })
+  assert.equal(comics.status().settingsUnavailable, true)
+  await assert.rejects(comics.setFolders([]))
+  assert.equal(await readFile(settings, 'utf8'), original)
+  busy = false
+  await comics.refresh()
+  assert.equal(comics.status().settingsUnavailable, undefined)
+  assert.equal(comics.status().folders[0].path, join(root, 'busy-folder'))
+
+  const index = join(data, 'comics-index.json')
+  const originalIndex = '{"reader":8,"files":{}}'
+  await writeFile(index, originalIndex)
+  let indexBusy = true
+  const withBusyIndex = await openComics({ data, stateRead: (path) => indexBusy && path === index ? Promise.reject(Object.assign(new Error('busy'), { code: 'EBUSY' })) : readFile(path) })
+  assert.equal(withBusyIndex.status().settingsUnavailable, true)
+  assert.equal(withBusyIndex.status().phase, 'ready')
+  await withBusyIndex.refresh()
+  assert.equal(withBusyIndex.status().phase, 'ready')
+  assert.equal(await readFile(index, 'utf8'), originalIndex)
+  indexBusy = false
+  await withBusyIndex.refresh()
+  assert.equal(withBusyIndex.status().settingsUnavailable, undefined)
+})
+
+test('a closed subfolder keeps its volumes, reports the trouble, and reads old entries once access returns', async () => {
+  const at = join(root, 'partial'), data = join(root, 'data-partial'), blocked = join(at, 'Closed')
+  await book('partial/Closed/Lamp 1.cbz')
+  await book('partial/Open/Bolt 1.cbz')
+  const first = await openComics({ data })
+  await first.setFolders([at])
+  await first.settled()
+  const volumes = first.volumes
+  const index = join(data, 'comics-index.json')
+  const kept = JSON.parse(await readFile(index, 'utf8'))
+  await writeFile(index, JSON.stringify({ ...kept, reader: kept.reader - 1 }))
+  const closed = await openComics({ data, scan: async (path, how) => {
+    const got = await scanFolder(path, how)
+    return { ...got, files: got.files.filter((f) => !f.path.startsWith(blocked)), closed: [blocked] }
+  } })
+  await closed.refresh()
+  assert.deepEqual(closed.volumes, volumes)
+  assert.equal(closed.status().folders[0].trouble, null)
+  assert.equal(closed.status().folders[0].closed, 1)
+  const reopened = await openComics({ data })
+  await reopened.refresh()
+  assert.deepEqual(reopened.volumes, volumes)
+  assert.equal(reopened.status().read, 1)
 })

@@ -1,8 +1,8 @@
 // The person's comics and manga: which folders they are in, and what each file says it is. They are only read. The app's
 // own folder keeps the folders chosen and what was read of each file, so that the next time only what changed is opened.
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open as openFile, readFile } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, win32 } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
 import { isIn, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
@@ -16,8 +16,8 @@ import { namesOf, openBook } from './volume.mjs'
 /** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `kind` is `'comic'` or `'book'`; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
 /** @typedef {{ name: string, why: 'others' | 'broken' | 'protected' | 'tooLarge' | 'cloud' }} Left */
 /**
- * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, volumes?: number, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number, left?: Left[] }[] }} Status
+ * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number, recovering?: boolean, settingsUnavailable?: boolean,
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed?: number, volumes?: number, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number, left?: Left[] }[] }} Status
  *   `left`: the first of the files that were left out, by their place in the folder, and why; `volumes`: how many of a folder are on the shelf, once it was gone through; `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
  */
 /** What a file said when it was read; `songs`: it is no comic and there are songs beside it, so it is most likely a disc; `old`: another version read it, and it is read again as soon as it can be. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large', songs?: boolean, old?: boolean }} Known */
@@ -100,18 +100,23 @@ function imageFoldersFrom(loose, archives, root) {
     else if (isInfo(f.path)) entry.hasInfo = true
   }
   // If a parent folder has ComicInfo.xml and child image folders (no archives), group them into the parent volume.
-  const infoParents = [...byDir.values()].filter((g) => g.hasInfo).sort((a, b) => a.dir.length - b.dir.length)
-  for (const parent of infoParents) {
-    const pKey = pathKey(parent.dir)
-    for (const [key, child] of [...byDir]) {
-      if (key !== pKey && isIn(key, pKey)) {
-        parent.files.push(...child.files)
-        parent.pics += child.pics
-        byDir.delete(key)
-      }
+  const parents = (/** @type {string} */ key) => {
+    const out = []
+    for (let at = win32.dirname(key); at !== key; at = win32.dirname(at)) {
+      out.push(at)
+      key = at
     }
+    return out
+  }
+  for (const [key, child] of byDir) {
+    const parent = parents(key).map((at) => byDir.get(at)).filter((group) => group?.hasInfo).at(-1)
+    if (!parent) continue
+    parent.files.push(...child.files)
+    parent.pics += child.pics
+    byDir.delete(key)
   }
   const volumeKeys = [...archiveDirs, ...[...byDir.values()].filter((g) => g.pics > 0).map((g) => pathKey(g.dir))]
+  const aboveVolumes = new Set(volumeKeys.flatMap(parents))
   /** @type {import('../scan.mjs').FileRecord[]} */
   const folders = []
   for (const [key, group] of byDir) {
@@ -119,7 +124,7 @@ function imageFoldersFrom(loose, archives, root) {
     // A single cover.jpg sitting in a series parent folder above actual volumes is not a 1-page comic.
     if (group.pics === 1 && !group.hasInfo) {
       const only = group.files.find((f) => PICTURE.test(f.path))
-      if (only && COVER_ONLY.test(basename(only.path)) && volumeKeys.some((other) => other !== key && isIn(other, key))) continue
+      if (only && COVER_ONLY.test(basename(only.path)) && aboveVolumes.has(key)) continue
     }
     const size = group.files.reduce((sum, f) => sum + f.size, 0)
     const mtime = group.files.reduce((max, f) => Math.max(max, f.mtime), 0) + group.files.length * 1000
@@ -134,25 +139,46 @@ const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
 const ordered = (a, b) => collator.compare(a.series, b.series) || (a.number ?? -1) - (b.number ?? -1) || collator.compare(a.title, b.title) || (a.id < b.id ? -1 : 1)
 
-/** @param {{ data?: string, scan?: typeof scanFolder, every?: number }} [how] `every`: milliseconds from keeping what was read to keeping it again, while there is more */
-export async function openComics({ data = dataFolder(), scan = scanFolder, every = 1500 } = {}) {
+/** @param {{ data?: string, scan?: typeof scanFolder, every?: number, stateRead?: (path: string) => Promise<Buffer> }} [how] `every`: milliseconds from keeping what was read to keeping it again, while there is more */
+export async function openComics({ data = dataFolder(), scan = scanFolder, every = 1500, stateRead = (path) => readFile(path) } = {}) {
   const [settings, index] = [join(data, 'comics.json'), join(data, 'comics-index.json')]
+  const save = (/** @type {string} */ path, /** @type {unknown} */ what) => saveBytes(path, Buffer.from(JSON.stringify(what)))
   const load = async (/** @type {string} */ path) => {
+    let bytes
+    for (let attempt = 0; ; attempt++) {
+      try { bytes = await stateRead(path); break } catch (error) {
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return { value: null, blocked: false }
+        if (attempt < 2) { await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1))); continue }
+        return { value: null, blocked: true }
+      }
+    }
     try {
-      const it = JSON.parse(await readFile(path, 'utf8'))
-      return it && typeof it === 'object' ? it : null
+      const it = JSON.parse(bytes.toString('utf8'))
+      if (!it || typeof it !== 'object' || Array.isArray(it)) throw new Error('invalid data')
+      if (path === settings && (('folders' in it && (!Array.isArray(it.folders) || it.folders.some((/** @type {unknown} */ p) => typeof p !== 'string'))) || ('kinds' in it && (!it.kinds || typeof it.kinds !== 'object' || Array.isArray(it.kinds) || Object.values(it.kinds).some((kind) => kind !== 'comic' && kind !== 'book'))) || ('recovering' in it && typeof it.recovering !== 'boolean'))) throw new Error('invalid settings')
+      if (path === index && 'files' in it && (!it.files || typeof it.files !== 'object' || Array.isArray(it.files) || Object.values(it.files).some((/** @type {any} */ file) => !file || typeof file !== 'object' || Array.isArray(file) || !Number.isFinite(file.size) || !Number.isFinite(file.mtime)))) throw new Error('invalid index')
+      return { value: it, blocked: false }
     } catch {
-      return null // the first time, or damaged: the folders are chosen again and the files are read again
+      // Keep the bytes before replacing anything. The recovery marker keeps Android's grants until the person chooses.
+      try {
+        await saveBytes(`${path}.${Date.now()}.${randomBytes(4).toString('hex')}.backup`, bytes)
+        const value = path === settings ? { folders: [], recovering: true } : { reader: READER, files: {} }
+        await save(path, value)
+        return { value, blocked: false }
+      } catch { return { value: null, blocked: true } }
     }
   }
-  const save = (/** @type {string} */ path, /** @type {unknown} */ what) => saveBytes(path, Buffer.from(JSON.stringify(what)))
   /** @type {Promise<unknown>} */
   let keeping = Promise.resolve()
   /** What was read of the files, one after another: an app that is closed half way goes on from here. */
   const keepKnown = () => (keeping = keeping.catch(() => {}).then(() => save(index, { reader: READER, files: Object.fromEntries(known) })))
   void clearFallen()
   await mkdir(data, { recursive: true })
-  const savedSettings = await load(settings)
+  // A failed read is not an empty shelf; Android's folder grants depend on this too.
+  const initialSettings = await load(settings)
+  let settingsBlocked = initialSettings.blocked
+  const savedSettings = initialSettings.value
+  let recovering = savedSettings?.recovering === true
   let folders = cleanFolders(savedSettings?.folders)
   /** User kind overrides (`'comic' | 'book'`) by volume ID, kept in settings without ever modifying the original file. @type {Map<string, import('./common.mjs').VolumeKind>} */
   const kinds = new Map(
@@ -160,8 +186,10 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       ? Object.entries(savedSettings.kinds).filter(([, v]) => v === 'comic' || v === 'book')
       : []
   )
-  const saveSettings = () => save(settings, { folders, ...(kinds.size ? { kinds: Object.fromEntries(kinds) } : {}) })
-  const kept = await load(index)
+  const saveSettings = () => settingsBlocked ? Promise.reject(new Error('comics settings unavailable')) : save(settings, { folders, ...(kinds.size ? { kinds: Object.fromEntries(kinds) } : {}), ...(recovering ? { recovering: true } : {}) })
+  const initialIndex = await load(index)
+  let indexBlocked = initialIndex.blocked
+  const kept = initialIndex.value
   /** By path. @type {Map<string, Known>} */
   let known = new Map(kept?.files && typeof kept.files === 'object' ? Object.entries(kept.files) : [])
   if (kept?.reader !== READER) for (const it of known.values()) it.old = true
@@ -174,7 +202,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   /** @type {Map<string, Partial<Status['folders'][number]>>} */
   let troubles = new Map()
   /** @type {Status['phase']} */
-  let phase = folders.length ? 'looking' : 'new'
+  let phase = folders.length ? (settingsBlocked || indexBlocked ? 'ready' : 'looking') : 'new'
   let [read, total, version, round] = [0, 0, 0, 0]
   /** @type {Map<string, ReturnType<typeof openBook>>} */
   const open = new Map()
@@ -230,8 +258,9 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     const found = new Map()
     /** Folders with songs. @type {Set<string>} */
     const beside = new Set()
-    /** Chosen folders that let nobody in. @type {Set<string>} */
-    const closed = new Set()
+    /** Inaccessible folders by chosen root. @type {Map<string, string[]>} */
+    const closed = new Map()
+    const hidden = (/** @type {string} */ root, /** @type {string} */ path) => (closed.get(root) ?? []).some((dir) => isIn(pathKey(path), dir) || isIn(dir, pathKey(path)))
     phase = folders.length ? 'looking' : 'new'
     for (const root of folders) {
       /** @type {Set<string>} */
@@ -245,22 +274,25 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const others = theirs.filter((f) => f.kind === 'image')
       const loose = theirs.filter((f) => f.kind === 'cue')
       const imageDirs = imageFoldersFrom(loose, [...archives, ...others], root)
-      const shut = got.closed.some((dir) => pathKey(dir) === pathKey(root))
+      const shut = got.closed.length > 0
+      const rootShut = got.closed.some((dir) => pathKey(dir) === pathKey(root))
       // Nobody is let in, and all that was in it is still there: it stays on the shelf until it is known to be gone.
-      if (shut) closed.add(root)
-      const were = shut ? [...known].flatMap(([path, { size, mtime }]) => (isIn(pathKey(path), pathKey(root)) ? [/** @type {import('../scan.mjs').FileRecord} */ ({ path, root, size, mtime, kind: 'audio' })] : [])) : []
-      const here = [...archives, ...imageDirs, ...were]
+      if (shut) closed.set(root, got.closed.map(pathKey))
+      const were = shut ? [...known].flatMap(([path, { size, mtime }]) => (isIn(pathKey(path), pathKey(root)) && hidden(root, path) ? [/** @type {import('../scan.mjs').FileRecord} */ ({ path, root, size, mtime, kind: 'audio' })] : [])) : []
+      const preserved = new Set(were.map(({ path }) => pathKey(path)))
+      const here = [...archives, ...imageDirs].filter(({ path }) => !preserved.has(pathKey(path))).concat(were)
       files.push(...here.filter((f) => !f.cloud))
       found.set(root, {
         // A folder of music is looked into for comics too: with none there, nothing is wrong.
-        trouble: got.away ? 'away' : shut ? 'closed' : here.length || sounds.size ? null : 'empty',
+        trouble: got.away ? 'away' : rootShut ? 'closed' : here.length || sounds.size ? null : shut ? 'closed' : 'empty',
+        ...(shut ? { closed: got.closed.length } : {}),
         others: others.length, cloud: here.filter((f) => f.cloud).length,
         left: [...others.map(({ path }) => leftOut(root, path, 'others')), ...here.filter((f) => f.cloud).map(({ path }) => leftOut(root, path, 'cloud'))]
       })
     }
     const todo = files.filter((f) => {
       const it = known.get(f.path)
-      return !it || (it.old && !closed.has(f.root)) || it.size !== f.size || it.mtime !== f.mtime
+      return !it || (it.old && !hidden(f.root, f.path)) || it.size !== f.size || it.mtime !== f.mtime
     })
     ;[read, total] = [0, todo.length]
     build(files)
@@ -287,7 +319,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
         const it = known.get(path)
         if (it?.trouble !== 'other') return it?.trouble
         // In a folder that lets nobody in no songs are seen: what was known of it stays.
-        if (!closed.has(root)) it.songs = beside.has(pathKey(dirname(path)))
+        if (!hidden(root, path)) it.songs = beside.has(pathKey(dirname(path)))
         return it.songs ? undefined : it.trouble // a disc is nothing to tell of
       })
       const left = [...says.left ?? [], ...theirs.flatMap(({ path }, i) => { const why = of[i]; return why ? [leftOut(root, path, WHY[why])] : [] })]
@@ -316,7 +348,31 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   function refresh() {
     looked = performance.now()
     const mine = ++round
-    going = goThrough(mine).catch((error) => {
+    going = (async () => {
+      if (settingsBlocked) {
+        const again = await load(settings)
+        settingsBlocked = again.blocked
+        if (!settingsBlocked) {
+          folders = cleanFolders(again.value?.folders)
+          recovering = again.value?.recovering === true
+          kinds.clear()
+          for (const [id, kind] of Object.entries(again.value?.kinds ?? {})) if (kind === 'comic' || kind === 'book') kinds.set(id, kind)
+        }
+      }
+      if (indexBlocked) {
+        const again = await load(index)
+        indexBlocked = again.blocked
+        if (!indexBlocked) {
+          known = new Map(Object.entries(again.value?.files ?? {}))
+          if (again.value?.reader !== READER) for (const it of known.values()) it.old = true
+        }
+      }
+      if (mine !== round) return
+      if (settingsBlocked || indexBlocked) { phase = folders.length ? 'ready' : 'new'; return }
+      // Until the recovered folder list is confirmed, a partial list cannot prune the old index.
+      if (recovering) { phase = 'new'; return }
+      await goThrough(mine)
+    })().catch((error) => {
       console.error(error)
       if (mine === round) phase = 'ready'
     })
@@ -340,7 +396,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   return {
     get volumes() { return volumes },
     /** @returns {Status} */
-    status: () => ({ phase, read, total, volumes: volumes.length, version, folders: folders.map((path) => ({ path, trouble: null, others: 0, broken: 0, cloud: 0, ...troubles.get(path) })) }),
+    status: () => ({ phase, read, total, volumes: volumes.length, version, ...(recovering ? { recovering: true } : {}), ...(settingsBlocked || indexBlocked ? { settingsUnavailable: true } : {}), folders: folders.map((path) => ({ path, trouble: null, others: 0, broken: 0, cloud: 0, ...troubles.get(path) })) }),
     refresh,
     /** Looks again, if it did not just now. */
     glance() {
@@ -348,15 +404,19 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     },
     /** Once nothing is being looked at: for the tools and the checks. */
     settled: async () => { while (going) { const was = going; await was; if (was === going) return } },
-    /** @param {unknown} said */
-    async setFolders(said) {
+    /** @param {unknown} said @param {boolean} [recovered] */
+    async setFolders(said, recovered = false) {
+      if (settingsBlocked || indexBlocked) throw new Error('comics state unavailable')
       folders = cleanFolders(said)
       troubles = new Map()
-      await saveSettings()
+      const wasRecovering = recovering
+      if (recovered) recovering = false
+      try { await saveSettings() } catch (error) { recovering = wasRecovering; throw error }
       void refresh()
     },
     /** Lets the person override a volume's kind (`'comic'` or `'book'`, or `null` to reset to the file's default) and persists it in settings without modifying the original file. @param {string} id @param {import('./common.mjs').VolumeKind | null} kind */
     async setKind(id, kind) {
+      if (settingsBlocked || indexBlocked) throw new Error('comics state unavailable')
       if (typeof id !== 'string' || !id || id.length > 64) return false
       if (kind !== 'comic' && kind !== 'book' && kind !== null) return false
       if (kind === null) kinds.delete(id)

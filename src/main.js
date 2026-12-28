@@ -123,7 +123,10 @@ if (!albums.length && !toldComics?.volumes) {
   })
   signature?.ready()
   await signature?.over
-  if (atFirst) await openMusic(words, null)
+  if (atFirst) {
+    await openMusic(words, null)
+    if (toldComics?.recovering || toldComics?.settingsUnavailable) $('music-says').textContent = toldComics.settingsUnavailable ? words.comics_unavailable : words.comics_recovered
+  }
   else $('note-says').textContent = words.from_pc
   $('note').classList.toggle('on', !atFirst)
   await new Promise(() => {})
@@ -3682,8 +3685,13 @@ let moved = null
 /** Files of comics and books that could not be opened: how many there are, and how many the person has been told of. */
 let unopened = 0
 const toTell = () => (unopened > Number(remember('unopened-told') ?? 0) ? unopened : 0)
+let comicsRecoveryTold = false
 /** What the server says of the comics is taken to the shelf. @param {import('./comics-folders.js').Told} told */
 async function takeComics(told) {
+  if (!comicsRecoveryTold && (told.recovering || told.settingsUnavailable)) {
+    comicsRecoveryTold = true
+    notices.wrong('comics-settings', () => told.settingsUnavailable ? words.comics_unavailable : words.comics_recovered)
+  }
   if (told.phase === 'ready') {
     tellFolders(told.folders, 'comics')
     unopened = told.folders.reduce((n, f) => n + f.others + f.broken + f.cloud + (f.protected ?? 0) + (f.tooLarge ?? 0), 0)

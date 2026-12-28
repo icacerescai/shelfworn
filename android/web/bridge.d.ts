@@ -46,6 +46,7 @@ export type Orders = {
   hello: [{}, Hello]
   /** `at`: the folder it opens at, by its path, to choose it again */
   choose: [{ at?: string }, { path: string | null, picker?: false }]
+  roots: [{}, { paths: string[] }]
   keep: [{ paths: string[] }, {}]
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]
   /** What is held around the song that sounds, `tracks[index]`, which goes on. `failed` when another one sounds by now */
