@@ -511,14 +511,22 @@ try {
         await shot(`${file}-menu`)
         await shell('input keyevent 4')
         await until(async () => !(await state()).dialog, 'the menu, shut')
+        for (const at of [undefined, 'appearance', 'reading']) {
+          await page((/** @type {string | undefined} */ at) => /** @type {any} */ (window).cds.settings.open(at), at)
+          await wait(700)
+          await clear(`${where}, Settings${at ? `, ${at}` : ''}`, '#settings')
+          await shot(`${file}-settings${at ? `-${at}` : ''}`)
+          await page(() => /** @type {any} */ (window).cds.settings.close())
+          await until(async () => !(await state()).dialog, 'Settings, shut')
+        }
         for (const at of ['to-music', 'comic-folders']) {
           await page((/** @type {string} */ at) => {
             if (at === 'to-music') return document.getElementById(at)?.click()
-            document.getElementById('more')?.click()
-            const row = /** @type {HTMLElement | null} */ (document.querySelector('#menu [data-act=comicFolders]'))
+            ;/** @type {any} */ (window).cds.settings.open('general')
+            const row = /** @type {HTMLElement | null} */ (document.querySelector('#settings [data-set=comicFolders]'))
             row?.click()
           }, at)
-          await until(async () => !['', 'menu'].includes((await state()).dialog), at)
+          await until(async () => !['', 'settings'].includes((await state()).dialog), at)
           await wait(1200)
           await clear(`${where}, ${at}`, 'dialog[open]')
           await shot(`${file}-${at}`)

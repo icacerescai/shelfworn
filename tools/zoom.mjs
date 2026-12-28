@@ -113,9 +113,9 @@ async function telephone() {
   const key = (/** @type {string} */ key) => page.evaluate((key) => void dispatchEvent(new KeyboardEvent('keydown', { key })), key)
   const turn = (/** @type {boolean} */ sideways) =>
     page.setViewport({ width: sideways ? 851 : 393, height: sideways ? 393 : 851, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
-  /** Which of the menu's three size buttons have nothing to do, after one of them is pressed. @param {string} [press] */
+  /** Which of the three size buttons of Settings have nothing to do, after one of them is pressed. @param {string} [press] */
   const sizes = (press) => page.evaluate((press) => {
-    const button = (/** @type {string} */ name) => /** @type {HTMLButtonElement} */ (document.querySelector(`#menu button[aria-label="${name}"]`))
+    const button = (/** @type {string} */ name) => /** @type {HTMLButtonElement} */ (document.querySelector(`#settings button[aria-label="${name}"]`))
     if (press) {
       button(press).focus() // as a remote has it
       button(press).click()
@@ -206,9 +206,8 @@ async function telephone() {
     assert.equal((await rests('opened after 0')).toZ, UPRIGHT)
     ok('a size of 1 that was chosen is kept, and going back to normal forgets it')
 
-    await page.$eval('#more', (e) => /** @type {HTMLButtonElement} */ (e).click())
-    await page.waitForSelector('#menu[open]')
-    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click()) // the section with the size
+    await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('appearance'))
+    await page.waitForSelector('#settings[open]')
     assert.deepEqual(await sizes(), ['Normal size'], 'the menu at normal size')
     assert.deepEqual(await sizes('Farther'), [], 'the menu a step farther')
     assert.deepEqual(await sizes('Farther'), ['Farther'], 'the menu at the farthest')
@@ -280,11 +279,12 @@ async function computer() {
   }, deltaY, times)
   // Opened as a person does: that is when it shows what its buttons can do.
   const menu = (/** @type {string} */ name) => page.evaluate((name) => {
-    document.getElementById('more')?.click()
-    const button = /** @type {HTMLButtonElement} */ (document.querySelector(`#menu button[aria-label="${name}"]`))
+    const { settings } = /** @type {any} */ (window).cds
+    settings.open('appearance')
+    const button = /** @type {HTMLButtonElement} */ (document.querySelector(`#settings button[aria-label="${name}"]`))
     if (button.disabled) throw new Error(`${name} is greyed out`)
     button.click()
-    ;/** @type {HTMLDialogElement} */ (document.getElementById('menu')).close()
+    settings.close()
   }, name)
   try {
     await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
