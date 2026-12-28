@@ -578,6 +578,7 @@ test('what is under the medium follows it: its controls, its orders and its fold
       gamepad() {}, camera() {}, seek() {}, volume() {}, touchVolume() {}, order: (by) => void called.push(`order:${by}`), speak() {},
       show: (what) => void called.push(`show:${what}`), view: (id) => void called.push(`view:${id}`),
       taste: (which, level) => void called.push(`${which}:${level}`),
+      bind: (cover) => void called.push(`bind:${cover}`), paper: (cream) => void called.push(`cream:${cream}`),
       now: () => state
     })
     menu.speak(WORDS.en)
@@ -603,6 +604,21 @@ test('what is under the medium follows it: its controls, its orders and its fold
     assert.equal(one('worn-block').hidden, false, 'comics have the wear setting')
     assert.deepEqual(offered(), ['Series', 'Author', 'Year', 'Last read'])
     assert.deepEqual([by('folders').hidden, by('comicFolders').hidden], [true, false])
+
+    // What a series is bound in is asked only of the volume in the hand, and paper is as it was drawn until it is asked for.
+    assert.equal(one('covers-block').hidden, true)
+    Object.assign(state, { covers: 'auto' })
+    menu.draw()
+    assert.equal(one('covers-block').hidden, false)
+    const bound = one('cover-choice').children
+    assert.deepEqual(bound.map((/** @type {any} */ e) => [e.firstElementChild.textContent, e.getAttribute('aria-pressed')]), [['Soft cover', 'false'], ['Hard cover', 'false'], ['Automatic', 'true']])
+    bound[1].click()
+    assert.equal(called.at(-1), 'bind:hard')
+    assert.equal(one('cream-switch').getAttribute('aria-pressed'), 'false')
+    one('cream-switch').click()
+    assert.equal(called.at(-1), 'cream:true')
+    state.covers = null
+    menu.draw()
     const [light, sound] = h.panel.findAll((e) => e.classList.contains('taste-row'))
     assert.deepEqual([light.children[0].textContent, light.children[2].textContent, sound.children[0].textContent, sound.children[2].textContent], ['Warm light', '35%', 'Paper sound', 'Off'])
     state.language = 'es'

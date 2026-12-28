@@ -27,10 +27,10 @@ export function controllerLabels(id) {
 }
 
 /**
- * How things are. `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
+ * How things are. `covers`: what was said of those of the series in the hand, null with none there; `cream`: whether manga and novels have such paper; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track.
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, covers?: import('./volume/soft.js').Cover | null, cream?: boolean, unopened?: number, remote?: boolean }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, idle?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, wear?: (to: import('./uses.js').Worn) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, paper?: (cream: boolean) => void, reading?: () => boolean, idle?: () => boolean, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -308,6 +308,10 @@ export function createMenu(opener, panel, page) {
   const surpriseBtn = button('surprise', 'row-action surprise-btn')
   const moveBtn = button('move', 'row-action move-btn')
   const surpriseBlock = make('section', 'surprise-block', surpriseBtn, moveBtn)
+  const coversLabel = make('p', 'sec-label')
+  const covers = choice(['soft', 'hard', 'auto'], (key) => page.bind?.(/** @type {import('./volume/soft.js').Cover} */ (key)))
+  covers.classList.add('cover-choice')
+  const coversBlock = make('section', 'covers-block', coversLabel, covers)
   /** What the shelf shows, as last drawn: what is below follows it. @type {import('./order.js').Medium} */
   let medium = 'music'
   const viewLabel = make('p', 'sec-label')
@@ -365,7 +369,10 @@ export function createMenu(opener, panel, page) {
   const playBlock = make('section', 'play-block', nowRow, seek, transportRow, shuffleRow, volRow)
   const miniBlock = make('section', 'mini-block', make('div', 'mini-row', miniTitle, miniPlay))
   const caseBlock = make('section', 'case-block', caseLabel, skins)
-  const readingBlock = make('section', 'reading-block', ...tasteRows.map((row) => row.e))
+  const [creamName, creamState] = [make('span'), make('span', 'row-state')]
+  const creamSwitch = make('button', 'row-action cream-switch', creamName, creamState)
+  creamSwitch.addEventListener('click', () => { page.paper?.(!page.now().cream); draw() })
+  const readingBlock = make('section', 'reading-block', ...tasteRows.map((row) => row.e), creamSwitch)
   const wornBlock = make('section', 'worn-block', wornSwitch, wornRow.e)
   const supportRowLabel = make('span')
   const supportRow = Object.assign(make('a', 'row-action support-row', icon('support'), supportRowLabel, icon('chevR')), {
@@ -378,6 +385,7 @@ export function createMenu(opener, panel, page) {
     playBlock,
     miniBlock,
     surpriseBlock,
+    coversBlock,
     make('section', 'view-block', viewLabel, views),
     make('section', 'shelf-block', orderLabel, order, jumpRow, guidesBtn),
     caseBlock,
@@ -623,6 +631,17 @@ export function createMenu(opener, panel, page) {
     moveBtn.hidden = !now.moves
     surpriseBlock.hidden = surpriseBtn.hidden && moveBtn.hidden
     shape('move', 'move', words[`move_to_${now.moves ?? 'books'}`])
+    coversBlock.hidden = !now.covers
+    say(coversLabel, words.menu_covers)
+    if (covers.getAttribute('aria-label') !== words.menu_covers) covers.setAttribute('aria-label', words.menu_covers)
+    for (const e of covers.children) {
+      const { key } = /** @type {HTMLElement} */ (e).dataset
+      say(e, words[/** @type {'covers_soft'} */ (`covers_${key}`)])
+      pressed(e, key === now.covers)
+    }
+    say(creamName, words.menu_cream)
+    say(creamState, now.cream ? words.video_on : words.video_off)
+    pressed(creamSwitch, Boolean(now.cream))
     say(shuffleLabel, words.menu_shuffle)
     shuffle.setAttribute('aria-label', words.menu_shuffle)
     for (const e of shuffle.children) {
