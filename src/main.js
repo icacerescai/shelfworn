@@ -1648,6 +1648,8 @@ function guideGoes(e) {
 function placeGuides() {
   /** @type {Set<string>} */
   const used = new Set()
+  /** What is written on the page, after all that is asked of it: asked again after each one, it would be laid out for each one. @type {(() => void)[]} */
+  const writes = []
   if (guides.on && !state.chosen && !state.then && !snake.on && !comics?.holds() && serpent.view().gone === 0) {
     const groupAt = groupsNow()
     const font = parseFloat(getComputedStyle($('guides')).fontSize)
@@ -1688,25 +1690,26 @@ function placeGuides() {
       // It stays at the place it had for as long as there is room, and looks for the best one when a view has come in.
       let there = arrived ? null : look(guide.spot)
       for (let n = 0; n < places && !there; n++) if (arrived || n !== guide.spot) there = look(n)
-      if (there && there.n !== guide.spot) {
-        // It does not jump: it goes out there and comes up here.
-        if (guide.e.classList.contains('on')) {
-          guideGoes(guide.e)
-          guide.e = guideText()
-          write()
-          void guide.e.offsetWidth
+      if (there) taken.push(there.corners)
+      writes.push(() => {
+        if (there && there.n !== guide.spot) {
+          // It does not jump: it goes out there and comes up here.
+          if (guide.e.classList.contains('on')) {
+            guideGoes(guide.e)
+            guide.e = guideText()
+            write()
+            void guide.e.offsetWidth
+          }
+          guide.spot = there.n
         }
-        guide.spot = there.n
-      }
-      if (there) {
-        guide.e.style.transform = there.transform
-        taken.push(there.corners)
-      }
-      guide.e.classList.toggle('on', Boolean(there))
+        if (there) guide.e.style.transform = there.transform
+        guide.e.classList.toggle('on', Boolean(there))
+      })
       used.add(key)
       return Boolean(there)
     })
   }
+  for (const go of writes) go()
   for (const [key, { e }] of guides.shown) {
     if (used.has(key)) continue
     guideGoes(e)
