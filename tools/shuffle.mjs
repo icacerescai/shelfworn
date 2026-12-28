@@ -71,12 +71,22 @@ function hands(page) {
     record: () => page.evaluate(() => {
       const w = /** @type {any} */ (window)
       w.sounded = []
+      const began = performance.now()
+      const at = () => ((performance.now() - began) / 1000).toFixed(2)
+      let was = ''
+      if (!w.told) addEventListener('keydown', (e) => w.told.push(`${at()} key ${e.key}`), true)
+      w.told = []
       clearInterval(w.recording)
       w.recording = setInterval(() => {
         const { now } = w.cds
         if (now.playing && now.trackId && w.sounded.at(-1) !== now.trackId) w.sounded.push(now.trackId)
+        const { state, player } = w.cds
+        const is = [now.playing ? 'plays' : 'quiet', now.trackId, 'out', state.chosen?.album.id, state.chosen?.opening ? 'open' : 'shut', 'pick', w.cds.picking, player.shuffle()].join(' ')
+        if (is !== was) w.told.push(`${at()} ${was = is}, ${player.position()?.at?.toFixed(1)} s into it`)
       }, 25)
     }),
+    /** What the player and the case did, moment by moment, with the keys: for whoever reads why it failed. */
+    told: () => page.evaluate(() => /** @type {string[]} */ (/** @type {any} */ (window).told ?? []).join('\n')),
     sounded: () => page.evaluate(() => /** @type {string[]} */ ([.../** @type {any} */ (window).sounded])),
     shot: async (/** @type {string} */ name) => {
       if (values.shots) await page.screenshot({ path: join(values.shots, `${name}.png`) })
@@ -252,6 +262,9 @@ try {
       await press(0)
       await at.until((s) => s.playing && s.opening && !s.picking, 'the pad took a disc')
       step('a controller sets the shuffle and takes a disc')
+    } catch (error) {
+      console.log(await at.told())
+      throw error
     } finally {
       await close()
     }
