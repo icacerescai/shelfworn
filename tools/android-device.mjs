@@ -530,7 +530,7 @@ try {
       await shell('input keyevent 123; input text 9')
       await wait(3000) // the keyboard comes, and moves what is there
       await shot('22-files-rename')
-      await tapOn(/^(OK|Rename)$/)
+      await tapOn(/^OK$/i)
       await wait(2000)
       console.log('    the folders now:', (await shell('ls /sdcard/Music')).trim().split('\n').join(', '))
       await said('with the folder renamed in Files')
