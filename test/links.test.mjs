@@ -5,7 +5,7 @@ import { CREDIT, GITHUB, opensOutside, PRIVACY, SUPPORT } from '../src/links.js'
 import { WORDS } from '../src/words.js'
 import { ISSUES } from '../src/report.js'
 
-test('the links of Help, and a new issue, open in the browser; nothing else does', () => {
+test('the links of Settings, and a new issue, open in the browser; nothing else does', () => {
   for (const url of [GITHUB, PRIVACY, CREDIT, SUPPORT, `${ISSUES}?title=Problem`]) assert.ok(opensOutside(url), url)
   assert.equal(PRIVACY, 'https://github.com/icacerescai/shelfworn/blob/main/docs/privacy.md')
   for (const url of [ISSUES, `${GITHUB}/blob/main/docs/privacy.md?x`, `${PRIVACY}.evil`, 'https://example.com', 'file:///C:/Windows', 'http://shelfworn-shop.fourthwall.com/', `${SUPPORT}admin`, `${SUPPORT}?to=x`, 'https://shelfworn-shop.fourthwall.com.evil.example/', 'https://fourthwall.com/', 'https://shelfworn.dev/#support', 'https://github.com/sponsors/icacerescai']) assert.ok(!opensOutside(url), url)
