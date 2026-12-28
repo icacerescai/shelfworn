@@ -608,6 +608,8 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   #menu, body.simple-glass #menu { --ash: #ded6cd; background: linear-gradient(180deg, rgb(44 38 52 / 0.91), rgb(19 16 23 / 0.965) 6.5em); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(245 235 221 / 0.38), var(--edge), 0 12px 32px rgb(0 0 0 / 0.42); }
   #menu .sheet-bar { display: grid; place-items: center; height: 24px; margin: -8px 0 2px; }
   #menu .sheet-bar::before { content: ""; width: 40px; height: 5px; border-radius: 99px; background: rgb(245 235 221 / 0.46); }
+  /* What goes on under its lower edge fades there: no line is cut in two. */
+  #menu .menu-pages { padding-bottom: 20px; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
   /* A hand that begins on the head is the sheet's. */
   #menu .sheet-head { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 }
