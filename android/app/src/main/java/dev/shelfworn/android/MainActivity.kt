@@ -58,6 +58,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var files: MusicFiles
     private var page: JavaScriptReplyProxy? = null
     private var pickerReply: Pair<Int, JavaScriptReplyProxy>? = null
+    /** Chosen, and whoever asked is no longer there: with no memory left, Android ends the app behind the picker. For the next page. */
+    private var unheard: String? = null
     private var controller: MediaController? = null
     private var inset = JSONObject().put("top", 0).put("right", 0).put("bottom", 0).put("left", 0)
     private val worker = Executors.newSingleThreadExecutor()
@@ -86,7 +88,10 @@ class MainActivity : ComponentActivity() {
         if (pending != null) {
             try { reply(pending.second, pending.first, JSONObject().put("path", if (uri == null) JSONObject.NULL else files.choose(uri))) }
             catch (_: Exception) { fail(pending.second, pending.first, "failed") }
-        }
+        } else if (uri != null) try {
+            val path = files.choose(uri)
+            if (page == null) unheard = path else emit(JSONObject().put("event", "chosen").put("path", path))
+        } catch (_: Exception) { }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -299,7 +304,7 @@ class MainActivity : ComponentActivity() {
                 "hello" -> { page = proxy; letGo(); deck()?.listener = onDisc; reply(proxy, id, JSONObject().put("version", BuildConfig.VERSION_NAME)
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
-                    .put("now", now()).put("volume", volume()).put("insets", inset)) }
+                    .put("now", now()).put("volume", volume()).put("insets", inset).put("chosen", unheard ?: JSONObject.NULL)); unheard = null }
                 "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else null)
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
                 "play" -> { lineVersion++; playVersion++; play(data, id, proxy) }

@@ -37,6 +37,8 @@ export type Hello = {
   /** Of the phone's own music volume, from 0 to 1 */
   volume: number
   insets: Insets
+  /** A folder chosen while Android had ended the app behind the picker: nobody was there to hear it */
+  chosen: string | null
 }
 
 /** What the page asks for, by name: what goes with it, and what comes back */
@@ -81,6 +83,8 @@ export type Told =
   | { event: 'scratch', trackId: string, at: number, tape: number | null, rate: number, held: boolean, on: boolean }
   | ({ event: 'insets' } & Insets)
   | { event: 'back' }
+  /** As `chosen` of Hello, when the page came before it */
+  | { event: 'chosen', path: string }
   /** A remote's menu key, or its OK held down */
   | { event: 'menu' }
   /** There is a connection to the internet, and there was none, or another */
