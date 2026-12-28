@@ -560,7 +560,7 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   body:not(:has(#note.on)) #surprise { top: auto; right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 68px); box-shadow: var(--edge); }
   body:has(#media:not([hidden])):not(:has(#note.on)) #surprise { bottom: calc(var(--pad-bottom) + 118px); }
   body:has(#lyrics.stacked.on) #surprise { opacity: 0; pointer-events: none; }
-  #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; }
+  #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px); line-height: 1.25; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   /* Upright and narrow, a phone or a window: ergonomic bottom glass sheet leaving the upper half open to the CDs. */
