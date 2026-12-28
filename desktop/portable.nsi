@@ -19,6 +19,9 @@ Var process
 Var id
 Var seen
 Var previous
+Var valid
+Var expected
+Var actual
 
 !define MUI_PAGE_HEADER_TEXT "$title"
 !define MUI_PAGE_HEADER_SUBTEXT "$why"
@@ -100,6 +103,23 @@ Function Wait
   ${Loop}
 FunctionEnd
 
+; The mark is written only after an unpack has passed the whole-package check.
+Function CheckApp
+  StrCpy $valid 0
+  ClearErrors
+  FileOpen $0 "$app\.executable-sha256" r
+  ${IfNot} ${Errors}
+    FileRead $0 $expected
+    FileClose $0
+    ${StdUtils.HashFile} $actual "SHA2-256" "$app\${APP_EXECUTABLE_FILENAME}"
+    StrLen $0 $actual
+    ${If} $0 = 64
+    ${AndIf} $actual == $expected
+      StrCpy $valid 1
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 Function .onInit
   !insertmacro check64BitAndSetRegView
   StrCpy $data "$EXEDIR\Shelfworn-data"
@@ -128,8 +148,12 @@ Function .onInit
   StrCpy $process ""
   StrCpy $title "$(opening)"
   StrCpy $why "$(openingWhy)"
-  ${If} ${FileExists} "$app\${APP_EXECUTABLE_FILENAME}"
+  Call CheckApp
+  ${If} $valid = 1
     Call Open
+    ${If} $process = 0
+      Goto prepare
+    ${EndIf}
     SetErrorLevel 0
     ${If} ${Silent}
       Quit
@@ -142,6 +166,7 @@ Function .onInit
     ${EndIf}
     Return
   ${EndIf}
+  prepare:
   StrCpy $title "$(preparing)"
   StrCpy $why "$(preparingWhy)"
 
@@ -153,10 +178,18 @@ Function .onInit
     Quit
   ${EndIf}
   ; The first one may have ended between one look and the other.
-  ${If} ${FileExists} "$app\${APP_EXECUTABLE_FILENAME}"
+  ; A cut between moving the old copy and placing the new one is repaired here.
+  ${IfNot} ${FileExists} "$app\*.*"
+  ${AndIf} ${FileExists} "$app.bad\*.*"
+    Rename "$app.bad" "$app"
+  ${EndIf}
+  Call CheckApp
+  ${If} $valid = 1
     Call Open
-    SetErrorLevel 0
-    Quit
+    ${If} $process != 0
+      SetErrorLevel 0
+      Quit
+    ${EndIf}
   ${EndIf}
 FunctionEnd
 
@@ -194,6 +227,7 @@ Function UnpackFailed
     ${AndIf} $2 != ".."
     ${AndIf} $3 != ".new"
     ${AndIf} $3 != ".old"
+    ${AndIf} $3 != ".bad"
     ${AndIf} "$data\app\$2" != $app
     ${AndIf} ${FileExists} "$data\app\$2\${APP_EXECUTABLE_FILENAME}"
       StrCpy $previous "$data\app\$2"
@@ -261,6 +295,36 @@ Section
   ${If} $1 < ${APP_64_UNPACKED_SIZE}
   ${OrIfNot} ${FileExists} "$app.new\${APP_EXECUTABLE_FILENAME}"
     Call UnpackFailed
+  ${EndIf}
+  ${StdUtils.HashFile} $actual "SHA2-256" "$app.new\${APP_EXECUTABLE_FILENAME}"
+  StrLen $1 $actual
+  ${If} $1 != 64
+    Call UnpackFailed
+  ${EndIf}
+  ClearErrors
+  FileOpen $1 "$app.new\.executable-sha256" w
+  ${If} ${Errors}
+    Call UnpackFailed
+  ${EndIf}
+  FileWrite $1 $actual
+  FileClose $1
+  ${If} ${Errors}
+    Call UnpackFailed
+  ${EndIf}
+  ; Keep the previous copy until the replacement is ready to be placed.
+  ${If} ${FileExists} "$app\*.*"
+    ${If} ${FileExists} "$app.bad\*.*"
+      ClearErrors
+      RMDir /r "$app.bad"
+      ${If} ${Errors}
+        Call UnpackFailed
+      ${EndIf}
+    ${EndIf}
+    ClearErrors
+    Rename "$app" "$app.bad"
+    ${If} ${Errors}
+      Call UnpackFailed
+    ${EndIf}
   ${EndIf}
   ; An antivirus can hold a new file for a moment.
   StrCpy $4 0

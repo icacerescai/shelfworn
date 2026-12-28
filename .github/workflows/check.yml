@@ -164,6 +164,7 @@ jobs:
       - run: npm run installer
       - run: npm run portable
       - run: node tools/portable-transaction.mjs
+      - run: node tools/portable-corrupt.mjs
 
   android:
     needs: plan
