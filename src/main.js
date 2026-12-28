@@ -1195,16 +1195,17 @@ let besideWords = false
 function step(/** @type {number} */ dt) {
   state.since += dt
   // Each touch move wakes the page. Between them a held case needs no duplicate pictures.
-  let moving = (hand.down && !(handheld && state.chosen)) || state.then !== null || state.since < ENTER + 0.8 || state.scroll !== state.goal || state.side !== 0
+  let moving = (hand.down && !(handheld && state.chosen)) || state.then !== null || state.since < ENTER + 0.8 || state.fade < 1 || state.scroll !== state.goal || state.side !== 0
   if (state.then) {
     state.fade = Math.max(0, state.fade - dt / EXIT)
     if (state.fade === 0) {
       state.then()
       state.then = null
-      state.since = restful.matches ? 60 : 0
-      state.fade = 1
+      // They are on their way already: at the very beginning of it a short row is still out of the picture, which would be black.
+      state.since = restful.matches ? 60 : ENTER / 4
+      if (restful.matches) state.fade = 1
     }
-  }
+  } else state.fade = Math.min(1, state.fade + dt / EXIT)
   if (state.scroll !== state.goal || state.side) keepFront()
   // With less motion, what is on its way is there.
   // One taken out leaves its place slower than it comes, or it would be swung past the hand.
@@ -2791,7 +2792,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (state.chosen && stopped) state.chosen.dyaw = state.chosen.dpitch = 0
   if (inHand()) comics?.hold(false, stopped)
   if (!state.chosen && !hand.moves && !comics?.holds()) {
-    const { vx, vy } = clicked || restful.matches ? { vx: 0, vy: 0 } : speedOf(hand.trail, e.timeStamp)
+    // A picture brought closer is put where the mouse leaves it.
+    const { vx, vy } = clicked || restful.matches || zoom.toZ > 1 ? { vx: 0, vy: 0 } : speedOf(hand.trail, e.timeStamp)
     if (!clicked || !Number.isInteger(state.goal)) letGo(...byMouse(vx * 1000, vy * 1000))
   }
   wake()

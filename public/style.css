@@ -351,6 +351,7 @@ body.menu-instant #menu, #menu.gone:not([open]) { transition: none; }
 #menu .setting .hint { display: none; }
 #menu .setting .choice button, #menu .video > .choice button { padding-inline: 0.2em; font-size: 0.78em; min-height: 2.15em; }
 #menu .video-hint { position: sticky; bottom: -2px; min-height: 2.4em; margin: 0.5em 0 0; padding: 0.45em 0.3em 0.2em; font-size: 0.74em; line-height: 1.35; color: var(--ash); background: rgb(17 14 21 / 0.85); }
+#menu .video > .says:not(.tag) { margin: 0.55em 0.15em 0.35em; line-height: 1.35; }
 #menu .video-hint:empty { display: none; }
 #menu .says.tag { display: inline-block; margin: 0.35em 0.15em 0; padding: 0.18em 0.7em; border: 1px solid rgb(245 235 221 / 0.38); border-radius: 99px; font-size: 0.76em; color: var(--cream); }
 
