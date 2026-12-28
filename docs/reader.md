@@ -34,6 +34,8 @@ node tools/reader/serve.mjs     # says the address for this PC and for a phone o
 
 Everything that has a side asks one value, `way`: the spine, the taps, the drags, the order of two pages, the arrows and the slider.
 
+In a text EPUB, `+` and `-` change the letter size and keep it with the other type settings for the next book.
+
 ## The paper
 
 A page looks like one while it lies still too. It goes down into the spine and is in shadow there; it has fibre and a margin of its own; the pages that are left lie under it on one side and the read ones on the other, thicker or thinner as the book goes on. While it is in the air a little of its back shows through. The light of the lamp falls over it from one side, and with the light off no paper is whiter or yellower than its own picture. None of it goes over the drawing where it would be harder to read.

@@ -252,12 +252,13 @@ export function openTextReader({
     }
   }
 
+  function saveTextTastes() {
+    void keep.put('text-tastes', { ...textTastes }).catch(() => {})
+    applyStyle(true)
+  }
+
   function buildTypePanel() {
     typePanel.replaceChildren()
-    const saveTextTastes = () => {
-      void keep.put('text-tastes', { ...textTastes }).catch(() => {})
-      applyStyle(true)
-    }
     // Letter size
     const minus = make('button', { type: 'button', textContent: 'A−' })
     const sizeOut = make('span', { textContent: `${textTastes.size} px` })
@@ -679,11 +680,11 @@ export function openTextReader({
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault()
       textTastes.size = Math.min(TEXT_SIZE.max, textTastes.size + TEXT_SIZE.step)
-      buildTypePanel(); applyStyle(true)
+      buildTypePanel(); saveTextTastes()
     } else if (e.key === '-') {
       e.preventDefault()
       textTastes.size = Math.max(TEXT_SIZE.min, textTastes.size - TEXT_SIZE.step)
-      buildTypePanel(); applyStyle(true)
+      buildTypePanel(); saveTextTastes()
     } else if (e.key === 'Home') {
       e.preventDefault()
       void loadChapter(0, 0)

@@ -180,6 +180,27 @@ try {
       assert.equal(places.metaOnly.chapter, 12, `${platform}: without its contents it opens where it was`)
       assert.equal(places.lostOnTheWay.chapter, 12, `${platform}: a chapter that does not come is not the place`)
       assert.equal(places.read.chapter, 13, `${platform}: what is read is kept`)
+      const sizes = await page.evaluate(async ({ module, id }) => {
+        const api = await import(module)
+        let saved = { size: 20 }
+        window.fetch = async (input) => /\/meta$/.test(String(input)) ? Response.json({ chapters: 1, toc: [] }) : Response.json({ html: '<p>Words</p>', chapters: 1 })
+        const keep = { get: async (/** @type {string} */ key) => key === 'text-tastes' ? saved : null, put: async (/** @type {string} */ key, /** @type {any} */ value) => { if (key === 'text-tastes') saved = value } }
+        const open = () => api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 1 }, keep, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => {}, still: () => true })
+        const rest = () => new Promise((done) => setTimeout(done, 100))
+        let reader = open()
+        await rest()
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: '+' }))
+        const larger = saved.size
+        reader.close()
+        reader = open()
+        await rest()
+        const reopened = getComputedStyle(/** @type {Element} */ ([...document.querySelectorAll('.text-reader-flow')].at(-1))).fontSize
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }))
+        const smaller = saved.size
+        reader.close()
+        return { larger, reopened, smaller }
+      }, { module, id })
+      assert.deepEqual(sizes, { larger: 22, reopened: '22px', smaller: 20 }, `${platform}: keyboard letter size is kept on reopening`)
       // Chapters asked for one after another, whose answers come in another order, or not at all.
       const late = await page.evaluate(async ({ module, id }) => {
         const api = await import(module)
