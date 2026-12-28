@@ -367,28 +367,8 @@ async function walkIn(phone, who) {
       await at.shot('old-menu')
       await tap('#settings [data-set=comicFolders]')
       await choose('#comics .choose')
-      // As in a slow PC: the volumes are all told of while the reading still goes on, and what draws them comes late. They are
-      // shown all the same, and not the music still.
-      if (!phone) {
-        await page.evaluate(() => {
-          const { fetch } = window
-          window.fetch = async (what, how) => {
-            const answer = await fetch(what, how)
-            if (what !== '/api/comics' || how?.body !== '{}' || !answer.ok) return answer
-            const told = await answer.json()
-            if (told.phase === 'ready' && told.volumes) {
-              window.fetch = fetch
-              told.phase = 'reading'
-            }
-            return Response.json(told)
-          }
-        })
-        await page.setRequestInterception(true)
-        page.on('request', (request) => void wait(/\/src\/comics\.js/.test(request.url()) ? 3000 : 0).then(() => request.continue()).catch(() => {}))
-      }
       await tap('#comics > .row .main')
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 90000 })
-      if (!phone) await page.setRequestInterception(false)
     } else {
       await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled), { timeout: 30000 })
       await wait(500)
