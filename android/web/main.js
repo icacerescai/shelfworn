@@ -17,7 +17,7 @@ const panel = /** @type {HTMLDialogElement} */ (make('dialog'))
 const [title, text, row, close] = [make('h1', 'licences'), make('pre'), make('p'), make('button', 'back')]
 panel.id = 'licences'
 row.className = 'row'
-open.className = 'set-row'
+open.className = 'set-row licences'
 close.className = 'solid'
 row.append(close)
 panel.append(title, text, row)
