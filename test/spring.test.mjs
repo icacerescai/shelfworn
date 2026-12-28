@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { come, restFor, PACE, pull, speedOf, THROW } from '../src/spring.js'
+import { come, restFor, PACE, pull, speedOf, THROW, stepOf } from '../src/spring.js'
 
 /** Lets it go its way, sixty pictures a second. @param {number} at @param {number} speed @param {number} goal @param {number} pace */
 function way(at, speed, goal, pace) {
@@ -54,4 +54,19 @@ test('the speed of a hand is that of its last moments, and none once it has rest
   assert.equal(speedOf([trail[0]], 0).vx, 0)
   // A busy phone: two places, a long way apart.
   assert.equal(speedOf([{ x: 0, y: 0, time: 0 }, { x: 50, y: 0, time: 100 }], 110).vx, 0.5)
+})
+
+test('a stall is not leapt over, and a computer that is always slow takes no longer than another', () => {
+  assert.equal(stepOf(16, 16), 0.016)
+  assert.equal(stepOf(900, 16), 0.05, 'one late picture')
+  /** Seconds until a case is out, where each picture takes so many milliseconds. @param {number} ms */
+  const takes = (ms) => {
+    let [at, speed, was, n] = [0, 0, 0, 0]
+    for (; at < 0.99; n++) {
+      [at, speed] = come(at, speed, 1, stepOf(ms, was), PACE.out)
+      was = ms
+    }
+    return (n * ms) / 1000
+  }
+  assert.ok(takes(150) < takes(16) + 0.3, `${takes(150)} s against ${takes(16)}`)
 })

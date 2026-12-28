@@ -27,7 +27,7 @@ import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
 import { createBeams, colourOf } from './beams.js'
 import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.js'
-import { come, PACE, pull, restFor, speedOf } from './spring.js'
+import { come, PACE, pull, restFor, speedOf, stepOf } from './spring.js'
 import { printed, sinceStart, stage as reached } from './stages.js'
 import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
@@ -1647,6 +1647,8 @@ function placeGuides() {
 }
 
 let before = 0
+/** How long the picture before took, in milliseconds. */
+let took = 0
 let running = false
 /** Whether the card is ready to draw the shelf. A picture before that would have it make all its programs at once, and hold back the signature. */
 let warmed = false
@@ -1677,7 +1679,8 @@ function frame(/** @type {number} */ t) {
   }
   if (before) frames.push(t - before)
   if (frames.length > 2000) frames.shift()
-  const dt = before ? Math.min(0.05, (t - before) / 1000) : 1 / 60
+  const dt = before ? stepOf(t - before, took) : 1 / 60
+  took = before ? t - before : 0
   const moving = step(dt)
   if (!moving && comicsDirty) reorder()
   const discs = turnDiscs(dt)

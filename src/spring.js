@@ -31,6 +31,13 @@ export function come(value, speed, goal, dt, pace) {
   return Math.abs(v - goal) < 0.0008 && Math.abs(s) < 0.02 ? [goal, 0] : [v, s]
 }
 
+/**
+ * How long one picture's step is, in seconds. A picture that comes late once is a stall, and what moves goes on from where it was
+ * seen. Where every picture is late, as on a weak computer, the way keeps to the clock, or it would take as many times longer.
+ * @param {number} ms since the picture before @param {number} was how long that one took
+ */
+export const stepOf = (ms, was) => Math.min(ms, Math.max(50, Math.min(200, was))) / 1000
+
 /** Slower than this, in places a second, a hand that lets go throws nothing: the nearest place is where it goes. */
 const THROWN = 1.2
 /**
