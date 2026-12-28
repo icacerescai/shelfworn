@@ -62,6 +62,7 @@ export const PARTS = {
   reading: [
     'node tools/comics/walk.mjs',
     'node tools/comics/late.mjs',
+    'node tools/comics/clear.mjs',
     'node tools/reader/check.mjs'
   ],
   // What the volumes take of the card and of the memory.
