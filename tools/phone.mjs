@@ -47,7 +47,9 @@ try {
         let session = -1
         this.port.addEventListener('message', ({ data }) => {
           if (data?.written === undefined) return
-          Object.assign(window, { ahead: { session: data.session, seconds: (data.written - data.played) / context.sampleRate } })
+          const ahead = { session: data.session, seconds: (data.written - data.played) / context.sampleRate, played: data.played / context.sampleRate, starved: data.starved }
+          Object.assign(window, { ahead })
+          ;/** @type {any} */ (window).hears?.(ahead)
           if (now() - last < 500 && data.starved === starved && data.session === session) return
           ;[last, starved, session] = [now(), data.starved, data.session]
           heard.push([last, `session ${session}`, `played ${(data.played / context.sampleRate).toFixed(2)}`, `written ${(data.written / context.sampleRate).toFixed(2)}`, starved ? 'starved' : 'fed', output.state, `its clock ${output.currentTime.toFixed(2)}`])
@@ -153,14 +155,29 @@ try {
   ok('the headset’s buttons: pause, play and next')
   // In one album it is said to play from the moment of the jump, before any of the next track is here: it is cut once there is more than what is asked for.
   const next = await page.evaluate(() => performance.now())
-  await page.waitForFunction(() => {
-    const { cds, ahead } = /** @type {any} */ (window)
-    return ahead?.session === cds.player.position()?.session && ahead.seconds > 6
-  }, { timeout: 30000 }).catch(async (error) => { throw new Error(await story(next), { cause: error }) })
-  const cut = await page.evaluate(() => performance.now())
-  lose(true)
-  await wait(3000)
-  if (!(await state()).playing) assert.fail(`it did not go on without a connection, cut at ${Math.round(cut)}\n${await story(next)}`)
+  /** @type {'went on' | 'stopped' | 'late'} */
+  let went = 'late'
+  for (let tries = 0; went === 'late'; tries++) {
+    assert.ok(tries < 5, `this machine is too slow to cut it in time\n${await story(next)}`)
+    await page.waitForFunction(() => {
+      const { cds, ahead } = /** @type {any} */ (window)
+      return ahead?.session === cds.player.position()?.session && ahead.seconds > 6
+    }, { timeout: 30000 }).catch(async (error) => { throw new Error(await story(next), { cause: error }) })
+    lose(true)
+    // Three seconds of the music, and not of the clock: a machine with too much to do looks much later than it meant to, when all there was has sounded.
+    went = await page.evaluate(() => new Promise((resolve) => {
+      const w = /** @type {any} */ (window)
+      const from = w.ahead
+      if (from.seconds < 3.5) return resolve('late') // it sounded before the cut
+      setTimeout(() => resolve('stopped'), 30000) // nothing is heard from it at all
+      w.hears = (/** @type {typeof from} */ to) => {
+        if (to.starved || to.session !== from.session) resolve('stopped')
+        else if (to.played - from.played >= 3) resolve(w.cds.now.playing ? 'went on' : 'stopped')
+      }
+    }))
+    if (went === 'late') lose(false)
+  }
+  if (went !== 'went on') assert.fail(`it did not go on without a connection\n${await story(next)}`)
   await press('nexttrack')
   await wait(1500)
   const lost = await state()
