@@ -34,9 +34,10 @@ async function makeMany(to) {
 
 /**
  * Without a card, which is told as little free: megabytes of textures at most once all was gone over and under the reader, and volumes made. Before they were
- * kept by what the device has it was 428, 483 and 80 on the PC, and 141, 187 and 26 on the telephone.
+ * kept by what the device has it was 428, 483 and 80 on the PC, and 141, 187 and 26 on the telephone. The prints of the discs are told apart and are not in the
+ * ceilings: on the PC they were 22 to 68 of those megabytes, by how fast it was, with the same 171 and 126 of the volumes.
  */
-const CEILINGS = { pc: { over: 240, read: 190, made: 36 }, phone: { over: 145, read: 160, made: 25 } }
+const CEILINGS = { pc: { over: 200, read: 150, made: 36 }, phone: { over: 103, read: 118, made: 25 } }
 /** @type {string[]} */
 const bad = []
 
@@ -104,9 +105,16 @@ try {
         }
       })
       const bare = () => page.evaluate(() => { const w = /** @type {any} */ (window); const was = w.bare; w.bare = { pictures: 0, some: 0, volumes: 0 }; return was })
+      /** Megabytes of the discs' prints: as many are painted as the computer had time for before the comics came, and it is not of the volumes. */
+      const ofDiscs = () => page.evaluate(() => {
+        let mb = 0
+        for (const { skin } of /** @type {any} */ (window).cds.skins.values()) for (const t of [skin?.print, skin?.print2, skin?.front, skin?.label]) if (t) mb += (t.image.width * t.image.height * 4 * 4) / 3 / 1e6
+        return Math.round(mb)
+      })
       const say = async (/** @type {string} */ name) => {
-        const [c, s, b] = [await card(), /** @type {any} */ (await cds('cds.comics.state()')), await bare()]
-        console.log(`${where.padEnd(6)}${name.padEnd(30)} textures ${String(c.textures).padStart(4)} MB, targets ${String(c.targets).padStart(3)}, shapes ${c.shapes}, volumes made ${String(s.objects).padStart(3)}; without their cover ${b.volumes} in ${b.some} of ${b.pictures} pictures`)
+        const [all, discs, s, b] = [await card(), await ofDiscs(), /** @type {any} */ (await cds('cds.comics.state()')), await bare()]
+        const c = { ...all, textures: all.textures - discs }
+        console.log(`${where.padEnd(6)}${name.padEnd(30)} textures ${String(c.textures).padStart(4)} MB and ${String(discs).padStart(2)} of the discs, targets ${String(c.targets).padStart(3)}, shapes ${c.shapes}, volumes made ${String(s.objects).padStart(3)}; without their cover ${b.volumes} in ${b.some} of ${b.pictures} pictures`)
         return { ...c, ...s, bare: b }
       }
       /** From one place to another, a volume each so often, as a finger that goes on. @param {number} from @param {number} to @param {number} every */
