@@ -3,8 +3,9 @@
 //
 // Each has two ways. FINE is for what is looked at from near, and for a PC: the crease, the waves of the card and its grain
 // bend the light. Without it, for a telephone's shelf, the same lights are read once and there is nothing smaller than a pixel.
-import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2 } from 'three'
+import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2, Vector4 } from 'three'
 import { seeded } from '../art.js'
+import { FINISH_BODY, FINISH_HEAD } from './finish.js'
 import { BOW } from './soft.js'
 
 const VERTEX = /* glsl */ `
@@ -154,13 +155,13 @@ export function grain() {
  * Coated card. `gloss`: from soft matt, 0, to a glossy comic, 1; `creased`: how deep the glued-binding fold beside the spine is, 0 without one; `rim`: cut card rim along outer edges.
  * @param {{
  *   room: import('three').Texture, map: import('three').Texture, gloss: number, size?: [number, number], creased?: number, rim?: number,
- *   sheen?: number, openSign?: number, doubleSided?: boolean, fine?: boolean, grain?: import('three').Texture | null, rounded?: boolean, thick?: number, wearMap?: import('three').Texture | null, screen?: import('three').Vector2
+ *   made?: import('./finish.js').Made | null, board?: boolean, sheen?: number, openSign?: number, doubleSided?: boolean, fine?: boolean, grain?: import('three').Texture | null, rounded?: boolean, thick?: number, wearMap?: import('three').Texture | null, screen?: import('three').Vector2
  * }} how `size`: its width and height in centimetres; `rounded`: it is a spine, which is darker where it turns away; `thick`: the card, seen where it is cut
  */
-export function createCoverMaterial({ room, map, gloss, size = [1, 1], creased = 0, rim = creased > 0 ? 1 : 0, sheen = 1, openSign = -1, doubleSided = false, fine = true, grain = null, rounded = false, thick = 0.036, wearMap = null, screen = new Vector2(1, 1) }) {
+export function createCoverMaterial({ room, map, gloss, size = [1, 1], creased = 0, rim = creased > 0 ? 1 : 0, sheen = 1, openSign = -1, doubleSided = false, fine = true, grain = null, rounded = false, thick = 0.036, wearMap = null, screen = new Vector2(1, 1), made = null, board = false }) {
   return new ShaderMaterial({
     vertexShader: VERTEX,
-    fragmentShader: COMMON + /* glsl */ `
+    fragmentShader: COMMON + (made ? FINISH_HEAD : '') + /* glsl */ `
 uniform sampler2D uMap;
 uniform sampler2D uGrain;
 uniform sampler2D uVolumeWearMap;
@@ -192,6 +193,13 @@ void main() {
     float pixels = uCard / max(length(fwidth(vLocal.xz)), 1e-5);
     // Thinner than a pixel it would turn to dots: it is as the pages beside it, and behind them, with nothing to average it, their soft outline is enough.
     if (uSoftPad > 0.001 && uAway > 0.5 && pixels < 1.3) discard;
+#ifdef FINISH
+    // Cloth goes round the board, and there is no paper to be seen.
+    if (uMade2.z > 0.5 && !within) {
+      gl_FragColor = vec4(ink * (falls(n) * 1.05 + 0.10), 1.0);
+      return;
+    }
+#endif
     vec3 core = mix(ink, mix(vec3(0.66, 0.59, 0.46), vec3(0.90, 0.875, 0.81), within ? 1.0 : smoothstep(0.3, 1.2, pixels)), 0.92);
     // There the pages are in the shade of the card: as light as elsewhere, it would be a dotted line between both.
     if (uSoftPad > 0.001 && !within) core *= mix(0.45, 1.0, smoothstep(1.0, 2.0, pixels));
@@ -202,6 +210,9 @@ void main() {
   float from = bend * uSize.x;                                    // centimetres from the spine
   float still = 1.0 - uFlatness;
   float lit = 1.0;
+#ifdef FINISH
+${made ? FINISH_BODY : ''}
+#else
 #ifdef FINE
   // The fold that lets the cover open: a scored groove with a bright shoulder and a shaded trough.
   float d = (from - 0.56) / 0.095;
@@ -277,6 +288,7 @@ void main() {
   // Coated paper sits below full white so the traveling satin sheen reads clearly even on white covers without fogging dark ink.
   float paperSheen = (satin * 0.92 + crisp * 0.55 + studioBand * mix(0.56, 0.36, uGloss)) * coatScale;
   vec3 col = ink * 0.75 * (diff * lit + paperSheen * 0.95) * (1.0 + 0.4 * uFocus) * (1.0 - 0.24 * coat) + vec3(1.0, 0.985, 0.955) * coat;
+#endif
   float alpha = 1.0;
   if (uSoftPad > 0.001) {
     vec2 edge = min(vUv, 1.0 - vUv);
@@ -290,7 +302,7 @@ void main() {
 #endif
     if (alpha <= 0.004) discard;
   }
-#ifndef ROUNDED
+#if !defined(ROUNDED) && !defined(FINISH)
   // Cut card rim along fore-edge, top, and bottom: catches directional light along lit edges and gives thin comics a crisp light-catching edge.
   if (uRim > 0.0001 && still > 0.01) {
     vec2 pxCm = max(fwidth(vUv) * uSize, vec2(0.01));
@@ -316,8 +328,9 @@ void main() {
 #endif
   gl_FragColor = vec4(col, alpha);
 }`,
-    defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
+    defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}), ...(made ? { FINISH: 1, ...(made.weave ? { WOVEN: 1 } : {}), ...(made.drawn && !rounded ? { DRAWN: 1 } : {}) } : {}) },
     uniforms: {
+      ...(made ? { uMade: { value: new Vector4(made.tooth, made.weave, made.sheen, made.coat) }, uMade2: { value: new Vector4(made.drawn, made.wavy, board ? 1 : 0, creased > 0 ? 0 : 1) } } : {}),
       uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uRoom: { value: room }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uGloss: { value: gloss }, uSheen: { value: sheen }, uCreased: { value: creased }, uRim: { value: rim }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uOpenSign: { value: openSign },
       uScreen: { value: screen }, uSoftPad: { value: 0 }
@@ -328,10 +341,10 @@ void main() {
 
 /**
  * Uncoated paper: the block of the pages, seen by its edges, and the pages and inner covers seen flat. It does not shine.
- * @param {{ room: import('three').Texture, map: import('three').Texture, gutterSide?: number, openSign?: number, block?: [number, number, number] | null, fine?: boolean, screen?: import('three').Vector2 }} how
+ * @param {{ room: import('three').Texture, map: import('three').Texture, gutterSide?: number, openSign?: number, block?: [number, number, number] | null, fine?: boolean, screen?: import('three').Vector2, finished?: boolean }} how
  *   `gutterSide`: at which side of the picture the spine is, -1, 1, or 0 for none; `block`: half the width, height and thickness of the pages
  */
-export function createPaperMaterial({ room, map, gutterSide = 0, openSign = -1, block = null, fine = true, screen = new Vector2(1, 1) }) {
+export function createPaperMaterial({ room, map, gutterSide = 0, openSign = -1, block = null, fine = true, screen = new Vector2(1, 1), finished = false }) {
   return new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: COMMON + /* glsl */ `
@@ -358,7 +371,13 @@ void main() {
   float lit = 1.0 - overhang * (0.68 * exp(-under * 13.0) + 0.18 * exp(-under * 3.0)) - (1.0 - overhang) * 0.22 * exp(-under / max(uBlock.z * 0.35, 0.004));
 #ifdef FINE
   // No two sheets end at the same place, so each catches the light its own way.
+#ifdef FINISH
+  // Told apart one by one, and lit from above at the head.
+  float sheet = (col.g - 0.72) * 2.6;
+  col = mix(vec3(dot(col, vec3(0.333))), col, 0.72) * 1.12;
+#else
   float sheet = (col.g - 0.72) * 1.45;
+#endif
   n = normalize(n + vec3(0.0, 0.0, 1.0) * sheet);
 #endif
 #ifdef SOFT
@@ -387,7 +406,7 @@ void main() {
 #endif
   gl_FragColor = vec4(col, alpha);
 }`,
-    defines: { ...(fine ? { FINE: 1 } : {}), ...(block ? { BLOCK: 1 } : {}) },
+    defines: { ...(fine ? { FINE: 1 } : {}), ...(block ? { BLOCK: 1 } : {}), ...(finished ? { FINISH: 1 } : {}) },
     uniforms: {
       uRoom: { value: room }, uMap: { value: map }, uGutterSide: { value: gutterSide }, uFlatness: { value: 0 }, uBlock: { value: block ?? [1, 1, 1] },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: openSign },

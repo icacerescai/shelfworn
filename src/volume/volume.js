@@ -1,6 +1,7 @@
 // Builds a complete, articulated, disposable 3D Volume object (manga tankōbon or stapled comic)
 // from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
 import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector4 } from 'three'
+import { madeOf, surfaceOf } from './finish.js'
 import { cardOf, createComicGeometry, createMangaGeometry, createShadowGeometry, hingeDepthOf, triangleCount } from './geometry.js'
 import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, grain } from './materials.js'
 import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
@@ -68,11 +69,12 @@ export function makeTexture(source, anisotropy, upload) {
  *   screen?: import('three').Vector2,
  *   dress: import('./dress.js').Dress,
  *   soft?: { stock: import('./soft.js').Stock, hard: boolean } | null,
+ *   finish?: import('./finish.js').Finish | null,
  *   upload?: (texture: import('three').Texture) => void
- * }} options `dress`: what the rest of it wears; `soft`: its paper has a tone, and its cover bends unless it is hard; `upload`: sends each texture to the card right away
+ * }} options `finish`: one of the study's, or today's; `dress`: what the rest of it wears; `soft`: its paper has a tone, and its cover bends unless it is hard; `upload`: sends each texture to the card right away
  * @returns {VolumeObject}
  */
-export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen, soft = null, upload }) {
+export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen, soft = null, finish = null, upload }) {
   const metrics = metricsOf(volume)
   const wear = wearOf(volume.id)
   const group = new Group()
@@ -119,12 +121,12 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   // A stapled comic is glossy; the jacket of a manga is soft; a bound book is between both.
   const gloss = { comic: 0.82, book: 0.55, manga: 0.3 }[metrics.kind]
   const { width, height, thickness, openSign } = metrics
-  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), thick: cardOf(metrics), wearMap: wearTexture, ...(screen ? { screen } : {}) }
+  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: finish ? surfaceOf() : grain(), made: finish && madeOf(finish, metrics.kind), board: Boolean(volume.hard), thick: cardOf(metrics), wearMap: wearTexture, ...(screen ? { screen } : {}) }
 
   const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
   const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
   const spineMat = trackMat(createCoverMaterial({ ...card, map: outside.spine, size: [thickness, height], rounded: true }))
-  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, pageHalfDepthOf(metrics)], openSign, fine, ...(screen ? { screen } : {}) }))
+  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, pageHalfDepthOf(metrics)], openSign, fine, finished: Boolean(finish), ...(screen ? { screen } : {}) }))
   const pageMat = trackMat(createPaperMaterial({ room, map: blankPage, gutterSide: metrics.spineSide, openSign, fine, ...(screen ? { screen } : {}) }))
 
   /** @type {import('three').ShaderMaterial[]} */
@@ -225,7 +227,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     m.defines = { ...m.defines, SOFT: 1 }
     m.uniforms.uBow = { value: new Vector4(0, flexMaterials.includes(m) ? 0 : width / 2, 0, width) }
     if (m !== blockMat && m !== pageMat && m !== insideMat) continue
-    m.uniforms.uGrain = { value: grain() }
+    m.uniforms.uGrain = { value: finish ? surfaceOf() : grain() }
     m.uniforms.uStock = { value: new Vector4() }
   }
   /** Which of them have a page that is cream as it comes, from the reader. @type {Set<import('three').ShaderMaterial>} */
