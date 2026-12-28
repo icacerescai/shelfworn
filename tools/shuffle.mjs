@@ -436,13 +436,19 @@ try {
           // A telephone starts with no folder of comics: it is chosen from the menu, as a person does.
           await page.evaluate(() => document.getElementById('more')?.click())
           await wait(300)
-          await page.click('[data-act=comicFolders]')
+          // The panel's buttons are off until the server has said which folders there are, and a click on one that is off is lost.
+          const press = async (/** @type {string} */ on) => {
+            await page.waitForFunction((on) => { const e = /** @type {HTMLButtonElement | null} */ (document.querySelector(on)); return e?.checkVisibility() && !e.disabled }, { timeout: 20000 }, on)
+              .catch(() => assert.fail(`${on} could not be pressed in 20 s`))
+            await page.click(on)
+          }
+          await press('[data-act=comicFolders]')
           await wait(300)
-          await page.click('#comics .choose')
+          await press('#comics .choose')
           await wait(300)
-          await page.click('#comics > .row .main')
+          await press('#comics > .row .main')
           await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 30000 })
-          await page.click('#comics > .row .main')
+          await press('#comics > .row .main')
         } else {
           await settled(it)
           await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0, { timeout: 60000 })

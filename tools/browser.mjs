@@ -52,20 +52,32 @@ export function atPaceOf(hz) {
  * @param {import('puppeteer-core').Page} page
  */
 export function waitFromOutside(page) {
+  page.setDefaultNavigationTimeout(90000) // a busy runner has taken over the 30 s that Puppeteer gives
   const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
   // One that is not waited for any more must not keep the tool from ending, a minute after its last word.
   const atMost = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms).unref())
   page.waitForFunction = /** @type {any} */ (async (/** @type {string | Function} */ what, /** @type {{ timeout?: number, polling?: unknown }} */ { timeout = 30000, polling } = {}, /** @type {unknown[]} */ ...args) => {
     const asked = `(async () => Boolean(await (${typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`})))()`
     const end = performance.now() + timeout
+    let [is, times, answers] = [false, 0, 0]
+    /** @type {unknown[]} */
+    const broke = []
+    // On a busy runner one ask has had no answer while the page went on. After five seconds it is asked again, and
+    // whichever answers yes is enough.
+    const ask = () => {
+      times++
+      return page.evaluate(asked).then((yes) => void (answers++, is ||= Boolean(yes)), (error) => {
+        answers++
+        if (!/context was destroyed|Cannot find context|navigat/i.test(String(error))) broke.push(error)
+      })
+    }
     while (performance.now() < end) {
-      const is = await Promise.race([atMost(timeout), page.evaluate(asked).catch((error) => {
-        if (!/context was destroyed|Cannot find context|navigat/i.test(String(error))) throw error
-      })])
+      await Promise.race([atMost(Math.min(5000, end - performance.now())), ask()])
       if (is) return
+      if (broke.length) throw broke[0]
       await wait(typeof polling === 'number' ? polling : 30)
     }
-    throw new Error(`Waited ${timeout} ms for ${what}`)
+    throw new Error(`Waited ${timeout} ms for ${what}${answers < times ? ` (asked ${times} times, ${times - answers} without an answer)` : ''}`)
   })
 }
 
