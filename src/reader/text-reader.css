@@ -16,6 +16,10 @@
 .text-reader.open {
   opacity: 1;
 }
+/* The volume opens meanwhile, and is the hand's. */
+.text-reader:not(.open) {
+  pointer-events: none;
+}
 
 .text-reader-stage {
   position: relative;

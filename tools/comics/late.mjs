@@ -69,6 +69,37 @@ try {
   await reads()
   console.log('  ok  back to the hand before the reader comes: it stays in the hand, and can be read then')
 
+  // Back while it still opens, with its pages made and not yet seen: it turns round where it is, and does not begin from open.
+  await page.evaluate(() => /** @type {any} */ (window).cds.freeze(true))
+  const at = () => page.evaluate(() => { const { out, holds } = /** @type {any} */ (window).cds.comics.state(); return { near: out.near, cover: out.cover, phase: out.phase, holds } })
+  const goes = (/** @type {number} */ n) => page.evaluate((n) => { for (let i = 0; i < n; i++) /** @type {any} */ (window).cds.advance(1 / 60) }, n)
+  await act('open')
+  for (let i = 0; i < 100 && !(await page.$('.text-reader')); i++) { await goes(1); await wait(20) }
+  await goes(6)
+  const before = await at()
+  assert.ok(before.phase === 'opening' && before.holds === 'reading' && before.near < 0.9, `it still opens: ${JSON.stringify(before)}`)
+  await act('back')
+  await goes(1)
+  const after = await at()
+  assert.ok(after.phase === 'shutting' && Math.abs(after.near - before.near) < 0.12 && Math.abs(after.cover - before.cover) < 0.12, `it turned round with a jump: ${JSON.stringify([before, after])}`)
+  assert.equal(await isOver(), false)
+  await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
+  await until("s.holds === 'hand' && s.out.phase === 'held'")
+  console.log('  ok  back while it opens: it turns round where it is')
+
+  // Where it was left is where it opens, however long the chapter takes to come.
+  const read = async () => { await act('open'); await page.waitForSelector('.text-reader.open', { timeout: 20000 }); return page.evaluate(() => document.querySelector('.text-reader-foot-right')?.textContent) }
+  await read()
+  await page.keyboard.press('PageDown')
+  const left = await page.evaluate(() => document.querySelector('.text-reader-foot-right')?.textContent)
+  await act('back')
+  await until("s.holds === 'hand' && s.out.phase === 'held'")
+  await page.evaluate(() => { const real = window.fetch; window.fetch = async (...of) => { if (String(of[0]).includes('/chapter/')) await new Promise((then) => setTimeout(then, 600)); return real(...of) } })
+  assert.equal(await read(), left, 'it opened at another page than it was left at')
+  await act('back')
+  await until("s.holds === 'hand' && s.out.phase === 'held'")
+  console.log('  ok  it opens at the page it was left at')
+
   await openBook()
   await act('back')
   await act('back')

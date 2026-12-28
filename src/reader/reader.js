@@ -14,7 +14,7 @@ import { fill, WORDS } from './words.js'
 
 /** @typedef {import('./book.js').Volume} Volume */
 /** @typedef {{ sound: number, light: number }} Tastes from 0 to 1 each */
-/** How it was when it was closed: the picture of the screen, and where in it the page already read and the next one are. @typedef {{ canvas: HTMLCanvasElement, at: number, rtl: boolean, before: Rect | null, after: Rect | null }} Last */
+/** How it was when it was closed: the picture of the screen, and where in it the page already read and the next one are; `seen`: whether it was on the screen yet. @typedef {{ canvas: HTMLCanvasElement, at: number, rtl: boolean, seen: boolean, before: Rect | null, after: Rect | null }} Last */
 /** @typedef {{ x: number, y: number, width: number, height: number }} Rect */
 /** The music that plays meanwhile. @typedef {{ playing: () => boolean, title: () => string, toggle: () => void }} Music */
 
@@ -394,7 +394,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const { width: w, height: h, top, spine } = layout()
     const rect = (/** @type {number | null} */ n, /** @type {number} */ side) => (n === null ? null : { x: two ? Math.min(spine, spine + side * w) : bounds().left, y: top, width: w, height: h })
     try {
-      closed({ canvas, at: kept, rtl: way < 0, before: two ? rect(now().before, -way) : null, after: rect(now().after, way) })
+      closed({ canvas, at: kept, rtl: way < 0, seen: root.classList.contains('open'), before: two ? rect(now().before, -way) : null, after: rect(now().after, way) })
     } finally {
       end()
     }

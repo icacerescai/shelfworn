@@ -1,6 +1,7 @@
 // Tactile open-book paginated text reader (EPUB, MOBI, AZW3, FB2):
 // Warm paper texture, center fold, stacked page edges, lamp falloff, night paper mode, language-aware hyphenation,
 // sharp selectable text, footnote/link navigation with return stack, and reading place preserved across reflows.
+import { paintText } from './text-picture.js'
 import { paperIn, TASTES } from './light.js'
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
@@ -126,13 +127,15 @@ export function textPageMetrics(viewportWidth, contentWidth, gap) {
  * Opens the paginated text-book reader over `into`, matching the lifecycle contract of `openReader`.
  * @param {Omit<Parameters<typeof import('./reader.js').openReader>[0], 'picture' | 'closed'> & {
  *   keep: ReturnType<typeof import('./keep.js').createKeep>,
- *   closed: (last: import('./reader.js').Last) => void
- * }} how
+ *   closed: (last: import('./reader.js').Last) => void,
+ *   printed?: (last: import('./reader.js').Last) => void,
+ *   comes?: Promise<void>
+ * }} how `printed`: is given its pages as they will be seen, for the volume to open at them; `comes`: once the volume is open, and this is to be seen
  * @returns {ReturnType<typeof import('./reader.js').openReader>}
  */
 export function openTextReader({
   into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {},
-  language = 'en', paper: lent = null, keep, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  language = 'en', paper: lent = null, keep, printed = () => {}, comes = Promise.resolve(), still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
   ensureCss()
   const w = TEXT_WORDS[language] ?? TEXT_WORDS.en
@@ -438,7 +441,8 @@ export function openTextReader({
     stride = metrics.stride
     pagesInChapter = metrics.total
     pageInChapter = Math.max(0, Math.min(pagesInChapter - 1, Math.round(prevFrac * (pagesInChapter - 1))))
-    targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+    // What is laid out while the chapter comes is the wait: the place to open it at stays.
+    if (loaded) targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
     applyTransform()
   }
 
@@ -552,25 +556,30 @@ export function openTextReader({
     if (ended) return
     savePlace()
     if (!lent) paper.close()
-    // Produce a crisp canvas snapshot of the current book page so the 3D volume closes cleanly into the hand.
+    try {
+      closed(picture())
+    } finally {
+      end()
+    }
+  }
+
+  /** @returns {import('./reader.js').Last} what is on the screen now, for the volume to wear */
+  function picture() {
     const rect = sheet.getBoundingClientRect()
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(innerWidth)), height: Math.max(2, Math.round(innerHeight)) })
     const ctx = canvas.getContext('2d')
     if (ctx) {
-      const dark = textTastes.theme === 'dark'
-      const bg = dark ? [28, 26, 23] : paperIn(mode.light).map((v) => Math.round(v * 255))
-      ctx.fillStyle = `rgb(${bg.join(',')})`
+      ctx.fillStyle = root.style.backgroundColor
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillStyle = sheet.style.backgroundColor
       ctx.fillRect(rect.left, rect.top, rect.width, rect.height)
-      ctx.fillStyle = dark ? '#ddd5c7' : '#24201c'
-      ctx.font = `600 18px ${FONTS[textTastes.font]}`
-      ctx.fillText(volume.title.slice(0, 60), rect.left + 32, rect.top + 56, Math.max(40, rect.width - 64))
+      paintText(ctx, flow, viewport)
     }
+    const page = (/** @type {number} */ x, /** @type {number} */ width) => ({ x, y: rect.top, width, height: rect.height })
+    const [left, right] = [page(rect.left, rect.width / 2), page(rect.left + rect.width / 2, rect.width / 2)]
     const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
-    try {
-      closed({ canvas, at: approx, rtl, before: null, after: { x: rect.left, y: rect.top, width: rect.width, height: rect.height } })
-    } finally {
-      end()
-    }
+    const pages = isSpread ? { before: rtl ? right : left, after: rtl ? left : right } : { before: null, after: page(rect.left, rect.width) }
+    return { canvas, at: approx, rtl, seen: root.classList.contains('open'), ...pages }
   }
 
   function end() {
@@ -691,6 +700,8 @@ export function openTextReader({
     const startFrac = savedPlace && typeof savedPlace.fraction === 'number' ? savedPlace.fraction : 0
     applyTheme()
     await loadChapter(startCh, startFrac)
+    if (!ended) printed(picture())
+    await comes
     if (!ended) {
       root.classList.add('open')
       root.focus({ preventScroll: true })

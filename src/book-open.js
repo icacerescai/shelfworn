@@ -29,13 +29,15 @@ export async function bookPictureOf(volume, n, { maxSide = 1280 } = {}) {
  *   openPages: typeof import('./reader/reader.js').openReader,
  *   options: Omit<Parameters<typeof import('./reader/reader.js').openReader>[0], 'picture' | 'closed'>,
  *   keep: ReturnType<typeof import('./reader/keep.js').createKeep>,
- *   closed: (last: import('./reader/reader.js').Last) => void
- * }} how
+ *   closed: (last: import('./reader/reader.js').Last) => void,
+ *   printed: (last: import('./reader/reader.js').Last) => void,
+ *   comes: Promise<void>
+ * }} how `printed`, `comes`: of a book of text, whose pages are only known once they are laid out
  */
-export async function openBookReader({ volume, handheld, openPages, options, keep, closed }) {
+export async function openBookReader({ volume, handheld, openPages, options, keep, closed, printed, comes }) {
   if (volume.mode === 'text') {
     const { openTextReader } = await import('./reader/text-reader.js')
-    return openTextReader({ ...options, keep, closed })
+    return openTextReader({ ...options, keep, closed, printed, comes })
   }
   const session = volume.mode === 'pdf' ? createPdfSession(volume, handheld) : null
   if (session) {

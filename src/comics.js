@@ -29,7 +29,7 @@ import { createVolumeObject } from './volume/volume.js'
  * One that is out of the row, or on its way. `at`: the page it opens at; `held`: a hand is turning it now; `reads`: it was asked to open, each time another; `ready`: all
  * that the reader needs is there; `known`: the page it opens at and the print of its pages are on their way, or there; `near`: it wears the cover made for the hand;
  * `print`: the pages it is open at, for its paper.
- * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, shuts: boolean, lands: boolean }} Out `shuts`, `lands`: it has been heard to shut, and to go back in
+ * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, shuts: boolean, lands: boolean, comes: () => void }} Out `shuts`, `lands`: it has been heard to shut, and to go back in
  */
 
 /** A bound volume with a square glued spine from so many pages on. */
@@ -603,7 +603,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const again = back.find((o) => o.slot === slot && o.item.id === item.id)
     back = back.filter((o) => o !== again)
     /** @type {Out} */
-    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, shuts: true, lands: false }
+    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, shuts: true, lands: false, comes: () => {} }
     out = mine
     beginTake(mine.state)
     mine.lands = false
@@ -697,6 +697,33 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     wake()
   }
 
+  /** Whether it is as good as open: the rest of its way is not seen, and waiting for it is. @param {import('./volume/motion.js').OpenState} s */
+  const nearlyOpen = ({ phase, near, cover, covers }) => phase === 'open' || (phase === 'opening' && near > 0.97 && cover > covers - 0.04)
+  /** The pages of a picture of the reader, for the volume. @param {import('./reader/reader.js').Last} last */
+  function printOf({ canvas, before, after }) {
+    // Not with more pixels than the shelf is drawn with: on a telephone copying them all takes longer than the book does to shut.
+    const k = Math.min(1, stage().size.x / canvas.width)
+    const cut = (/** @type {import('./reader/reader.js').Rect | null} */ r) => {
+      if (!r || r.width < 2 || r.height < 2) return null
+      const paper = Object.assign(document.createElement('canvas'), { width: Math.round(r.width * k), height: Math.round(r.height * k) })
+      paper.getContext('2d')?.drawImage(canvas, r.x, r.y, r.width, r.height, 0, 0, paper.width, paper.height)
+      return paper
+    }
+    return { before: cut(before), after: cut(after) }
+  }
+  /** The table the reader's book lay on goes out around the volume, which is already on its way. @param {import('./reader/reader.js').Last} last */
+  function fadeTable({ canvas, before, after }) {
+    const book = [before, after].filter((r) => r !== null)
+    if (still() || !book.length) return
+    const table = Object.assign(document.createElement('canvas'), { className: 'reader-table', width: Math.ceil(canvas.width / 8), height: Math.ceil(canvas.height / 8) })
+    table.getContext('2d')?.drawImage(canvas, 0, 0, table.width, table.height)
+    const k = innerWidth / canvas.width
+    const [left, top] = [Math.min(...book.map((r) => r.x)) * k, Math.min(...book.map((r) => r.y)) * k]
+    const [right, bottom] = [Math.max(...book.map((r) => r.x + r.width)) * k, Math.max(...book.map((r) => r.y + r.height)) * k]
+    table.style.clipPath = `path(evenodd, 'M0 0H${innerWidth}V${innerHeight}H0Z M${left} ${top}H${right}V${bottom}H${left}Z')`
+    document.body.append(table)
+    void table.animate({ opacity: [1, 0] }, { duration: 160, easing: 'ease-out' }).finished.catch(() => {}).then(() => table.remove())
+  }
   /** The reader takes over: it lies over the volume, open at the same page. @param {Out} o */
   async function read(o) {
     o.ready = false
@@ -717,13 +744,20 @@ export async function createComics({ stage, handheld, wake, words, language, sti
           void keep.put('tastes', to).catch(() => {})
         }
       },
-      closed: (last) => closed(o, last)
+      closed: (last) => closed(o, last),
+      printed(last) {
+        if (over(o, reads)) return
+        o.print = printOf(last)
+        wear(o)
+        wake()
+      },
+      comes: new Promise((resolve) => { o.comes = resolve })
     })
     // That of a book is only asked for now: the person may have gone back meanwhile, and even be opening it again.
     if (over(o, reads)) return opened.end()
     reader = opened
     // Once it is over the shelf, nobody sees the shelf.
-    const root = document.querySelector('.reader')
+    const root = document.querySelector('.reader, .text-reader')
     const mine = reader
     const look = () => {
       if (reader !== mine) return
@@ -745,19 +779,15 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     o.near = 'no'
   }
   /** The reader is closed: the volume has its last picture, is where the reader was, and goes back. @param {Out} o @param {import('./reader/reader.js').Last} last */
-  function closed(o, { canvas, at, rtl, before, after }) {
-    // Not with more pixels than the shelf is drawn with: on a telephone copying them all takes longer than the book does to shut.
-    const k = Math.min(1, stage().size.x / canvas.width)
-    const cut = (/** @type {import('./reader/reader.js').Rect | null} */ r) => {
-      if (!r || r.width < 2 || r.height < 2) return null
-      const paper = Object.assign(document.createElement('canvas'), { width: Math.round(r.width * k), height: Math.round(r.height * k) })
-      paper.getContext('2d')?.drawImage(canvas, r.x, r.y, r.width, r.height, 0, 0, paper.width, paper.height)
-      return paper
-    }
+  function closed(o, last) {
+    const { at, rtl, before, seen } = last
     reader = null
+    // The person went back before there was a page to read: what is seen is the volume, which turns round where it is.
+    if (!seen) return shut(o)
     o.at = at
     o.two = before !== null || innerWidth > innerHeight * TWO
-    o.print = { before: cut(before), after: cut(after) }
+    o.print = printOf(last)
+    fadeTable(last)
     o.shuts = false
     if (objects.get(o.item.id)?.rtl !== rtl) {
       drop(o.item.id) // turned a moment ago, and not made again yet
@@ -798,7 +828,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       if (stepThickness(entry, entry.target, dt, still())) moving = true
     }
     for (const o of outs()) {
-      if (reader && o === out) continue
+      if (reader && o === out && o.state.phase === 'open') continue // it lies under the reader
       if (still()) for (let i = 0; i < 400 && stepOpen(o.state, 0.05, o.held); i++); // at once
       else if (stepOpen(o.state, dt, o.held)) moving = true
       sounds(o)
@@ -818,7 +848,9 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       return false
     })
     if (back.length !== was) moving = true
-    if (out?.ready && !reader && out.state.phase === 'open') {
+    if (out && nearlyOpen(out.state)) out.comes()
+    // That of a book of text is made as its cover opens: its pages are for the volume first.
+    if (out?.ready && !reader && (out.item.volume.mode === 'text' || nearlyOpen(out.state))) {
       const [o, { reads }] = [out, out]
       void read(o).catch((error) => {
         console.error(error)
