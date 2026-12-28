@@ -1,0 +1,121 @@
+// The pages a large volume is unpacked into for a while: volumes read at the same time leave each other's alone.
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { closeSync, openSync, readSync } from 'node:fs'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { gzipSync } from 'node:zlib'
+import sharp from 'sharp'
+import { bundleLibrary } from '../android/web/build.mjs'
+
+const root = await mkdtemp(join(tmpdir(), 'shelfworn-unpack-'))
+// Its own folder for what is temporary: an open Shelfworn may have volumes in the real one.
+process.env.TEMP = process.env.TMP = root
+const { openBook } = await import('../server/library/comics/volume.mjs')
+after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }))
+
+const jpg = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#e0c8a8' } }).jpeg().toBuffer()
+
+/** @param {[string, Buffer][]} items */
+function tar(items) {
+  const parts = items.flatMap(([name, data]) => {
+    const head = Buffer.alloc(512)
+    head.write(name)
+    head.write('0000644\0', 100)
+    head.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124)
+    head.write('0', 156)
+    head.write('ustar\0', 257)
+    head.write('00', 263)
+    head.fill(' ', 148, 156)
+    head.write(`${head.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148)
+    return [head, data, Buffer.alloc((512 - (data.length % 512)) % 512)]
+  })
+  return Buffer.concat([...parts, Buffer.alloc(1024)])
+}
+
+/** A compressed volume large enough to be unpacked whole. Its pages are a picture with noise after it. @param {string} name */
+async function large(name, pages = 6, megabytes = 3) {
+  const made = Array.from({ length: pages }, () => Buffer.concat([jpg, randomBytes(megabytes << 20)]))
+  const path = join(root, name)
+  await writeFile(path, gzipSync(tar(made.map((bytes, i) => [`${String(i + 1).padStart(3, '0')}.jpg`, bytes])), { level: 1 }))
+  return { path, pages: made }
+}
+
+/** Reads two late pages of each of three volumes, all asked for at once. @param {typeof import('../server/library/comics/volume.mjs').openBook} open @param {string} [from] what the paths begin with */
+async function together(open, from = root) {
+  const made = await Promise.all(['one.cbt', 'two.cbt', 'three.cbt'].map((name) => large(name)))
+  const books = await Promise.all(['one.cbt', 'two.cbt', 'three.cbt'].map((name) => open(`${from}/${name}`, name)))
+  const read = await Promise.allSettled(books.flatMap((book) => [book.page(5), book.page(4)]))
+  assert.deepEqual(read.map((r) => (r.status === 'fulfilled' ? 'read' : r.reason.code ?? String(r.reason))), Array(6).fill('read'))
+  for (const [i, r] of read.entries()) if (r.status === 'fulfilled') assert.ok(made[i >> 1].pages[i % 2 ? 4 : 5].equals(r.value.bytes), `page of volume ${i >> 1}`)
+}
+
+test('large volumes opened at the same time are all unpacked', () => together(openBook))
+
+/** What a WebView keeps files in, as far as the library asks of it. */
+function folderInMemory() {
+  /** @type {Map<string, any>} */
+  const inside = new Map()
+  const gone = () => { throw new DOMException('gone', 'NotFoundError') }
+  let removed = false
+  /** @type {any} */
+  const folder = {
+    kind: 'directory',
+    remove() { removed = true; for (const one of inside.values()) one.remove() },
+    entries: async function* () { yield* [...inside] },
+    async getDirectoryHandle(/** @type {string} */ name, { create = false } = {}) {
+      if (!inside.has(name) && create && !removed) inside.set(name, folderInMemory())
+      return inside.get(name) ?? gone()
+    },
+    async getFileHandle(/** @type {string} */ name, { create = false } = {}) {
+      if (!inside.has(name) && create && !removed) {
+        let bytes = new Uint8Array()
+        inside.set(name, {
+          kind: 'file', remove() {}, getFile: async () => new Blob([bytes]),
+          createWritable: async () => ({ write: async (/** @type {Uint8Array} */ all) => void (bytes = Uint8Array.from(all)), close: async () => {} })
+        })
+      }
+      return inside.get(name) ?? gone()
+    },
+    async removeEntry(/** @type {string} */ name) {
+      (inside.get(name) ?? gone()).remove()
+      inside.delete(name)
+    }
+  }
+  return folder
+}
+
+test('on Android too', async () => {
+  const outfile = join(root, 'phone.mjs')
+  await bundleLibrary(fileURLToPath(new URL('fixtures/comics-library.js', import.meta.url)), outfile)
+  /** @type {typeof import('./fixtures/comics-library.js')} */
+  const phone = await import(pathToFileURL(outfile).href)
+  const wasm = new Uint8Array(await readFile(new URL('../server/library/comics/vendor/shelfworn-archive.wasm', import.meta.url)))
+  phone.setWasmBinaryLoader(async () => wasm)
+  phone.setSyncFileReader((path, from, length) => {
+    const file = openSync(join(root, path), 'r')
+    try {
+      const bytes = Buffer.alloc(length)
+      return bytes.subarray(0, readSync(file, bytes, 0, length, from))
+    } finally {
+      closeSync(file)
+    }
+  })
+  phone.use({
+    store: { get: async () => undefined, put: async () => {}, move: async () => {}, remove: async () => {} },
+    music: {
+      list: async () => [],
+      stat: async (path) => stat(join(root, path)).then((s) => ({ dir: false, size: s.size, mtime: Math.round(s.mtimeMs) })),
+      read: async (path, from, length) => {
+        const all = await readFile(join(root, path))
+        return { bytes: new Uint8Array(all.subarray(from, from + length)), size: all.length }
+      }
+    }
+  })
+  const files = folderInMemory()
+  Object.defineProperty(globalThis.navigator, 'storage', { configurable: true, value: { getDirectory: async () => files } })
+  await together(/** @type {any} */ (phone.openBook), '')
+})
