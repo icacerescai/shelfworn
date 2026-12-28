@@ -129,8 +129,11 @@ async function look(phone) {
         const { out, holds } = w.cds.comics.state()
         const root = document.querySelector('.reader')
         const waits = out && (holds === 'moving' || holds === 'reading') && (out.phase === 'held' || out.phase === 'open') && !root?.classList.contains('open')
-        w.stood = waits ? (w.stood ?? performance.now()) : null
-        if (w.stood) w.longest = Math.max(w.longest ?? 0, performance.now() - w.stood)
+        const time = performance.now()
+        // It is only looked at with each picture: the wait began at most that long before it is seen here.
+        w.stood = waits ? (w.stood ?? w.looked ?? time) : null
+        w.looked = time
+        if (w.stood) w.longest = Math.max(w.longest ?? 0, time - w.stood)
         if (document.querySelector('#waits.on')) w.flashed = true
         requestAnimationFrame(look)
       }
@@ -146,7 +149,7 @@ async function look(phone) {
     await wait(300)
     const fast = await page.evaluate(() => { const { longest, flashed } = /** @type {any} */ (window); return { longest: Math.round(longest), flashed: Boolean(flashed) } })
     // On a machine where even this one takes long, it is right to say so.
-    is(!fast.flashed || fast.longest > 380, 'a book that opens fast does not flash that it is opening', fast)
+    is(!fast.flashed || fast.longest >= 400, 'a book that opens fast does not flash that it is opening', fast)
     // And here all of them work, or that nothing sounds below would say nothing.
     await clear()
     await page.keyboard.press('ArrowRight')
