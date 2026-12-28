@@ -24,3 +24,23 @@ test('both inks read on the cream and on the panels', () => {
   }, 0)
   for (const ink of [INK, FAINT]) for (const ground of [CREAM, PANEL]) assert.ok((bright(ground) + 0.05) / (bright(ink) + 0.05) >= 4.5, `${ink} on ${ground}`)
 })
+
+test('every colour of the page has a name: none is written below where they are given', async () => {
+  for (const file of ['public/style.css', 'src/reader/reader.css', 'android/web/android.css']) {
+    const css = (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n')
+    const [start, end] = ['/* theme */', '/* end of theme */'].map((mark) => css.indexOf(mark))
+    const below = (start < 0 ? css : css.slice(0, start) + css.slice(end)).replace(/\/\*[\s\S]*?\*\//g, '')
+    // What is on the page only: a mask has no colour, only how much there is; and the names themselves are the theme's.
+    const written = [...below.matchAll(/([\w-]+)\s*:\s*([^;{}]*)(?=[;}])/g)].filter(([, what, value]) => !/mask/.test(what) && /rgba?\(\s*\d|#[0-9a-f]{3,8}\b|\b(white|black)\b(?!-)/i.test(value)).map(([whole]) => whole)
+    assert.deepEqual(written, file === 'public/style.css' ? ['--edge: inset 0 0 0 1px #c9b683'] : [], file)
+  }
+})
+
+test('each name has its value in dark, and what is read turns over in light', async () => {
+  const css = await readFile(new URL('../public/style.css', import.meta.url), 'utf8')
+  const [dark, light] = css.slice(css.indexOf('/* theme */'), css.indexOf('/* end of theme */')).split(':root[data-theme="light"] {')
+  const names = (/** @type {string} */ block) => new Set([...block.matchAll(/(--[\w-]+):/g)].map((m) => m[1]))
+  for (const name of names(light)) assert.ok(names(dark).has(name), `${name} has no dark`)
+  const same = [...names(dark)].filter((name) => !names(light).has(name))
+  assert.deepEqual(same, ['--pink'], 'the brand is the same in both')
+})
