@@ -319,7 +319,20 @@ test('what the browser does not deliver between the page and its library is aske
     const { body, type } = await page.ask('/api/comics/folders', 'POST', '{}')
     assert.deepEqual([body.length, body[0], type], [1000, 7, 'image/jpeg'])
     assert.deepEqual([loses.length, done], [0, ['/api/albums', '/api/comics/folders']])
-    await new Promise((resolve) => setTimeout(resolve, 20)) // the library is told that it came, and keeps it no more
+    // It is kept until the page says that it came, and no longer: a large picture would stay in memory.
+    const [api, answers] = [new globalThis.BroadcastChannel('api'), new globalThis.BroadcastChannel('api check')]
+    let heard = 0
+    answers.onmessage = () => void heard++
+    const again = async () => {
+      api.postMessage({ ask: 'check 1', url: '/api/comic/1/0', method: 'GET', body: '' })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return [heard, done.filter((url) => url === '/api/comic/1/0').length]
+    }
+    assert.deepEqual([await again(), await again()], [[1, 1], [2, 1]])
+    api.postMessage({ came: 'check 1' })
+    assert.deepEqual(await again(), [3, 2])
+    api.postMessage({ came: 'check 1' })
+    await new Promise((resolve) => setTimeout(resolve, 20))
   } finally {
     for (const one of all) one.close()
     globalThis.BroadcastChannel = real
