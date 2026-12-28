@@ -40,7 +40,8 @@ try {
     await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = false }, i)
     await new Promise((resolve) => setTimeout(resolve, 120))
   }
-  const menuClosed = () => page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open && document.querySelector('#menu .section-tab')?.getAttribute('aria-current') === 'page', { timeout: 10000 })
+  /** It is closed, and has been told so: what it does then is done. */
+  const menuClosed = () => page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open, { timeout: 10000 }).then(() => new Promise((resolve) => setTimeout(resolve, 60)))
 
   // 1. First-run 4-step tutorial: appears once on a fresh profile, advances on real actions, can be skipped and repeated.
   await page.waitForFunction(() => !/** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden, { timeout: 10000 })
@@ -214,6 +215,7 @@ try {
   // 5. Desktop captures (1280x720) in EN and ES across all sections, Level 2, controller focus, and "?" shelf.
   for (const lang of ['en', 'es']) {
     await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
+    assert.equal(await page.$eval('#menu .section-tab', (e) => e.getAttribute('aria-current')), 'page', 'opened again, it is at its first section')
     await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[2]).click())
     await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.querySelector('#menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 10000 })
     await page.click(`#menu .menu-help .language [data-key=${lang}]`)
