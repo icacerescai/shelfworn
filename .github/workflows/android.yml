@@ -186,7 +186,6 @@ jobs:
           - { losing: update, android: 36 }
           - { losing: moves, android: 36 }
           - { losing: again, android: 36 }
-          - { losing: update, android: 30 }
     env: { ANDROID: '${{ matrix.android }}' }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -223,6 +222,52 @@ jobs:
         if: ${{ always() }}
         with:
           name: android-device-folder-${{ matrix.losing }}-${{ matrix.android }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The same on Android 11, where a telephone lost it: its emulator has a WebView too old for the page, so without it.
+  folder-11:
+    if: ${{ inputs.folder }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: { ANDROID: '30' }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - name: Chosen, updated, and turned off and on
+        run: |
+          adb=$ANDROID_HOME/platform-tools/adb apk=android/app/build/outputs/apk
+          tries() { "$adb" shell am instrument -w "$@" dev.shelfworn.app.debug.test/androidx.test.runner.AndroidJUnitRunner | tee shots/said.txt; grep -q '^OK (1 test)' shots/said.txt; }
+          "$adb" install -r "$apk/debug/app-debug.apk"
+          "$adb" install -r "$apk/androidTest/debug/app-debug-androidTest.apk"
+          tries -e leave true -e class dev.shelfworn.android.PermissionTest#aFolderChosenAgainIsKeptForGoodAgain
+          sleep 12
+          "$adb" install -r "$apk/debug/app-debug.apk"
+          "$adb" shell dumpsys activity permissions | grep -A4 externalstorage || true
+          tries -e before true -e class dev.shelfworn.android.PermissionTest#whatWasChosenBeforeIsStillKept
+          "$adb" reboot
+          "$adb" wait-for-device
+          until [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+          sleep 15
+          tries -e before true -e class dev.shelfworn.android.PermissionTest#whatWasChosenBeforeIsStillKept
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-folder-11
           path: shots/
           if-no-files-found: ignore
           retention-days: 14

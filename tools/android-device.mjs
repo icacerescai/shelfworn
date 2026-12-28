@@ -132,6 +132,12 @@ async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
   await shell(`input tap ${x} ${y}`)
   await wait(900)
 }
+/** Whose the telephone's own files are: it gives the permission of a folder. */
+const PROVIDER = 'com.android.externalstorage'
+/** What Android holds for the app: `kept` stays when the app ends, and one that is not kept goes with it. */
+const grants = async () => (await shell('dumpsys activity permissions')).split('UriPermission{').slice(1)
+  .filter((one) => new RegExp(`targetPkg=${APP.replaceAll('.', '\\.')}\\s`).test(one))
+  .map((one) => ({ uri: /content:\/\/\S+/.exec(one)?.[0] ?? '', kept: /persisted=0x[1-9a-f]/.test(one) }))
 /** What Android itself knows of the music: what its lock screen and a headset go by. */
 async function session() {
   const all = await shell('dumpsys media_session')
@@ -387,6 +393,40 @@ try {
     assert.equal(await page(() => Boolean(document.getElementById('tutorial')?.hidden)), true, 'existing users are not forced into the tutorial on update')
     assert.equal(await page(() => Boolean(document.getElementById('help-button'))), true, 'existing users still get the ? help button')
     assert.equal(await page('document.documentElement.lang'), 'es')
+    if (comics) {
+      // Android forgets the permission, as when Files renames the folder: nothing of what the app knows is lost, it says what
+      // happened, and one button and Android's own two put it right for good.
+      await shell(`pm clear ${PROVIDER}`)
+      const again = async () => {
+        await shell(`am force-stop ${APP}`)
+        await wait(1000)
+        await start()
+        await connect()
+        await until(async () => (await state()).shown, 'the shelf', 60000)
+      }
+      await again()
+      assert.deepEqual(await grants(), [])
+      const note = () => page(() => { const on = document.getElementById('note')?.classList.contains('on'); const act = document.getElementById('note-act'); return on && !act?.hidden && { says: document.getElementById('note-says')?.textContent, act: act?.textContent } })
+      const said = await until(note, 'what happened to the folder, and the button')
+      assert.match(said.says, /Android ya no deja leer .*Shelfworn/)
+      assert.equal(said.act, 'Elegirla otra vez')
+      await shot('04b-no-permission')
+      const troubles = async () => [...(await asked('/api/library', {})).folders, ...(await asked('/api/comics', {})).folders].map((f) => f.trouble)
+      await until(async () => (await troubles()).every((trouble) => trouble === 'closed'), 'both to say it')
+      assert.deepEqual([await knows(), await comicsRead()], [known, comics], 'without the permission it forgot something')
+      await page(() => { const w = /** @type {any} */ (window); void w.cds.player.play(w.cds.albums.find((/** @type {any} */ a) => a.artist === '000 Device').id) })
+      await until(async () => /La canción sigue ahí/.test((await note()).says ?? ''), 'why the song does not sound')
+      await shot('04c-no-permission-song')
+      await tap(await middle('#note-act'))
+      await tapOn(/^use this folder$/i) // it opened at the folder itself
+      await tapOn(/^allow$/i)
+      await until(async () => (await troubles()).every((trouble) => trouble === null), 'the folder, read again')
+      assert.ok((await grants()).every(({ kept }) => kept), 'the permission goes when the app ends')
+      await again()
+      assert.equal((await grants()).length, 1, 'the permission went when the app ended')
+      assert.deepEqual([await troubles(), await knows(), await comicsRead()], [[null, null], known, comics])
+      ok('without the permission of its folder it says so and keeps everything, and one button has it chosen again for good')
+    }
     await wait(3000)
     await shot('04-updated')
     // By artist again, for what follows: the disc to listen to comes first there.
@@ -397,11 +437,6 @@ try {
 
   // --- The permission of the folder, and what can take it away -------------------------------------------------
   if (PERMISSION) {
-    const PROVIDER = 'com.android.externalstorage'
-    /** What Android holds for the app: `kept` stays when the app ends, and one that is not kept goes with it. */
-    const grants = async () => (await shell('dumpsys activity permissions')).split('UriPermission{').slice(1)
-      .filter((one) => one.includes(`targetPkg=${APP}\n`) || one.includes(`targetPkg=${APP} `) || one.includes(`targetPkg=${APP}\r`))
-      .map((one) => ({ uri: /content:\/\/\S+/.exec(one)?.[0] ?? '', kept: /persisted=0x[1-9a-f]/.test(one) }))
     const said = async (/** @type {string} */ when) => {
       const all = await grants()
       console.log(`    ${when}: ${all.map(({ uri, kept }) => `${decodeURIComponent(uri)} ${kept ? 'kept' : 'for now'}`).join(', ') || 'no permission at all'}`)
@@ -493,6 +528,7 @@ try {
       if (!(await onScreen(/^Rename$/))) await tapOn(/^More options$/)
       await tapOn(/^Rename$/)
       await shell('input keyevent 123; input text 9')
+      await wait(3000) // the keyboard comes, and moves what is there
       await shot('22-files-rename')
       await tapOn(/^(OK|Rename)$/)
       await wait(2000)

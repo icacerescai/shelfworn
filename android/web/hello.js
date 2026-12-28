@@ -33,6 +33,23 @@ function keep(saved) {
   for (const path of saved) chosen.delete(path)
   return tell('keep', { paths: [...new Set([...saved, ...chosen])] })
 }
+/**
+ * A folder chosen again, because Android forgot its permission or it has another place now. The same one keeps its path, and
+ * with it all that is known of what it has; another one takes its place among the music's and the comics'.
+ */
+answerHere('/api/library/again', async ({ path }) => {
+  const got = await tell('choose', { at: path })
+  if (!got.path) return got
+  chosen.add(got.path)
+  for (const url of ['/api/library', '/api/comics']) {
+    const paths = pathsOf(await toLibrary(url, {}))
+    if (!paths.includes(path)) continue
+    if (got.path === path) await toLibrary(`${url}/refresh`, {})
+    else await toLibrary(`${url}/folders`, { folders: paths.map((p) => (p === path ? got.path : p)) })
+  }
+  await keep([...pathsOf(await toLibrary('/api/library', {})), ...pathsOf(await toLibrary('/api/comics', {}))])
+  return got
+})
 answerHere('/api/library/folders', async (how) => {
   const said = await toLibrary('/api/library/folders', how)
   await keep([...pathsOf(said), ...pathsOf(await toLibrary('/api/comics', {}))])

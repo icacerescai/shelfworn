@@ -14,6 +14,7 @@ import { unpackProgressOf } from './unpack-cache.mjs'
 import { openBook } from './volume.mjs'
 
 /** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `kind` is `'comic'` or `'book'`; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
+/** @typedef {{ name: string, why: 'others' | 'broken' | 'protected' | 'tooLarge' | 'cloud' }} Left */
 /**
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, volumes?: number, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number, left?: Left[] }[] }} Status
@@ -24,10 +25,10 @@ import { openBook } from './volume.mjs'
 const READER = 6 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
-const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
 const NAMED = 8 // files left out that are named, for each reason
 /** What the status calls each reason. */
 const WHY = /** @type {const} */ ({ other: 'others', broken: 'broken', protected: 'protected', too_large: 'tooLarge' })
+const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
 
 /** Formats that are comics or books wherever they are. A picture, a PDF or a plain archive can be a disc's. */
 const ALWAYS_READ = /\.(cbz|cbr|cb7|cbt|cba|epub)$/i
@@ -115,9 +116,9 @@ function imageFoldersFrom(loose, archives, root) {
   }
   return folders
 }
-const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathKey(path)).digest('hex').slice(0, 16)
 /** @param {string} root @param {string} path @param {Left['why']} why @returns {Left} */
 const leftOut = (root, path, why) => ({ name: path.slice(root.length).replaceAll('\\', '/').replace(/^\/+/, ''), why })
+const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathKey(path)).digest('hex').slice(0, 16)
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
 const ordered = (a, b) => collator.compare(a.series, b.series) || (a.number ?? -1) - (b.number ?? -1) || collator.compare(a.title, b.title) || (a.id < b.id ? -1 : 1)
@@ -226,7 +227,10 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const others = theirs.filter((f) => f.kind === 'image')
       const loose = theirs.filter((f) => f.kind === 'cue')
       const imageDirs = imageFoldersFrom(loose, [...archives, ...others], root)
-      const here = [...archives, ...imageDirs]
+      const shut = got.closed.some((dir) => pathKey(dir) === pathKey(root))
+      // Nobody is let in, and all that was in it is still there: it stays on the shelf until it is known to be gone.
+      const were = shut ? [...known].flatMap(([path, { size, mtime }]) => (isIn(pathKey(path), pathKey(root)) ? [/** @type {import('../scan.mjs').FileRecord} */ ({ path, root, size, mtime, kind: 'audio' })] : [])) : []
+      const here = [...archives, ...imageDirs, ...were]
       files.push(...here.filter((f) => !f.cloud))
       found.set(root, {
         // A folder of music is looked into for comics too: with none there, nothing is wrong.

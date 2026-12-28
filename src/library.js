@@ -150,6 +150,20 @@ function firstController(time) {
 }
 watchControllers(firstController)
 
+/**
+ * The button that chooses a lost folder again, where that is what gives the permission: on a telephone. Elsewhere, none.
+ * @param {Words} words @param {string} path @param {boolean} busy @param {(path: string | null) => void} then with the folder chosen, or null when it could not be asked for
+ */
+export function againFor(words, path, busy, then) {
+  if (!('choose_again' in words)) return []
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'solid', disabled: busy, textContent: String(words.choose_again) })
+  button.addEventListener('click', async () => {
+    const got = await ask('/again', { path }).catch(() => null)
+    if (got?.path || !got) then(got?.path ?? null)
+  })
+  return [button]
+}
+
 function draw() {
   $('folders').replaceChildren(...lines.map((line) => {
     const [item, label, box, name, says] = ['li', 'label', 'input', 'span', 'small'].map((tag) => document.createElement(tag))
@@ -162,7 +176,10 @@ function draw() {
     says.textContent = line.says
     says.classList.toggle('wrong', line.wrong)
     label.append(box, name, says)
-    item.append(label)
+    item.append(label, ...(line.lost ? againFor(words, line.path, busy, (path) => {
+      if (path) void follow(++turn, onScreen)
+      else failed(words.failed_picker, () => {})
+    }) : []))
     return item
   }))
   for (const id of ['choose', 'browse', 'path', 'again']) $(id).toggleAttribute('disabled', busy)
@@ -221,7 +238,7 @@ function lineOf({ path, trouble, closed, skipped = [] }) {
   return { path, on: true, says: [problem, ...links].filter(Boolean).join(' '), wrong: Boolean(trouble || links.length), lost: trouble === 'away' || trouble === 'closed', empty: trouble === 'empty' }
 }
 
-/** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<{ phase: string, volumes: number, folders: unknown[] } | null>} */
+/** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<{ phase: string, volumes: number, folders: { path: string, volumes?: number }[] } | null>} */
 const comicsTold = () => fetch('/api/comics', { method: 'POST', body: '{}' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
 /** What is added here is looked through for comics and books too, as the panel says, beside the folders they have. @param {string[]} added */
 async function shareWithComics(added) {
@@ -276,6 +293,7 @@ async function follow(mine, version, closeIfSame = false) {
       savedFolders = s.folders.map((f) => f.path.toLowerCase())
       lines = s.folders.map(lineOf)
       draw()
+      void sayVolumes(mine)
       $('look').hidden = true
       if (s.discs && s.version !== version) return location.reload()
       if (s.discs && closeIfSame && version !== null) return dialog.close()
@@ -293,7 +311,6 @@ async function follow(mine, version, closeIfSame = false) {
 }
 
 let following = false
-      void sayVolumes(mine)
 /** Says how the lookups go for as long as the panel is open and they are on. */
 async function followLookups() {
   if (following) return
@@ -338,6 +355,7 @@ export async function openMusic(to, version) {
     if (version === null) $('music-title').focus()
   }
   void followLookups()
+  void sayVolumes(mine)
   if (status.phase === 'looking' || status.phase === 'reading') return follow(mine, version)
   if (status.phase !== 'new') return version === null && say(words.no_music)
   // The first time: what there is, to be confirmed with a click.
@@ -355,7 +373,6 @@ export async function openMusic(to, version) {
   // time with nothing found it stays on the heading: there is more than one way on, and Enter is to take none of them.
   const unmoved = [document.body, dialog, $(version === null ? 'music-title' : 'choose')].includes(/** @type {HTMLElement} */ (document.activeElement))
   if (!busy && unmoved && (any || version !== null)) $(any ? 'done' : document.body.classList.contains('controller-connected') ? 'browse' : 'choose').focus()
-  void sayVolumes(mine)
 }
 
 /** The discs on screen when the panel was opened. @type {number | null} */

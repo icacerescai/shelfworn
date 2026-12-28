@@ -1,6 +1,6 @@
 // Where the comics and manga are: a panel with their folders, how the reading of them goes, and what was skipped and why.
 // It is like the music's, and apart from it: neither has to be there for the other.
-import { fill } from './library.js'
+import { againFor, fill } from './library.js'
 
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 /** @typedef {import('../server/library/comics/shelf.mjs').Status} Status */
@@ -53,7 +53,7 @@ function createPanel() {
   let words
   /** @type {Parameters<typeof openComicFolders>[1]} */
   let how
-  /** @type {{ path: string, on: boolean, says: string, wrong: boolean }[]} */
+  /** @type {{ path: string, on: boolean, says: string, wrong: boolean, lost?: boolean }[]} */
   let lines = []
   let [busy, turn, volumes] = [false, 0, 0]
   /** The folders the server has. @type {string[]} */
@@ -82,7 +82,10 @@ function createPanel() {
         line.on = box.checked
         draw()
       })
-      return make('li', {}, make('label', {}, box, make('span', { textContent: line.path }), make('small', { textContent: line.says, className: line.wrong ? 'wrong' : '' })))
+      return make('li', {}, make('label', {}, box, make('span', { textContent: line.path }), make('small', { textContent: line.says, className: line.wrong ? 'wrong' : '' })), ...(line.lost ? againFor(words, line.path, busy, (path) => {
+        if (path) void follow(++turn, false)
+        else says.textContent = words.failed_picker
+      }) : []))
     }))
     for (const e of [choose, browse, path, again, done]) e.toggleAttribute('disabled', busy)
     again.hidden = !saved.length
@@ -102,7 +105,7 @@ function createPanel() {
   function take(told) {
     how.told(told)
     volumes = told.volumes
-    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge) }))
+    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge), lost: folder.trouble === 'away' || folder.trouble === 'closed' }))
   }
   /** Follows the reading until it ends. @param {number} mine @param {boolean} shows whether the person waits to see them */
   async function follow(mine, shows) {
