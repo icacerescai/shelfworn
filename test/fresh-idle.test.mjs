@@ -95,6 +95,8 @@ function installPage() {
       observers.add(this)
     }
     observe(/** @type {any} */ target, /** @type {MutationObserverInit} */ opts = {}) {
+      // As in a browser: one that asks for attributes in no way is told of none.
+      if (!opts.attributes && !opts.attributeFilter && !opts.attributeOldValue) return
       this.targets.set(target, { filter: opts.attributeFilter ? new Set(opts.attributeFilter) : null, old: Boolean(opts.attributeOldValue) })
     }
     disconnect() { this.targets.clear(); observers.delete(this) }
