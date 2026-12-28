@@ -1,5 +1,5 @@
 ; The portable: one file. The first time it unpacks the program beside itself, in Shelfworn-data\app, and from then on
-; it only opens it. electron-builder's own portable unpacks everything to %TEMP% each time it is opened: see docs/portable.md.
+; it only opens it. electron-builder's own portable unpacks everything to %TEMP% each time it is opened: see docs/building.md.
 ; It waits for nothing and is not there while the program runs, so that a newer one can be put in its place.
 !include "common.nsh"
 !include "MUI2.nsh"

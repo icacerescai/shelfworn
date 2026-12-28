@@ -49,6 +49,61 @@ test('on a drive that gets another letter, what is kept follows it, and what is 
   assert.deepEqual(moved(null, 'e:', 'f:'), null)
 })
 
+test('what could not be read when the letter changed follows it the next time, whatever the letter is by then', async (t) => {
+  const data = await mkdtemp(join(tmpdir(), 'shelfworn-portable-'))
+  t.after(() => rm(data, { recursive: true, force: true }))
+  const put = (/** @type {string} */ name, /** @type {any} */ value) => writeFile(join(data, name), JSON.stringify(value))
+  const get = async (/** @type {string} */ name) => JSON.parse(await readFile(join(data, name), 'utf8'))
+  const write = (/** @type {string} */ path, /** @type {string} */ text) => writeFile(path, text)
+  /** Says that one is held, however many times it is asked. @param {string} name */
+  const held = (name) => async (/** @type {string} */ path) => {
+    if (path === join(data, name)) throw Object.assign(new Error('held'), { code: 'EBUSY' })
+    return readFile(path, 'utf8')
+  }
+  await put('settings.json', { folders: ['E:\\Music'] })
+  await put('comics.json', { folders: ['E:\\Comics'] })
+  await followDrive(data, 'E:\\', write)
+
+  await followDrive(data, 'F:\\', write, held('comics.json'))
+  assert.deepEqual([(await get('settings.json')).folders, (await get('comics.json')).folders], [['F:\\Music'], ['E:\\Comics']])
+  await followDrive(data, 'G:\\', write)
+  assert.deepEqual([(await get('settings.json')).folders, (await get('comics.json')).folders], [['G:\\Music'], ['G:\\Comics']])
+
+  // The one that says which letter it had is no different: until it is read, nothing is taken for done.
+  await followDrive(data, 'H:\\', write, held('drive.json'))
+  assert.deepEqual((await get('settings.json')).folders, ['G:\\Music'])
+  await followDrive(data, 'H:\\', write)
+  assert.deepEqual([(await get('settings.json')).folders, (await get('comics.json')).folders], [['H:\\Music'], ['H:\\Comics']])
+})
+
+test('what a person said a volume is, a book or a comic, is still so with another letter', { skip: process.platform !== 'win32' }, async (t) => {
+  const data = await mkdtemp(join(tmpdir(), 'shelfworn-portable-'))
+  t.after(async () => { ownDrive(''); await rm(data, { recursive: true, force: true }) })
+  const write = (/** @type {string} */ path, /** @type {string} */ text) => writeFile(path, text)
+  /** The shelf of a portable that is opened on a drive, as main.mjs opens it. @param {string} drive @param {boolean} [own] */
+  const opened = async (drive, own = true) => {
+    await followDrive(data, `${drive}\\`, write)
+    ownDrive(own ? drive.toLowerCase() : '')
+    const path = `${drive}\\Comics\\Tomo 01.cbz`
+    const comics = await openComics({ data, scan: async (/** @type {string} */ root) => ({ files: [{ path, root, size: 5, mtime: 7, kind: 'audio' }], closed: [], away: false, skipped: [] }) })
+    await comics.refresh()
+    await comics.settled()
+    return comics
+  }
+  await writeFile(join(data, 'comics.json'), JSON.stringify({ folders: ['E:\\Comics'] }))
+  await writeFile(join(data, 'comics-index.json'), JSON.stringify({ reader: READER, files: { 'E:\\Comics\\Tomo 01.cbz': { size: 5, mtime: 7, series: 'Tomo', number: 1, title: '', pages: 3, rtl: null, kind: 'comic' } } }))
+  const before = await opened('E:')
+  assert.equal(before.volumes[0].kind, 'comic')
+  await before.setKind(before.volumes[0].id, 'book')
+  await before.close()
+  const after = await opened('F:')
+  assert.deepEqual(after.volumes.map((/** @type {any} */ v) => [v.id, v.kind]), [[before.volumes[0].id, 'book']])
+  await after.close()
+  const lost = await opened('G:', false)
+  assert.equal(lost.volumes[0].kind, 'comic', 'made of the letter too, the id would be another: this check sees it')
+  await lost.close()
+})
+
 test('what is on the drive of a portable keeps its id with another letter, and on a PC nothing changes', (t) => {
   t.after(() => ownDrive(''))
   assert.equal(pathId('E:\\Music\\A'), pathKey('E:\\Music\\A'))

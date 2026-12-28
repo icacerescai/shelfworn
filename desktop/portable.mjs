@@ -38,24 +38,44 @@ export function moved(kept, from, to) {
   }
 }
 
-/**
- * A USB drive gets another letter on another PC: the folders chosen on it are looked for where it is now.
- * @param {string} data @param {string} home @param {(path: string, text: string) => Promise<void>} write
- */
-export async function followDrive(data, home, write) {
-  const now = driveOf(home)
-  const mark = join(data, 'drive.json')
-  const read = async (/** @type {string} */ path) => { try { return JSON.parse(await readFile(path, 'utf8')) } catch { return null } }
-  const was = (await read(mark))?.drive
-  if (was === now) return false
-  const follow = typeof was === 'string' && was !== '' && now !== ''
-  if (follow) {
-    for (const name of ['settings.json', 'library.json', 'comics.json', 'comics-index.json']) {
-      const kept = await read(join(data, name))
-      if (kept) await write(join(data, name), JSON.stringify(moved(kept, was, now)))
+const FOLLOW = ['settings.json', 'library.json', 'comics.json', 'comics-index.json']
+/** What is kept in a file; null where there is none, or it is damaged. One that an antivirus holds is tried again, and is an error if it goes on. @param {string} path @param {(path: string) => Promise<string>} read @returns {Promise<any>} */
+async function keptIn(path, read) {
+  for (let tries = 0; ; tries++) {
+    try { return JSON.parse(await read(path)) } catch (error) {
+      if (error instanceof SyntaxError || /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return null
+      if (tries > 2) throw error
+      await new Promise((resolve) => setTimeout(resolve, 50 * 2 ** tries))
     }
   }
+}
+
+/**
+ * A USB drive gets another letter on another PC: the folders chosen on it are looked for where it is now. One of the files that
+ * could not be read or written is left for the next time, with the letter that is in it.
+ * @param {string} data @param {string} home @param {(path: string, text: string) => Promise<void>} write @param {(path: string) => Promise<string>} [read]
+ * @returns {Promise<boolean>} whether there was anything to follow
+ */
+export async function followDrive(data, home, write, read = (path) => readFile(path, 'utf8')) {
+  const now = driveOf(home)
+  const mark = join(data, 'drive.json')
+  /** @type {{ drive?: string, left?: Record<string, string> } | null | undefined} `left`: the letter that is still in a file */
+  const was = await keptIn(mark, read).catch(() => undefined)
+  if (!now || was === undefined) return false // nothing is taken for done: it is seen to the next time
+  /** @type {Record<string, string>} */
+  const left = {}
+  let follow = false
+  for (const name of FOLLOW) {
+    const from = was?.left?.[name] ?? was?.drive
+    if (!from || from === now) continue
+    follow = true
+    try {
+      const kept = await keptIn(join(data, name), read)
+      if (kept) await write(join(data, name), JSON.stringify(moved(kept, from, now)))
+    } catch { left[name] = from }
+  }
+  if (!follow && was?.drive === now) return false
   // The last of all: if it is cut short, it is done again, and what was already moved has nothing left to move.
-  await write(mark, JSON.stringify({ drive: now }))
+  await write(mark, JSON.stringify({ drive: now, ...(Object.keys(left).length ? { left } : {}) }))
   return follow
 }
