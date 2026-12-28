@@ -156,8 +156,32 @@ try {
       const first = await say('gone over, first time')
       await along(VOLUMES - 1, 0, EVERY)
       const back = await say('and back')
+      // A slow machine goes by faster than covers are made, and one that was never made does not come back: each is made once first.
+      await page.waitForFunction((/** @type {number} */ all) => new Promise((done, failed) => {
+        const asked = indexedDB.open('shelfworn-reader', 1)
+        asked.onerror = () => failed(asked.error)
+        asked.onsuccess = () => {
+          const keys = asked.result.transaction('smalls').objectStore('smalls').getAllKeys(IDBKeyRange.bound(['cover'], ['cover', []]))
+          keys.onerror = () => failed(keys.error)
+          keys.onsuccess = () => { asked.result.close(); done(keys.result.length === all) }
+        }
+      }), { timeout: 120000, polling: 200 }, VOLUMES)
+      await bare()
+      // Nor does the card draw meanwhile, and the page does all the rest: without one a picture takes longer than from one volume to
+      // the next, and a cover comes back in a few pictures.
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        const gl = /** @type {any} */ (WebGL2RenderingContext.prototype)
+        const calls = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].map((name) => [name, gl[name]])
+        for (const [name] of calls) gl[name] = () => {}
+        w.drawAgain = () => { for (const [name, how] of calls) gl[name] = how; w.cds.wake() }
+      })
+      const made = await cds('cds.comics.state().made')
       await along(0, 25, EVERY)
       await along(25, 0, EVERY)
+      await page.evaluate(() => /** @type {any} */ (window).drawAgain())
+      await wait(600)
+      const again = /** @type {number} */ (await cds('cds.comics.state().made')) - Number(made)
       const little = await say('a little on and back')
       await cds('cds.comics.take(cds.comics.items[0], 0)')
       await until("cds.comics.state().out?.phase === 'held' && cds.comics.state().out.wears")
@@ -182,6 +206,7 @@ try {
           check(it.objects <= most.made, `${it.objects} volumes stay made`)
         }
         check(read.textures <= most.read, `${read.textures} MB of textures under the reader`)
+        check(again === 0, `${again} covers were made again, a little on and back: they are kept to be taken from there`)
         check(little.bare.some <= little.bare.pictures * 0.05, `without their covers in ${little.bare.some} of ${little.bare.pictures} pictures, a little on and back`)
       }
       assert.deepEqual(app.wrong, [])

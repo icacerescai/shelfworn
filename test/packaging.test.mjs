@@ -92,3 +92,9 @@ test('nothing of trials, and no notes, is where the installer takes everything',
   }
   for (const name of await readdir(new URL('../src/volume/', import.meta.url))) assert.doesNotMatch(await read(`src/volume/${name}`), /SAMPLE_/, name)
 })
+
+test('what is published does not look for updates yet: it has no address to ask nor key to trust', async () => {
+  for (const file of ['package.json', 'electron-builder.yml', 'desktop/portable.yml']) assert.doesNotMatch(await readFile(new URL(`../${file}`, import.meta.url), 'utf8'), /shelfwornUpdates/, file)
+  const gradle = await readFile(new URL('../android/app/build.gradle', import.meta.url), 'utf8')
+  assert.doesNotMatch(gradle.slice(gradle.indexOf('        release {'), gradle.indexOf('    compileOptions')), /UPDATES/)
+})

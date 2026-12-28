@@ -63,6 +63,48 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Updating from inside the app, which the one for people has not yet: two debug builds, with a key of this run only.
+  inside:
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Two versions, and the newer one with another certificate
+        run: |
+          at=stages/android-update
+          node tools/android-update.mjs --prepare $at
+          for which in older newer; do
+            mapfile -t says < $at/$which.txt
+            (cd android && ./gradlew --console=plain :app:assembleDebug "${says[@]}")
+            cp android/app/build/outputs/apk/debug/app-debug.apk $at/$which.apk
+          done
+          key="$RUNNER_TEMP/other.p12" pass=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias other -keyalg RSA -keysize 2048 -validity 2 -dname CN=other
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out $at/other.apk $at/newer.apk
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - run: node tools/android-update.mjs stages/android-update
+      - name: What the machine says, after a failure
+        if: ${{ failure() }}
+        run: bash android/telephone.sh why
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-update
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Its Kotlin half, on a telephone.
   native:
     if: ${{ !inputs.folder && !inputs.qa }}

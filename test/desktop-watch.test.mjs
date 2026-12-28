@@ -71,6 +71,7 @@ test('desktop main keeps watch paused across power resume while the screen stays
   })
   const fakeLibrary = {
     dataFolder: () => data,
+    saveBytes: async () => {},
     openLibrary: async () => ({
       refresh: async () => {},
       watch: () => watchFn,

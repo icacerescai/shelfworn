@@ -71,6 +71,8 @@ export type Orders = {
   volume: [{ level: number }, {}]
   open: [{ url: string }, {}]
   leave: [{}, {}]
+  /** One step of an update, by its name in src/updates.js. `bad` where the app has none */
+  update: [{ what: import('../../src/updates.js').Step }, import('../../src/updates.js').State]
 }
 export type Order = keyof Orders
 export type Answer = { id: number, ok: unknown } | { id: number, error: 'bad' | 'failed' }
@@ -90,3 +92,5 @@ export type Told =
   | { event: 'menu' }
   /** There is a connection to the internet, and there was none, or another */
   | { event: 'connected' }
+  /** How the update goes, and nobody asked */
+  | ({ event: 'update' } & import('../../src/updates.js').State)

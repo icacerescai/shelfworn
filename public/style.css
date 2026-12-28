@@ -657,3 +657,8 @@ body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; 
 .comic-ask .small { margin-top: 0.8em; color: var(--ash); }
 .comic-ask .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; margin: 0.9em 0 0; }
 .comic-ask .ways button { min-height: 48px; padding: 0.5em 0.6em; }
+/* The question of a newer version: src/updates.js. */
+.update-card { text-align: center; }
+.update-card p { margin: 0.8em 0 0; }
+.update-card progress { width: 100%; margin-top: 1.2em; accent-color: var(--pink); }
+.update-card :is(p, progress, button)[hidden] { display: none; }
