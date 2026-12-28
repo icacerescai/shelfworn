@@ -891,7 +891,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     onLight.uniforms.uBox.value.set((left + max.x) / 2, (min.y + max.y) / 2, (max.x - left) / 2, (max.y - min.y) / 2)
     onLight.uniforms.uDeep.value = min.z - 0.03
     onLight.uniforms.uRound.value = c.bare ? DISC_RADIUS : 0
-    onLight.uniforms.uClear.value = c.book || c.bare ? 0 : 0.85
+    onLight.uniforms.uClear.value = c.book || c.bare ? 0 : 0.94
     // Of a case seen by its edge there is no wall behind to be in shade: it would be a smear.
     eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
     const facing = Math.max(0, Math.min(1, (Math.abs(eye.z) / eye.length() - 0.04) / 0.3))

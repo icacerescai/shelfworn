@@ -37,25 +37,32 @@ def sheet(name, title, says, columns, rows, wide, crop=None):
     print(name, s.size)
 
 EDGE = '-black-light-edge'
-sheet('hoja-1-oscuro-y-claro.png', 'Shelfworn, oscuro y claro', 'La aplicación de verdad con una colección inventada. Crema #e6d6ab liso, y el mismo cuarto de la noche pero de día.',
-      [('Negro (hoy)', '-black'), ('Crema liso', EDGE), ('Cuarto de día', '-day-light-edge')],
-      [('Música', 'skewed', None), ('Cómics', 'comics', None), ('Libros', 'books', None), ('Disco abierto', 'open', None), ('Letras', 'lyrics', None), ('Menú', 'menu', None), ('Cómic\nen la mano', 'hand', None), ('Leyendo', 'reading', None), ('Primera\npantalla', 'first', None)], 760)
-sheet('hoja-2-casos-dificiles.png', 'El plástico, el disco y su brillo sobre crema', 'Sin tocar, de lado aguanta; abierto y de frente se queda en una línea, y flota. Dos arreglos: 1, bordes que toman luz y sombra suave; 2, además la bandeja oscura de los estuches de entonces.',
-      [('Negro (hoy)', '-black'), ('Crema, sin tocar', '-black-light-raw'), ('1. Bordes', EDGE), ('2. Bandeja oscura', '-black-light-tray')],
+
+def pairs(name, title, says, shots, wide, across, crop=None):
+    """Each thing with the dark one at its left: `across` pairs in a row."""
+    parts = []
+    for what, shot in shots:
+        two = [Image.open(LOOK / f'{shot}{end}.png').convert('RGB') for end in ('-black', EDGE)]
+        parts.append((what, [i.resize((wide, round(i.height * wide / i.width)), Image.LANCZOS) for i in two]))
+    tall, gap, head, top = parts[0][1][0].height, 6, 40, 110
+    each = wide * 2 + gap + 34
+    s = Image.new('RGB', (24 + across * each, top + ((len(parts) - 1) // across + 1) * (tall + head + 16) + 12), GROUND)
+    d = ImageDraw.Draw(s)
+    d.text((24, 12), title, font=FONT(38), fill=INK)
+    d.text((24, 64), says, font=FONT(21), fill=DIM)
+    for k, (what, (dark, light)) in enumerate(parts):
+        x, y = 24 + k % across * each, top + k // across * (tall + head + 16)
+        d.text((x, y), what, font=FONT(25), fill=INK)
+        s.paste(dark, (x, y + head)); s.paste(light, (x + wide + gap, y + head))
+    s.save(OUT / name)
+    print(name, s.size)
+
+VIEWS = [('Cascada', 'skewed'), ('Ola', 'wave'), ('Estante', 'shelf'), ('Arco', 'pink'), ('Cajón', 'crate'), ('Suelo', 'floor')]
+pairs('hoja-1-vistas-pc.png', 'Las seis vistas en el PC', 'Oscuro a la izquierda, claro a la derecha. La aplicación de verdad, con una colección inventada.', VIEWS, 820, 2)
+pairs('hoja-2-telefono.png', 'El teléfono, de pie', 'La página de Android en un navegador de escritorio, no en un teléfono: las barras del sistema no salen.',
+      [(w, 'phone-' + s) for w, s in VIEWS + [('Abierto', 'open'), ('Letras', 'lyrics'), ('Menú', 'menu'), ('Cómic en la mano', 'hand'), ('Leyendo', 'reading'), ('Primera pantalla', 'first')]], 330, 4)
+pairs('hoja-3-disco-lectura-menu.png', 'Disco, letras, cómic, lectura y menús', 'Oscuro a la izquierda, claro a la derecha.',
+      [('Disco fuera', 'out'), ('Estuche abierto', 'open'), ('Letras', 'lyrics'), ('Serpiente', 'serpent'), ('Cómics', 'comics'), ('Libros', 'books'), ('Cómic en la mano', 'hand'), ('Leyendo un cómic, con la barra', 'comicbar'), ('Leyendo un libro, con la barra', 'textbar'), ('Menú', 'menu'), ('Menú, aspecto', 'look'), ('Teclas', 'keys'), ('Tutorial', 'tutorial'), ('Aviso', 'notice'), ('Pregunta', 'asks'), ('Con el teclado: el foco en "Wave"', 'focus'), ('Primera pantalla', 'first')], 820, 2)
+sheet('hoja-4-plastico-y-blancos.png', 'El plástico y los discos blancos', 'Sin tocar, abierto y de frente se queda en una línea, y flota. La 1 lleva sus destellos, además de bordes, sombra y reflejo en la tapa. La 2, la bandeja oscura de los estuches de entonces.',
+      [('Negro (hoy)', '-black'), ('Crema, sin tocar', '-black-light-raw'), ('1. Elegida', EDGE), ('2. Bandeja oscura', '-black-light-tray')],
       [('Abierto', 'open', (440, 260, 1480, 830)), ('Por detrás', 'back', (560, 200, 1400, 860)), ('De lado', 'pink', (620, 180, 1320, 860)), ('Disco blanco', 'white', (620, 180, 1320, 860)), ('Apilados', 'skewed', (420, 100, 1460, 860)), ('Estuche\nclásico', 'classic', (440, 260, 1480, 830))], 620)
-rows = [('Estante', 'phone-pink'), ('Cascada', 'phone-skewed'), ('Abierto', 'phone-open'), ('Letras', 'phone-lyrics'), ('Menú', 'phone-menu'), ('Cómics', 'phone-comics'), ('En la mano', 'phone-hand'), ('Primera pantalla', 'phone-first')]
-W, H = 340, 737
-s = Image.new('RGB', (190 + len(rows) * (W + 10) + 10, 150 + 3 * (H + 10) + 10), GROUND)
-d = ImageDraw.Draw(s)
-d.text((24, 16), 'El teléfono, de pie', font=FONT(38), fill=INK)
-d.text((24, 66), 'La página de Android en un navegador de escritorio, no en un teléfono.', font=FONT(21), fill=DIM)
-for k, (what, shot) in enumerate(rows):
-    x = 190 + k * (W + 10)
-    d.text((x, 112), what, font=FONT(24), fill=INK)
-    for j, end in enumerate(['-black', EDGE, '-day-light-edge']):
-        path = LOOK / f'{shot}{end}.png'
-        if path.exists(): s.paste(Image.open(path).convert('RGB').resize((W, H), Image.LANCZOS), (x, 150 + j * (H + 10)))
-        else: d.text((x + 12, 162 + j * (H + 10)), 'igual que en crema', font=FONT(20), fill=DIM)
-for j, what in enumerate(['Negro\n(hoy)', 'Crema\nliso', 'Cuarto\nde día']): d.multiline_text((24, 160 + j * (H + 10)), what, font=FONT(26), fill=INK)
-s.save(OUT / 'hoja-3-telefono.png')
-print('hoja-3-telefono.png', s.size)

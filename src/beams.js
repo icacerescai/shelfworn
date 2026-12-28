@@ -1,6 +1,8 @@
 // The light each disc of Serpent stands on, the mark that holds the highest it was, and the floor they are
 // seen in. It is drawn on the finished picture, and the discs are not touched: no light falls on them.
 
+import { INK, LIGHT as DAY } from './theme.js'
+
 const MOST = 32
 const SIDE = 2 // pixels of the picture that one of the floor's copy has, each way
 
@@ -52,6 +54,12 @@ void main() {
   c += mix(colour.rgb, vec3(1.0, 0.95, 0.87), 0.75) * cap * 0.9 * disc.w * disc.w * disc.w;
   // Between two columns nothing of one is cut by the other.
   c *= 1.0 - smoothstep(0.86 * uRoom.y, uRoom.y, abs(p.x));
+${DAY ? `
+  // On a light page there is no more light to give: it is a wash of the disc's colour, as of ink in water, and the mark is ink.
+  vec3 pure = colour.rgb / max(max(colour.r, colour.g), max(colour.b, 1e-3));
+  float wash = min(0.8, 1.0 - exp(-(beam * 2.6 + rim * 1.6 + foot * 1.5) * disc.z)) * out_;
+  wash *= 1.0 - smoothstep(0.86 * uRoom.y, uRoom.y, abs(p.x));
+  c = mix((vec3(1.0) - pure * 0.92) * wash, vec3(${[1, 3, 5].map((i) => (1 - parseInt(INK.slice(i, i + 2), 16) / 255).toFixed(3)).join(', ')}), cap * 0.7 * disc.w * disc.w);` : ''}
   light = vec4(c * disc.w, 0);
 }`
 const WHOLE = `#version 300 es
@@ -68,9 +76,9 @@ void main() {
   // The further from the floor, the softer it is seen in it.
   vec3 c = vec3(0);
   float soft = 1.0 + far * 0.035 * uRoom.w;
-  for (int i = -2; i <= 2; i++) for (int j = -1; j <= 1; j++) c += texture(uUp, (up + vec2(i, j) * soft) / uSize).rgb;
+  for (int i = -2; i <= 2; i++) for (int j = -1; j <= 1; j++) c += texture(uUp, ${DAY ? 'vec2(up.x + float(i) * soft, max(up.y + float(j) * soft, floor_ + 3.0))' : '(up + vec2(i, j) * soft)'} / uSize).rgb;
   c /= 15.0;
-  light = vec4(c * mix(c, vec3(1), 0.35) * 0.7 * exp(-far / 0.16) * uThere, 0);
+  ${DAY ? 'c = max(vec3(0), vec3(0.902, 0.839, 0.671) - c); light = vec4(c * 0.42 * exp(-far / 0.16) * uThere, 0);' : 'light = vec4(c * mix(c, vec3(1), 0.35) * 0.7 * exp(-far / 0.16) * uThere, 0);'}
 }`
 
 /** @param {import('three').WebGLRenderer} renderer whose picture it is drawn on, once it is finished */
@@ -120,7 +128,9 @@ export function createBeams(renderer) {
     gl.bindVertexArray(none)
     gl.enable(gl.BLEND)
     gl.blendEquation(gl.FUNC_ADD)
-    gl.blendFunc(gl.ONE, gl.ONE)
+    // On a light page it takes instead of giving.
+    if (DAY) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR)
+    else gl.blendFunc(gl.ONE, gl.ONE)
     gl.colorMask(true, true, true, false)
     set(light)
     gl.uniform4fv(light.at('uDiscs'), discs.flatMap((d) => [d.x, d.y, d.glow, d.there]))

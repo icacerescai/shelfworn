@@ -160,7 +160,7 @@ void main() {
   float speck = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
 ${LIGHT ? `
   // By day there is no lamp: the page's own cream, and a wide warm shadow.
-  dark = 0.5 * exp(-near * 20.0) + 0.42 * exp(-near * 4.5);
+  dark = 0.42 * exp(-near * 22.0) + 0.3 * exp(-near * 5.0);
   colour = vec4(room * (0.985 + 0.03 * pool) * (1.0 - dark * vec3(0.46, 0.54, 0.64)) + speck / 255.0, 1.0);` : `
   colour = vec4(room * (0.62 + 0.85 * pool) * (1.0 - dark) + speck / 255.0, 1.0);`}
 }`

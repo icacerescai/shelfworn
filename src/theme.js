@@ -37,24 +37,25 @@ const lighten = (text, what) => text
 export function lightPage() {
   if (!LIGHT) return
   const done = new WeakSet()
-  /** @param {CSSRuleList} rules */
-  const each = (rules) => {
+  /** @param {CSSRuleList} rules @param {boolean} book of a book of text its paper has its own colours, and only what floats over it is the page's */
+  const each = (rules, book) => {
     for (const rule of rules) {
-      const { style, cssRules } = /** @type {any} */ (rule)
+      const { style, cssRules, selectorText = '' } = /** @type {any} */ (rule)
+      if (book && !cssRules?.length && !/-(bar|panel|opt)\b|-book$/.test(selectorText)) continue
       if (style) for (const what of [...style]) {
         if (/mask/.test(what)) continue
         const was = style.getPropertyValue(what)
         const now = lighten(was, what)
         if (now !== was) style.setProperty(what, now, style.getPropertyPriority(what))
       }
-      if (cssRules?.length) each(cssRules)
+      if (cssRules?.length) each(cssRules, book)
     }
   }
   const all = () => {
     for (const sheet of document.styleSheets) {
-      if (done.has(sheet) || !sheet.href || /text-reader/.test(sheet.href)) continue
+      if (done.has(sheet) || !sheet.href ) continue
       try {
-        each(sheet.cssRules)
+        each(sheet.cssRules, /text-reader/.test(sheet.href))
         done.add(sheet)
       } catch { /* it has not come yet */ }
     }
@@ -62,8 +63,10 @@ export function lightPage() {
   all()
   // Dark letters on light are drawn thinner than light ones on dark: a little more weight makes up for it.
   document.styleSheets[0].insertRule('#menu, #views, #media { font-weight: 500 }', 0)
+  // And what is faint by being half there is fainter on light.
+  document.styleSheets[0].insertRule('body #keys h2, body #keys section:last-child { opacity: 0.82 }', 0)
   document.addEventListener('load', all, true)
   const root = document.documentElement.style
-  for (const [name, value] of Object.entries({ 'color-scheme': 'light', '--cream': INK, '--ash': FAINT, '--night': PANEL, '--glass': `rgb(${parts(PANEL).join(' ')} / 0.94)`, '--edge': `inset 0 0 0 1px ${LINE}` })) root.setProperty(name, value)
+  for (const [name, value] of Object.entries({ 'color-scheme': 'light', 'accent-color': INK, '--cream': INK, '--ash': FAINT, '--night': PANEL, '--glass': `rgb(${parts(PANEL).join(' ')} / 0.94)`, '--edge': `inset 0 0 0 1px ${LINE}` })) root.setProperty(name, value)
   document.body.style.background = root.background = CREAM
 }

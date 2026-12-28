@@ -1,5 +1,8 @@
 // Shelfworn's signature when it opens: the collection loads behind it, and it leaves when that can be seen.
 
+import { CREAM, LIGHT } from './theme.js'
+
+const THEME = LIGHT ? 'light' : 'dark'
 const PASS = 280 // milliseconds from the signature to the collection
 const SOUND = 900 // milliseconds the signature waits for its sound: after that it goes without
 const PAINTER = 3000 // and for the worker that draws it: after that the page draws it itself
@@ -96,7 +99,7 @@ async function drawnApart(cover, place) {
   over.catch(() => {})
   try {
     const ready = said('ready')
-    worker.postMessage({ canvas: paper, lies }, [paper])
+    worker.postMessage({ canvas: paper, lies, theme: THEME }, [paper])
     await Promise.race([ready, new Promise((_, wrong) => setTimeout(wrong, PAINTER, new Error('the painter of the signature is late')))])
   } catch (error) {
     worker.terminate()
@@ -153,7 +156,7 @@ function open() {
   cover.id = 'signature'
   cover.setAttribute('role', 'img')
   cover.setAttribute('aria-label', 'Shelfworn')
-  cover.style.cssText = 'position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#000'
+  cover.style.cssText = `position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:${LIGHT ? CREAM : '#000'}`
   const place = cover.appendChild(document.createElement('div'))
   place.style.cssText = `width:min(86vw,60rem);aspect-ratio:${WIDE}/${TALL}`
   document.body.append(cover)
@@ -191,7 +194,7 @@ function open() {
     let context = null
     try {
       const { createIntro, loadSounds, mix, duration } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
-      if (still) return createIntro(place, { version: 'stack', theme: 'dark' }).skip()
+      if (still) return createIntro(place, { version: 'stack', theme: THEME }).skip()
       context = level ? new AudioContext() : null
       const sounding = context && Promise.race([loadSounds(context), new Promise((resolve) => setTimeout(resolve, SOUND, null))]).then((made) => {
         if (!made || !context) return null
@@ -216,7 +219,7 @@ function open() {
         performance.mark('signature', { detail: await went })
         return
       }
-      const it = createIntro(place, { version: 'stack', theme: 'dark' })
+      const it = createIntro(place, { version: 'stack', theme: THEME })
       stop = () => {
         hush()
         it.skip()
