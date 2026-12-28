@@ -38,7 +38,11 @@ export const PARTS = {
     'node tools/android.mjs --shots',
     'node tools/android-remote.mjs'
   ],
-  zoom: ['node tools/zoom.mjs'],
+  zoom: [
+    'node tools/zoom.mjs',
+    // Which colour format each card is given.
+    'node tools/card-formats.mjs'
+  ],
   // A mouse, with the music in AIMP.
   mouse: ['node tools/try.mjs'],
   // The window goes to another screen or loses its card, and a telephone comes from outside: the music goes on.
