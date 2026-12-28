@@ -1,23 +1,68 @@
-// A light Shelfworn: a trial, that nothing in the menu turns on. `?theme=light` does, and the app stays black without it. `&glass=raw`,
-// `edge` or `tray` says how the clear plastic is seen on it, and `&backdrop=day` puts a room by day behind instead of the plain cream.
-const asked = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search)
+// Dark or light: which one was chosen, or whichever the system has, and who has to know when it changes. The page's own colours are in
+// its style sheets, by name (public/style.css), and `data-theme` says which; what draws asks `isLight` or waits to be told by `onTheme`.
 
-/** @typedef {'raw' | 'edge' | 'tray'} Plastic `raw`: as over black; `edge`: its edges take light instead of giving it; `tray`: that, and a dark tray under the disc */
-/** What is light on the page, or null: it is black. @type {{ plastic: Plastic } | null} */
-export const LIGHT = asked.get('theme') === 'light' ? { plastic: /** @type {const} */ (['raw', 'edge', 'tray']).find((g) => g === asked.get('glass')) ?? 'edge' } : null
-
-/** Old white plastic, panels, lines, ink and the second ink. */
+/** @typedef {'system' | 'light' | 'dark'} Theme */
+export const THEMES = /** @type {const} */ (['system', 'light', 'dark'])
+/** Old white plastic, panels, lines, ink and the second ink: those of style.css, for what is drawn. */
 export const CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#5a4d52'
 
-/** @param {string} css @returns {[number, number, number]} from 0 to 255 */
-const parts = (css) => /** @type {[number, number, number]} */ ([1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16)))
-const linear = (/** @type {number} */ v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
-/** What the last pass, which holds back what is brightest, has to be given for a colour to come out as it is written. @param {string} css @returns {[number, number, number]} */
-export const lit = (css) => /** @type {[number, number, number]} */ (parts(css).map((v) => linear(v / 255)).map((v) => (v > 0.75 ? 0.75 - Math.log(1 - (v - 0.75) / 0.25) / 2.2 : v)))
-/** A piece of a shader that is only there when the page is light. @param {string} text */
-export const inLight = (text) => (LIGHT ? `#define LIGHT\n${LIGHT.plastic === 'raw' ? '' : '#define EDGES\n'}${text}` : text)
+/** What was kept says, or dark: who never chose has it as it always was. @param {string | null} [kept] @returns {Theme} */
+export const themeFrom = (kept) => THEMES.find((t) => t === kept) ?? 'dark'
 
-/** The page's own colours are in its style sheets, by name (public/style.css). */
-export function lightPage() {
-  if (LIGHT) document.documentElement.dataset.theme = 'light'
+/** @param {string} css @returns {[number, number, number]} from 0 to 1, as the page has it */
+export const parts = (css) => /** @type {[number, number, number]} */ ([1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16) / 255))
+/** What the last pass, which holds back what is brightest, has to be given for a colour to come out as it is written. @param {string} css @returns {[number, number, number]} */
+export const lit = (css) => /** @type {[number, number, number]} */ (parts(css).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).map((v) => (v > 0.75 ? 0.75 - Math.log(1 - (v - 0.75) / 0.25) / 2.2 : v)))
+
+const system = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null
+/** @type {Set<(light: boolean) => void>} */
+const told = new Set()
+let chosen = /** @type {Theme} */ ('dark')
+let light = false
+export const isLight = () => light
+export const themeChosen = () => chosen
+/** @param {(light: boolean) => void} hear @returns {() => void} no more */
+export function onTheme(hear) {
+  told.add(hear)
+  return () => void told.delete(hear)
+}
+/** @param {Theme} theme */
+export function setTheme(theme) {
+  chosen = theme
+  const now = chosen === 'system' ? Boolean(system?.matches) : chosen === 'light'
+  if (now === light) return
+  light = now
+  if (typeof document !== 'undefined') {
+    if (light) document.documentElement.dataset.theme = 'light'
+    else delete document.documentElement.dataset.theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? CREAM : '#000000') // the bar of a browser
+  }
+  for (const hear of [...told]) hear(light)
+}
+system?.addEventListener('change', () => setTheme(chosen))
+/** What was chosen the last time; what keeps nothing answers null. */
+function kept() {
+  try {
+    return localStorage.getItem('theme')
+  } catch {
+    return null
+  }
+}
+if (typeof localStorage !== 'undefined' && typeof document !== 'undefined') setTheme(themeFrom(kept()))
+
+/**
+ * A material that is another by day: its program has LIGHT defined then, and `looks` is what else changes. It follows the theme until it is thrown away.
+ * @template {import('three').ShaderMaterial} M @param {M} material @param {{ light: object, dark: object }} [looks] @returns {M}
+ */
+export function themed(material, looks) {
+  if (!looks && !/#ifn?def LIGHT\b/.test(material.fragmentShader)) return material
+  const turn = () => {
+    const defines = { ...material.defines }
+    if (light) defines.LIGHT = 1
+    else delete defines.LIGHT
+    Object.assign(material, looks?.[light ? 'light' : 'dark'], { defines, needsUpdate: true })
+  }
+  turn()
+  material.addEventListener('dispose', onTheme(turn))
+  return material
 }

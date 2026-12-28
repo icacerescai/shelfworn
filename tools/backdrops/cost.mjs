@@ -4,19 +4,19 @@
 // MANY times in the same picture, and what that adds is shared among them. `nothing` goes the same way with no backdrop: that is the noise.
 // Then the change of colour, which black does not have: the shelf goes to another cover, and what is drawn from there until it rests is counted.
 import { parseArgs } from 'node:util'
-import { BACKDROPS } from '../../src/backdrop.js'
+import { BACKGROUNDS } from '../../src/backdrop.js'
 import { goTo, openBoth } from './app.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { card: { type: 'string', default: 'fast' }, pairs: { type: 'string', default: '60' }, only: { type: 'string' }, theme: { type: 'string' } } })
-const hows = values.only?.split(',') ?? [...BACKDROPS]
+const hows = values.only?.split(',') ?? BACKGROUNDS.map((b) => b.id).filter((id) => id !== 'plain')
 const phone = positionals.includes('phone')
-const { page, close } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: `full&sharp=1${values.theme ? `&theme=${values.theme}` : ''}` })
+const { page, close } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: 'full&sharp=1', theme: values.theme })
 try {
   // With less motion each one is there at once: what is timed is the picture, the same either way.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
   // Covers of comics that come while the music is there keep the shelf drawing: first they are all let in.
-  if (phone) await goTo(page, { medium: 'comics', view: 'skewed', at: 6, backdrop: null })
-  await goTo(page, { medium: 'music', view: 'skewed', at: 6, backdrop: null })
+  if (phone) await goTo(page, { medium: 'comics', view: 'skewed', at: 6, backdrop: 'plain' })
+  await goTo(page, { medium: 'music', view: 'skewed', at: 6, backdrop: 'plain' })
   // Each once, so that all is on the card.
   for (const how of hows) await goTo(page, { medium: 'music', view: 'skewed', at: 6, backdrop: how })
   const said = await page.evaluate(async (hows, pairs) => {
@@ -30,7 +30,7 @@ try {
     const out = {}
     for (const how of hows) {
       cds.freeze(false)
-      cds.backdrop.set(how === 'nothing' ? null : how)
+      cds.backdrop.set(how === 'nothing' ? 'plain' : how)
       const from = performance.now()
       while (!cds.backdrop.settled() && performance.now() - from < 6000) await wait(30)
       cds.freeze(true)
@@ -78,7 +78,7 @@ try {
       const gl = cds.stage.renderer.getContext()
       const pixel = new Uint8Array(4)
       cds.freeze(false)
-      cds.backdrop.set(how === 'nothing' ? null : how)
+      cds.backdrop.set(how === 'nothing' ? 'plain' : how)
       const real = cds.stage.draw
       /** When each picture was asked for, and how long it took. @type {[number, number][]} */
       let drawn = []

@@ -1,8 +1,9 @@
 // Shelfworn's signature when it opens: the collection loads behind it, and it leaves when that can be seen.
 
-import { CREAM, LIGHT } from './theme.js'
+import { isLight } from './theme.js'
 
-const THEME = LIGHT ? 'light' : 'dark'
+/** As the page is when it opens: it is over before anybody can change it. */
+const THEME = isLight() ? 'light' : 'dark'
 const PASS = 280 // milliseconds from the signature to the collection
 const SOUND = 900 // milliseconds the signature waits for its sound: after that it goes without
 const PAINTER = 3000 // and for the worker that draws it: after that the page draws it itself
@@ -156,7 +157,7 @@ function open() {
   cover.id = 'signature'
   cover.setAttribute('role', 'img')
   cover.setAttribute('aria-label', 'Shelfworn')
-  cover.style.cssText = `position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:${LIGHT ? CREAM : '#000'}`
+  cover.style.cssText = `position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--page)`
   const place = cover.appendChild(document.createElement('div'))
   place.style.cssText = `width:min(86vw,60rem);aspect-ratio:${WIDE}/${TALL}`
   document.body.append(cover)

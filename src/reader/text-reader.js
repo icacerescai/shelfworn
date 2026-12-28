@@ -4,6 +4,7 @@
 import { paintText } from './text-picture.js'
 import { paperIn, TASTES } from './light.js'
 import { roomOf } from './paint.js'
+import { onTheme } from '../theme.js'
 import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
 
@@ -591,6 +592,7 @@ export function openTextReader({
     if (barTimer) clearTimeout(barTimer)
     if (grainUrl) { URL.revokeObjectURL(grainUrl); grainUrl = null }
     quit.abort()
+    untold()
     ro.disconnect()
     root.remove()
   }
@@ -684,6 +686,7 @@ export function openTextReader({
 
   // --- Initialize ------------------------------------------------------------------------------------------
   applyTheme()
+  const untold = onTheme(applyTheme)
   void (async () => {
     const savedTastes = await keep.get('text-tastes').catch(() => null)
     if (savedTastes && typeof savedTastes === 'object') Object.assign(textTastes, savedTastes)

@@ -7,9 +7,9 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 
 /** @typedef {[number, number, number]} V3 */
 /** `albedo`: what it gives back of each colour; `glow`: light of its own, only for who looks at it. @typedef {{ albedo: V3, glow?: V3 }} Paint */
-/** `turn`: round the upright, in degrees; `lean`: towards the eye. `seen`: only the eye sees it, light goes through. @typedef {{ kind: 'box' | 'ball' | 'tube', at: V3, half: V3, turn?: number, lean?: number, paint: Paint, seen?: boolean }} Thing */
-/** What lights the room: a ball nobody sees. @typedef {{ at: V3, radius: number, power: V3 }} Lamp */
-/** `fov`: upright; `focus`: how far it is sharp; `lens`: its radius, all in metres. @typedef {{ things: Thing[], lamps: Lamp[], eye: V3, down: number, fov: number, focus: number, lens: number, air: V3 }} Room */
+/** `turn`: round the upright, in degrees; `lean`: towards the eye. `seen`: only the eye sees it, light goes through. @typedef {{ kind: 'box' | 'ball' | 'tube', at: V3, half: V3, turn?: number, lean?: number, paint: Paint, seen?: boolean, of?: number }} Thing */
+/** What lights the room: a ball nobody sees. `of`, as in a thing that glows: which picture its light goes to, when each source has its own. @typedef {{ at: V3, radius: number, power: V3, of?: number }} Lamp */
+/** `fov`: upright; `focus`: how far it is sharp; `lens`: its radius, all in metres. @typedef {{ things: Thing[], lamps: Lamp[], eye: V3, down: number, fov: number, focus: number, lens: number, air: V3, apart?: number }} Room `apart`: how many pictures, one for each source; added together they are the room */
 
 const DEG = Math.PI / 180
 const BOX = 0, BALL = 1, TUBE = 2
@@ -17,7 +17,7 @@ const BOX = 0, BALL = 1, TUBE = 2
 /** @param {Room} room */
 function compile(room) {
   const n = room.things.length
-  const F = 28 // numbers a thing has
+  const F = 28 // numbers a thing has: the last, where its glow goes
   const d = new Float64Array(n * F)
   const kinds = new Uint8Array(n), seen = new Uint8Array(n)
   const lo = new Float64Array(n * 3), hi = new Float64Array(n * 3)
@@ -28,6 +28,7 @@ function compile(room) {
     kinds[i] = t.kind === 'box' ? BOX : t.kind === 'ball' ? BALL : TUBE
     seen[i] = t.seen ? 1 : 0
     d.set([...t.at, ...t.half, ...m, ...t.paint.albedo, ...(t.paint.glow ?? [0, 0, 0])], i * F)
+    d[i * F + F - 1] = t.of ?? 0
     for (let k = 0; k < 3; k++) {
       const r = t.kind === 'ball' ? t.half[0] : Math.abs(m[k]) * t.half[0] + Math.abs(m[3 + k]) * t.half[1] + Math.abs(m[6 + k]) * t.half[2]
       lo[i * 3 + k] = t.at[k] - r - 1e-6
@@ -207,12 +208,15 @@ export function trace(room, { width, height, from, to, rays, seed }) {
     return found >= 0
   }
 
-  const out = new Float32Array(width * (to - from) * 3)
+  const apart = room.apart ?? 1
+  const out = new Float32Array(width * (to - from) * 3 * apart)
+  /** What each picture has of this ray, and of all of this point's. */
+  const path = new Float64Array(apart * 3), point = new Float64Array(apart * 3)
   const tan = Math.tan((room.fov * DEG) / 2)
   const [cd, sd] = [Math.cos(room.down * DEG), Math.sin(room.down * DEG)]
   const { lamps, air } = room
   for (let y = from; y < to; y++) for (let x = 0; x < width; x++) {
-    let [r, g, b] = [0, 0, 0]
+    point.fill(0)
     for (let i = 0; i < rays; i++) {
       const u = (((x + random()) / width) * 2 - 1) * tan * (width / height), v = (1 - ((y + random()) / height) * 2) * tan
       // From somewhere on the lens to the same point of what is sharp.
@@ -224,15 +228,16 @@ export function trace(room, { width, height, from, to, rays, seed }) {
       dx /= l; dy /= l; dz /= l
       let ox = room.eye[0] + lx, oy = room.eye[1] + ly * cd, oz = room.eye[2] - ly * sd
       let [tr, tg, tb] = [1, 1, 1]
-      let [pr, pg, pb] = [0, 0, 0]
+      path.fill(0)
       for (let bounce = 0; bounce < 4; bounce++) {
         if (!hit(ox, oy, oz, dx, dy, dz, 1e9, bounce === 0)) {
-          pr += tr * air[0]; pg += tg * air[1]; pb += tb * air[2]
+          path[0] += tr * air[0]; path[1] += tg * air[1]; path[2] += tb * air[2]
           break
         }
         const o = hitI * F, hitT = at4[0]
         if (bounce === 0) {
-          pr += d[o + 18]; pg += d[o + 19]; pb += d[o + 20]
+          const to = d[o + F - 1] * 3
+          path[to] += d[o + 18]; path[to + 1] += d[o + 19]; path[to + 2] += d[o + 20]
         }
         if (seen[hitI]) break
         let mx = at4[1], my = at4[2], mz = at4[3]
@@ -253,7 +258,8 @@ export function trace(room, { width, height, from, to, rays, seed }) {
           let k = (share * lit) / Math.max(far * far, 0.01)
           // What bounced close to a lamp is rare and very bright: a spark in the picture. It is held back.
           if (bounce) k = Math.min(k, 1.2 / Math.max(tr * lamp.power[0], tg * lamp.power[1], tb * lamp.power[2], 1e-6))
-          pr += tr * lamp.power[0] * k; pg += tg * lamp.power[1] * k; pb += tb * lamp.power[2] * k
+          const to = (lamp.of ?? 0) * 3
+          path[to] += tr * lamp.power[0] * k; path[to + 1] += tg * lamp.power[1] * k; path[to + 2] += tb * lamp.power[2] * k
         }
         const live = Math.max(tr, tg, tb)
         if (bounce > 1) {
@@ -266,17 +272,18 @@ export function trace(room, { width, height, from, to, rays, seed }) {
         l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1
         dx /= l; dy /= l; dz /= l
       }
-      r += Math.min(pr, 12); g += Math.min(pg, 12); b += Math.min(pb, 12)
+      for (let c = 0; c < path.length; c++) point[c] += Math.min(path[c], 12)
     }
-    const at = ((y - from) * width + x) * 3
-    out[at] = r / rays; out[at + 1] = g / rays; out[at + 2] = b / rays
+    // One picture after another, each whole.
+    for (let of = 0; of < apart; of++) for (let c = 0; c < 3; c++) out[((of * (to - from) + y - from) * width + x) * 3 + c] = point[of * 3 + c] / rays
   }
   return out
 }
 
-/** The light of each pixel, from the top. @param {Room} room @param {{ width: number, height: number, rays: number, threads?: number }} how */
+/** The light of each pixel, from the top; of a room whose sources are apart, one picture after another. @param {Room} room @param {{ width: number, height: number, rays: number, threads?: number }} how */
 export async function render(room, { width, height, rays, threads = Math.max(2, Math.min(8, cpus().length >> 1)) }) {
-  const all = new Float32Array(width * height * 3)
+  const apart = room.apart ?? 1
+  const all = new Float32Array(width * height * 3 * apart)
   const ROWS = 6
   let next = 0
   await Promise.all(Array.from({ length: threads }, () => new Promise((resolve, reject) => {
@@ -286,7 +293,8 @@ export async function render(room, { width, height, rays, threads = Math.max(2, 
       worker.postMessage({ from: next, to: Math.min(height, next += ROWS) })
     }
     worker.on('message', ({ from, part }) => {
-      all.set(part, from * width * 3)
+      const one = part.length / apart
+      for (let of = 0; of < apart; of++) all.set(part.subarray(of * one, (of + 1) * one), (of * height + from) * width * 3)
       give()
     })
     worker.on('error', reject)

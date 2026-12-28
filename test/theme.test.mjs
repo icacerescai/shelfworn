@@ -1,11 +1,33 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { FAINT, inLight, INK, CREAM, LIGHT, lit, PANEL } from '../src/theme.js'
+import { FAINT, INK, CREAM, isLight, lit, onTheme, PANEL, setTheme, themed, themeFrom } from '../src/theme.js'
 
-test('without asking for it, the page is black and the shaders are as they were', () => {
-  assert.equal(LIGHT, null)
-  assert.equal(inLight('void main() {}'), 'void main() {}')
+test('it is dark for who never chose, and for what is not known', () => {
+  for (const said of [null, undefined, '', 'Light', 'auto']) assert.equal(themeFrom(said), 'dark')
+  for (const said of ['system', 'light', 'dark']) assert.equal(themeFrom(said), said)
+  assert.equal(isLight(), false)
+})
+
+test('who draws is told once for each change, and a program is as it was when it is dark again', () => {
+  /** @type {boolean[]} */
+  const told = []
+  const stop = onTheme((light) => told.push(light))
+  /** @type {(() => void) | undefined} */
+  let thrown
+  const material = themed(/** @type {any} */ ({ defines: { WORN: 1 }, fragmentShader: '#ifdef LIGHT', addEventListener: (/** @type {string} */ _, /** @type {() => void} */ f) => (thrown = f) }))
+  assert.deepEqual(material.defines, { WORN: 1 })
+  setTheme('light')
+  setTheme('light')
+  assert.deepEqual(material.defines, { WORN: 1, LIGHT: 1 })
+  setTheme('dark')
+  assert.deepEqual(material.defines, { WORN: 1 })
+  thrown?.()
+  setTheme('light')
+  assert.deepEqual(material.defines, { WORN: 1 }, 'one that was thrown away is let go')
+  stop()
+  setTheme('dark')
+  assert.deepEqual(told, [true, false, true])
 })
 
 test('cream comes out of the last pass as it is written', async () => {

@@ -14,7 +14,7 @@ import { depthsFor, lensFor } from './layouts.js'
 import { fineness, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SHADE, SOLID, STRETCH } from './shaders.js'
-import { CREAM, inLight, LIGHT, lit } from './theme.js'
+import { CREAM, isLight, lit, onTheme, themed } from './theme.js'
 import { onItsSide, PRINT } from './tracklist.js'
 import { createHaste, createWaking, SOON } from './waking.js'
 import { DOUBLE_SPINE, showDiscGauge, showFrontSpineLabel, showSideSpineLabel } from './case-display.js'
@@ -113,8 +113,10 @@ export function maskTexture(image, anisotropy) {
  * @param {{ light?: (card: string) => boolean, phone?: boolean, taken?: () => void, given?: () => void, doubles?: boolean }} [how] `phone`: whether its card draws in tiles, and goes through all of them again for each copy made in the middle of a picture; `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back; `doubles`: whether there are cases of two discs to draw
  */
 export async function createStage(canvas, { light: modest = () => false, phone = false, taken, given, doubles = false } = {}) {
-  /** What is where nothing is drawn. @type {[number, number, number]} */
-  const ground = LIGHT ? lit(CREAM) : [0, 0, 0]
+  /** What is where nothing is drawn. */
+  const ground = new Vector3()
+  const grounded = () => void ground.set(.../** @type {[number, number, number]} */ (isLight() ? lit(CREAM) : [0, 0, 0]))
+  grounded()
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' })
   renderer.autoClear = false
   renderer.toneMapping = NoToneMapping
@@ -211,29 +213,26 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     uWearMap: { value: /** @type {Texture | null} */ (null) }
   }
   const solid = (/** @type {string} */ fragmentShader, extra = {}, side = /** @type {import('three').Side} */ (DoubleSide), worn = false) =>
-    new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader: inLight(fragmentShader), uniforms: { ...shared, ...extra }, ...(worn ? { defines: { WORN: 1 } } : {}), blending: NoBlending, side })
-  const WHOLE = { ...GLASS, fragmentShader: inLight(GLASS.fragmentShader) }
-  const PLASTIC = phone ? { ...GLASS, fragmentShader: inLight(HALF + GLASS.fragmentShader) } : WHOLE
+    themed(new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader, uniforms: { ...shared, ...extra }, ...(worn ? { defines: { WORN: 1 } } : {}), blending: NoBlending, side }))
+  const PLASTIC = phone ? { ...GLASS, fragmentShader: HALF + GLASS.fragmentShader } : GLASS
   /** Light added to what is there; on a light page, where there is no room for more, it can also be taken. */
-  const ADDS = LIGHT && LIGHT.plastic !== 'raw' ? { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } : { blending: AdditiveBlending }
-  /** On a light page the tray can be dark, as in the cases of the time. @param {number} tint @returns {Record<string, number>} */
-  const trayOf = (tint) => (LIGHT?.plastic === 'tray' && tint > 0.09 ? { TRAY: 1 } : {})
+  const ADDS = { light: { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }, dark: { blending: AdditiveBlending } }
   const glass = (/** @type {number} */ tint, { lines = false, face = false, worn = false } = {}) =>
-    new ShaderMaterial({
-      ...(lines ? PLASTIC : WHOLE),
+    themed(new ShaderMaterial({
+      ...(lines ? PLASTIC : GLASS),
       uniforms: { ...shared, uTint: { value: tint } },
       side: DoubleSide,
-      ...(lines ? { defines: { LINES: 1, ...trayOf(tint) }, ...ADDS, transparent: true, depthWrite: false, forceSinglePass: true } : { defines: { ...(face ? { FACE: 1 } : {}), ...(worn ? { WORN: 1 } : {}), ...trayOf(tint) }, blending: NoBlending })
-    })
+      ...(lines ? { defines: { LINES: 1 }, transparent: true, depthWrite: false, forceSinglePass: true } : { defines: { ...(face ? { FACE: 1 } : {}), ...(worn ? { WORN: 1 } : {}) }, blending: NoBlending })
+    }), lines ? ADDS : undefined)
 
-  const ribbon = new ShaderMaterial({ ...RIBBON, fragmentShader: inLight(RIBBON.fragmentShader), uniforms: shared, side: DoubleSide, ...ADDS, transparent: true, depthWrite: false, forceSinglePass: true })
+  const ribbon = themed(new ShaderMaterial({ ...RIBBON, uniforms: shared, side: DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }), ADDS)
 
   /** It lets through what is already there instead of bending it, so nothing has to be averaged for it: in the views, and close up for cases too small for their bends to be seen. */
   const plain = (/** @type {number} */ tint, face = false, worn = false) =>
-    new ShaderMaterial({
-      ...PLASTIC, uniforms: { ...shared, uTint: { value: tint } }, defines: { PLAIN: 1, ...trayOf(tint), ...(face ? { FACE: 1 } : {}), ...(worn ? { WORN: 1 } : {}) }, side: DoubleSide, forceSinglePass: true,
+    themed(new ShaderMaterial({
+      ...PLASTIC, uniforms: { ...shared, uTint: { value: tint } }, defines: { PLAIN: 1, ...(face ? { FACE: 1 } : {}), ...(worn ? { WORN: 1 } : {}) }, side: DoubleSide, forceSinglePass: true,
       transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: SrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor
-    })
+    }))
   /**
    * Only its depth: of a clear piece, just the wall nearest to the eye is seen. A hair further back than it is: the wall is
    * then drawn by another program, and where the last digit of the two came out different it was full of holes, others in each picture.
@@ -467,10 +466,10 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     g.setAttribute('uv', new Float32BufferAttribute(corners.map(read).flatMap(({ x, y }) => [x / PRINT.width, y / PRINT.height]), 2))
     return g
   }
-  const listMaterial = new ShaderMaterial({
-    vertexShader: SOLID.vertexShader, fragmentShader: inLight(SOLID.list), uniforms: { ...shared, ...listInk },
+  const listMaterial = themed(new ShaderMaterial({
+    vertexShader: SOLID.vertexShader, fragmentShader: SOLID.list, uniforms: { ...shared, ...listInk },
     side: DoubleSide, forceSinglePass: true, blending: NormalBlending, transparent: true, depthWrite: false
-  })
+  }))
   const listPrint = group([[sheet(), listMaterial]], lidMatrix)
   const listOnItsSide = group([[sheet(onItsSide), listMaterial]], lidMatrix)
   /** @param {List} list @param {number} open */
@@ -492,7 +491,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   gaugePlate.setAttribute('position', new Float32BufferAttribute([-near, -near, near, -near, near, near, -near, -near, near, near, -near, near].flatMap((v, i, all) => (i % 2 ? [] : [v + DISC.x, all[i + 1] + DISC.y, 0.2])), 3))
   gaugePlate.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 0, 1]).flat(), 3))
   gaugePlate.setAttribute('uv', new Float32BufferAttribute(new Array(12).fill(0), 2))
-  const gaugeInk = new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader: inLight(SOLID.gauge), uniforms: { ...shared, uGauge, uRoll, uRing: { value: RING } }, blending: NormalBlending, transparent: true, depthWrite: false, depthTest: false })
+  const gaugeInk = themed(new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader: SOLID.gauge, uniforms: { ...shared, uGauge, uRoll, uRing: { value: RING } }, blending: NormalBlending, transparent: true, depthWrite: false, depthTest: false }))
   const gaugePrint = group([[gaugePlate, gaugeInk]], caseMatrix)
   // In a case of two discs, the marks lie on the first, which swings out, or on the second, lower down.
   const gaugeHung = group([[gaugePlate, gaugeInk]], leafMatrix)
@@ -568,12 +567,12 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let [softA, half, softB] = [blurred(), blurred(), blurred()]
 
   const pass = (/** @type {{ vertexShader: string, fragmentShader: string }} */ shader, /** @type {Record<string, { value: any }>} */ uniforms) => {
-    const mesh = new Mesh(full, new ShaderMaterial({ ...shader, uniforms, depthTest: false, depthWrite: false, blending: NoBlending }))
+    const mesh = new Mesh(full, themed(new ShaderMaterial({ ...shader, uniforms, depthTest: false, depthWrite: false, blending: NoBlending })))
     mesh.frustumCulled = false
     return { scene: new Scene().add(mesh), uniforms }
   }
   const blur = pass(BLUR, { uFrom: { value: null }, uStep: { value: new Vector2() } })
-  const finish = pass({ ...FINISH, fragmentShader: inLight(phone ? `#define PHONE\n${FINISH.fragmentShader}` : FINISH.fragmentShader) }, { uSharp: { value: fine.shown.texture }, uSoft: { value: softA.texture }, uTexel: { value: new Vector2() }, uFade: { value: 1 }, uMist: { value: 1 }, uZoom: { value: new Vector3(1, 0, 0) }, uPart: { value: new Vector2(1, 1) }, uLast: { value: new Vector2(1, 1) }, uBehind: { value: 0 }, uGround: { value: new Vector3(...ground) } })
+  const finish = pass({ ...FINISH, fragmentShader: phone ? `#define PHONE\n${FINISH.fragmentShader}` : FINISH.fragmentShader }, { uSharp: { value: fine.shown.texture }, uSoft: { value: softA.texture }, uTexel: { value: new Vector2() }, uFade: { value: 1 }, uMist: { value: 1 }, uZoom: { value: new Vector3(1, 0, 0) }, uPart: { value: new Vector2(1, 1) }, uLast: { value: new Vector2(1, 1) }, uBehind: { value: 0 }, uGround: { value: ground } })
   // The finished picture, where the screen has more pixels than are drawn.
   const finished = new WebGLRenderTarget(1, 1, { depthBuffer: false })
   const stretch = pass(STRETCH, { uFrom: { value: finished.texture }, uDrawn: { value: size }, uEdge: { value: 0.5 }, uSimply: { value: false } })
@@ -757,8 +756,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   /** What grows dark behind a volume or a case that is out. */
   const dark = new ShaderMaterial({
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform float uMuch; void main() { gl_FragColor = vec4(${ground.map((v) => v.toFixed(5)).join(', ')}, uMuch); }`,
-    uniforms: { uMuch: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false
+    fragmentShader: 'uniform float uMuch; uniform vec3 uGround; void main() { gl_FragColor = vec4(uGround, uMuch); }',
+    uniforms: { uMuch: { value: 0 }, uGround: { value: ground } }, transparent: true, depthTest: false, depthWrite: false
   })
   const night = new Scene()
   night.add(Object.assign(new Mesh(full, dark), { frustumCulled: false }))
@@ -772,6 +771,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     over = scene && instead
     finish.uniforms.uBehind.value = scene ? 1 : 0
   }
+  // Whoever draws is told too, and asks for a picture.
+  onTheme(() => {
+    grounded()
+    dropSolo()
+  })
   const corner = new Vector3()
   /** The pixels a case can touch, and `pad` half pictures more, or null when it is off screen. @param {Box3} box @param {number} [pad] @returns {Rect | null} */
   function coverage(box, pad = 0) {
@@ -878,12 +882,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     }
   }
 
-  const onLight = LIGHT && LIGHT.plastic !== 'raw' ? new ShaderMaterial({ ...SHADE, uniforms: { uBox: { value: new Vector4() }, uDeep: { value: 0 }, uRound: { value: 0 }, uMuch: { value: 1 }, uClear: { value: 0 } }, side: DoubleSide, transparent: true, depthWrite: false }) : null
-  const shadeMesh = onLight ? Object.assign(new Mesh(new PlaneGeometry(2, 2), onLight), { frustumCulled: false, matrixAutoUpdate: false }) : null
-  const shadeScene = shadeMesh ? new Scene().add(shadeMesh) : null
+  const onLight = new ShaderMaterial({ ...SHADE, uniforms: { uBox: { value: new Vector4() }, uDeep: { value: 0 }, uRound: { value: 0 }, uMuch: { value: 1 }, uClear: { value: 0 } }, side: DoubleSide, transparent: true, depthWrite: false })
+  const shadeMesh = Object.assign(new Mesh(new PlaneGeometry(2, 2), onLight), { frustumCulled: false, matrixAutoUpdate: false })
+  const shadeScene = new Scene().add(shadeMesh)
   /** On a light page all that is there leaves one. @param {Placed} c */
   function shadeOnLight(c) {
-    if (!onLight || !shadeMesh || !shadeScene) return
     setMatrices(c)
     const { min, max } = c.book ? c.book.box : c.bare ? (c.double ? DISC_BOX_DOUBLE : DISC_BOX) : c.double ? BOX_DOUBLE : BOX
     const opened = c.book || c.bare ? 0 : Math.max(0, Math.min(1, (c.open - 0.5) * 2))
@@ -902,7 +905,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   }
   /** The shadow a volume leaves on what is behind it, which has to be there already. @param {Placed} c */
   function shade(c) {
-    if (LIGHT) return shadeOnLight(c)
+    if (isLight()) return shadeOnLight(c)
     if (!c.book) return
     setMatrices(c)
     c.book.shade.matrix.copy(caseMatrix)
@@ -923,7 +926,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       printed(c, close)
       return
     }
-    if (LIGHT && !hurries) shade(c)
+    if (isLight() && !hurries) shade(c)
     if (!printedFirst) printed(c, close)
     if (c.bare) return
     const { pieces } = modelFor(c)
@@ -1077,7 +1080,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     on.target.scissorTest = Boolean(part)
     if (part) on.target.scissor.set(...part)
     renderer.setRenderTarget(on.target)
-    renderer.setClearColor(new Color(...ground), 1)
+    renderer.setClearColor(new Color(ground.x, ground.y, ground.z), 1)
     renderer.clear()
     if (under) renderer.render(under, flat)
     drawn = 0
@@ -1144,7 +1147,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         setMatrices(c)
         if (c.book) {
           c.seen = coverage(boxOf(c)) !== null
-          if (c.seen && LIGHT) shade(c)
+          if (c.seen && isLight()) shade(c)
           if (c.seen) printed(c, false)
           continue
         }

@@ -22,7 +22,7 @@ await writeFile(join(comics, 'Zoe Arden - The Orange Ferry.epub'), zipOf(/** @ty
   ['a.xhtml', chapter], ['b.xhtml', chapter]
 ].map(([name, text]) => [name, Buffer.from(text)]))))
 
-const { page, close, wrong } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: [phone ? '' : 'full&sharp=1', values.theme ? `theme=${values.theme}` : ''].filter(Boolean).join('&') })
+const { page, close, wrong } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: phone ? '' : 'full&sharp=1', theme: values.theme })
 const run = (/** @type {() => void | Promise<void>} */ what) => page.evaluate(what)
 const pink = { medium: 'music', view: 'arc', name: 'Take One Out' }
 const open = (/** @type {string} */ medium, /** @type {string} */ name) => async () => {
@@ -93,7 +93,7 @@ try {
     try {
       await go()
       await wait(700)
-      const path = join(values.to, `${phone ? 'phone-' : ''}${name}-black${values.theme ? `-${values.theme}-edge` : ''}.png`)
+      const path = join(values.to, `${phone ? 'phone-' : ''}${name}-black${values.theme ? `-${values.theme}` : ''}.png`)
       const picture = sharp(Buffer.from(await page.screenshot({ optimizeForSpeed: true })))
       await (phone ? picture.extract({ left: 0, top: 0, width: 1080, height: 2340 }) : picture).png({ compressionLevel: 6 }).toFile(path)
       console.log(path)

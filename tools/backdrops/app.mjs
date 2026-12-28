@@ -21,8 +21,10 @@ export function leaveIfPlaying() {
   }
 }
 
-/** @param {{ phone?: boolean, gpu?: boolean | 'integrated', query?: string, width?: number, height?: number, more?: string[] }} [how] */
-export async function openBoth({ phone = false, gpu = true, query = '', width = 1920, height = 1080, more = [] } = {}) {
+/** Chosen before the page is there, as by somebody who had chosen it another day. @param {import('puppeteer-core').Page} page @param {string} theme */
+export const withTheme = (page, theme) => page.evaluateOnNewDocument((theme) => localStorage.setItem('theme', theme), theme)
+/** @param {{ phone?: boolean, gpu?: boolean | 'integrated', query?: string, width?: number, height?: number, more?: string[], theme?: string }} [how] */
+export async function openBoth({ theme, phone = false, gpu = true, query = '', width = 1920, height = 1080, more = [] } = {}) {
   if (gpu) leaveIfPlaying()
   const { music, comics: folder } = await makeCollection(join(STAGE, 'work/collection'))
   if (phone) {
@@ -52,7 +54,7 @@ export async function openBoth({ phone = false, gpu = true, query = '', width = 
     await wait(500)
     await press('#comics > .row .main')
     await it.page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length, { timeout: 20000 })
-    await tidyUp(it.page)
+    await tidyUp(it.page, theme)
     return { page: it.page, close: it.close, wrong: it.wrong }
   }
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-backdrops-'))
@@ -67,6 +69,7 @@ export async function openBoth({ phone = false, gpu = true, query = '', width = 
   const it = await openPage({
     width, height, gpu, library, comics, query, first: true, more,
     before: async (page) => {
+      if (theme) await withTheme(page, theme)
       page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
       page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
     }
@@ -78,16 +81,17 @@ export async function openBoth({ phone = false, gpu = true, query = '', width = 
   })
   await it.page.reload()
   await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.comics?.items.length, { timeout: 40000 })
-  await tidyUp(it.page)
+  await tidyUp(it.page, theme)
   return { page: it.page, wrong, close: () => it.close().then(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})) }
 }
-/** Nothing over the shelf but its own controls. @param {import('puppeteer-core').Page} page */
-async function tidyUp(page) {
-  await page.evaluate(() => {
+/** Nothing over the shelf but its own controls. @param {import('puppeteer-core').Page} page @param {string} [theme] */
+async function tidyUp(page, theme) {
+  await page.evaluate((theme) => {
     const { cds } = /** @type {any} */ (window)
     cds.tutorial.skip()
     document.querySelectorAll('dialog[open]').forEach((d) => /** @type {HTMLDialogElement} */ (d).close())
-  })
+    if (theme) cds.theme.set(theme)
+  }, theme)
 }
 /** Goes to a medium, a view and a place on the shelf, and waits until it is all there. @param {import('puppeteer-core').Page} page @param {{ medium: string, view: string, at?: number, name?: string, backdrop?: string | null }} to `name`: the title in front */
 export async function goTo(page, { medium, view, at = 0, name, backdrop }) {

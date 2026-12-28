@@ -1,4 +1,4 @@
-// node tools/backdrops/room.mjs [pc|phone] [--only pink,out] [--with night,room] [--to folder] [--theme light --glass edge]: the night room with the light of the cover, in
+// node tools/backdrops/room.mjs [pc|phone] [--only pink,out] [--with night,room] [--to folder] [--theme light]: the night room with the light of the cover, in
 // every situation of the shelf: hard covers, the six views, a case out, open, with lyrics, and a comic in the hand and being read.
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -8,9 +8,9 @@ import sharp from 'sharp'
 import { openComics } from '../../server/library/comics/shelf.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
 import { openPage } from '../browser.mjs'
-import { goTo, openBoth, STAGE, wait } from './app.mjs'
+import { goTo, openBoth, STAGE, wait, withTheme } from './app.mjs'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { card: { type: 'string', default: 'fast' }, only: { type: 'string' }, with: { type: 'string', default: 'room' }, to: { type: 'string', default: join(STAGE, 'room') }, theme: { type: 'string' }, glass: { type: 'string', default: 'edge' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { card: { type: 'string', default: 'fast' }, only: { type: 'string' }, with: { type: 'string', default: 'room' }, to: { type: 'string', default: join(STAGE, 'room') }, theme: { type: 'string' } } })
 const phone = positionals.includes('phone')
 /** @typedef {{ medium: string, view: string, name: string, then?: 'out' | 'open' | 'back' | 'classic' | 'lyrics' | 'hand' | 'reading' | 'menu' }} Shot */
 const disc = (/** @type {string} */ name, view = 'arc', /** @type {Shot['then']} */ then = undefined) => /** @type {Shot} */ ({ medium: 'music', view, name, then })
@@ -27,9 +27,8 @@ const SHOTS = {
 }
 const LINES = ['The lamp is on in the corner', 'and the needle finds the groove', 'somebody left the window open', 'the whole street hums along', '', 'Take one out and hold it', 'it was summer on that side', 'every cover is a doorway', 'every shelf, a place to hide', '', 'Leave the lights the way they are', 'we have nowhere else to be']
 await mkdir(values.to, { recursive: true })
-const theme = values.theme ? `theme=${values.theme}&glass=${values.glass}` : ''
-const ending = values.theme ? `-${values.theme}-${values.glass}` : ''
-const { page, close, wrong } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: [phone ? '' : 'full&sharp=1', theme].filter(Boolean).join('&') })
+const ending = values.theme ? `-${values.theme}` : ''
+const { page, close, wrong } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: phone ? '' : 'full&sharp=1', theme: values.theme })
 await wait(900)
 // Everything is there at once: what is looked at is where it ends.
 await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
@@ -46,7 +45,7 @@ const wants = (/** @type {string} */ what, /** @type {string} */ why) => page.wa
 /** What is seen before there is any music. */
 async function firstScreen() {
   const data = await mkdtemp(join(tmpdir(), 'shelfworn-first-'))
-  const it = await openPage({ width: phone ? 393 : 1920, height: phone ? 851 : 1080, scale: phone ? 2.75 : 1, mobile: phone, gpu: true, first: true, query: theme ? `full&${theme}` : '', library: await openLibrary({ data, before: '', find: async () => [] }), comics: await openComics({ data }) })
+  const it = await openPage({ width: phone ? 393 : 1920, height: phone ? 851 : 1080, scale: phone ? 2.75 : 1, mobile: phone, gpu: true, first: true, query: 'full', before: async (page) => { if (values.theme) await withTheme(page, values.theme) }, library: await openLibrary({ data, before: '', find: async () => [] }), comics: await openComics({ data }) })
   try {
     await it.page.waitForSelector('#music[open]')
     await wait(1500)
@@ -64,7 +63,7 @@ try {
     const then = to.then
     for (const [turn, how] of values.with.split(',').entries()) {
       if (!turn) {
-        await goTo(page, { ...to, backdrop: how === 'black' ? null : how })
+        await goTo(page, { ...to, backdrop: how === 'black' ? 'plain' : how })
         if (then === 'out' || then === 'open' || then === 'lyrics' || then === 'back' || then === 'classic') {
           await page.evaluate(async (then) => {
             const { cds } = /** @type {any} */ (window)
@@ -93,7 +92,7 @@ try {
             await wants('cds.comics.state().reader?.ready && !cds.comics.state().reader.moves', name)
           }
         }
-      } else await page.evaluate((how) => /** @type {any} */ (window).cds.backdrop.set(how === 'black' ? null : how), how)
+      } else await page.evaluate((how) => /** @type {any} */ (window).cds.backdrop.set(how === 'black' ? 'plain' : how), how)
       if (then !== 'reading') await wants('cds.backdrop.settled()', `${name} with ${how}`)
       await page.evaluate(() => {
         document.getElementById('note')?.classList.remove('on')

@@ -1,7 +1,7 @@
 // Draws the open book: each sheet is a mesh that the graphics card bends as sheet.js says, with a page on each side.
 // WebGL by itself, without three.js: one mesh and one shader are all there is.
 import { seeded } from '../art.js'
-import { CREAM, LIGHT } from '../theme.js'
+import { CREAM, isLight, parts } from '../theme.js'
 import { fromFor, pointAt, reach } from './sheet.js'
 
 /** A page as it is on the card: `tex`, as sharp as the screen; `layer`, its small version. @typedef {{ tex?: WebGLTexture, layer?: number }} Print */
@@ -142,7 +142,8 @@ void main() {
   colour = vec4(vec3(0.93, 0.895, 0.83) * lit * lamp(gl_FragCoord.xy, drawn, look.x) * warmth(look.x), 1.0);
 }`
 // What the book lies on, with the light of the lamp and the shadow of the book.
-const TABLE = `#version 300 es
+/** @param {boolean} byDay */
+const TABLE = (byDay) => `#version 300 es
 precision highp float;
 in vec2 on;
 uniform vec2 screen;
@@ -158,7 +159,7 @@ void main() {
   float near = length(max(abs(p - book.xy - look.y * vec2(0.012, 0.016)) - book.zw, 0.0)) / look.y;
   float dark = 0.62 * exp(-near * 26.0) + 0.3 * exp(-near * 7.0);
   float speck = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-${LIGHT ? `
+${byDay ? `
   // By day there is no lamp: the page's own cream, and a wide warm shadow.
   dark = 0.42 * exp(-near * 22.0) + 0.3 * exp(-near * 5.0);
   colour = vec4(room * (0.985 + 0.03 * pool) * (1.0 - dark * vec3(0.46, 0.54, 0.64)) + speck / 255.0, 1.0);` : `
@@ -178,7 +179,7 @@ void main() {
 }`
 
 /** What is around the book. @param {number} light @returns {[number, number, number]} */
-export const roomOf = (light) => LIGHT ? /** @type {[number, number, number]} */ ([1, 3, 5].map((i) => parseInt(CREAM.slice(i, i + 2), 16) / 255)) : /** @type {[number, number, number]} */ ([0.055, 0.052, 0.05].map((v, i) => v + ([0.1, 0.066, 0.036][i] - v) * light))
+export const roomOf = (light) => isLight() ? parts(CREAM) : /** @type {[number, number, number]} */ ([0.055, 0.052, 0.05].map((v, i) => v + ([0.1, 0.066, 0.036][i] - v) * light))
 
 /** How many points the fibre of the paper has each way before it begins again. */
 const FIBRE = 128
@@ -238,7 +239,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
   function make() {
     const bent = program(VERTEX, FRAGMENT)
     const edges = program(FLAT, EDGES)
-    const table = program(FLAT, TABLE)
+    const [byDay, table] = [isLight(), program(FLAT, TABLE(isLight()))]
     const points = Array.from({ length: (ACROSS + 1) * (DOWN + 1) }, (_, i) => [(i % (ACROSS + 1)) / ACROSS, Math.floor(i / (ACROSS + 1)) / DOWN]).flat()
     const corners = Array.from({ length: ACROSS * DOWN }, (_, i) => {
       const a = i + Math.floor(i / ACROSS)
@@ -276,7 +277,7 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     gl.depthFunc(gl.LEQUAL)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-    return { bent, edges, table, mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
+    return { bent, edges, byDay, table, mesh, square, corners: corners.length, less: /** @type {{ width: number, height: number, target: WebGLFramebuffer, colour: WebGLRenderbuffer, depth: WebGLRenderbuffer } | null} */ (null) }
   }
   kit = make()
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -334,6 +335,10 @@ export function createPainter(canvas, { smooth = false, layers, lost, back }) {
     /** @param {Scene} scene */
     draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, clip, dots, extras, part }) {
       if (away) return
+      if (kit.byDay !== isLight()) {
+        gl.deleteProgram(kit.table.made)
+        Object.assign(kit, { byDay: isLight(), table: program(FLAT, TABLE(isLight())) })
+      }
       const { bent, edges, table, mesh, square, corners } = kit
       const room = roomOf(light)
       // A canvas of many samples takes no stretched picture: those are of screens that have pixels to spare.

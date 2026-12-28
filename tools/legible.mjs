@@ -3,7 +3,7 @@
 // It fails under 4.5 to 1, or 3 to 1 for a drawing; and if the controls change anything of the picture outside
 // their own shape, as the light of a disc. The covers are invented.
 //
-//   node tools/legible.mjs [--over black,pale,colour,halves] [--moving] [--out folder] [--query light] [--view floor] [--scenes view,case] [--gpu fast|integrated|none]
+//   node tools/legible.mjs [--over black,pale,colour,halves] [--moving] [--out folder] [--query light] [--theme light] [--background room] [--view floor] [--scenes view,case] [--gpu fast|integrated|none]
 //
 // --moving looks also while the discs go by; --out keeps the pictures. `none` draws with the processor, and takes minutes.
 import assert from 'node:assert/strict'
@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openPage } from './browser.mjs'
 
-const { values } = parseArgs({ options: { over: { type: 'string', default: 'black,pale,colour,halves' }, moving: { type: 'boolean' }, out: { type: 'string' }, query: { type: 'string', default: '' }, view: { type: 'string', default: 'floor' }, size: { type: 'string', default: '1920x1080' }, scenes: { type: 'string', default: 'view,case' }, gpu: { type: 'string', default: 'fast' } } })
+const { values } = parseArgs({ options: { over: { type: 'string', default: 'black,pale,colour,halves' }, moving: { type: 'boolean' }, out: { type: 'string' }, query: { type: 'string', default: '' }, theme: { type: 'string', default: 'dark' }, background: { type: 'string', default: 'plain' }, view: { type: 'string', default: 'floor' }, size: { type: 'string', default: '1920x1080' }, scenes: { type: 'string', default: 'view,case' }, gpu: { type: 'string', default: 'fast' } } })
 const [WIDTH, HEIGHT] = values.size.split('x').map(Number)
 const LEAST = { text: 4.5, icon: 3 }
 const ROUND = 3 // points round a letter that the eye tells it from
@@ -64,7 +64,7 @@ const GLASS_ONLY = `${STILL} #guides, :is(${CONTROLS}) * { opacity: 0 !important
 const PICTURE = `${STILL} body > :not(#stage), dialog { opacity: 0 !important }`
 const ALONE = `${STILL} html, body, dialog::backdrop { background: #000 !important } #stage { opacity: 0 } body * { background-color: transparent !important; box-shadow: none !important; text-shadow: none !important; filter: none !important } :is(${READ}), :is(#menu, #help) * { -webkit-text-fill-color: #fff !important; color: #fff !important } #menu input { --cream: #fff } [aria-pressed]::before, [aria-pressed] span::before { display: none !important }`
 /** On a light page the letters are dark, and dark ones are drawn thinner: alone they are dark on white too, and seen the other way round. */
-const DARK = /\btheme=light\b/.test(values.query)
+const DARK = values.theme === 'light'
 const LETTERS = DARK ? ALONE.replaceAll('#000', '#t').replaceAll('#fff', '#000').replaceAll('#t', '#fff') : ALONE
 /** @param {import('puppeteer-core').Page} page */
 const shot = async (page) => {

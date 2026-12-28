@@ -97,7 +97,7 @@ vec2 lights(vec3 d, float wide) { return textureLod(uRoom, d, log2(wide * 100.0 
 float room(vec3 d, float wide) { return lights(d, wide).r; }
 float lamps(vec3 d, float wide) { return (1.0 - 0.92 * uClose) * lights(d, wide).g; }
 vec3 toEye() { return normalize(cameraPosition - vWorld); }
-#ifdef EDGES
+#ifdef LIGHT
 // In a lit room an edge is seen by the light that it takes from what is behind, and only where a lamp falls on it by what it gives.
 const vec3 WINDOW = vec3(-0.36, 0.62, 0.70); // high at the left, before the shelf
 vec4 onLight(float l, vec3 n) {
@@ -422,12 +422,6 @@ uniform float uTint;
 uniform float uDim;     // how much the top and bottom walls hold back: a row of them seen from above would burn out
 uniform float uFocus;   // the case a hand on the keyboard is on
 uniform float uBooklet; // a printed booklet under this lid
-#ifdef TRAY
-/** Where the tray is, and not the base it lies in. */
-float tray() {
-  return smoothstep(-5.72, -5.62, vLocal.x) * (1.0 - smoothstep(6.74, 6.84, vLocal.x)) * (1.0 - smoothstep(5.86, 5.96, abs(vLocal.y))) * step(-0.35, vLocal.z) * smoothstep(-0.3, 0.1, normalize(vNormalLocal).z * (gl_FrontFacing ? 1.0 : -1.0));
-}
-#endif
 #ifdef WORN
 uniform float uWear;
 uniform vec4 uWearSeed;
@@ -474,12 +468,8 @@ void main() {
   l = l * (1.0 + 0.9 * uFocus) + uFocus * (0.16 * curve + 0.10 * thin) * (1.0 - hub);
   l *= 1.0 - uDim * smoothstep(0.9, 0.99, abs(local.y)) * (1.0 - thin);
   l *= 1.0 - given;
-#ifdef EDGES
+#ifdef LIGHT
   gl_FragColor = onLight(l, n);
-#ifdef TRAY
-  // Over the dark tray there is room again for light.
-  gl_FragColor = mix(gl_FragColor, vec4(vec3(0.95, 0.98, 1.0) * l * mix(1.0, 0.55, uClose), 0.0), tray());
-#endif
 #else
   gl_FragColor = vec4(vec3(0.95, 0.98, 1.0) * l * mix(1.0, 0.45, uClose), 1.0);
 #endif
@@ -510,7 +500,7 @@ void main() {
   glow *= 1.0 - uDim * smoothstep(0.9, 0.99, abs(local.y)) * (1.0 - thin);
   glow *= 1.0 - given; // what it catches is in its ribbon
   // How much of what is behind comes through, and the light of its own.
-#ifdef EDGES
+#ifdef LIGHT
   float through = (1.0 - uTint * 0.35) * mix(1.0, mix(mix(0.6, 0.74, uClose), mix(0.3, 0.5, uClose), smoothstep(0.3, 0.9, abs(local.y)) * (1.0 - thin)), side);
 #else
   float through = (1.0 - uTint) * mix(1.0, mix(0.55, 0.22, smoothstep(0.3, 0.9, abs(local.y)) * (1.0 - thin)), side);
@@ -518,7 +508,7 @@ void main() {
   vec3 col = glow * mix(1.0, 0.30, uClose);
   // The rounded ends of the spine look through to the lamps instead of bending the label into a smear.
   float end = smoothstep(0.12, 0.45, abs(local.y)) * smoothstep(0.2, 0.5, abs(local.x)) * (1.0 - thin) * smoothstep(0.80, 0.96, abs(normalize(vEye).x));
-#ifdef EDGES
+#ifdef LIGHT
   through = mix(through, 0.3, end);
 #else
   through = mix(through, 0.12, end);
@@ -529,7 +519,7 @@ void main() {
   float across0 = smoothstep(-9.0, 9.0, vLocal.x * 0.7 + vLocal.y * 0.7);
   float veil = mix(0.032, 0.0085, uClose) * (0.7 + 0.9 * (1.0 - facing)) * mix(0.75, 1.75, across0);
   col += plate * vec3(1.0, 0.95, 0.88) * veil;
-#ifdef EDGES
+#ifdef LIGHT
   // By day there is a window high at the left, and a flat side gives some of it back.
   float window = max(0.0, dot(refl, WINDOW));
   col += plate * vec3(1.0, 0.99, 0.96) * (0.07 * window * window * window * window * (0.45 + 0.55 * across0));
@@ -537,11 +527,6 @@ void main() {
   float pane = (refl.x + 0.55 * refl.y) / max(0.3, refl.z);
   float panes = smoothstep(-0.13, -0.115, pane) * (1.0 - smoothstep(-0.03, -0.015, pane)) + 0.7 * smoothstep(0.0, 0.012, pane) * (1.0 - smoothstep(0.035, 0.047, pane));
   col += plate * vec3(1.0, 0.99, 0.95) * 0.085 * panes * uClose;
-#endif
-#ifdef TRAY
-  float dark = tray();
-  through *= mix(1.0, 0.075, dark);
-  col = mix(col, col * 0.75 + vec3(0.0125, 0.0115, 0.0125), dark);
 #endif
   // The clear lid catches a soft reflection over a booklet without tinting its ink.
   col += plate * uBooklet * vec3(0.96, 0.98, 1.0) * room(refl, 0.35) * 0.025;
@@ -715,7 +700,7 @@ void main() {
   l += uShelfFrost * (0.06 + 0.18 * vShelfCorner);
   float wide = max(vWide * LIT, LEAST);
   float here = clamp(wide * 0.5 + 0.5 - abs(vAside), 0.0, 1.0) * min(1.0, vWide / wide);
-#ifdef EDGES
+#ifdef LIGHT
   gl_FragColor = onLight(l * 0.8, n) * thin * here;
 #else
   gl_FragColor = vec4(vec3(0.95, 0.98, 1.0) * l * thin * here * mix(1.0, 0.45, uClose), 1.0);
