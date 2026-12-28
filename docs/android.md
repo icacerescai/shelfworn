@@ -66,7 +66,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `do` | What it does |
 | --- | --- |
 | `hello` | says what there is: the version, Android's, the formats it can play, what sounds now, the volume, the insets. The page can start again with the music on, and learns it here |
-| `choose` | opens the system's folder picker, and keeps the permission to read. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs |
+| `choose` | opens the system's folder picker, at the folder `at` if one is said, and keeps the permission to read, also of a folder that is known already. `path` is null if the person went back; with `picker: false` too where the device has no picker, as on many Android TVs |
 | `keep` | the folders in use: the permission of any other is given back. The same list twice changes nothing |
 | `play` | plays these songs from `index`, at the second `at`; `paused` leaves it ready. What was playing goes |
 | `line` | other songs before and after the one that sounds, which goes on untouched; `tracks[index]` has to be it. Shuffled, the songs are of several discs, each says its own, and the page sends a part of the whole order and more before it runs out |
@@ -87,7 +87,8 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `event` | When |
 | --- | --- |
 | `now` | what sounds, or whether it does or is about to, changed, or it moved to another second. The page counts the time in between. `loading`: it was told to sound and is not there yet; play/pause then pauses it |
-| `trouble` | a song could not be played: it goes on with the next one. When its storage went (`away`) it stays there, paused |
+| `trouble` | a song could not be played: it goes on with the next one. When its storage went (`away`), or Android no longer lets its folder be read (`closed`), it stays there, paused |
+| `chosen` | a folder was chosen when Android had ended the app behind the picker, for want of memory. `hello` says it if the page comes later. It joins the music's and the comics' |
 | `scratch` | sixty times a second, from the grab until the music is as before: where the disc is, as it is heard, and how fast it goes, signed. The last one has `on: false`, whoever ended it |
 | `volume` | it was changed with the telephone's buttons |
 | `insets` | the room the system's bars and the camera take, in CSS pixels |

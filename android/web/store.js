@@ -1,18 +1,21 @@
+import { keptOnce } from './once.js'
+
 // The app's own files: the folders chosen, the index, what was found. The WebView keeps them in its database.
 
 /** @param {string} name @returns {import('./node/fs-promises.js').Store} */
 export function store(name) {
-  const opening = new Promise((/** @type {(db: IDBDatabase) => void} */ done, failed) => {
+  // With no space left on the telephone it does not open, and once there is some it does.
+  const opening = keptOnce(() => new Promise((/** @type {(db: IDBDatabase) => void} */ done, failed) => {
     const asked = indexedDB.open(name, 1)
     asked.onupgradeneeded = () => asked.result.createObjectStore('files')
     asked.onsuccess = () => done(asked.result)
     asked.onerror = () => failed(asked.error)
-  })
+  }))
   /** Written whole and not yet given its name: only what has it is kept. @type {Map<string, Uint8Array | string>} */
   const loose = new Map()
   /** @template T @param {IDBTransactionMode} mode @param {(files: IDBObjectStore) => IDBRequest<T>} what @returns {Promise<T>} */
   const run = async (mode, what) => {
-    const change = (await opening).transaction('files', mode)
+    const change = (await opening()).transaction('files', mode)
     const asked = what(change.objectStore('files'))
     return new Promise((done, failed) => {
       change.oncomplete = () => done(asked.result)

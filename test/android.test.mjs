@@ -14,6 +14,7 @@ import { openLibrary } from '../server/library/library.mjs'
 import { reportAddress } from '../src/report.js'
 import { WORDS } from '../src/words.js'
 import { flacFile, JPEG } from '../tools/made.mjs'
+import { zipOf } from '../tools/reader/zip.mjs'
 
 const { join } = path
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -32,16 +33,17 @@ const settled = async (/** @type {{ status: () => { phase: string } }} */ librar
   while (library.status().phase !== 'ready') await new Promise((resolve) => setTimeout(resolve, 5))
 }
 
-/** The Android half's files, out of a folder of this PC. `gone`: its card was taken out. */
+/** The Android half's files, out of a folder of this PC. `gone`: its card was taken out; `shut`: Android forgot the permission. */
 function files(/** @type {string} */ folder) {
   const says = async (/** @type {string} */ at) => {
     const s = await stat(at)
     return { dir: s.isDirectory(), size: s.isDirectory() ? 0 : s.size, mtime: Math.round(s.mtimeMs) }
   }
   const files = {
-    gone: false, reads: 0,
+    gone: false, shut: false, reads: 0,
     real(/** @type {string} */ at) {
       if (files.gone) throw phone.trouble('ENODEV', at)
+      if (files.shut) throw phone.trouble('EACCES', at)
       return join(folder, at)
     },
     async list(/** @type {string} */ at) {
@@ -123,6 +125,60 @@ test('the library gives on a telephone the discs it gives on the PC, and remembe
   assert.equal(again.status().folders[0].trouble, 'away')
   assert.equal(again.albums.length, 3)
   assert.equal(again.tracks(again.albums[0].id)[0].trouble, 'away')
+})
+
+test('a folder whose permission is gone says so, keeps all it had, and goes on once it is chosen again', async () => {
+  const folder = join(root, 'shut')
+  await mkdir(join(folder, 'All/Disc'), { recursive: true })
+  await mkdir(join(folder, 'All/Comics'), { recursive: true })
+  for (const n of [1, 2]) await writeFile(join(folder, `All/Disc/0${n}.flac`), flacFile({ artist: 'A', album: 'Disc', title: `T${n}`, number: n }))
+  await writeFile(join(folder, 'All/Comics/One 1.cbz'), zipOf([['1.jpg', JPEG], ['2.jpg', JPEG]]))
+  const [from, store] = [files(folder), memory()]
+  phone.use({ music: from, store })
+  const open = async () => {
+    const [library, comics] = [await phone.openLibrary({ data: '/data' }), await phone.openComics({ data: '/data' })]
+    return { library, comics }
+  }
+  const first = await open()
+  await first.library.setFolders(['/All'])
+  await first.comics.setFolders(['/All'])
+  await Promise.all([settled(first.library), first.comics.settled()])
+  const [discs, volumes] = [first.library.albums, first.comics.volumes]
+  assert.deepEqual([discs.length, volumes.length], [1, 1])
+  const [song, other] = first.library.tracks(discs[0].id)
+
+  // It goes while the app is open.
+  from.shut = true
+  await first.library.look()
+  assert.equal(first.library.status().folders[0].trouble, 'closed')
+
+  // And it is gone when the app is opened.
+  const { library, comics } = await open()
+  await library.refresh()
+  await comics.refresh()
+  assert.deepEqual([library.albums, comics.volumes], [discs, volumes])
+  assert.deepEqual([library.status().folders[0].trouble, comics.status().folders[0].trouble], ['closed', 'closed'])
+  assert.equal(library.tracks(discs[0].id)[0].trouble, 'closed')
+  const { reads } = from
+  await library.look()
+  assert.equal(library.status().phase, 'ready', 'it goes through a folder that is still closed again and again')
+
+  // Chosen again: nothing had to be read anew.
+  from.shut = false
+  await library.look()
+  await settled(library)
+  await comics.refresh()
+  assert.deepEqual([library.albums, comics.volumes], [discs, volumes])
+  assert.deepEqual([library.status().folders[0].trouble, comics.status().folders[0].trouble], [null, null])
+  assert.equal(from.reads, reads)
+
+  // One song that was deleted is another thing.
+  await rm(join(folder, 'All/Disc/01.flac'))
+  await new Promise((resolve) => setTimeout(resolve, 3100)) // a listing answers for its files that long
+  assert.equal((await library.audio(song.id))?.missing, 'file_gone')
+  assert.equal((await library.audio(other.id))?.missing, null)
+  from.shut = true
+  assert.equal((await library.audio(other.id))?.missing, 'closed', 'the song was said to be gone')
 })
 
 test('a cover larger than one request to the Android half is read whole, out of its folder and out of a song', async () => {

@@ -33,6 +33,35 @@ function keep(saved) {
   for (const path of saved) chosen.delete(path)
   return tell('keep', { paths: [...new Set([...saved, ...chosen])] })
 }
+const BOTH = ['/api/library', '/api/comics']
+const keepBoth = async () => keep((await Promise.all(BOTH.map((url) => toLibrary(url, {})))).flatMap(pathsOf))
+/**
+ * A folder chosen again, because Android forgot its permission or it has another place now. The same one keeps its path, and
+ * with it all that is known of what it has; another one takes its place among the music's and the comics'.
+ */
+answerHere('/api/library/again', async ({ path }) => {
+  const got = await tell('choose', { at: path })
+  if (!got.path) return got
+  chosen.add(got.path)
+  for (const url of BOTH) {
+    const paths = pathsOf(await toLibrary(url, {}))
+    if (!paths.includes(path)) continue
+    if (got.path === path) await toLibrary(`${url}/refresh`, {})
+    else await toLibrary(`${url}/folders`, { folders: paths.map((p) => (p === path ? got.path : p)) })
+  }
+  await keepBoth()
+  return got
+})
+/** Chosen when whoever asked was gone, with the list it had: it joins the music's and the comics', as one that is added does. @param {string} path */
+async function takeIn(path) {
+  chosen.add(path)
+  for (const url of BOTH) {
+    const paths = pathsOf(await toLibrary(url, {}))
+    if (paths.includes(path)) await toLibrary(`${url}/refresh`, {})
+    else await toLibrary(`${url}/folders`, { folders: [...paths, path] })
+  }
+  await keepBoth()
+}
 answerHere('/api/library/folders', async (how) => {
   const said = await toLibrary('/api/library/folders', how)
   await keep([...pathsOf(said), ...pathsOf(await toLibrary('/api/comics', {}))])
@@ -55,3 +84,6 @@ keepClear(hello.insets)
 listen((told) => told.event === 'insets' && keepClear(told))
 // Said as a browser says it: without its own permission to look, a WebView never knows.
 listen((told) => told.event === 'connected' && window.dispatchEvent(new Event('online')))
+// Before the page asks for its discs: the first time, it is to find a folder and not ask for one again.
+if (hello.chosen) await takeIn(hello.chosen).catch(console.error)
+listen((told) => { if (told.event === 'chosen') void takeIn(told.path).catch(console.error) })

@@ -45,7 +45,8 @@ class PlaybackService : MediaSessionService() {
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     val path = currentMediaItem?.mediaId?.let { songPaths[it] }
-                    if (path != null && MusicFiles(this@PlaybackService).storageAway(path)) pause()
+                    // The songs after it are in the same place: it waits there, and does not go through them all.
+                    if (path != null && MusicFiles(this@PlaybackService).trouble(path) != null) pause()
                     // An error leaves the player stopped: it is made ready again, or the next song would not sound. Only
                     // after the session has said the error, which it does a turn later: going on first would take it back,
                     // and the activity would not hear which song it was.

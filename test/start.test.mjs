@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { keptOnce } from '../android/web/once.js'
+import { store } from '../android/web/store.js'
 import { askUntil } from '../src/start.js'
 
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -91,4 +92,27 @@ test('a library that did not open is opened again by the next who asks, and only
   await assert.rejects(open(), /no room/)
   assert.deepEqual(await Promise.all([open(), open()]), [2, 2])
   assert.equal(await open(), 2)
+})
+
+test("the app's own files that could not be read for want of space are read once there is some", async () => {
+  const saved = /** @type {any} */ (globalThis).indexedDB
+  let full = true
+  const db = { transaction() {
+    const change = /** @type {any} */ ({ objectStore: () => ({ get: () => ({ result: 'kept' }) }) })
+    queueMicrotask(() => queueMicrotask(() => change.oncomplete()))
+    return change
+  } }
+  Object.assign(globalThis, { indexedDB: { open() {
+    const asked = /** @type {any} */ ({ result: db, error: new Error('no space') })
+    queueMicrotask(() => (full ? asked.onerror() : asked.onsuccess()))
+    return asked
+  } } })
+  try {
+    const own = store('made')
+    await assert.rejects(own.get('/data/settings.json'), /no space/)
+    full = false
+    assert.equal(await own.get('/data/settings.json'), 'kept')
+  } finally {
+    Object.assign(globalThis, { indexedDB: saved })
+  }
 })

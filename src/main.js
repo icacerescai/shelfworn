@@ -140,7 +140,8 @@ function remember(key, value) {
   }
 }
 /** The music's folders that are not connected now. */
-const folders = { away: /** @type {Set<string>} */ (new Set()) }
+/** The folders nobody can go into now, and why: by what is looked for in them, as each says it apart. */
+const folders = { away: /** @type {Map<string, 'away' | 'closed'>} */ (new Map()), music: /** @type {Map<string, 'away' | 'closed'>} */ (new Map()), comics: /** @type {Map<string, 'away' | 'closed'>} */ (new Map()) }
 const touched = matchMedia('(pointer: coarse)').matches
 /** Whether it is held in the hand: a small screen, and less memory. */
 const handheld = touched && Math.min(screen.width, screen.height) <= 600
@@ -194,6 +195,12 @@ const notices = createNotices((notice) => {
   note.classList.toggle('on', Boolean(notice))
   note.classList.toggle('wrong', notice?.kind === 'wrong')
   $('note-close').hidden = notice?.kind !== 'wrong'
+  // It keeps its place while the notice fades, as the words do.
+  if (notice) {
+    $('note-act').hidden = !notice.remedy
+    $('note-act').textContent = notice.remedy?.says() ?? ''
+    $('note-act').onclick = notice.remedy?.act ?? null
+  }
 })
 $('note-close').append(icon('close'))
 $('note-close').addEventListener('click', () => void notices.close())
@@ -1989,7 +1996,7 @@ function say(text, ms) {
   notices.say(text, ms)
 }
 /** Troubles of the player that are over once music sounds again. */
-const OVER_WHEN_IT_SOUNDS = ['away_wait', 'bside_closed', 'no_tracks', 'failed', 'silent'] // `silent`: the website's samples with no music
+const OVER_WHEN_IT_SOUNDS = ['away_wait', 'closed', 'bside_closed', 'no_tracks', 'failed', 'silent'] // `silent`: the website's samples with no music
 
 /** Of the last track that did not sound: no name, only what kind of file it is. @type {{ reason: string, codec: string } | null} */
 let lastTrouble = null
@@ -2011,7 +2018,8 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     snake.awaits = null
     const known = what in words ? what : 'failed'
     const text = () => words[/** @type {keyof typeof words} */ (known)].replace('{format}', codec)
-    notices.wrong(`player ${known}`, () => (about ? `${about}: ${text()}` : text()))
+    const shut = known === 'closed' ? [...folders.away].find(([, why]) => why === 'closed')?.[0] : undefined
+    notices.wrong(`player ${known}`, () => (about ? `${about}: ${text()}` : text()), { remedy: shut ? remedyFor(shut) : null })
   },
   heard(level) {
     if (level) sound.level = level
@@ -3283,14 +3291,24 @@ async function drawAgain() {
   }
 }
 
-/** Says which folders went and which are back. @param {import('../server/library/library.mjs').Status['folders']} all */
-function tellFolders(all) {
-  const gone = all.filter((f) => f.trouble === 'away').map((f) => f.path)
-  const left = gone.filter((path) => !folders.away.has(path))
-  const back = [...folders.away].filter((path) => !gone.includes(path))
+/** Choosing a folder again puts it right, where that is what gives the permission: on a telephone. @param {string} path @returns {import('./notices.js').Remedy | null} */
+const remedyFor = (path) => ('choose_again' in words ? { says: () => /** @type {Record<string, string>} */ (words).choose_again, act: () => void chooseAgain(path) } : null)
+/** @param {string} path */
+async function chooseAgain(path) {
+  const got = await fetch('/api/library/again', { method: 'POST', body: JSON.stringify({ path }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  if (!got || got.picker === false) return notices.wrong('picker', () => (got && 'no_picker' in words ? String(words.no_picker) : words.failed_picker))
+  notices.gone('picker')
+}
+/** Says which folders went and which are back. @param {{ path: string, trouble: string | null }[]} all @param {'music' | 'comics'} [of] */
+function tellFolders(all, of = 'music') {
+  // Of a folder with comics alone, only that Android does not let it be read is said: one that is not connected takes them off the shelf.
+  folders[of] = new Map(all.flatMap(({ path, trouble }) => (trouble === 'closed' || (trouble === 'away' && of === 'music') ? [[path, trouble]] : [])))
+  const gone = new Map([...folders.comics, ...folders.music])
+  const left = [...gone].filter(([path, why]) => folders.away.get(path) !== why)
+  const back = [...folders.away.keys()].filter((path) => !gone.has(path))
   if (!left.length && !back.length) return
-  folders.away = new Set(gone)
-  for (const path of left) notices.wrong(`folder ${path}`, () => fill(words.folder_gone, { path }))
+  folders.away = gone
+  for (const [path, why] of left) notices.wrong(`folder ${path}`, () => fill(why === 'closed' ? words.folder_shut : words.folder_gone, { path }), { remedy: remedyFor(path) })
   for (const path of back) {
     notices.gone(`folder ${path}`)
     say(() => fill(words.folder_back, { path }))
@@ -3448,6 +3466,7 @@ const toTell = () => (unopened > Number(remember('unopened-told') ?? 0) ? unopen
 /** What the server says of the comics is taken to the shelf. @param {import('./comics-folders.js').Told} told */
 async function takeComics(told) {
   if (told.phase === 'ready') {
+    tellFolders(told.folders, 'comics')
     unopened = told.folders.reduce((n, f) => n + f.others + f.broken + f.cloud + (f.protected ?? 0) + (f.tooLarge ?? 0), 0)
     // Fewer than were told: the ones that fail from now on are news.
     if (unopened < Number(remember('unopened-told') ?? 0)) remember('unopened-told', String(unopened))

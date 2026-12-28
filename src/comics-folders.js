@@ -1,6 +1,6 @@
 // Where the comics and manga are: a panel with their folders, how the reading of them goes, and what was skipped and why.
 // It is like the music's, and apart from it: neither has to be there for the other.
-import { fill } from './library.js'
+import { againFor, fill } from './library.js'
 
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 /** @typedef {import('../server/library/comics/shelf.mjs').Status} Status */
@@ -16,14 +16,20 @@ async function ask(what, body = {}, signal) {
 export const comicsNow = (version, signal) => ask('/api/comics', { version }, signal)
 
 /** What there is to say of a folder: what is wrong with it, and what of it was left out. @param {Words} words @param {Status['folders'][number]} folder */
-export function folderSays(words, { trouble, others, broken, cloud, protected: locked = 0, tooLarge = 0 }) {
+export function folderSays(words, { trouble, others, broken, cloud, protected: locked = 0, tooLarge = 0, left = [] }) {
+  /** Which they are, inside the sentence that counts them. @param {string} text @param {number} n @param {NonNullable<Status['folders'][number]['left']>[number]['why']} why */
+  const which = (text, n, why) => {
+    const names = left.filter((one) => one.why === why).map(({ name }) => name).join(', ')
+    const more = n - left.filter((one) => one.why === why).length
+    return names ? text.replace(/\.$/, () => ` (${names}${more > 0 ? ` ${fill(words.and_more, { n: more })}` : ''}).`) : text
+  }
   return [
     trouble ? words[/** @type {const} */ (`comics_${trouble}`)] : '',
-    others ? (others === 1 ? words.comics_other : fill(words.comics_others, { n: others })) : '',
-    locked ? fill(words.comics_protected, { n: locked }) : '',
-    tooLarge ? fill(words.comics_too_large, { n: tooLarge }) : '',
-    broken ? fill(words.comics_broken, { n: broken }) : '',
-    cloud ? fill(words.comics_cloud, { n: cloud }) : ''
+    others ? which(others === 1 ? words.comics_other : fill(words.comics_others, { n: others }), others, 'others') : '',
+    locked ? which(fill(words.comics_protected, { n: locked }), locked, 'protected') : '',
+    tooLarge ? which(fill(words.comics_too_large, { n: tooLarge }), tooLarge, 'tooLarge') : '',
+    broken ? which(fill(words.comics_broken, { n: broken }), broken, 'broken') : '',
+    cloud ? which(fill(words.comics_cloud, { n: cloud }), cloud, 'cloud') : ''
   ].filter(Boolean).join(' ')
 }
 
@@ -47,7 +53,7 @@ function createPanel() {
   let words
   /** @type {Parameters<typeof openComicFolders>[1]} */
   let how
-  /** @type {{ path: string, on: boolean, says: string, wrong: boolean }[]} */
+  /** @type {{ path: string, on: boolean, says: string, wrong: boolean, lost?: boolean }[]} */
   let lines = []
   let [busy, turn, volumes] = [false, 0, 0]
   /** The folders the server has. @type {string[]} */
@@ -76,7 +82,10 @@ function createPanel() {
         line.on = box.checked
         draw()
       })
-      return make('li', {}, make('label', {}, box, make('span', { textContent: line.path }), make('small', { textContent: line.says, className: line.wrong ? 'wrong' : '' })))
+      return make('li', {}, make('label', {}, box, make('span', { textContent: line.path }), make('small', { textContent: line.says, className: line.wrong ? 'wrong' : '' })), ...(line.lost ? againFor(words, line.path, busy, (path) => {
+        if (path) void follow(++turn, false)
+        else says.textContent = words.failed_picker
+      }) : []))
     }))
     for (const e of [choose, browse, path, again, done]) e.toggleAttribute('disabled', busy)
     again.hidden = !saved.length
@@ -96,7 +105,7 @@ function createPanel() {
   function take(told) {
     how.told(told)
     volumes = told.volumes
-    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge) }))
+    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge), lost: folder.trouble === 'away' || folder.trouble === 'closed' }))
   }
   /** Follows the reading until it ends. @param {number} mine @param {boolean} shows whether the person waits to see them */
   async function follow(mine, shows) {

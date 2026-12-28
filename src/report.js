@@ -4,7 +4,7 @@
 
 export const ISSUES = 'https://github.com/icacerescai/shelfworn/issues/new'
 /** Every reason a track can have not to sound: whatever else is said of one is only «failed». */
-const REASONS = ['cloud_only', 'away', 'format', 'empty_file', 'unreadable', 'file_gone', 'failed']
+const REASONS = ['cloud_only', 'away', 'closed', 'format', 'empty_file', 'unreadable', 'file_gone', 'failed']
 const plain = (/** @type {unknown} */ said, /** @type {RegExp} */ allowed) => String(said ?? '').replace(allowed, '').replace(/\s+/g, ' ').trim().slice(0, 80) || '?'
 
 /** The card's name out of all a browser says of it. @param {string} said */

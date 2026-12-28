@@ -216,6 +216,8 @@ export async function openPdf(path) {
     /** @type {number | null} */
     let infoRef = null
     let encrypted = false
+    /** Whether what is read is the last revision: what an earlier one says of its lock does not count, as pdf.js has it. */
+    let newest = true
     const seenXref = new Set()
 
     /** Reads raw bytes of an object starting at `offset` (up to `MAX_OBJ_READ`). @param {number} offset @param {number} [len] */
@@ -230,7 +232,7 @@ export async function openPdf(path) {
       const pText = probe.toString('latin1')
       const dict = extractDict(pText)
       if (!/\/Type\s*\/XRef\b/.test(dict)) fail('invalid_pdf')
-      if (/\/Encrypt\b/.test(dict)) encrypted = true
+      if (newest && /\/Encrypt\b/.test(dict)) encrypted = true
       rootRef ??= dictRef(dict, 'Root')
       infoRef ??= dictRef(dict, 'Info')
       const prev = dictInt(dict, 'Prev')
@@ -301,7 +303,7 @@ export async function openPdf(path) {
         left--
       }
       const dict = extractDict(text, trailerIdx)
-      if (/\/Encrypt\b/.test(dict)) encrypted = true
+      if (newest && /\/Encrypt\b/.test(dict)) encrypted = true
       rootRef ??= dictRef(dict, 'Root')
       infoRef ??= dictRef(dict, 'Info')
       const xrefStm = dictInt(dict, 'XRefStm')
@@ -318,6 +320,7 @@ export async function openPdf(path) {
       const peek = (await readChunk(xrefOffset, 32)).toString('latin1').trimStart()
       const prev = peek.startsWith('xref') ? await parseClassicXref(xrefOffset) : await parseXrefStream(xrefOffset)
       if (encrypted) fail('encrypted')
+      newest = false
       if (prev === null) break
       xrefOffset = pdfStart + prev
     }
