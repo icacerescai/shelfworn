@@ -498,6 +498,45 @@ for (const [normal, at, farther] of /** @type {const} */ ([[1, '100%', '80%'], [
   }
 })
 
+test('theme and background are two choices of their own in Look, and a page without them has no such rows', () => {
+  for (const [offered, language] of /** @type {const} */ ([[true, 'en'], [true, 'es'], [false, 'en']])) {
+    const h = makeHarness()
+    try {
+      const chosen = { theme: 'dark', background: 'plain' }
+      const menu = createMenu(/** @type {any} */ (h.opener), /** @type {any} */ (h.panel), /** @type {any} */ ({
+        act: {}, video: { choose() {}, set() {} }, changeView() {}, lyricsFocus: () => false, lyricsChoose: () => false,
+        gamepad() {}, camera() {}, seek() {}, volume() {}, touchVolume() {}, order() {}, speak() {},
+        looks: offered ? {
+          theme: () => chosen.theme, setTheme: (/** @type {string} */ to) => (chosen.theme = to),
+          background: () => chosen.background, setBackground: (/** @type {string} */ to) => (chosen.background = to)
+        } : undefined,
+        now: () => ({
+          playing: false, sounds: '', place: null, seeks: false, level: 0.8, muted: false,
+          video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true }, zoom: 1, zoomed: false,
+          full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1, lyrics: null, folders: false, reports: false, language
+        })
+      }))
+      menu.speak(WORDS[language])
+      menu.openSection('look')
+      const rows = ['look_theme', 'look_background'].map((name) => h.panel.findAll((e) => e.dataset.setting === name)[0])
+      if (!offered) {
+        assert.deepEqual(rows, [undefined, undefined])
+        continue
+      }
+      const says = () => rows.map((row) => row.children.map((e) => `${e.children[0].textContent}${e.getAttribute('aria-pressed') === 'true' ? '*' : ''}`))
+      assert.deepEqual(says(), language === 'en' ? [['Follow the system', 'Light', 'Dark*'], ['Plain*', 'Room']] : [['Según el sistema', 'Claro', 'Oscuro*'], ['Liso*', 'Cuarto']])
+      rows[0].children[1].click()
+      assert.deepEqual(chosen, { theme: 'light', background: 'plain' })
+      rows[1].children[1].click()
+      assert.deepEqual(chosen, { theme: 'light', background: 'room' })
+      assert.deepEqual(rows.map((row) => row.children.map((e) => e.getAttribute('aria-pressed'))), [['false', 'true', 'false'], ['false', 'true']])
+      assert.equal(rows[1].getAttribute('aria-label'), language === 'en' ? 'Background' : 'Fondo')
+    } finally {
+      h.restore()
+    }
+  }
+})
+
 test('every action the page offers in createMenu has a labeled control in the menu, and shelf jumps keep the menu open', () => {
   const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   const menuCall = mainSource.slice(mainSource.indexOf('createMenu('))

@@ -290,6 +290,11 @@ function setBackground(id) {
 }
 setBackground(away ? 'plain' : backgroundFrom(remember('background')))
 onTheme(() => wake())
+/** The program around the page has the ground to paint before the page is there: it is told what was chosen, once something was. */
+function tellWindow() {
+  if (remember('theme')) /** @type {{ shelfworn?: { ground?: (theme: string) => void } }} */ (window).shelfworn?.ground?.(themeChosen())
+}
+tellWindow()
 /** @param {string} address */
 const coverAt = async (address) => {
   const answer = await fetch(address)
@@ -3225,6 +3230,20 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     speak(/** @type {import('./words.js').Language} */ (to))
   },
   video: videoPage,
+  looks: away ? undefined : {
+    theme: themeChosen,
+    setTheme(theme) {
+      remember('theme', theme)
+      setTheme(theme)
+      tellWindow()
+    },
+    background: () => backdrop?.id ?? 'plain',
+    setBackground(id) {
+      remember('background', id)
+      setBackground(id)
+      wake()
+    }
+  },
   now() {
     const album = albums.find((a) => a.id === now.albumId)
     return {
@@ -4014,7 +4033,7 @@ Object.assign(window, {
     ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
     /** What is behind the shelf, for the tools. */
     theme: { get: themeChosen, set: (/** @type {string} */ name) => setTheme(themeFrom(name)) },
-    backdrop: { get: () => backdrop?.id ?? 'plain', set: (/** @type {string} */ name) => { setBackground(backgroundFrom(name)); wake() }, lamps: () => backdrop?.lamps() ?? [], settled: () => !backdrop || backdrop.settled(), look: lookBehind, scene: () => backdrop?.scene ?? null },
+    backdrop: { get: () => backdrop?.id ?? 'plain', set: (/** @type {string} */ name) => { setBackground(backgroundFrom(name)); wake() }, lamps: () => backdrop?.lamps() ?? [], adding: () => backdrop?.adding(), settled: () => !backdrop || backdrop.settled(), look: lookBehind, scene: () => backdrop?.scene ?? null },
     /** The skin of the cases, and a way to change it, for the tools. */
     skin: { get: getSkin, set: setSkin },
     /** Debug and settings hook for case wear (`0..1`): `set`, `setFor`, `get`, `level`, `use`, `clear`. */
