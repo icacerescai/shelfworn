@@ -20,11 +20,11 @@ test('the app for Android opens the same ones', () => {
 test('the support line and address in every language', () => {
   assert.equal(SUPPORT, 'https://shelfworn-shop.fourthwall.com/')
   assert.deepEqual(Object.keys(WORDS).sort(), ['en', 'es'])
-  for (const [language, before, link] of /** @type {[import('../src/words.js').Language, string, string][]} */ ([
-    ['en', 'Shelfworn is free. If it keeps you company, ', 'you can support it'],
-    ['es', 'Shelfworn es gratis. Si te acompaña, ', 'podés apoyarla']
+  for (const [language, says, link] of /** @type {[import('../src/words.js').Language, string, string][]} */ ([
+    ['en', 'Shelfworn is free. If it keeps you company, you can support it.', 'Support Shelfworn'],
+    ['es', 'Shelfworn es gratis. Si te acompaña, podés apoyarla.', 'Apoyar Shelfworn']
   ])) {
-    assert.equal(WORDS[language].menu_support_before, before)
-    assert.equal(WORDS[language].menu_support_link, link)
+    assert.equal(WORDS[language].set_support_says, says)
+    assert.equal(WORDS[language].menu_support_row, link)
   }
 })

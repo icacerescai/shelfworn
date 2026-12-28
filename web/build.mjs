@@ -19,7 +19,7 @@ const DIST = join(WEB, 'dist')
 const SITE = 'https://shelfworn.dev'
 
 /** Where the engine asks for one of these, it gets the page's own, which wraps it. */
-const SEAMS = { './stage.js': 'stage.js', './players/player.js': 'player.js', './players/headset.js': 'headset.js', './quality.js': 'quality.js', './library.js': 'library.js', './menu.js': 'menu.js', './reader/reader.js': 'reader.js', './views/index.js': 'views.js', './layouts.js': 'layouts.js', './words.js': 'words.js', './signature.js': 'signature.js', './touches.js': 'touches.js' }
+const SEAMS = { './stage.js': 'stage.js', './players/player.js': 'player.js', './players/headset.js': 'headset.js', './quality.js': 'quality.js', './library.js': 'library.js', './menu.js': 'menu.js', './settings.js': 'settings.js', './reader/reader.js': 'reader.js', './views/index.js': 'views.js', './layouts.js': 'layouts.js', './words.js': 'words.js', './signature.js': 'signature.js', './touches.js': 'touches.js' }
 /** @type {import('esbuild').Plugin} */
 const seams = {
   name: 'seams',

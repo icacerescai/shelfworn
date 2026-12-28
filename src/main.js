@@ -12,6 +12,7 @@ import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './ord
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
+import { DEFAULT_TEXT } from './reader/text-tastes.js'
 import { askOnlineConsent, connected, fill, forVersion, keepTicked, libraryNow, offerComics, openMusic } from './library.js'
 import { comicsNow, openComicFolders } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
@@ -34,7 +35,9 @@ import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
 import { createGlass } from './glass.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
-import { createMenu, icon } from './menu.js'
+import { createMenu } from './menu.js'
+import { icon } from './parts.js'
+import { createSettings } from './settings.js'
 import { createTutorial, isExistingUser, STEPS as TUTORIAL_STEPS } from './tutorial.js'
 import { stand, touch } from './standing.js'
 import { createTouches } from './touches.js'
@@ -1716,6 +1719,8 @@ let next = 0
 let frozen = false
 /** The reader is over the shelf: nobody sees it. */
 let underReader = false
+/** Settings is over the shelf: over all of it nothing is drawn, and beside it only what changes. @type {'all' | 'some' | null} */
+let underSettings = null
 let paceWanted = false
 let paceRaf = 0
 let paceTurn = 0
@@ -1772,7 +1777,7 @@ function frame(/** @type {number} */ t) {
   }
   lastWhole = calm <= 2 ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
-  const more = (emptied || moving || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader
+  const more = (emptied || moving || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
   if (covered) behind(more)
   else if (more) next = requestAnimationFrame(frame)
   else rest()
@@ -1804,7 +1809,7 @@ function wake() {
 }
 /** More pictures of what there is, when only the controls change. */
 function again() {
-  if (!warmed || running || frozen || underReader || document.hidden) return
+  if (!warmed || running || frozen || underReader || underSettings === 'all' || document.hidden) return
   if (behindAt) return void (behindMore = true)
   running = true
   stopPace()
@@ -1857,6 +1862,7 @@ function speak(to) {
   $('keys').replaceChildren(...keyGroups(KEYS, words))
   for (const b of $('languages').children) b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).lang === to))
   notices.draw()
+  settings.speak(words)
   menu.speak(words)
   drawTutorial()
   for (const e of document.querySelectorAll('#guides .gone')) e.remove()
@@ -2313,6 +2319,7 @@ function setShuffle(to) {
   remember('shuffle', to)
   void player.setShuffle(to)
   menu.draw()
+  settings.draw()
 }
 function nextShuffle() {
   if (!player.shuffles) return
@@ -3099,7 +3106,8 @@ const videoPage = {
     applyVideo()
   }
 }
-const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')), {
+/** What the menu and Settings show, and what they ask for. @type {Parameters<typeof createSettings>[1]} */
+const panels = {
   changeView: (direction) => show(VIEWS[(VIEWS.findIndex(({ id }) => id === state.view) + direction + VIEWS.length) % VIEWS.length].id),
   lyricsFocus: (direction) => verses.focus(direction),
   lyricsChoose: () => verses.activate(),
@@ -3108,6 +3116,8 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
   taste,
+  text: tasteText,
+  skin: setSkin,
   wear: keepWorn,
   gamepad(action) {
     const turns = inHand() ? TURNS[action] : undefined
@@ -3159,14 +3169,8 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
       // The sheet of a window held upright lies over them.
       if (reads && sheet.matches) menu.close()
     },
-    folders() {
-      menu.close()
-      $('to-music').click()
-    },
-    comicFolders() {
-      menu.close()
-      comicFolders()
-    },
+    folders: () => $('to-music').click(),
+    comicFolders: () => comicFolders(),
     touches: () => void turnTouches(),
     surprise() {
       menu.close()
@@ -3176,19 +3180,26 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
       menu.close()
       void moveVolume()
     },
-    unopened() {
-      menu.close()
-      comicFolders()
-    },
+    unopened: () => comicFolders(),
     report: () => void report(),
     tutorial() {
+      settings.close()
       tutorial.start({ manual: true, hasDiscs: hasGuide && things().length > 0, blocked: false })
       hud.come()
     }
   },
-  onOpen() {
-    tutorial.done('menu')
-    readTastes()
+  onOpen: () => void tutorial.done('menu'),
+  onSettings(open) {
+    underSettings = open
+    if (open) {
+      readTastes()
+      if (open === 'all') rest()
+      else wake()
+      return
+    }
+    if (unopened) remember('unopened-told', String(unopened))
+    render() // at once: it is seen again in this same moment
+    wake()
   },
   onPadChange() {
     drawTutorial()
@@ -3208,14 +3219,13 @@ const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')),
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: Boolean(document.fullscreenElement), canFill: document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes, text: textTastes, worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
-})
-$('menu').addEventListener('close', () => {
-  document.body.classList.remove('menu-instant')
-  if (unopened) remember('unopened-told', String(unopened))
-})
+}
+const settings = createSettings(/** @type {HTMLDialogElement} */ ($('settings')), panels)
+const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')), panels, settings)
+$('menu').addEventListener('close', () => document.body.classList.remove('menu-instant'))
 
 const surpriseButton = document.getElementById('surprise')
 if (surpriseButton) {
@@ -3226,7 +3236,7 @@ if (surpriseButton) {
 const helpButton = document.getElementById('help-button')
 if (helpButton) {
   helpButton.append(icon('help'))
-  helpButton.addEventListener('click', () => menu.openSection('help'))
+  helpButton.addEventListener('click', () => settings.open('controls'))
 }
 
 const tutorialEl = document.getElementById('tutorial')
@@ -3343,7 +3353,7 @@ addEventListener('keydown', (e) => {
 }, { capture: true })
 
 addEventListener('keydown', (e) => {
-  if (document.querySelector('#music[open], #menu[open], #stuck[open], #comics[open], .comic-ask[open]')) return
+  if (document.querySelector('#music[open], #menu[open], #settings[open], #stuck[open], #comics[open], .comic-ask[open]')) return
   if (help.open) {
     if (e.key !== '?') return
     e.preventDefault()
@@ -3720,6 +3730,7 @@ function showCollection(to, albumId = null, close = false) {
   going = to
   drawMedia()
   menu.draw()
+  settings.draw()
   // Another one asked for while it goes dark takes its place.
   cut(() => {
     going = null
@@ -3790,6 +3801,7 @@ async function takeComics(told) {
   if (awaited && mediaNow().includes(awaited) && !state.chosen) showCollection(awaited)
   drawMedia()
   menu.draw()
+  settings.draw()
   wake()
 }
 /** The volumes that are on the shelf now. */
@@ -3851,10 +3863,18 @@ function drawMedia() {
 /** How a page is lit and how its paper sounds: the reader's own setting, read and kept where it keeps it. */
 const readerKeep = createKeep()
 let tastes = TASTES
-const readTastes = () => void (config.comics && readerKeep.get('tastes').then((kept) => {
-  tastes = { ...TASTES, ...kept }
-  menu.draw()
+/** How the letters of a book are, kept there too. */
+let textTastes = DEFAULT_TEXT
+const readTastes = () => void (config.comics && Promise.all([readerKeep.get('tastes'), readerKeep.get('text-tastes')]).then(([page, text]) => {
+  tastes = { ...TASTES, ...page }
+  textTastes = { ...DEFAULT_TEXT, ...text }
+  settings.draw()
 }).catch(() => {}))
+/** @param {Partial<import('./reader/text-tastes.js').TextTastes>} change */
+function tasteText(change) {
+  textTastes = { ...textTastes, ...change }
+  void readerKeep.put('text-tastes', textTastes).catch(() => {})
+}
 /** @param {'light' | 'sound'} which @param {number} level */
 function taste(which, level) {
   tastes = { ...tastes, [which]: level }
@@ -3955,10 +3975,11 @@ Object.assign(window, {
       state.goal = state.scroll = at < 0 ? 0 : at
       drawMedia()
       menu.draw()
+      settings.draw()
       wake()
       return true
     },
-    uses, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu,
+    uses, get collection() { return collection }, get comics() { return comics }, turnTouches, toggleLyrics, lyrics, stepBack, tutorial, menu, settings,
     /** Before this there is nothing to stop. */
     get begun() { return begun },
     freeze(/** @type {boolean} */ on) {

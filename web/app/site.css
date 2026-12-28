@@ -73,11 +73,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #more svg { width: 1.45em; height: 1.45em; }
 body:not(.outside, .arriving):is(.quiet, .coming) #more { opacity: 1; pointer-events: auto; }
 #menu { --glass: #1c1722; --edge: inset 0 0 0 1px var(--line); inset: calc(0.5rem + var(--top)) calc(var(--side) - 0.5rem) auto auto; width: min(23em, calc(100vw - 1.5rem)); max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem - var(--top) - var(--bottom)); font-size: var(--ui); color: var(--cream); overscroll-behavior: contain; }
-#menu button, #menu .sounds { color: var(--cream); font-family: inherit; }
+#menu button { color: var(--cream); font-family: inherit; }
 #menu [hidden] { display: none !important; }
-/* The page has its own button for the language, no local comic folders, and a telephone has no keys. */
-#menu .menu-help .language, #menu [data-act='comicFolders'], #media { display: none !important; }
-@media (pointer: coarse) { #menu section.ends { display: none; } }
+#media { display: none !important; }
+#settings, #settings button { font-family: inherit; }
 body:has(#help[open]) :is(#tabs, .page) { opacity: 0; }
 body:has(.reader.open) :is(#tabs, #more) { opacity: 0; pointer-events: none; }
 /* The graphics card was taken away: nothing, and not the white a browser leaves. */
