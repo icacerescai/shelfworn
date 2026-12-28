@@ -9,13 +9,14 @@ test('a change runs what it can break', () => {
   assert.deepEqual(groupsFor(['docs/guide.md', 'README.md', 'test/hud.test.mjs']), [])
   assert.deepEqual(groupsFor(['.github/workflows/installer.yml', 'tools/checked-on-main.mjs', 'tools/zoom-cost.mjs']), [])
   assert.deepEqual(groupsFor(['web/index.html']), ['site'])
+  assert.deepEqual(groupsFor(['eslint.config.js', '.gitignore']), [])
   assert.deepEqual(groupsFor(['android/app/src/main/java/dev/shelfworn/android/Deck.kt']), ['android'])
   assert.deepEqual(groupsFor(['android/web/build.mjs']), ['page', 'android'])
   assert.deepEqual(groupsFor(['desktop/main.mjs', 'docs/guide.md']), ['program', 'upgrade'])
 })
 
 test('when in doubt it runs everything', () => {
-  for (const file of ['src/main.js', 'public/style.css', 'server/app.mjs', 'package.json', 'package-lock.json', 'electron-builder.yml', '.github/workflows/check.yml', 'web/discs/covers/01.webp', 'tools/browser.mjs', 'test/tone.flac', 'something/new.txt']) assert.deepEqual(groupsFor(['docs/guide.md', file]), GROUPS, file)
+  for (const file of ['src/main.js', 'public/style.css', 'server/app.mjs', 'package.json', 'package-lock.json', 'tsconfig.json', 'electron-builder.yml', '.github/workflows/check.yml', 'web/discs/covers/01.webp', 'tools/browser.mjs', 'test/tone.flac', 'something/new.txt']) assert.deepEqual(groupsFor(['docs/guide.md', file]), GROUPS, file)
   assert.deepEqual(groupsFor([]), GROUPS)
 })
 
