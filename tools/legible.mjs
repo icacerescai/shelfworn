@@ -202,14 +202,16 @@ for (const over of values.over.split(',')) {
       if (values.out) await page.screenshot({ path: join(values.out, `${over}-${scene}.png`) })
       await look(page, `${over}, ${scene}`)
     }
-    await page.evaluate((view) => {
+    await page.evaluate((view, theme, background) => {
       const { cds } = /** @type {any} */ (window)
+      cds.theme.set(theme)
+      cds.backdrop.set(background)
       cds.player.position = () => ({ at: 61, of: 200 })
       Object.assign(cds.now, { albumId: cds.albums[12].id, playing: true })
       cds.tutorial.skip()
       cds.hud.come(6e6)
       cds.show(view)
-    }, values.view)
+    }, values.view, values.theme, values.background)
     for (const scene of values.scenes.split(',')) {
       await page.evaluate((scene) => {
         const { cds } = /** @type {any} */ (window)
