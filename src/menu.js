@@ -816,9 +816,9 @@ export function createMenu(opener, panel, page) {
     }
     if (!isTouchOnly()) tabButtons[section].focus()
   }
-  /** Open, with the section that was left in front. */
+  /** Open at its first section; one that is open stays where it is. */
   function open() {
-    openAt(section)
+    openAt(panel.open ? section : 0)
   }
   /** Open directly to a named section (used by the "?" help button). @param {Section} name */
   function openSection(name) {
@@ -826,6 +826,7 @@ export function createMenu(opener, panel, page) {
     openAt(index >= 0 ? index : 0)
   }
   opener.addEventListener('click', () => {
+    if (!panel.open) select(0, false)
     draw()
     panel.showModal()
     const fresh = document.getElementById('fresh')
@@ -974,7 +975,6 @@ export function createMenu(opener, panel, page) {
     accompanied = false
     freshObserver?.disconnect()
     seeking = false
-    select(0)
     if (!opener.matches(':focus-visible')) opener.blur() // the next Space is for the disc
   })
 

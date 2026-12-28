@@ -1568,6 +1568,11 @@ const spotIn = (v, n) => (v.guide ?? GUIDE)[n] ?? (v.guide ?? GUIDE)[0]
 /** @param {DOMRect} box */
 const cornersOf = ({ left, top, right, bottom }) => [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }]
 
+/** One is not taken away from under the eye: it fades where it is. @param {HTMLElement} e */
+function guideGoes(e) {
+  e.className = 'gone'
+  setTimeout(() => e.remove(), 300)
+}
 /** The letter or the year of each group, standing on its first disc's case: only where it is read, and covers no disc nor another text. */
 function placeGuides() {
   /** @type {Set<string>} */
@@ -1615,9 +1620,7 @@ function placeGuides() {
       if (there && there.n !== guide.spot) {
         // It does not jump: it goes out there and comes up here.
         if (guide.e.classList.contains('on')) {
-          const old = guide.e
-          old.className = 'gone'
-          setTimeout(() => old.remove(), 300)
+          guideGoes(guide.e)
           guide.e = guideText()
           write()
           void guide.e.offsetWidth
@@ -1635,7 +1638,7 @@ function placeGuides() {
   }
   for (const [key, { e }] of guides.shown) {
     if (used.has(key)) continue
-    e.remove()
+    guideGoes(e)
     guides.shown.delete(key)
   }
 }
