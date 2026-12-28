@@ -204,9 +204,14 @@ try {
   await press(ROW)
   await until(row, /not signed by whoever makes Shelfworn/)
   assert.equal(asked.length, 1)
-  page.list = sealed({ ...list, version: '0.5.0' }, ours)
-  await press(ROW)
-  await until(row, /latest version/)
+  // Both are ours, and come after one of 9.9.9 was seen: one before what is here, and one after it.
+  for (const version of ['0.5.0', '5.0.0']) {
+    page.list = sealed({ ...list, version }, ours)
+    asked.length = 0
+    await press(ROW)
+    await until(async () => String(asked.length), /1/)
+    await until(row, /is an old one/)
+  }
   step('a list that another key signed, or of an older version, is not taken')
 
   page.list = sealed(list, ours)

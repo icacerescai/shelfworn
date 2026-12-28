@@ -194,6 +194,46 @@ test('a mark of an update that was cut short, or is no mark at all, never keeps 
   }
 })
 
+test('once a version was seen, a list of one before it is not taken, also after it is opened again', async (t) => {
+  const it = await place(t, { sealed: sealed(list('0.5.5'), ours) })
+  await it.updater.daily()
+  it.page.sealed = sealed(list('0.5.4'), ours)
+  assert.deepEqual(await it.updater.look(), { at: 'trouble', what: 'older', daily: true })
+  const again = it.make('0.5.2')
+  await again.settle()
+  assert.deepEqual(await again.look(), { at: 'trouble', what: 'older', daily: true })
+  it.clock.day = '2026-12-29'
+  assert.equal((await again.daily()).at, 'trouble', 'by itself it says nothing new')
+  assert.equal(it.asked.filter(({ url }) => url !== '/updates/latest.json').length, 0, 'and nothing is downloaded')
+  // The same one, and the one after it, are good.
+  it.page.sealed = sealed(list('0.5.5'), spare)
+  assert.equal((await again.look()).at, 'found')
+  it.page.sealed = sealed(list('0.5.6'), ours)
+  assert.equal((/** @type {any} */ (await again.look())).version, '0.5.6')
+  // Whoever has the one that was seen has the latest, whatever comes.
+  it.page.sealed = sealed(list('0.5.4'), ours)
+  const there = it.make('0.5.6')
+  await there.settle()
+  assert.equal((await there.look()).at, 'current')
+})
+
+test('what is kept of the highest version, missing or damaged, neither keeps it from opening nor holds back a good update', async (t) => {
+  const higher = sealed(list('9.0.0'), ours)
+  for (const [why, seen] of /** @type {[string, unknown][]} */ ([
+    ['missing', undefined], ['a number', '9999.0.0'], ['of another kind', 7], ['nothing', null], ['cut', higher.slice(0, 90)],
+    ['of somebody else', sealed(list('9.0.0'), theirs)], ['with one letter changed', higher.replace(/"list":"(.)/, (_, c) => `"list":"${c === 'e' ? 'f' : 'e'}`)]
+  ])) {
+    const it = await place(t)
+    await writeFile(join(it.dir, 'update.json'), JSON.stringify({ day: 'another', seen }))
+    await it.updater.settle()
+    assert.deepEqual(await it.updater.daily(), { ...found, ask: true, daily: true }, why)
+  }
+  const it = await place(t)
+  await writeFile(join(it.dir, 'update.json'), '{"day":"2026-1')
+  await it.updater.settle()
+  assert.equal((await it.updater.look()).at, 'found')
+})
+
 test('without a connection it says so', async (t) => {
   const it = await place(t)
   const gone = createUpdater({ source: { list: 'http://127.0.0.1:1/', files: '', keys }, version: '0.5.2', kind: 'setup', folder: join(it.dir, 'update'), fetch, leave: () => assert.fail('it left') })
@@ -257,7 +297,8 @@ test('"Not now" is kept though its file is held for a moment, and whoever closes
   void it.updater.skip()
   setTimeout(() => void rmdir(book), 150)
   await it.updater.written()
-  assert.deepEqual(JSON.parse(await readFile(book, 'utf8')), { day: '2026-12-28', skipped: '0.5.3' })
+  const { day, skipped } = JSON.parse(await readFile(book, 'utf8'))
+  assert.deepEqual([day, skipped], ['2026-12-28', '0.5.3'])
 })
 
 /** A reader that finds the file held so many times. @param {number} times @returns {(path: string) => Promise<string>} */

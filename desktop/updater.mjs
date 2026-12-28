@@ -9,16 +9,19 @@ import { saveBytes } from '../server/library/library.mjs'
 import { isNewer, NAMES, openList, Refused } from './update-list.mjs'
 
 /**
- * @typedef {'away' | 'refused' | 'broken' | 'room' | 'launcher' | 'failed' | 'unfinished'} Trouble
- *   `away`: nobody answered; `refused`: the list is not of who publishes Shelfworn; `broken`: the file is not the one in the list; `launcher`: a portable whose own file is not known
+ * @typedef {'away' | 'refused' | 'older' | 'broken' | 'room' | 'launcher' | 'failed' | 'unfinished'} Trouble
+ *   `away`: nobody answered; `refused`: the list is not of who publishes Shelfworn; `older`: it is, and one of a later version was already seen; `broken`: the file is not the one in the list; `launcher`: a portable whose own file is not known
  * @typedef {{ at: 'idle' | 'looking' | 'current' | 'installing' } | { at: 'found', version: string, size: number, ask: boolean } | { at: 'downloading', version: string, got: number, size: number } | { at: 'ready', version: string, ask: boolean } | { at: 'trouble', what: Trouble }} State
  *   `ask`: the person is to be asked, and has not said no to that version
  * @typedef {State & { daily: boolean }} Told `daily`: it looks by itself once a day
- * @typedef {{ day?: string, skipped?: string, off?: boolean }} Kept the last day it looked, the version that was not wanted, and whether it is not to look by itself
+ * @typedef {{ day?: string, skipped?: string, off?: boolean, seen?: string }} Kept the last day it looked, the version that was not wanted, whether it is not to look by itself, and the list of the highest version it has seen: as it came, so that a damaged one is not of our key and counts for nothing
  * @typedef {{ list: string, files: string, keys: string[] }} Source `list`: where the list is; `files`: where the files are, with {version} and {name}
  */
 
 const LONGEST = 1 << 16 // bytes of a list
+/** A list of ours, and of a version before one that was already seen: an old copy, or somebody who hides the new one. */
+class Older extends Refused {}
+
 const QUIET = 30000 // milliseconds without a byte before it is given up
 /** The person's own day. */
 const thisDay = () => { const now = new Date(); return [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-') }
@@ -80,7 +83,7 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
   }
   const clean = () => rm(folder, { recursive: true, force: true })
   /** @param {any} error @returns {Trouble} */
-  const why = (error) => (error instanceof Refused ? 'refused' : error?.code === 'ENOSPC' ? 'room' : typeof error?.code === 'string' && /^E(ACCES|PERM|BUSY|ROFS)$/.test(error.code) ? 'failed' : 'away')
+  const why = (error) => (error instanceof Older ? 'older' : error instanceof Refused ? 'refused' : error?.code === 'ENOSPC' ? 'room' : typeof error?.code === 'string' && /^E(ACCES|PERM|BUSY|ROFS)$/.test(error.code) ? 'failed' : 'away')
   /** Nothing else begins while something goes on. */
   const going = () => state.at === 'looking' || state.at === 'downloading' || state.at === 'installing'
 
@@ -103,9 +106,13 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
     }
   }
 
+  /** The highest version there is known to be; null when none is, or what is kept of it is damaged. */
+  const highest = () => { try { return kept.seen ? openList(kept.seen, source.keys).version : null } catch { return null } }
   /** What a list has for this one, once it is known to be ours; null when it is nothing newer. @param {string} text */
   function newer(text) {
     const list = openList(text, source.keys)
+    const last = highest()
+    if (last && isNewer(last, version) && isNewer(last, list.version)) throw new Older('a later one was seen')
     const listed = list.files[kind]
     return listed && isNewer(list.version, version) ? { version: list.version, size: listed.size, sha256: listed.sha256, list: text } : null
   }
@@ -124,7 +131,11 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
       })
       // Somebody pressed meanwhile: theirs goes on.
       if (byItself && (going() || told().at === 'ready')) return told()
-      found = newer(Buffer.concat(pieces).toString('utf8'))
+      const text = Buffer.concat(pieces).toString('utf8')
+      const next = newer(text)
+      const last = highest()
+      if (!last || isNewer(openList(text, source.keys).version, last)) await keep({ seen: text }).catch(() => {})
+      found = next
       if (!found) return byItself ? told() : set({ at: 'current' })
       return set({ at: 'found', version: found.version, size: found.size, ask: !byItself || found.version !== kept.skipped })
     } catch (error) {
@@ -226,7 +237,8 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
       if (kind === 'portable' && !launcher) return set({ at: 'trouble', what: 'launcher' })
       set({ at: 'installing' })
       try {
-        // Again: it may have waited here for days.
+        // Again: it may have waited here for days. Between this and its opening it can still be changed, and that is left so: only
+        // what runs as the person can write here, and it can change Shelfworn itself. To hold the file meanwhile takes native code.
         if ((await stat(file)).size !== found.size || (await sha256(file)) !== found.sha256) throw new Refused('changed since')
         await keepText(mark, JSON.stringify({ to: found.version }))
         if (kind === 'setup') leave({ file, args: ['--updated', '/S', '--force-run'] })

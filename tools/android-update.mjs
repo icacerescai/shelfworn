@@ -252,7 +252,7 @@ try {
   assert.ok(android)
   feed.list = sealed({ ...list, files: { android: { ...android, code: 1 } } }, ours)
   await press(ROW)
-  await says(row, /latest version/)
+  await says(row, /is an old one/) // the newer one was seen before
   const whole = feed.file
   const changed = Buffer.from(whole)
   changed[changed.length >> 1] ^= 1

@@ -41,6 +41,21 @@ class UpdatesTest {
             assertThrows(bad, Refused::class.java) { openList(bad, keys) }
         }
     }
+    @Test fun refusesAVersionBeforeOneThatWasSeen() {
+        fun of(code: Long) = Listed("0.5.$code", code, 9, sum)
+        assertThrows(Older::class.java) { newerThan(2, of(4), of(5)) }
+        assertThrows("also one before what is here", Older::class.java) { newerThan(2, of(1), of(5)) }
+        assertEquals(of(5), newerThan(2, of(5), of(5)))
+        assertEquals(of(6), newerThan(2, of(6), of(5)))
+        assertEquals("nothing was seen, or it is damaged", of(4), newerThan(2, of(4), null))
+        assertNull("whoever has the one that was seen has the latest", newerThan(5, of(4), of(5)))
+        assertNull(newerThan(2, null, of(5)))
+    }
+    @Test fun aDamagedRecordOfWhatWasSeenCountsForNothing() {
+        val good = sealed(list, ours)
+        assertEquals(9L, seenIn(good, keys)?.code)
+        for (bad in listOf(null, "", "9", "9999.0.0", "[]", good.take(90), sealed(list, pair()), good.replaceFirst("\"list\":\"", "\"list\":\"IA=="))) assertNull(bad, seenIn(bad, keys))
+    }
     @Test fun takesOnlyTheSameHand() {
         assertTrue(sameHand(setOf(1), setOf(1)))
         assertTrue("its certificate was handed over", sameHand(setOf(1), setOf(1, 2)))

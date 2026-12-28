@@ -35,6 +35,9 @@ internal class Refused(why: String) : IOException(why)
 /** It is the file that was published, and not of whoever signed the app that is here. */
 internal class Stranger : IOException("another certificate")
 
+/** A list of ours, and of a version before one that was already seen: an old copy, or somebody who hides the new one. */
+internal class Older : IOException("a later one was seen")
+
 /** What a list says of the APK. `code`: Android's number of the version. */
 internal data class Listed(val version: String, val code: Long, val size: Long, val sha256: String)
 
@@ -63,6 +66,13 @@ internal fun openList(text: String, keys: List<String>): Listed? {
             ?.also { if (!version.matches(Regex("\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}")) || it.size !in 1..(1L shl 30) || !it.sha256.matches(Regex("[0-9a-f]{64}"))) throw Refused("a list of another kind") }
     } catch (_: JSONException) { throw Refused("a list of another kind") }
 }
+/** The list that was kept of the highest version seen; null when there is none or it is damaged: kept as it came, it is then not of our key. */
+internal fun seenIn(text: String?, keys: List<String>): Listed? = try { text?.let { openList(it, keys) } } catch (_: IOException) { null }
+/** What a list has for the version that is here, by its number `here`; null when it is nothing newer. */
+internal fun newerThan(here: Long, listed: Listed?, seen: Listed?): Listed? {
+    if (listed != null && seen != null && seen.code > here && seen.code > listed.code) throw Older()
+    return listed?.takeIf { it.code > here }
+}
 private fun decoded(text: String) = Base64.getDecoder().decode(text)
 
 /** Whether whoever signed the one that is here signed that one too, or handed their certificate over to who did. */
@@ -75,6 +85,7 @@ internal fun <T> sameHand(here: Set<T>, there: Set<T>) = here.isNotEmpty() && th
  */
 internal class Updates(private val activity: ComponentActivity, private val sounds: () -> Boolean, private val say: (JSONObject) -> Unit) : DefaultLifecycleObserver {
     private val kept = activity.getSharedPreferences("updates", Context.MODE_PRIVATE)
+    private val keys = BuildConfig.UPDATES_KEYS.split(' ')
     private val folder = File(activity.filesDir, "update")
     private val apk = File(folder, "Shelfworn-Android.apk")
     private val part = File(folder, "Shelfworn-Android.apk.part")
@@ -125,7 +136,11 @@ internal class Updates(private val activity: ComponentActivity, private val soun
     private fun found(it: Listed, ask: Boolean) = JSONObject().put("at", "found").put("version", it.version).put("size", it.size).put("ask", ask)
     private fun keep(name: String, value: String) = kept.edit().putString(name, value).commit()
     private fun today() = LocalDate.now().toString()
-    private fun newer(text: String) = openList(text, BuildConfig.UPDATES_KEYS.split(' '))?.takeIf { it.code > BuildConfig.VERSION_CODE }
+    private fun newer(text: String): Listed? {
+        val listed = openList(text, keys)
+        val seen = seenIn(kept.getString("seen", null), keys)
+        return newerThan(BuildConfig.VERSION_CODE.toLong(), listed, seen).also { if (listed != null && listed.code > (seen?.code ?: 0L)) keep("seen", text) }
+    }
     private fun allowed() = activity.packageManager.canRequestPackageInstalls()
 
     /** Away from the screen, and its answer back on it, unless the app was closed. */
@@ -135,6 +150,7 @@ internal class Updates(private val activity: ComponentActivity, private val soun
     }
     private fun why(error: Throwable) = when {
         error is Stranger -> "certificate"
+        error is Older -> "older"
         error is Refused -> "refused"
         generateSequence(error) { it.cause }.any { it is ErrnoException && it.errno == OsConstants.ENOSPC } -> "room"
         else -> "away"
@@ -197,7 +213,7 @@ internal class Updates(private val activity: ComponentActivity, private val soun
         if (it == null || !at("ready") || sounds() || !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return answer(told())
         if (!allowed()) return answer(set(JSONObject().put("at", "allow").put("version", it.version)))
         set(JSONObject().put("at", "installing"))
-        // Again: it may have waited here for days.
+        // Again: it may have waited here for days. After this only the app itself can write in its folder, and Android looks at the certificate once more.
         work({ check(apk, it) }) { result ->
             val error = result.exceptionOrNull()
             if (error != null) {

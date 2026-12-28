@@ -6,7 +6,7 @@ import { cardOf, rowOf, WORDS } from '../src/updates.js'
 const STATES = [
   { at: 'idle' }, { at: 'looking' }, { at: 'current' }, { at: 'installing' }, { at: 'found', version: '0.5.3', size: 110e6, ask: true }, { at: 'downloading', version: '0.5.3', got: 5, size: 10 },
   { at: 'ready', version: '0.5.3', ask: true }, { at: 'ready', version: '0.5.3', ask: false }, { at: 'allow', version: '0.5.3' },
-  .../** @type {const} */ (['away', 'refused', 'broken', 'certificate', 'room', 'launcher', 'failed', 'unfinished']).map((what) => /** @type {const} */ ({ at: 'trouble', what }))
+  .../** @type {const} */ (['away', 'refused', 'older', 'broken', 'certificate', 'room', 'launcher', 'failed', 'unfinished']).map((what) => /** @type {const} */ ({ at: 'trouble', what }))
 ]
 
 test('whatever goes on is said whole, in both languages', () => {
