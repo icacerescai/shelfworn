@@ -43,4 +43,9 @@ test('what was left out of a folder is said in a line, in both languages, and no
   }
   assert.equal(folderSays(WORDS.en, { ...folder, broken: 1 }), 'Could not be read: 1.')
   assert.equal(folderSays(WORDS.es, { ...folder, broken: 1 }), 'No se pudieron leer: 1.')
+  // And which they are, each with its reason, without filling the panel.
+  const left = [{ name: 'Books/One.pdf', why: /** @type {const} */ ('broken') }, { name: 'Two.djvu', why: /** @type {const} */ ('others') }]
+  assert.equal(folderSays(WORDS.es, { ...folder, broken: 1, others: 1, left }), 'Se saltó un archivo: formato no compatible (Two.djvu). No se pudieron leer: 1 (Books/One.pdf).')
+  const many = Array.from({ length: 8 }, (_, i) => ({ name: `${i}.pdf`, why: /** @type {const} */ ('broken') }))
+  assert.equal(folderSays(WORDS.en, { ...folder, broken: 40, left: many }), 'Could not be read: 40 (0.pdf, 1.pdf, 2.pdf, 3.pdf, 4.pdf, 5.pdf, 6.pdf, 7.pdf and 32 more).')
 })
