@@ -3150,13 +3150,19 @@ const videoPage = {
     applyVideo()
   }
 }
+/** Milliseconds without a key, a finger, the wheel or a controller before the person is taken to be at nothing. A mouse that only moves is not going anywhere. */
+const BUSY_FOR = 7000
+let lastDid = -BUSY_FOR
+const did = () => { lastDid = performance.now() }
+for (const what of ['keydown', 'pointerdown', 'pointerup', 'pointercancel', 'wheel']) addEventListener(what, did, { capture: true, passive: true })
 /** What the menu and Settings show, and what they ask for. @type {Parameters<typeof createSettings>[1]} */
 const panels = {
   changeView: (direction) => show(VIEWS[(VIEWS.findIndex(({ id }) => id === state.view) + direction + VIEWS.length) % VIEWS.length].id),
   lyricsFocus: (direction) => verses.focus(direction),
   lyricsChoose: () => verses.activate(),
   reading: () => comics?.holds() === 'reading',
-  idle: () => !state.then && !comics?.holds(),
+  idle: () => !state.then && !comics?.holds() && !hand.down && performance.now() - lastDid > BUSY_FOR,
+  did,
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
   taste,
@@ -3397,7 +3403,8 @@ addEventListener('keydown', (e) => {
 }, { capture: true })
 
 addEventListener('keydown', (e) => {
-  if (document.querySelector('#music[open], #menu[open], #settings[open], #stuck[open], #comics[open], .comic-ask[open]')) return
+  // With any dialog open the keys are for it. The help is the only one that a key of the shelf closes.
+  if (document.querySelector('dialog[open]:not(#help)')) return
   if (help.open) {
     if (e.key !== '?') return
     e.preventDefault()
