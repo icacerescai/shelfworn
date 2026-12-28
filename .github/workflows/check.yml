@@ -75,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [keys, looks, hand, zoom, trouble, more, shelves, folders, shuffle, reading, memory, asleep]
+        part: [keys, looks, hand, zoom, mouse, away, trouble, more, shelves, folders, shuffle, reading, memory, asleep]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

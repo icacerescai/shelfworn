@@ -90,6 +90,8 @@ try {
     }
     cds.freeze(true)
     await pause(100)
+    // At one quality before and after, whatever the page had come to: only the card makes a difference.
+    cds.stage.resize({ sharp: 1.25, samples: 8 })
     const a = read()
     const level = cds.quality.level()
     const at = cds.player.position().at
@@ -102,7 +104,6 @@ try {
     await pause(700)
     const coarser = cds.quality.level() - level
     const lowest = level === 4
-    // At the same quality again, for the comparison.
     const sharp = cds.stage.resize({ sharp: 1.25, samples: 8 })
     const b = read()
     let off = 0

@@ -15,7 +15,7 @@ import { pretendCollection } from './pretend.mjs'
 
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
 
-/** Three albums of somebody for every letter, so that the letters of the shelf have where to go. Each track lasts what it says. @returns {Promise<Parameters<typeof import('../server/app.mjs').createApp>[0]>} */
+/** Three albums of somebody for every letter, and titles of every letter, so that the letters of the shelf have where to go. Each track lasts what it says. @returns {Promise<Parameters<typeof import('../server/app.mjs').createApp>[0]>} */
 async function madeUp() {
   const made = pretendCollection(LETTERS.length * 3, { art: true })
   const sound = wavFile(200)
@@ -25,7 +25,7 @@ async function madeUp() {
   await writeFile(path, sound)
   return {
     ...made,
-    albums: made.albums.map((album, i) => ({ ...album, artist: `${LETTERS[Math.floor(i / 3)]}ilo Nobody` })),
+    albums: made.albums.map((album, i) => ({ ...album, title: `${LETTERS[(i * 7) % LETTERS.length]}ecord number ${i + 1}`, artist: `${LETTERS[Math.floor(i / 3)]}ilo Nobody` })),
     audio: async () => ({ path, size: sound.length, type: 'audio/wav', missing: null })
   }
 }
