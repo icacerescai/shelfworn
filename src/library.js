@@ -121,7 +121,7 @@ let firstHeld = /** @type {boolean[]} */ ([])
 let firstPad = ''
 /** @param {number} time */
 function firstController(time) {
-  if (document.querySelector('#menu .sections')) return false
+  if (document.querySelector('#menu .menu-pages')) return false
   const pad = navigator.getGamepads?.().find((p) => p?.connected)
   const identity = pad ? `${pad.index}:${pad.id}` : ''
   if (identity !== firstPad) { firstPad = identity; firstHeld = []; firstDirections.reset() }

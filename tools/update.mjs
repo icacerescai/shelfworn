@@ -190,7 +190,7 @@ try {
   await quiet('it asked again about a version that was not wanted')
   assert.equal(asked.length, 1)
   assert.match(await row(), /Update to Shelfworn 9\.9\.9/)
-  step('"Not now" is a no for that version: it is in Help, and nobody is asked')
+  step('"Not now" is a no for that version: it is in Settings, and nobody is asked')
 
   await press('.update-daily')
   await until(() => /** @type {Promise<string>} */ (eval_("document.querySelector('.update-daily .row-state').textContent")), /Off/)
@@ -198,7 +198,7 @@ try {
   await quiet('turned off, it asked')
   assert.equal(asked.length, 0, 'turned off, it looked')
   await press('.update-daily')
-  step('turned off in Help, it asks nobody anything')
+  step('turned off in Settings, it asks nobody anything')
 
   page.list = sealed(list, theirs)
   await press(ROW)

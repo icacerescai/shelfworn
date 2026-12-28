@@ -55,6 +55,8 @@ export const PARTS = {
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs'
   ],
+  // Everything there is to set: found, set, kept, and nothing of it cut.
+  settings: ['node tools/settings.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   shelves: ['node tools/media.mjs --only covers,looks,new'],
   // Somebody with a folder of each, and somebody who comes from 0.5.0.

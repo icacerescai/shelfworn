@@ -83,7 +83,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `turn` | the hand moved it: `by` seconds of music, signed, at the moment `at` of the page. A whole turn is 1.8 |
 | `release` | the disc goes back to normal speed from where it is, and the music goes on. With `still` it stops first: it was not thrown |
 | `volume` | the telephone's own music volume, from 0 to 1 |
-| `open` | a new report, or one of the links of Help, in the person's browser: those of `src/links.js`, as on the PC, and no other |
+| `open` | a new report, or one of the links of Settings, in the person's browser: those of `src/links.js`, as on the PC, and no other |
 | `leave` | to the home screen, with the music as it was |
 
 | `event` | When |

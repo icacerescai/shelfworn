@@ -18,7 +18,7 @@ What GitHub sees is what any website sees: the address of your PC, the time, and
 
 If there is a newer version, Shelfworn asks you once whether to update. Only if you say yes does it download it, from the GitHub release. That adds one to the number of downloads GitHub shows to everybody, as a download from the website does, and which version you download is seen by GitHub. If you say *Not now*, it does not ask again about that version.
 
-To turn it off, open the menu, then *Help*, and press *Look for new versions once a day*. After that nothing is asked unless you press *Look for a new version* there. The day it last asked, the version you did not want, the list of the latest version it has seen and whether it is off are kept on your PC, in `window\update.json` inside Shelfworn's folder.
+To turn it off, open the menu, then *Settings*, then *Updates*, and press *Look for new versions once a day*. After that nothing is asked unless you press *Look for a new version* there. The day it last asked, the version you did not want, the list of the latest version it has seen and whether it is off are kept on your PC, in `window\update.json` inside Shelfworn's folder.
 
 ## Online lookups: MusicBrainz, the Cover Art Archive and LRCLIB
 
@@ -39,7 +39,7 @@ These three services receive these requests as any website would, and what they 
 
 ### Turn them on, or off again
 
-Open *Music folders* (the first time you use Shelfworn it opens by itself, and later it is in the menu) and tick *Add missing names, covers, disc art and lyrics from the internet, if you want*. It is a normal checkbox: the keyboard, the mouse and the gamepad can all reach it. It is saved in `settings.json` inside Shelfworn's folder as `"online": true`; untick it and it is `false`, and nothing is asked after that. While the panel is open it says what is left to look up, whether it is waiting for a connection, and when all is done. What was kept stays there until you delete it. When you uninstall Shelfworn interactively, it asks whether to delete its saved library data, including cached covers, disc artwork and lyrics. The default is to keep it; upgrades and silent uninstalls also keep it. Other files and linked folders are left in place. The portable has nothing to uninstall: close it and delete `Shelfworn-data`, and what it knew is gone.
+Open *Music folders* (the first time you use Shelfworn it opens by itself, and later it is in *Settings*, in *General*) and tick *Add missing names, covers, disc art and lyrics from the internet, if you want*. It is a normal checkbox: the keyboard, the mouse and the gamepad can all reach it. It is saved in `settings.json` inside Shelfworn's folder as `"online": true`; untick it and it is `false`, and nothing is asked after that. While the panel is open it says what is left to look up, whether it is waiting for a connection, and when all is done. What was kept stays there until you delete it. When you uninstall Shelfworn interactively, it asks whether to delete its saved library data, including cached covers, disc artwork and lyrics. The default is to keep it; upgrades and silent uninstalls also keep it. Other files and linked folders are left in place. The portable has nothing to uninstall: close it and delete `Shelfworn-data`, and what it knew is gone.
 
 With it off, the covers and the lyrics that are in your files or next to them keep working as always, and no lyrics are looked for on the internet.
 
@@ -60,7 +60,7 @@ What is above holds for the app for Android too, with these differences:
 
 ## Report a problem
 
-The menu has *Report a problem*. It opens, in your browser, a new GitHub issue with a text already written for you to read, change and send, or not. Nothing leaves until you press the button on GitHub's page, and then GitHub gets what you see there under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). What is in the text: the version of Shelfworn, the version of Windows, the name of your graphics card, whether it draws light or full, how many discs there are and, if a track did not play, its format and why. No folder, file name, disc or anything that says whose PC it is.
+*Settings* has *Report a problem*, in *About*. It opens, in your browser, a new GitHub issue with a text already written for you to read, change and send, or not. Nothing leaves until you press the button on GitHub's page, and then GitHub gets what you see there under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). What is in the text: the version of Shelfworn, the version of Windows, the name of your graphics card, whether it draws light or full, how many discs there are and, if a track did not play, its format and why. No folder, file name, disc or anything that says whose PC it is.
 
 ## This site and downloads
 

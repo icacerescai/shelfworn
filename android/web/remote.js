@@ -14,13 +14,12 @@ const taken = (e) => {
 
 /** The menu, open or shut. Android says when: its key never reaches the page, and nor does how long OK was held. */
 function menu() {
-  const open = /** @type {HTMLDialogElement | null} */ (document.querySelector('#menu[open]'))
+  const open = /** @type {HTMLDialogElement | null} */ (document.querySelector('#settings[open], #menu[open]'))
   if (open) return open.close()
   if (!pageNow() || document.querySelector('dialog[open], .reader')) return
   // What had the focus gets it back when the menu closes: nothing, or OK would open it again.
   ;/** @type {HTMLElement | null} */ (document.activeElement)?.blur()
   document.getElementById('more')?.click()
-  ;/** @type {HTMLElement | null} */ (document.querySelector('#menu[open] .section-tab[aria-current="page"]'))?.focus()
 }
 listen((told) => told.event === 'menu' && menu())
 
@@ -29,6 +28,8 @@ addEventListener('keydown', (e) => {
   const at = document.activeElement
   const dialog = /** @type {HTMLDialogElement | undefined} */ ([...document.querySelectorAll('dialog[open]')].at(-1))
   if (dialog) {
+    // These two go about with the arrows by themselves.
+    if (dialog.id === 'menu' || dialog.id === 'settings') return
     const way = WAYS[/** @type {keyof typeof WAYS} */ (e.key)]
     if (way) {
       // A slider is moved along by its own arrows, and a line of text has its cursor.

@@ -1,6 +1,6 @@
 # Video settings and how fast it is
 
-**Menu, Look & Video** has a preset (Automatic, Low, Medium, High, Ultra), and *Fine-tune video* opens its seven settings. They are kept in the browser's storage, under `video`, and are the same in the program and in the web demo's menu.
+**Settings, Appearance** has a preset (Automatic, Low, Medium, High, Ultra), and *Fine-tune video* opens its seven settings. They are kept in the browser's storage, under `video`, and are the same in the program and in the web demo.
 
 | Setting | What it changes |
 | --- | --- |
@@ -25,7 +25,7 @@ node tools/weak.mjs --slow 4           # and with the processor's own work four 
 npm run bench:video -- --knobs         # what each setting costs, in milliseconds of a whole picture, in each view
 SHELFWORN_CARD=integrated npm run bench:video -- --presets ultra,high,medium
 node tools/perf.mjs --preset low       # the long check of tools/perf.mjs, in a preset
-npm run settings                       # the menu's page with a mouse, and what is kept
+npm run settings                       # everything in Settings, and what is kept
 ```
 
 `SHELFWORN_CARD=integrated` leaves the fast card alone. Do not run any of these while somebody is gaming: they use the card.

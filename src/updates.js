@@ -1,4 +1,4 @@
-// A newer Shelfworn: one question, when there is one and nobody is listening nor reading, and in Help a row to look for it
+// A newer Shelfworn: one question, when there is one and nobody is listening nor reading, and in Settings a row to look for it
 // and a switch for the daily look. The program or the telephone does it all, and says what goes on; this draws it, and goes
 // from one step to the next once the person has said yes. Where nobody is behind it, as in the public one today, there is
 // nothing of this to be seen.
@@ -83,7 +83,7 @@ export const WORDS = {
 const filled = (/** @type {string} */ text, /** @type {Record<string, unknown>} */ of) => text.replace(/\{(\w+)\}/g, (_, key) => String(of[key]))
 const megas = (/** @type {number} */ bytes) => Math.ceil(bytes / 1e6)
 
-/** What the row of Help says, and whether there is anything to press. @param {State} state @param {keyof typeof WORDS} language */
+/** What the row of Settings says, and whether there is anything to press. @param {State} state @param {keyof typeof WORDS} language */
 export function rowOf(state, language) {
   const w = WORDS[language]
   switch (state.at) {

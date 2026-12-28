@@ -3,14 +3,14 @@
 // sharp selectable text, footnote/link navigation with return stack, and reading place preserved across reflows.
 import { paintText } from './text-picture.js'
 import { paperIn, TASTES } from './light.js'
+import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
 
-/** @typedef {{ size: number, margin: 'narrow' | 'medium' | 'wide', leading: number, font: 'serif' | 'hyper' | 'sans', theme: 'warm' | 'dark' }} TextTastes */
+/** @typedef {import('./text-tastes.js').TextTastes} TextTastes */
 /** @typedef {{ chapter: number, fraction: number }} TextPlace */
 
-const DEFAULT_TEXT = /** @type {TextTastes} */ ({ size: 19, margin: 'medium', leading: 1.62, font: 'serif', theme: 'warm' })
 const FONTS = {
   serif: '"Literata", Georgia, serif',
   hyper: '"Atkinson Hyperlegible", system-ui, sans-serif',
@@ -19,12 +19,9 @@ const FONTS = {
 const MARGINS = { narrow: 22, medium: 46, wide: 82 }
 const BAR_MS = 4500
 
-const TEXT_WORDS = {
+const READER_WORDS = {
   en: {
-    chapters: 'Chapters', typography: 'Type', close: 'Close', font: 'Font',
-    serif: 'Literata', hyper: 'Atkinson', sans: 'Grotesk',
-    size: 'Letter size', margins: 'Margins', narrow: 'Narrow', medium: 'Medium', wide: 'Wide',
-    paper: 'Paper', warm: 'Warm', dark: 'Night',
+    chapters: 'Chapters', typography: 'Type', close: 'Close',
     light: 'Lamp', sound: 'Sound', music: 'Music', loading: 'Opening…', failed: 'Could not open this chapter.',
     back: '← Back',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Page ${p} of ${n}`,
@@ -32,10 +29,7 @@ const TEXT_WORDS = {
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c} of ${n}`
   },
   es: {
-    chapters: 'Capítulos', typography: 'Letra', close: 'Cerrar', font: 'Fuente',
-    serif: 'Literata', hyper: 'Atkinson', sans: 'Grotesk',
-    size: 'Tamaño', margins: 'Márgenes', narrow: 'Angosto', medium: 'Medio', wide: 'Amplio',
-    paper: 'Papel', warm: 'Cálido', dark: 'Noche',
+    chapters: 'Capítulos', typography: 'Letra', close: 'Cerrar',
     light: 'Lámpara', sound: 'Sonido', music: 'Música', loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.',
     back: '← Volver',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
@@ -145,7 +139,8 @@ export function openTextReader({
   language = 'en', paper: lent = null, keep, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
   void styles().catch(() => {})
-  const w = TEXT_WORDS[language] ?? TEXT_WORDS.en
+  const w = READER_WORDS[language] ?? READER_WORDS.en
+  const says = TEXT_WORDS[language] ?? TEXT_WORDS.en
   const mode = { sound: tastes.sound, light: tastes.light }
   /** @type {TextTastes} */
   const textTastes = { ...DEFAULT_TEXT }
@@ -264,39 +259,19 @@ export function openTextReader({
     const minus = make('button', { type: 'button', textContent: 'A−' })
     const sizeOut = make('span', { textContent: `${textTastes.size} px` })
     const plus = make('button', { type: 'button', textContent: 'A+' })
-    minus.addEventListener('click', () => { textTastes.size = Math.max(14, textTastes.size - 2); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
-    plus.addEventListener('click', () => { textTastes.size = Math.min(30, textTastes.size + 2); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.size }), make('div', { className: 'group' }, minus, sizeOut, plus)))
+    minus.addEventListener('click', () => { textTastes.size = Math.max(TEXT_SIZE.min, textTastes.size - TEXT_SIZE.step); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
+    plus.addEventListener('click', () => { textTastes.size = Math.min(TEXT_SIZE.max, textTastes.size + TEXT_SIZE.step); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
+    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: says.size }), make('div', { className: 'group' }, minus, sizeOut, plus)))
 
-    // Font family
-    const fontGroup = make('div', { className: 'group' })
-    for (const key of /** @type {const} */ (['serif', 'hyper', 'sans'])) {
-      const b = make('button', { type: 'button', textContent: w[key] })
-      b.setAttribute('aria-pressed', String(textTastes.font === key))
-      b.addEventListener('click', () => { textTastes.font = key; buildTypePanel(); saveTextTastes() })
-      fontGroup.append(b)
+    for (const key of /** @type {const} */ (['font', 'margin', 'theme'])) {
+      const group = make('div', { className: 'group' }, ...TEXT_CHOICES[key].map((option) => {
+        const b = make('button', { type: 'button', textContent: says[option] })
+        b.setAttribute('aria-pressed', String(textTastes[key] === option))
+        b.addEventListener('click', () => { Object.assign(textTastes, { [key]: option }); buildTypePanel(); saveTextTastes() })
+        return b
+      }))
+      typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: says[key] }), group))
     }
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.font }), fontGroup))
-
-    // Margins
-    const marginGroup = make('div', { className: 'group' })
-    for (const key of /** @type {const} */ (['narrow', 'medium', 'wide'])) {
-      const b = make('button', { type: 'button', textContent: w[key] })
-      b.setAttribute('aria-pressed', String(textTastes.margin === key))
-      b.addEventListener('click', () => { textTastes.margin = key; buildTypePanel(); saveTextTastes() })
-      marginGroup.append(b)
-    }
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.margins }), marginGroup))
-
-    // Paper mode (Warm / Night dark mode)
-    const themeGroup = make('div', { className: 'group' })
-    for (const key of /** @type {const} */ (['warm', 'dark'])) {
-      const b = make('button', { type: 'button', textContent: w[key] })
-      b.setAttribute('aria-pressed', String(textTastes.theme === key))
-      b.addEventListener('click', () => { textTastes.theme = key; buildTypePanel(); saveTextTastes() })
-      themeGroup.append(b)
-    }
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.paper }), themeGroup))
 
     // Lamp light slider (shared with Shelfworn tastes)
     const lightInput = make('input', { type: 'range', min: '0', max: '20', step: '1', value: String(Math.round(mode.light * 20)) })
@@ -670,11 +645,11 @@ export function openTextReader({
       showBar(!barShown)
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault()
-      textTastes.size = Math.min(30, textTastes.size + 2)
+      textTastes.size = Math.min(TEXT_SIZE.max, textTastes.size + TEXT_SIZE.step)
       buildTypePanel(); applyStyle(true)
     } else if (e.key === '-') {
       e.preventDefault()
-      textTastes.size = Math.max(14, textTastes.size - 2)
+      textTastes.size = Math.max(TEXT_SIZE.min, textTastes.size - TEXT_SIZE.step)
       buildTypePanel(); applyStyle(true)
     } else if (e.key === 'Home') {
       e.preventDefault()

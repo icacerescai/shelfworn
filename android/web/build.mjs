@@ -34,7 +34,7 @@ const shared = { bundle: true, format: 'esm', target: 'chrome111', minify: true,
 export const bundleLibrary = (entry, outfile) => build({ ...shared, entryPoints: [entry], outfile, plugins: [node], inject: [join(HERE, 'node/globals.js')] })
 
 /** Where the page asks for one of these, it gets the telephone's own. */
-const SEAMS = { './players/player.js': 'player.js', './quality.js': 'quality.js', './words.js': 'words.js', './keys.js': 'gestures.js' }
+const SEAMS = { './players/player.js': 'player.js', './quality.js': 'quality.js', './words.js': 'words.js', './gestures.js': 'gestures.js' }
 /** @type {import('esbuild').Plugin} */
 const seams = {
   name: 'seams',
