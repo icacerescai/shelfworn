@@ -7,23 +7,26 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, KEY } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
-import { dataFolder, openLibrary } from '../server/library/library.mjs'
+import { dataFolder, openLibrary, saveBytes } from '../server/library/library.mjs'
 import { createLrclib } from '../server/library/lrclib.mjs'
+import { ownDrive } from '../server/library/model.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { opensOutside } from '../src/links.js'
 import { fallenPage, tooMany } from './fallen.mjs'
+import { driveOf, followDrive, portableAt, PORTABLE_PORTS } from './portable.mjs'
 import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
 const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
+const PORTABLE = portableAt(process.execPath, process.env)
 /** @type {string | null} */
 let BUILD = null
 try { BUILD = buildIdentity(JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).shelfwornBuild) } catch { /* ordinary builds have no test id */ }
-const DATA = BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
+const DATA = PORTABLE && !process.env.SHELFWORN_DATA ? PORTABLE.data : BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
 /** For the tools: nothing is heard, and the window is beyond every screen. One that is not shown at all draws once a second. */
 const HIDDEN = Boolean(process.env.SHELFWORN_HIDDEN)
 
-app.setAppUserModelId(BUILD ? 'dev.shelfworn.test' : 'dev.shelfworn.app')
+app.setAppUserModelId(BUILD ? 'dev.shelfworn.test' : PORTABLE ? 'dev.shelfworn.portable' : 'dev.shelfworn.app')
 app.setPath('userData', join(DATA, 'window'))
 // On a laptop with two cards pages are drawn by the slow one unless they ask.
 if (!app.commandLine.hasSwitch('force_low_power_gpu')) app.commandLine.appendSwitch('force_high_performance_gpu')
@@ -56,7 +59,7 @@ app.on('before-quit', (event) => {
 
 /** @param {import('node:http').Server} server @returns {Promise<string>} its address */
 async function listen(server) {
-  for (const port of PORTS) {
+  for (const port of PORTABLE ? PORTABLE_PORTS : PORTS) {
     const open = await new Promise((resolve) => {
       server.once('error', () => resolve(false))
       server.listen(port, '127.0.0.1', () => resolve(true))
@@ -74,8 +77,12 @@ async function choose(title) {
 }
 
 async function start() {
+  if (PORTABLE) {
+    await followDrive(DATA, PORTABLE.home, (path, text) => saveBytes(path, Buffer.from(text)))
+    ownDrive(driveOf(PORTABLE.home))
+  }
   // Somebody who had B-Side already said where the music is.
-  const library = await openLibrary({ data: DATA, before: BUILD ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
+  const library = await openLibrary({ data: DATA, before: BUILD || PORTABLE ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
   settle = () => library.settle()
   const comics = await openComics({ data: DATA })
   settle = () => Promise.all([library.settle(), comics.close()])

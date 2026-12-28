@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open as openFile, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, win32 } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
-import { isIn, pathKey } from '../model.mjs'
+import { isIn, pathId, pathKey } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
 import { isAudio } from '../tags.mjs'
 import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
@@ -134,7 +134,7 @@ function imageFoldersFrom(loose, archives, root) {
 }
 /** @param {string} root @param {string} path @param {Left['why']} why @returns {Left} */
 const leftOut = (root, path, why) => ({ name: path.slice(root.length).replaceAll('\\', '/').replace(/^\/+/, ''), why })
-const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathKey(path)).digest('hex').slice(0, 16)
+const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathId(path)).digest('hex').slice(0, 16)
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
 const ordered = (a, b) => collator.compare(a.series, b.series) || (a.number ?? -1) - (b.number ?? -1) || collator.compare(a.title, b.title) || (a.id < b.id ? -1 : 1)

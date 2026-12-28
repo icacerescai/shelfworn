@@ -25,6 +25,11 @@ export const keyOf = (s) =>
     .replace(/[øæœłđßþı]/g, (c) => LIGATURES[c]).split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean).join(' ')
 /** A path to compare: Windows does not tell capitals apart. @param {string} p */
 export const pathKey = (p) => win32.normalize(p).normalize('NFC').toLowerCase()
+let carried = ''
+/** The drive of a portable, as `e:`: what is on it keeps its ids, and so its wear and its places, when the drive gets another letter. @param {string} drive */
+export const ownDrive = (drive) => { carried = drive }
+/** A path to make an id of. @param {string} p */
+export const pathId = (p) => { const key = pathKey(p); return carried && key.startsWith(`${carried}\\`) ? `own:${key.slice(carried.length)}` : key }
 /** Whether a path is a folder's or of something inside it; both as `pathKey` gives them. @param {string} key @param {string} folder */
 export const isIn = (key, folder) => key === folder || key.startsWith(folder.endsWith('\\') ? folder : `${folder}\\`)
 /** Always the same for the same thing. @param {string} prefix @param {string} text */
@@ -178,7 +183,7 @@ function loose(file, sheet) {
     dir, artist: known(t.artist), albumArtist: known(t.albumArtist), fallback: folder.artist, compilation: Boolean(t.compilation),
     album: album || sheet?.title || folder.album, taggedAlbum: Boolean(album || sheet?.title), year: t.year || sheet?.year || folder.year, name, disc: t.disc || disc || said.disc || 1
   }
-  const id = shortId('t', pathKey(file.path))
+  const id = shortId('t', pathId(file.path))
   if (!sheet) {
     const own = t.title && !unnamed(t.title, t.number ?? null) ? t.title : ''
     const title = own || (unnamed(said.title, said.number) ? t.title : '') || said.title
@@ -191,7 +196,7 @@ function loose(file, sheet) {
     const to = tracks[i + 1]?.start
     return {
       ...common, number, artist: performer || sheet.performer || common.artist, albumArtist: common.albumArtist || sheet.performer,
-      track: { id: shortId('t', `${pathKey(file.path)}#${number}`), title: title || `${number}`, seconds: Math.max(0, (to ?? seconds) - start), codec, file, number, disc: common.disc, named: Boolean(title), taggedTitle: Boolean(title), from: start, ...(to ? { to } : {}) }
+      track: { id: shortId('t', `${pathId(file.path)}#${number}`), title: title || `${number}`, seconds: Math.max(0, (to ?? seconds) - start), codec, file, number, disc: common.disc, named: Boolean(title), taggedTitle: Boolean(title), from: start, ...(to ? { to } : {}) }
     }
   })
 }
@@ -289,7 +294,7 @@ export function buildModel(files) {
         : [...around.sort((a, b) => a.rank - b.rank), ...scans()].filter(({ file }) => discName(file.path) === null && !/\b(?:vinyl|cassette|tape)\b/i.test(win32.basename(file.path))).map(({ file }) => ({ file, picture: null }))[0] ?? null
     const years = list.flatMap((t) => t.year ?? [])
     const disc = {
-      id: shortId('l', `${written(artist)}|${written(album)}|${pathKey(dir)}`),
+      id: shortId('l', `${written(artist)}|${written(album)}|${pathId(dir)}`),
       title: album, artist, year: years.length ? mostOf(years) : null, cover, discPictures, dirs,
       tagged: { artist: taggedArtist, title: list.some((t) => t.taggedAlbum && t.album === album) },
       // On a disc by several, each track says whose it is.
