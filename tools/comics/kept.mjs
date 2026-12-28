@@ -176,10 +176,12 @@ try {
         for (const [name] of calls) gl[name] = () => {}
         w.drawAgain = () => { for (const [name, how] of calls) gl[name] = how; w.cds.wake() }
       })
+      const made = await cds('cds.comics.state().made')
       await along(0, 25, EVERY)
       await along(25, 0, EVERY)
       await page.evaluate(() => /** @type {any} */ (window).drawAgain())
       await wait(600)
+      const again = /** @type {number} */ (await cds('cds.comics.state().made')) - Number(made)
       const little = await say('a little on and back')
       await cds('cds.comics.take(cds.comics.items[0], 0)')
       await until("cds.comics.state().out?.phase === 'held' && cds.comics.state().out.wears")
@@ -204,6 +206,7 @@ try {
           check(it.objects <= most.made, `${it.objects} volumes stay made`)
         }
         check(read.textures <= most.read, `${read.textures} MB of textures under the reader`)
+        check(again === 0, `${again} covers were made again, a little on and back: they are kept to be taken from there`)
         check(little.bare.some <= little.bare.pictures * 0.05, `without their covers in ${little.bare.some} of ${little.bare.pictures} pictures, a little on and back`)
       }
       assert.deepEqual(app.wrong, [])
