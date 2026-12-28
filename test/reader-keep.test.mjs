@@ -33,7 +33,7 @@ function fakeBase() {
   return {
     open() {
       const asked = /** @type {any} */ ({ result: db })
-      queueMicrotask(() => (asked.onupgradeneeded(), asked.onsuccess()))
+      queueMicrotask(() => (stores.size || asked.onupgradeneeded(), asked.onsuccess()))
       return asked
     }
   }
@@ -64,6 +64,42 @@ test('the small pages of a file that was replaced are not used for the new one',
   keep.smalls('aaaa', '12-7').keep(0, small(300))
   await settle()
   assert.equal((await keep.smalls('aaaa', '12-7').all()).get(0)?.width, 300)
+})
+
+/** A base that cannot be opened so many times first, as Chrome says it while the app that was there before still holds its files. @param {number} times */
+function heldBase(times) {
+  const { open } = globalThis.indexedDB
+  let asks = 0
+  Object.assign(globalThis, {
+    indexedDB: {
+      open(/** @type {string} */ name) {
+        if (asks++ >= times) return open(name)
+        const asked = /** @type {any} */ ({ error: new DOMException('Internal error opening backing store for indexedDB.open.', 'UnknownError') })
+        queueMicrotask(() => asked.onerror())
+        return asked
+      }
+    }
+  })
+  return () => asks
+}
+
+test('what is held for a moment by the app that was there before is opened a little later', async () => {
+  await createKeep().put('place:aaaa', 87)
+  heldBase(2)
+  const keep = createKeep()
+  assert.equal(await keep.get('place:aaaa'), 87)
+  await keep.put('place:aaaa', 88)
+  assert.equal(await keep.get('place:aaaa'), 88)
+})
+
+test('what cannot be opened at all is given up, and stays so: no place is written over one that was not read', async () => {
+  await createKeep().put('place:aaaa', 87)
+  const asks = heldBase(4)
+  const keep = createKeep()
+  await assert.rejects(keep.get('place:aaaa'), { name: 'UnknownError' })
+  await assert.rejects(keep.put('place:aaaa', 0), { name: 'UnknownError' })
+  assert.equal(asks(), 4)
+  assert.equal(await createKeep().get('place:aaaa'), 87)
 })
 
 test('the marks of use come back as they were, for that file and that way of reading', async () => {
