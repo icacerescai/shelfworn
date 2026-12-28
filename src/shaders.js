@@ -664,6 +664,7 @@ uniform float uMist;
 uniform vec3 uZoom;      // how much closer, and how far the picture has moved
 uniform vec2 uPart;      // how much of uSharp has the picture, from its first corner
 uniform vec2 uLast;      // and the middle of its last pixel
+uniform float uBehind;   // whether there is something behind the cases, and not black
 ${GRAIN}
 vec3 toScreen(vec3 c) {
   vec3 rolled = 0.75 + 0.25 * (1.0 - exp(-(c - 0.75) * 2.2));
@@ -687,7 +688,8 @@ void main() {
   float mist = uMist * smoothstep(0.86, 1.22, d);
   // Mostly inside the case's own outline: the room around it stays black.
   soft *= mix(0.3, 1.0, smoothstep(0.0, 0.02, dot(sharp, vec3(0.333))));
-  float cover = smoothstep(0.0, 0.05, dot(soft, vec3(0.333)));
+  // The milk is the plastic's: what is behind, darker than any case, has none.
+  float cover = smoothstep(0.045 * uBehind, 0.05 + 0.06 * uBehind, dot(soft, vec3(0.333)));
   vec3 col = mix(sharp, soft, mist);
   col = mix(col, col * 0.85 + 0.05, mist * cover);
   col *= uFade;

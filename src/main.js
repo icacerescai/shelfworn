@@ -25,6 +25,7 @@ import { bindScratch } from './scratch.js'
 import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
+import { backdropFor, createBackdrop } from './backdrop.js'
 import { createBeams, colourOf } from './beams.js'
 import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.js'
 import { come, PACE, pull, restFor, speedOf, stepOf } from './spring.js'
@@ -278,6 +279,26 @@ stage.look(values)
 document.body.classList.toggle('simple-glass', values.glass === 'simple')
 const beams = createBeams(stage.renderer)
 const glass = createGlass(stage.renderer, () => again(), { clear: light })
+/** What is behind the shelf instead of black: a trial that no menu has yet. @type {import('./backdrop.js').Shown | null} */
+let backdrop = null
+/** @param {string | null} name */
+function setBackdrop(name) {
+  backdrop?.dispose()
+  const how = backdropFor(name)
+  backdrop = how && createBackdrop({ how, stage, full: stage.full, wake: () => wake() })
+}
+setBackdrop(query.get('backdrop') ?? remember('backdrop'))
+/** Tells what is behind what is in front. @param {number} dt @returns {boolean} whether it changes yet */
+function lookBehind(dt) {
+  if (!backdrop) return false
+  const front = state.chosen?.album ?? rows.album(Math.round(state.goal))
+  const volume = volumeOf(front)?.volume
+  return backdrop.look({
+    id: front?.id ?? '', cover: volume ? `/api/comic/${volume.id}/0` : front?.hasCover ? `/api/cover/${front.id}${away ? '?size=512' : ''}` : null,
+    kind: volume ? shelfOf(volume) : 'music', travel: state.goal - state.scroll, still: restful.matches, dark: Boolean(serpent.here()), near: Boolean(state.chosen),
+    width: canvas.clientWidth, height: canvas.clientHeight
+  }, dt)
+}
 /** Makes the picture's buffers for the window and the quality of now, or for less when the card has no room. */
 function fit() {
   while (!stage.resize(fixed ?? levels[quality.level()]) && quality.worse(performance.now()));
@@ -1730,7 +1751,8 @@ function frame(/** @type {number} */ t) {
   scratch.look(Boolean(state.chosen?.opening && now.albumId === state.chosen.album.id))
   touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats, thing: rows.album(Math.round(state.goal)) })
   if (!moving && document.title !== caption) document.title = caption
-  calm = moving || discs === 'changing' ? 0 : calm + 1
+  const turnsBehind = lookBehind(dt)
+  calm = moving || turnsBehind || discs === 'changing' ? 0 : calm + 1
   syncRoom()
   const from = performance.now()
   render(calm > 2)
@@ -1755,7 +1777,7 @@ function frame(/** @type {number} */ t) {
   }
   lastWhole = calm <= 2 ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
-  const more = (emptied || moving || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader
+  const more = (emptied || moving || turnsBehind || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader
   if (covered) behind(more)
   else if (more) next = requestAnimationFrame(frame)
   else rest()
@@ -3968,6 +3990,8 @@ Object.assign(window, {
     glimpses: () => glimpses?.state(state.goal) ?? null,
     /** And so does every other there is room for. */
     ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
+    /** What is behind the shelf, for the tools. */
+    backdrop: { get: () => backdrop?.how ?? null, set: (/** @type {string | null} */ name) => { setBackdrop(name); wake() }, settled: () => !backdrop || backdrop.settled(), look: lookBehind, scene: () => backdrop?.scene ?? null },
     /** The skin of the cases, and a way to change it, for the tools. */
     skin: { get: getSkin, set: setSkin },
     /** Debug and settings hook for case wear (`0..1`): `set`, `setFor`, `get`, `level`, `use`, `clear`. */

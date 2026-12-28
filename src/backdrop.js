@@ -1,0 +1,299 @@
+// What is behind the shelf, instead of black: a trial, to choose one. Nothing in the menu turns it on: `?backdrop=art`, `night`,
+// `place` or `glow` does, or the same word kept as `backdrop`. It is one triangle under the cases, with one look at a small picture
+// that was blurred beforehand (tools/backdrops), so there is no blur to work out while the shelf moves; and it asks for pictures only
+// while the shelf moves or its own colours change: a still shelf costs nothing, as with black.
+import { DataTexture, LinearFilter, Mesh, NoBlending, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector3 } from 'three'
+
+/** @typedef {'art' | 'night' | 'place' | 'glow'} Backdrop */
+export const BACKDROPS = /** @type {const} */ (['art', 'night', 'place', 'glow'])
+/** @param {string | null} [asked] @returns {Backdrop | null} */
+export const backdropFor = (asked) => BACKDROPS.find((b) => b === asked) ?? null
+
+/** Pixels on each side of the cover's colours. */
+export const SIDE = 32
+/** Seconds that one takes to become another. */
+const TURNS = 1.3
+/** Milliseconds a cover is in front before it is asked for: those that a throw goes past are not. */
+const STAYS = 140
+const SHAPES = { wide: 16 / 9, tall: 184 / 400 }
+
+const toLight = (/** @type {number} */ v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+const toPage = (/** @type {number} */ v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)
+const bright = (/** @type {number} */ r, /** @type {number} */ g, /** @type {number} */ b) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+/** A yellow that goes dark turns olive to the eye: on its way to amber it stays warm. @param {number} r @param {number} g @param {number} b @returns {number} its green */
+const amber = (r, g, b) => g * (1 - 0.34 * Math.max(0, Math.min(r, g) - b) / Math.max(r, g, b, 1e-4))
+
+/**
+ * The colours of a cover, as a lamp behind it would throw them: spread, and as bright for a white cover as for a black one.
+ * @param {ArrayLike<number>} pixels SIDE by SIDE, four numbers each @returns {{ art: Float32Array, left: [number, number, number], right: [number, number, number] }}
+ */
+export function coloursOf(pixels) {
+  const n = SIDE * SIDE
+  let now = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) now[i * 3 + c] = toLight(pixels[i * 4 + c] / 255)
+  /** What each half says, its strong colours before its greys and blacks. @param {number} from @param {number} to @returns {[number, number, number]} */
+  const half = (from, to) => {
+    const sum = [0, 0, 0]
+    let all = 1e-6
+    for (let y = 0; y < SIDE; y++) for (let x = from; x < to; x++) {
+      const [r, g, b] = now.subarray((y * SIDE + x) * 3)
+      const most = Math.max(r, g, b)
+      const w = 0.004 + ((most - Math.min(r, g, b)) * (0.25 + most)) ** 1.6
+      sum[0] += r * w; sum[1] += g * w; sum[2] += b * w
+      all += w
+    }
+    const [r, was, b] = sum.map((v) => v / all)
+    const g = amber(r, was, b)
+    // A grey cover gives a warm light, as paper under a lamp; none is pure colour, which would be neon.
+    const l = Math.max(1e-4, bright(r, g, b))
+    const grey = 1 - Math.min(1, (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b, 1e-4) / 0.35)
+    const warm = [1.25, 0.96, 0.66]
+    // Blue is dark to the eye: with as much light as a yellow it would shout.
+    const lift = Math.min(1 / l, 1.9 / Math.max(r, g, b, 1e-4))
+    return /** @type {[number, number, number]} */ ([r, g, b].map((v, c) => Math.max(0.05, (l + (v - l) * 1.05) * lift) * (1 - grey) + warm[c] * grey))
+  }
+  const [left, right] = [half(0, SIDE >> 1), half(SIDE >> 1, SIDE)]
+  const spread = SIDE / 9.5
+  const reach = Math.ceil(spread * 2.6)
+  const share = Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * spread * spread)))
+  const whole = share.reduce((a, b) => a + b)
+  for (const [across, down] of [[1, 0], [0, 1]]) {
+    const next = new Float32Array(n * 3)
+    for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) for (let k = -reach; k <= reach; k++) {
+      const from = (Math.max(0, Math.min(SIDE - 1, y + k * down)) * SIDE + Math.max(0, Math.min(SIDE - 1, x + k * across))) * 3
+      const to = (y * SIDE + x) * 3
+      for (let c = 0; c < 3; c++) next[to + c] += (now[from + c] * share[k + reach]) / whole
+    }
+    now = next
+  }
+  let mean = 0
+  for (let i = 0; i < n; i++) mean += bright(now[i * 3], now[i * 3 + 1], now[i * 3 + 2]) / n
+  const lift = 0.3 / Math.max(0.03, mean)
+  for (let i = 0; i < n; i++) {
+    const at = i * 3
+    const l = bright(now[at], now[at + 1], now[at + 2])
+    for (let c = 0; c < 3; c++) {
+      const v = Math.max(0, l + (now[at + c] - l) * 1.3) * lift
+      now[at + c] = v / (1 + v * 0.55) // what is brightest gives way first
+    }
+    now[at + 1] = amber(now[at], now[at + 1], now[at + 2])
+  }
+  return { art: now, left, right }
+}
+
+const VERTEX = /* glsl */ `
+varying vec2 vUv;
+void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`
+const FRAGMENT = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D uPicture;
+uniform vec4 uPart;     // the piece of it that fills the window, and how far it is moved
+uniform float uMuch;
+uniform float uSides;   // how dark it is at the sides: on a telephone what is seen of it is there
+#ifdef GLOW
+uniform vec3 uLeft;
+uniform vec3 uRight;
+#endif
+uniform sampler2D uNext;
+uniform float uTurn;
+void main() {
+  vec2 at = (vUv - 0.5) * uPart.xy + 0.5 + uPart.zw;
+  vec3 c = texture2D(uPicture, at).rgb;
+#ifdef TWO
+  c = mix(c, texture2D(uNext, at).rgb, uTurn);
+#endif
+#ifdef GLOW
+  // What the cover lights, in the colours of its two halves, and the lamps that are always on.
+  c = c * mix(uLeft, uRight, smoothstep(0.22, 0.78, vUv.x)) + texture2D(uNext, at).rgb * uTurn;
+#endif
+  // It goes to black at the edges, and is quieter where the controls are.
+  vec2 q = vUv * 2.0 - 1.0;
+  float edge = (1.0 - uSides * q.x * q.x * q.x * q.x) * (1.0 - 0.55 * q.y * q.y * q.y * q.y);
+  float foot = mix(0.45, 1.0, smoothstep(0.0, 0.3, vUv.y));
+  gl_FragColor = vec4(c * (uMuch * edge * foot), 1.0);
+}`
+
+/** How much of its light each one gives. Chosen looking at white covers and at black ones. */
+const MUCH = { art: 0.16, night: 0.4, place: 0.42, glow: 0.46 }
+
+/** The small lamps of `glow`, beside the light of the cover. */
+const LAMPS = 0.8
+
+/**
+ * @param {{ how: Backdrop, stage: { behind: (scene: Scene | null) => void }, full: import('three').BufferGeometry, wake: () => void }} on `full`: a triangle over all the picture; `wake`: asks for pictures while `look` says that something changes
+ */
+export function createBackdrop({ how, stage, full, wake }) {
+  const start = new Uint8Array(SIDE * SIDE * 4).fill(255)
+  for (let i = 0; i < start.length; i++) if (i % 4 < 3) start[i] = 0
+  const art = new DataTexture(start, SIDE, SIDE)
+  art.colorSpace = SRGBColorSpace
+  art.minFilter = art.magFilter = LinearFilter
+  art.needsUpdate = true
+  const uniforms = {
+    uPicture: { value: /** @type {Texture} */ (art) }, uNext: { value: /** @type {Texture} */ (art) }, uTurn: { value: 0 },
+    uPart: { value: /** @type {any} */ ({ x: 1, y: 1, z: 0, w: 0 }) }, uMuch: { value: 0 }, uSides: { value: 0.62 },
+    uLeft: { value: new Vector3() }, uRight: { value: new Vector3() }
+  }
+  const material = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: how === 'glow' ? { GLOW: 1 } : how === 'place' ? { TWO: 1 } : {}, depthTest: false, depthWrite: false, blending: NoBlending })
+  const mesh = new Mesh(full, material)
+  mesh.frustumCulled = false
+  const scene = new Scene().add(mesh)
+
+  /** @type {Map<string, Promise<Texture>>} */
+  const rooms = new Map()
+  const roomOf = (/** @type {string} */ name) => {
+    const was = rooms.get(name)
+    if (was) return was
+    const made = (async () => {
+      const answer = await fetch(`/backdrops/${name}.webp`)
+      if (!answer.ok) throw new Error(`${name}: ${answer.status}`)
+      const picture = await createImageBitmap(new Blob([await answer.arrayBuffer()], { type: 'image/webp' }), { imageOrientation: 'flipY', colorSpaceConversion: 'none' })
+      const texture = new Texture(/** @type {any} */ (picture))
+      texture.flipY = false
+      texture.colorSpace = SRGBColorSpace
+      texture.generateMipmaps = false
+      texture.minFilter = texture.magFilter = LinearFilter
+      texture.needsUpdate = true
+      return texture
+    })()
+    rooms.set(name, made)
+    return made
+  }
+
+  /** @typedef {ReturnType<typeof coloursOf>} Colours */
+  /** @type {Map<string, Colours>} */
+  const known = new Map()
+  const none = { art: new Float32Array(SIDE * SIDE * 3), left: [0, 0, 0], right: [0, 0, 0] }
+  let [from, to] = /** @type {[Colours, Colours]} */ ([none, none])
+  let turn = 1
+  let front = ''
+  let since = 0
+  let asked = ''
+  let shape = /** @type {'wide' | 'tall'} */ ('wide')
+  let place = ''
+  let placed = ''
+  let shown = 0
+  let aim = 0
+  let there = how === 'art'
+  const size = new Vector2()
+
+  /** What is between the two, on the card: a few thousand numbers, while they change. */
+  function mixed() {
+    const t = turn * turn * (3 - 2 * turn)
+    if (how === 'glow') {
+      uniforms.uLeft.value.set(...from.left).lerp(new Vector3(...to.left), t)
+      uniforms.uRight.value.set(...from.right).lerp(new Vector3(...to.right), t)
+      return
+    }
+    for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) {
+      const [at, into] = [(y * SIDE + x) * 3, ((SIDE - 1 - y) * SIDE + x) * 4]
+      for (let c = 0; c < 3; c++) start[into + c] = Math.min(255, Math.round(255 * toPage(from.art[at + c] + (to.art[at + c] - from.art[at + c]) * t)))
+    }
+    art.needsUpdate = true
+  }
+  /** @param {string} id @param {string} address */
+  async function bring(id, address) {
+    asked = id
+    try {
+      const answer = await fetch(address)
+      if (!answer.ok) return
+      const picture = await createImageBitmap(await answer.blob(), { resizeWidth: SIDE, resizeHeight: SIDE, resizeQuality: 'high' })
+      const g = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(SIDE, SIDE).getContext('2d', { willReadFrequently: true }))
+      g.drawImage(picture, 0, 0)
+      picture.close()
+      known.set(id, coloursOf(g.getImageData(0, 0, SIDE, SIDE).data))
+      if (known.size > 60) known.delete(/** @type {string} */ (known.keys().next().value))
+      wake()
+    } catch { /* a cover that cannot be read leaves the colours there were */ }
+  }
+  async function go(/** @type {string} */ name) {
+    place = name
+    try {
+      const texture = await roomOf(`${name}-${shape}`)
+      if (place !== name) return
+      if (how === 'glow') {
+        const lamps = await roomOf(`${name}-lamps-${shape}`)
+        if (place !== name) return
+        uniforms.uPicture.value = texture
+        uniforms.uNext.value = lamps
+        uniforms.uTurn.value = LAMPS
+      } else if (!there || how !== 'place') uniforms.uPicture.value = uniforms.uNext.value = texture
+      else {
+        uniforms.uPicture.value = uniforms.uTurn.value > 0.5 ? uniforms.uNext.value : uniforms.uPicture.value
+        uniforms.uNext.value = texture
+        uniforms.uTurn.value = 0
+      }
+      placed = name
+      there = true
+      wake()
+    } catch (error) {
+      console.error(error) // it stays black
+    }
+  }
+
+  stage.behind(scene)
+  return {
+    how,
+    /** For the tools, which time it. */
+    scene,
+    /**
+     * Before each picture. @param {{ id: string, cover: string | null, kind: 'music' | 'comics' | 'books', travel: number, still: boolean, width: number, height: number, dark?: boolean, near?: boolean }} now `near`: one is taken out, with its songs to be read: the room goes down; `travel`: how far the shelf has to go yet, in places; `still`: the person asked for less motion
+     * @param {number} dt @returns {boolean} whether something changes yet
+     */
+    look({ id, cover, kind, travel, still, width, height, dark = false, near = false }, dt) {
+      const upright = width < height ? 'tall' : 'wide'
+      if (upright !== shape) {
+        shape = upright
+        place = ''
+      }
+      const wanted = how === 'night' ? 'night' : how === 'glow' ? 'wall' : how === 'place' ? { music: 'records', comics: 'comics', books: 'library' }[kind] : ''
+      if (wanted && wanted !== place) void go(wanted)
+      let waits = false
+      if (how === 'art' || how === 'glow') {
+        if (id !== front) [front, since] = [id, performance.now()]
+        const has = known.get(front)
+        if (has && has !== to) {
+          // From what is seen now, wherever it was.
+          if (turn < 1) {
+            const t = turn * turn * (3 - 2 * turn)
+            const between = (/** @type {ArrayLike<number>} */ a, /** @type {ArrayLike<number>} */ b) => Array.from(a, (v, i) => v + (b[i] - v) * t)
+            from = { art: Float32Array.from(between(from.art, to.art)), left: /** @type {any} */ (between(from.left, to.left)), right: /** @type {any} */ (between(from.right, to.right)) }
+          } else from = to
+          to = has
+          turn = 0
+        } else if (!has && cover && asked !== front) {
+          if (performance.now() - since > STAYS) void bring(front, cover)
+          else waits = true
+        }
+        if (turn < 1) {
+          turn = still ? 1 : Math.min(1, turn + dt / TURNS)
+          mixed()
+        }
+      }
+      if (how === 'place' && uniforms.uNext.value !== uniforms.uPicture.value) uniforms.uTurn.value = still ? 1 : Math.min(1, uniforms.uTurn.value + dt / TURNS)
+      const goal = !there || dark ? 0 : near ? 0.5 : 1
+      aim = goal
+      shown = still ? goal : goal > shown ? Math.min(goal, shown + dt / 0.6) : Math.max(goal, shown - dt / 0.3)
+      uniforms.uMuch.value = MUCH[how] * shown * (shape === 'tall' && how !== 'art' ? 1.35 : 1)
+      uniforms.uSides.value = shape === 'tall' ? 0.15 : 0.62
+      // The piece of the picture that fills the window, a little less than all: it goes a little with the shelf, and comes back.
+      size.set(width, height)
+      const window = width / Math.max(1, height)
+      const own = how === 'art' ? window : SHAPES[shape]
+      const sway = still ? 0 : 0.018 * Math.tanh(travel / 3)
+      const part = 0.95
+      Object.assign(uniforms.uPart.value, { x: part * Math.min(1, window / own), y: part * Math.min(1, own / window), z: sway, w: 0 })
+      return waits || turn < 1 || shown !== goal || (how === 'place' && uniforms.uNext.value !== uniforms.uPicture.value && uniforms.uTurn.value < 1)
+    },
+    /** For the tools: whether what it shows is what it has to show. */
+    settled: () => shown > 0 && shown === aim && turn === 1 && (how === 'art' || placed === place) && (how === 'art' || how === 'glow' ? to !== none : true) && (how !== 'place' || uniforms.uNext.value === uniforms.uPicture.value || uniforms.uTurn.value === 1),
+    dispose() {
+      stage.behind(null)
+      material.dispose()
+      art.dispose()
+      for (const room of rooms.values()) void room.then((t) => t.dispose(), () => {})
+    }
+  }
+}
+/** @typedef {ReturnType<typeof createBackdrop>} Shown */
