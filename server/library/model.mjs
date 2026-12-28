@@ -25,13 +25,21 @@ export const keyOf = (s) =>
     .replace(/[øæœłđßþı]/g, (c) => LIGATURES[c]).split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean).join(' ')
 /** A path to compare: Windows does not tell capitals apart. @param {string} p */
 export const pathKey = (p) => win32.normalize(p).normalize('NFC').toLowerCase()
-let carried = ''
-/** The drive of a portable, as `e:`: what is on it keeps its ids, and so its wear and its places, when the drive gets another letter. @param {string} drive */
-export const ownDrive = (drive) => { carried = drive }
-/** A path to make an id of. @param {string} p */
-export const pathId = (p) => { const key = pathKey(p); return carried && key.startsWith(`${carried}\\`) ? `own:${key.slice(carried.length)}` : key }
 /** Whether a path is a folder's or of something inside it; both as `pathKey` gives them. @param {string} key @param {string} folder */
 export const isIn = (key, folder) => key === folder || key.startsWith(folder.endsWith('\\') ? folder : `${folder}\\`)
+/** What a place is called in an id, by its `pathKey` without a bar at its end; the deepest first. @typedef {[place: string, name: string][]} Names */
+/** A path as an id is made of it. @param {string} p @param {Names} names */
+export function namedPath(p, names) {
+  const key = pathKey(p)
+  const [place, name] = names.find(([place]) => isIn(key, place)) ?? ['', '']
+  return name + key.slice(place.length)
+}
+/** @type {Names} */
+let called = []
+/** The places of a portable: what is in them keeps its ids, and so its wear and its reading, wherever the portable goes. @param {Names} names */
+export const namePlaces = (names) => { called = names }
+/** A path to make an id of. @param {string} p */
+export const pathId = (p) => namedPath(p, called)
 /** Always the same for the same thing. @param {string} prefix @param {string} text */
 const shortId = (prefix, text) => prefix + createHash('sha1').update(text).digest('base64url').slice(0, 12)
 
