@@ -1,7 +1,7 @@
 // The comics and manga on the shelf: which there are, the covers they wear, taking one out to the hand, where it is turned
 // and looked at shut, opening it until it is the open book of the reader, and back the same way. It is only loaded when there are some, and it knows nothing of the discs.
 import { Box3, Quaternion, Scene, Vector3 } from 'three'
-import { bookPictureOf, openBookReader } from './book-open.js'
+import { bookFileOf, bookPictureOf, openBookReader } from './book-open.js'
 import { fill } from './library.js'
 import { openingsOf, openingWith, startOf } from './reader/book.js'
 import { createKeep } from './reader/keep.js'
@@ -14,6 +14,7 @@ import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } fr
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
 import { standing, stepThickness } from './volume/stand.js'
 import { createVolumeObject, makeTexture } from './volume/volume.js'
+import { createWaits } from './waits.js'
 
 /** @typedef {import('./art.js').Album} Album */
 /** @typedef {import('./stage.js').Placed} Placed */
@@ -29,7 +30,7 @@ import { createVolumeObject, makeTexture } from './volume/volume.js'
  * One that is out of the row, or on its way. `at`: the page it opens at; `held`: a hand is turning it now; `reads`: it was asked to open, each time another; `ready`: all
  * that the reader needs is there; `known`: the page it opens at and the print of its pages are on their way, or there; `near`: it wears the cover made for the hand;
  * `print`: the pages it is open at, for its paper; `fit`: of a book of text, where in the window its reader has them, by parts of it from the middle.
- * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, fit: import('./volume/motion.js').Fit | null, gone: number, printed: boolean, shuts: boolean, lands: boolean, comes: (worn: boolean) => void }} Out `gone`: how much less it is seen, as another comes to the hand; `printed`: of a book of text, that it has the words of its reader on; `shuts`, `lands`: it has been heard to shut, and to go back in
+ * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, fit: import('./volume/motion.js').Fit | null, gone: number, printed: boolean, shuts: boolean, lands: boolean, comes: (worn: boolean) => void, file: import('./book-open.js').BookFile | null, seen: boolean }} Out `gone`: how much less it is seen, as another comes to the hand; `printed`: of a book of text, that it has the words of its reader on; `shuts`, `lands`: it has been heard to shut, and to go back in; `file`: of a PDF, open while it is out; `seen`: its reader has a page to read
  */
 
 /** All that one is made of, once it has been drawn. @typedef {{ item: Item, body: import('./volume/metrics.js').Volume & { rtl: boolean }, outside: Outside, marks?: import('./worn.js').VolumeWearPixels }} Dressed */
@@ -572,6 +573,24 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   /** Those going back to their places. @type {Out[]} */
   let back = []
   const outs = () => (out ? [out, ...back] : back)
+  const waits = createWaits(() => words().comics_opening)
+  /** Says that a book is on its way, for as long as it was asked for and there is nothing else to see. */
+  function sayWait() {
+    const phase = out?.state.phase
+    if (!out?.reads || out.asks || out.seen) waits.wait(false)
+    else if (phase === 'held' || phase === 'open' || still()) waits.wait(true)
+    else waits.moves()
+  }
+  /** A page of one that is out. @param {Out} o @param {number} n */
+  function pictureOf(o, n) {
+    o.file ??= bookFileOf(o.item.volume, handheld)
+    return o.file ? o.file.picture(n) : pageOf(o.item.volume, n)
+  }
+  /** @param {Out} o */
+  function letFile(o) {
+    void o.file?.close()
+    o.file = null
+  }
   /** @type {ReturnType<typeof import('./reader/reader.js').openReader> | null} */
   let reader = null
   /** @type {Promise<typeof import('./reader/reader.js')> | null} */
@@ -646,11 +665,11 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     turned()
   }
 
-  /** A page as the volume wears it while it opens, in the light it will be read in. @param {Shelved} volume @param {number | null} n @param {number} light */
-  async function paperOf(volume, n, light) {
+  /** A page as the volume wears it while it opens, in the light it will be read in. @param {Out} o @param {number | null} n @param {number} light */
+  async function paperOf(o, n, light) {
     if (n === null) return null
     const tall = Math.min(1500, Math.round(innerHeight * Math.min(2, devicePixelRatio)))
-    const { sharp } = await decode({ ...none, data: (await pageOf(volume, n)).data, one: [tall, tall], double: [tall, tall] })
+    const { sharp } = await decode({ ...none, data: (await pictureOf(o, n)).data, one: [tall, tall], double: [tall, tall] })
     if (!sharp) return null
     const paper = Object.assign(document.createElement('canvas'), { width: sharp.width, height: sharp.height })
     const g = /** @type {CanvasRenderingContext2D} */ (paper.getContext('2d'))
@@ -673,10 +692,14 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   const over = (o, reads) => out !== o || (reads !== undefined && o.reads !== reads)
   /** The cover, the spine and the back again, with as many pixels as they have in the hand. @param {Out} o */
   async function comeNear(o) {
-    if (o.near !== 'no' || document.hidden) return
+    const pdf = o.item.volume.mode === 'pdf'
+    // The pages of a PDF are drawn one after another: what is going to be read comes before a finer cover.
+    if (o.near !== 'no' || document.hidden || (pdf && o.reads)) return
     o.near = 'coming'
     try {
-      const { small: cover } = await decode({ ...none, data: (await pageOf(o.item.volume, 0)).data, cover: NEAR })
+      if (pdf) await (o.known ??= learn(o))
+      if (over(o) || (pdf && o.reads)) return void (o.near = 'no')
+      const { small: cover } = await decode({ ...none, data: (await pictureOf(o, 0)).data, cover: NEAR })
       const outside = cover && await outsideMade(bodyOf(o.item.volume, cover), NEAR, cover)
       if (outside && !over(o) && !document.hidden) {
         // A little with each picture, as it comes to the hand.
@@ -693,7 +716,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         } else for (const t of all) t.dispose()
       }
     } catch (error) {
-      console.warn(String(error)) // the shelf's stays
+      if (!over(o)) console.warn(String(error)) // the shelf's stays
     }
     if (o.near === 'coming') o.near = 'no'
   }
@@ -707,7 +730,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const all = openingsOf(volume.pages, { two: o.two, from: o.at })
     const { before, after } = all[openingWith(all, o.at)]
     const { light } = tastes
-    const [b, a] = await Promise.all([paperOf(volume, before, light), paperOf(volume, after, light)]).catch(() => [null, null])
+    const [b, a] = await Promise.all([paperOf(o, before, light), paperOf(o, after, light)]).catch(() => [null, null])
     if (over(o)) return
     if (document.hidden) {
       o.known = null
@@ -723,7 +746,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const again = back.find((o) => o.slot === slot && o.item.id === item.id)
     back = back.filter((o) => o !== again)
     /** @type {Out} */
-    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, fit: null, gone: 0, printed: false, shuts: true, lands: false, comes: () => {} }
+    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, fit: null, gone: 0, printed: false, shuts: true, lands: false, comes: () => {}, file: null, seen: false }
     out = mine
     beginTake(mine.state)
     mine.lands = false
@@ -744,22 +767,26 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     if (!o || reader || o.reads) return
     const { volume } = o.item
     const mine = o.reads = {}
-    o.held = o.printed = false
+    o.held = o.printed = o.seen = false
     document.body.classList.add('reading') // what is over the shelf is not over the volume
     moved()
+    sayWait()
     const stays = () => {
       if (over(o, mine)) return
       o.reads = null
       document.body.classList.remove('reading')
       moved()
+      sayWait()
     }
     try {
       const reads = load()
       reads.catch(() => {})
       if (rtlOf(volume) === null) {
         o.asks = true
+        sayWait()
         const rtl = await askWay(volume)
         o.asks = false
+        sayWait()
         if (over(o, mine)) return
         if (rtl === null) return stays()
         setWay(volume.series, rtl)
@@ -799,6 +826,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     document.body.classList.remove('reading')
     if (o.state.phase === 'opening' || o.state.phase === 'open') beginShut(o.state)
     moved()
+    sayWait()
     wake()
   }
   /** Back to its place, from wherever it is. */
@@ -811,9 +839,11 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     Object.assign(out, { reads: null, ready: false, held: false })
     document.body.classList.remove('reading')
     beginClose(out.state)
+    letFile(out)
     back.push(out)
     out = null
     moved()
+    sayWait()
     wake()
   }
 
@@ -865,7 +895,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     if (over(o, reads) || reader) return
     const rtl = rtlOf(volume)
     const opened = await openBookReader({
-      volume, handheld, openPages: openReader, keep,
+      volume, file: o.file ??= bookFileOf(volume, handheld), openPages: openReader, keep, says: waits.say,
       options: {
         into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id, volume.mark), music: music(),
         volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), at: o.at },
@@ -897,6 +927,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const look = () => {
       if (reader !== mine) return
       if (!root?.classList.contains('open')) return void setTimeout(look, 60)
+      o.seen = true
+      sayWait()
       setTimeout(() => {
         if (reader !== mine) return
         covered(true)
@@ -975,10 +1007,11 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       else if (stepOpen(o.state, dt, o.held)) moving = true
       sounds(o)
       if (o !== out || o.state.phase !== 'held') continue
-      void comeNear(o)
       if (!o.reads) o.known ??= learn(o)
+      void comeNear(o)
       expect(o)
     }
+    sayWait()
     const was = back.length
     back = back.filter((o) => {
       if (o.state.phase !== 'shelf') return true
@@ -1169,7 +1202,10 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       return true
     },
     /** Lets go of what is far, once nobody has looked at the page for a while. @param {ReadonlySet<string>} stay */
-    shed: (stay) => trim(stay, 0),
+    shed(stay) {
+      trim(stay, 0)
+      if (out && !out.reads) letFile(out)
+    },
     reset,
     /** For the checks. */
     state: () => ({
