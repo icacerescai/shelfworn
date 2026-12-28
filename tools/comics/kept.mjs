@@ -156,8 +156,30 @@ try {
       const first = await say('gone over, first time')
       await along(VOLUMES - 1, 0, EVERY)
       const back = await say('and back')
+      // A slow machine goes by faster than covers are made, and one that was never made does not come back: each is made once first.
+      await page.waitForFunction((/** @type {number} */ all) => new Promise((done, failed) => {
+        const asked = indexedDB.open('shelfworn-reader', 1)
+        asked.onerror = () => failed(asked.error)
+        asked.onsuccess = () => {
+          const keys = asked.result.transaction('smalls').objectStore('smalls').getAllKeys(IDBKeyRange.bound(['cover'], ['cover', []]))
+          keys.onerror = () => failed(keys.error)
+          keys.onsuccess = () => { asked.result.close(); done(keys.result.length === all) }
+        }
+      }), { timeout: 120000, polling: 200 }, VOLUMES)
+      await bare()
+      // Nor does the card draw meanwhile, and the page does all the rest: without one a picture takes longer than from one volume to
+      // the next, and a cover comes back in a few pictures.
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        const gl = /** @type {any} */ (WebGL2RenderingContext.prototype)
+        const calls = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].map((name) => [name, gl[name]])
+        for (const [name] of calls) gl[name] = () => {}
+        w.drawAgain = () => { for (const [name, how] of calls) gl[name] = how; w.cds.wake() }
+      })
       await along(0, 25, EVERY)
       await along(25, 0, EVERY)
+      await page.evaluate(() => /** @type {any} */ (window).drawAgain())
+      await wait(600)
       const little = await say('a little on and back')
       await cds('cds.comics.take(cds.comics.items[0], 0)')
       await until("cds.comics.state().out?.phase === 'held' && cds.comics.state().out.wears")
