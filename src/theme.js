@@ -17,6 +17,8 @@ export const lit = (css) => /** @type {[number, number, number]} */ (parts(css).
 const system = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null
 /** @type {Set<(light: boolean) => void>} */
 const told = new Set()
+/** What the program around the page says the system has: a WebView can be late to know. @type {boolean | null} */
+let said = null
 let chosen = /** @type {Theme} */ ('dark')
 let light = false
 export const isLight = () => light
@@ -29,7 +31,7 @@ export function onTheme(hear) {
 /** @param {Theme} theme */
 export function setTheme(theme) {
   chosen = theme
-  const now = chosen === 'system' ? Boolean(system?.matches) : chosen === 'light'
+  const now = chosen === 'system' ? said ?? Boolean(system?.matches) : chosen === 'light'
   if (now === light) return
   light = now
   if (typeof document !== 'undefined') {
@@ -38,6 +40,11 @@ export function setTheme(theme) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? CREAM : '#000000') // the bar of a browser
   }
   for (const hear of [...told]) hear(light)
+}
+/** @param {boolean} night */
+export function systemSays(night) {
+  said = !night
+  setTheme(chosen)
 }
 system?.addEventListener('change', () => setTheme(chosen))
 /** What was chosen the last time; what keeps nothing answers null. */

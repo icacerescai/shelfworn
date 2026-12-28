@@ -75,6 +75,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `cancelLine` | cancels pending line changes before a new play or shuffle order |
 | `artwork` | the cover of a disc, for the notification of each of its songs that Android holds: a JPEG in base64 of 512 pixels at most; it is left out if it holds none |
 | `pause`, `resume` | |
+| `theme` | the theme that was chosen, `system`, `light` or `dark`: the bars and what is behind the page follow it, and so does the picture of the next start from Android 12 on |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
 | `update` | one step of an update from inside, named in `what`: `state`, `daily`, `look`, `download`, `install`, `allow`, `skip`, `on` or `off`. The answer is how it is now, and it comes without being asked too, as the event `update`. `bad` where the app has no updates, as the one for people |
@@ -96,6 +97,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `insets` | the room the system's bars and the camera take, in CSS pixels |
 | `back` | the Back button or its gesture. The page goes one step back, or asks to `leave` |
 | `menu` | a remote's menu key, or its OK held down: the menu opens, or closes |
+| `night` | the phone went dark, or light: `on` says which. `hello` says it too |
 | `connected` | there is a connection to the internet, and there was none, or it is another. The page hears it as a browser's `online`, and the lookups that rested go on |
 
 With the app hidden, nothing stops the lookups: they go on for as long as Android lets the app live, which is while music plays, and usually not long without it. The page stops asking how they go and draws nothing. If Android ends the app, the next time it is opened they go on from where they were, since what is left is worked out from what is kept.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { FAINT, INK, CREAM, isLight, lit, onTheme, PANEL, setTheme, themed, themeFrom } from '../src/theme.js'
+import { FAINT, INK, CREAM, isLight, lit, onTheme, PANEL, setTheme, systemSays, themed, themeFrom } from '../src/theme.js'
 
 test('it is dark for who never chose, and for what is not known', () => {
   for (const said of [null, undefined, '', 'Light', 'auto']) assert.equal(themeFrom(said), 'dark')
@@ -28,6 +28,19 @@ test('who draws is told once for each change, and a program is as it was when it
   stop()
   setTheme('dark')
   assert.deepEqual(told, [true, false, true])
+})
+
+test('what the telephone says of itself counts for who follows it, and for nobody else', () => {
+  systemSays(false)
+  assert.equal(isLight(), false, 'dark was chosen')
+  setTheme('system')
+  assert.equal(isLight(), true)
+  systemSays(true)
+  assert.equal(isLight(), false)
+  setTheme('light')
+  systemSays(true)
+  assert.equal(isLight(), true)
+  setTheme('dark')
 })
 
 test('cream comes out of the last pass as it is written', async () => {
