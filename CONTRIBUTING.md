@@ -25,6 +25,14 @@ Whoever looks after an area decides how it is. In the area of another, suggest: 
 
 Never put in a commit, a picture or a log: keys, music, covers or books of anybody, or the names of the folders of your PC. Use made-up ones. Something about security goes [in private](SECURITY.md), not in an issue nor in a pull request.
 
+## The licence
+
+What you contribute comes in under the licence of Shelfworn, the [GPL, version 3 or later](LICENSE) (`GPL-3.0-or-later`), and stays yours. By contributing you also give this permission:
+
+> As an additional permission under section 7 of the GNU General Public License, version 3, I allow anyone to distribute Shelfworn with my contribution in it through app stores, such as Apple's App Store and Google Play, even where the terms of the store add conditions that the GPL does not allow.
+
+It covers only what you contribute and have the right to give, not the code of others or the libraries. In everything else the GPL stays as it is, and section 7 lets whoever passes on a copy take this permission out of it.
+
 ## What to run
 
 It needs Node 24. The tools that use a browser look for Chrome where Windows installs it. [How to run it and build it](docs/building.md).
