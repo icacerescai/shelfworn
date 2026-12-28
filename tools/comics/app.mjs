@@ -33,9 +33,9 @@ export async function makeMusic(to, discs, playable = false) {
 }
 
 /**
- * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated' }} [how] `folders`: of the comics, instead of the made-up ones
+ * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page of the PC before it is asked for
  */
-export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false } = {}) {
+export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false, before = async () => {} } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
   const places = folders ?? [await makeComics()]
   const tidy = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
@@ -68,8 +68,9 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
   const it = await openPage({
     width, height, scale, gpu, mobile, library, comics, query: gpu ? query : `${query}&light`, first: true,
     before: async (page) => {
+      await before(page)
       page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
-      page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+      page.on('console', (m) => m.type() === 'error' && wrong.push(`${m.text()} ${m.location().url ?? ''}`.trim()))
     }
   })
   return { ...it, wrong, phone: null, comics, close: () => it.close().then(tidy) }

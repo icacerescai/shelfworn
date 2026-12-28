@@ -3,69 +3,23 @@
 // random; `covers` draws the covers made for books; `new`, `three` and `old` walk in as somebody new with one folder, with
 // three, and from 0.5.0 with only music, and count the taps to the first disc, comic and book.
 import assert from 'node:assert/strict'
-import { cp, link, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openLibrary } from '../server/library/library.mjs'
 import { openPage } from './browser.mjs'
 import { makeMusic, openApp, settled, wait } from './comics/app.mjs'
-import { makeComics } from './comics/made.mjs'
 import { COMICS, NOVELS, openPhone } from './made-phone.mjs'
-import { zipOf } from './reader/zip.mjs'
+import { BOOKS, again, makeShelves } from './made-shelves.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = Boolean(values.gpu)
 const only = values.only?.split(',')
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 if (values.shots) await mkdir(values.shots, { recursive: true })
-
-export const BOOKS = /** @type {const} */ ([
-  ['Clara Paz', 'The Orchard Ledger'], ['Clara Paz', 'A Winter of Small Lamps'], ['Tomás Ibarra', 'La casa de los relojes'],
-  ['N. Okafor', 'Salt Roads'], ['N. Okafor', 'The Cartographer Who Would Not Draw the Sea'], ['June Halloway', 'Minor Weather'],
-  ['June Halloway', 'Sunday Index'], ['Ana Ruiz', 'Cartas desde el puerto']
-])
-
-/** An EPUB of made-up text, with no cover. @param {string} author @param {string} title */
-function epubOf(author, title) {
-  const chapter = (/** @type {number} */ n) => `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${n}</title></head><body><h1>Chapter ${n}</h1>${'<p>The lamps along the quay were lit one after another, and nobody in the town could say who had started the habit.</p>'.repeat(30)}</body></html>`
-  const opf = `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:date>2019</dc:date></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>`
-  return zipOf(/** @type {[string, Buffer][]} */ ([
-    ['mimetype', 'application/epub+zip'],
-    ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
-    ['content.opf', opf], ['c1.xhtml', chapter(1)], ['c2.xhtml', chapter(2)]
-  ].map(([name, text]) => [name, Buffer.from(text)])))
-}
-
-/**
- * A folder again somewhere else, each file under another name and not written twice: the volumes are half a gigabyte, and
- * nothing here writes in them. What is on another disk is copied. @param {string} from @param {string} to @param {(path: string) => boolean} [filter]
- */
-const again = (from, to, filter = () => true) => cp(from, to, {
-  recursive: true,
-  filter: async (path, at) => {
-    if (!filter(path)) return false
-    if ((await stat(path)).isDirectory()) return true
-    await mkdir(dirname(at), { recursive: true })
-    return link(path, at).then(() => false, () => true)
-  }
-})
-
-/** The made-up comics with some made-up books beside them, made once. */
-export async function makeShelves(to = fileURLToPath(new URL('../dist/media', import.meta.url))) {
-  if (await stat(join(to, 'made.txt')).catch(() => null)) return to
-  await again(await makeComics(), to, (path) => !path.endsWith('made.txt'))
-  for (const [author, title] of BOOKS) {
-    const at = join(to, 'Books', author, `${title}.epub`)
-    await mkdir(dirname(at), { recursive: true })
-    await writeFile(at, epubOf(author, title))
-  }
-  await writeFile(join(to, 'made.txt'), 'made up by tools/media.mjs')
-  return to
-}
 
 /** @typedef {import('./comics/app.mjs').App} App */
 /** @param {App} app @param {boolean} phone */
@@ -140,7 +94,12 @@ function hands(app, phone) {
   }
   /** The words of the switch over the shelf, those that show. */
   const offered = () => page.$$eval('#media:not([hidden]) button:not([hidden])', (all) => all.map((b) => b.textContent))
-  return { press, awake, shot, shotEnd, on, go, menu, shut, offered }
+  /** Settings, at one of its sections. @param {string} at */
+  const settings = async (at) => {
+    await page.evaluate((at) => /** @type {any} */ (window).cds.settings.open(at), at)
+    await wait(400)
+  }
+  return { press, awake, shot, shotEnd, on, go, menu, settings, shut, offered }
 }
 
 /** @param {string} name @param {() => Promise<void>} run */
@@ -154,8 +113,8 @@ async function part(name, run) {
 async function addComics(app) {
   const { page } = app
   const at = hands(app, true)
-  await at.menu()
-  await at.press('[data-act=comicFolders]')
+  await at.settings('general')
+  await at.press('#settings [data-set=comicFolders]')
   await at.press('#comics .choose')
   await at.press('#comics > .row .main')
   await page.waitForFunction(() => /\d+ volumes/.test(document.querySelector('#comics .says')?.textContent ?? ''), { timeout: 60000 })
@@ -402,9 +361,11 @@ async function walkIn(phone, who) {
       counted.push('first disc on the shelf: 0 taps')
       await at.awake()
       await tap('#more')
-      assert.equal(await page.$eval('#menu [data-act=comicFolders]', (e) => e.getAttribute('aria-label')), 'Add comics or books…')
+      await tap('#menu .settings-row')
+      if (phone) await tap('#settings [data-section=general]')
+      assert.equal(await page.$eval('#settings [data-set=comicFolders]', (e) => e.textContent), 'Add comics or books…')
       await at.shot('old-menu')
-      await tap('#menu [data-act=comicFolders]')
+      await tap('#settings [data-set=comicFolders]')
       await choose('#comics .choose')
       await tap('#comics > .row .main')
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 90000 })
