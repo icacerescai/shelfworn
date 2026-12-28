@@ -107,6 +107,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   const phone = {
     /** Every order, in turn. @type {string[]} */
     heard: [],
+    /** Whether the next page is there because Android ended the last one. */
+    returned: false,
     /** While set, an order to play is done only once it says so: the real one gets the songs ready first, and what comes meanwhile finds what was there before. @type {Promise<unknown> | null} */
     ready: null,
     /** The sound is on its way: what Android says between taking an order and being heard. */
@@ -127,7 +129,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   /** @param {any} how @returns {unknown} */
   function obey(how) {
     phone.heard.push(how.do)
-    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS }
+    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, returned: phone.returned }
     if (how.do === 'choose') return phone.picker ? { path: phone.picks } : { path: null, picker: false }
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {

@@ -35,6 +35,7 @@ import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
 import { createGlass } from './glass.js'
+import { createReopen } from './reopen.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
 import { createMenu } from './menu.js'
 import { icon } from './parts.js'
@@ -79,7 +80,7 @@ async function uncovered() {
   const intro = document.getElementById('signature')
   if (intro) await Promise.all(intro.getAnimations().map((animation) => animation.finished.catch(() => {})))
 }
-/** @typedef {{ output: string, away: boolean, library: boolean, comics?: boolean, lyrics?: boolean, about?: { version: string, windows?: string, android?: string } }} Config */
+/** `returned`: in the app of a phone, whether the page is back because the system ended it, and not the person. @typedef {{ output: string, away: boolean, library: boolean, comics?: boolean, lyrics?: boolean, returned?: boolean, about?: { version: string, windows?: string, android?: string } }} Config */
 /** The discs, how this is, and how the collection is: null away from the PC, where its folders cannot be touched. */
 const [albums, config, atFirst] = /** @type {[Album[], Config, import('./library.js').Status | null]} */ (await askUntil(async (signal) => {
   const config = /** @type {Promise<Config>} */ (answer('/api/config', signal))
@@ -109,6 +110,7 @@ if (config.comics && (!albums.length || wished() !== 'music')) {
   } while (!albums.length || performance.now() - from < 2500)
 }
 if (!albums.length && !toldComics?.volumes) {
+  document.body.classList.remove('bare')
   // Nothing to show yet: where the music is comes first, and then the page starts again.
   keepNone()
   $('comics-part').hidden = !config.comics
@@ -175,6 +177,8 @@ const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')
 /** When each disc and volume was last used, and how much: src/uses.js. */
 let comicsDirty = false
 const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (id.startsWith('comic:')) comicsDirty = true } })
+/** Which book is open, for when the system ends the page under it: only where that can be told. */
+const reopen = config.returned === undefined ? null : createReopen({ returned: config.returned, read: () => remember('reading'), write: (what) => void remember('reading', what) })
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
 /** Everything the shelf has now. @returns {Thing[]} */
 const things = () => inMedium(collection, /** @type {Thing[]} */ (albums), comics?.items ?? [])
@@ -228,7 +232,10 @@ new MutationObserver(placeNote).observe(document.body, { subtree: true, attribut
 $('note-close').append(icon('close'))
 $('note-close').addEventListener('click', () => void notices.close())
 /** Without the card there is nothing but black: it is said, and stays said. */
-const noCard = () => notices.wrong('card', () => words.no_card, { stays: true })
+const noCard = () => {
+  document.body.classList.remove('bare')
+  notices.wrong('card', () => words.no_card, { stays: true })
+}
 let unanswered = 0
 /** Pictures since anything but a steady disc moved. */
 let calm = 0
@@ -1601,6 +1608,12 @@ function shelfView() {
   const out = comics?.away() ?? 0
   return { fov: lensAt(mix), wide: through().wide, zoom: { z: mixed(zoom.z, 1, out), x: mixed(zoom.x + serpent.view().moved, 0, out), y: mixed(zoom.y, 0, out) }, slide: through().x * (1 - out), dusk: out }
 }
+/** What is over the shelf comes with the first of what is on it. */
+function dress() {
+  if (!document.body.classList.contains('bare')) return
+  document.body.classList.remove('bare')
+  hud.come(greeting)
+}
 /** @param {boolean} [onlyDiscs] when nothing else moved since the last picture */
 function render(onlyDiscs = false) {
   arrange()
@@ -1616,6 +1629,7 @@ function render(onlyDiscs = false) {
     stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   glass.draw(state.scroll - state.goal)
+  if (placed.length && !covered) dress()
   if (onlyDiscs) return
   placeGuides()
   placeVerses()
@@ -3728,6 +3742,7 @@ async function bringComics(shelf) {
       },
       moved() {
         controls()
+        reopen?.reads(document.body.classList.contains('reading') ? rows.album(comics?.outAt()[0] ?? -1)?.id ?? null : null)
         if (!inHand()) return
         hud.come(LONGER) // the next step is there to be seen
         tutorial.done('open')
@@ -3753,6 +3768,15 @@ async function bringComics(shelf) {
   }
   comics.set(shelf)
   for (const item of comics.items) wear.use(item.id, uses.of(item.id))
+}
+/** The book the system ended the page under is open again, as the person left it, unless they do something else first. @param {string} id */
+async function goBackTo(id) {
+  while (document.body.classList.contains('bare') || document.hidden) await waitVisible(200)
+  const at = rows.placeOf(id)
+  if (at < 0 || state.chosen || state.then || comics?.holds() || Math.round(state.goal) !== at) return
+  choose(at)
+  while (comics?.holds() === 'moving') await waitVisible(60)
+  if (inHand()?.id === id) comics?.open()
 }
 /** What the shelf is about to show, while its picture goes dark: the menu says it at once. @type {Collection | null} */
 let going = null
@@ -4155,6 +4179,11 @@ state.since = 60
 zoomRest(true)
 menu.draw()
 wake()
+const left = reopen?.start() ?? null
+if (left && rows.placeOf(left) >= 0) {
+  state.goal = state.scroll = rows.placeOf(left)
+  void goBackTo(left)
+}
 begun = true
 void signature?.over.then(() => {
   reached('signature left')
@@ -4165,5 +4194,7 @@ void signature?.over.then(() => {
 reached('can be seen')
 await Promise.race([worn, new Promise((resolve) => setTimeout(resolve, 1500))])
 signature?.ready()
+// With nothing to show, what is over the shelf comes all the same.
+void waitVisible(8000).then(dress)
 void watchLibrary()
 void watchComics()

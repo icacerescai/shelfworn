@@ -50,6 +50,7 @@ export const PARTS = {
   away: [
     'node tools/screens.mjs',
     'node tools/phone.mjs',
+    'node tools/returns.mjs',
     'node tools/comics/epub-place.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
