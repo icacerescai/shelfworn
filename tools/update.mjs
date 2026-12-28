@@ -276,7 +276,7 @@ try {
     for (const end = performance.now() + 30000; existsSync(`${launcher}.old`); await wait(100)) assert.ok(performance.now() < end, 'the old file is still there')
     assert.ok((await readFile(launcher)).equals(file))
     assert.deepEqual((await readdir(home)).sort(), ['My Shelfworn.exe', 'Shelfworn-data'])
-    assert.equal((await readdir(join(data, 'app'))).length, 1, 'the old program is still there')
+    for (const end = performance.now() + 30000; (await readdir(join(data, 'app'))).length > 1; await wait(100)) assert.ok(performance.now() < end, 'the old program is still there')
   }
   await wait(3000)
   spawnSync('taskkill', ['/PID', id.split(/\s/)[0], '/T'])
@@ -296,6 +296,10 @@ try {
   step(`it is ${NEW}, with the same folders, discs, choices and places, and it is the latest`)
   await it.close()
   it = null
+} catch (error) {
+  // Said now: with the program open, clearing its folder takes minutes.
+  console.error(error)
+  process.exitCode = 1
 } finally {
   await it?.browser.close().catch(() => {})
   server.closeAllConnections()
@@ -303,4 +307,4 @@ try {
   await wait(1000)
   await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch((error) => console.error(error.message))
 }
-process.exit(0)
+process.exit()

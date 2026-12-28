@@ -75,12 +75,13 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
-Section
-  ; What was left half done, and the versions before this one. One that is open cannot be renamed, and stays until the next time.
+Function Clear
+  ; What was left half done, and the versions before this one. One that is open cannot be renamed, and stays.
   FindFirst $1 $2 "$data\app\*"
   ${DoWhile} $2 != ""
     ${If} $2 != "."
     ${AndIf} $2 != ".."
+    ${AndIf} "$data\app\$2" != $app
       StrCpy $3 $2 "" -4
       ${If} $3 != ".old"
         ClearErrors
@@ -95,7 +96,10 @@ Section
     FindNext $1 $2
   ${Loop}
   FindClose $1
+FunctionEnd
 
+Section
+  Call Clear
   InitPluginsDir
   SetCompress off
   ; Always the same name: one that was closed by force leaves it there, and the next one writes over it and takes it away.
@@ -133,4 +137,6 @@ Section
     Quit
   ${EndIf}
   Call Open
+  ; After an update the one before was still closing when this began.
+  Call Clear
 SectionEnd
