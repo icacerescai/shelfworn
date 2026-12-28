@@ -25,6 +25,8 @@ export function holdControllers(skip, environment) {
   return {
     release() {
       held = false
+      // With nothing down there is nothing left to keep, and whoever reads next is the first to read.
+      if (!down) keeper = null
     }
   }
 }

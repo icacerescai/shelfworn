@@ -96,3 +96,31 @@ test('a button of the controller skips it, and the app does not see it until it 
   assert.deepEqual(frame(true), [true], 'the next one is the app’s')
   assert.equal(skips(), 1)
 })
+
+test('with no controller there, the release keeps nothing: a press that is read only once reaches the app', () => {
+  /** @type {FrameRequestCallback[]} */
+  let waiting = []
+  // As tools/pad.mjs gives one: down for one reading, and up from the next.
+  let [there, down] = [false, false]
+  const events = new EventTarget()
+  const environment = {
+    events,
+    document: null,
+    getPads: () => {
+      const pressed = down
+      down = false
+      return there ? [/** @type {Gamepad} */ (/** @type {unknown} */ ({ connected: true, buttons: [{ pressed }] }))] : []
+    },
+    request: (/** @type {FrameRequestCallback} */ then) => waiting.push(then),
+    cancel: () => {}
+  }
+  const { release } = holdControllers(() => {}, environment)
+  /** @type {boolean[]} */
+  const seen = []
+  watchControllers(() => void seen.push(Boolean(environment.getPads()[0]?.buttons[0]?.pressed)), environment)
+  release()
+  ;[there, down] = [true, true] // plugged in and pressed before the page has had a look
+  events.dispatchEvent(new Event('gamepadconnected'))
+  for (const then of waiting.splice(0)) then(0)
+  assert.deepEqual(seen, [true])
+})
