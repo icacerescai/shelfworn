@@ -51,7 +51,10 @@ try {
   assert.ok(phonePolicy)
   // Same source, target, format and minification as Android's page build, with the reader exported for this harness.
   const bundled = join(temp, 'reader.mjs')
-  await build({ entryPoints: [join(root, 'src/reader/text-reader.js')], outfile: bundled, bundle: true, format: 'esm', target: 'chrome111', minify: true })
+  await build({ stdin: { contents: "export { openTextReader } from './src/reader/text-reader.js'; export { createMenu } from './src/menu.js'", resolveDir: root }, outfile: bundled, bundle: true, format: 'esm', target: 'chrome111', minify: true })
+  // The desktop menu is bundled without duplicating the controller module shared with the source reader.
+  const desktopMenu = join(temp, 'menu.mjs')
+  await build({ entryPoints: [join(root, 'src/menu.js')], outfile: desktopMenu, bundle: true, format: 'esm', target: 'chrome111', external: ['./controller-input.js'] })
   /** @type {string[]} */
   const seen = []
   let activePolicy = policy
@@ -60,6 +63,7 @@ try {
     seen.push(path)
     if (path === '/') return void res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': activePolicy }).end('<!doctype html><html><head></head><body></body></html>')
     if (path === '/reader.mjs') return void res.writeHead(200, { 'content-type': 'text/javascript' }).end(await readFile(bundled))
+    if (path === '/src/menu-test.mjs') return void res.writeHead(200, { 'content-type': 'text/javascript' }).end(await readFile(desktopMenu))
     if (path.startsWith('/api/book/') && path.includes('/res/')) return void res.writeHead(200, { 'content-type': 'image/png' }).end(png)
     if (path.startsWith('/src/')) {
       try {
@@ -270,6 +274,54 @@ try {
         return { page, previous, fanned, music, zoomed, zoomClosed, bar, barClosed, closed }
       }, { module, id })
       assert.deepEqual(controller, { page: 1, previous: 0, fanned: 2, music: 1, zoomed: true, zoomClosed: true, bar: true, barClosed: true, closed: true }, `${platform}: a controller turns text pages, zooms, plays music and goes back`)
+      await page.goto(address)
+      const handover = await page.evaluate(async ({ module, id }) => {
+        const api = await import(module)
+        const menuModule = '/src/menu-test.mjs'
+        const { createMenu } = module === '/reader.mjs' ? api : await import(menuModule)
+        const pad = { id: 'test', connected: true, buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
+        pad.buttons[0].pressed = true
+        pad.buttons[0].value = 1
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+        window.fetch = async (input) => /\/meta$/.test(String(input)) ? Response.json({ chapters: 1, toc: [] }) : Response.json({ html: '<p>Words</p>', chapters: 1 })
+        let reading = true
+        /** @type {string[]} */
+        const shelf = []
+        const reader = api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 1 }, keep: { get: async () => null, put: async () => {} }, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => { reading = false }, still: () => true })
+        const opener = document.createElement('button')
+        const menu = document.createElement('dialog')
+        const settings = document.createElement('dialog')
+        document.body.append(opener, menu, settings)
+        createMenu(opener, menu, /** @type {any} */ ({ reading: () => reading, gamepad: (/** @type {string} */ action) => shelf.push(action), now: () => ({}), act: {}, video: {}, camera: () => {}, did: () => {} }), /** @type {any} */ ({ panel: settings, pad: () => {} }))
+        const rest = () => new Promise((done) => setTimeout(done, 160))
+        for (let i = 0; i < 40 && !document.querySelector('.text-reader.open'); i++) await rest()
+        await rest()
+        const whileHeld = reader.state().bar
+        pad.buttons[0].pressed = false
+        pad.buttons[0].value = 0
+        await rest()
+        const afterRelease = reader.state().bar
+        // Keep the closing handoff independent even if the opening assertion fails.
+        if (afterRelease) reader.back()
+        pad.buttons[1].pressed = true
+        pad.buttons[1].value = 1
+        await rest()
+        const closed = !reading
+        await rest()
+        const shelfWhileHeld = [...shelf]
+        pad.buttons[1].pressed = false
+        pad.buttons[1].value = 0
+        await rest()
+        const shelfAfterRelease = [...shelf]
+        pad.buttons[1].pressed = true
+        pad.buttons[1].value = 1
+        await rest()
+        pad.buttons[1].pressed = false
+        pad.buttons[1].value = 0
+        await rest()
+        return { whileHeld, afterRelease, closed, shelfWhileHeld, shelfAfterRelease, nextPress: shelf }
+      }, { module, id })
+      assert.deepEqual(handover, { whileHeld: false, afterRelease: false, closed: true, shelfWhileHeld: [], shelfAfterRelease: [], nextPress: ['back'] }, `${platform}: opening and closing presses stay with their first owner until released`)
       console.log(`${platform}: hostile EPUB, image, notes, chapter link and direct parser-confusion barrier passed under CSP`)
       await page.close()
     }

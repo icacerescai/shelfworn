@@ -7,7 +7,7 @@ import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
-import { createDirectionRepeater, watchControllers } from '../controller-input.js'
+import { createDirectionRepeater, holdControllers, watchControllers } from '../controller-input.js'
 import { createCloser } from './closer.js'
 
 /** @typedef {import('./text-tastes.js').TextTastes} TextTastes */
@@ -623,9 +623,10 @@ export function openTextReader({
   let pageBounds = book.getBoundingClientRect()
   const closer = createCloser(() => ({ width: innerWidth, height: innerHeight, page: pageBounds }))
   const repeater = createDirectionRepeater()
+  const openingPad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
   /** @type {boolean[]} */
-  let pressed = []
-  let padId = ''
+  let pressed = openingPad?.buttons.map((button) => button.pressed) ?? []
+  let padId = openingPad?.id ?? ''
   let lastPadTime = 0
   let nextFan = 0
   let padTransform = ''
@@ -649,7 +650,12 @@ export function openTextReader({
   function padBack() {
     if (barShown) { showBar(false); root.focus({ preventScroll: true }) }
     else if (closer.closer()) closer.back()
-    else shut()
+    else {
+      // Keep the closing press from reaching the shelf until it has been released.
+      const held = holdControllers(() => {})
+      requestAnimationFrame(() => held.release())
+      shut()
+    }
   }
   const unwatch = watchControllers((time) => {
     if (ended) return false
