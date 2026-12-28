@@ -1,12 +1,14 @@
 // The pages a large volume is unpacked into for a while: volumes read at the same time leave each other's alone.
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { closeSync, openSync, readSync } from 'node:fs'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { bundleLibrary } from '../android/web/build.mjs'
@@ -92,6 +94,46 @@ test('a volume that takes more than there is room for is told when it is listed,
   // As many bytes, where no page needs the others.
   assert.equal((await openBook(await solidRar('small.cbr', 10, 1 << 20, 60 << 20), 'x')).volume.pages, 10)
   assert.equal((await openBook(await solidRar('fits.cbr', 8, 3 << 20, 60 << 20), 'x')).volume.pages, 8)
+})
+
+/** A Shelfworn of its own that reads a page of a large volume and then ends in one of three ways. @param {string} folder @param {'closed' | 'half way' | 'fell'} how */
+async function session(folder, how) {
+  const code = `
+    import { openComics } from ${JSON.stringify(new URL('../server/library/comics/shelf.mjs', import.meta.url).href)}
+    import { existsSync, readdirSync } from 'node:fs'
+    const [folder, data, pages, how] = process.argv.slice(1)
+    const kept = () => (existsSync(pages) ? readdirSync(pages, { recursive: true }).length : 0)
+    const comics = await openComics({ data })
+    await comics.setFolders([folder])
+    await comics.settled()
+    const { id } = comics.volumes[0]
+    const page = comics.page(id, 5).then(() => 'read', (error) => error.code)
+    if (how === 'half way') while (!comics.progress(id).done) await new Promise((next) => setImmediate(next))
+    else await page
+    const during = kept()
+    if (how !== 'fell') await comics.close()
+    const after = kept()
+    const late = how === 'fell' ? 'read' : await comics.page(id, 5).then(() => 'read', () => 'refused')
+    console.log(JSON.stringify({ page: await page, during: during > 0, after, late, end: kept() }))
+    process.exit()`
+  const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', code, folder, join(root, `data ${how}`), PAGES, how])
+  return JSON.parse(stdout)
+}
+const PAGES = join(root, 'shelfworn-volume-cache')
+
+test('what was unpacked goes when Shelfworn closes, half way too, and what a fall left goes the next time', async () => {
+  const folder = join(root, 'shelf')
+  await mkdir(folder)
+  await rename((await large('closing.cbt')).path, join(folder, 'closing.cbt'))
+  await rm(PAGES, { recursive: true, force: true })
+  assert.deepEqual(await session(folder, 'closed'), { page: 'read', during: true, after: 0, late: 'refused', end: 0 })
+  assert.deepEqual(await session(folder, 'half way'), { page: 'closed', during: true, after: 0, late: 'refused', end: 0 })
+  const fell = await session(folder, 'fell')
+  assert.ok(fell.end > 0, 'it left nothing: there is nothing to look at')
+  const alive = join(PAGES, `p${process.pid}`)
+  await mkdir(alive, { recursive: true })
+  await session(folder, 'closed')
+  assert.deepEqual(await readdir(PAGES), [`p${process.pid}`], 'only what belongs to one that is open stays')
 })
 
 /** What a WebView keeps files in, as far as the library asks of it. */
