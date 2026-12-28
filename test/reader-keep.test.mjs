@@ -138,5 +138,7 @@ test('the shelf is whole only once every folder was looked through', () => {
   const told = (/** @type {string} */ phase, /** @type {(string | null)[]} */ ...troubles) => /** @type {any} */ ({ phase, folders: troubles.map((trouble) => ({ trouble })) })
   assert.equal(wholeShelf(told('ready', null, 'empty')), true)
   assert.equal(wholeShelf(told('new')), true)
+  assert.equal(wholeShelf({ ...told('new'), recovering: true }), false)
+  assert.equal(wholeShelf({ ...told('new'), settingsUnavailable: true }), false)
   for (const not of [told('looking', null), told('reading', null), told('ready', null, 'away'), told('ready', 'closed')]) assert.equal(wholeShelf(not), false)
 })

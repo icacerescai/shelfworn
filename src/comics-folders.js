@@ -56,6 +56,7 @@ function createPanel() {
   /** @type {{ path: string, on: boolean, says: string, wrong: boolean, lost?: boolean }[]} */
   let lines = []
   let [busy, turn, volumes] = [false, 0, 0]
+  let recovering = false, unavailable = false
   /** The folders the server has. @type {string[]} */
   let saved = []
   const title = make('h1')
@@ -88,9 +89,9 @@ function createPanel() {
       }) : []))
     }))
     for (const e of [choose, browse, path, again, done]) e.toggleAttribute('disabled', busy)
-    again.hidden = !saved.length
+    again.hidden = !saved.length && !unavailable
     // With no folder left there is nothing to show, but taking away the last one is said here too.
-    done.toggleAttribute('disabled', busy || (!lines.some((l) => l.on) && !saved.length))
+    done.toggleAttribute('disabled', busy || unavailable || (!lines.some((l) => l.on) && !saved.length && !recovering))
     if (busy) browser.hidden = true
   }
   /** @param {string} folder */
@@ -104,6 +105,8 @@ function createPanel() {
   /** @param {Told} told */
   function take(told) {
     how.told(told)
+    recovering = Boolean(told.recovering)
+    unavailable = Boolean(told.settingsUnavailable)
     volumes = told.volumes
     lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge), lost: folder.trouble === 'away' || folder.trouble === 'closed' }))
   }
@@ -128,7 +131,7 @@ function createPanel() {
         busy = false
         take(told)
         draw()
-        says.textContent = !told.folders.length ? words.comics_first : !told.volumes ? words.comics_none : told.volumes === 1 ? words.comics_volume : fill(words.comics_volumes, { n: told.volumes })
+        says.textContent = unavailable ? words.comics_unavailable : recovering ? words.comics_recovered : !told.folders.length ? words.comics_first : !told.volumes ? words.comics_none : told.volumes === 1 ? words.comics_volume : fill(words.comics_volumes, { n: told.volumes })
         // What was left out is read before it goes: then the panel stays.
         if (shows && dialog.open && told.volumes && !lines.some((l) => l.wrong)) {
           dialog.close()
@@ -210,7 +213,7 @@ function createPanel() {
         return void (says.textContent = words.failed_saving)
       }
     }
-    const same = !busy && chosen.length === saved.length && chosen.every((p, i) => p === saved[i])
+    const same = !recovering && !busy && chosen.length === saved.length && chosen.every((p, i) => p === saved[i])
     saved = chosen
     if (same) return void follow(++turn, true).then(() => {
       // Read already, what was left out and why: now they are only wanted.
@@ -218,7 +221,7 @@ function createPanel() {
       dialog.close()
       how.shown()
     })
-    void order('/api/comics/folders', { folders: chosen }, true)
+    void order('/api/comics/folders', { folders: chosen, recovered: recovering }, true)
   })
   again.addEventListener('click', () => void order('/api/comics/refresh', {}, false))
   dialog.addEventListener('click', (e) => {
@@ -254,6 +257,19 @@ function createPanel() {
       }
       saved = told.folders.map((f) => f.path)
       take(told)
+      if (recovering) {
+        const known = await ask('/api/library/known').catch(() => null)
+        if (mine !== turn) return
+        for (const path of known?.paths ?? []) if (!lines.some((line) => line.path === path)) lines.push({ path, on: false, says: '', wrong: false })
+        says.textContent = words.comics_recovered
+        draw()
+        return
+      }
+      if (unavailable) {
+        says.textContent = words.comics_unavailable
+        draw()
+        return
+      }
       if (told.folders.length) return follow(mine, false)
       says.textContent = words.comics_first
       draw()
