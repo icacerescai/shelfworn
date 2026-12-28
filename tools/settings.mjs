@@ -83,6 +83,26 @@ function hands(page, finger) {
         if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).overflowX !== 'visible') wrong.push(`${says} is cut`)
         if (finger && e.matches('button, a, input') && Math.min(r.width, r.height) < 44) wrong.push(`${says} is ${Math.round(r.width)} x ${Math.round(r.height)}`)
       }
+      // One word goes in one line.
+      for (const e of /** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('.choice button'))) {
+        const word = document.createRange()
+        word.selectNodeContents(e)
+        const says = e.textContent?.trim() ?? ''
+        if (says && !/\s/.test(says) && new Set([...word.getClientRects()].map((r) => Math.round(r.top))).size > 1) wrong.push(`«${says}» is broken in two`)
+      }
+      // What is brought into view, as a key or the controller does, is clear of Android's own buttons.
+      const low = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--android-inset-bottom')) || 0)
+      for (const e of /** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('button, a, input'))) {
+        if (!e.checkVisibility()) continue
+        e.scrollIntoView({ block: 'nearest' })
+        const { bottom, height } = e.getBoundingClientRect()
+        const under = bottom - low
+        const pane = e.closest('.set-pages, .set-list')
+        const edges = pane && getComputedStyle(pane)
+        const room = pane && edges ? pane.clientHeight - (parseFloat(edges.scrollPaddingTop) || 0) - (parseFloat(edges.scrollPaddingBottom) || 0) : low
+        // With very large letters a row can be higher than all the room there is: it is read by moving it.
+        if (under > 1 && height <= room) wrong.push(`«${(e.textContent ?? '').slice(0, 30)}» stays ${Math.round(under)} px under Android's bar`)
+      }
       return [...new Set(wrong)]
     }, finger)
   }
@@ -222,6 +242,8 @@ async function over(finger, what) {
 }
 /** @param {string} name @param {number[][]} sizes */
 const sizes = (name, sizes) => over(name === 'phone', async (page, at) => {
+  // The three buttons of Android, as the program says them to the page.
+  if (name === 'phone') await page.evaluate(() => document.documentElement.style.setProperty('--android-inset-bottom', '48px'))
   for (const [width, height] of sizes) {
     await page.setViewport({ width, height, ...(name === 'phone' ? { isMobile: true, hasTouch: true } : {}) })
     await wait(400)

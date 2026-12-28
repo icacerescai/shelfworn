@@ -448,9 +448,12 @@ body.glass #settings { --ash: #cbc1b7; text-shadow: none; }
 #settings.narrow h2 { flex: 1 0 100%; font-size: 1.7em; }
 #settings.narrow .keys h2 { font-size: 0.92em; }
 #settings.narrow .set-pages { padding: 0.3em calc(var(--safe-right) + 1em) calc(var(--safe-bottom) + 1.5em) calc(var(--safe-left) + 1em); }
+/* What is brought into view stops over Android's own buttons. */
+#settings.narrow :is(.set-list, .set-pages) { scroll-padding-bottom: calc(var(--safe-bottom) + 1em); }
 #settings.narrow .has-choice .choice { flex: 1 1 100%; }
 /* Six do not go in one line: two of three, and not five and one. */
-#settings.narrow .choice:has(> :nth-child(5)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#settings.narrow .choice:has(> :nth-child(5)) { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
+#settings.narrow .choice:has(> :nth-child(5)) button { padding-inline: 0.4em; }
 /* The name and how much over it, and the whole width for the finger. */
 #settings.narrow .has-slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1em; padding-top: 0.8em; }
 #settings.narrow .has-slider input { grid-row: 2; grid-column: 1 / -1; }
@@ -463,6 +466,7 @@ body.glass #settings { --ash: #cbc1b7; text-shadow: none; }
   #settings.narrow .set-item { gap: 0.5em; padding-inline: 0.6em; }
   #settings.narrow .set-item .row-title { flex: 1 1 0; }
   #settings.narrow .set-item .row-sub:not(.count) { display: none; }
+  #settings.narrow .choice:has(> :nth-child(5)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr)); }
   #settings.narrow .has-steps { flex-wrap: wrap; }
   #settings.narrow .has-steps .row-text { flex-basis: 100%; }
   #settings.narrow .steps { flex-wrap: wrap; }
