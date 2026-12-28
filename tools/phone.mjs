@@ -29,15 +29,28 @@ try {
   const page1 = bytes()
   ok(`the collection is on screen after ${seen} ms; ${(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length))} discs: ${page1.toFixed(2)} MB carried (${[...carried].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${(n / 1e6).toFixed(2)}`).join(', ')})`)
   carried.clear()
-  // How many seconds of music the page has ahead, as the one that sounds them says it.
+  // How many seconds of music the page has ahead, as the one that sounds them says it; and what it said before, for when it stops.
   await page.evaluateOnNewDocument(() => {
     const Node = window.AudioWorkletNode
     window.AudioWorkletNode = class extends Node {
       /** @param {BaseAudioContext} context @param {string} name @param {AudioWorkletNodeOptions} [how] */
       constructor(context, name, how) {
         super(context, name, how)
+        const now = () => Math.round(performance.now())
+        /** @type {(string | number | boolean)[][]} */
+        const heard = (/** @type {any} */ (window).heard ??= [])
+        const output = /** @type {AudioContext} */ (context)
+        heard.push([now(), 'an output is made', output.state])
+        for (const what of ['statechange', 'error']) output.addEventListener(what, () => heard.push([now(), what, output.state]))
+        let last = 0
+        let starved = false
+        let session = -1
         this.port.addEventListener('message', ({ data }) => {
-          if (data?.written !== undefined) Object.assign(window, { ahead: { session: data.session, seconds: (data.written - data.played) / context.sampleRate } })
+          if (data?.written === undefined) return
+          Object.assign(window, { ahead: { session: data.session, seconds: (data.written - data.played) / context.sampleRate } })
+          if (now() - last < 500 && data.starved === starved && data.session === session) return
+          ;[last, starved, session] = [now(), data.starved, data.session]
+          heard.push([last, `session ${session}`, `played ${(data.played / context.sampleRate).toFixed(2)}`, `written ${(data.written / context.sampleRate).toFixed(2)}`, starved ? 'starved' : 'fed', output.state, `its clock ${output.currentTime.toFixed(2)}`])
         })
       }
     }
@@ -66,6 +79,17 @@ try {
       if (Date.now() > end) throw new Error(`Still ${JSON.stringify({ ...s, title: s.title.length, track: Boolean(s.track) })}`)
     }
   })()
+  /** What the player was doing since a moment of the page: what sounded, what was asked for and how it ended. @param {number} since */
+  const story = async (since) => {
+    const { heard, now } = await page.evaluate(() => ({ heard: /** @type {any} */ (window).heard, now: { at: Math.round(performance.now()), ahead: /** @type {any} */ (window).ahead, position: /** @type {any} */ (window).cds.player.position() } }))
+    const began = await page.evaluate(() => performance.timeOrigin)
+    const asked = await Promise.all(page.workers().filter((w) => w.url().includes('feeder')).map((w) => w.evaluate((began) => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/')).map((e) => {
+      const { startTime, duration, responseStatus, transferSize } = /** @type {PerformanceResourceTiming} */ (e)
+      return [Math.round(startTime + performance.timeOrigin - began), `asked for a piece: ${responseStatus || 'FAILED'}, ${Math.round(duration)} ms, ${transferSize} bytes`]
+    }), began)))
+    const lines = [...heard, ...asked.flat()].filter(([at]) => at > since - 3000).sort((a, b) => a[0] - b[0])
+    return `now ${JSON.stringify(now)}\n${lines.map((line) => line.join('  ')).join('\n')}`
+  }
   const was = await state()
   const finger = await page.touchscreen.touchStart(300, 400)
   for (let x = 300; x > 120; x -= 12) {
@@ -128,13 +152,15 @@ try {
   await until((s) => s.playing && s.track !== paused.track && s.title !== paused.title)
   ok('the headset’s buttons: pause, play and next')
   // In one album it is said to play from the moment of the jump, before any of the next track is here: it is cut once there is more than what is asked for.
+  const next = await page.evaluate(() => performance.now())
   await page.waitForFunction(() => {
     const { cds, ahead } = /** @type {any} */ (window)
     return ahead?.session === cds.player.position()?.session && ahead.seconds > 6
-  }, { timeout: 30000 })
+  }, { timeout: 30000 }).catch(async (error) => { throw new Error(await story(next), { cause: error }) })
+  const cut = await page.evaluate(() => performance.now())
   lose(true)
   await wait(3000)
-  assert.ok((await state()).playing, 'it went on without a connection')
+  if (!(await state()).playing) assert.fail(`it did not go on without a connection, cut at ${Math.round(cut)}\n${await story(next)}`)
   await press('nexttrack')
   await wait(1500)
   const lost = await state()
