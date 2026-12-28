@@ -42,7 +42,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
 
   // --- The Android half, made up -----------------------------------------------------------------------------
   /** @type {Record<string, string>} */
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
   /** What the page asked of the internet. @type {string[]} */
   const lookups = []
   /** How many bytes of each file were read, by where the page has it. @type {Map<string, number>} */
@@ -73,6 +73,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
         if (reading) await new Promise((resolve) => setTimeout(resolve, reading))
         if (pathname === '/native/list') return send(200, JSON.stringify({ entries: await Promise.all((await readdir(file)).map(async (name) => ({ name, ...await says(join(file, name)) }))) }))
         if (pathname === '/native/stat') return send(200, JSON.stringify(await says(file)))
+        if (comics && path.startsWith(`${COMICS}/`)) await phone.files
         const handle = await open(file)
         try {
           const { size } = await handle.stat()
@@ -109,6 +110,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     heard: [],
     /** While set, an order to play is done only once it says so: the real one gets the songs ready first, and what comes meanwhile finds what was there before. @type {Promise<unknown> | null} */
     ready: null,
+    /** While set, what is asked of the comics' files is only given once it is done: a slow telephone, or a large file. @type {Promise<unknown> | null} */
+    files: null,
     /** The sound is on its way: what Android says between taking an order and being heard. */
     loading: false,
     /** An order to play is taken and then comes to nothing: its song cannot be read, or Android does not let it sound. @type {'unreadable' | 'refused' | null} */

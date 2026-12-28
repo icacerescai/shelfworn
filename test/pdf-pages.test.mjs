@@ -13,15 +13,18 @@ registerHooks({
 const PAGES = 300
 /** The page whose drawing is far from everything else in the file: opening it, or drawing another, does not bring it. */
 const FAR = 200
-/** @param {number} [wrong] from this page on, and for thirty, the table of objects says each is 512 bytes before where it is: pdf.js looks at the last page by itself, and not at these */
-function madeUpPdf(wrong = Infinity) {
+/** @param {number} [wrong] from this page on, and for thirty, the table of objects says each is 512 bytes before where it is: pdf.js looks at the last page by itself, and not at these @param {number} [pages] @param {number} [between] bytes from each page to the next */
+function madeUpPdf(wrong = Infinity, pages = PAGES, between = 0) {
   let text = '%PDF-1.4\n'
   /** @type {number[]} */
   const at = []
   const add = (/** @type {string} */ body) => { text += `${at.push(text.length)} 0 obj\n${body}\nendobj\n` }
   add('<< /Type /Catalog /Pages 2 0 R >>')
-  add(`<< /Type /Pages /Kids [${Array.from({ length: PAGES }, (_, i) => `${i + 3} 0 R`).join(' ')}] /Count ${PAGES} >>`)
-  for (let i = 0; i < PAGES; i++) add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 60 80]${i === FAR ? ` /Contents ${PAGES + 4} 0 R` : ''} >>`)
+  add(`<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(' ')}] /Count ${pages} >>`)
+  for (let i = 0; i < pages; i++) {
+    add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 60 80]${i === FAR ? ` /Contents ${pages + 4} 0 R` : ''} >>`)
+    if (between) text += `%${'x'.repeat(between)}\n`
+  }
   // What is read is read in pieces of 64 KiB.
   const apart = ' '.repeat(200000)
   for (let i = 0; i < 3; i++) add(`<< /Length ${apart.length} >>\nstream\n${apart}\nendstream`)
@@ -70,8 +73,8 @@ afterEach(async () => {
 const open = () => (session = createPdfSession({ id: 'made-up', pages: PAGES }, true))
 /** How many times it was opened: each begins at the start of the file. */
 let openings = 0
-/** What comes of it, or that nothing does. @param {Promise<unknown>} asked */
-const comes = (asked) => Promise.race([asked.then(() => 'a page', () => 'no page'), new Promise((resolve) => setTimeout(resolve, 5000, 'nothing, ever'))])
+/** What comes of it, or that nothing does. @param {Promise<unknown>} asked @param {number} [ms] */
+const comes = (asked, ms = 5000) => Promise.race([asked.then(() => 'a page', () => 'no page'), new Promise((resolve) => setTimeout(resolve, ms, 'nothing, ever'))])
 
 for (const [what, lost] of /** @type {const} */ ([['does not come', busy], ['comes cut short', short]])) {
   test(`a page of a PDF fails when a part of it ${what}, and is there when asked for again`, { timeout: 60000 }, async () => {
@@ -129,4 +132,54 @@ test('a page of a PDF that cannot be drawn is the only one that fails', { timeou
   assert.equal(await comes(pdf.picture(FAR)), 'no page')
   assert.equal(await comes(pdf.picture(1)), 'a page')
   assert.equal(openings, before, 'what it lacks is looked for once')
+})
+
+test('a PDF is opened once for its cover, for the page it opens at and for its reader, and that page is drawn once', { timeout: 60000 }, async () => {
+  answer = whole
+  const before = openings
+  const pdf = open()
+  const [page, cover] = await Promise.all([pdf.picture(FAR), pdf.picture(0)])
+  assert.equal(await pdf.picture(FAR), page)
+  assert.equal(await pdf.picture(0), cover)
+  assert.equal(openings, before + 1)
+  // Of those that were read since it keeps only the last few.
+  for (const n of [1, 2, 3]) await pdf.picture(n)
+  assert.notEqual(await pdf.picture(FAR), page)
+  assert.equal(openings, before + 1)
+})
+
+test('a PDF of more than a thousand pages in one list is read a few parts at a time, and no more of it once it is shut', { timeout: 60000 }, async () => {
+  // Each page is in a piece of its own, and pdf.js asks for all of them before it gives any. Android refuses what comes after a thousand.
+  file = madeUpPdf(Infinity, 1200, 66000)
+  let [now, most, asked] = [0, 0, 0]
+  /** @type {() => void} */
+  let enough = () => {}
+  const some = new Promise((resolve) => { enough = () => resolve(null) })
+  const { fetch } = globalThis
+  globalThis.fetch = async (url) => {
+    most = Math.max(most, ++now)
+    if (++asked === 40) enough()
+    await new Promise((resolve) => setImmediate(resolve))
+    now--
+    return fetch(url)
+  }
+  answer = whole
+  try {
+    const pdf = open()
+    assert.equal(await comes(pdf.picture(0), 40000), 'a page')
+    assert.ok(asked > 1200, `${asked} parts`)
+    assert.ok(most <= 6, `${most} at once`)
+    await pdf.close()
+    asked = 0
+    const other = open()
+    const page = comes(other.picture(0), 40000)
+    await some
+    const then = asked
+    await other.close()
+    assert.equal(await page, 'no page')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.ok(asked <= then + 6, `${asked - then} parts more once it was to be shut`)
+  } finally {
+    globalThis.fetch = fetch
+  }
 })
