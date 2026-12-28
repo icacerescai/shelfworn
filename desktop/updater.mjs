@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { saveBytes } from '../server/library/library.mjs'
 import { isNewer, NAMES, openList, Refused } from './update-list.mjs'
 
 /**
@@ -31,10 +32,10 @@ async function sha256(path) {
 
 /**
  * @param {{ source: Source, version: string, kind: 'setup' | 'portable', folder: string, launcher?: string | null, fetch: typeof globalThis.fetch,
- *   leave: (then: { file: string, args: string[] }) => void, say?: (told: Told) => void, quiet?: number, today?: () => string }} how
+ *   leave: (then: { file: string, args: string[] }) => void, say?: (told: Told) => void, quiet?: number, today?: () => string, read?: (path: string) => Promise<string> }} how
  *   `folder`: its own, for what is downloaded, with what is kept from one day to the next beside it; `launcher`: the file of a portable; `leave`: closes the program, and opens that once nothing of it is left
  */
-export function createUpdater({ source, version, kind, folder, launcher = null, fetch, leave, say = () => {}, quiet = QUIET, today = thisDay }) {
+export function createUpdater({ source, version, kind, folder, launcher = null, fetch, leave, say = () => {}, quiet = QUIET, today = thisDay, read = (path) => readFile(path, 'utf8') }) {
   /** @type {State} */
   let state = { at: 'idle' }
   /** `list`: as it came, signed. @type {{ version: string, size: number, sha256: string, list: string } | null} */
@@ -48,11 +49,31 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
     say(told())
     return told()
   }
+  let recalled = false
+  /** What was kept from other days. An antivirus can hold it for a moment; one that cannot be read at all is never taken for one that is not there. */
+  const recall = async () => {
+    for (let tries = 0; !recalled; tries++) {
+      try {
+        const was = JSON.parse(await read(book))
+        if (was && typeof was === 'object') kept = { ...was, ...kept }
+      } catch (error) {
+        if (!(error instanceof SyntaxError) && /** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') {
+          if (tries > 2) throw error
+          await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** tries))
+          continue
+        }
+      }
+      recalled = true
+    }
+  }
+  /** @type {Promise<unknown>} */
+  let writing = Promise.resolve()
   /** Whole or not at all: one cut short would forget that it is not to look. @param {Kept} more */
-  const keep = async (more) => {
+  const keep = (more) => {
     kept = { ...kept, ...more }
-    await writeFile(`${book}.new`, JSON.stringify(kept))
-    await rename(`${book}.new`, book)
+    const written = recall().then(() => saveBytes(book, Buffer.from(JSON.stringify(kept))))
+    writing = Promise.allSettled([writing, written])
+    return written
   }
   const clean = () => rm(folder, { recursive: true, force: true })
   /** @param {any} error @returns {Trouble} */
@@ -111,12 +132,13 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
   return {
     state: told,
 
+    /** Once what the person answered is on the drive: whoever closes the program waits for it. */
+    written: () => writing,
+
     /** What was kept, and how the last one ended, said once: to be called as the program opens. It asks nobody anything. */
     async settle() {
-      const read = (/** @type {string} */ path) => readFile(path, 'utf8').then(JSON.parse, () => null)
-      const was = await read(book)
-      if (was && typeof was === 'object') kept = was
-      const last = await read(mark)
+      await recall().catch(() => {})
+      const last = await readFile(mark, 'utf8').then(JSON.parse, () => null)
       if (last) {
         await clean().catch(() => {})
         if (last.to === version && launcher) await rm(`${launcher}.old`, { force: true }).catch(() => {})
@@ -139,8 +161,11 @@ export function createUpdater({ source, version, kind, folder, launcher = null, 
     /** The first time of the day, and no other. Where that cannot be written down it does not look: it would each time. */
     async daily() {
       const day = today()
-      if (kept.off || kept.day === day) return told()
-      try { await keep({ day }) } catch { return told() }
+      try {
+        await recall()
+        if (kept.off || kept.day === day) return told()
+        await keep({ day })
+      } catch { return told() }
       return look(true)
     },
 

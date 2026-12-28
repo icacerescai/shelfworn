@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -43,7 +43,8 @@ async function place(t, how = {}) {
   /** @type {import('../desktop/updater.mjs').Told[]} */
   const said = []
   const clock = { day: '2026-12-28' }
-  const make = (/** @type {string} */ version) => createUpdater({
+  const make = (/** @type {string} */ version, /** @type {((path: string) => Promise<string>) | undefined} */ read = undefined) => createUpdater({
+    read,
     source: { list: `${root}/updates/latest.json`, files: `${root}/v{version}/{name}`, keys }, version, kind: how.kind ?? 'setup', folder: join(dir, 'update'),
     launcher: how.launcher === false ? null : launcher, fetch, leave: (then) => void left.push(then), say: (state) => said.push(state), quiet: 1000, today: () => clock.day
   })
@@ -208,6 +209,52 @@ test('a version that was not wanted is not asked about again, and the one after 
   const later = it.make('0.5.2')
   await later.settle()
   assert.equal((/** @type {any} */ (await later.daily())).ask, true)
+})
+
+test('"Not now" is kept though its file is held for a moment, and whoever closes can wait for it', async (t) => {
+  const it = await place(t)
+  const book = join(it.dir, 'update.json')
+  await it.updater.daily()
+  // A folder in its place refuses the write as an antivirus does.
+  await rm(book)
+  await mkdir(book)
+  void it.updater.skip()
+  setTimeout(() => void rmdir(book), 150)
+  await it.updater.written()
+  assert.deepEqual(JSON.parse(await readFile(book, 'utf8')), { day: '2026-12-28', skipped: '0.5.3' })
+})
+
+/** A reader that finds the file held so many times. @param {number} times @returns {(path: string) => Promise<string>} */
+const heldFor = (times) => async (path) => {
+  if (times-- > 0) throw Object.assign(new Error('held'), { code: 'EBUSY' })
+  return readFile(path, 'utf8')
+}
+
+test('what was kept is read though its file is held for a moment as it opens', async (t) => {
+  const it = await place(t)
+  await it.updater.daily()
+  await it.updater.skip()
+  it.clock.day = '2026-12-29'
+  const again = it.make('0.5.2', heldFor(2))
+  await again.settle()
+  assert.deepEqual(await again.daily(), { ...found, ask: false, daily: true })
+})
+
+test('what was kept and cannot be read is not written over, and it does not look by itself', async (t) => {
+  const it = await place(t)
+  const book = join(it.dir, 'update.json')
+  await it.updater.daily()
+  await it.updater.skip()
+  const was = await readFile(book, 'utf8')
+  it.clock.day = '2026-12-29'
+  const again = it.make('0.5.2', heldFor(8))
+  await again.settle()
+  const before = it.asked.length
+  assert.equal((await again.daily()).at, 'idle')
+  assert.equal(it.asked.length, before)
+  assert.equal(await readFile(book, 'utf8'), was)
+  await again.turn(false)
+  assert.deepEqual(JSON.parse(await readFile(book, 'utf8')), { ...JSON.parse(was), off: true }, 'what is said later is added to it')
 })
 
 test('by itself it says nothing of a connection there is not, of one that never ends, nor of a list that is not ours', async (t) => {

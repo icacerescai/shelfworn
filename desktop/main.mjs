@@ -82,7 +82,7 @@ app.on('before-quit', (event) => {
   event.preventDefault()
   if (parting.asked) return
   parting.asked = true
-  void settle().catch(console.error).then(() => {
+  void settle().catch(console.error).then(() => updater?.written()).then(() => {
     parting.done = true
     app.quit()
   })

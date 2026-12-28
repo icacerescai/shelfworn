@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -174,10 +174,18 @@ try {
   assert.deepEqual(asked, ['/updates/latest.json Shelfworn'], 'who asks says only its name, and nothing is downloaded yet')
   await wait(1000) // it comes in slowly
   await it.page.screenshot({ path: join(out, 'question.png') })
+  // Closed in the same moment, and with the file of what is kept held as an antivirus holds it: the answer is not lost.
+  await rm(book)
+  await mkdir(book)
   await press(NO)
   assert.equal(await card(), '')
   step('another day it looks once, and asks one question')
 
+  const free = wait(1000).then(() => rmdir(book))
+  await it.close()
+  await free
+  for (const end = performance.now() + 5000; !existsSync(book); await wait(50)) assert.ok(performance.now() < end, 'what was answered as it closed was not kept')
+  assert.equal(JSON.parse(await readFile(book, 'utf8')).skipped, NEW)
   await again()
   await quiet('it asked again about a version that was not wanted')
   assert.equal(asked.length, 1)
