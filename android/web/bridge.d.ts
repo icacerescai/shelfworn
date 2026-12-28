@@ -37,12 +37,15 @@ export type Hello = {
   /** Of the phone's own music volume, from 0 to 1 */
   volume: number
   insets: Insets
+  /** A folder chosen while Android had ended the app behind the picker: nobody was there to hear it */
+  chosen: string | null
 }
 
 /** What the page asks for, by name: what goes with it, and what comes back */
 export type Orders = {
   hello: [{}, Hello]
-  choose: [{}, { path: string | null, picker?: false }]
+  /** `at`: the folder it opens at, by its path, to choose it again */
+  choose: [{ at?: string }, { path: string | null, picker?: false }]
   keep: [{ paths: string[] }, {}]
   play: [{ album: { id: string, title: string, artist: string }, tracks: Song[], index: number, at: number, paused: boolean }, {}]
   /** What is held around the song that sounds, `tracks[index]`, which goes on. `failed` when another one sounds by now */
@@ -74,12 +77,14 @@ export type Answer = { id: number, ok: unknown } | { id: number, error: 'bad' | 
 /** What the Android half says without being asked */
 export type Told =
   | ({ event: 'now' } & Now)
-  | { event: 'trouble', what: 'format' | 'unreadable' | 'file_gone' | 'away' | 'empty_file' | 'failed', trackId: string }
+  | { event: 'trouble', what: 'format' | 'unreadable' | 'file_gone' | 'away' | 'closed' | 'empty_file' | 'failed', trackId: string }
   | { event: 'volume', level: number }
   /** The disc while a hand has it and until the music is as before: `at` seconds of the track, `rate` seconds of music per second, signed. `on: false` is the last, whoever ended it */
   | { event: 'scratch', trackId: string, at: number, tape: number | null, rate: number, held: boolean, on: boolean }
   | ({ event: 'insets' } & Insets)
   | { event: 'back' }
+  /** As `chosen` of Hello, when the page came before it */
+  | { event: 'chosen', path: string }
   /** A remote's menu key, or its OK held down */
   | { event: 'menu' }
   /** There is a connection to the internet, and there was none, or another */

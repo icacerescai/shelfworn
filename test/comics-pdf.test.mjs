@@ -141,6 +141,22 @@ test('encrypted and damaged PDFs are refused cleanly without decrypting', async 
   await assert.rejects(openBook(huge, 'h'), { name: 'ComicError', code: 'too_many_entries' })
 })
 
+/** The same PDF once more after itself, as a program that adds to the end leaves it: all its objects anew, and what the last trailer says is what counts. @param {Buffer} was @param {Buffer} now */
+function revised(was, now) {
+  const text = now.toString('latin1')
+  const moved = text.slice(0, text.lastIndexOf('startxref'))
+    .replace(/^(\d{10}) (\d{5} n)/gm, (_, at, rest) => `${String(Number(at) + was.length).padStart(10, '0')} ${rest}`)
+    .replace(/trailer\s*<</, (all) => `${all} /Prev ${/startxref\s+(\d+)\s+%%EOF\s*$/.exec(was.toString('latin1'))?.[1]}`)
+  return Buffer.concat([was, Buffer.from(`${moved}startxref\n${Number(/startxref\s+(\d+)\s+%%EOF\s*$/.exec(text)?.[1]) + was.length}\n%%EOF\n`, 'latin1')])
+}
+
+test('a PDF that was locked in an earlier revision and is not in its last one opens, and the other way it does not', async () => {
+  const [open, locked] = [makeClassicPdf(3, { title: 'Free now' }), makeClassicPdf(3, { encrypt: true })]
+  const free = await openBook(await put('Freed.pdf', revised(locked, open)), 'f')
+  assert.deepEqual([free.volume.pages, free.volume.title], [3, 'Free now'])
+  await assert.rejects(openBook(await put('Relocked.pdf', revised(open, locked)), 'r'), { code: 'encrypted' })
+})
+
 test('shelf indexes PDFs, counts encrypted PDFs as protected, and server serves bounded byte ranges', async () => {
   const dir = join(root, 'lib')
   const pdfBytes = makeClassicPdf(40, { title: 'Pocket Atlas', author: 'M. Silva', year: 2025 })

@@ -12,7 +12,7 @@ import { bestOf, lyricsIn, MOST } from './lyrics.mjs'
 import { buildModel, discsOf, foldersOf, isIn, pathKey } from './model.mjs'
 import { Away } from './online.mjs'
 import { PLAYS } from './same.mjs'
-import { findFolders, isStray, isThere, scanFolder } from './scan.mjs'
+import { findFolders, isShut, isStray, scanFolder, whyNot } from './scan.mjs'
 import { readLyrics, readPicture, readTags } from './tags.mjs'
 import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
 
@@ -20,7 +20,7 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
  * @typedef {import('./model.mjs').FileRecord} FileRecord
  * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album
  *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
- * @typedef {'cloud_only' | 'away' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
+ * @typedef {'cloud_only' | 'away' | 'closed' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
  * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[] }[] }} Status
@@ -375,7 +375,12 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     ])
     clearTimeout(enough)
   }
-  const troubleOf = (/** @type {import('./model.mjs').Track} */ { file, codec }) => /** @type {Trouble} */ (file.cloud ? 'cloud_only' : troubles.get(file.root)?.trouble === 'away' ? 'away' : !PLAYS.has(codec) ? 'format' : file.size === 0 ? 'empty_file' : file.tags?.broken ? 'unreadable' : null)
+  /** Why nothing of a folder can be opened. @param {string} root */
+  const unreachable = (root) => {
+    const trouble = troubles.get(root)?.trouble
+    return trouble === 'away' || trouble === 'closed' ? trouble : null
+  }
+  const troubleOf = (/** @type {import('./model.mjs').Track} */ { file, codec }) => /** @type {Trouble} */ (file.cloud ? 'cloud_only' : unreachable(file.root) ?? (!PLAYS.has(codec) ? 'format' : file.size === 0 ? 'empty_file' : file.tags?.broken ? 'unreadable' : null))
 
   /** Opens a file for what it says of itself. @param {FileRecord} f */
   async function readOne(f) {
@@ -422,7 +427,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       found.push(...got.files, ...was)
       count.files = before + got.files.length + was.length
       const music = found.some((f) => f.root === root && f.kind === 'audio')
-      wrong.set(root, { trouble: got.away ? 'away' : music ? null : got.closed.length ? 'closed' : 'empty', closed: got.closed.length, ...(got.skipped?.length ? { skipped: got.skipped } : {}) })
+      const shut = got.closed.some((dir) => pathKey(dir) === pathKey(root))
+      wrong.set(root, { trouble: got.away ? 'away' : shut ? 'closed' : music ? null : got.closed.length ? 'closed' : 'empty', closed: got.closed.length, ...(got.skipped?.length ? { skipped: got.skipped } : {}) })
     }
     troubles = wrong
     /** @type {FileRecord[]} */
@@ -448,8 +454,9 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       // Somebody pulled the cable: the rest of that disk is left for when it is back.
       if (some.every((f) => f.unread)) {
         for (const root of new Set(some.map((f) => f.root))) {
-          if (await isThere(root)) continue
-          wrong.set(root, { trouble: 'away', closed: 0 })
+          const why = await whyNot(root)
+          if (!why) continue
+          wrong.set(root, { trouble: why, closed: 0 })
           for (let k = toRead.length - 1; k >= i + AT_ONCE; k--) if (toRead[k].root === root) toRead.splice(k, 1)
           count.total = toRead.length
         }
@@ -478,9 +485,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   /** The bytes' own path, or why they must not be asked for: opening a file that is only in the cloud would download it. @param {FileRecord} f @returns {Promise<{ size: number, missing: string | null }>} */
   async function place(f) {
     if (f.cloud) return { size: 0, missing: 'cloud_only' }
-    if (await isStray(f.path, folders)) return { size: 0, missing: (await isThere(f.root)) ? 'file_gone' : 'away' } // it was something else when it was found
-    const info = await stat(f.path).catch(() => null)
-    if (!info) return { size: 0, missing: (await isThere(f.root)) ? 'file_gone' : 'away' }
+    const gone = async () => ({ size: 0, missing: (await whyNot(f.root)) ?? 'file_gone' })
+    if (await isStray(f.path, folders)) return gone() // it was something else when it was found
+    const info = await stat(f.path).catch((error) => /** @type {{ code?: string }} */ ({ code: error.code }))
+    if (!('size' in info)) return isShut(info.code) ? { size: 0, missing: 'closed' } : gone()
     if (info.size > 0 && info.blocks === 0 && !f.sure) return { size: 0, missing: 'cloud_only' }
     return { size: info.size, missing: null }
   }
@@ -562,14 +570,18 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
   }
 
+  /** The folders that were out of reach the last time they were looked at. A folder can also be `closed` and be reached: Windows lets it be seen and not gone through. @type {Set<string>} */
+  const lost = new Set()
   /** Looks whether each folder is still there: one that went says so at once, and one that is back is gone through again. */
   async function look() {
     for (const root of folders) {
-      const there = await isThere(root) // a network folder can take long to say no
+      const why = await whyNot(root) // a network folder can take long to say no
       if (phase !== 'ready' || !folders.includes(root)) return
-      const was = troubles.get(root)
-      if (!there && was?.trouble !== 'away') troubles.set(root, { trouble: 'away', closed: 0 })
-      if (there && was?.trouble === 'away') {
+      const was = troubles.get(root)?.trouble
+      if (why) {
+        lost.add(root)
+        if (was !== why) troubles.set(root, { trouble: why, closed: 0 })
+      } else if (lost.delete(root) || was === 'away') {
         troubles.delete(root)
         return refresh()
       }

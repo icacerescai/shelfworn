@@ -55,7 +55,7 @@ test('a folder with audio is music: its covers, booklets and archives never beco
   await comics.setFolders([at])
   await comics.settled()
   assert.deepEqual(comics.volumes.map((v) => v.series).sort(), ['Extra', 'Folder of pages', 'Lamp', 'Sung'])
-  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 0, cloud: 0 }])
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, volumes: 4, others: 0, broken: 0, cloud: 0 }])
   await comics.setFolders([join(at, 'Music')])
   await comics.settled()
   assert.deepEqual([comics.volumes, comics.status().folders.map((f) => f.trouble)], [[], [null]], 'a folder of music alone has nothing wrong with it')
@@ -80,7 +80,31 @@ test('comics beside loose songs are comics, and what a disc has of its own is no
   await comics.setFolders([at])
   await comics.settled()
   assert.deepEqual(comics.volumes.map((v) => [v.series, v.number]), [['Bolt', 3], ['Lamp', 1], ['Lamp', 2], ['Night Tram', null], ['Sung', 1], ['Sung Special', null]])
-  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 0, cloud: 0 }], 'the downloaded discs are not comics that could not be opened')
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, volumes: 6, others: 0, broken: 0, cloud: 0 }], 'the downloaded discs are neither comics nor files that could not be opened')
+})
+
+test('of the files that could not be read, the discs beside songs are not named, and the comics are', async () => {
+  const at = join(root, 'named')
+  const disc = /** @type {[string, Buffer][]} */ ([['01.mp3', Buffer.from('x')]])
+  await Promise.all([
+    put('named/Downloads/song.mp3', 'x'), book('named/Downloads/Lamp 1.cbz'), book('named/Downloads/Artist - Album.zip', disc), put('named/Downloads/Torn 1.cbz', 'nothing at all, but long enough'),
+    // The same file where there are no songs is somebody's comic that is not one.
+    book('named/Comics/Bolt 1.cbz'), book('named/Comics/Artist - Album.zip', disc)
+  ])
+  const says = { path: at, trouble: null, volumes: 2, others: 1, broken: 1, cloud: 0, left: [{ name: 'Comics/Artist - Album.zip', why: 'others' }, { name: 'Downloads/Torn 1.cbz', why: 'broken' }] }
+  const told = (/** @type {Awaited<ReturnType<typeof openComics>>} */ comics) => comics.status().folders.map((f) => ({ ...f, left: f.left?.toSorted((a, b) => a.name.localeCompare(b.name)) }))
+  const comics = await openComics({ data: join(root, 'data-named') })
+  await comics.setFolders([at])
+  await comics.settled()
+  assert.deepEqual(told(comics), [says])
+  // Read already, and not opened again.
+  const again = await openComics({ data: join(root, 'data-named') })
+  await again.refresh()
+  assert.deepEqual(told(again), [says])
+  // Nobody is let into the folder: its songs are not seen, and what was known of it is.
+  const shut = await openComics({ data: join(root, 'data-named'), scan: async () => ({ files: [], closed: [at], away: false }) })
+  await shut.refresh()
+  assert.deepEqual(told(shut), [{ ...says, trouble: 'closed' }])
 })
 
 test('volumes in order, each with its direction, and what is not opened is counted', async () => {
@@ -96,7 +120,9 @@ test('volumes in order, each with its direction, and what is not opened is count
   await comics.setFolders([at])
   await comics.settled()
   assert.deepEqual(comics.volumes.map((v) => [v.series, v.number, v.rtl, v.pages]), [['Bolt', 1, false, 2], ['Bolt', 2, true, 2], ['Flip', 1, false, 2], ['Lamp', 2, true, 2], ['Lamp', 10, true, 2], ['Mixed', 1, null, 2], ['Mixed', 2, null, 2]])
-  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 4, broken: 1, cloud: 0 }])
+  const [{ left = [], ...counted }] = comics.status().folders
+  assert.deepEqual(counted, { path: at, trouble: null, volumes: 7, others: 4, broken: 1, cloud: 0 })
+  assert.deepEqual(left.map(({ name, why }) => `${why} ${name}`).sort(), ['broken Comics/Old/broken.cbz', 'others Comic Manga/Mixed/other.zip', 'others Comics/Old/Old 1.cba', 'others Comics/Old/Old 2.djvu', 'others Comics/Old/really.cbz'])
   assert.equal(comics.status().phase, 'ready')
   assert.deepEqual((await comics.page(comics.volumes[0].id, 1))?.bytes, page)
   assert.deepEqual([await comics.page(comics.volumes[0].id, 2), await comics.page('nobody', 0)], [null, null])
@@ -121,7 +147,7 @@ test('a folder containing only a damaged comic reports it as unreadable', async 
   await comics.setFolders([at])
   await comics.settled()
   assert.deepEqual(comics.volumes, [])
-  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 1, cloud: 0 }])
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 1, cloud: 0, left: [{ name: 'broken.cbz', why: 'broken' }] }])
 })
 
 test('closed while it reads them, it goes on from there the next day', async () => {

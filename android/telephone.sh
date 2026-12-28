@@ -4,7 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANDROID_AVD_HOME="$PWD/.avd"
-image='system-images;android-36;google_apis;x86_64'
+# ANDROID: another version of it, by its number.
+image="system-images;android-${ANDROID:-36};google_apis;x86_64"
 adb=$ANDROID_HOME/platform-tools/adb
 get() { (yes 2>/dev/null || true) | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$@" > /dev/null; }
 # Now and then Ubuntu's servers take the question and never answer: what came once is kept in ~/.ffmpeg, and if it is not there

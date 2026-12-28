@@ -258,9 +258,9 @@ test('Music folders -> Show my collection does not reload or stop playback when 
   assert.equal(reloads, 1, 'first run reloads once discs are ready')
 })
 
-test('the first folders chosen are searched for comics and books too, unless theirs were chosen apart', async () => {
+test('the first folders chosen are searched for comics and books too, beside theirs when those were chosen apart', async () => {
   const { openMusic } = await import('../src/library.js')
-  for (const [theirs, shared] of /** @type {const} */ ([[[], [['D:\\Collection']]], [[{ path: 'E:\\Comics' }], []]])) {
+  for (const [theirs, shared] of /** @type {const} */ ([[[], [['D:\\Collection']]], [[{ path: 'E:\\Comics' }], [['E:\\Comics', 'D:\\Collection']]]])) {
     byId.get('music').close()
     /** @type {string[][]} */
     const given = []
@@ -280,6 +280,35 @@ test('the first folders chosen are searched for comics and books too, unless the
     await new Promise((r) => setTimeout(r, 40))
     assert.deepEqual(given, shared)
   }
+})
+
+test('a folder of books added later among those of music is searched for books, and the panel says what it has', async () => {
+  const { openMusic } = await import('../src/library.js')
+  byId.get('music').close()
+  /** @type {string[][]} */
+  const given = []
+  let music = ['D:\\Music']
+  let comics = ['D:\\Music']
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ options) => {
+    const said = JSON.parse(options?.body ?? '{}')
+    if (url === '/api/comics/folders') given.push(comics = said.folders)
+    if (url === '/api/library/folders') music = said.folders
+    if (url.startsWith('/api/comics')) return new Response(JSON.stringify({ phase: 'ready', volumes: 0, folders: comics.map((path) => ({ path, trouble: null, ...(path.endsWith('Books') ? { volumes: 3, broken: 1, left: [{ name: 'Hurt.pdf', why: 'broken' }] } : {}) })) }))
+    return new Response(JSON.stringify({ phase: 'ready', folders: music.map((path) => ({ path, trouble: path.endsWith('Books') ? 'empty' : null, closed: 0 })), discs: 2, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }))
+  })
+  await openMusic(WORDS.en, 1)
+  byId.get('path').value = 'D:\\Books'
+  byId.get('path').dispatchEvent({ type: 'change' })
+  byId.get('done').click()
+  await new Promise((r) => setTimeout(r, 40))
+  assert.deepEqual([music, given], [['D:\\Music', 'D:\\Books'], [['D:\\Music', 'D:\\Books']]])
+
+  await openMusic(WORDS.en, 1)
+  await new Promise((r) => setTimeout(r, 20))
+  const says = byId.get('folders').children.map((/** @type {any} */ item) => item.children[0].children[2])
+  assert.deepEqual(says.map((/** @type {any} */ e) => [e.textContent, e.classList.contains('wrong')]), [['', false], ['3 volumes. Could not be read: 1 (Hurt.pdf).', false]])
+
+  byId.get('music').close()
 })
 
 test('the first time, with comics too, the panel is for the whole collection; later it is for the music', async () => {

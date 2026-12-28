@@ -37,6 +37,9 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #note.wrong { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.3em 0.3em 1.1em; text-align: left; }
 #note-close { flex: none; display: grid; place-items: center; width: 2.3em; height: 2.3em; padding: 0; color: var(--cream); pointer-events: auto; }
 #note-close[hidden] { display: none; }
+#note-act { flex: none; min-height: 2.3em; padding: 0.4em 0.9em; color: #fff; font-weight: 600; background: rgb(245 235 221 / 0.16); pointer-events: auto; }
+#note-act[hidden] { display: none; }
+#note:not(.on) #note-act { visibility: hidden; }
 #note:not(.on) #note-close { visibility: hidden; }
 #note-close svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
 #hint { position: fixed; left: 50%; bottom: 3vh; translate: -50% 0; margin: 0; white-space: nowrap; font: 400 14px / 1.3 var(--letters); color: var(--cream); text-shadow: 0 0 0.3em rgb(14 11 18 / 0.9), 0 0 0.8em rgb(14 11 18 / 0.9); opacity: 0; transition: opacity 0.4s; pointer-events: none; }
@@ -96,9 +99,9 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 #reading::-webkit-progress-bar, #comics progress::-webkit-progress-bar { background: rgb(255 255 255 / 0.14); }
 #reading::-webkit-progress-value, #comics progress::-webkit-progress-value { background: var(--cream); transition: width 0.3s; }
 #folders, #comics .folders { list-style: none; max-height: 38vh; overflow-y: auto; margin: 0; padding: 0; }
-#folders label, #comics .folders label { display: grid; grid-template-columns: max-content 1fr max-content; align-items: center; gap: 0 0.8em; padding: 0.55em 0.3em; cursor: pointer; }
+#folders label, #comics .folders label { display: grid; grid-template-columns: max-content 1fr fit-content(50%); align-items: center; gap: 0 0.8em; padding: 0.55em 0.3em; cursor: pointer; }
 #folders span, #comics .folders span { color: var(--cream); overflow-wrap: anywhere; }
-#folders small, #comics .folders small { font-size: 0.92em; text-align: right; }
+#folders small, #comics .folders small { font-size: 0.92em; text-align: right; overflow-wrap: anywhere; }
 #folders small.wrong, #comics .folders small.wrong { grid-column: 2 / -1; text-align: left; color: rgb(255 190 140); }
 #folders input, #comics .folders input { accent-color: var(--cream); width: 1.1em; height: 1.1em; margin: 0; }
 #look-up { display: flex; gap: 0.8em; margin: 1.5em 0 0; padding: 0 0.3em; cursor: pointer; color: var(--cream); }
@@ -487,6 +490,7 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   #fresh { right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 4px); min-height: 48px; padding: 12px 16px; font-size: 14px; }
   #note { bottom: calc(var(--pad-bottom) + 68px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 24px); font-size: 14px; }
   #note-close { width: 48px; height: 48px; }
+  #note-act { min-height: 48px; }
   #hint { bottom: calc(var(--pad-bottom) + 18px); }
   #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
 
@@ -556,7 +560,7 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   body:not(:has(#note.on)) #surprise { top: auto; right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 68px); box-shadow: var(--edge); }
   body:has(#media:not([hidden])):not(:has(#note.on)) #surprise { bottom: calc(var(--pad-bottom) + 118px); }
   body:has(#lyrics.stacked.on) #surprise { opacity: 0; pointer-events: none; }
-  #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; }
+  #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px); line-height: 1.25; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   /* Upright and narrow, a phone or a window: ergonomic bottom glass sheet leaving the upper half open to the CDs. */

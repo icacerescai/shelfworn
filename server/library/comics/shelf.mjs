@@ -14,16 +14,20 @@ import { clearFallen, closeUnpackCache, unpackProgressOf } from './unpack-cache.
 import { namesOf, openBook } from './volume.mjs'
 
 /** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `kind` is `'comic'` or `'book'`; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
+/** @typedef {{ name: string, why: 'others' | 'broken' | 'protected' | 'tooLarge' | 'cloud' }} Left */
 /**
  * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number }[] }} Status
- *   `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, volumes?: number, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number, left?: Left[] }[] }} Status
+ *   `left`: the first of the files that were left out, by their place in the folder, and why; `volumes`: how many of a folder are on the shelf, once it was gone through; `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
  */
-/** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large' }} Known */
+/** What a file said when it was read; `songs`: it is no comic and there are songs beside it, so it is most likely a disc. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large', songs?: boolean }} Known */
 
 const READER = 7 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
+const NAMED = 8 // files left out that are named, for each reason
+/** What the status calls each reason. */
+const WHY = /** @type {const} */ ({ other: 'others', broken: 'broken', protected: 'protected', too_large: 'tooLarge' })
 const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
 
 /** Formats that are comics or books wherever they are. A picture, a PDF or a plain archive can be a disc's. */
@@ -123,6 +127,8 @@ function imageFoldersFrom(loose, archives, root) {
   }
   return folders
 }
+/** @param {string} root @param {string} path @param {Left['why']} why @returns {Left} */
+const leftOut = (root, path, why) => ({ name: path.slice(root.length).replaceAll('\\', '/').replace(/^\/+/, ''), why })
 const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathKey(path)).digest('hex').slice(0, 16)
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
@@ -221,7 +227,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     const files = []
     /** @type {typeof troubles} */
     const found = new Map()
-    /** Folders with songs: an archive there that is no comic is most likely a disc, and nothing to tell of. @type {Set<string>} */
+    /** Folders with songs. @type {Set<string>} */
     const beside = new Set()
     phase = folders.length ? 'looking' : 'new'
     for (const root of folders) {
@@ -236,12 +242,16 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const others = theirs.filter((f) => f.kind === 'image')
       const loose = theirs.filter((f) => f.kind === 'cue')
       const imageDirs = imageFoldersFrom(loose, [...archives, ...others], root)
-      const here = [...archives, ...imageDirs]
+      const shut = got.closed.some((dir) => pathKey(dir) === pathKey(root))
+      // Nobody is let in, and all that was in it is still there: it stays on the shelf until it is known to be gone.
+      const were = shut ? [...known].flatMap(([path, { size, mtime }]) => (isIn(pathKey(path), pathKey(root)) ? [/** @type {import('../scan.mjs').FileRecord} */ ({ path, root, size, mtime, kind: 'audio' })] : [])) : []
+      const here = [...archives, ...imageDirs, ...were]
       files.push(...here.filter((f) => !f.cloud))
       found.set(root, {
         // A folder of music is looked into for comics too: with none there, nothing is wrong.
-        trouble: got.away ? 'away' : got.closed.includes(root) ? 'closed' : here.length || sounds.size ? null : 'empty',
-        others: others.length, cloud: here.filter((f) => f.cloud).length
+        trouble: got.away ? 'away' : shut ? 'closed' : here.length || sounds.size ? null : 'empty',
+        others: others.length, cloud: here.filter((f) => f.cloud).length,
+        left: [...others.map(({ path }) => leftOut(root, path, 'others')), ...here.filter((f) => f.cloud).map(({ path }) => leftOut(root, path, 'cloud'))]
       })
     }
     const todo = files.filter((f) => {
@@ -268,13 +278,23 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     await Promise.all(hands)
     if (stopped()) return
     for (const [root, says] of found) {
-      const of = files.filter((f) => f.root === root).map((f) => {
-        const trouble = known.get(f.path)?.trouble
-        return trouble === 'other' && beside.has(pathKey(dirname(f.path))) ? undefined : trouble
+      const theirs = files.filter((f) => f.root === root)
+      const of = theirs.map(({ path }) => {
+        const it = known.get(path)
+        if (it?.trouble !== 'other') return it?.trouble
+        // In a folder that lets nobody in no songs are seen: what was known of it stays.
+        if (says.trouble !== 'closed') it.songs = beside.has(pathKey(dirname(path)))
+        return it.songs ? undefined : it.trouble // a disc is nothing to tell of
       })
+      const left = [...says.left ?? [], ...theirs.flatMap(({ path }, i) => { const why = of[i]; return why ? [leftOut(root, path, WHY[why])] : [] })]
+      /** @type {Record<string, number>} */
+      const named = {}
+      const few = left.filter(({ why }) => (named[why] = (named[why] ?? 0) + 1) <= NAMED)
+      delete says.left
       const locked = of.filter((t) => t === 'protected').length
       const huge = of.filter((t) => t === 'too_large').length
-      Object.assign(says, { others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}) })
+      const shown = theirs.filter(({ path }) => !known.get(path)?.trouble).length
+      Object.assign(says, { ...(shown ? { volumes: shown } : {}), others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}), ...(few.length ? { left: few } : {}) })
     }
     troubles = found
     build(files)
