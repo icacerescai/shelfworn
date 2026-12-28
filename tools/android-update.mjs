@@ -84,13 +84,28 @@ async function page(what, ...args) {
   if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 600))
   return result.result.value
 }
-/** A finger on something of the page. @param {string} selector */
+/**
+ * A finger on something of the page, and again if it was not a click. Android lifts it once the page took that it is down, and
+ * here a picture can take over half a second: then it is a long press, and only marks the word.
+ * @param {string} selector
+ */
 async function touch(selector) {
-  const { x, y } = await until(() => page((/** @type {string} */ s) => {
-    const r = document.querySelector(s)?.getBoundingClientRect()
-    return r?.width ? { x: (r.x + r.width / 2) * devicePixelRatio, y: (r.y + r.height / 2) * devicePixelRatio } : null
-  }, selector), selector)
-  await shell(`input tap ${Math.round(x)} ${Math.round(y)}`)
+  for (let taps = 1; ; taps++) {
+    const { x, y } = await until(() => page((/** @type {string} */ s) => {
+      const w = /** @type {any} */ (window)
+      const e = document.querySelector(s)
+      const r = e?.getBoundingClientRect()
+      if (!e || !r?.width) return null
+      w.clicked = false
+      e.addEventListener('click', () => { w.clicked = true }, { once: true, capture: true })
+      getSelection()?.removeAllRanges()
+      return { x: (r.x + r.width / 2) * devicePixelRatio, y: (r.y + r.height / 2) * devicePixelRatio }
+    }, selector), selector)
+    await shell(`input tap ${Math.round(x)} ${Math.round(y)}`)
+    if (await until(() => page('window.clicked'), 'the click', 5000).catch(() => false)) return
+    console.log(`tap ${taps} on ${selector} was no click`)
+    assert.ok(taps < 3, `${selector} takes no tap`)
+  }
 }
 const press = (/** @type {string} */ selector) => page((/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), selector)
 /** All that is on the screen, as Android tells it. */
