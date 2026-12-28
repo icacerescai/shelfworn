@@ -53,5 +53,32 @@ try {
   assert.ok((seen.at(-1) ?? 0) > 0.49, `it ends where the second CD shows: ${seen.at(-1)}`)
   assert.ok(Math.max(...steps) < 0.12, `no pop (the whole way is 0.17): the biggest step between pictures is ${Math.max(...steps).toFixed(3)}`)
   assert.ok(seen.some((v) => v > 0.36 && v < 0.47), 'and it passes through the places between')
+  // Two cases that pass one another: the one that goes back is not seen by then, or it would cut the one in front.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then none is on its way
+  const passes = await page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    const press = (/** @type {string} */ key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    const go = (/** @type {number} */ n) => { for (let i = 0; i < n; i++) cds.advance(1 / 60) }
+    cds.freeze(true)
+    go(60)
+    const was = cds.state.chosen.album.id
+    press('Escape')
+    go(4)
+    press('ArrowRight')
+    go(4)
+    press('Enter')
+    /** @type {number[]} */
+    const seen = []
+    for (let i = 0; i < 60; i++) {
+      go(1)
+      const [front, ...others] = cds.placed()
+      const old = others.find((/** @type {any} */ p) => p.album === was && p.out !== undefined)
+      if (old && old.out <= front.out) seen.push(old.fade)
+    }
+    return { other: cds.state.chosen?.album.id !== was, seen }
+  })
+  assert.ok(passes.other && passes.seen.length > 5, `one case passed the other: ${JSON.stringify(passes)}`)
+  assert.ok(Math.max(...passes.seen) < 0.05, `the case that goes back is not seen where the other comes through: ${Math.max(...passes.seen)}`)
+  console.log(`two cases pass, and the one that goes is not seen: ${passes.seen.length} pictures`)
   console.log(`tray glides: ${seen.length} pictures, biggest step ${Math.max(...steps).toFixed(3)}`)
 } finally { await close(); await rm(dir, { recursive: true, force: true }) }

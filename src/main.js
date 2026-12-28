@@ -630,7 +630,7 @@ giveChances()
  * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
  *   wide: number, vivid: [number, number, number], mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard
  * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
- *   open: number, openSpeed: number, opening: boolean, reading: number, words: number }} Chosen `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
+ *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
 const state = {
   /** The view's id. */
@@ -1197,6 +1197,8 @@ function turnDiscs(dt) {
   return how
 }
 
+/** Seconds in which one that goes back is no longer seen, when another comes. */
+const GOES = 0.1
 /** Moves on the case that comes to the hand, and those that go back. @param {number} dt @returns {boolean} whether any is on its way */
 function stepOut(dt) {
   const c = state.chosen
@@ -1206,6 +1208,7 @@ function stepOut(dt) {
   ;[state.near, state.nearSpeed] = to(state.near, state.nearSpeed, goal)
   if (c) {
     ;[c.out, c.outSpeed] = to(c.out, c.outSpeed, 1)
+    c.gone = Math.max(0, c.gone - dt / GOES)
     // Of those that a held key goes past, only the one it stays at.
     if (!c.asked && (c.out > 0.5 || !keyboard.repeats)) {
       c.asked = true
@@ -1218,6 +1221,9 @@ function stepOut(dt) {
     ;[b.open, b.openSpeed] = to(b.open, b.openSpeed, 0, PACE.lid)
     ;[b.yaw, b.dyaw] = to(b.yaw, b.dyaw, 0)
     ;[b.pitch, b.dpitch] = to(b.pitch, b.dpitch, 0)
+    // The next one comes through where this one is: before they meet, this one is not seen any more.
+    if (!c) b.gone = Math.max(0, b.gone - dt / GOES)
+    else if (b.out - c.out < 0.6) b.gone = Math.min(1, b.gone + dt / GOES)
     b.reading = Math.max(0, b.reading - dt / 0.5)
     b.words = Math.max(0, b.words - dt / 0.15)
   }
@@ -1421,7 +1427,7 @@ function placeOut(c, fov) {
   } else place.position.z -= 40 * (1 - k)
   // Over a shelf that is not seen, it comes out of the dark and goes back to it.
   const dark = Math.min(1, k / 0.45)
-  return { ...place, out: k, focus: keyboard.glow, fade: home ? mixed(1, dark, state.near) : dark }
+  return { ...place, out: k, focus: keyboard.glow, fade: (home ? mixed(1, dark, state.near) : dark) * (1 - c.gone) }
 }
 /** Its place on the shelf, wherever that is; null when the shelf has none for it. @param {Chosen} c @param {number} fov */
 function homeOf({ slot, album }, fov) {
@@ -1924,7 +1930,7 @@ function orderBy(by) {
 /** The case that is out, and those on their way back. */
 const outNow = () => (state.chosen ? [state.chosen, ...state.back] : state.back)
 /** @param {Album} album @param {number | null} slot @returns {Chosen} */
-const caseOf = (album, slot) => ({ album, slot, out: 0, outSpeed: 0, asked: false, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, openSpeed: 0, opening: false, reading: 0, words: 0 })
+const caseOf = (album, slot) => ({ album, slot, out: 0, outSpeed: 0, asked: false, finer: null, list: null, yaw: 0, pitch: 0, dyaw: 0, dpitch: 0, open: 0, openSpeed: 0, opening: false, gone: 0, reading: 0, words: 0 })
 /** The nearest place of an album on the shelf, or null when it is not there. @param {Album} album */
 function placeFor(album) {
   const at = rows.placeOf(album.id)
