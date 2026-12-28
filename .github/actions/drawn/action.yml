@@ -1,0 +1,10 @@
+name: Drawn
+description: The pages of the made-up comics, drawn by an earlier run. Always the same from the same code, and half a minute to draw. What the cache does not have, the check that asks for it draws.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: dist/reader/pages
+        # The lock says which sharp draws them.
+        key: drawn-${{ runner.os }}-${{ hashFiles('tools/reader/draw.mjs', 'package-lock.json') }}

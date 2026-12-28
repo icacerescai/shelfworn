@@ -37,7 +37,7 @@ export const PARTS = {
   ],
   zoom: ['node tools/zoom.mjs'],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
-  trouble: ['node tools/trouble.mjs', 'node tools/fallen.mjs'],
+  trouble: ['node tools/trouble.mjs'],
   more: [
     // Closer than normal the discs still go by, with a finger and with what a PC has.
     'node tools/closer.mjs --only phone',
@@ -45,11 +45,12 @@ export const PARTS = {
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs'
   ],
-  // Music, comics and books on one shelf, and what is taken at random.
-  shelves: [
-    'node tools/media.mjs',
-    'node tools/shuffle.mjs'
-  ],
+  // Music, comics and books on one shelf, and somebody who has them all in one folder.
+  shelves: ['node tools/media.mjs --only covers,looks,new'],
+  // Somebody with a folder of each, and somebody who comes from 0.5.0.
+  folders: ['node tools/media.mjs --only three,old'],
+  // What is taken at random.
+  shuffle: ['node tools/shuffle.mjs'],
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [
     'node tools/comics/walk.mjs',

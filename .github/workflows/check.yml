@@ -75,14 +75,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [keys, looks, hand, zoom, trouble, more, shelves, reading, memory]
+        part: [keys, looks, hand, zoom, trouble, more, shelves, folders, shuffle, reading, memory]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
-        with: { electron: "${{ matrix.part == 'trouble' }}" }
+      - uses: ./.github/actions/drawn
       - run: node tools/page-checks.mjs ${{ matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
@@ -103,6 +103,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
         with: { electron: true }
+      - uses: ./.github/actions/drawn
+      - run: node tools/fallen.mjs
       - run: node tools/controller-first.mjs
       - run: node tools/controller-electron.mjs
       - run: node tools/video-electron-all.mjs --software

@@ -15,6 +15,16 @@ test('every part of the page checks has its runner, and every command its file',
   }
 })
 
+test('a check that is split among parts is run whole', () => {
+  const media = read('tools/media.mjs')
+  const parts = [...media.matchAll(/^await part\('(\w+)'/gm)].map(([, name]) => name)
+  const [, who = ''] = /for \(const who of [^[]*\[([^\]]+)\]/.exec(media) ?? []
+  parts.push(...who.replaceAll("'", '').split(', '))
+  assert.ok(parts.length > 4, String(parts))
+  const ran = Object.values(PARTS).flat().flatMap((command) => /tools\/media\.mjs --only (\S+)/.exec(command)?.[1].split(',') ?? [])
+  assert.deepEqual(ran.sort(), parts.sort())
+})
+
 const run = { id: 1, head_sha: 'abc', head_branch: 'main', event: 'push', status: 'completed', conclusion: 'success', run_number: 4, html_url: '' }
 const jobs = ['quick', 'all', 'apk'].map((name) => ({ name, conclusion: 'success' }))
 
