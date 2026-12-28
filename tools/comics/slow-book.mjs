@@ -1,0 +1,253 @@
+// node tools/comics/slow-book.mjs [--only pc|phone]: a book whose file takes long says that it is on its way, in the person's
+// language, and one that does not never flashes it. Until there is a page to read, no finger, key, wheel or controller turns
+// one, sounds or moves the place that is kept, and one step back always leaves. And its file is opened once, for its cover,
+// for the page it opens at and for its reader. The files are held back here, and not slow. One hidden Chrome after the other.
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
+import { plugPad, pulsePad, unplugPad } from '../pad.mjs'
+import { openApp, settled, wait } from './app.mjs'
+import { photoPdf } from './pdf.mjs'
+
+const only = process.argv[2] === '--only' ? process.argv[3] : null
+const root = await mkdtemp(join(tmpdir(), 'shelfworn-slow-'))
+const shots = join('shots', 'slow-book')
+await mkdir(shots, { recursive: true })
+await writeFile(join(root, 'Made Photos.pdf'), await photoPdf({ pages: 30, width: 300, height: 200 }))
+/** @type {string[]} */
+const wrong = []
+
+/** @param {boolean} phone */
+async function look(phone) {
+  const where = phone ? 'telephone' : 'PC'
+  const app = await openApp({ phone, discs: 3, folders: [root] })
+  const { page } = app
+  const cdp = await page.createCDPSession()
+  const is = (/** @type {boolean} */ good, /** @type {string} */ what, /** @type {unknown} */ said) => {
+    console.log(`  ${good ? 'ok   ' : 'WRONG'} ${where}: ${what}: ${JSON.stringify(said)} (${(performance.now() / 1000).toFixed(0)} s)`)
+    if (!good) wrong.push(`${where}: ${what}`)
+  }
+  const until = (/** @type {string} */ what, timeout = 30000) => page.waitForFunction(`(() => { const comics = window.cds?.comics, s = comics?.state(); return ${what} })()`, { timeout, polling: 30 })
+
+  // --- Its file, held back from here -------------------------------------------------------------------------
+  /** @type {Promise<unknown> | null} */
+  let gate = null
+  let letGo = () => {}
+  const hold = () => {
+    gate = new Promise((resolve) => { letGo = () => { gate = null; if (app.phone) app.phone.files = null; resolve(null) } })
+    if (app.phone) app.phone.files = gate
+  }
+  if (app.comics) {
+    const { readRange } = app.comics
+    app.comics.readRange = async (...how) => {
+      await gate
+      return readRange(...how)
+    }
+  }
+
+  const act = (/** @type {'back' | 'open'} */ what) => page.evaluate((what) => void /** @type {any} */ (window).cds.comics[what](), what)
+  const take = async () => {
+    await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items[0], 0) })
+    await until("s.out?.phase === 'held'")
+  }
+  const toShelf = async () => {
+    await act('back')
+    await until('!s.out && !s.going')
+  }
+  /** What is said of the wait, as it is seen. */
+  const said = () => page.evaluate(() => {
+    const e = document.getElementById('waits')
+    const seen = e && getComputedStyle(e).visibility === 'visible' && Number(getComputedStyle(e).opacity) > 0.5
+    const { left = 0, right = 0, top = 0, bottom = 0 } = e?.getBoundingClientRect() ?? {}
+    return { text: seen ? e.textContent : null, role: e?.tagName === 'OUTPUT' || e?.getAttribute('role') === 'status', inside: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight, over: seen ? Number(getComputedStyle(e).zIndex) : 0 }
+  })
+  /** Everything that turns a page, once each: a finger across and on a side, keys, the wheel and a controller. */
+  const allHands = async () => {
+    const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+    const touch = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number[][]} */ points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) })
+    for (let i = 0; i < 2; i++) {
+      await touch('touchStart', [[w * 0.85, h / 2]])
+      for (const x of [0.7, 0.5, 0.3, 0.15]) await touch('touchMove', [[w * x, h / 2]])
+      await touch('touchEnd', [])
+    }
+    await touch('touchStart', [[w * 0.9, h / 2]])
+    await touch('touchEnd', [])
+    // The middle, whose bar is not to be there either: then going back would only shut that.
+    await touch('touchStart', [[w / 2, h / 2]])
+    await touch('touchEnd', [])
+    await wait(350)
+    for (const key of /** @type {const} */ (['ArrowRight', 'Space', 'PageDown', 'End'])) await page.keyboard.press(key)
+    await page.mouse.move(w / 2, h / 2)
+    await page.mouse.wheel({ deltaY: 200 })
+    await plugPad(page, 'Made-up pad')
+    await pulsePad(page, 'button', 5)
+    await pulsePad(page, 'button', 15)
+    await unplugPad(page)
+    await wait(300)
+  }
+  /** The pages heard to turn, what is open, and the place that is kept. */
+  const now = () => page.evaluate(() => new Promise((done) => {
+    const { cds, turned } = /** @type {any} */ (window)
+    const asked = indexedDB.open('shelfworn-reader', 1)
+    asked.onsuccess = () => {
+      const got = asked.result.transaction('kept').objectStore('kept').get(`place:${cds.comics.items[0].volume.id}`)
+      got.onsuccess = () => {
+        asked.result.close()
+        done({ sounds: turned, page: cds.comics.reader()?.state().page ?? null, kept: got.result ?? 0 })
+      }
+    }
+  }))
+  const clear = () => page.evaluate(() => { /** @type {any} */ (window).turned = 0 })
+
+  try {
+    if (phone) {
+      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip(); cds.settings.open('general') })
+      await wait(250)
+      for (const what of ['[data-set=comicFolders]', '#comics[open] .choose:not([disabled])', '#comics[open]:has(.folders li:nth-child(2)) > .row .main']) {
+        await page.waitForSelector(what, { timeout: 15000 })
+        await page.click(what)
+      }
+    } else {
+      await settled(app)
+      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip() })
+    }
+    await until('comics?.items.length === 1')
+    await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('books'))
+    await until("window.cds.collection === 'books' && window.cds.shown() && s.ready && !s.coming", 60000)
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      // Each page is a sound of its own; what is heard under the hand is one that goes on for ever, and is not counted.
+      w.turned = 0
+      const { start } = AudioBufferSourceNode.prototype
+      AudioBufferSourceNode.prototype.start = function (/** @type {number | undefined} */ when, /** @type {number | undefined} */ from) {
+        if (!this.loop) w.turned++
+        return start.call(this, when, from)
+      }
+      // How long nothing was seen to happen, and whether that was said.
+      const look = () => {
+        const { out, holds } = w.cds.comics.state()
+        const root = document.querySelector('.reader')
+        const waits = out && (holds === 'moving' || holds === 'reading') && (out.phase === 'held' || out.phase === 'open') && !root?.classList.contains('open')
+        w.stood = waits ? (w.stood ?? performance.now()) : null
+        if (w.stood) w.longest = Math.max(w.longest ?? 0, performance.now() - w.stood)
+        if (document.querySelector('#waits.on')) w.flashed = true
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+
+    // --- One that opens fast ---------------------------------------------------------------------------------
+    await take()
+    await wait(1500)
+    await page.evaluate(() => Object.assign(window, { longest: 0, flashed: false }))
+    await act('open')
+    await until("document.querySelector('.reader.open')")
+    await wait(300)
+    const fast = await page.evaluate(() => { const { longest, flashed } = /** @type {any} */ (window); return { longest: Math.round(longest), flashed: Boolean(flashed) } })
+    // On a machine where even this one takes long, it is right to say so.
+    is(!fast.flashed || fast.longest > 380, 'a book that opens fast does not flash that it is opening', fast)
+    // And here all of them work, or that nothing sounds below would say nothing.
+    await clear()
+    await page.keyboard.press('ArrowRight')
+    await until('s.reader.page === 1')
+    await wait(500)
+    const turns = /** @type {{ sounds: number }} */ (await now())
+    is(turns.sounds > 0, 'with its page there, a key turns it and it is heard', turns)
+    await page.keyboard.press('ArrowLeft')
+    await until('s.reader.page === 0 && !s.reader.moves')
+    await act('back')
+    await until("s.holds === 'hand' && s.out?.phase === 'held'")
+    await toShelf()
+
+    // --- Its reader is there, and its first page is not --------------------------------------------------------
+    hold()
+    await take()
+    await page.evaluate(() => { /** @type {any} */ (window).asked = performance.now() })
+    await act('open')
+    await until("s.holds === 'reading'")
+    await until("document.querySelector('#waits.on')", 5000).catch(() => {})
+    await wait(300)
+    const slow = await said()
+    is(slow.text === 'Opening…' && slow.role && slow.inside, 'while its first page does not come, it says that the book is opening', slow)
+    await page.screenshot({ path: `${shots}/${phone ? 'phone' : 'pc'}-first.png` })
+    await clear()
+    await allHands()
+    const nothing = /** @type {{ sounds: number, page: number, kept: number }} */ (await now())
+    is(!nothing.sounds && nothing.page === 0 && nothing.kept === 0, 'nothing turns, sounds or moves the place while there is no page', nothing)
+    await act('back')
+    const left = await until("s.holds === 'hand'", 3000).then(() => true, () => false)
+    await wait(900)
+    is(left && !(await said()).text, 'one step back leaves, and it is no longer said', { left, ...await said() })
+    if (!left) await act('back').then(() => until("s.holds === 'hand'"))
+    await act('open')
+    await until("s.holds === 'reading'")
+    await allHands()
+    letGo()
+    await until("document.querySelector('.reader.open')")
+    await wait(900)
+    const came = { .../** @type {{ page: number, kept: number }} */ (await now()), ...await said() }
+    is(came.page === 0 && came.kept === 0 && !came.text, 'it opens at its page and not where hands went meanwhile, and it is no longer said', came)
+
+    // --- Left at another page: its cover waits for the print of it --------------------------------------------
+    await clear()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await until('s.reader.page >= 2 && !s.reader.moves')
+    const at = /** @type {{ page: number, kept: number }} */ (await now())
+    await act('back')
+    await until("s.holds === 'hand' && s.out?.phase === 'held'")
+    await toShelf()
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#languages [lang=es]')).click())
+    hold()
+    await take()
+    await act('open')
+    await until("document.querySelector('#waits.on')", 5000).catch(() => {})
+    await wait(300)
+    const still = { ...await said(), phase: await page.evaluate(() => /** @type {any} */ (window).cds.comics.state().out.phase) }
+    is(still.text === 'Abriendo…' && still.phase === 'held', 'while its cover is still, it says so in Spanish', still)
+    await page.screenshot({ path: `${shots}/${phone ? 'phone' : 'pc'}-still.png` })
+    await clear()
+    await allHands()
+    const calm = /** @type {{ sounds: number, kept: number }} */ (await now())
+    is(!calm.sounds && calm.kept === at.kept, 'nothing sounds or moves the place while its cover is still', calm)
+    await page.keyboard.press('Escape')
+    is(await until("s.holds === 'hand'", 3000).then(() => true, () => false), 'and one step back leaves', await page.evaluate(() => /** @type {any} */ (window).cds.comics.state().holds))
+    await act('open')
+    letGo()
+    await until("document.querySelector('.reader.open')")
+    await wait(900)
+    const again = { .../** @type {{ page: number, kept: number }} */ (await now()), ...await said() }
+    is(again.page === at.page && again.kept === at.kept && !again.text, 'it opens where it was left', again)
+    await act('back')
+    await until("s.holds === 'hand' && s.out?.phase === 'held'")
+    await toShelf()
+
+    // --- And one that cannot be read --------------------------------------------------------------------------
+    await rm(join(root, 'Made Photos.pdf'))
+    await take()
+    await act('open')
+    await until("document.querySelector('.reader.open')", 60000)
+    await wait(900)
+    const lost = await page.evaluate(() => /** @type {HTMLElement | null} */ (document.querySelector('.reader-note:not([hidden])'))?.textContent ?? '')
+    is(/no se puede abrir/.test(lost) && !(await said()).text, 'one whose file is gone says that, and not that it is opening', { lost, ...await said() })
+    await act('back')
+    is(await until("s.holds === 'hand'", 5000).then(() => true, () => false), 'and it can be left', null)
+  } finally {
+    letGo()
+    await app.close()
+  }
+}
+
+try {
+  for (const phone of [false, true]) if (!only || only === (phone ? 'phone' : 'pc')) {
+    await look(phone)
+    await writeFile(join(root, 'Made Photos.pdf'), await photoPdf({ pages: 30, width: 300, height: 200 }))
+  }
+} finally {
+  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+}
+if (wrong.length) {
+  console.error(`${wrong.length} wrong:\n${wrong.map((w) => `  ${w}`).join('\n')}`)
+  process.exitCode = 1
+} else console.log('A slow book says so, and nothing turns until it is seen.')

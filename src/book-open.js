@@ -4,6 +4,10 @@ import { bookCover } from './book-cover.js'
 import { createPdfSession, renderSinglePdfPage } from './reader/pdf-pages.js'
 
 /** @typedef {import('../server/library/comics/shelf.mjs').Shelved} Shelved */
+/** The PDF of a volume that is out of the shelf, open. @typedef {ReturnType<typeof createPdfSession>} BookFile */
+
+/** Of a volume that is not a PDF there is nothing to keep open. @param {Shelved} volume @param {boolean} handheld @returns {BookFile | null} */
+export const bookFileOf = (volume, handheld) => (volume.mode === 'pdf' ? createPdfSession(volume, handheld) : null)
 
 /**
  * Fetches one page's picture data for `volume` (`pages` via `/api/comic/`, `pdf` via on-demand pdfjs-dist).
@@ -25,37 +29,26 @@ export async function bookPictureOf(volume, n, { maxSide = 1280 } = {}) {
  * or the dedicated text-book reader when `mode === 'text'`.
  * @param {{
  *   volume: Shelved,
- *   handheld: boolean,
+ *   file: BookFile | null,
  *   openPages: typeof import('./reader/reader.js').openReader,
  *   options: Omit<Parameters<typeof import('./reader/reader.js').openReader>[0], 'picture' | 'closed'>,
  *   keep: ReturnType<typeof import('./reader/keep.js').createKeep>,
  *   closed: (last: import('./reader/reader.js').Last) => void,
  *   printed: (last: import('./reader/reader.js').Last) => void,
  *   comes: Promise<boolean>,
- *   pixels: () => number
- * }} how `printed`, `comes`, `pixels`: of a book of text, whose pages are only known once they are laid out. It `comes` when the volume is open, and is told whether that has the same words on; `pixels`: how many to paint for each of the page
+ *   pixels: () => number,
+ *   says: (text: string | null) => void
+ * }} how `file`: of a PDF, as its volume has it open: whoever opened it closes it; `says`: what it is doing that takes long, or that it no longer is; `printed`, `comes`, `pixels`: of a book of text, whose pages are only known once they are laid out. It `comes` when the volume is open, and is told whether that has the same words on; `pixels`: how many to paint for each of the page
  */
-export async function openBookReader({ volume, handheld, openPages, options, keep, closed, printed, comes, pixels }) {
+export async function openBookReader({ volume, file, openPages, options, keep, closed, printed, comes, pixels, says }) {
   if (volume.mode === 'text') {
     const { openTextReader, styles } = await import('./reader/text-reader.js')
     await styles()
     return openTextReader({ ...options, keep, closed, printed, comes, pixels })
   }
-  const session = volume.mode === 'pdf' ? createPdfSession(volume, handheld) : null
-  if (session) {
-    return openPages({
-      ...options,
-      picture: (_id, n) => session.picture(n),
-      closed(last) {
-        void session.close()
-        closed(last)
-      }
-    })
-  }
+  if (file) return openPages({ ...options, picture: (_id, n) => file.picture(n), closed })
   // For page-image archives (including large solid CBR/CB7), surface live unpacking progress if a page read takes > 350 ms.
   const es = options.language === 'es'
-  /** @type {HTMLOutputElement | null} */
-  let pill = null
   let active = 0
   /** @type {ReturnType<typeof setTimeout> | null} */
   let delay = null
@@ -64,18 +57,12 @@ export async function openBookReader({ volume, handheld, openPages, options, kee
   const hideProgress = () => {
     if (delay) { clearTimeout(delay); delay = null }
     if (poll) { clearInterval(poll); poll = null }
-    pill?.remove()
-    pill = null
+    says(null)
   }
   const showProgress = (/** @type {number} */ pct) => {
-    if (!pill) {
-      pill = Object.assign(document.createElement('output'), { className: 'reader-note' })
-      pill.style.cssText = 'position:fixed;left:50%;bottom:calc(26px + var(--safe-bottom, 0px));transform:translateX(-50%);z-index:45;padding:7px 14px;border-radius:999px;background:rgba(20,18,16,0.86);color:#f2ece0;font:13px/1.3 "Schibsted Grotesk",system-ui,sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,0.4)'
-      options.into.append(pill)
-    }
-    pill.textContent = pct > 0
+    says(pct > 0
       ? (es ? `Descomprimiendo tomo… ${pct}%` : `Unpacking volume… ${pct}%`)
-      : (es ? 'Descomprimiendo tomo…' : 'Unpacking volume…')
+      : (es ? 'Descomprimiendo tomo…' : 'Unpacking volume…'))
   }
   const startWatch = (/** @type {string} */ id) => {
     if (delay || poll) return

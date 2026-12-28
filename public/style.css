@@ -45,6 +45,13 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 /* The words let a finger through to the discs: only the button that closes them takes it. */
 #note { position: fixed; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.6em 1.1em; border-radius: 1.3em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
 /* Over a panel the browser has a place and a look of its own for it: it keeps these. Under a window in the middle there is only the foot of the page. */
+/* A book is on its way: over the volume, where nothing else is said meanwhile. */
+#waits { position: fixed; z-index: 45; left: 50%; bottom: max(8vh, calc(var(--safe-bottom, 0px) + 24px)); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); box-sizing: border-box; padding: 0.5em 1.1em; border-radius: 1.3em; font: 400 max(var(--ui), 14px) / 1.3 var(--letters); color: var(--cream); background: rgb(17 14 21 / 0.82); box-shadow: var(--edge); opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0s 0.18s; pointer-events: none; }
+#waits.on { opacity: 1; visibility: visible; transition: opacity 0.25s; }
+#waits::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.6em; border-radius: 50%; vertical-align: 0.1em; background: #ffcf8a; }
+#waits.on::before { animation: waits 1.6s ease-in-out infinite alternate; }
+@keyframes waits { from { opacity: 1; } to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { #waits { transition: none; } #waits.on::before { animation: none; } }
 #note[popover] { top: auto; right: auto; overflow: visible; border: 0; }
 body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note.on { opacity: 1; }
