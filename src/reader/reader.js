@@ -160,11 +160,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     return { left: Math.min(...ends), right: Math.max(...ends), top, bottom: top + h }
   }
 
-  /** What is printed on one side of a sheet. @param {number | null} n @param {boolean} turned the side already read @param {{ width: number, height: number }} sheet @param {boolean} [inAir] @returns {import('./paint.js').Side | null} */
-  function sideOf(n, turned, sheet, inAir = false) {
+  /** Where the fore-edge left the book, until it goes on from there. @type {number | null} */
+  let leftAt = null
+  /** What is printed on one side of a sheet. @param {number | null} n @param {boolean} turned the side already read @param {{ width: number, height: number }} sheet @returns {import('./paint.js').Side | null} */
+  function sideOf(n, turned, sheet) {
     if (n === null) return null
-    // One that goes by too fast to be read, before its own is ready, looks like its neighbour and not like nothing.
-    const print = pages.print(n) ?? (inAir && stack.fanning() ? pages.near(n) : null)
+    // One that goes by too fast to be read, before its own is ready, looks like its neighbour and not like nothing: in the
+    // air, lying under those, and where they stop until its own comes.
+    const print = pages.print(n) ?? (leftAt !== null && !pages.failed(n) ? pages.near(n) : null)
     if (!print) {
       if (!first) blank++
       return null
@@ -184,13 +187,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const sides = sheets.map(({ index }) => sidesOf(openings, index))
     const at = layout()
     const place = stack.turned()
+    if (stack.fanning()) leftAt = stack.place()
+    else if (stack.place() !== leftAt) leftAt = null
     /** @type {import('./paint.js').Leaf[]} */
     const leaves = []
     sheets.forEach((sheet, i) => {
       if (!two && sheet.edge <= -1) return
-      const inAir = Math.abs(sheet.edge) < 1
-      const front = sideOf(sides[i].front, false, at, inAir)
-      const back = two ? sideOf(sides[i].back, true, at, inAir) : null
+      const front = sideOf(sides[i].front, false, at)
+      const back = two ? sideOf(sides[i].back, true, at) : null
       leaves.push({ ...sheet, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
     })
     const { extras, part } = pace.now()

@@ -1,4 +1,4 @@
-// node tools/reader/check.mjs [left|right|phone|desk|kept|own ...] [--late 1400]: the built trial page, tried with real touch
+// node tools/reader/check.mjs [left|right|phone|desk|fresh|kept|own ...] [--late 1400]: the built trial page, tried with real touch
 // events, keys and a made-up controller. One hidden Chrome at a time, without the graphics card. With --late, while
 // pages go by along the fore-edge the browser draws so many milliseconds later each time, as on a machine that stalls.
 import assert from 'node:assert/strict'
@@ -394,6 +394,46 @@ const PARTS = {
       assert.deepEqual(t.wrong, [])
     } finally {
       await t.close()
+    }
+  },
+
+  /** By the end of the gestures all the small pages are there. Of a volume nobody opened before only the first ones are. */
+  async fresh() {
+    for (const [id, rtl] of /** @type {[string, boolean][]} */ ([['comic', false], ['manga', true]])) {
+      const t = await openTrial(FOLDER)
+      try {
+        // The rest do not come until they are let: how fast the machine is has no part in it.
+        await t.page.evaluate(() => {
+          const soon = window.fetch
+          /** @type {Promise<void>} */
+          const come = new Promise((done) => Object.assign(window, { letPages: done }))
+          window.fetch = async (what, how) => {
+            if (Number(/(\d+)\.webp/.exec(String(what))?.[1] ?? 0) > 3) await come
+            return soon(what, how)
+          }
+        })
+        await setLight(t, 0)
+        await t.open(id)
+        const x = rtl ? PHONE.width - 382 : 382
+        await check(`${id}: along the fore-edge of a volume just opened, no page goes by with nothing on it`, async () => {
+          const far = rtl ? 60 : 5
+          let s = await t.state()
+          // As many strokes as it takes: how far one goes depends on how many of its touches come in time.
+          for (let i = 0; i < 20 && s.page <= far; i++) {
+            await t.touch.slide([x, 200], [x, 800], 260)
+            for (let i = 0; i < 400 && (s = await t.state()).moves; i++) await wait(25)
+          }
+          assert.ok(s.page > far, `it went to ${s.page}`)
+          assert.ok(s.memory.small <= 4 && !s.sharp, 'its pages were there already, and this proves nothing')
+          assert.equal(s.blank, 0, 'a page went by with nothing on it')
+          await t.page.evaluate(() => /** @type {any} */ (window).letPages())
+          s = await t.rest()
+          assert.equal(s.blank, 0, 'a page had nothing to show')
+          await has(t, whole(s), id, s.page)
+        })
+      } finally {
+        await t.close()
+      }
     }
   },
 
