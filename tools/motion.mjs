@@ -333,7 +333,9 @@ try {
       await writeFile(join(dir, 'seen.json'), JSON.stringify(seen))
       execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', '60', '-i', join(dir, '%04d.jpg'), '-an', '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', `${dir}.mp4`])
     }
-    const right = values.measure || SCENES[name].right(says)
+    // With less motion nothing is on its way: it answers in the first picture, and that is all of it.
+    const atOnce = (says.answersIn ?? 1) === 1 && says.exact !== false && (!['take', 'back', 'views'].includes(name) || says.took <= 17)
+    const right = values.measure || (values.still ? atOnce : SCENES[name].right(says))
     if (!right) bad.push(name)
     console.log(`${values.measure ? '   ' : right ? 'ok ' : 'BAD'} ${name}: ${Object.entries(says).map(([k, v]) => `${k} ${v}`).join(', ')}`)
   }
