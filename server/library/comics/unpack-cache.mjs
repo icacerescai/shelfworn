@@ -234,13 +234,15 @@ const cacheKey = (path, size, mtime) => createHash('sha1').update(`${path}|${siz
 const unpacking = new Map()
 /** How many are unpacking or reading each volume now: the clean-up leaves those alone. @type {Map<string, number>} */
 const held = new Map()
+/** Pages unpacked so far, of any volume: one that waits for another goes on while this grows. */
+let steps = 0
 /** Live progress for archives currently streaming into the temporary cache, keyed by archive path. @type {Map<string, { done: number, total: number, fraction: number }>} */
 const activeProgress = new Map()
 
-/** Returns live unpacking progress for `path`, or `{ busy: false, done: 0, total: 0, fraction: 0 }` when idle. @param {string} path */
+/** Returns live unpacking progress for `path`, or `busy: false` when idle. @param {string} path */
 export function unpackProgressOf(path) {
   const cur = activeProgress.get(path)
-  return cur ? { busy: true, ...cur } : { busy: false, done: 0, total: 0, fraction: 0 }
+  return cur ? { busy: true, ...cur, steps } : { busy: false, done: 0, total: 0, fraction: 0, steps }
 }
 
 /** Whether this archive is already unpacked in the bounded temporary cache. @param {string} path @param {number} size @param {number} mtime */
@@ -264,6 +266,7 @@ async function unpack({ path, wanted }, key, store) {
         maxTotalBytes: MAX_CACHE_BYTES,
         onEntry: (slot, bytes) => staged.write(slot, bytes),
         onProgress: ({ done, total }) => {
+          steps++
           activeProgress.set(path, { done, total, fraction: total > 0 ? Math.min(1, done / total) : 0 })
         }
       })
@@ -279,13 +282,19 @@ async function unpack({ path, wanted }, key, store) {
   }
 }
 
+/** Refuses a volume whose pages would not fit once unpacked. @param {Unpackable} volume */
+export function assertFits(volume) {
+  if (volume.total > MAX_CACHE_BYTES) fail('archive_too_large')
+}
+
 /**
  * One entry of a volume that is unpacked whole into the bounded temporary cache the first time.
  * @param {Unpackable} volume @param {string} slot @param {number} most
  */
 export async function readUnpacked(volume, slot, most) {
   const store = backend()
-  if (!store || volume.total > MAX_CACHE_BYTES) fail('archive_too_large')
+  if (!store) fail('archive_too_large')
+  assertFits(volume)
   const key = cacheKey(volume.path, volume.size, volume.mtime)
   held.set(key, (held.get(key) ?? 0) + 1)
   try {
@@ -322,6 +331,7 @@ export async function openWasmArchive(path, format) {
   if (info) wanted.set(info.name, { slot: 'meta', most: LIMITS.xml })
   /** @type {Unpackable} */
   const volume = { path, size: infoStat.size, mtime: infoStat.mtimeMs, wanted, total: pages.reduce((s, p) => s + p.size, 0) + (info?.size ?? 0) }
+  if (size > SOLID_INLINE_LIMIT) assertFits(volume)
 
   /** @param {string} name @param {string} slot @param {number} most @param {boolean} allowDirect */
   async function readEntry(name, slot, most, allowDirect) {

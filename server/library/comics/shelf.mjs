@@ -21,7 +21,7 @@ import { openBook } from './volume.mjs'
  */
 /** What a file said when it was read. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large' }} Known */
 
-const READER = 6 // what is read of a file; another number reads all again
+const READER = 7 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const COVER_ONLY = /^(?:cover|folder|front|poster)\./i
@@ -365,7 +365,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     /** Live unpacking progress for large solid CBR/CB7 volumes on first read. @param {string} id */
     progress(id) {
       const at = places.get(id)
-      return at ? unpackProgressOf(at.path) : { busy: false, done: 0, total: 0, fraction: 0 }
+      return unpackProgressOf(at?.path ?? '')
     },
     /** Metadata and table of contents for a text book. @param {string} id */
     async bookMeta(id) {
