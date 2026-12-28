@@ -7,6 +7,7 @@ import { after, before, test } from 'node:test'
 import sharp from 'sharp'
 import { createApp } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
+import { scanFolder } from '../server/library/scan.mjs'
 import { folderSays } from '../server/library/comics/volume.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
 
@@ -104,7 +105,7 @@ test('of the files that could not be read, the discs beside songs are not named,
   // Nobody is let into the folder: its songs are not seen, and what was known of it is.
   const shut = await openComics({ data: join(root, 'data-named'), scan: async () => ({ files: [], closed: [at], away: false }) })
   await shut.refresh()
-  assert.deepEqual(told(shut), [{ ...says, trouble: 'closed' }])
+  assert.deepEqual(told(shut), [{ ...says, trouble: 'closed', closed: 1 }])
 })
 
 test('after an update that reads the files anew, those that cannot be reached stay on the shelf until they can', async () => {
@@ -325,4 +326,29 @@ test('temporarily unreadable comics state is not replaced and is retried', async
   indexBusy = false
   await withBusyIndex.refresh()
   assert.equal(withBusyIndex.status().settingsUnavailable, undefined)
+})
+
+test('a closed subfolder keeps its volumes, reports the trouble, and reads old entries once access returns', async () => {
+  const at = join(root, 'partial'), data = join(root, 'data-partial'), blocked = join(at, 'Closed')
+  await book('partial/Closed/Lamp 1.cbz')
+  await book('partial/Open/Bolt 1.cbz')
+  const first = await openComics({ data })
+  await first.setFolders([at])
+  await first.settled()
+  const volumes = first.volumes
+  const index = join(data, 'comics-index.json')
+  const kept = JSON.parse(await readFile(index, 'utf8'))
+  await writeFile(index, JSON.stringify({ ...kept, reader: kept.reader - 1 }))
+  const closed = await openComics({ data, scan: async (path, how) => {
+    const got = await scanFolder(path, how)
+    return { ...got, files: got.files.filter((f) => !f.path.startsWith(blocked)), closed: [blocked] }
+  } })
+  await closed.refresh()
+  assert.deepEqual(closed.volumes, volumes)
+  assert.equal(closed.status().folders[0].trouble, null)
+  assert.equal(closed.status().folders[0].closed, 1)
+  const reopened = await openComics({ data })
+  await reopened.refresh()
+  assert.deepEqual(reopened.volumes, volumes)
+  assert.equal(reopened.status().read, 1)
 })

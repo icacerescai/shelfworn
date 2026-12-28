@@ -16,7 +16,7 @@ async function ask(what, body = {}, signal) {
 export const comicsNow = (version, signal) => ask('/api/comics', { version }, signal)
 
 /** What there is to say of a folder: what is wrong with it, and what of it was left out. @param {Words} words @param {Status['folders'][number]} folder */
-export function folderSays(words, { trouble, others, broken, cloud, protected: locked = 0, tooLarge = 0, left = [] }) {
+export function folderSays(words, { trouble, closed = 0, others, broken, cloud, protected: locked = 0, tooLarge = 0, left = [] }) {
   /** Which they are, inside the sentence that counts them. @param {string} text @param {number} n @param {NonNullable<Status['folders'][number]['left']>[number]['why']} why */
   const which = (text, n, why) => {
     const names = left.filter((one) => one.why === why).map(({ name }) => name).join(', ')
@@ -25,6 +25,7 @@ export function folderSays(words, { trouble, others, broken, cloud, protected: l
   }
   return [
     trouble ? words[/** @type {const} */ (`comics_${trouble}`)] : '',
+    !trouble && closed ? fill(words.folders_closed, { n: closed }) : '',
     others ? which(others === 1 ? words.comics_other : fill(words.comics_others, { n: others }), others, 'others') : '',
     locked ? which(fill(words.comics_protected, { n: locked }), locked, 'protected') : '',
     tooLarge ? which(fill(words.comics_too_large, { n: tooLarge }), tooLarge, 'tooLarge') : '',
@@ -108,7 +109,7 @@ function createPanel() {
     recovering = Boolean(told.recovering)
     unavailable = Boolean(told.settingsUnavailable)
     volumes = told.volumes
-    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge), lost: folder.trouble === 'away' || folder.trouble === 'closed' }))
+    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.closed || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge), lost: folder.trouble === 'away' || folder.trouble === 'closed' }))
   }
   /** Follows the reading until it ends. @param {number} mine @param {boolean} shows whether the person waits to see them */
   async function follow(mine, shows) {
