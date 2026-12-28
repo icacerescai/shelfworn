@@ -4,7 +4,7 @@ import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilt
 import { cardOf, createComicGeometry, createMangaGeometry, createShadowGeometry, hingeDepthOf, triangleCount } from './geometry.js'
 import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, grain } from './materials.js'
 import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
-import { linesOf, sliced } from './soft.js'
+import { linesOf, sliced, WHITE } from './soft.js'
 
 /**
  * @typedef {import('./metrics.js').Volume} Volume
@@ -20,9 +20,10 @@ import { linesOf, sliced } from './soft.js'
  *   metrics: VolumeMetrics,
  *   triangles: number,
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
+ *   setStock: (stock: import('./soft.js').Stock) => void,
  *   setBend: (bend: import('./soft.js').Bend | null) => void,
- *   setPage: (picture: import('./dress.js').Picture | null) => void,
- *   setInside: (picture: import('./dress.js').Picture | null, page?: boolean) => void,
+ *   setPage: (picture: import('./dress.js').Picture | null, was?: boolean) => void,
+ *   setInside: (picture: import('./dress.js').Picture | null, page?: boolean, was?: boolean) => void,
  *   setCover: (pictures: Partial<Record<'front' | 'spine' | 'back', import('./dress.js').Picture | import('three').Texture>>) => void,
  *   resetCover: (parts?: readonly ('front' | 'spine' | 'back')[]) => void,
  *   setFine: (on: boolean) => void,
@@ -227,14 +228,15 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     m.uniforms.uGrain = { value: grain() }
     m.uniforms.uStock = { value: new Vector4() }
   }
-  /** A blank page is a warm white already. A printed one is as its file has it. @param {import('three').ShaderMaterial} m @param {boolean} printed */
-  function tone(m, printed) {
+  /** Which of them have a page that is cream as it comes, from the reader. @type {Set<import('three').ShaderMaterial>} */
+  const toned = new Set()
+  /** The paper it is made of, from now on. @type {VolumeObject['setStock']} */
+  function setStock(stock) {
     if (!soft) return
-    const { tone: [r, g, b], rests } = soft.stock
-    const white = b === 1
-    m.uniforms.uStock.value.set(...(printed ? [r, g, b] : white ? [1.03, 1.055, 1.1] : [1, 0.985, 0.94]), rests)
+    soft = { ...soft, stock }
+    for (const m of [blockMat, pageMat, insideMat]) m.uniforms.uStock.value.set(...(toned.has(m) ? WHITE : stock).tone, stock.rests)
   }
-  for (const m of [blockMat, pageMat, insideMat]) tone(m, false)
+  if (soft) setStock(soft.stock)
 
   /** Its pieces as they are, for the time that those which can bend are in their place. @type {Map<Mesh, import('three').BufferGeometry> | null} */
   let stiff = null
@@ -311,24 +313,31 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     }
   }
 
-  /** Replaces the interior first page picture, or restores the blank paper. @param {import('./dress.js').Picture | null} picture */
-  function setPage(picture) {
+  /** @param {import('three').ShaderMaterial} m @param {boolean} was */
+  function markToned(m, was) {
+    if (was) toned.add(m)
+    else toned.delete(m)
+    if (soft) setStock(soft.stock)
+  }
+
+  /** Replaces the interior first page picture, or restores the blank paper. @param {import('./dress.js').Picture | null} picture @param {boolean} [was] it has the tone of its paper already */
+  function setPage(picture, was = false) {
     if (disposed) return
     // Another size needs another texture: the card keeps the room of the first.
     pageTex?.dispose()
     pageTex = picture ? makeTexture(picture, anisotropy, upload) : null
     pageMat.uniforms.uMap.value = pageTex ?? blankPage
-    tone(pageMat, Boolean(pageTex))
+    markToned(pageMat, was)
   }
   /** What the inside of the cover shows: the page already read, when it is open at two. @type {import('three').Texture | null} */
   let insideTex = null
-  /** @param {import('./dress.js').Picture | null} picture @param {boolean} [page] it is a page, which the flap would cover */
-  function setInside(picture, page = false) {
+  /** @param {import('./dress.js').Picture | null} picture @param {boolean} [page] it is a page, which the flap would cover @param {boolean} [was] it has the tone of its paper already */
+  function setInside(picture, page = false, was = false) {
     if (disposed) return
     insideTex?.dispose()
     insideTex = picture ? makeTexture(picture, anisotropy, upload) : null
     insideMat.uniforms.uMap.value = insideTex ?? blankInside
-    tone(insideMat, Boolean(insideTex))
+    markToned(insideMat, was)
     if (flap) flap.visible = !page
   }
 
@@ -390,5 +399,5 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.clear()
   }
 
-  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
+  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setStock, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
 }

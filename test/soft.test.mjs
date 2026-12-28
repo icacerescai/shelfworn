@@ -4,7 +4,7 @@ import { Mesh, ShaderMaterial, Texture } from 'three'
 import { createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
 import { metricsOf } from '../src/volume/metrics.js'
 import { beginOpen, beginShut, beginTake, createOpenState, stepOpen, turnBy } from '../src/volume/motion.js'
-import { cardAt, giveOf, isHard, linesOf, sliced, softnessOf, stepBend, stockOf, straight } from '../src/volume/soft.js'
+import { cardAt, coverFrom, giveOf, isHard, linesOf, sliced, stepBend, stockOf, straight, WHITE } from '../src/volume/soft.js'
 import { createVolumeObject } from '../src/volume/volume.js'
 
 const comic = { id: 'c-1', series: 'ORBITAL DRIFT', number: 14, title: 'Burn', pages: 32, rtl: false, at: 0, kind: /** @type {const} */ ('comic') }
@@ -12,32 +12,70 @@ const manga = { id: 'm-1', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns'
 const picture = () => ({ data: new Uint8Array(4), width: 1, height: 1 })
 /** @param {typeof comic | typeof manga} volume @param {Parameters<typeof createVolumeObject>[1]['soft']} [soft] */
 const made = (volume, soft) => createVolumeObject(volume, { room: new Texture(), frontCover: picture(), dress: { spine: picture(), back: picture(), inside: picture(), block: picture() }, soft })
-const white = stockOf({ kind: 'comic' }, 'soft')
+const white = WHITE
 
-test('only the address asks for it, and without it a volume is made as it was', () => {
-  for (const asked of [null, '', 'no', 'SOFT']) assert.equal(softnessOf(asked), null)
-  assert.deepEqual(['soft', 'cream'].map(softnessOf), ['soft', 'cream'])
+test('to be compared, none bends, and a volume is made as it was', () => {
   const it = made(comic)
   it.setBend({ ...straight(), cover: 0.5, body: 0.3 })
+  it.setStock(stockOf({ kind: 'manga' }, true))
   it.group.traverse((o) => {
     if (o instanceof Mesh && o.material instanceof ShaderMaterial) assert.ok(!('SOFT' in (o.material.defines ?? {})) && !o.material.uniforms.uBow)
   })
 })
 
-test('an album is bound in boards; a comic, a manga and a novel are not', () => {
-  assert.ok(isHard({ kind: 'comic', mode: 'pages', pages: 48, shape: 1.32 }))
-  assert.ok(isHard({ kind: 'book', mode: 'pdf', pages: 300, shape: 1.3 }))
-  assert.ok(!isHard({ kind: 'comic', mode: 'pages', pages: 32, shape: 1.32 }), 'nobody binds a leaflet')
-  assert.ok(!isHard({ kind: 'book', mode: 'pages', pages: 160, shape: 1.54 }))
-  assert.ok(!isHard({ kind: 'manga', mode: 'pages', pages: 200, shape: 1.42 }))
-  assert.ok(!isHard({ kind: 'book', mode: 'text', pages: 900, shape: 1.3 }))
-  assert.ok(!isHard({ kind: 'comic', pages: 48 }), 'one of which nothing is known bends')
+test('only a comic of very many pages is taken for boards; manga and novels are paperbacks however thick', () => {
+  assert.ok(isHard({ kind: 'book', mode: 'pages', pages: 600 }))
+  assert.ok(!isHard({ kind: 'book', mode: 'pages', pages: 599 }))
+  assert.ok(!isHard({ kind: 'comic', mode: 'pages', pages: 24 }))
+  assert.ok(!isHard({ kind: 'manga', mode: 'pages', pages: 1200 }))
+  assert.ok(!isHard({ kind: 'book', mode: 'text', pages: 900 }))
+  assert.ok(!isHard({ kind: 'book', mode: 'pdf', book: true, pages: 900 }), 'a novel in a PDF')
+  assert.ok(!isHard({ kind: 'comic', pages: null }), 'one of which nothing is known')
 })
 
-test('white paper has no tone at all, and cream has it on the page that is read only when it was asked for', () => {
-  assert.deepEqual(stockOf({ kind: 'book', mode: 'pdf' }, 'cream'), { tone: [1, 1, 1], rests: 0 })
-  assert.equal(stockOf({ kind: 'manga' }, 'soft').rests, 0)
-  assert.equal(stockOf({ kind: 'book', mode: 'text' }, 'cream').rests, 1)
+test('what the person says of a series goes first, and what cannot be read is automatic', () => {
+  assert.ok(isHard({ kind: 'manga', pages: 200 }, 'hard'))
+  assert.ok(isHard({ kind: 'comic', pages: 24 }, 'hard'))
+  assert.ok(!isHard({ kind: 'book', pages: 900 }, 'soft'))
+  for (const said of [undefined, null, true, 'boards']) assert.equal(coverFrom(said), 'auto')
+  assert.deepEqual(['soft', 'hard', 'auto'].map(coverFrom), ['soft', 'hard', 'auto'])
+})
+
+test('none is stapled and of boards at once, and boards are thicker', () => {
+  for (const pages of [4, 24, 59, 60, 200, 900]) for (const kind of /** @type {const} */ (['comic', 'manga', 'book'])) {
+    const [soft, hard] = [false, true].map((hard) => metricsOf({ id: 'x', rtl: false, kind, pages, hard }))
+    assert.equal(soft.binding, pages < 60 ? 'stapled' : 'glued')
+    assert.equal(hard.binding, 'glued')
+    assert.equal(hard.staples.length, 0)
+    assert.ok(hard.thickness > soft.thickness)
+  }
+})
+
+test('paper is cream only when it was asked for, and never that of a comic', () => {
+  for (const volume of [{ kind: 'manga' }, { kind: 'book', mode: 'text' }, { kind: 'book', mode: 'pdf', book: true }]) {
+    assert.deepEqual(stockOf(volume, false), WHITE)
+    assert.ok(stockOf(volume, true).tone[2] < 0.95)
+  }
+  assert.deepEqual(stockOf({ kind: 'book', mode: 'pdf' }, true), WHITE)
+})
+
+test('a page that comes from the reader is cream already, and is not made so twice', () => {
+  const cream = stockOf({ kind: 'manga' }, true)
+  const it = made(manga, { stock: cream, hard: false })
+  const tones = () => {
+    /** @type {number[]} */
+    const all = []
+    it.group.traverse((o) => { if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.uniforms.uStock) all.push(o.material.uniforms.uStock.value.z) })
+    return all
+  }
+  assert.ok(tones().every((v) => v === cream.tone[2]))
+  it.setPage(picture(), true)
+  assert.ok(tones().includes(1) && tones().includes(cream.tone[2]))
+  it.setPage(picture())
+  assert.ok(tones().every((v) => v === cream.tone[2]))
+  it.setStock(WHITE)
+  assert.ok(tones().every((v) => v === 1))
+  it.dispose()
 })
 
 test('card does not stretch, and turns by its spine more than by its edge', () => {

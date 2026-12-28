@@ -1,5 +1,5 @@
-// A sketch, behind ?paper=soft: covers of card that bend as they are moved, and paper that is white or cream. Which volumes
-// have one, how far each bends and how it springs back. No WebGL here, so node --test can check it.
+// Covers of card, that bend as they are moved, and those of boards, that do not; and paper that is white or cream. Which volumes
+// have which, how far each bends and how it springs back. No WebGL here, so node --test can check it.
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 
 /** @typedef {import('./metrics.js').VolumeMetrics} VolumeMetrics */
@@ -7,18 +7,21 @@ import { BufferGeometry, Float32BufferAttribute } from 'three'
 /** `rests`: how much of its tone is seen once a page lies flat: with 0 it is as it was drawn. @typedef {{ tone: [number, number, number], rests: number }} Stock */
 /** How far the edge of the cover, and that of the whole volume, are from straight, in radians, and how fast that changes. @typedef {{ cover: number, coverSpeed: number, body: number, bodySpeed: number }} Bend */
 
-/** What the address asks for; with `cream` the page that is read has its tone as well. @param {string | null} asked @returns {'soft' | 'cream' | null} */
-export const softnessOf = (asked) => (asked === 'soft' || asked === 'cream' ? asked : null)
+/** A comic of so many pages is a whole run in one volume, and those are bound in boards. Below it the number says little: of the editions that Open Library has, a fourth to a half are, and most are not (docs/comics.md). */
+export const THICK_PAGES = 600
+/** What the person can say of the covers of a series. @typedef {'soft' | 'hard' | 'auto'} Cover */
+/** @param {unknown} said @returns {Cover} */
+export const coverFrom = (said) => (said === 'soft' || said === 'hard' ? said : 'auto')
+/**
+ * Whether its cover is of boards and not of card. What the person said goes first; manga and novels are paperbacks however thick they are.
+ * @param {{ kind?: string, mode?: string, book?: boolean, pages?: number | null }} volume `kind`: manga or not, as it is made; `book`: it is read as a book, and not as a comic @param {Cover} [said]
+ */
+export const isHard = ({ kind, mode, book, pages }, said = 'auto') => (said === 'auto' ? kind !== 'manga' && mode !== 'text' && !book && (pages ?? 0) >= THICK_PAGES : said === 'hard')
 
-/** The squattest cover that is taken for a paperback's: albums and large editions are squatter, and most of them are bound in boards. */
-const SQUAT = 1.45
-/** With fewer pages nobody binds a volume in boards. */
-const THIN = 40
-/** Whether its cover is of boards and not of card, from what its file says. Of a novel nothing tells: all are taken for paperbacks. @param {{ kind?: string, mode?: string, pages?: number | null, shape?: number }} volume `shape`: its cover's height by its width */
-export const isHard = ({ kind, mode, pages, shape }) => kind !== 'manga' && mode !== 'text' && (pages ?? 0) >= THIN && shape !== undefined && shape < SQUAT
-
-/** Comics are printed on white coated paper; manga and novels, on paper that is not. @param {{ kind?: string, mode?: string }} volume @param {'soft' | 'cream'} how @returns {Stock} */
-export const stockOf = ({ kind, mode }, how) => (kind === 'manga' || mode === 'text' ? { tone: [1, 0.982, 0.935], rests: how === 'cream' ? 1 : 0 } : { tone: [1, 1, 1], rests: 0 })
+/** Paper as it was drawn. @type {Stock} */
+export const WHITE = { tone: [1, 1, 1], rests: 0 }
+/** Comics are printed on white coated paper, always; manga and novels on paper that can be cream. @param {{ kind?: string, mode?: string, book?: boolean }} volume @param {boolean} cream @returns {Stock} */
+export const stockOf = ({ kind, mode, book }, cream) => (cream && (kind === 'manga' || mode === 'text' || book) ? { tone: [1, 0.982, 0.935], rests: 1 } : WHITE)
 
 const { PI, abs, cos, max, min, sin, sqrt } = Math
 const within = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high) => min(high, max(low, v))

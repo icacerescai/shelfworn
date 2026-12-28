@@ -3637,7 +3637,7 @@ async function bringComics(shelf) {
   if (!comics) {
     const { createComics } = await import('./comics.js')
     comics ??= await createComics({
-      stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, soft: query.get('paper'),
+      stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
       music() {
         const album = albums.find((a) => a.id === now.albumId)
         return album ? { playing: () => now.playing, title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null

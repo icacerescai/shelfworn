@@ -35,7 +35,7 @@ const pace = createPace()
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
  *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, stock?: import('../volume/soft.js').Stock | null
- * }} how `stock`: a sketch: the paper it is printed on, which turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
+ * }} how `stock`: the paper it is printed on, which turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
  */
@@ -100,7 +100,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const now = () => openings[stack.place()]
   const seenNow = () => [now().before, now().after].filter((n) => n !== null)
   /** Physical volume metrics matching the shelf and hand, so the open book's stacks follow the real page thickness. */
-  const bookMetrics = () => metricsOf({ id: volume.id, pages: volume.pages, rtl: way < 0, ...(volume.kind ? { kind: volume.kind } : {}) })
+  const bookMetrics = () => metricsOf({ id: volume.id, pages: volume.pages, rtl: way < 0, ...(volume.kind ? { kind: volume.kind } : {}), hard: volume.hard })
   /** Total open-book page stack width as a fraction of one page's width. */
   const stackRatio = () => {
     const m = bookMetrics()
