@@ -9,7 +9,11 @@ import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
 
 /** @typedef {import('./text-tastes.js').TextTastes} TextTastes */
-/** @typedef {{ chapter: number, fraction: number }} TextPlace */
+/**
+ * `at`: the letter or picture of the chapter that was first on the page, counted. Whatever the page looks like the next time, it
+ * is the one that has it. `fraction`: which part of the pages that was, for a place that an older version kept, or a page with nothing to count.
+ * @typedef {{ chapter: number, fraction: number, at?: number | null }} TextPlace
+ */
 
 const FONTS = {
   serif: '"Literata", Georgia, serif',
@@ -199,6 +203,17 @@ export function openTextReader({
   let colGap = 64
   let isSpread = false
   let targetFraction = 0
+  /** Where the person is in the chapter, as in `TextPlace`. Only they move it: whatever is laid out again only looks for its page. @type {number | null} */
+  let at = null
+  /** What is first on the page as it was last laid out. @type {number | null} */
+  let top = null
+  /** The texts and pictures of the chapter, with how many letters and pictures go before each. @type {{ node: Text | HTMLImageElement, from: number }[]} */
+  let pieces = []
+  let size = 0
+  /** Whether pictures of the chapter are still to come. */
+  let arriving = false
+  /** The screen there was the last time, so that a turned one is told from a frame that only settles. */
+  let screen = ''
   /** Whether what is open is the chapter, and not the wait for it or its failure: only then is there a place to keep. */
   let loaded = false
   /** Counts the chapters asked for: only the answer of the last one is shown. */
@@ -256,7 +271,7 @@ export function openTextReader({
     typePanel.replaceChildren()
     const saveTextTastes = () => {
       void keep.put('text-tastes', { ...textTastes }).catch(() => {})
-      applyStyle(true)
+      applyStyle()
     }
     // Letter size
     const minus = make('button', { type: 'button', textContent: 'A−' })
@@ -336,10 +351,12 @@ export function openTextReader({
     return Math.max(0, Math.min(1, (chapterIdx + chapFrac) / chaptersCount))
   }
 
+  const placeNow = () => /** @type {TextPlace} */ (at === null ? { chapter: chapterIdx, fraction: targetFraction } : { chapter: chapterIdx, fraction: partOf(pageInChapter), at })
+  const partOf = (/** @type {number} */ page) => (pagesInChapter > 1 ? page / (pagesInChapter - 1) : 0)
+
   function savePlace() {
     if (!loaded) return
-    const fraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
-    void keep.put(`text-place:${volume.id}`, /** @type {TextPlace} */ ({ chapter: chapterIdx, fraction })).catch(() => {})
+    void keep.put(`text-place:${volume.id}`, placeNow()).catch(() => {})
     const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
     left(approx)
   }
@@ -386,12 +403,88 @@ export function openTextReader({
     sweep.classList.add(forward ? 'sweep-next' : 'sweep-prev')
   }
 
-  /** Re-computes column pagination, preserving reading position by fractional anchor when `keepPlace` is true. @param {boolean} [keepPlace] */
-  function layoutColumns(keepPlace = false) {
+  function countPieces() {
+    pieces = []
+    size = 0
+    const all = document.createTreeWalker(flow, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+    for (let node = all.nextNode(); node; node = all.nextNode()) {
+      if (!(node instanceof Text || node instanceof HTMLImageElement)) continue
+      pieces.push({ node, from: size })
+      size += node instanceof Text ? node.length : 1
+    }
+  }
+
+  const range = document.createRange()
+  /** The first letter or picture from the one at `n` on that takes room, and its page; null when there is none. @param {number} n @param {DOMRect} [home] */
+  function pageOf(n, home = flow.getBoundingClientRect()) {
+    let [low, high] = [0, pieces.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (pieces[middle].from <= n) low = middle + 1
+      else high = middle
+    }
+    for (let i = Math.max(0, low - 1); i < pieces.length; i++) {
+      const { node, from } = pieces[i]
+      /** @type {DOMRect | undefined} */
+      let box
+      let inside = 0
+      if (node instanceof Text) {
+        const first = Math.max(0, n - from)
+        inside = first + node.data.slice(first).search(/\S/)
+        if (inside < first) continue // only spaces from there on
+        range.setStart(node, inside)
+        range.setEnd(node, inside + 1)
+        box = range.getClientRects()[0]
+      } else if (n <= from) box = node.getClientRects()[0]
+      if (!box) continue
+      // What sticks out to the side of its column is still of it: half of what is between two is let go by.
+      const along = (rtl ? home.right - box.right : box.left - home.left) + colGap / 2
+      return { at: from + inside, page: Math.max(0, Math.min(pagesInChapter - 1, Math.floor(along / stride))) }
+    }
+    return null
+  }
+
+  /** What is first on a page. @param {number} page */
+  function firstOn(page) {
+    const home = flow.getBoundingClientRect()
+    let [low, high] = [0, size]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if ((pageOf(middle, home)?.page ?? Infinity) >= page) high = middle
+      else low = middle + 1
+    }
+    const found = pageOf(low, home)
+    if (found?.page === page) return found.at
+    // The cells of a table go back up for each column, and then the page is not to be found by halves.
+    for (const { from } of pieces) {
+      const one = pageOf(from, home)
+      if (one?.page === page) return one.at
+    }
+    return null
+  }
+
+  /** The person is on this page now. @param {number} page */
+  function goToPage(page) {
+    pageInChapter = page
+    targetFraction = partOf(page)
+    at = top = firstOn(page)
+  }
+
+  /** The page of the place. */
+  function findPage() {
+    const found = at === null || !loaded ? null : pageOf(at)
+    pageInChapter = found?.page ?? Math.max(0, Math.min(pagesInChapter - 1, Math.round(targetFraction * (pagesInChapter - 1))))
+  }
+
+  /** The words that are seen are the place from now on, where only a part of the chapter was known. */
+  const holdPlace = () => { at ??= top }
+
+  /** Lays the columns out again, and goes to the page that has the place. */
+  function layoutColumns() {
     if (ended) return
-    const prevFrac = keepPlace && pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : targetFraction
     const outer = frame.getBoundingClientRect()
     if (outer.width < 10 || outer.height < 10) return
+    screen = `${root.clientWidth} ${root.clientHeight}`
     isSpread = outer.width >= 760
     sheet.classList.toggle('spread', isSpread)
 
@@ -425,9 +518,8 @@ export function openTextReader({
     const metrics = textPageMetrics(innerW, flow.scrollWidth, colGap)
     stride = metrics.stride
     pagesInChapter = metrics.total
-    pageInChapter = Math.max(0, Math.min(pagesInChapter - 1, Math.round(prevFrac * (pagesInChapter - 1))))
-    // What is laid out while the chapter comes is the wait: the place to open it at stays.
-    if (loaded) targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+    findPage()
+    if (loaded) top = at ?? firstOn(pageInChapter)
     applyTransform()
   }
 
@@ -440,17 +532,19 @@ export function openTextReader({
     const flowRect = flow.getBoundingClientRect()
     const elRect = target.getBoundingClientRect()
     const dx = rtl ? flowRect.right - elRect.right : elRect.left - flowRect.left
-    const pg = Math.max(0, Math.min(pagesInChapter - 1, Math.floor(Math.max(0, dx) / stride)))
-    pageInChapter = pg
-    targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+    goToPage(Math.max(0, Math.min(pagesInChapter - 1, Math.floor(Math.max(0, dx) / stride))))
+    // It is the place itself, and not what goes before it on its page: the pictures to come may part them.
+    const own = pieces.find(({ node }) => target.contains(node) || target.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
+    if (own && pageOf(own.from)?.page === pageInChapter) at = top = own.from
     applyTransform()
     savePlace()
     return true
   }
 
-  function applyStyle(preserve = true) {
+  function applyStyle() {
+    holdPlace()
     applyTheme()
-    layoutColumns(preserve)
+    layoutColumns()
     savePlace()
   }
 
@@ -464,19 +558,30 @@ export function openTextReader({
           const bytes = res.ok ? await res.blob() : null
           if (ended || mine !== asked) return
           if (!bytes) continue // its other text stays in its place
-          img.addEventListener('load', () => { classifyMonoImage(img); pictureCame() }, { once: true })
-          pictures.push(img.src = URL.createObjectURL(bytes))
+          await new Promise((done) => {
+            img.onload = img.onerror = done
+            pictures.push(img.src = URL.createObjectURL(bytes))
+          })
+          if (ended || mine !== asked) return
+          classifyMonoImage(img)
+          pictureCame()
         } catch { /* the next ones may come */ }
       }
     }
+    arriving = true
     await Promise.all([some(), some(), some()])
+    if (ended || mine !== asked) return
+    arriving = false
+    layoutColumns()
+    holdPlace()
+    savePlace()
   }
 
   /** Makes room for the pictures that came, once for all those of a frame: a long chapter takes long to lay out. */
   function pictureCame() {
     roomFrame ||= requestAnimationFrame(() => {
       roomFrame = 0
-      if (loaded) layoutColumns(true)
+      if (loaded) layoutColumns()
     })
   }
 
@@ -484,13 +589,15 @@ export function openTextReader({
     for (const url of pictures.splice(0)) URL.revokeObjectURL(url)
   }
 
-  /** @param {number} idx @param {number} [fraction] @param {string} [hash] */
-  async function loadChapter(idx, fraction = 0, hash = '') {
+  /** @param {number} idx @param {number} [fraction] @param {string} [hash] @param {number | null} [unit] the place in its words, where it is known */
+  async function loadChapter(idx, fraction = 0, hash = '', unit = null) {
     const clamped = Math.max(0, Math.min(chaptersCount - 1, idx))
     const mine = ++asked
     coming = true
     chapterIdx = clamped
     targetFraction = fraction
+    at = unit
+    top = null
     loaded = false
     backBtn.hidden = backStack.length === 0
     flow.textContent = w.loading
@@ -503,12 +610,13 @@ export function openTextReader({
       coming = false
       chaptersCount = Math.max(1, Number(data.chapters) || chaptersCount)
       flow.replaceChildren(bookHtml(data.html || '', volume.id))
+      countPieces()
       void showPictures(mine)
       for (const link of flow.querySelectorAll('a[data-book-href]')) {
         link.addEventListener('click', (e) => {
           e.preventDefault()
           const target = link.getAttribute('data-book-href') ?? ''
-          const current = { chapter: chapterIdx, fraction: pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0 }
+          const current = placeNow()
           if (target.startsWith('#')) {
             backStack.push(current)
             if (!jumpToHash(target)) backStack.pop()
@@ -530,7 +638,7 @@ export function openTextReader({
         })
       }
       loaded = true
-      layoutColumns(false)
+      layoutColumns()
       if (hash) jumpToHash(hash)
       renderToc()
       savePlace()
@@ -544,10 +652,10 @@ export function openTextReader({
   /** @param {number} delta +1 forward, -1 backward */
   function turn(delta) {
     if (ended || coming) return // the pages it would go by are those of the chapter that was left
+    if (arriving) layoutColumns() // a picture may have moved the words since
     const next = pageInChapter + delta
     if (next >= 0 && next < pagesInChapter) {
-      pageInChapter = next
-      targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+      goToPage(next)
       paper.turn()
       flashTurn(delta)
       applyTransform()
@@ -624,11 +732,12 @@ export function openTextReader({
     if (!prev) return
     if (prev.chapter === chapterIdx) {
       targetFraction = prev.fraction
-      pageInChapter = Math.max(0, Math.min(pagesInChapter - 1, Math.round(prev.fraction * (pagesInChapter - 1))))
+      at = top = prev.at ?? null
+      findPage()
       applyTransform()
       savePlace()
     } else {
-      void loadChapter(prev.chapter, prev.fraction)
+      void loadChapter(prev.chapter, prev.fraction, '', prev.at)
     }
   })
 
@@ -679,11 +788,11 @@ export function openTextReader({
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault()
       textTastes.size = Math.min(TEXT_SIZE.max, textTastes.size + TEXT_SIZE.step)
-      buildTypePanel(); applyStyle(true)
+      buildTypePanel(); applyStyle()
     } else if (e.key === '-') {
       e.preventDefault()
       textTastes.size = Math.max(TEXT_SIZE.min, textTastes.size - TEXT_SIZE.step)
-      buildTypePanel(); applyStyle(true)
+      buildTypePanel(); applyStyle()
     } else if (e.key === 'Home') {
       e.preventDefault()
       void loadChapter(0, 0)
@@ -693,7 +802,10 @@ export function openTextReader({
     }
   }, { capture: true })
 
-  const ro = new ResizeObserver(() => layoutColumns(true))
+  const ro = new ResizeObserver(() => {
+    if (screen !== `${root.clientWidth} ${root.clientHeight}`) holdPlace()
+    layoutColumns()
+  })
   ro.observe(viewport)
 
   // --- Initialize ------------------------------------------------------------------------------------------
@@ -716,7 +828,8 @@ export function openTextReader({
     if (!meta) chaptersCount = Math.max(1, startCh + 1)
     const startFrac = savedPlace && typeof savedPlace.fraction === 'number' ? savedPlace.fraction : 0
     applyTheme()
-    await loadChapter(startCh, startFrac)
+    const startAt = savedPlace && Number.isInteger(savedPlace.at) ? savedPlace.at : null
+    await loadChapter(startCh, startFrac, '', startAt)
     if (!ended) printed(picture())
     const worn = await comes
     if (!ended) {
@@ -729,7 +842,7 @@ export function openTextReader({
 
   return /** @type {any} */ ({
     turn,
-    readTo: (/** @type {boolean} */ to) => { rtl = to; layoutColumns(true) },
+    readTo: (/** @type {boolean} */ to) => { rtl = to; layoutColumns() },
     goTo: (/** @type {number} */ p) => void loadChapter(Math.min(chaptersCount - 1, Math.floor((p / Math.max(1, volume.pages)) * chaptersCount)), 0),
     close: shut,
     end,

@@ -46,9 +46,11 @@ export const PARTS = {
   // A mouse, with the music in AIMP.
   mouse: ['node tools/try.mjs'],
   // The window goes to another screen or loses its card, and a telephone comes from outside: the music goes on.
+  // And a book opens where it was shut: that is here because this part is short.
   away: [
     'node tools/screens.mjs',
-    'node tools/phone.mjs'
+    'node tools/phone.mjs',
+    'node tools/comics/epub-place.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
   trouble: ['node tools/trouble.mjs'],
