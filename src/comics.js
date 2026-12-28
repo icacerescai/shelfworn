@@ -701,10 +701,11 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   async function read(o) {
     o.ready = false
     const { volume } = o.item
+    const { reads } = o
     const openReader = await load()
-    if (out !== o || reader) return
+    if (over(o, reads) || reader) return
     const rtl = rtlOf(volume)
-    reader = await openBookReader({
+    const opened = await openBookReader({
       volume, handheld, openPages: openReader, keep,
       options: {
         into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id, volume.mark), music: music(),
@@ -718,7 +719,9 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       },
       closed: (last) => closed(o, last)
     })
-    if (out !== o) return reader?.end()
+    // That of a book is only asked for now: the person may have gone back meanwhile, and even be opening it again.
+    if (over(o, reads)) return opened.end()
+    reader = opened
     // Once it is over the shelf, nobody sees the shelf.
     const root = document.querySelector('.reader')
     const mine = reader
@@ -815,7 +818,15 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       return false
     })
     if (back.length !== was) moving = true
-    if (out?.ready && !reader && out.state.phase === 'open') void read(out)
+    if (out?.ready && !reader && out.state.phase === 'open') {
+      const [o, { reads }] = [out, out]
+      void read(o).catch((error) => {
+        console.error(error)
+        if (over(o, reads)) return
+        failed(() => fill(words().comics_unopened, { title: o.item.title }))
+        shut(o)
+      })
+    }
     return moving
   }
 

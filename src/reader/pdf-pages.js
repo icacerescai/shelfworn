@@ -44,25 +44,36 @@ export async function readChunkedRange(fetchSlice, total, begin, end, maxChunk =
   const stop = Math.min(end, total)
   const len = stop - begin
   if (len <= 0) return new Uint8Array(0)
-  if (len <= maxChunk) return (await fetchSlice(begin, len)).bytes
   const out = new Uint8Array(len)
   let filled = 0
   while (filled < len) {
     const want = Math.min(maxChunk, len - filled)
     const { bytes } = await fetchSlice(begin + filled, want)
-    if (!bytes.length) break
+    // pdf.js waits for ever for what is missing of a part.
+    if (bytes.length !== want) throw new Error(`pdf range ${begin + filled}+${want}: ${bytes.length} came`)
     out.set(bytes, filled)
     filled += bytes.length
   }
-  return filled === len ? out : out.subarray(0, filled)
+  return out
 }
 
-/** Opens a pdfjs loading task backed strictly by range requests (no full-file download, no PDF JS). @param {string} id */
-async function openPdfTask(id) {
+/**
+ * Opens a pdfjs loading task backed strictly by range requests (no full-file download, no PDF JS).
+ * pdf.js cannot be told that a part of the file did not come, and whatever needed it would never end: `whole` gives what it
+ * is given, or an error once a part is lost. The task is of no use from then on, which is when `spoilt` is called.
+ * @param {string} id @param {() => void} [spoilt]
+ */
+async function openPdfTask(id, spoilt = () => {}) {
   const pdfjs = await loadPdfJs()
   const probe = await fetchRange(id, 0, 65536)
   const total = probe.size
   if (!total) throw new Error('empty pdf')
+
+  /** @type {(error: Error) => void} */
+  let lose
+  const lost = /** @type {Promise<never>} */ (new Promise((_, reject) => { lose = reject }))
+  lost.catch(spoilt)
+  const whole = /** @template T @param {Promise<T>} what */ (what) => Promise.race([what, lost])
 
   class RangeTransport extends pdfjs.PDFDataRangeTransport {
     /** @param {number} length @param {Uint8Array} initialData */
@@ -73,7 +84,7 @@ async function openPdfTask(id) {
     requestDataRange(begin, end) {
       void readChunkedRange((from, length) => fetchRange(id, from, length), total, begin, end)
         .then((bytes) => this.onDataRange(begin, bytes))
-        .catch(() => this.abort())
+        .catch(lose)
     }
   }
 
@@ -89,8 +100,12 @@ async function openPdfTask(id) {
     wasmUrl: '/vendor/pdfjs/wasm/',
     standardFontDataUrl: '/vendor/pdfjs/standard_fonts/'
   })
-  const doc = await task.promise
-  return { task, doc }
+  try {
+    return { task, doc: await whole(task.promise), whole }
+  } catch (error) {
+    void task.destroy().catch(() => {})
+    throw error
+  }
 }
 
 /** Renders a single PDF page onto a fresh canvas scaled to fit `maxSide` px, returning a WebP/PNG Blob and pixel dimensions. @param {any} doc @param {number} pageNumber1Based @param {number} maxSide */
@@ -133,9 +148,9 @@ async function renderPageBlob(doc, pageNumber1Based, maxSide) {
  * @returns {Promise<{ data: Blob, width: number, height: number }>}
  */
 export async function renderSinglePdfPage(id, pageIndex0Based, maxSide = 1280) {
-  const { task, doc } = await openPdfTask(id)
+  const { task, doc, whole } = await openPdfTask(id)
   try {
-    return await renderPageBlob(doc, pageIndex0Based + 1, maxSide)
+    return await whole(renderPageBlob(doc, pageIndex0Based + 1, maxSide))
   } finally {
     await task.destroy().catch(() => {})
   }
@@ -148,32 +163,39 @@ export async function renderSinglePdfPage(id, pageIndex0Based, maxSide = 1280) {
  */
 export function createPdfSession(volume, handheld) {
   const maxSide = handheld ? 1600 : 2400
-  /** @type {Promise<{ task: any, doc: any }> | null} */
+  /** @type {ReturnType<typeof openPdfTask> | null} */
   let opened = null
   /** @type {Promise<unknown>} */
   let queue = Promise.resolve()
   let closed = false
 
-  const get = () => (opened ??= openPdfTask(volume.id))
+  function get() {
+    if (opened) return opened
+    // Once it is of no use, the next page opens another.
+    const mine = opened = openPdfTask(volume.id, () => { if (opened === mine) void leave() })
+    mine.catch(() => { if (opened === mine) opened = null })
+    return mine
+  }
+  async function leave() {
+    const it = opened
+    opened = null
+    await (await it?.catch(() => null))?.task.destroy().catch(() => {})
+  }
 
   return {
     /** @param {number} n 0-based page index */
     picture(n) {
       const job = queue.then(async () => {
         if (closed) throw new Error('pdf closed')
-        const { doc } = await get()
-        return renderPageBlob(doc, n + 1, maxSide)
+        const { doc, whole } = await get()
+        return whole(renderPageBlob(doc, n + 1, maxSide))
       })
       queue = job.catch(() => {})
       return job
     },
     async close() {
       closed = true
-      const cur = opened
-      opened = null
-      if (!cur) return
-      const { task } = await cur.catch(() => ({ task: null }))
-      await task?.destroy?.().catch(() => {})
+      await leave()
     }
   }
 }

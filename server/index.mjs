@@ -24,7 +24,7 @@ function onWindows(/** @type {number} */ windows) {
   // A reload closes and opens again at once.
   leaving = setTimeout(async () => {
     closeBrowser()
-    await library.settle()
+    await Promise.all([library.settle(), comics.close()])
     process.exit()
   }, 1500)
 }

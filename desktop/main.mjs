@@ -38,7 +38,7 @@ ipcMain.on('shelfworn:quit', () => app.quit())
 /** @type {BrowserWindow | undefined} */
 let window
 let quitting = false
-/** Writes what the library still has to; there is none until it opens. @type {(() => Promise<void>) | null} */
+/** Writes what the library still has to, and removes the pages unpacked for a while; there is none until they open. @type {(() => Promise<unknown>) | null} */
 let settle = null
 /** `asked`: it is being written; `done`: nothing holds the app any more. */
 const parting = { asked: false, done: false }
@@ -78,6 +78,7 @@ async function start() {
   const library = await openLibrary({ data: DATA, before: BUILD ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
   settle = () => library.settle()
   const comics = await openComics({ data: DATA })
+  settle = () => Promise.all([library.settle(), comics.close()])
   // Another one each time, and only this window has it.
   const key = randomBytes(32).toString('base64url')
   const address = await listen(createApp(library, { library, comics, choose, key }))

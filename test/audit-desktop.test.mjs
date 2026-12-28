@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 test('desktop guards redirects as well as navigation', async () => {
   const source = await readFile(new URL('../desktop/main.mjs', import.meta.url), 'utf8')
@@ -90,4 +91,33 @@ test('the cleanup processes the profile through ordinary directories', async () 
 test('the cleanup does not reject a redirected parent directory', async () => {
   const source = await readFile(new URL('../desktop/forget.ps1', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /while\s*\(\$parentPath\)/)
+})
+
+test('the pages unpacked for a while go with the program, whatever is answered, and no link is followed', { skip: process.platform !== 'win32' }, async () => {
+  const hook = await readFile(new URL('../desktop/installer.nsh', import.meta.url), 'utf8')
+  const removing = hook.slice(hook.indexOf('!macro customUnInstall'))
+  assert.ok(removing.includes('forgetPages') && removing.indexOf('forgetPages') < removing.indexOf('MessageBox'), 'not only when it asks')
+  assert.match(hook, /-Pages "\$TEMP\\shelfworn-volume-cache"/)
+  const { mkdir, writeFile, readdir } = await import('node:fs/promises')
+  const { execFile } = await import('node:child_process')
+  const { promisify } = await import('node:util')
+  const dir = await mkdtemp(join(tmpdir(), 'shelf-pages-'))
+  try {
+    const pages = join(dir, 'shelfworn-volume-cache'), outside = join(dir, 'outside')
+    await mkdir(join(pages, 'p1234', '0123456789abcdef.tmp'), { recursive: true })
+    await mkdir(join(pages, '0123456789abcdef'), { recursive: true }) // as 0.5.1 left them
+    for (const file of ['p1234/0123456789abcdef.tmp/p0', '0123456789abcdef/p0', '0123456789abcdef/.ready']) await writeFile(join(pages, file), 'ours')
+    await mkdir(outside)
+    await writeFile(join(outside, 'personal.txt'), 'keep')
+    const clear = () => promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../desktop/forget.ps1', import.meta.url)), '-Pages', pages])
+    await clear()
+    assert.deepEqual(await readdir(dir), ['outside'])
+    await clear() // nothing there
+    await mkdir(pages)
+    await symlink(outside, join(pages, 'linked'), 'junction')
+    await clear()
+    assert.deepEqual(await readdir(outside), ['personal.txt'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

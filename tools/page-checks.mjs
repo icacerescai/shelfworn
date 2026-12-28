@@ -53,6 +53,7 @@ export const PARTS = {
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [
     'node tools/comics/walk.mjs',
+    'node tools/comics/late.mjs',
     'node tools/reader/check.mjs'
   ],
   // What the volumes take of the card and of the memory.

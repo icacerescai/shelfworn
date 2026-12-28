@@ -180,6 +180,43 @@ try {
       assert.equal(places.metaOnly.chapter, 12, `${platform}: without its contents it opens where it was`)
       assert.equal(places.lostOnTheWay.chapter, 12, `${platform}: a chapter that does not come is not the place`)
       assert.equal(places.read.chapter, 13, `${platform}: what is read is kept`)
+      // Chapters asked for one after another, whose answers come in another order, or not at all.
+      const late = await page.evaluate(async ({ module, id }) => {
+        const api = await import(module)
+        const rest = () => new Promise((done) => setTimeout(done, 60))
+        /** @param {(reader: any, answer: (n: number, ok?: boolean) => Promise<void>) => Promise<void>} act */
+        const after = async (act) => {
+          /** @type {any} */
+          let place = null
+          /** @type {Map<number, (res: Response) => void>} */
+          const waiting = new Map()
+          window.fetch = async (input) => {
+            const n = Number(/chapter\/(\d+)$/.exec(String(input))?.[1] ?? -1)
+            return n < 0 ? Response.json({ chapters: 9, toc: [] }) : new Promise((done) => waiting.set(n, done))
+          }
+          const answer = async (/** @type {number} */ n, ok = true) => {
+            waiting.get(n)?.(ok ? Response.json({ html: `<p>Chapter ${n}.</p>${'<p>Words upon words of it.</p>'.repeat(200)}`, chapters: 9 }) : new Response('{}', { status: 404 }))
+            waiting.delete(n)
+            await rest()
+          }
+          const keep = { get: async () => null, put: async (/** @type {string} */ key, /** @type {any} */ value) => { if (key.startsWith('text-place:')) place = value } }
+          const reader = api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 9 }, keep, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => {}, still: () => true })
+          await rest()
+          await answer(0)
+          await act(reader, answer)
+          const text = [...document.querySelectorAll('.text-reader-flow')].at(-1)?.textContent?.slice(0, 10)
+          reader.close()
+          return { text, chapter: place?.chapter }
+        }
+        return {
+          swapped: await after(async (reader, answer) => { reader.goTo(3); reader.goTo(5); await answer(5); await answer(3) }),
+          lost: await after(async (reader, answer) => { reader.goTo(3); reader.goTo(5); await answer(5); await answer(3, false) }),
+          hasty: await after(async (reader, answer) => { reader.goTo(3); await answer(3); reader.turn(-1); reader.turn(-1); await answer(2); await answer(1) })
+        }
+      }, { module, id })
+      assert.deepEqual(late, {
+        swapped: { text: 'Chapter 5.', chapter: 5 }, lost: { text: 'Chapter 5.', chapter: 5 }, hasty: { text: 'Chapter 2.', chapter: 2 }
+      }, `${platform}: the chapter asked for last is the one that is read and kept, and a turn while one comes does not go past it`)
       console.log(`${platform}: hostile EPUB, image, notes, chapter link and direct parser-confusion barrier passed under CSP`)
       await page.close()
     }

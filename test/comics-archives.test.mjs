@@ -11,7 +11,7 @@ import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { bundleLibrary } from '../android/web/build.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
-import { clearUnpackCache, ensureUnpackedArchive } from '../server/library/comics/unpack-cache.mjs'
+import { clearUnpackCache, readUnpacked } from '../server/library/comics/unpack-cache.mjs'
 import { openBook } from '../server/library/comics/volume.mjs'
 import { archiveVersion } from '../server/library/comics/wasm-archive.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
@@ -365,10 +365,10 @@ test('custom streaming WASM reports libarchive 3.8.12 + liblzma 5.8.5 and unpack
   ])
   await clearUnpackCache()
   try {
-    const cached = await ensureUnpackedArchive(solid, info.size, info.mtimeMs, wanted, 100000)
-    const p2 = await cached.read('p2', 64 << 20)
+    const volume = { path: solid, size: info.size, mtime: info.mtimeMs, wanted, total: 100000 }
+    const p2 = await readUnpacked(volume, 'p2', 64 << 20)
     assert.ok(p2.length > 100 && p2[0] === 0xff && p2[1] === 0xd8)
-    const xml = (await cached.read('meta', 256 << 10)).toString('utf8')
+    const xml = (await readUnpacked(volume, 'meta', 256 << 10)).toString('utf8')
     assert.match(xml, /Fixture/)
   } finally {
     await clearUnpackCache()

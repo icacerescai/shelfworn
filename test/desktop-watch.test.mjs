@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { registerHooks } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
 test('desktop main keeps watch paused across power resume while the screen stays locked, and closes once the index is written', async () => {
+  const data = await mkdtemp(join(tmpdir(), 'shelfworn-watch-'))
   const power = new EventEmitter()
   /** @type {any} */
   let win = null
@@ -66,7 +70,7 @@ test('desktop main keeps watch paused across power resume while the screen stays
     resume() { if (paused) resumes++; paused = false }
   })
   const fakeLibrary = {
-    dataFolder: () => 'fake-data',
+    dataFolder: () => data,
     openLibrary: async () => ({
       refresh: async () => {},
       watch: () => watchFn,
@@ -166,11 +170,13 @@ test('desktop main keeps watch paused across power resume while the screen stays
     assert.equal(writing.length, 1)
     assert.equal(quits, 0)
     writing[0]()
-    await new Promise((resolve) => setImmediate(resolve))
+    // The pages unpacked for a while go too, and they are on the disk.
+    for (const end = Date.now() + 5000; !quits && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 10))
     assert.equal(quits, 1)
     assert.equal(leave(), false, 'and then it goes')
   } finally {
     hooks.deregister()
     delete g.__desktopWatchStubs
+    await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 })

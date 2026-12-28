@@ -193,6 +193,10 @@ export function openTextReader({
   let targetFraction = 0
   /** Whether what is open is the chapter, and not the wait for it or its failure: only then is there a place to keep. */
   let loaded = false
+  /** Counts the chapters asked for: only the answer of the last one is shown. */
+  let asked = 0
+  /** Whether the last one asked for is still to come. */
+  let coming = false
   /** @type {{ id: string, title: string, chapter: number, href?: string, hash?: string }[]} */
   let toc = []
   /** @type {TextPlace[]} */
@@ -464,6 +468,8 @@ export function openTextReader({
   /** @param {number} idx @param {number} [fraction] @param {string} [hash] */
   async function loadChapter(idx, fraction = 0, hash = '') {
     const clamped = Math.max(0, Math.min(chaptersCount - 1, idx))
+    const mine = ++asked
+    coming = true
     chapterIdx = clamped
     targetFraction = fraction
     loaded = false
@@ -473,7 +479,8 @@ export function openTextReader({
       const res = await fetch(`/api/book/${volume.id}/chapter/${clamped}`)
       if (!res.ok) throw new Error(String(res.status))
       const data = await res.json()
-      if (ended) return
+      if (ended || mine !== asked) return
+      coming = false
       chaptersCount = Math.max(1, Number(data.chapters) || chaptersCount)
       flow.replaceChildren(bookHtml(data.html || '', volume.id))
       for (const img of flow.querySelectorAll('img')) {
@@ -511,13 +518,15 @@ export function openTextReader({
       renderToc()
       savePlace()
     } catch {
-      if (!ended) flow.textContent = w.failed
+      if (ended || mine !== asked) return
+      coming = false
+      flow.textContent = w.failed
     }
   }
 
   /** @param {number} delta +1 forward, -1 backward */
   function turn(delta) {
-    if (ended) return
+    if (ended || coming) return // the pages it would go by are those of the chapter that was left
     const next = pageInChapter + delta
     if (next >= 0 && next < pagesInChapter) {
       pageInChapter = next
