@@ -1,5 +1,6 @@
-// node tools/reader/check.mjs [left|right|phone|desk|kept|own ...]: the built trial page, tried with real touch events, keys and
-// a made-up controller. One hidden Chrome at a time, without the graphics card.
+// node tools/reader/check.mjs [left|right|phone|desk|kept|own ...] [--late 1400]: the built trial page, tried with real touch
+// events, keys and a made-up controller. One hidden Chrome at a time, without the graphics card. With --late, while
+// pages go by along the fore-edge the browser draws so many milliseconds later each time, as on a machine that stalls.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -12,6 +13,8 @@ import { DESK, openTrial, PHONE, wait } from './browser.mjs'
 import { buildTrial } from './build.mjs'
 import { zipOf } from './zip.mjs'
 
+const late = process.argv.indexOf('--late')
+const LATE = late < 0 ? 0 : Number(process.argv.splice(late, 2)[1])
 const FOLDER = fileURLToPath(new URL('../../dist/reader', import.meta.url))
 await buildTrial(FOLDER, false)
 const pageFile = (/** @type {string} */ id, /** @type {number} */ n) => join(FOLDER, 'pages', id, `${String(n).padStart(3, '0')}.webp`)
@@ -127,26 +130,29 @@ async function gestures(t, id, rtl) {
   })
   await check(`${said}: along the fore-edge pages go by, both ways, and stop with the finger`, async () => {
     const { page } = await t.rest()
+    const soon = await t.page.evaluateHandle((late) => {
+      const soon = window.requestAnimationFrame
+      if (late) window.requestAnimationFrame = (act) => window.setTimeout(() => soon(act), late)
+      return soon
+    }, LATE)
     await touch.slide(at(382, 300), at(382, 420), 1500, { lift: false })
-    await wait(350)
-    const slow = await t.state()
+    // Pages go by as they are drawn: they are counted once all of it is, with the finger where it was.
+    const slow = await t.rest()
     assert.ok(slow.page - page >= 3 && slow.page - page <= 7, `slowly, ${slow.page - page} pages for 120 pixels`)
     assert.equal(slow.edge, null, 'a page is left in the air')
-    assert.ok(!slow.moves, 'it goes on with the finger still')
     await touch.slide(at(382, 420), at(382, 780), 260, { press: false, lift: false })
-    await wait(350)
-    const fast = await t.state()
+    const fast = await t.rest()
     if (book > 100) assert.ok(fast.page - slow.page > 20, `fast, ${fast.page - slow.page} pages`)
     else assert.ok(fast.page - slow.page > 9, `fast, ${fast.page - slow.page} pages`)
     await touch.slide(at(382, 780), at(382, 640), 1500, { press: false, lift: false })
-    await wait(350)
-    const back = await t.state()
+    const back = await t.rest()
     assert.ok(back.page < fast.page && back.page > slow.page, 'it did not come back a little')
     await touch.up()
     assert.equal((await t.rest()).page, back.page, 'it moved after the finger left')
     // The other side of the book does the same.
     await touch.slide(at(12, 640), at(12, 120), 300)
     assert.ok((await t.rest()).page < back.page)
+    await t.page.evaluate((soon) => void (window.requestAnimationFrame = soon), soon)
   })
   await check(`${said}: closer, a finger moves the page and never turns it`, async () => {
     await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
