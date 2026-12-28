@@ -67,7 +67,6 @@ try {
     const music = memory.now()
     console.log('with the music only, MB:', JSON.stringify(memory.now()))
     await page.evaluate(() => {
-      /** @type {any} */ (window).cds.settings.open('general')
       const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
       folders.click()
     })

@@ -202,7 +202,6 @@ try {
   it.phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
   await page.evaluate(() => {
-    /** @type {any} */ (window).cds.settings.open('general')
     const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
     folders.click()
   })

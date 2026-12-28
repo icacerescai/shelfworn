@@ -247,7 +247,7 @@ try {
   } else {
     if (phone && folders.comics && (values.part === 'comic' || values.part === 'rest')) {
       if ('phone' in app) app.phone.picks = COMICS
-      await page.evaluate(() => { /** @type {any} */ (window).cds.settings.open('general'); /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
+      await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
       await page.waitForSelector('#comics .choose:enabled')
       await page.click('#comics .choose')
       await page.waitForSelector('#comics .folders input')

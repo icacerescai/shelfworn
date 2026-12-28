@@ -34,7 +34,6 @@ for (const where of positionals.length ? positionals : ['phone', 'windows']) {
     if (phone && values.comics) {
       // Its comics, chosen as a person does.
       await page.evaluate(() => {
-        /** @type {any} */ (window).cds.settings.open('general')
         const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
         folders.click()
       })

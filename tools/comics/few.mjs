@@ -142,7 +142,6 @@ try {
     await check('phone: with the discs, the first hint is the one it was', async () => assert.equal(await hint(), 'Drag to browse your discs'))
     await page.evaluate(() => {
       const click = (/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click()
-      ;/** @type {any} */ (window).cds.settings.open('general')
       click('[data-set=comicFolders]')
     })
     await page.waitForFunction(() => !document.querySelector('#comics .choose[disabled]'))

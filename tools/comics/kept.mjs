@@ -61,7 +61,6 @@ try {
       if (!phone) await cds('cds.freeze(false)')
       if (phone) {
         await page.evaluate(() => {
-          /** @type {any} */ (window).cds.settings.open('general')
           const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
           folders.click()
         })
