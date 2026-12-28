@@ -146,11 +146,38 @@ const open = async (how = '') => {
   await page.evaluate((as) => as ? sessionStorage.setItem('asleep', as) : sessionStorage.removeItem('asleep'), how)
   await page.goto(`http://127.0.0.1:${it.port}/`)
 }
-const calm = (/** @type {number} */ volumes) => page.waitForFunction((n) => {
-  const { cds } = /** @type {any} */ (window)
-  const s = cds?.comics?.state()
-  return s?.volumes === n && cds.collection === 'comics' && cds.shown() && s.ready && !s.coming
-}, { timeout: 30000 }, volumes)
+/**
+ * Until every cover in reach is on the shelf, and then until the shelf is drawn with them. A volume is made with each picture,
+ * and without a graphics card on a busy machine one took more than half a second: all of the time went in drawing, and none
+ * of it was the app's. So the shelf is not drawn while they are made.
+ * @param {number} volumes
+ */
+async function calm(volumes) {
+  await page.waitForFunction(() => {
+    const w = /** @type {any} */ (window)
+    if (!w.cds?.stage) return false
+    w.drawn = w.cds.stage.draw
+    w.cds.stage.draw = () => {}
+    return true
+  }, { timeout: 30000 })
+  await page.waitForFunction((n) => {
+    const { cds } = /** @type {any} */ (window)
+    const s = cds?.comics?.state()
+    return s?.volumes === n && cds.collection === 'comics' && cds.shown() && s.ready && !s.coming
+  }, { timeout: 30000 }, volumes)
+  // The second picture is asked for once the first is out: by then what they are made of is with the card.
+  await page.evaluate(() => /** @type {Promise<void>} */ (new Promise((done) => {
+    const { cds, drawn } = /** @type {any} */ (window)
+    let left = 2
+    cds.stage.draw = (/** @type {any[]} */ ...what) => {
+      drawn.apply(cds.stage, what)
+      if (--left) return void setTimeout(cds.wake)
+      cds.stage.draw = drawn
+      done()
+    }
+    cds.wake()
+  })))
+}
 const finger = await page.createCDPSession()
 const touch = (/** @type {string} */ type, /** @type {number} */ x, /** @type {number} */ y) => finger.send('Input.dispatchTouchEvent', { type: /** @type {'touchStart'} */ (type), touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
 async function swipe(/** @type {number} */ by) {
