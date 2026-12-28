@@ -1,9 +1,11 @@
 // Shelfworn as a program of its own: the server, for this PC only, and a window that shows its page.
 // The page is like any web page: it has no Node, runs in its sandbox, and can go nowhere else.
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell } from 'electron'
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, KEY } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
@@ -14,6 +16,7 @@ import { createOnline } from '../server/library/online.mjs'
 import { opensOutside } from '../src/links.js'
 import { fallenPage, tooMany } from './fallen.mjs'
 import { driveOf, followDrive, portableAt, PORTABLE_PORTS } from './portable.mjs'
+import { createUpdater } from './updater.mjs'
 import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
@@ -21,7 +24,13 @@ const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
 const PORTABLE = portableAt(process.execPath, process.env)
 /** @type {string | null} */
 let BUILD = null
-try { BUILD = buildIdentity(JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).shelfwornBuild) } catch { /* ordinary builds have no test id */ }
+/** Where it looks for a newer one, and whose signature it believes. The public one has none of it, and does not look. @type {import('./updater.mjs').Source | null} */
+let UPDATES = null
+try {
+  const about = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
+  BUILD = buildIdentity(about.shelfwornBuild)
+  UPDATES = about.shelfwornUpdates ?? null
+} catch { /* ordinary builds have no test id */ }
 const DATA = PORTABLE && !process.env.SHELFWORN_DATA ? PORTABLE.data : BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
 /** For the tools: nothing is heard, and the window is beyond every screen. One that is not shown at all draws once a second. */
 const HIDDEN = Boolean(process.env.SHELFWORN_HIDDEN)
@@ -37,6 +46,28 @@ Menu.setApplicationMenu(null)
 ipcMain.on('shelfworn:version', (event) => { event.returnValue = appVersion(app) })
 ipcMain.on('shelfworn:build', (event) => { event.returnValue = BUILD })
 ipcMain.on('shelfworn:quit', () => app.quit())
+
+/** What is opened once nothing of this one is left. @type {{ file: string, args: string[] } | null} */
+let next = null
+/** Only for one that was installed, or a portable: over any other copy there is nothing to put. */
+const updater = UPDATES && (PORTABLE || existsSync(join(dirname(process.execPath), 'Uninstall Shelfworn.exe'))) ? createUpdater({
+  source: UPDATES, version: appVersion(app), kind: PORTABLE ? 'portable' : 'setup', folder: join(DATA, 'window', 'update'), launcher: PORTABLE?.launcher,
+  // Apart from the page's, which can go nowhere but to its own server.
+  fetch: (url, how) => session.fromPartition('updates').fetch(String(url), how),
+  leave(then) { next = { ...then, args: PORTABLE && HIDDEN ? ['/S'] : then.args }; app.quit() },
+  say: (told) => { if (window && !window.isDestroyed()) window.webContents.send('shelfworn:update', told) }
+}) : null
+ipcMain.on('shelfworn:updates', (event) => { event.returnValue = updater !== null })
+if (updater) {
+  ipcMain.handle('shelfworn:update', (_, /** @type {string} */ what) => {
+    // The page does not let it be pressed while something sounds. Here it is known for certain.
+    if (what === 'install' && !window?.webContents.isCurrentlyAudible()) return updater.install()
+    if (what === 'look' || what === 'download' || what === 'daily' || what === 'skip') return updater[what]()
+    return what === 'on' || what === 'off' ? updater.turn(what === 'on') : updater.state()
+  })
+  // After what the library had to write: the installer ends whatever it finds open.
+  app.on('quit', () => { if (next) spawn(next.file, next.args, { detached: true, stdio: 'ignore', cwd: PORTABLE ? dirname(next.file) : tmpdir() }).unref() })
+}
 
 /** @type {BrowserWindow | undefined} */
 let window
@@ -77,6 +108,7 @@ async function choose(title) {
 }
 
 async function start() {
+  await updater?.settle()
   if (PORTABLE) {
     await followDrive(DATA, PORTABLE.home, (path, text) => saveBytes(path, Buffer.from(text)))
     ownDrive(driveOf(PORTABLE.home))
