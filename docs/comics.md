@@ -31,6 +31,10 @@ The direction decides the side of the spine, so in Shelf a manga stands turned r
 - `server/library/comics/shelf.mjs`: the folders and the volumes. `volume.mjs`, `pages.mjs`: one file ([comics-files.md](comics-files.md)).
 - `src/comics.js`: the volumes in the row, and taking out and putting back. `src/comics-folders.js`: the panel. `src/volume/`: how one is made in 3D. `src/reader/`: the open book.
 
+## A sketch: soft covers and paper
+
+Nothing of this is seen without `?paper=soft` or `?paper=cream` in the address. A cover of card bends as it opens, and so does the volume as it is taken and turned (`src/volume/soft.js`); one of boards stays stiff. A file does not say how it is bound: an album, squatter than 1.45 and of 40 pages or more, is taken for boards, and manga and novels never are. Comics have white paper, manga and novels cream, which is only seen on what moves: a page that lies flat is as it is today. With `cream` it stays on the flat page of a manga or a novel too. With less movement asked for nothing bends.
+
 ## Checked
 
 ```
@@ -43,6 +47,7 @@ node tools/comics/rest.mjs [pc|phone]                     # covers that come aft
 node tools/comics/apart.mjs [pc|phone]                    # what would hold back the picture: volumes drawn by the page and not away from it, and programs made as one is taken out
 node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
 node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
+node tools/comics/soft.mjs <stills|film|cost|same> [today|soft|cream]  # the sketch of soft covers beside today, on a clock of its own
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
 node tools/comics/weight.mjs                            # 25 of 630 MB with real pages, and some that go wrong: what comes first, going on after being closed, and the memory. 1.4 GB of the disk while it runs
 node tools/comics/kept.mjs [pc|phone]                   # 90 volumes gone over and one read: how many stay on the card, with a ceiling, and whether any is seen without its cover
