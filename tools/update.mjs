@@ -103,6 +103,8 @@ try {
       assert.ok(performance.now() < end, `it never said ${text}: ${JSON.stringify(now)}`)
     }
   }
+  /** The shelf, and the drawing of the start gone. */
+  const shelf = () => /** @type {NonNullable<typeof it>} */ (it).page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 4 && !document.getElementById('signature'), { timeout: 60000 })
   const book = join(data, 'window', 'update.json')
   /** Another day comes, and it is opened again. @param {boolean} [sameDay] */
   const again = async (sameDay = false) => {
@@ -111,7 +113,7 @@ try {
     if (!sameDay) await writeFile(book, JSON.stringify({ ...JSON.parse(await readFile(book, 'utf8')), day: 'another' }))
     asked.length = 0
     it = await open()
-    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 4 && !document.getElementById('signature'), { timeout: 60000 })
+    await shelf()
   }
   /** Long enough for it to have asked, if it were to. */
   const quiet = async (/** @type {string} */ why) => {
@@ -256,7 +258,7 @@ try {
   step('once the music stops it closes, and the new one opens by itself')
 
   it = await open()
-  await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 4, { timeout: 60000 })
+  await shelf()
   assert.equal(await eval_('window.shelfworn.version'), NEW)
   assert.deepEqual(await known(), ids)
   assert.deepEqual(await it.page.evaluate(got), ['0.21', 77])
