@@ -60,6 +60,8 @@ export function itemOf(volume) {
 
 /** @param {Shelved} volume @param {number} n from 0 @returns {Promise<import('./reader/pages.js').Picture>} */
 const pageOf = (volume, n) => bookPictureOf(volume, n)
+/** @param {() => void} act once the page has nothing better to do */
+const idle = (act) => void ('requestIdleCallback' in globalThis ? requestIdleCallback(act, { timeout: 2000 }) : setTimeout(act, 100))
 const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 
 /**
@@ -461,7 +463,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       } catch (error) {
         console.warn(String(error)) // when it is come to, its name stands in its place
       }
-      await new Promise((done) => ('requestIdleCallback' in globalThis ? requestIdleCallback(done, { timeout: 2000 }) : setTimeout(done, 100)))
+      await new Promise((done) => idle(() => done(null)))
     }
     resting = false
   }
@@ -572,7 +574,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   const outs = () => (out ? [out, ...back] : back)
   /** @type {ReturnType<typeof import('./reader/reader.js').openReader> | null} */
   let reader = null
-  /** @type {Promise<typeof import('./reader/reader.js').openReader> | null} */
+  /** @type {Promise<typeof import('./reader/reader.js')> | null} */
   let loaded = null
   /** The reader, and how it looks: asked for as the first volume is taken out. */
   const load = () => (loaded ??= Promise.all([
@@ -583,10 +585,18 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       sheet.onerror = () => wrong(new Error('reader.css'))
       document.head.append(sheet)
     })
-  ]).then(([{ openReader }]) => openReader).catch((error) => {
+  ]).then(([it]) => it).catch((error) => {
     loaded = null
     throw error
   }))
+  /** What the reader draws with is made while the volume is still in the hand. @type {Out | null} */
+  let expected = null
+  /** @param {Out} o */
+  function expect(o) {
+    if (expected === o || o.item.volume.mode === 'text') return
+    expected = o
+    void load().then(({ expectBook }) => idle(() => { if (out === o && !o.reads) expectBook(true) })).catch(() => {})
+  }
   /** How the person likes to read, as it was left. */
   const tastes = { ...TASTES, ...await keep.get('tastes').catch(() => null) }
   /** The volume's own sound: on the shelf, in the hand and while it is read. */
@@ -851,7 +861,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     o.ready = false
     const { volume } = o.item
     const { reads } = o
-    const openReader = await load()
+    const { openReader } = await load()
     if (over(o, reads) || reader) return
     const rtl = rtlOf(volume)
     const opened = await openBookReader({
@@ -967,6 +977,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       if (o !== out || o.state.phase !== 'held') continue
       void comeNear(o)
       if (!o.reads) o.known ??= learn(o)
+      expect(o)
     }
     const was = back.length
     back = back.filter((o) => {
@@ -1035,6 +1046,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     /** The shelf shows none of them from now on: what was still to come for it is let go. */
     leave() {
       near = ahead = []
+      expected = null
+      void loaded?.then(({ expectBook }) => expectBook(false)).catch(() => {})
       for (const go of queue.values()) go(false)
       queue.clear()
       waiting.clear()
