@@ -517,6 +517,8 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   /* All six at once from 360 px across, in both languages. */
   #views button { flex: 1 0 auto; min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 4.6vw - 9px, 14px); scroll-snap-align: center; }
   #close-up { gap: 10px; font-size: 15px; }
+  /* The button that comes with the lid is there at once: any way of coming has the page work in each picture of the lid. */
+  #close-up button, #close-up button[hidden] { transition: none !important; }
   #close-up button { min-width: 88px; min-height: 48px; padding: 12px 18px; border-radius: 14px; }
   #fresh { right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 4px); min-height: 48px; padding: 12px 16px; font-size: 14px; }
   #note { bottom: calc(var(--pad-bottom) + 68px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 24px); font-size: 14px; }
