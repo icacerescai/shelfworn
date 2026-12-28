@@ -2,10 +2,11 @@
 // `place`, `glow` or `room` (and `room-soft`, `room-strong`) does, or the same word kept as `backdrop`. It is one triangle under the cases, with one look at a small picture
 // that was blurred beforehand (tools/backdrops), so there is no blur to work out while the shelf moves; and it asks for pictures only
 // while the shelf moves or its own colours change: a still shelf costs nothing, as with black.
+import { CREAM, lit } from './theme.js'
 import { DataTexture, LinearFilter, Mesh, NoBlending, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector3 } from 'three'
 
-/** @typedef {'art' | 'night' | 'place' | 'glow' | 'room-soft' | 'room' | 'room-strong'} Backdrop */
-export const BACKDROPS = /** @type {const} */ (['art', 'night', 'place', 'glow', 'room-soft', 'room', 'room-strong'])
+/** @typedef {'art' | 'night' | 'place' | 'glow' | 'room-soft' | 'room' | 'room-strong' | 'day'} Backdrop */
+export const BACKDROPS = /** @type {const} */ (['art', 'night', 'place', 'glow', 'room-soft', 'room', 'room-strong', 'day'])
 /** The light of the cover in the room of `night`, beside the room's own. */
 const LIT = { 'room-soft': 0.3, room: 0.6, 'room-strong': 1.05 }
 /** Milliseconds a cover has to stay in front before the room turns to it, and how fast it does: in 2.5 seconds it is there. */
@@ -159,6 +160,12 @@ void main() {
   // The room by its own lamps, which nothing changes, and over it what the cover lights.
   c += texture2D(uNext, at).rgb * uLeft;
 #endif
+#ifdef DAY
+  // The same room by day, faint in the air of the page, and gone where the controls are.
+  float there = 0.6 * smoothstep(0.02, 0.34, vUv.y) * (1.0 - 0.35 * smoothstep(0.8, 1.0, vUv.y));
+  gl_FragColor = vec4(mix(vec3(${lit(CREAM).map((v) => v.toFixed(5)).join(', ')}), mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.12, 0.98, 0.76), c, 0.6) * 1.06, there * uMuch), uOver);
+  return;
+#endif
   // It goes to black at the edges, and is quieter where the controls are.
   vec2 q = vUv * 2.0 - 1.0;
   float edge = (1.0 - uSides * q.x * q.x * q.x * q.x) * (1.0 - 0.55 * q.y * q.y * q.y * q.y);
@@ -167,7 +174,7 @@ void main() {
 }`
 
 /** How much of its light each one gives. Chosen looking at white covers and at black ones. */
-const MUCH = { art: 0.16, night: 0.4, place: 0.42, glow: 0.46, 'room-soft': 0.4, room: 0.4, 'room-strong': 0.4 }
+const MUCH = { art: 0.16, night: 0.4, place: 0.42, glow: 0.46, 'room-soft': 0.4, room: 0.4, 'room-strong': 0.4, day: 1 }
 
 /** The small lamps of `glow`, beside the light of the cover. */
 const LAMPS = 0.8
@@ -187,7 +194,7 @@ export function createBackdrop({ how, stage, full, wake }) {
     uPart: { value: /** @type {any} */ ({ x: 1, y: 1, z: 0, w: 0 }) }, uMuch: { value: 0 }, uOver: { value: 1 }, uSides: { value: 0.62 },
     uLeft: { value: new Vector3() }, uRight: { value: new Vector3() }
   }
-  const drawn = /** @type {const} */ ({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: how === 'glow' ? { GLOW: 1 } : how in LIT ? { ROOM: 1 } : how === 'place' ? { TWO: 1 } : {}, depthTest: false, depthWrite: false })
+  const drawn = /** @type {const} */ ({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: how === 'day' ? { DAY: 1 } : how === 'glow' ? { GLOW: 1 } : how in LIT ? { ROOM: 1 } : how === 'place' ? { TWO: 1 } : {}, depthTest: false, depthWrite: false })
   const material = new ShaderMaterial({ ...drawn, blending: NoBlending })
   const mesh = new Mesh(full, material)
   mesh.frustumCulled = false
@@ -334,7 +341,7 @@ export function createBackdrop({ how, stage, full, wake }) {
         shape = upright
         place = ''
       }
-      const wanted = how === 'night' || strong ? 'night' : how === 'glow' ? 'wall' : how === 'place' ? { music: 'records', comics: 'comics', books: 'library' }[kind] : ''
+      const wanted = how === 'day' ? 'day' : how === 'night' || strong ? 'night' : how === 'glow' ? 'wall' : how === 'place' ? { music: 'records', comics: 'comics', books: 'library' }[kind] : ''
       if (wanted && wanted !== place) void go(wanted)
       let waits = false
       if (strong) {

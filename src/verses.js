@@ -1,5 +1,6 @@
 // The words of a song, beside its case and in the case's own plane: what is sung is bright, and goes by the middle.
 // They come from the person's files, and those from anywhere: they are only ever text.
+import { LIGHT } from './theme.js'
 import { laidOn } from './standing.js'
 import { lineTime } from './lyrics.js'
 
@@ -8,7 +9,7 @@ export const ROOM = { left: -27.6, top: 9.1, width: 18.4, height: 17.4, letters:
 const MIDDLE = 0.44 // of its height, where the line that is sung goes
 const START = 0.14 // and where the first one is, when the person moves them
 const EDGE = 0.2 // of its height, where they fade above and below
-const FAINT = 0.4
+const FAINT = LIGHT ? 0.68 : 0.4
 /** And the ones not sung while the person looks for one: they are being read. */
 const BROWSED = 0.75
 /** Seconds without a finger before timed words go back to the line that is sung. */

@@ -26,6 +26,7 @@ import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, q
 import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
 import { backdropFor, createBackdrop } from './backdrop.js'
+import { lightPage } from './theme.js'
 import { createBeams, colourOf } from './beams.js'
 import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.js'
 import { come, PACE, pull, restFor, speedOf, stepOf } from './spring.js'
@@ -58,6 +59,7 @@ import { createWear } from './worn.js'
 /** @typedef {import('./painter.js').Pixels} Pixels */
 
 const query = new URLSearchParams(location.search)
+lightPage()
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const canvas = /** @type {HTMLCanvasElement} */ ($('stage'))
 /** @param {string} what @param {AbortSignal} [signal] */

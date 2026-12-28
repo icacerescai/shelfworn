@@ -81,13 +81,24 @@ function plant(b, [x, y, z], size) {
   }
 }
 
+/** What the sun has been on for years. @param {string} css */
+const pale = (css) => `#${[1, 3, 5].map((i, c) => Math.round(parseInt(css.slice(i, i + 2), 16) * 0.5 + [241, 230, 204][c] * 0.5).toString(16).padStart(2, '0')).join('')}`
+/** What is painted dark in the room of the night, by day. @type {Record<string, string>} */
+const DAY = {'#5a3c26': '#d2b083', '#3a2a25': '#f6efdf', '#4a2f33': '#efe4c8', '#2a1d1d': '#efe4c8', '#7a4a40': '#dba890', '#6d4427': '#d3a873', '#7d4334': '#cf8468', '#6f3b2e': '#c2755a', '#7a5a42': '#f7f0e0'}
+
 /**
  * A room of one's own at night: a wall of books, a lamp by the armchair, the town far away in the window. `by`: its own lamps, or with all
  * of them out, a white light before the books, where the cover is: the page gives it the cover's colour and adds it to the others.
- * @param {boolean} tall @param {'lamps' | 'cover'} [by] @returns {Room}
+ * And the same one by `day`: its walls light, and all that lights it comes in by the window.
+ * @param {boolean} tall @param {'lamps' | 'cover' | 'day'} [by] @returns {Room}
  */
 export function night(tall, by = 'lamps') {
   const b = builder(11)
+  const byDay = by === 'day'
+  if (byDay) {
+    const { box } = b
+    b.box = (at, size, css, more) => box(at, size, DAY[css] ?? pale(css), more)
+  }
   const Z = -4.1
   b.box([0, -0.05, -3], [12, 0.1, 10], '#5a3c26')
   b.box([0, 3.05, -3], [12, 0.1, 10], '#3a2a25')
@@ -115,24 +126,27 @@ export function night(tall, by = 'lamps') {
   })
   // The window, and the town.
   const [wx, ww] = tall ? [1.35, 1.0] : [2.75, 1.25]
-  b.box([wx, 1.72, Z - 0.33], [ww, 1.4, 0.04], '#06080f', { glow: [0.012, 0.02, 0.05] })
+  b.box([wx, 1.72, Z - 0.33], [ww, 1.4, 0.04], '#06080f', { glow: byDay ? [2.6, 2.6, 2.4] : [0.012, 0.02, 0.05] })
   for (const [dx, w] of [[-ww / 2, 0.07], [0, 0.04], [ww / 2, 0.07]]) b.box([wx + dx, 1.72, Z - 0.27], [w, 1.5, 0.08], '#7a5a42')
   for (const y of [1.0, 1.85, 2.44]) b.box([wx, y, Z - 0.27], [ww + 0.07, 0.05, 0.08], '#7a5a42')
-  for (let i = 0; i < 16; i++) b.ball([wx + b.between(-0.48, 0.48) * ww, 1.06 + 0.75 * b.random() ** 1.8, Z - 0.3], 0.02, '#000000', { seen: true, glow: times(light(b.one(['#ffc27a', '#ffd9a8', '#ff9a5a', '#cfd8ff'])), b.between(0.5, 1.8)) })
+  for (let i = 0; i < (byDay ? 0 : 16); i++) b.ball([wx + b.between(-0.48, 0.48) * ww, 1.06 + 0.75 * b.random() ** 1.8, Z - 0.3], 0.02, '#000000', { seen: true, glow: times(light(b.one(['#ffc27a', '#ffd9a8', '#ff9a5a', '#cfd8ff'])), b.between(0.5, 1.8)) })
   // Where one sits.
   const [cx, cz] = tall ? [0.62, -2.9] : [2.35, -2.75]
   b.box([cx, 0.28, cz], [0.85, 0.36, 0.8], '#7d4334', { turn: -28 })
   b.box([cx + 0.14, 0.72, cz - 0.3], [0.85, 0.75, 0.2], '#7d4334', { turn: -28, lean: -10 })
   for (const s of [-1, 1]) b.box([cx + s * 0.4, 0.5, cz + s * 0.2], [0.15, 0.32, 0.8], '#6f3b2e', { turn: -28 })
-  shade(b, lamp, { below: 0.23, above: 0.15, high: 0.27, glow: 1.5, foot: lamp[1] - 0.14 })
+  shade(b, lamp, { below: 0.23, above: 0.15, high: 0.27, glow: byDay ? 2.4 : 1.5, css: byDay ? '#f3dfba' : '#ffab5c', foot: lamp[1] - 0.14 })
   plant(b, tall ? [-0.75, 0, -2.6] : [-3.1, 0, -2.6], 1.0)
   // Three small lights among the books.
-  for (const [x, y] of tall ? [[-0.55, 1.35], [-0.2, 2.06]] : [[-2.55, 1.35], [-0.95, 2.06], [0.2, 0.6]]) b.ball([x, y, Z + 0.04], 0.028, '#000000', { seen: true, glow: times(WARM, 9) })
+  if (!byDay) for (const [x, y] of tall ? [[-0.55, 1.35], [-0.2, 2.06]] : [[-2.55, 1.35], [-0.95, 2.06], [0.2, 0.6]]) b.ball([x, y, Z + 0.04], 0.028, '#000000', { seen: true, glow: times(WARM, 9) })
   const cover = [-1, 1].map((side) => ({ at: /** @type {V3} */ ([side * (tall ? 0.1 : 0.24), 1.4, Z + 0.62]), radius: 0.2, power: /** @type {V3} */ ([0.5, 0.5, 0.5]) }))
   return {
-    things: by === 'lamps' ? b.things : b.things.map((thing) => ({ ...thing, paint: { albedo: thing.paint.albedo } })),
+    things: by !== 'cover' ? b.things : b.things.map((thing) => ({ ...thing, paint: { albedo: thing.paint.albedo } })),
     eye: [0, 1.35, 0.3], down: 2, fov: tall ? 47 : 40, focus: 0.75, lens: 0.026, air: [0, 0, 0],
-    lamps: by === 'cover' ? cover : [
+    lamps: by === 'cover' ? cover : byDay ? [
+      { at: [wx - 0.2, 1.8, Z + 0.5], radius: 0.5, power: [5, 4.7, 4.1] },
+      { at: [-1.2, 2.5, -1.4], radius: 0.7, power: [9, 8.7, 8] }
+    ] : [
       { at: [lamp[0], lamp[1], lamp[2]], radius: 0.1, power: times(WARM, 1.9) },
       { at: [wx - 0.1, 1.8, Z + 0.1], radius: 0.4, power: [0.03, 0.05, 0.12] },
       ...(tall ? [[-0.55, 1.35], [-0.2, 2.06]] : [[-2.55, 1.35], [-0.95, 2.06], [0.2, 0.6]]).map(([x, y]) => ({ at: /** @type {V3} */ ([x, y, Z + 0.08]), radius: 0.03, power: times(WARM, 0.05) })),

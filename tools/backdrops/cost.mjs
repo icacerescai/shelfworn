@@ -1,4 +1,4 @@
-// node tools/backdrops/cost.mjs [pc|phone] [--card fast|integrated] [--pairs 60] [--only room]: what each backdrop costs beside plain black: the time of a
+// node tools/backdrops/cost.mjs [pc|phone] [--card fast|integrated] [--pairs 60] [--only room] [--theme light]: what each backdrop costs beside plain black: the time of a
 // whole picture, drawn and waited for (as tools/measure.mjs does), while the shelf moves. One picture over black, one over the
 // backdrop, and so on, so what else the PC is doing falls on both alike. One of them is less than the noise: it is also drawn
 // MANY times in the same picture, and what that adds is shared among them. `nothing` goes the same way with no backdrop: that is the noise.
@@ -7,10 +7,10 @@ import { parseArgs } from 'node:util'
 import { BACKDROPS } from '../../src/backdrop.js'
 import { goTo, openBoth } from './app.mjs'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { card: { type: 'string', default: 'fast' }, pairs: { type: 'string', default: '60' }, only: { type: 'string' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { card: { type: 'string', default: 'fast' }, pairs: { type: 'string', default: '60' }, only: { type: 'string' }, theme: { type: 'string' } } })
 const hows = values.only?.split(',') ?? [...BACKDROPS]
 const phone = positionals.includes('phone')
-const { page, close } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: 'sharp=1' })
+const { page, close } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: `full&sharp=1${values.theme ? `&theme=${values.theme}` : ''}` })
 try {
   // With less motion each one is there at once: what is timed is the picture, the same either way.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])

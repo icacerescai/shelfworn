@@ -12,7 +12,7 @@ const { values } = parseArgs({ options: { only: { type: 'string' }, rays: { type
 /** `--part 0.5`: half as large each way, for a look. */
 const part = Number(values.part)
 const SHAPES = Object.fromEntries(Object.entries({ wide: [320, 180], tall: [156, 340] }).map(([shape, [w, h]]) => [shape, { width: Math.round(w * part), height: Math.round(h * part) }]))
-const ROOMS = { night, records, comics, library }
+const ROOMS = { night, records, comics, library, day: (/** @type {boolean} */ tall) => night(tall, 'day') }
 const KEPT = fileURLToPath(new URL('../../stages/backdrops-light', import.meta.url))
 await mkdir(values.to, { recursive: true })
 await mkdir(KEPT, { recursive: true })
@@ -58,13 +58,14 @@ function halo(light, width, height) {
  * As bright as eight bits can say it: the page makes it dark again, and its steps go with it. A lamp gives way as a whole and not
  * colour by colour, or it would come out white, and grey once it is dark.
  * @param {Float32Array} light @param {number} [usual] how much of it is darker than what is well lit: the lamps are over that
+ * @param {number} [range] as RANGE: by day all is lit, and there is little over it
  */
-function written(light, usual = 0.93) {
+function written(light, usual = 0.93, range = RANGE) {
   const strong = Float32Array.from({ length: light.length / 3 }, (_, i) => Math.max(light[i * 3], light[i * 3 + 1], light[i * 3 + 2]))
   const lit = Float32Array.from(strong).sort()[Math.floor(strong.length * usual)]
   return Buffer.from(Uint8Array.from(light, (v, i) => {
     const k = strong[(i / 3) | 0] / lit
-    const c = ((v / lit) * (1 - Math.exp(-k / RANGE))) / Math.max(k, 1e-6)
+    const c = ((v / lit) * (1 - Math.exp(-k / range))) / Math.max(k, 1e-6)
     return Math.round(255 * Math.min(1, c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055))
   }))
 }
@@ -91,7 +92,7 @@ for (const [shape, { width, height }] of Object.entries(SHAPES)) {
   for (const [name, room] of Object.entries(ROOMS)) {
     if (values.only && !values.only.split(',').includes(name)) continue
     const began = performance.now()
-    await keep(name, written(halo(soften(await lightOf(`${name}-${shape}`, () => room(shape === 'tall'), how), width, height, 1.7 * part), width, height)), began)
+    await keep(name, written(halo(soften(await lightOf(`${name}-${shape}`, () => room(shape === 'tall'), how), width, height, 1.7 * part), width, height), ...(name === 'day' ? [0.6, 0.75] : [])), began)
   }
   if (!values.only || values.only.split(',').includes('night-cover')) {
     // The same room by the light of the cover alone: no halo, for no lamp is seen in it.

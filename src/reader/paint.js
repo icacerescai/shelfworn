@@ -1,6 +1,7 @@
 // Draws the open book: each sheet is a mesh that the graphics card bends as sheet.js says, with a page on each side.
 // WebGL by itself, without three.js: one mesh and one shader are all there is.
 import { seeded } from '../art.js'
+import { CREAM, LIGHT } from '../theme.js'
 import { fromFor, pointAt, reach } from './sheet.js'
 
 /** A page as it is on the card: `tex`, as sharp as the screen; `layer`, its small version. @typedef {{ tex?: WebGLTexture, layer?: number }} Print */
@@ -157,7 +158,11 @@ void main() {
   float near = length(max(abs(p - book.xy - look.y * vec2(0.012, 0.016)) - book.zw, 0.0)) / look.y;
   float dark = 0.62 * exp(-near * 26.0) + 0.3 * exp(-near * 7.0);
   float speck = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  colour = vec4(room * (0.62 + 0.85 * pool) * (1.0 - dark) + speck / 255.0, 1.0);
+${LIGHT ? `
+  // By day there is no lamp: the page's own cream, and a wide warm shadow.
+  dark = 0.5 * exp(-near * 20.0) + 0.42 * exp(-near * 4.5);
+  colour = vec4(room * (0.985 + 0.03 * pool) * (1.0 - dark * vec3(0.46, 0.54, 0.64)) + speck / 255.0, 1.0);` : `
+  colour = vec4(room * (0.62 + 0.85 * pool) * (1.0 - dark) + speck / 255.0, 1.0);`}
 }`
 const FLAT = `#version 300 es
 in vec2 at;
@@ -173,7 +178,7 @@ void main() {
 }`
 
 /** What is around the book. @param {number} light @returns {[number, number, number]} */
-export const roomOf = (light) => /** @type {[number, number, number]} */ ([0.055, 0.052, 0.05].map((v, i) => v + ([0.1, 0.066, 0.036][i] - v) * light))
+export const roomOf = (light) => LIGHT ? /** @type {[number, number, number]} */ ([1, 3, 5].map((i) => parseInt(CREAM.slice(i, i + 2), 16) / 255)) : /** @type {[number, number, number]} */ ([0.055, 0.052, 0.05].map((v, i) => v + ([0.1, 0.066, 0.036][i] - v) * light))
 
 /** How many points the fibre of the paper has each way before it begins again. */
 const FIBRE = 128
