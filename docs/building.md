@@ -37,7 +37,7 @@ npm run portable   # dist/Shelfworn-Portable.exe, out of what the installer was 
 
 ## The portable
 
-`Shelfworn-Portable.exe` is one file that opens with nothing installed. The first time, it unpacks the program in `Shelfworn-data\app`, beside itself, and from then on it only opens it. Settings, index and covers are in `Shelfworn-data` too, and nothing is written in `%LOCALAPPDATA%`. `desktop/portable.nsi` is that file, and `desktop/portable.mjs` is how the program knows it is one. `node tools/portable.mjs` opens it as a person would: twice, beside an installed one, on a drive whose letter changes, in a folder where nothing can be written, and after it was closed by force.
+`Shelfworn-Portable.exe` is one file that opens with nothing installed. The first time, it unpacks the program in `Shelfworn-data\app`, beside itself, and from then on it only opens it. Settings, index and covers are in `Shelfworn-data` too, and `%LOCALAPPDATA%\Shelfworn` is not touched. Only `%TEMP%` is used for a while: for the packed program the first time, and for the pages of large comics. `desktop/portable.nsi` is that file, and `desktop/portable.mjs` is how the program knows it is one. `node tools/portable.mjs` opens it as a person would: twice, beside an installed one, on a drive whose letter changes, in a folder where nothing can be written, and after it was closed by force.
 
 ## Updating from inside
 
