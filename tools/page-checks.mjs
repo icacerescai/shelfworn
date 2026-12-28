@@ -32,6 +32,7 @@ export const PARTS = {
     'node tools/scratch.mjs',
     'node tools/swipe.mjs',
     'node tools/opening.mjs',
+    'node tools/signature-skip.mjs',
     'node tools/android.mjs --shots',
     'node tools/android-remote.mjs'
   ],
