@@ -333,8 +333,11 @@ export function createBackdrop({ id: called, stage, full, wake }) {
     id: called,
     /** For the tools, which time it. */
     scene,
-    /** For the checks: what adds the lights. */
-    adding: () => seen && togethers.get(seen)?.mixing,
+    /** For the checks: what adds the lights, and to have them added again. */
+    adding: () => {
+      const of = seen && togethers.get(seen)
+      return of && { uniforms: of.mixing.uniforms, again: () => add(of) }
+    },
     /** For the tools: the lights, to have each alone. */
     lamps: () => (seen && togethers.get(seen)?.lamps) || [],
     /**

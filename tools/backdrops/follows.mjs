@@ -23,7 +23,7 @@ try {
     const drawn = []
     const look = () => {
       const u = cds.backdrop.scene().children[0].material.uniforms
-      seen.push({ t: performance.now(), light: u.uLeft.value.toArray(), much: u.uMuch.value, front: (cds.state.chosen?.album ?? cds.rows.album(Math.round(cds.state.goal)))?.title })
+      seen.push({ t: performance.now(), light: cds.backdrop.lamps().find((/** @type {any} */ l) => l.light.name === 'cover').now.toArray(), much: u.uMuch.value, front: (cds.state.chosen?.album ?? cds.rows.album(Math.round(cds.state.goal)))?.title })
       requestAnimationFrame(look)
     }
     requestAnimationFrame(look)

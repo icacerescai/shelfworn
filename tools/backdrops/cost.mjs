@@ -26,7 +26,7 @@ try {
     const pixel = new Uint8Array(4)
     const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
     const middle = (/** @type {number[]} */ list) => [...list].sort((a, b) => a - b)[list.length >> 1]
-    /** @type {Record<string, { black: number, one: number, added: number, each: number, script: number }>} */
+    /** @type {Record<string, { black: number, one: number, added: number, each: number, script: number, lights: number }>} */
     const out = {}
     for (const how of hows) {
       cds.freeze(false)
@@ -52,23 +52,32 @@ try {
       }
       for (const times of [0, 1, MANY, 0, 1, MANY]) picture(times)
       /** @type {number[][]} */
-      const [black, one, many, script] = [[], [], [], []]
+      const [black, one, many, script, lights] = [[], [], [], [], []]
+      const adding = cds.backdrop.adding()
       for (let n = 0; n < pairs; n++) {
         // Who goes first changes too.
         for (const times of n % 2 ? [0, 1, MANY] : [MANY, 1, 0]) (times === 0 ? black : times === 1 ? one : many).push(picture(times))
         const began = performance.now()
         for (let k = 0; k < 20; k++) cds.backdrop.look(1 / 60)
         script.push((performance.now() - began) / 20)
+        // The lights added again, as when one changes: MANY times more in one picture than in the other.
+        if (adding) {
+          const alone = picture(1)
+          const from = performance.now()
+          for (let k = 0; k < MANY; k++) adding.again()
+          const said = performance.now() - from
+          lights.push((picture(1) + said - alone) / MANY)
+        }
         if (n % 4 === 3) await wait(0)
       }
       picture(1)
-      out[how] = { black: middle(black), one: middle(one), added: middle(one.map((v, n) => v - black[n])), each: middle(many.map((v, n) => v - black[n])) / MANY, script: middle(script) }
+      out[how] = { black: middle(black), one: middle(one), added: middle(one.map((v, n) => v - black[n])), each: middle(many.map((v, n) => v - black[n])) / MANY, script: middle(script), lights: lights.length ? middle(lights) : 0 }
     }
     const card = gl.getExtension('WEBGL_debug_renderer_info')
     return { out, card: gl.getParameter(card.UNMASKED_RENDERER_WEBGL), size: [cds.stage.size.x, cds.stage.size.y], samples: cds.stage.videoState().samples, cases: cds.stage.drawn() }
   }, ['nothing', ...hows], Number(values.pairs))
   console.log(`${said.card}\n${said.size.join('x')}, ${said.samples} samples, ${said.cases} cases`)
-  for (const [how, m] of Object.entries(said.out)) console.log(`${how.padEnd(8)} black ${m.black.toFixed(2)} ms, with it ${m.one.toFixed(2)}, picture by picture ${m.added.toFixed(2)}; its own cost, from twenty of them: ${m.each.toFixed(3)} ms, and ${(m.script * 1000).toFixed(0)} microseconds of script`)
+  for (const [how, m] of Object.entries(said.out)) console.log(`${how.padEnd(8)} black ${m.black.toFixed(2)} ms, with it ${m.one.toFixed(2)}, picture by picture ${m.added.toFixed(2)}; its own cost, from twenty of them: ${m.each.toFixed(3)} ms, and ${(m.script * 1000).toFixed(0)} microseconds of script${m.lights ? `; adding its lights, when one changes: ${m.lights.toFixed(3)} ms` : ''}`)
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
   for (const how of ['nothing', ...hows]) {
     const went = await page.evaluate(async (how) => {
