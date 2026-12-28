@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { holdControllers, watchControllers } from '../src/controller-input.js'
 import { hold } from '../src/signature.js'
 
 /** A window with an app listening in it, and what reached the app. */
@@ -52,4 +53,46 @@ test('the wheel waits without skipping, and the window’s own keys keep working
   release()
   send('wheel')
   assert.deepEqual(reached, ['wheel'])
+})
+
+/** A controller, and somebody in the app who watches it: each `frame` is one look at it. */
+function controller() {
+  /** @type {FrameRequestCallback[]} */
+  let waiting = []
+  let down = false
+  const environment = {
+    events: new EventTarget(),
+    document: null,
+    getPads: () => [/** @type {Gamepad} */ (/** @type {unknown} */ ({ connected: true, buttons: [{ pressed: down }] }))],
+    request: (/** @type {FrameRequestCallback} */ then) => waiting.push(then),
+    cancel: () => {}
+  }
+  let skips = 0
+  const { release } = holdControllers(() => skips++, environment)
+  /** @type {boolean[]} */
+  let seen = []
+  watchControllers(() => void seen.push(down), environment)
+  /** @param {boolean} pressed @returns {boolean[]} what the app saw of the button */
+  const frame = (pressed) => {
+    down = pressed
+    seen = []
+    const now = waiting
+    waiting = []
+    for (const then of now) then(0)
+    return seen
+  }
+  return { frame, release, skips: () => skips }
+}
+
+test('a button of the controller skips it, and the app does not see it until it has been let go', () => {
+  const { frame, release, skips } = controller()
+  assert.deepEqual(frame(false), [])
+  assert.deepEqual(frame(true), [])
+  assert.deepEqual(frame(true), [])
+  assert.equal(skips(), 1)
+  release()
+  assert.deepEqual(frame(true), [], 'still the press that skipped it')
+  assert.deepEqual(frame(false), [false])
+  assert.deepEqual(frame(true), [true], 'the next one is the app’s')
+  assert.equal(skips(), 1)
 })

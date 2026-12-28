@@ -3,6 +3,32 @@ const DEAD = 0.55
 const DELAY = 360
 const INTERVAL = 120
 
+/** While there is one, it looks at the buttons first and says whether they are still its own. @type {((pads: ArrayLike<Gamepad | null>) => boolean) | null} */
+let keeper = null
+
+/**
+ * Keeps the controller from all who watch it until `release`, and calls `skip` at each press. A button that
+ * is down at the release is kept until it is let go.
+ * @param {() => void} skip @param {Parameters<typeof watchControllers>[1]} [environment]
+ */
+export function holdControllers(skip, environment) {
+  let held = true
+  let down = false
+  keeper = (pads) => {
+    const pressed = Array.from(pads).some((pad) => pad?.buttons.some((button) => button.pressed))
+    if (held && pressed && !down) skip()
+    down = pressed && (held || down)
+    if (!held && !down) keeper = null
+    return keeper !== null
+  }
+  watchControllers(() => false, environment) // it looks though nobody else does yet, and stops once it is all given back
+  return {
+    release() {
+      held = false
+    }
+  }
+}
+
 /** Keep reading while a controller is present and the page is visible, and wake when either changes.
  * @param {(time: number) => boolean | void} read
  * @param {{ events?: EventTarget, document?: { hidden?: boolean, addEventListener?: EventTarget['addEventListener'], removeEventListener?: EventTarget['removeEventListener'] } | null, getPads?: () => ArrayLike<Gamepad | null>, request?: (cb: FrameRequestCallback) => number, cancel?: (id: number) => void }} [environment]
@@ -33,7 +59,7 @@ export function watchControllers(read, environment = {}) {
   function tick(/** @type {number} */ time) {
     frame = 0
     if (!active()) return
-    if (read(time) === false) return stop()
+    if (!keeper?.(getPads()) && read(time) === false) return stop()
     connected = hasPad()
     if (connected && active()) changed()
   }
