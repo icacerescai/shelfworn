@@ -2,7 +2,7 @@
 /* The brand: cream is what is read, ash what matters less, and pink is little and says "this one". */
 /* How long things of the page take, and how: all of it is here, as that of the shelf is in src/spring.js. What comes takes
    `--comes`, what goes is out of the way sooner, a sheet slides, and what is pressed answers at once and lets go softly. */
-:root { --press: 0.14s; --goes: 0.16s; --comes: 0.25s; --slides: 0.32s; --reads: 0.6s; --quick: cubic-bezier(0.23, 1, 0.32, 1); --slide: cubic-bezier(0.32, 0.72, 0, 1); }
+:root { --press: 0.14s; --goes: 0.16s; --comes: 0.25s; --slides: 0.32s; --reads: 0.6s; --room: var(--comes); --quick: cubic-bezier(0.23, 1, 0.32, 1); --slide: cubic-bezier(0.32, 0.72, 0, 1); }
 :root { color-scheme: dark; --night: #15111a; --cream: #f5ebdd; --ash: #b9afa6; --pink: #e0568f; --ui: clamp(0.8rem, 1.39vh, 1.15rem); --letters: "Schibsted Grotesk", system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
@@ -166,7 +166,7 @@ body.glass kbd { background: rgb(14 11 18 / 0.25); }
 body.glass :is(#more, #help-button, #surprise, #menu, #close-up) svg { filter: drop-shadow(0 0 0.12em rgb(14 11 18 / 0.8)); }
 #views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, dialog { background: var(--glass); box-shadow: var(--edge); }
 dialog { color: var(--cream); }
-:is(#views button, #close-up button, #fresh, #more, #help-button, #surprise, #menu .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
+:is(#views button, #close-up button, #fresh, #more, #help-button, #surprise, #menu .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), color 0.18s, background-color var(--comes), width var(--room) var(--slide), padding var(--room) var(--slide), margin var(--room) var(--slide), display var(--comes) allow-discrete; }
 :is(#views, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #surprise, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip):is(:hover, :focus-visible, [aria-pressed="true"]) span { color: #fff; }
 /* The brand mark sits once per screen: on the active view when closed, and only on the open section tab inside #menu. */
 #views button[aria-pressed="true"]::before { content: ""; position: absolute; width: 0.99em; height: 0.25em; margin: -0.42em 0 0 0.05em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
@@ -517,6 +517,9 @@ body:has(#music[open]) #comics::backdrop { background: rgb(9 7 12 / 0.8); }
   /* All six at once from 360 px across, in both languages. */
   #views button { flex: 1 0 auto; min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 4.6vw - 9px, 14px); scroll-snap-align: center; }
   #close-up { gap: 10px; font-size: 15px; }
+  /* The lid opens as its button comes: a width on its way has the page laid out again in each picture of it. It only fades. */
+  :root { --room: 0s; }
+  #close-up button[hidden] { width: auto; padding-inline: 18px; margin-left: 0; }
   #close-up button { min-width: 88px; min-height: 48px; padding: 12px 18px; border-radius: 14px; }
   #fresh { right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 4px); min-height: 48px; padding: 12px 16px; font-size: 14px; }
   #note { bottom: calc(var(--pad-bottom) + 68px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 24px); font-size: 14px; }
