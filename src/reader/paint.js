@@ -198,17 +198,25 @@ function fibres() {
 /** What draws a book, without its pages. @typedef {ReturnType<typeof createDesk>} Desk */
 /** The one that no book lies on: made while a volume is in the hand, and kept from one book to the next. @type {Desk | null} */
 let spare = null
+/** Milliseconds from when nobody is about to read until it is let go: that stops a telephone for a quarter of a second, and the shelf still changes. */
+const CLEARS = 2000
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let clears
 
 /** The programs take the card some time, which nobody waits for if they are asked for before the book opens. @param {boolean} smooth */
 export function prepareDesk(smooth) {
+  clearTimeout(clears)
   if (spare && spare.smooth === smooth && !spare.gl.isContextLost()) return
   spare?.letGo()
   spare = createDesk(smooth)
 }
-/** Nobody is about to read. */
+/** Nobody is about to read: it goes in a while, unless a volume is taken in the hand meanwhile. */
 export function clearDesk() {
-  spare?.letGo()
-  spare = null
+  clearTimeout(clears)
+  clears = setTimeout(() => {
+    spare?.letGo()
+    spare = null
+  }, CLEARS)
 }
 
 /** @param {boolean} smooth */
