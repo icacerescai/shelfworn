@@ -4,7 +4,7 @@
 //   --pretend: with the made-up collection (nobody's covers) and, every 4th album from the third on, a case of two discs; --skin classic|translucent; --dir: where the pictures go
 //
 // Without --gpu the pictures are drawn by the processor (slow, and the same), so it can run while
-// the graphics card is busy. They go to shots/, which git ignores: they show the owner's covers.
+// the graphics card is busy. They go to shots/, which git ignores: with SHELFWORN_MUSIC they show somebody's covers.
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'

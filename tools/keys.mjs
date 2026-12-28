@@ -1,5 +1,5 @@
 // The whole way round without a mouse, in a hidden and muted browser: choose a disc, open it,
-// choose a track, move inside it, volume, help, language, and back.
+// choose a track, move inside it, volume, help, language, and back. That the help fits is for tools/help-fits.mjs.
 //
 //   node tools/keys.mjs [--gpu] [--sharp 0.15]   without the card, a small picture and more patience
 import assert from 'node:assert/strict'
@@ -107,18 +107,6 @@ try {
   await until((s) => s.help, 'the help')
   await wait(350)
   await picture('help')
-  const was = /** @type {import('puppeteer-core').Viewport} */ (page.viewport())
-  for (const [width, height] of [[1366, 768], [1366, 650], [1920, 1080]]) {
-    await page.setViewport({ ...was, width, height })
-    assert.deepEqual(await page.evaluate(() => ['en', 'es'].filter((language) => {
-      /** @type {any} */ (window).cds.speak(language)
-      const help = /** @type {HTMLElement} */ (document.getElementById('help'))
-      const tall = [...help.querySelectorAll('dd')].some((e) => e.offsetHeight > parseFloat(getComputedStyle(e).fontSize) * 1.9)
-      return tall || help.scrollHeight > help.clientHeight
-    })), [], `in ${width}x${height} they are all seen, one line each`)
-  }
-  await page.setViewport(was)
-  await page.evaluate(() => /** @type {any} */ (window).cds.speak('en'))
   await press('Space', 'ArrowDown')
   assert.ok((await look()).now.playing, 'behind the help the keys rest')
   while ((await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.lang)) !== 'es') await press('Tab')
@@ -175,7 +163,7 @@ try {
   })
   const first = await order()
   assert.equal(first.guides, 0, 'no letters until they are asked for')
-  for (const [by, word] of [['album', 'Álbum'], ['year', 'Año'], ['artist', 'Artista']]) {
+  for (const [by, word] of [['album', 'Álbum'], ['year', 'Año'], ['recent', 'Último escuchado'], ['artist', 'Artista']]) {
     await press('s')
     assert.deepEqual(await order(), { ...first, by, kept: by, word })
     await wait(250)

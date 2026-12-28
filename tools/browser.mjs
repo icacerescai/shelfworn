@@ -3,11 +3,10 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import puppeteer from 'puppeteer-core'
 import { createApp } from '../server/app.mjs'
-import { openLibrary } from '../server/library/library.mjs'
 import { waitForCard } from './card.mjs'
+import { toolsCollection } from './collection.mjs'
 import { bringHere } from './https.mjs'
 
 export const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -73,20 +72,14 @@ export function waitFromOutside(page) {
 /** The DJ as the tools see it: it answers, and nothing sounds. @param {{ tool: string }} call */
 export const silentDj = async (call) => ({ status: 200, body: call.tool === 'now_playing' ? { data: { state: 'stopped', albumId: null } } : { data: { ok: true } } })
 
-/** The collection of this PC, with an index of the tools' own: in stages/, which git does not see. */
-async function realLibrary() {
-  const library = await openLibrary({ data: fileURLToPath(new URL('../stages/library', import.meta.url)), before: join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
-  await library.refresh()
-  return library
-}
-
-/** @param {{ width: number, height: number, gpu: boolean | 'integrated', query?: string, ask?: typeof silentDj, output?: string, card?: () => Promise<number | null>, collection?: Parameters<typeof createApp>[0], library?: import('../server/library/library.mjs').Library, comics?: import('../server/library/comics/shelf.mjs').Comics, choose?: (title: string) => Promise<string | null>, scale?: number, more?: string[], outside?: string, first?: boolean, signature?: boolean, mobile?: boolean, running?: number, hz?: number, open?: boolean, before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} options `gpu`: the fast card, or the processor's own; `outside`: come by this name, as a telephone; `query`: the page's, and the drawing is the full one unless it says `light`, or `auto` for the page to choose; `first`: there are no discs yet, so there is no scene to wait for; `signature`: let it play, as the tools do without it; `running`: the port of a server that is already there; `hz`: as on a screen of that many pictures a second; `open`: without the page's policy, for a tool that puts something of its own in the sound; `before`: done to the page before it is asked for */
+/** @param {{ width: number, height: number, gpu: boolean | 'integrated', query?: string, ask?: typeof silentDj, output?: string, card?: () => Promise<number | null>, collection?: Parameters<typeof createApp>[0], library?: import('../server/library/library.mjs').Library, comics?: import('../server/library/comics/shelf.mjs').Comics, choose?: (title: string) => Promise<string | null>, scale?: number, more?: string[], outside?: string, first?: boolean, signature?: boolean, mobile?: boolean, running?: number, hz?: number, open?: boolean, before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} options `collection` or `library`: what is shown, and without them that of tools/collection.mjs, made up; `gpu`: the fast card, or the processor's own; `outside`: come by this name, as a telephone; `query`: the page's, and the drawing is the full one unless it says `light`, or `auto` for the page to choose; `first`: there are no discs yet, so there is no scene to wait for; `signature`: let it play, as the tools do without it; `running`: the port of a server that is already there; `hz`: as on a screen of that many pictures a second; `open`: without the page's policy, for a tool that puts something of its own in the sound; `before`: done to the page before it is asked for */
 export async function openPage({ width, height, gpu, query = '', ask = silentDj, output = 'direct', card, collection, library: given, comics, choose, scale = 1, more = [], outside, first = false, signature = false, mobile = false, running, hz, open = false, before }) {
   // SHELFWORN_CARD=integrated leaves the fast card to whoever is using it.
   if (gpu && process.env.SHELFWORN_CARD === 'integrated') gpu = 'integrated'
   if (gpu === true) await waitForCard()
-  const library = given ?? (collection || running ? undefined : await realLibrary())
-  const server = createApp(collection ?? /** @type {NonNullable<typeof library>} */ (library), { library, comics, choose, ask, output, card, outside, shrink: outside ? (await import('../server/shrink.mjs')).shrink : undefined })
+  const chosen = given || collection || running ? undefined : await toolsCollection()
+  const library = given ?? chosen?.library
+  const server = createApp(collection ?? /** @type {NonNullable<typeof collection>} */ (chosen?.collection ?? library), { library, comics, choose, ask, output, card, outside, shrink: outside ? (await import('../server/shrink.mjs')).shrink : undefined })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)))
   const port = running ?? /** @type {import('node:net').AddressInfo} */ (server.address()).port
   const way = outside ? await bringHere(outside, port) : null
