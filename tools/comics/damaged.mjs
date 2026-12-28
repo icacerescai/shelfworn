@@ -39,6 +39,7 @@ async function start(data, then) {
     const { cds } = /** @type {any} */ (window)
     if (cds?.begun) return 'the shelf'
     const says = document.getElementById('music-says')?.textContent
+    if (says?.endsWith('…')) return '' // it is still looking: that is not where it ends
     return /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && says ? `the panel: ${says}` : ''
   }
   const ends = async (most = 20000) => {
