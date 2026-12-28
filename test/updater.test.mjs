@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict'
+import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { isNewer, openList, Refused } from '../desktop/update-list.mjs'
+import { createUpdater } from '../desktop/updater.mjs'
+import { publicOf, sealed } from '../tools/sign-update.mjs'
+
+const pair = () => generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey
+const [ours, spare, theirs] = [pair(), pair(), pair()]
+const keys = [publicOf(ours), publicOf(spare)]
+const program = randomBytes(300000)
+const listed = (/** @type {Buffer} */ bytes) => ({ size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') })
+const list = (version = '0.5.3', bytes = program) => ({ version, date: '2026-12-28', files: { setup: listed(bytes), portable: listed(bytes) } })
+
+/** A release page of its own, and a program that looks at it. @param {import('node:test').TestContext} t @param {{ sealed?: string, file?: Buffer, cut?: number, kind?: 'setup' | 'portable', launcher?: boolean, version?: string }} [how] */
+async function place(t, how = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'shelfworn-updater-'))
+  /** @type {{ url: string, agent: string | undefined, cookie: string | undefined }[]} */
+  const asked = []
+  const page = { sealed: how.sealed ?? sealed(list(), ours), file: how.file ?? program, cut: how.cut ?? Infinity }
+  const server = createServer(({ url = '', headers }, answer) => {
+    asked.push({ url, agent: headers['user-agent'], cookie: headers.cookie })
+    if (url === '/latest/Shelfworn-update.json') return void answer.end(page.sealed)
+    if (page.cut === Infinity) return void answer.end(page.file)
+    answer.writeHead(200, { 'content-length': page.file.length })
+    answer.write(page.file.subarray(0, page.cut), () => answer.destroy())
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)))
+  t.after(async () => {
+    server.closeAllConnections()
+    server.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const root = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`
+  const launcher = join(dir, 'My Shelfworn.exe')
+  await writeFile(launcher, 'the old one')
+  /** @type {{ file: string, args: string[] }[]} */
+  const left = []
+  /** @type {import('../desktop/updater.mjs').State[]} */
+  const said = []
+  const make = (/** @type {string} */ version) => createUpdater({
+    source: { list: `${root}/latest/Shelfworn-update.json`, files: `${root}/v{version}/{name}`, keys }, version, kind: how.kind ?? 'setup', folder: join(dir, 'update'),
+    launcher: how.launcher === false ? null : launcher, fetch, leave: (then) => void left.push(then), say: (state) => said.push(state), quiet: 2000
+  })
+  return { dir, root, page, asked, left, said, launcher, make, updater: make(how.version ?? '0.5.2'), kept: () => readdir(join(dir, 'update')).catch(() => []) }
+}
+
+test('a version is newer by its numbers, and one that is not a version never is', () => {
+  assert.ok(isNewer('0.5.10', '0.5.9') && isNewer('0.6.0', '0.5.9') && isNewer('1.0.0', '0.99.99'))
+  assert.ok(!isNewer('0.5.2', '0.5.2') && !isNewer('0.5.1', '0.5.2') && !isNewer('0.5.3-beta', '0.5.2') && !isNewer('', '0.5.2'))
+})
+
+test('a list is believed with either of our keys, and with nobody else\'s', () => {
+  assert.equal(openList(sealed(list(), ours), keys).version, '0.5.3')
+  assert.equal(openList(sealed(list(), spare), keys).version, '0.5.3')
+  assert.throws(() => openList(sealed(list(), theirs), keys), Refused)
+  const good = JSON.parse(sealed(list(), ours))
+  const changed = Buffer.from(Buffer.from(good.list, 'base64').toString().replace('0.5.3', '0.5.4')).toString('base64')
+  assert.throws(() => openList(JSON.stringify({ ...good, list: changed }), keys), Refused)
+  assert.throws(() => openList(JSON.stringify({ ...good, signature: '' }), keys), Refused)
+  for (const text of ['', '{}', 'null', '<html>']) assert.throws(() => openList(text, keys), Refused, text)
+  assert.throws(() => openList(sealed(list(), ours), []), Refused, 'a program without a key believes nobody')
+})
+
+test('it looks, downloads and installs, one step for each time it is told', async (t) => {
+  const it = await place(t)
+  assert.deepEqual(await it.updater.look(), { at: 'found', version: '0.5.3', size: program.length })
+  assert.deepEqual(it.asked.map((a) => a.url), ['/latest/Shelfworn-update.json'], 'looking downloads nothing else')
+  assert.deepEqual(await it.updater.download(), { at: 'ready', version: '0.5.3' })
+  assert.deepEqual(it.asked[1], { url: '/v0.5.3/Shelfworn-Setup.exe', agent: 'Shelfworn', cookie: undefined }, 'who asks says only its name')
+  assert.equal(it.left.length, 0, 'downloading opens nothing')
+  assert.deepEqual(await it.updater.install(), { at: 'installing' })
+  assert.deepEqual(it.left, [{ file: join(it.dir, 'update', 'Shelfworn-Setup.exe'), args: ['--updated', '/S', '--force-run'] }])
+  assert.deepEqual(await readFile(it.left[0].file), program)
+  // It opens again as the new one: nothing of the update is left.
+  assert.deepEqual(await it.make('0.5.3').settle(), { at: 'idle' })
+  assert.deepEqual(await it.kept(), [])
+})
+
+test('the same version, or an older one that was once signed, is not offered', async (t) => {
+  for (const version of ['0.5.2', '0.5.1']) {
+    const it = await place(t, { sealed: sealed(list(version), ours) })
+    assert.deepEqual(await it.updater.look(), { at: 'current' })
+    assert.deepEqual(await it.updater.download(), { at: 'current' }, 'and cannot be downloaded')
+    assert.equal(it.asked.length, 1)
+  }
+})
+
+test('whoever has the release page and not the key is refused before anything is downloaded', async (t) => {
+  const it = await place(t, { sealed: sealed(list('9.0.0', Buffer.from('evil')), theirs), file: Buffer.from('evil') })
+  assert.deepEqual(await it.updater.look(), { at: 'trouble', what: 'refused' })
+  await it.updater.download()
+  await it.updater.install()
+  assert.equal(it.asked.length, 1)
+  assert.equal(it.left.length, 0)
+})
+
+test('a file that was changed, is longer, or came by half is deleted and never opened', async (t) => {
+  const other = Buffer.from(program)
+  other[1234] ^= 1
+  for (const [how, what] of /** @type {const} */ ([[{ file: other }, 'broken'], [{ file: Buffer.concat([program, Buffer.from('x')]) }, 'broken'], [{ file: program.subarray(0, 1000) }, 'broken'], [{ cut: 1000 }, 'away']])) {
+    const it = await place(t, how)
+    await it.updater.look()
+    assert.deepEqual(await it.updater.download(), { at: 'trouble', what })
+    assert.deepEqual(await it.kept(), [])
+    await it.updater.install()
+    assert.equal(it.left.length, 0)
+  }
+})
+
+test('a file changed after it was downloaded is not opened either', async (t) => {
+  const it = await place(t)
+  await it.updater.look()
+  await it.updater.download()
+  const other = Buffer.from(program)
+  other[0] ^= 1
+  await writeFile(join(it.dir, 'update', 'Shelfworn-Setup.exe'), other)
+  assert.deepEqual(await it.updater.install(), { at: 'trouble', what: 'broken' })
+  assert.equal(it.left.length, 0)
+  assert.deepEqual(await it.kept(), [])
+})
+
+test('a portable takes the place of its own file, whatever it is called, and the old one waits until the new one opens', async (t) => {
+  const it = await place(t, { kind: 'portable' })
+  await it.updater.look()
+  await it.updater.download()
+  assert.deepEqual(await it.updater.install(), { at: 'installing' })
+  assert.deepEqual(it.left, [{ file: it.launcher, args: [] }])
+  assert.deepEqual(await readFile(it.launcher), program)
+  assert.equal(await readFile(`${it.launcher}.old`, 'utf8'), 'the old one')
+  await it.make('0.5.3').settle()
+  assert.deepEqual((await readdir(it.dir)).sort(), ['My Shelfworn.exe'])
+})
+
+test('a portable whose own file cannot be moved stays as it was', async (t) => {
+  const it = await place(t, { kind: 'portable' })
+  await it.updater.look()
+  await it.updater.download()
+  await mkdir(`${it.launcher}.old`) // something is in the way
+  await writeFile(join(`${it.launcher}.old`, 'x'), '')
+  assert.deepEqual(await it.updater.install(), { at: 'trouble', what: 'failed' })
+  assert.equal(await readFile(it.launcher, 'utf8'), 'the old one')
+  assert.equal(it.left.length, 0)
+})
+
+test('an update that did not end is said when the old one opens again', async (t) => {
+  const it = await place(t)
+  await it.updater.look()
+  await it.updater.download()
+  await it.updater.install()
+  assert.deepEqual(await it.make('0.5.2').settle(), { at: 'trouble', what: 'unfinished' })
+  assert.deepEqual(await it.make('0.5.2').settle(), { at: 'idle' }, 'and only once')
+})
+
+test('without a connection it says so', async (t) => {
+  const it = await place(t)
+  const gone = createUpdater({ source: { list: 'http://127.0.0.1:1/', files: '', keys }, version: '0.5.2', kind: 'setup', folder: join(it.dir, 'update'), fetch, leave: () => assert.fail('it left') })
+  assert.deepEqual(await gone.look(), { at: 'trouble', what: 'away' })
+})
