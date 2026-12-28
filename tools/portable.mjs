@@ -139,13 +139,16 @@ try {
   await mkdir(closed)
   await copyFile(built, join(closed, 'Shelfworn-Portable.exe'))
   const who = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`
-  assert.equal(spawnSync('icacls', [closed, '/deny', `${who}:(OI)(CI)(WD,AD)`]).status, 0)
-  try {
-    assert.equal(spawnSync(join(closed, 'Shelfworn-Portable.exe'), ['/S'], { env: { ...process.env, SHELFWORN_HIDDEN: '1', LOCALAPPDATA: local, SHELFWORN_DATA: '' }, timeout: 60000 }).status, 3)
-    assert.deepEqual(await readdir(closed), ['Shelfworn-Portable.exe'])
-    assert.deepEqual(await ours(), [])
-  } finally {
-    spawnSync('icacls', [closed, '/remove:d', who])
+  // No files nor folders, and folders but no files.
+  for (const not of ['WD,AD', 'WD']) {
+    assert.equal(spawnSync('icacls', [closed, '/deny', `${who}:(OI)(CI)(${not})`]).status, 0)
+    try {
+      assert.equal(spawnSync(join(closed, 'Shelfworn-Portable.exe'), ['/S'], { env: { ...process.env, SHELFWORN_HIDDEN: '1', LOCALAPPDATA: local, SHELFWORN_DATA: '' }, timeout: 60000 }).status, 3)
+      assert.deepEqual(await readdir(closed), ['Shelfworn-Portable.exe'])
+      assert.deepEqual(await ours(), [])
+    } finally {
+      spawnSync('icacls', [closed, '/remove:d', who])
+    }
   }
   step('in a folder where it cannot write it says so, and leaves nothing there nor anywhere else')
 } finally {

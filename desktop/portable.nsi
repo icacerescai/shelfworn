@@ -45,6 +45,9 @@ Function .onInit
   FileOpen $1 "$data\app\writing" w
   ${If} ${Errors}
     MessageBox MB_OK|MB_ICONEXCLAMATION "$(closed)" /SD IDOK
+    ; Only what is empty goes: whoever may make folders here and no files gets none left.
+    RMDir "$data\app"
+    RMDir "$data"
     SetErrorLevel 3
     Quit
   ${EndIf}
