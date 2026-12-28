@@ -5,6 +5,7 @@
 import { CREAM, lit } from './theme.js'
 import { DataTexture, LinearFilter, Mesh, NoBlending, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector3 } from 'three'
 
+/** Brings the picture of a cover, the one the shelf shows; it fails when there is none. @typedef {() => Promise<Blob | ImageBitmap>} Cover */
 /** @typedef {'art' | 'night' | 'place' | 'glow' | 'room-soft' | 'room' | 'room-strong' | 'day'} Backdrop */
 export const BACKDROPS = /** @type {const} */ (['art', 'night', 'place', 'glow', 'room-soft', 'room', 'room-strong', 'day'])
 /** The light of the cover in the room of `night`, beside the room's own. */
@@ -234,6 +235,7 @@ export function createBackdrop({ how, stage, full, wake }) {
   let front = ''
   let since = 0
   let asked = ''
+  let bare = '' // the one in front, when its cover cannot be had
   let shape = /** @type {'wide' | 'tall'} */ ('wide')
   let place = ''
   let placed = ''
@@ -279,13 +281,14 @@ export function createBackdrop({ how, stage, full, wake }) {
     }
     art.needsUpdate = true
   }
-  /** @param {string} id @param {string} address */
-  async function bring(id, address) {
+  /** @param {string} id @param {Cover} cover */
+  async function bring(id, cover) {
     asked = id
+    bare = ''
     try {
-      const answer = await fetch(address)
-      if (!answer.ok) return
-      const picture = await createImageBitmap(await answer.blob(), { resizeWidth: SIDE, resizeHeight: SIDE, resizeQuality: 'high' })
+      const whole = await cover()
+      const picture = await createImageBitmap(whole, { resizeWidth: SIDE, resizeHeight: SIDE, resizeQuality: 'high' })
+      if ('close' in whole) whole.close()
       const g = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(SIDE, SIDE).getContext('2d', { willReadFrequently: true }))
       g.drawImage(picture, 0, 0)
       picture.close()
@@ -294,7 +297,11 @@ export function createBackdrop({ how, stage, full, wake }) {
       else known.set(id, coloursOf(data))
       for (const kept of [lights, known]) if (kept.size > 60) kept.delete(/** @type {string} */ (kept.keys().next().value))
       wake()
-    } catch { /* a cover that cannot be read leaves the colours there were */ }
+    } catch {
+      // The colours of the one before are not its own: the room goes back to its lamps.
+      if (asked === id) bare = id
+      wake()
+    }
   }
   async function go(/** @type {string} */ name) {
     place = name
@@ -332,7 +339,7 @@ export function createBackdrop({ how, stage, full, wake }) {
     /** For the tools, which time it. */
     scene,
     /**
-     * Before each picture. @param {{ id: string, cover: string | null, kind: 'music' | 'comics' | 'books', travel: number, still: boolean, width: number, height: number, dark?: boolean, near?: boolean }} now `near`: one is taken out, with its songs to be read: the room goes down; `travel`: how far the shelf has to go yet, in places; `still`: the person asked for less motion
+     * Before each picture. @param {{ id: string, cover: Cover | null, kind: 'music' | 'comics' | 'books', travel: number, still: boolean, width: number, height: number, dark?: boolean, near?: boolean }} now `near`: one is taken out, with its songs to be read: the room goes down; `travel`: how far the shelf has to go yet, in places; `still`: the person asked for less motion
      * @param {number} dt @returns {boolean} whether something changes yet
      */
     look({ id, cover, kind, travel, still, width, height, dark = false, near = false }, dt) {
@@ -347,9 +354,9 @@ export function createBackdrop({ how, stage, full, wake }) {
       if (strong) {
         if (id !== front) [front, since] = [id, performance.now()]
         const stood = performance.now() - since
-        const has = cover ? lights.get(id) : unlit
+        const has = cover ? lights.get(id) ?? (bare === id ? unlit : undefined) : unlit
         if (!has && asked !== id) {
-          if (stood > STAYS) void bring(id, /** @type {string} */ (cover))
+          if (stood > STAYS) void bring(id, /** @type {Cover} */ (cover))
           else waits = true
         }
         // While the shelf runs, the covers it goes past do not light the room: it would blink.

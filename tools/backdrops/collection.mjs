@@ -86,7 +86,7 @@ window.made = SAMPLE_VOLUMES.map((v) => ({ series: v.series, number: v.number, t
 /** @param {string} to @returns {Promise<{ music: string, comics: string }>} the folders, made once */
 export async function makeCollection(to) {
   const [music, comics] = [join(to, 'Music'), join(to, 'Comics')]
-  if (await stat(join(to, 'made.txt')).catch(() => null)) return { music, comics }
+  if (await stat(join(to, 'made.txt')).catch(() => null)) return { music, comics: await otherBooks(comics) }
   const paper = await sharp({ create: { width: 720, height: 1080, channels: 3, background: '#efe8da' } }).webp().toBuffer()
   const covers = await readdir(DRAWN)
   await Promise.all(Array.from({ length: 34 }, async (_, i) => {
@@ -106,5 +106,48 @@ export async function makeCollection(to) {
   }
   for (const book of BOOKS) await pack('Books', book[0], await sharp(Buffer.from(bookCover(book))).webp({ quality: 90 }).toBuffer(), `<Series>${book[0]}</Series><Title>${book[0]}</Title><Writer>${book[1]}</Writer>`, 220)
   await writeFile(join(to, 'made.txt'), 'made up by tools/backdrops/collection.mjs')
-  return { music, comics }
+  return { music, comics: await otherBooks(comics) }
+}
+
+/** Books as most people have them, which do not give their cover as a file of pages does: one of text with its cover, one of text with none, and a PDF. @param {string} comics @returns {Promise<string>} */
+async function otherBooks(comics) {
+  const there = (/** @type {string} */ name) => stat(join(comics, 'Books', name)).then(() => true, () => false)
+  await mkdir(join(comics, 'Books'), { recursive: true })
+  const words = 'The lamps along the quay were lit one after another, and nobody in the town could say who had started the custom. On the third evening the ferry came in late, with its deck full of oranges and a piano that belonged to no one.'
+  const chapter = `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title></head><body><h1>One</h1>${`<p>${words}</p>`.repeat(14)}</body></html>`
+  const text = async (/** @type {string} */ author, /** @type {string} */ title, /** @type {Buffer | null} */ cover) => {
+    if (await there(`${author} - ${title}.epub`)) return
+    await writeFile(join(comics, 'Books', `${author} - ${title}.epub`), zipOf(/** @type {[string, Buffer][]} */ ([
+      ['mimetype', 'application/epub+zip'],
+      ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
+      ['content.opf', `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator></metadata><manifest>${cover ? '<item id="c" href="c.jpg" media-type="image/jpeg" properties="cover-image"/>' : ''}<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`],
+      ...(cover ? [['c.jpg', cover]] : []), ['a.xhtml', chapter], ['b.xhtml', chapter]
+    ]).map(([name, what]) => [name, Buffer.from(what)])))
+  }
+  const drawn = async (/** @type {typeof BOOKS[number]} */ book) => /** @type {Buffer<ArrayBuffer>} */ (await sharp(Buffer.from(bookCover(book))).jpeg({ quality: 90 }).toBuffer())
+  await text('Sol Ibarra', 'Violet Hours', await drawn(['Violet Hours', 'Sol Ibarra', '#5a2f8c', '#f0dff5', 'moon']))
+  await text('Nadia Brandt', 'Plain Cloth', null)
+  if (!await there('The Green Atlas.pdf')) {
+    const cover = await drawn(['The Green Atlas', 'Ute Karlsen', '#1f7a4a', '#f3ecc8', 'waves'])
+    /** @type {Buffer[]} */
+    const parts = [Buffer.from('%PDF-1.4\n')]
+    /** @type {number[]} */
+    const at = []
+    const size = () => parts.reduce((n, p) => n + p.length, 0)
+    const object = (/** @type {string} */ head, /** @type {Buffer} */ body = Buffer.alloc(0)) => {
+      at.push(size())
+      parts.push(Buffer.from(`${at.length} 0 obj\n${head}`), ...(body.length ? [Buffer.from('\nstream\n'), body, Buffer.from('\nendstream')] : []), Buffer.from('\nendobj\n'))
+    }
+    const PAGES = 60
+    const paints = Buffer.from('q 600 0 0 920 0 0 cm /Im0 Do Q')
+    object('<< /Type /Catalog /Pages 2 0 R >>')
+    object(`<< /Type /Pages /Count ${PAGES} /Kids [${Array.from({ length: PAGES }, (_, i) => `${i + 5} 0 R`).join(' ')}] >>`)
+    object(`<< /Type /XObject /Subtype /Image /Width 600 /Height 920 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${cover.length} >>`, cover)
+    object(`<< /Length ${paints.length} >>`, paints)
+    for (let i = 0; i < PAGES; i++) object(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 920] /Resources << /XObject << /Im0 3 0 R >> >>${i ? '' : ' /Contents 4 0 R'} >>`)
+    const start = size()
+    parts.push(Buffer.from(`xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`))
+    await writeFile(join(comics, 'Books', 'The Green Atlas.pdf'), Buffer.concat(parts))
+  }
+  return comics
 }

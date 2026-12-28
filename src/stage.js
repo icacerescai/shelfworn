@@ -1163,6 +1163,12 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         shared.uClose.value = view.close
       }
     }
+    // Between one thing and the next the shelf goes, and what is behind it stays: a lamp does not go out because a disc is taken.
+    const stays = over !== null && view.fade < 1
+    if (over && stays) {
+      over.much.value = 1 - view.fade
+      renderer.render(over.scene, flat)
+    }
     // With time to spare but not yet awake: work for nothing, or the card stays as it is, too slow for a whole picture.
     if (lightness === 2) for (let i = 0; i < CALLS; i++) keepBehind([0, 0, size.x, size.y])
     keepBehind(changed ?? [0, 0, size.x, size.y], on.shown)
@@ -1180,7 +1186,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       run(softB, softA, 0, 1)
     }
     finish.uniforms.uMist.value = haze ? 1 - dusk : 0 // around one that is out there is none
-    finish.uniforms.uFade.value = view.fade
+    finish.uniforms.uFade.value = stays ? 1 : view.fade
     show(soloNow)
     soloPending = alone && soloNeeded && !soloFailed && !soloNow
     size.copy(whole)

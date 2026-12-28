@@ -290,13 +290,19 @@ function setBackdrop(name) {
   backdrop = how && createBackdrop({ how, stage, full: stage.full, wake: () => wake() })
 }
 setBackdrop(query.get('backdrop') ?? remember('backdrop'))
+/** @param {string} address */
+const coverAt = async (address) => {
+  const answer = await fetch(address)
+  if (!answer.ok) throw new Error(`${address}: ${answer.status}`)
+  return answer.blob()
+}
 /** Tells what is behind what is in front. @param {number} dt @returns {boolean} whether it changes yet */
 function lookBehind(dt) {
   if (!backdrop) return false
   const front = state.chosen?.album ?? rows.album(Math.round(state.goal))
   const volume = volumeOf(front)?.volume
   return backdrop.look({
-    id: front?.id ?? '', cover: volume ? `/api/comic/${volume.id}/0` : front?.hasCover ? `/api/cover/${front.id}${away ? '?size=512' : ''}` : null,
+    id: front?.id ?? '', cover: volume && comics ? () => /** @type {NonNullable<typeof comics>} */ (comics).coverOf(volume) : front?.hasCover ? () => coverAt(`/api/cover/${front.id}${away ? '?size=512' : ''}`) : null,
     kind: volume ? shelfOf(volume) : 'music', travel: state.goal - state.scroll, still: restful.matches, dark: Boolean(serpent.here()), near: Boolean(state.chosen || comics?.holds()),
     width: canvas.clientWidth, height: canvas.clientHeight
   }, dt)

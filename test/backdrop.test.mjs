@@ -60,7 +60,7 @@ async function roomWith(t, covers) {
   const was = { fetch: world.fetch, createImageBitmap: world.createImageBitmap, OffscreenCanvas: world.OffscreenCanvas }
   t.after(() => Object.assign(world, was))
   t.mock.method(performance, 'now', () => clock)
-  world.fetch = async (/** @type {string} */ to) => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0), blob: async () => covers[Number(to.split('/').at(-1))] })
+  world.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })
   world.createImageBitmap = async (/** @type {any} */ of) => ({ colour: of, close() {} })
   world.OffscreenCanvas = class {
     getContext() {
@@ -76,7 +76,7 @@ async function roomWith(t, covers) {
   const stay = async (n, { travel = 0, still = false, seconds = 1 } = {}) => {
     const seen = []
     for (let i = 0; i < Math.round(seconds * 60); i++) {
-      room.look({ id: String(n), cover: `/api/cover/${n}`, kind: 'music', travel, still, width: 1600, height: 900 }, 1 / 60)
+      room.look({ id: String(n), cover: async () => /** @type {any} */ (covers[n] ?? assert.fail('it has none')), kind: 'music', travel, still, width: 1600, height: 900 }, 1 / 60)
       seen.push(light())
       clock += 1000 / 60
       await new Promise((then) => setImmediate(then))
@@ -103,6 +103,17 @@ test('the room does not blink while the shelf runs, and turns slowly to where it
   assert.ok(Math.max(...steps) < 0.03, `the largest step: ${Math.max(...steps)}`)
   const half = way.findIndex((now) => now[0] > (green[0] + pink[0]) / 2) / 60
   assert.ok(half > 0.6 && half < 1.4, `half way after ${half} s`)
+})
+
+test('one whose cover cannot be had leaves the room to its own lamps, and not to the colour of the one before', async (t) => {
+  const { room, light, stay } = await roomWith(t, [PINK])
+  await stay(0, { seconds: 4 })
+  assert.ok(light()[0] > 0.3)
+  await stay(1, { seconds: 4 })
+  assert.ok(room.settled())
+  assert.deepEqual(light(), [0, 0, 0])
+  await stay(0, { seconds: 4 })
+  assert.ok(light()[0] > 0.3)
 })
 
 test('who asked for less motion sees the light change at once', async (t) => {
