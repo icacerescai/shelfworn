@@ -2,6 +2,7 @@
 // how the reading goes, and what is wrong with any of them.
 
 import { createDirectionRepeater, watchControllers } from './controller-input.js'
+import { folderSays } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
 import { LANGUAGES, WORDS } from './words.js'
 
@@ -238,7 +239,7 @@ function lineOf({ path, trouble, closed, skipped = [] }) {
   return { path, on: true, says: [problem, ...links].filter(Boolean).join(' '), wrong: Boolean(trouble || links.length), lost: trouble === 'away' || trouble === 'closed', empty: trouble === 'empty' }
 }
 
-/** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<{ phase: string, volumes: number, folders: { path: string, volumes?: number }[] } | null>} */
+/** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<import('../server/library/comics/shelf.mjs').Status | null>} */
 const comicsTold = () => fetch('/api/comics', { method: 'POST', body: '{}' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
 /** What is added here is looked through for comics and books too, as the panel says, beside the folders they have. @param {string[]} added */
 async function shareWithComics(added) {
@@ -250,10 +251,14 @@ async function sayVolumes(mine) {
   if (!lines.some((l) => l.empty)) return
   const told = await comicsTold()
   if (mine !== turn) return
-  const has = new Map(told?.folders?.map((f) => [f.path, f.volumes ?? 0]))
-  for (const line of lines.filter((l) => l.empty && has.get(l.path))) {
-    const n = Number(has.get(line.path))
-    Object.assign(line, { says: n === 1 ? words.comics_volume : fill(words.comics_volumes, { n }), wrong: false, empty: false })
+  for (const line of lines.filter((l) => l.empty)) {
+    const folder = told?.folders?.find((f) => f.path === line.path)
+    const n = folder?.volumes ?? 0
+    // One with only a book that cannot be read would otherwise seem to have been looked at for nothing.
+    const left = folder ? folderSays(words, { ...folder, trouble: null }) : ''
+    if (!n && !left) continue
+    const volumes = n === 1 ? words.comics_volume : fill(words.comics_volumes, { n })
+    Object.assign(line, { says: n && left ? `${volumes}. ${left}` : left || volumes, wrong: false, empty: false })
   }
   draw()
 }

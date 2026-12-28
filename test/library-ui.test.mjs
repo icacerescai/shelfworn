@@ -293,7 +293,7 @@ test('a folder of books added later among those of music is searched for books, 
     const said = JSON.parse(options?.body ?? '{}')
     if (url === '/api/comics/folders') given.push(comics = said.folders)
     if (url === '/api/library/folders') music = said.folders
-    if (url.startsWith('/api/comics')) return new Response(JSON.stringify({ phase: 'ready', volumes: 0, folders: comics.map((path) => ({ path, trouble: null, volumes: path.endsWith('Books') ? 3 : 0 })) }))
+    if (url.startsWith('/api/comics')) return new Response(JSON.stringify({ phase: 'ready', volumes: 0, folders: comics.map((path) => ({ path, trouble: null, ...(path.endsWith('Books') ? { volumes: 3, broken: 1, left: [{ name: 'Hurt.pdf', why: 'broken' }] } : {}) })) }))
     return new Response(JSON.stringify({ phase: 'ready', folders: music.map((path) => ({ path, trouble: path.endsWith('Books') ? 'empty' : null, closed: 0 })), discs: 2, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }))
   })
   await openMusic(WORDS.en, 1)
@@ -306,7 +306,7 @@ test('a folder of books added later among those of music is searched for books, 
   await openMusic(WORDS.en, 1)
   await new Promise((r) => setTimeout(r, 20))
   const says = byId.get('folders').children.map((/** @type {any} */ item) => item.children[0].children[2])
-  assert.deepEqual(says.map((/** @type {any} */ e) => [e.textContent, e.classList.contains('wrong')]), [['', false], ['3 volumes', false]])
+  assert.deepEqual(says.map((/** @type {any} */ e) => [e.textContent, e.classList.contains('wrong')]), [['', false], ['3 volumes. Could not be read: 1 (Hurt.pdf).', false]])
 
   byId.get('music').close()
 })
