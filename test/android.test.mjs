@@ -281,6 +281,51 @@ test('a report from a telephone says Android, and one from the PC says Windows',
   assert.match(say({ windows: 'Windows 11' }), /- Windows: Windows 11\n/)
 })
 
+test('what the browser does not deliver between the page and its library is asked for again, and done once', async () => {
+  const calls = '../android/web/calls.js'
+  const real = globalThis.BroadcastChannel
+  /** @type {BroadcastChannel[]} */
+  const all = []
+  /** What is lost on its way, each once. @type {((data: any) => boolean)[]} */
+  let loses = []
+  globalThis.BroadcastChannel = /** @type {any} */ (class extends real {
+    constructor(/** @type {string} */ name) {
+      super(name)
+      all.push(this)
+    }
+    addEventListener(/** @type {string} */ type, /** @type {any} */ then) {
+      super.addEventListener(type, (/** @type {any} */ event) => {
+        const lost = loses.find((is) => is(event.data))
+        if (!lost) return then(event)
+        loses = loses.filter((is) => is !== lost)
+      })
+    }
+  })
+  try {
+    const [page, library] = await Promise.all(['loses', 'answers'].map((who) => import(`${calls}?${who}`)))
+    /** @type {string[]} */
+    const done = []
+    // It was asked before the library was there, and the word that it came is lost: the page would never start.
+    loses = [(data) => 'ready' in data]
+    const early = page.ask('/api/albums', 'GET', '')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    library.serve(async (/** @type {{ url: string }} */ { url }) => {
+      done.push(url)
+      return { body: new Uint8Array(1000).fill(7), type: 'image/jpeg' }
+    })
+    assert.equal((await early).status, 200)
+    // The answer is lost, and what was asked for changes something: it is not to be done again.
+    loses = [(data) => 'answer' in data]
+    const { body, type } = await page.ask('/api/comics/folders', 'POST', '{}')
+    assert.deepEqual([body.length, body[0], type], [1000, 7, 'image/jpeg'])
+    assert.deepEqual([loses.length, done], [0, ['/api/albums', '/api/comics/folders']])
+    await new Promise((resolve) => setTimeout(resolve, 20)) // the library is told that it came, and keeps it no more
+  } finally {
+    for (const one of all) one.close()
+    globalThis.BroadcastChannel = real
+  }
+})
+
 test('a picture that the library gives is heard only by who asked for it', async () => {
   const calls = '../android/web/calls.js'
   const real = globalThis.BroadcastChannel
