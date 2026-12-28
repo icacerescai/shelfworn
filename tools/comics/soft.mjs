@@ -1,4 +1,4 @@
-// node tools/comics/soft.mjs <stills|film|cost|same> [today|soft|cream] [--phone] [--only comic,manga,novel,album,heavy] [--folder where]: the sketch
+// node tools/comics/soft.mjs <stills|film|cost|same> [today|soft|cream|hard] [--phone] [--only comic,manga,novel,album,heavy] [--folder where]: the sketch
 // of soft covers and paper, in the real app with made-up volumes, on a clock of this tool's own, so that both draw the same
 // moments. The pictures go to dist/soft. SHELFWORN_CARD=integrated leaves the fast card alone.
 //   stills  the same moments, one picture of each       film  every picture, sixty a second
@@ -94,7 +94,7 @@ async function open(which) {
   // The phone page is opened by another way, that neither reads SHELFWORN_CARD nor waits for the fast card.
   const mine = process.env.SHELFWORN_CARD === 'integrated'
   if (phone && !mine) await waitForCard()
-  const app = await openApp({ phone, discs: 2, gpu: mine ? 'integrated' : true, folders: [folder], query: `sharp=1${which === 'today' ? '' : `&paper=${which}`}`, ...size })
+  const app = await openApp({ phone, discs: 2, gpu: mine ? 'integrated' : true, folders: [folder], query: `sharp=1${which === 'today' ? '&covers=stiff' : ''}`, ...size })
   const { page } = app
   const ev = /** @type {typeof page.evaluate} */ (page.evaluate.bind(page))
   const click = (/** @type {string} */ on) => ev((on) => /** @type {HTMLElement} */ (document.querySelector(on)).click(), on)
@@ -130,6 +130,11 @@ async function open(which) {
     let slot = await find()
     for (const end = Date.now() + 20000; slot < 0 && Date.now() < end; slot = await find()) await wait(100)
     assert.ok(slot >= 0, `${title} is not on the shelf`)
+    await ev((slot, which) => {
+      const { comics, rows } = /** @type {any} */ (window).cds
+      comics.setCream(which === 'cream')
+      comics.setCovers(rows.row()[slot].volume.series, which === 'hard' ? 'hard' : 'auto')
+    }, slot, which)
     await ev((slot) => {
       const { cds } = /** @type {any} */ (window)
       cds.state.goal = slot
