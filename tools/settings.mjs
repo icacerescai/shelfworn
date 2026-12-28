@@ -233,7 +233,7 @@ const sizes = (name, sizes) => over(name === 'phone', async (page, at) => {
   step(`${name}: ${sizes.map((s) => s.join(' x ')).join(', ')} as well`)
   // Large type, for whoever has it so in their system.
   if (name === 'phone') await page.setViewport({ width: 360, height: 640, isMobile: true, hasTouch: true })
-  await page.addStyleTag({ content: ':root { font-size: 200% !important }' })
+  await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%', 'important'))
   await wait(400)
   await page.evaluate(() => /** @type {any} */ (window).cds.settings.open())
   await seen(page, at, `${name}-large`)

@@ -455,6 +455,18 @@ body.glass #settings { --ash: #cbc1b7; text-shadow: none; }
 #settings.narrow .has-slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1em; padding-top: 0.8em; }
 #settings.narrow .has-slider input { grid-row: 2; grid-column: 1 / -1; }
 #settings.narrow :is(.set-row, .row-action) { min-height: 3.4em; }
+/* Letters so large that few go in a line: what only adds to a name is left out, and what stood beside it goes under it. */
+#settings.narrow { container: settings / inline-size; }
+@container settings (max-width: 15em) {
+  #settings .set-list, #settings .set-pages { padding-inline: 0.5em !important; }
+  #settings .set-item .row-title, #settings :is(h1, h2, .row-title, .row-sub, .set-says, dt, dd) { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+  #settings.narrow .set-item { gap: 0.5em; padding-inline: 0.6em; }
+  #settings.narrow .set-item .row-title { flex: 1 1 0; }
+  #settings.narrow .set-item .row-sub:not(.count) { display: none; }
+  #settings.narrow .has-steps { flex-wrap: wrap; }
+  #settings.narrow .has-steps .row-text { flex-basis: 100%; }
+  #settings.narrow .steps { flex-wrap: wrap; }
+}
 @media (prefers-reduced-motion: no-preference) {
   #settings.goes-in :is(.set-place:not([hidden]), .set-head) { animation: set-in 0.24s var(--slide); }
   #settings.goes-out :is(.set-place:not([hidden]), .set-head), #settings.goes-out.listed .set-list { animation: set-out 0.24s var(--slide); }

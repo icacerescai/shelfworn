@@ -3818,6 +3818,7 @@ function tidyComics(told) {
 const comicFolders = () => openComicFolders(words, {
   told: (told) => { if (told.version !== comicsVersion) void comicsNow(comicsVersion).then(takeComics).catch(() => {}) },
   async shown() {
+    settings.close() // they are seen where they are
     await comicsNow(comicsVersion).then(takeComics).catch(() => {})
     if (collection === 'music') showCollection(mediaNow().includes('comics') ? 'comics' : 'books')
   }
