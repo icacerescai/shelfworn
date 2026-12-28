@@ -315,8 +315,11 @@ try {
     await at(shown)
     stuck.step(`start ${starts}, of kind ${n}: the screen is turned on`)
     await page.evaluate(() => /** @type {any} */ (window).emptyCanvases())
-    const before = await state()
+    // The screen can come on before the page has begun, as it did on a slow machine 2.5 s after its start: there is no shelf to ask then.
+    const before = await page.evaluate(() => Boolean(/** @type {any} */ (window).cds)) ? await state() : 'it had not begun'
     await page.evaluate(() => /** @type {any} */ (window).turnOn())
+    // The time that the shelf has to be there counts from when both are so.
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
     await wait(3500)
     const [fills, after] = [await filled(), await state()]
     const ok = fills > whole * 0.4

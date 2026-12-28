@@ -364,8 +364,12 @@ const PARTS = {
       await check('a controller turns, fans with its triggers, goes closer, opens the bar and closes', async () => {
         await t.page.evaluate(() => {
           const pad = { connected: true, id: 'made up', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
-          Object.assign(window, { pad })
-          navigator.getGamepads = () => /** @type {any} */ ([pad])
+          // When the page saw the right trigger down: with pictures that take long it sees it late, and only now and then.
+          Object.assign(window, { pad, pushed: [] })
+          navigator.getGamepads = () => {
+            if (pad.buttons[7].value) /** @type {any} */ (window).pushed.push(performance.now())
+            return /** @type {any} */ ([pad])
+          }
         })
         await t.open('comic')
         await t.page.evaluate(() => dispatchEvent(new Event('gamepadconnected')))
@@ -381,7 +385,19 @@ const PARTS = {
         assert.equal((await press(15)).page, 1)
         assert.equal((await press(5)).page, 3)
         assert.equal((await press(4)).page, 1)
-        s = await press(7, 500, 0.7)
+        /** The right trigger, until the page has seen it down for so long. @param {number} value @param {number} ms */
+        const trigger = async (value, ms) => {
+          const from = (await t.rest()).place
+          await t.page.evaluate((value) => Object.assign(window, { pushed: [] }) && void (/** @type {any} */ (window).pad.buttons[7] = { pressed: true, value }), value)
+          const seen = () => t.page.evaluate(() => (/** @type {any} */ (window).pushed.at(-1) ?? 0) - (/** @type {any} */ (window).pushed[0] ?? 0))
+          for (let i = 0; i < 400 && await seen() < ms; i++) await wait(20)
+          await t.page.evaluate(() => void (/** @type {any} */ (window).pad.buttons[7] = { pressed: false, value: 0 }))
+          const took = await seen()
+          await wait(60)
+          s = await t.rest()
+          return (s.place - from) / took * 1000
+        }
+        await trigger(0.7, 400)
         assert.ok(s.page > 5, `the trigger went to ${s.page}`)
         assert.ok((await press(2)).size > 2)
         assert.equal((await press(1)).size, 1)
@@ -390,6 +406,25 @@ const PARTS = {
         await t.page.evaluate(() => { /** @type {any} */ (window).pad.buttons[1] = { pressed: true, value: 1 } })
         await wait(200)
         assert.equal(await t.state(), undefined)
+        await t.page.evaluate(() => { /** @type {any} */ (window).pad.buttons[1] = { pressed: false, value: 0 } })
+        // As hard and for as long, it goes as far on a machine that draws five pictures a second.
+        const goes = async (/** @type {number} */ ms) => {
+          await t.open('manga')
+          await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(1))
+          const speed = await trigger(0.35, ms)
+          assert.ok(speed > 5 && s.place < s.openings - 1, `it went by ${speed} a second, to ${s.place} of ${s.openings}`)
+          await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
+          await wait(150)
+          return speed
+        }
+        const quick = await goes(700)
+        // The reader takes it when it opens.
+        await t.page.evaluate(() => {
+          const soon = window.requestAnimationFrame.bind(window)
+          window.requestAnimationFrame = (act) => window.setTimeout(() => soon(act), 200)
+        })
+        const slow = await goes(1400)
+        assert.ok(slow > quick * 0.7, `the trigger takes ${quick.toFixed(1)} openings a second, and with late pictures ${slow.toFixed(1)}`)
       })
       assert.deepEqual(t.wrong, [])
     } finally {
