@@ -61,6 +61,28 @@ test('a folder with audio is music: its covers, booklets and archives never beco
   assert.deepEqual([comics.volumes, comics.status().folders.map((f) => f.trouble)], [[], [null]], 'a folder of music alone has nothing wrong with it')
 })
 
+test('comics beside loose songs are comics, and what a disc has of its own is not', async () => {
+  const at = join(root, 'mixed')
+  const picture = (/** @type {string} */ path) => put(`mixed/${path}`, page)
+  await Promise.all([
+    // Loose in the folder chosen: a one-shot, and a disc somebody downloaded.
+    put('mixed/loose.mp3', 'x'), book('mixed/Night Tram.zip'), book('mixed/Album (320).zip', [['01.mp3', Buffer.from('x')]]), book('mixed/Booklet.zip'), picture('cover.jpg'),
+    // A folder of everything inside it.
+    put('mixed/Downloads/song.mp3', 'x'), book('mixed/Downloads/Lamp v01.zip'), book('mixed/Downloads/Lamp 002.zip'), picture('Downloads/Bolt Vol. 3/1.jpg'), picture('Downloads/Bolt Vol. 3/2.jpg'),
+    book('mixed/Downloads/Artist - Album 320.zip', [['01.mp3', Buffer.from('x')]]), picture('Downloads/folder.jpg'),
+    // A theme song in the folder of a series.
+    put('mixed/Sung/theme.mp3', 'x'), book('mixed/Sung/Sung 1.cbz'), book('mixed/Sung/Sung Special.zip'),
+    // A disc, with all that is its own.
+    put('mixed/Artist/Album/01.flac', 'x'), book('mixed/Artist/Album/Scans 2.zip'), book('mixed/Artist/Album/Album.zip'), put('mixed/Artist/Album/Digital Booklet 1.pdf', '%PDF-1.4'), put('mixed/Artist/Album/lyrics.pdf', '%PDF-1.4'),
+    picture('Artist/Album/CD 1/1.jpg'), picture('Artist/Album/Booklet vol 1/1.jpg'), picture('Artist/Album/Live 98/1.jpg')
+  ])
+  const comics = await openComics({ data: join(root, 'data-mixed') })
+  await comics.setFolders([at])
+  await comics.settled()
+  assert.deepEqual(comics.volumes.map((v) => [v.series, v.number]), [['Bolt', 3], ['Lamp', 1], ['Lamp', 2], ['Night Tram', null], ['Sung', 1], ['Sung Special', null]])
+  assert.deepEqual(comics.status().folders, [{ path: at, trouble: null, others: 0, broken: 0, cloud: 0 }], 'the downloaded discs are not comics that could not be opened')
+})
+
 test('volumes in order, each with its direction, and what is not opened is counted', async () => {
   const at = join(root, 'all')
   await Promise.all([
