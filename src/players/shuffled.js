@@ -21,6 +21,10 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
   const done = new Set()
   /** Every song of the collection that can sound, once it was asked for. @type {Promise<Song[]> | null} */
   let pool = null
+  /** The same, once they have all come. @type {Song[] | null} */
+  let gathered = null
+  /** Whether what is gone along is one disc, until the rest of the collection comes. */
+  let short = false
   /** Each order to play, or to shuffle, leaves the ones before behind. */
   let turn = 0
   /** @type {Promise<void> | null} */
@@ -33,6 +37,7 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
       const song = line?.songs[line.index]
       if (song && song.id === now.trackId) note(song)
       listener.changed(now)
+      if (short && !pending) void widen()
     }
   })
   /** Whether this one can: AIMP keeps its own order. */
@@ -49,32 +54,53 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
 
   const playable = async (/** @type {string} */ albumId) => (await player.songs?.(albumId).catch(() => null))?.filter((s) => !s.trouble) ?? []
 
+  async function gather() {
+    const ids = albums()
+    /** @type {Song[][]} */
+    const got = []
+    let next = 0
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, ids.length) }, async () => {
+      while (next < ids.length) {
+        const i = next++
+        got[i] = await playable(ids[i])
+      }
+    }))
+    return got.flat()
+  }
+
   function collection() {
-    pool ??= (async () => {
-      const ids = albums()
-      /** @type {Song[][]} */
-      const got = []
-      let next = 0
-      await Promise.all(Array.from({ length: Math.min(AT_ONCE, ids.length) }, async () => {
-        while (next < ids.length) {
-          const i = next++
-          got[i] = await playable(ids[i])
-        }
-      }))
-      const all = got.flat()
-      if (!all.length) pool = null // nothing came: it is asked for again the next time
+    if (pool) return pool
+    const mine = pool = gather().then((all) => {
+      if (pool !== mine) return all // the collection is another by now
+      if (all.length) gathered = all
+      else pool = null // nothing came: it is asked for again the next time
       return all
-    })()
-    return pool
+    })
+    return mine
+  }
+
+  /** The rest of the collection comes after the song that sounds, which began without waiting for it. */
+  async function widen() {
+    const mine = turn
+    const songs = await collection()
+    const line = player.line?.()
+    const now = line?.songs[line.index]
+    if (mine !== turn || !short || !now || !songs.length) return
+    short = false
+    if (songs.every((s) => done.has(s.id))) done.clear()
+    done.add(now.id)
+    const next = lineUp(songs, heard, now, done, random)
+    player.follow?.(next.songs, next.index)
   }
 
   /** The line for the disc that is put on. @type {import('./player.js').Order} */
-  async function order(disc, asked) {
-    const base = mode === 'all' ? await collection() : disc
-    const songs = base.length ? base : disc
+  function order(disc, asked) {
+    // On a telephone each file is looked at, and in a large collection that takes longer than anyone waits for a song.
+    short = mode === 'all' && !gathered
+    const songs = (mode === 'all' && gathered) || disc
     // A song that was not named is one the round has not had. Among the whole collection, a disc's round is not over with it.
     const next = asked ?? /** @type {Song} */ (firstOf(disc, mode === 'all' ? new Set(done) : done, random))
-    if (songs.every((s) => done.has(s.id))) done.clear()
+    if (!short && songs.every((s) => done.has(s.id))) done.clear()
     return lineUp(songs, heard, next, done, random)
   }
 
@@ -84,11 +110,16 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
     shuffle: () => (shuffles ? mode : 'off'),
     /** @param {string} albumId @param {string} [trackId] */
     play(albumId, trackId) {
-      turn++
+      const mine = ++turn
+      short = false
       player.queueAll?.(mode === 'all')
       const playing = Promise.resolve(!shuffles || mode === 'off' ? player.play(albumId, trackId) : player.play(albumId, trackId, order))
       pending = playing
-      void playing.then(() => { if (pending === playing) pending = null }, () => { if (pending === playing) pending = null })
+      const over = () => {
+        if (pending === playing) pending = null
+        if (short && mine === turn) void widen()
+      }
+      void playing.then(over, over)
       return playing
     },
     /** The choice. What sounds goes on, and what comes after it follows the new one. @param {import('../shuffle.js').Mode} to */
@@ -98,6 +129,7 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
       player.queueAll?.(to === 'all')
       mode = to
       done.clear()
+      short = false
       const mine = ++turn
       if (pending) await pending.catch(() => {})
       if (mine !== turn) return
@@ -124,6 +156,6 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
       if (mine === turn) player.follow?.(next.songs, next.index)
     },
     /** The collection is not what it was. */
-    forget: () => { pool = null }
+    forget: () => { pool = gathered = null }
   }
 }
