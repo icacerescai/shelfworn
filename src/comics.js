@@ -1,7 +1,6 @@
 // The comics and manga on the shelf: which there are, the covers they wear, taking one out to the hand, where it is turned
 // and looked at shut, opening it until it is the open book of the reader, and back the same way. It is only loaded when there are some, and it knows nothing of the discs.
 import { Box3, Quaternion, Scene, Vector3 } from 'three'
-import { seeded } from './art.js'
 import { bookPictureOf, openBookReader } from './book-open.js'
 import { fill } from './library.js'
 import { openingsOf, openingWith, startOf } from './reader/book.js'
@@ -9,11 +8,11 @@ import { createKeep } from './reader/keep.js'
 import { paperIn, TASTES } from './reader/light.js'
 import { createOpener } from './reader/opener.js'
 import { createPaper } from './reader/paper.js'
-import { insideOf, letGo, outsideOf, shapeOf } from './volume/dress.js'
+import { insideOf, nameCover, outsideOf, shapeOf } from './volume/dress.js'
 import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
 import { standing, stepThickness } from './volume/stand.js'
-import { createVolumeObject } from './volume/volume.js'
+import { createVolumeObject, makeTexture } from './volume/volume.js'
 
 /** @typedef {import('./art.js').Album} Album */
 /** @typedef {import('./stage.js').Placed} Placed */
@@ -31,6 +30,9 @@ import { createVolumeObject } from './volume/volume.js'
  * `print`: the pages it is open at, for its paper.
  * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, shuts: boolean, lands: boolean, comes: () => void }} Out `shuts`, `lands`: it has been heard to shut, and to go back in
  */
+
+/** All that one is made of, once it has been drawn. @typedef {{ item: Item, body: import('./volume/metrics.js').Volume & { rtl: boolean }, outside: Outside, marks?: import('./worn.js').VolumeWearPixels }} Dressed */
+/** @typedef {Record<'front' | 'spine' | 'back' | 'paper', import('./volume/dress.js').Picture>} Outside */
 
 /** A bound volume with a square glued spine from so many pages on. */
 const BOUND = GLUED_PAGES
@@ -59,11 +61,11 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 
 /**
  * @param {{
- *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
+ *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, send: (texture: import('three').DataTexture) => Promise<void>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
  *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, heard?: () => number
- * }} page `stage`: it is only asked for once there is something to draw; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
+ * }} page `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */
-export async function createComics({ stage, handheld, wake, words, language, still, music, moved, turned, covered, kept, failed, heard = () => 1 }) {
+export async function createComics({ stage, send, handheld, wake, words, language, still, music, moved, turned, covered, kept, failed, heard = () => 1 }) {
   const keep = createKeep()
   /** Which way the person said that a series is read. @type {Map<string, boolean>} */
   const said = await keep.all('rtl:').catch(() => new Map())
@@ -137,7 +139,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   /** @type {Worker | null} */
   let wearWorker = null
   let wearJob = 0
-  /** @type {Map<number, { done: (pixels: import('./worn.js').VolumeWearPixels) => void, fail: (error: Error) => void }>} */
+  /** @type {Map<number, { done: (made: any) => void, fail: (error: Error) => void }>} */
   const wearJobs = new Map()
   /** @param {Shelved} volume @returns {Promise<import('./worn.js').VolumeWearPixels>} */
   async function marksOf(volume) {
@@ -150,14 +152,16 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     return pixels
   }
   /** @param {Shelved} volume @param {boolean} rtl @returns {Promise<import('./worn.js').VolumeWearPixels>} */
-  function marksMade(volume, rtl) {
+  const marksMade = (volume, rtl) => madeApart({ id: volume.id, rtl })
+  /** @param {object} what @param {Transferable[]} [given] @returns {Promise<any>} */
+  function madeApart(what, given = []) {
     if (!wearWorker) {
       wearWorker = new Worker('/src/volume/wear-worker.js', { type: 'module' })
       wearWorker.onmessage = ({ data }) => {
         const waiting = wearJobs.get(data.job)
         wearJobs.delete(data.job)
         if (data.error) waiting?.fail(new Error(data.error))
-        else waiting?.done(data.pixels)
+        else waiting?.done(data.made)
       }
       wearWorker.onerror = () => {
         for (const job of wearJobs.values()) job.fail(new Error('volume wear worker'))
@@ -169,7 +173,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     return new Promise((done, fail) => {
       const job = ++wearJob
       wearJobs.set(job, { done, fail })
-      wearWorker?.postMessage({ job, id: volume.id, rtl })
+      wearWorker?.postMessage({ job, ...what }, given)
     })
   }
 
@@ -184,8 +188,10 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   // --- The volumes, made as they come near ---------------------------------------------------------------------
   /** @type {Map<string, Made>} */
   const objects = new Map()
-  /** Covers that have come, for their volumes to be made one with each picture. @type {Map<string, { cover: ImageBitmap, item: Item, marks: import('./worn.js').VolumeWearPixels }>} */
+  /** Those that have been drawn, for their volumes to be made one with each picture. @type {Map<string, Dressed>} */
   const waiting = new Map()
+  /** And those with only their name, that waits for them no longer than until their cover comes. @type {Map<string, Dressed>} */
+  const names = new Map()
   /** @type {Set<string>} */
   const coming = new Set()
   /** Those whose cover cannot be seen: they keep the plain one. @type {Set<string>} */
@@ -198,6 +204,9 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   let ahead = []
   /** Whether the last picture had volumes in it. Only then is one made with each: behind a disc taken out, or with the music shown, nobody makes them, and there is nothing to draw for. */
   let shows = false
+  /** What a volume is drawn from, besides the way it is read: another file, or kind, is another volume. @param {Item} item */
+  const saysOf = ({ volume }) => `${volume.mark}:${volume.pages ?? ''}:${volume.kind ?? ''}`
+  const isNear = (/** @type {Item} */ { id }) => near.some((i) => i.id === id) || ahead.some((i) => i.id === id)
   /** Whether it was made for the other way or another page count. @param {Item} item */
   const isStale = (item) => {
     const made = objects.get(item.id)
@@ -222,9 +231,8 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   async function fit(item) {
     if (document.hidden) return
     if (objects.has(item.id) && !isStale(item)) return
-    const [cover, marks] = await Promise.all([coverOf(item.volume), safeMarks(item.volume)]).catch(() => [null, null])
-    if (cover && marks && !document.hidden) put(item.id, make(item, cover, !handheld, marks))
-    cover?.close()
+    const dressed = await dressedOf(item).catch(() => null)
+    if (dressed && !document.hidden) put(item.id, make(dressed))
     wake()
   }
 
@@ -235,18 +243,38 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const series = volume.mode === 'text' ? volume.title || volume.series : volume.series
     return { ...volume, series, rtl: Boolean(rtl), at: 0, kind: kindOf(volume, rtl), shape: shapeOf(cover) }
   }
-  /** @param {{ volume: Shelved }} item @param {CanvasImageSource & { width: number, height: number }} cover @param {boolean} [fine] @param {import('./worn.js').VolumeWearPixels} [marks] @returns {Made} */
-  function make({ volume }, cover, fine = !handheld, marks) {
-    const it = bodyOf(volume, cover)
+  /**
+   * What it wears outside, drawn away from the page: a cover and a back as large as these hold back every picture they are drawn in.
+   * @param {ReturnType<typeof bodyOf>} volume @param {number} across pixels @param {ImageBitmap | null} picture its cover, which is given away; without one it has its name @param {string} [title] @returns {Promise<Outside>}
+   */
+  const outsideMade = (volume, across, picture, title = '') => madeApart({ dress: { volume, size: metricsOf(volume), across, picture, name: { series: volume.series, title } } }, picture ? [picture] : [])
+  /** @param {Item} item @param {() => void} [opened] its cover is there, and what is left is to draw it @returns {Promise<Dressed>} */
+  async function dressedOf(item, opened = () => {}) {
+    const { volume } = item
+    const [cover, marks] = await Promise.all([coverOf(volume), safeMarks(volume)])
+    opened()
+    const body = bodyOf(volume, cover)
+    const outside = await outsideMade(body, WIDE, cover).catch(async (error) => {
+      console.warn(String(error)) // without the worker it is drawn here
+      const again = await coverOf(volume)
+      const outside = outsideOf(body, again, metricsOf(body), WIDE)
+      again.close()
+      return outside
+    })
+    return { item, body, outside, marks }
+  }
+  /** The card has it: here it would take as much again, for as long as the volume is made. @param {import('three').DataTexture} texture */
+  const letGo = ({ image: { width, height }, source }) => void (source.data = { data: null, width, height })
+  /** @param {{ body: Dressed['body'], outside: Outside, marks?: Dressed['marks'] }} dressed @param {boolean} [fine] @returns {Made} */
+  function make({ body: it, outside, marks }, fine = !handheld) {
     const size = metricsOf(it)
-    const outside = outsideOf(it, cover, size, WIDE, size.binding === 'stapled')
     const inside = insideOf(it, outside.paper)
     const sent = { ok: true }
     const upload = (/** @type {import('three').Texture} */ tex) => {
       if (!stage().upload(tex)) sent.ok = false
+      else if ('isDataTexture' in tex) letGo(/** @type {import('three').DataTexture} */ (tex))
     }
     const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
-    if (sent.ok) letGo(outside)
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
       const alone = new Scene()
       alone.matrixWorldAutoUpdate = false
@@ -262,24 +290,44 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   const plain = new Map()
   /** @param {Shelved} volume @param {boolean} [fine] */
   function plainFor(volume, fine) {
-    const rtl = rtlOf(volume)
-    const kind = kindOf(volume, rtl)
-    const key = `${kind} ${rtl} ${fine}`
+    const key = plainKey(volume, fine)
     const was = plain.get(key)
     if (was) return was
+    const { body, paper } = plainBody(volume, key)
+    const it = make({ body, outside: outsideOf(body, paper, metricsOf(body), WIDE) }, fine)
+    plain.set(key, it)
+    return it
+  }
+  /** The same, drawn away from the page: for before one is needed. @param {Shelved} volume @param {boolean} [fine] */
+  async function plainAhead(volume, fine) {
+    const key = plainKey(volume, fine)
+    if (!plain.has(key)) {
+      const { body, paper } = plainBody(volume, key)
+      const outside = await outsideMade(body, WIDE, await createImageBitmap(paper)).catch(() => null)
+      if (outside && !plain.has(key)) plain.set(key, make({ body, outside }, fine))
+    }
+    return plainFor(volume, fine)
+  }
+  /** @param {Shelved} volume @param {boolean} [fine] */
+  function plainKey(volume, fine) {
+    const rtl = rtlOf(volume)
+    return `${kindOf(volume, rtl)} ${rtl} ${fine}`
+  }
+  /** @param {Shelved} volume @param {string} key */
+  function plainBody(volume, key) {
+    const rtl = rtlOf(volume)
+    const kind = kindOf(volume, rtl)
     const paper = Object.assign(document.createElement('canvas'), { width: 8, height: 12 })
     const g = /** @type {CanvasRenderingContext2D} */ (paper.getContext('2d'))
     g.fillStyle = 'rgb(116 110 104)'
     g.fillRect(0, 0, 8, 12)
-    const it = make({ volume: { ...volume, id: key, series: '', number: null, title: '', rtl, pages: kind === 'comic' ? 32 : 190 } }, paper, fine)
-    plain.set(key, it)
-    return it
+    const body = bodyOf({ ...volume, id: key, series: '', number: null, title: '', rtl, pages: kind === 'comic' ? 32 : 190 }, paper)
+    return { body, paper }
   }
   /** The ones with only their names, for as long as their covers cannot be seen, or are late. @type {Map<string, Made>} */
   const named = new Map()
   /** Since when a volume in the picture has been without its cover. @type {Map<string, number>} */
   const since = new Map()
-  let mayName = true
   /** What stands in the place of a volume that has no cover: never without its name for long. @param {Item} item @returns {Made} */
   function standIn(item) {
     const was = named.get(item.id)
@@ -287,31 +335,21 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     const now = performance.now()
     if (!since.has(item.id)) since.set(item.id, now)
     if (!blind.has(item.id) && now - /** @type {number} */ (since.get(item.id)) < LATE) return plainFor(item.volume)
-    // One in each picture: more would hold it back.
-    if (!mayName || document.hidden) return plainFor(item.volume)
-    mayName = false
-    const it = make(item, nameCover(item))
-    named.set(item.id, it)
-    return it
+    if (!document.hidden && !names.has(item.id) && !naming.size) void nameOf(item)
+    return plainFor(item.volume)
   }
+  /** Those whose names are being drawn. @type {Set<string>} */
+  const naming = new Set()
   /** @param {Item} item */
-  function nameCover({ volume, title }) {
-    const c = Object.assign(document.createElement('canvas'), { width: WIDE, height: Math.round(WIDE * 1.53) })
-    const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'))
-    g.fillStyle = `hsl(${Math.round(seeded(volume.series)() * 360)} 16% 27%)`
-    g.fillRect(0, 0, c.width, c.height)
-    g.fillStyle = 'rgb(236 229 214)'
-    const size = Math.round(WIDE * 0.095)
-    g.font = `700 ${size}px "Schibsted Grotesk", system-ui, sans-serif`
-    /** @type {string[]} */
-    const lines = ['']
-    for (const word of title.split(/\s+/)) {
-      const longer = `${lines[lines.length - 1]} ${word}`.trim()
-      if (g.measureText(longer).width > WIDE * 0.8 && lines[lines.length - 1]) lines.push(word)
-      else lines[lines.length - 1] = longer
-    }
-    lines.slice(0, 6).forEach((line, i) => g.fillText(line, WIDE * 0.1, WIDE * 0.24 + i * size * 1.18, WIDE * 0.8))
-    return c
+  async function nameOf(item) {
+    naming.add(item.id)
+    const body = bodyOf(item.volume, { width: WIDE, height: Math.round(WIDE * 1.53) })
+    const outside = await outsideMade(body, WIDE, null, item.title).catch(() => outsideOf(body, nameCover({ series: body.series, title: item.title }, WIDE), metricsOf(body), WIDE))
+    naming.delete(item.id)
+    // Its cover may have come before its name was drawn.
+    if (objects.has(item.id) || waiting.has(item.id) || !isNear(item)) return
+    names.set(item.id, { item, body, outside })
+    wake()
   }
   /** @param {string} id */
   function drop(id) {
@@ -320,6 +358,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       each.delete(id)
     }
     since.delete(id)
+    names.delete(id)
   }
   /** Lets go of the ones seen longest ago. @param {ReadonlySet<string>} stay @param {number} most how many more than those */
   function trim(stay, most) {
@@ -331,24 +370,36 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   }
 
   const AT_ONCE = handheld ? 2 : 4
+  let opening = 0
   async function bring() {
-    if (document.hidden || coming.size >= AT_ONCE) return
+    if (document.hidden || opening >= AT_ONCE) return
     const item = [...near, ...ahead].find((i) => (!objects.has(i.id) || isStale(i)) && !waiting.has(i.id) && !coming.has(i.id) && !blind.has(i.id))
     if (!item) return
     coming.add(item.id)
+    opening++
+    let open = false
+    const opened = () => {
+      if (open) return
+      open = true
+      opening--
+      void bring()
+    }
     void bring()
     try {
-      const [cover, marks] = await Promise.all([coverOf(item.volume), safeMarks(item.volume)])
-      if ([...near, ...ahead].some((i) => i.id === item.id)) {
-        waiting.set(item.id, { cover, item, marks })
+      const dressed = await dressedOf(item, opened)
+      // One that was left behind is kept, for when it is come to again.
+      if (near.length) {
+        names.delete(item.id)
+        waiting.set(item.id, dressed)
         wake()
-      } else cover.close() // it is kept, for when it is come to again
+      }
     } catch (error) {
       console.warn(String(error))
       blind.add(item.id)
       misses.set(stampOf(item.volume), (misses.get(stampOf(item.volume)) ?? 0) + 1)
     }
     coming.delete(item.id)
+    opened()
     settled.add(stampOf(item.volume))
     void bring()
     later()
@@ -436,14 +487,25 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   /** Makes one of those whose cover has come: all at once would hold the picture back. @returns {boolean} whether there are more */
   function makeOne() {
     if (document.hidden) return false
-    for (const [id, { cover, item, marks }] of waiting) {
+    // Those in the picture before those that were passed by.
+    for (const id of [...near.map((i) => i.id), ...waiting.keys()]) {
+      const dressed = waiting.get(id)
+      if (!dressed) continue
       waiting.delete(id)
       const now = items.find((i) => i.id === id)
-      if (now && now.volume.mark === item.volume.mark) put(id, make(now, cover, !handheld, marks))
-      cover.close()
+      // One that is read the other way since then, or is another file, is drawn again.
+      if (!now || saysOf(now) !== saysOf(dressed.item) || dressed.body.rtl !== Boolean(rtlOf(now.volume))) continue
+      put(id, make(dressed))
+      return waiting.size + names.size > 0
+    }
+    // Only when no cover waits: a name is what stands there meanwhile.
+    for (const [id, dressed] of names) {
+      names.delete(id)
+      if (objects.has(id) || !isNear(dressed.item)) continue
+      named.set(id, make(dressed))
       break
     }
-    return waiting.size > 0
+    return names.size > 0
   }
 
   /** The program they are drawn with is made before the first is seen. */
@@ -452,12 +514,15 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   function warmUp() {
     if (warming || !items.length || document.hidden) return
     warming = true
-    const { scene, shadow } = plainFor(items[0].volume)
-    // The fine cover is compiled before a person can take a volume out.
+    const kinds = [...new Map(items.map(({ volume }) => [plainKey(volume), volume])).values()]
     void (async () => {
+      const [{ scene, shadow }] = await Promise.all(kinds.map((volume) => plainAhead(volume)))
       await stage().prepare(scene)
       await stage().prepare(shadow)
-      if (handheld) await stage().prepare(plainFor(items[0].volume, true).scene)
+      // The fine cover is compiled before a person can take a volume out.
+      const fine = await plainAhead(items[0].volume, true)
+      fine.object.setFine(true) // the inside of the cover too, which only this makes fine
+      await stage().prepare(fine.scene)
     })().catch(() => {}).then(() => {
       warm = true
       wake()
@@ -567,15 +632,21 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     o.near = 'coming'
     try {
       const { small: cover } = await decode({ ...none, data: (await pageOf(o.item.volume, 0)).data, cover: NEAR })
-      const it = objects.get(o.item.id)
-      if (cover && it && !over(o) && !document.hidden) {
-        const outside = outsideOf(bodyOf(o.item.volume, cover), cover, it.object.metrics, NEAR, it.object.metrics.binding === 'stapled')
-        it.object.setCover(outside)
-        if (it.sent.ok) letGo(outside)
-        o.near = 'yes'
-        wake()
+      const outside = cover && await outsideMade(bodyOf(o.item.volume, cover), NEAR, cover)
+      if (outside && !over(o) && !document.hidden) {
+        // A little with each picture, as it comes to the hand.
+        const { anisotropy } = stage()
+        const [front, spine, back] = [outside.front, outside.spine, outside.back].map((p) => makeTexture(p, anisotropy))
+        const all = /** @type {import('three').DataTexture[]} */ ([front, spine, back])
+        await Promise.all(all.map((t) => send(t)))
+        const it = objects.get(o.item.id)
+        if (it && !over(o) && !document.hidden) {
+          all.forEach(letGo)
+          it.object.setCover({ front, spine, back })
+          o.near = 'yes'
+          wake()
+        } else for (const t of all) t.dispose()
       }
-      cover?.close()
     } catch (error) {
       console.warn(String(error)) // the shelf's stays
     }
@@ -827,7 +898,7 @@ export async function createComics({ stage, handheld, wake, words, language, sti
   }
   /** Moves them on. @param {number} dt @returns {boolean} whether something is on its way */
   function step(dt) {
-    let moving = shows && waiting.size > 0
+    let moving = shows && waiting.size + names.size > 0
     shows = false
     for (const entry of shown.values()) {
       if (stepThickness(entry, entry.target, dt, still())) moving = true
@@ -872,11 +943,11 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     get items() { return items },
     /** @param {Shelved[]} shelf */
     set(shelf) {
-      const stamp = (/** @type {Item} */ i) => `${i.volume.mark}:${i.volume.pages ?? ''}:${i.volume.kind ?? ''}`
-      const was = new Map(items.map((i) => [i.id, stamp(i)]))
+      const was = new Map(items.map((i) => [i.id, saysOf(i)]))
       items = shelf.map(itemOf)
       if (items.length) setTimeout(paper.prepare, 1500) // after what is seen
-      const now = new Map(items.map((i) => [i.id, stamp(i)]))
+      if (items.length) setTimeout(warmUp, 1500) // and before they are asked for
+      const now = new Map(items.map((i) => [i.id, saysOf(i)]))
       for (const item of items) {
         const target = targetThickness(item.volume)
         const entry = shown.get(item.id)
@@ -898,7 +969,6 @@ export async function createComics({ stage, handheld, wake, words, language, sti
       near = all
       ahead = next
       shows = true
-      mayName = true
       warmUp()
       if (makeOne()) wake()
       void bring()
@@ -908,8 +978,8 @@ export async function createComics({ stage, handheld, wake, words, language, sti
     /** The shelf shows none of them from now on: what was still to come for it is let go. */
     leave() {
       near = ahead = []
-      for (const { cover } of waiting.values()) cover.close()
       waiting.clear()
+      names.clear()
       later()
     },
     step,
