@@ -313,6 +313,7 @@ try {
     await wait(1500)
     await shot('folders-1-panel')
     say(`the panel says: ${JSON.stringify(await lines())}`)
+    holds(await page(() => [...document.querySelectorAll('#folders label')].every((label) => Number(label.querySelector('span')?.getBoundingClientRect().width) > label.getBoundingClientRect().width * 0.3)), 'what is said of a folder leaves room for its name')
     await shell('input keyevent 4')
     await wait(800)
 
@@ -337,12 +338,18 @@ try {
 
     // One is taken away, and then all.
     await panel()
-    await page(() => { for (const box of /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('#folders input'))) if (/Books|More/.test(box.closest('li')?.textContent ?? '')) box.click() })
+    // The list is made again at each tick.
+    const untick = (/** @type {string} */ which) => page((/** @type {string} */ which) => {
+      const next = () => /** @type {HTMLInputElement | undefined} */ ([...document.querySelectorAll('#folders li')].find((li) => li.textContent?.includes(which) && li.querySelector('input')?.checked)?.querySelector('input'))
+      for (let box = next(); box; box = next()) box.click()
+    }, which)
+    await untick('Books')
+    await untick('More')
     await page(() => document.getElementById('done')?.click())
     await wait(5000)
     say(`with the others taken away: music ${JSON.stringify((await library('/api/library')).folders.map((/** @type {any} */ f) => f.path))}, books ${JSON.stringify((await library('/api/comics')).folders.map((/** @type {any} */ f) => f.path))}`)
     if (!(await state()).dialog) await panel()
-    await page(() => document.querySelectorAll('#folders input').forEach((box) => /** @type {HTMLInputElement} */ (box).checked && /** @type {HTMLInputElement} */ (box).click()))
+    await untick('')
     await wait(500)
     say(`the last folder of music ${await page(() => document.getElementById('done')?.hasAttribute('disabled')) ? 'cannot' : 'can'} be taken away`)
     await shot('folders-3-none')
