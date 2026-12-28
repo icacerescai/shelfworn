@@ -316,14 +316,14 @@ const coverAt = async (address) => {
   if (!answer.ok) throw new Error(`${address}: ${answer.status}`)
   return answer.blob()
 }
-/** Tells what is behind what is in front. @param {number} dt */
+/** Tells what is behind what is in front. @param {number} dt @returns {boolean} whether it changes yet */
 function lookBehind(dt) {
-  if (!backdrop) return 'still'
+  if (!backdrop) return false
   const front = state.chosen?.album ?? rows.album(Math.round(state.goal))
   const volume = volumeOf(front)?.volume
   return backdrop.look({
     id: front?.id ?? '', cover: volume && comics ? () => /** @type {NonNullable<typeof comics>} */ (comics).coverOf(volume) : front?.hasCover ? () => coverAt(`/api/cover/${front.id}${away ? '?size=512' : ''}`) : null,
-    travel: state.goal - state.scroll, still: restful.matches, dark: Boolean(serpent.here()), near: Boolean(state.chosen || comics?.holds()), plays: now.playing,
+    travel: state.goal - state.scroll, still: restful.matches, dark: Boolean(serpent.here()), near: Boolean(state.chosen || comics?.holds()),
     width: canvas.clientWidth, height: canvas.clientHeight
   }, dt)
 }
@@ -1764,17 +1764,12 @@ const WORKS = 9
 /** Only the light behind the shelf changes, which takes seconds: half the pictures of a usual screen are as smooth, and half the work. */
 let slowly = false
 const SLOW = 30
-/** The lights that breathe with the music change so little that ten times a second are smooth. When they last did. */
-const BREATHES = 100
-let breathed = 0
-/** What the room did in the last picture. @type {'still' | 'breathes' | 'changes'} */
-let behindIs = 'still'
 /** The last intervals between frames, in milliseconds. @type {number[]} */
 const frames = []
 
 function frame(/** @type {number} */ t) {
   // Fewer pictures than the screen has: this one is left for the next turn.
-  if (capped(t) || (slowly && before && t - before < (behindIs === 'breathes' ? BREATHES : SLOW))) {
+  if (capped(t) || (slowly && before && t - before < SLOW)) {
     next = requestAnimationFrame(frame)
     return
   }
@@ -1789,14 +1784,11 @@ function frame(/** @type {number} */ t) {
   scratch.look(Boolean(state.chosen?.opening && now.albumId === state.chosen.album.id))
   touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats, thing: rows.album(Math.round(state.goal)) })
   if (!moving && document.title !== caption) document.title = caption
-  behindIs = lookBehind(dt)
-  const turnsBehind = behindIs === 'changes'
-  const breathes = behindIs === 'breathes' && t - breathed >= BREATHES - 8
-  if (breathes) breathed = t
+  const turnsBehind = lookBehind(dt)
   calm = moving || turnsBehind || discs === 'changing' ? 0 : calm + 1
   syncRoom()
   const from = performance.now()
-  render(calm > 2 && !breathes)
+  render(calm > 2)
   stage.feed(MOVING)
   // Only whole pictures say what the card can do, and not the first after a rest.
   const was = quality.level()
@@ -1818,9 +1810,9 @@ function frame(/** @type {number} */ t) {
   }
   lastWhole = calm <= 2 ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
-  slowly = behindIs !== 'still' && !emptied && !moving && !turning && !stage.light() && !glass.changing()
+  slowly = turnsBehind && !emptied && !moving && !turning && !stage.light() && !glass.changing()
   if (slowly) lastWhole = 0 // it waits on purpose: it says nothing of the card
-  const more = (emptied || moving || behindIs !== 'still' || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader
+  const more = (emptied || moving || turnsBehind || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader
   if (covered) behind(more)
   else if (more) next = requestAnimationFrame(frame)
   else rest()

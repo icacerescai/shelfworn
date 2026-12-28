@@ -69,12 +69,12 @@ async function roomWith(t, covers) {
   const room = createBackdrop({ id: 'room', stage: { behind() {}, renderer }, full: new BufferGeometry(), wake() {} })
   /** @param {string} [name] of which light */
   const light = (name = 'cover') => room.lamps().find((l) => l.light.name === name)?.now.toArray() ?? [0, 0, 0]
-  let says = 'still'
-  /** @param {number} n which cover is in front @param {{ travel?: number, still?: boolean, seconds?: number, plays?: boolean, of?: string }} [how] @returns {Promise<number[][]>} the light in each picture */
-  const stay = async (n, { travel = 0, still = false, seconds = 1, plays = false, of = 'cover' } = {}) => {
+  let says = false
+  /** @param {number} n which cover is in front @param {{ travel?: number, still?: boolean, seconds?: number, of?: string }} [how] @returns {Promise<number[][]>} the light in each picture */
+  const stay = async (n, { travel = 0, still = false, seconds = 1, of = 'cover' } = {}) => {
     const seen = []
     for (let i = 0; i < Math.round(seconds * 60); i++) {
-      says = room.look({ id: String(n), cover: async () => /** @type {any} */ (covers[n] ?? assert.fail('it has none')), travel, still, plays, width: 1600, height: 900 }, 1 / 60)
+      says = room.look({ id: String(n), cover: async () => /** @type {any} */ (covers[n] ?? assert.fail('it has none')), travel, still, width: 1600, height: 900 }, 1 / 60)
       seen.push(light(of))
       clock += 1000 / 60
       await new Promise((then) => setImmediate(then))
@@ -99,9 +99,9 @@ test('the room does not blink while the shelf runs, and turns slowly to where it
   const pink = light()
   const whole = Math.hypot(...pink.map((/** @type {number} */ v, /** @type {number} */ c) => v - green[c]))
   const steps = way.slice(1).map((now, i) => Math.hypot(...now.map((v, c) => v - way[i][c])) / whole)
-  assert.ok(Math.max(...steps) < 0.03, `the largest step: ${Math.max(...steps)}`)
+  assert.ok(Math.max(...steps) < 0.045, `the largest step: ${Math.max(...steps)}`)
   const half = way.findIndex((now) => now[0] > (green[0] + pink[0]) / 2) / 60
-  assert.ok(half > 0.6 && half < 1.4, `half way after ${half} s`)
+  assert.ok(half > 0.35 && half < 0.8, `half way after ${half} s`)
 })
 
 test('the room goes along with the shelf without a hop, however far the shelf is sent at once, and comes back to rest', async (t) => {
@@ -110,7 +110,7 @@ test('the room goes along with the shelf without a hop, however far the shelf is
   for (let i = 0; i < 600; i++) {
     if (i === 30) travel = 14
     const was = part()
-    moving = look(travel) !== 'still'
+    moving = look(travel)
     most = Math.max(most, Math.abs(part() - was) * 1600)
     travel *= Math.exp(-9 / 60)
     if (travel < 0.001) travel = 0
@@ -158,34 +158,22 @@ test('the colour goes from lamp to lamp, the nearest first, and none is left beh
   }
   const order = [...LIGHTS].sort((a, b) => a.after - b.after).map(({ name }) => half[name])
   assert.deepEqual(order, [...order].sort((a, b) => a - b), JSON.stringify(half))
-  assert.ok(half.lamp - half.cover > 30 && half.town < 200, JSON.stringify(half))
+  assert.ok(half.lamp - half.cover > 7 && half.town < 60, JSON.stringify(half))
   const moon = light('window')
   assert.ok(moon[2] > moon[0] * 2, `the moon is blue: ${moon}`)
 })
 
-test('the small lights breathe only while something sounds, slowly, and then the room rests', async (t) => {
-  const { stay, room, says, added } = await roomWith(t, [PINK])
-  await stay(0, { seconds: 5 })
-  assert.equal(says(), 'still')
+test('a second and a half after a cover comes to the front all the room has its colour, and then it adds nothing more', async (t) => {
+  const { stay, room, says, added } = await roomWith(t, [GREEN, PINK])
+  await stay(1, { seconds: 0.6 })
+  await stay(0, { seconds: 3 })
+  assert.equal(says(), false)
+  await stay(1, { seconds: 1.2 })
+  assert.equal(says(), true, 'the last of them are on their way')
+  await stay(1, { seconds: 0.4 })
+  assert.equal(says(), false)
+  assert.ok(room.settled())
   const before = added()
-  await stay(0, { seconds: 2 })
-  assert.equal(added(), before, 'a still room adds nothing')
-  const breaths = () => /** @type {any} */ (room.adding()).uniforms.uHow.value.map((/** @type {any} */ v) => v.z)
-  let was = breaths()
-  const lowest = [...was], highest = [...was]
-  for (let i = 0; i < 60 * 25; i++) {
-    await stay(0, { seconds: 1 / 60, plays: true })
-    breaths().forEach((/** @type {number} */ v, /** @type {number} */ k) => {
-      assert.ok(Math.abs(v - was[k]) <= 0.006 * v + 1e-9, 'no flash')
-      lowest[k] = Math.min(lowest[k], v)
-      highest[k] = Math.max(highest[k], v)
-    })
-    was = breaths()
-  }
-  assert.equal(says(), 'breathes')
-  LIGHTS.forEach(({ name, breathes }, k) => assert.equal(highest[k] / lowest[k] > 1.4, Boolean(breathes), name))
-  await stay(0, { seconds: 5 })
-  assert.equal(says(), 'still')
-  await stay(0, { seconds: 1, plays: true, still: true })
-  assert.equal(says(), 'still', 'who asked for less motion has none')
+  await stay(1, { seconds: 2 })
+  assert.equal(added(), before)
 })

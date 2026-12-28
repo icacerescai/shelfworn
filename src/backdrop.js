@@ -1,7 +1,7 @@
 // What is behind the shelf: nothing, which is the page's own colour, or one of the backgrounds of the list below. It is one triangle under
 // the cases, with one look at a small picture that was blurred beforehand (tools/backdrops), so there is no blur to work out while the shelf
 // moves; and it asks for pictures only while the shelf moves or its own lights change: a still shelf costs nothing, as with none.
-import { DataTexture, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector3, WebGLRenderTarget } from 'three'
+import { DataTexture, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector3, WebGLRenderTarget } from 'three'
 import { DAYLIGHTS, LIGHTS, RANGE } from './room-lights.js'
 import { CREAM, isLight, lit } from './theme.js'
 
@@ -25,15 +25,11 @@ export const backgroundFrom = (kept) => BACKGROUNDS.find((b) => b.id === kept)?.
 export const SIDE = 32
 /** Milliseconds a cover is in front before it is asked for: those that a throw goes past are not. */
 const STAYS = 140
-/** Milliseconds it has to stay in front before the room turns to it, and how fast each light does: in 2.5 seconds it is there. */
-const RESTS = 320
-const EASES = 3
+/** Milliseconds it has to stay in front before the room turns to it, and how fast each light does: a second and a half after it came to the front all is there. */
+const RESTS = 240
+const EASES = 6
 /** And how fast the room goes along with the shelf. */
 const SWAYS = 5
-/** Seconds the small lights take to begin to breathe, and to stop. */
-const CALMS = 3
-/** How much of a light its breath takes, at the most. */
-const BREATH = 0.35
 const SHAPES = { wide: 16 / 9, tall: 184 / 400 }
 
 const toLight = (/** @type {number} */ v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -91,25 +87,21 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0
 const TOGETHER = (many, range) => /* glsl */ `
 uniform sampler2D uLights;  // one over another, the first at the top
 uniform vec3 uTint[${many}];
-uniform vec3 uHow[${many}]; // how much of its own colour what it lights keeps, how bright its picture is written, and how much of it its breath leaves
+uniform vec2 uHow[${many}]; // how much of its own colour what it lights keeps, and how bright its picture is written
 uniform float uHigh;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   vec3 all = vec3(0.0);
-  vec2 breath = vec2(1e-5);
   for (int i = 0; i < ${many}; i++) {
     vec3 c = texelFetch(uLights, ivec2(at.x, at.y + (${many - 1} - i) * int(uHigh)), 0).rgb;
     // As tools/backdrops/make.mjs folded it to fit: a lamp is many times brighter than what it lights.
     float most = max(c.r, max(c.g, c.b));
     c *= most > 0.0 ? -${RANGE.toFixed(2)} * log(1.0 - min(most, 0.994)) / most * uHow[i].y : 0.0;
-    c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uHow[i].x) * uTint[i];
-    all += c;
-    breath += max(c.r, max(c.g, c.b)) * vec2(uHow[i].z, 1.0);
+    all += mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uHow[i].x) * uTint[i];
   }
   // What is brightest gives way as a whole and not colour by colour, or it would come out white.
   float k = max(all.r, max(all.g, all.b));
-  // And its breath is of what is seen: a lamp is so bright that a third less of it would be the same white.
-  gl_FragColor = vec4(all * (breath.x / breath.y) * (1.0 - exp(-k / ${range.toFixed(2)})) / max(k, 1e-5), 1.0);
+  gl_FragColor = vec4(all * (1.0 - exp(-k / ${range.toFixed(2)})) / max(k, 1e-5), 1.0);
 }`
 const FRAGMENT = /* glsl */ `
 varying vec2 vUv;
@@ -121,9 +113,11 @@ uniform float uSides;   // how dark it is at the sides: on a telephone what is s
 void main() {
   vec3 c = texture2D(uPicture, (vUv - 0.5) * uPart.xy + 0.5 + uPart.zw).rgb;
 #ifdef LIGHT
-  // By day it is faint in the air of the page, and gone where the controls are.
-  float there = 0.6 * smoothstep(0.02, 0.34, vUv.y) * (1.0 - 0.35 * smoothstep(0.8, 1.0, vUv.y));
-  gl_FragColor = vec4(mix(vec3(${lit(CREAM).map((v) => v.toFixed(5)).join(', ')}), mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.12, 0.98, 0.76), c, 0.6) * 1.06, there * uMuch), uOver);
+  // By day it stands in the air of the page, with its darks made darker so that it is seen what it is, and it is gone where the controls are.
+  float there = 0.9 * smoothstep(0.02, 0.34, vUv.y) * (1.0 - 0.35 * smoothstep(0.8, 1.0, vUv.y));
+  float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 day = mix(light * vec3(1.12, 0.98, 0.76), c, 0.85) * pow(max(light, 1e-3) / 0.62, 0.6);
+  gl_FragColor = vec4(mix(vec3(${lit(CREAM).map((v) => v.toFixed(5)).join(', ')}), day, there * uMuch), uOver);
 #else
   // It goes to black at the edges, and is quieter where the controls are.
   vec2 q = vUv * 2.0 - 1.0;
@@ -186,7 +180,7 @@ export function createBackdrop({ id: called, stage, full, wake }) {
     const lamps = lights.map((light) => /** @type {Lamp} */ ({ light, now: restOf(light), speed: new Vector3(), goal: restOf(light), next: null, own: 1, ownGoal: 1 }))
     const mixing = new ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: TOGETHER(lights.length, range), depthTest: false, depthWrite: false, blending: NoBlending,
-      uniforms: { uLights: { value: /** @type {Texture} */ (nothing) }, uHigh: { value: 1 }, uTint: { value: lights.map(() => new Vector3()) }, uHow: { value: lights.map(({ unit }) => new Vector3(1, unit, 1)) } }
+      uniforms: { uLights: { value: /** @type {Texture} */ (nothing) }, uHigh: { value: 1 }, uTint: { value: lights.map(() => new Vector3()) }, uHow: { value: lights.map(({ unit }) => new Vector2(1, unit)) } }
     })
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false })
     return { lamps, mixing, target, scene: over(mixing), stale: true }
@@ -217,8 +211,6 @@ export function createBackdrop({ id: called, stage, full, wake }) {
   const unlit = new Vector3()
   let light = unlit
   let [lighting, awaits] = [false, false]
-  /** How much the small lights breathe. */
-  let breath = 0
 
   /** What each light goes to, for the colour of a cover: it goes from one to the next, the nearest first. @param {Together} to @param {number} at when it begins, or -1: all at once */
   function turnTo(to, at) {
@@ -235,8 +227,8 @@ export function createBackdrop({ id: called, stage, full, wake }) {
       } else lamp.next = next
     }
   }
-  /** @param {Together} of @param {number} dt @param {boolean} still @param {boolean} breathes @returns {boolean} whether a light is on its way */
-  function stepLights(of, dt, still, breathes) {
+  /** @param {Together} of @param {number} dt @param {boolean} still @returns {boolean} whether a light is on its way */
+  function stepLights(of, dt, still) {
     const now = performance.now()
     let going = false
     for (const lamp of of.lamps) {
@@ -250,7 +242,7 @@ export function createBackdrop({ id: called, stage, full, wake }) {
       if (away.lengthSq() === 0 && lamp.speed.lengthSq() === 0) continue
       of.stale = true
       const least = Math.max(1, lamp.goal.length()) // of a bright one, what is not seen is more
-      if (still || (away.length() < 0.012 * least && lamp.speed.length() < 0.03 * least)) {
+      if (still || (away.length() < 0.02 * least && lamp.speed.length() < 0.12 * least)) {
         lamp.now.copy(lamp.goal)
         lamp.speed.set(0, 0, 0)
         lamp.own = lamp.ownGoal
@@ -264,21 +256,13 @@ export function createBackdrop({ id: called, stage, full, wake }) {
       lamp.speed.addScaledVector(push, -EASES * dt).multiplyScalar(left)
       lamp.own += (lamp.ownGoal - lamp.own) * (1 - left)
     }
-    const wanted = breathes && !still ? 1 : 0
-    if (breath || wanted) {
-      breath = still ? wanted : wanted ? Math.min(1, breath + dt / CALMS) : Math.max(0, breath - dt / CALMS)
-      of.stale = true
-    }
-    return going || (breath > 0 && !wanted)
+    return going
   }
   /** Adds the lights. @param {Together} of */
   function add(of) {
-    const deep = breath * breath * (3 - 2 * breath) * BREATH
-    of.lamps.forEach(({ now, own, light: { unit, breathes } }, i) => {
-      // Each at its own pace, of seven seconds and more, so that they never go together.
-      const slow = breathes ? 1 - deep * (0.5 + 0.5 * Math.sin((performance.now() / 1000 * 2 * Math.PI) / breathes + i * 2.4)) : 1
+    of.lamps.forEach(({ now, own, light: { unit } }, i) => {
       of.mixing.uniforms.uTint.value[i].copy(now)
-      of.mixing.uniforms.uHow.value[i].set(own, unit, slow)
+      of.mixing.uniforms.uHow.value[i].set(own, unit)
     })
     const was = renderer.getRenderTarget()
     renderer.setRenderTarget(of.target)
@@ -345,10 +329,10 @@ export function createBackdrop({ id: called, stage, full, wake }) {
     /** For the tools: the lights, to have each alone. */
     lamps: () => (seen && togethers.get(seen)?.lamps) || [],
     /**
-     * Before each picture. @param {{ id: string, cover: Cover | null, travel: number, still: boolean, width: number, height: number, dark?: boolean, near?: boolean, plays?: boolean }} now `near`: one is taken out, with its songs to be read: the room goes down; `travel`: how far the shelf has to go yet, in places; `still`: the person asked for less motion; `plays`: something sounds
-     * @param {number} dt @returns {'still' | 'breathes' | 'changes'} whether something changes yet, or only the small lights with the music
+     * Before each picture. @param {{ id: string, cover: Cover | null, travel: number, still: boolean, width: number, height: number, dark?: boolean, near?: boolean }} now `near`: one is taken out, with its songs to be read: the room goes down; `travel`: how far the shelf has to go yet, in places; `still`: the person asked for less motion
+     * @param {number} dt @returns {boolean} whether something changes yet
      */
-    look({ id, cover, travel, still, width, height, dark = false, near = false, plays = false }, dt) {
+    look({ id, cover, travel, still, width, height, dark = false, near = false }, dt) {
       const shape = width < height ? 'tall' : 'wide'
       if (byDay !== isLight()) {
         byDay = isLight()
@@ -358,7 +342,7 @@ export function createBackdrop({ id: called, stage, full, wake }) {
         }
       }
       const look = byDay ? entry.day : entry.night
-      if (!look) return 'still'
+      if (!look) return false
       const wanted = `${look.picture}-${shape}`
       if (wanted !== place) void go(look, wanted)
       const there = placed === wanted
@@ -379,7 +363,7 @@ export function createBackdrop({ id: called, stage, full, wake }) {
             if (of) turnTo(of, still ? -1 : performance.now())
           } else waits = true
         }
-        lighting = of ? stepLights(of, dt, still, plays) : false
+        lighting = of ? stepLights(of, dt, still) : false
         awaits = !has || waits
         if (of?.stale) add(of)
       }
@@ -398,7 +382,7 @@ export function createBackdrop({ id: called, stage, full, wake }) {
       if (Math.abs(leans - sway) < 1e-4) sway = leans
       const part = 0.95
       Object.assign(uniforms.uPart.value, { x: part * Math.min(1, window / own), y: part * Math.min(1, own / window), z: sway, w: 0 })
-      return waits || lighting || sway !== leans || shown !== goal ? 'changes' : breath > 0 ? 'breathes' : 'still'
+      return waits || lighting || sway !== leans || shown !== goal
     },
     /** For the tools: whether what it shows is what it has to show. */
     settled: () => !lighting && !awaits && shown > 0 && shown === aim && placed === place,
