@@ -10,7 +10,7 @@ import { isAudio } from '../tags.mjs'
 import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
 import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
 import { upToLastTag } from './markup.mjs'
-import { unpackProgressOf } from './unpack-cache.mjs'
+import { clearFallen, closeUnpackCache, unpackProgressOf } from './unpack-cache.mjs'
 import { openBook } from './volume.mjs'
 
 /** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `kind` is `'comic'` or `'book'`; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
@@ -133,6 +133,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   let keeping = Promise.resolve()
   /** What was read of the files, one after another: an app that is closed half way goes on from here. */
   const keepKnown = () => (keeping = keeping.catch(() => {}).then(() => save(index, { reader: READER, files: Object.fromEntries(known) })))
+  void clearFallen()
   await mkdir(data, { recursive: true })
   const savedSettings = await load(settings)
   let folders = cleanFolders(savedSettings?.folders)
@@ -362,6 +363,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       }
       return out
     },
+    /** Once, as the program closes: the pages unpacked for a while do not stay on the disk. */
+    close: closeUnpackCache,
     /** Live unpacking progress for large solid CBR/CB7 volumes on first read. @param {string} id */
     progress(id) {
       const at = places.get(id)

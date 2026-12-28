@@ -4,6 +4,8 @@ Shelfworn plays and opens the music, comic and book files on your PC. It never c
 
 The finished pictures of up to 24 discs, the ones you see as the app opens, are kept in the app's own storage on this device, so that they are there at once the next day. They are made again from your covers each time, and those of discs that are no longer seen first are deleted. On a phone, a small picture of each disc is kept there too, up to 2,000 of them, and deleted once the disc is no longer in your collection.
 
+Some comics are packed in a way that no page can be read without the ones before it. When you read a large one, its pages are unpacked once into `%TEMP%\shelfworn-volume-cache`, up to 512 MiB in all, or more for a moment while you change from one to another. They are deleted when Shelfworn closes. If it could not close as it should, because the PC was turned off for example, they are deleted the next time it opens. Uninstalling deletes them too, without asking. Up to version 0.5.1 they stayed after closing: installing a later version deletes those.
+
 The program shows its pages from your own PC (`127.0.0.1`, which only your PC can reach) and, apart from what follows, makes no connection to anywhere.
 
 ## Online lookups: MusicBrainz, the Cover Art Archive and LRCLIB
@@ -37,6 +39,7 @@ What is above holds for the app for Android too, with these differences:
 
 - It reads only the folders you choose with Android's own picker, and can only read them. It asks for no permission over the rest of your files. When you take a folder out of the list, it gives its permission back.
 - What it knows of your discs is kept in the app's own storage, which other apps cannot read and which is left out of Android's backups. Uninstalling the app deletes it.
+- The unpacked pages of large comics are kept in the app's own storage too, up to 512 MiB in all. Android closes an app when it wants, so they stay for the next time you read, until those of other comics take their place. Uninstalling the app, or clearing its storage in Android's settings, deletes them.
 - The same three services are asked, only if you turn lookups on, with the same words and the same name of the program. The app itself refuses any other address.
 - It asks Android to say when there is a connection (the permission `ACCESS_NETWORK_STATE`, which Android grants without a question), only to go on with the lookups. Which network it is goes nowhere.
 - They use mobile data too, when that is the connection there is.
