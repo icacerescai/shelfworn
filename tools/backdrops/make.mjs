@@ -38,6 +38,13 @@ function soften(from, width, height, spread) {
   }
   return now
 }
+/** How much of its own colour what the cover lights keeps: brown books would make a pink light red, and a blue one grey. */
+const OWN = 0.35
+const paler = (/** @type {Float32Array} */ light) => light.map((v, i) => {
+  const at = i - (i % 3)
+  const grey = 0.2126 * light[at] + 0.7152 * light[at + 1] + 0.0722 * light[at + 2]
+  return grey + (v - grey) * OWN
+})
 /** How many times brighter than what is well lit a lamp can be. */
 const RANGE = 5
 /** The halo of the lamps, as in the eye and in a lens: what is much brighter than the rest leaves some of itself around. @param {Float32Array} light @param {number} width @param {number} height */
@@ -85,6 +92,11 @@ for (const [shape, { width, height }] of Object.entries(SHAPES)) {
     if (values.only && !values.only.split(',').includes(name)) continue
     const began = performance.now()
     await keep(name, written(halo(soften(await lightOf(`${name}-${shape}`, () => room(shape === 'tall'), how), width, height, 1.7 * part), width, height)), began)
+  }
+  if (!values.only || values.only.split(',').includes('night-cover')) {
+    // The same room by the light of the cover alone: no halo, for no lamp is seen in it.
+    const began = performance.now()
+    await keep('night-cover', written(paler(soften(await lightOf(`night-cover-${shape}`, () => night(shape === 'tall', 'cover'), how), width, height, 1.7 * part)), 0.98), began)
   }
   if (values.only && !values.only.split(',').includes('wall')) continue
   for (const by of /** @type {const} */ (['cover', 'lamps'])) {

@@ -295,7 +295,7 @@ function lookBehind(dt) {
   const volume = volumeOf(front)?.volume
   return backdrop.look({
     id: front?.id ?? '', cover: volume ? `/api/comic/${volume.id}/0` : front?.hasCover ? `/api/cover/${front.id}${away ? '?size=512' : ''}` : null,
-    kind: volume ? shelfOf(volume) : 'music', travel: state.goal - state.scroll, still: restful.matches, dark: Boolean(serpent.here()), near: Boolean(state.chosen),
+    kind: volume ? shelfOf(volume) : 'music', travel: state.goal - state.scroll, still: restful.matches, dark: Boolean(serpent.here()), near: Boolean(state.chosen || comics?.holds()),
     width: canvas.clientWidth, height: canvas.clientHeight
   }, dt)
 }
@@ -1731,12 +1731,15 @@ let lastWhole = 0
 /** Milliseconds the page itself took for the last picture, and from how many on it may be the one that is late, and not the card. */
 let worked = 0
 const WORKS = 9
+/** Only the light behind the shelf changes, which takes seconds: half the pictures of a usual screen are as smooth, and half the work. */
+let slowly = false
+const SLOW = 30
 /** The last intervals between frames, in milliseconds. @type {number[]} */
 const frames = []
 
 function frame(/** @type {number} */ t) {
   // Fewer pictures than the screen has: this one is left for the next turn.
-  if (capped(t)) {
+  if (capped(t) || (slowly && before && t - before < SLOW)) {
     next = requestAnimationFrame(frame)
     return
   }
@@ -1777,6 +1780,8 @@ function frame(/** @type {number} */ t) {
   }
   lastWhole = calm <= 2 ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
+  slowly = turnsBehind && !emptied && !moving && !turning && !stage.light() && !glass.changing()
+  if (slowly) lastWhole = 0 // it waits on purpose: it says nothing of the card
   const more = (emptied || moving || turnsBehind || stage.light() || turning || glass.changing()) && !document.hidden && !frozen && !underReader
   if (covered) behind(more)
   else if (more) next = requestAnimationFrame(frame)
@@ -1805,6 +1810,7 @@ function rest() {
 /** Nothing is drawn while nothing moves: a still shelf costs the graphics card nothing. */
 function wake() {
   calm = 0
+  slowly = false
   again()
 }
 /** More pictures of what there is, when only the controls change. */

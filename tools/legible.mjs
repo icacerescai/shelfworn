@@ -190,7 +190,7 @@ const settle = (page) => page.evaluate(async (times) => {
 }, values.gpu === 'none' ? 12 : 40) // drawn by the processor each is long, and they count by time
 
 for (const over of values.over.split(',')) {
-  const { page, close } = await openPage({ query: `sharp=1&${values.query}`, width: WIDTH, height: HEIGHT, gpu: values.gpu === 'fast' ? true : values.gpu === 'none' ? false : 'integrated', collection: await collection(over) })
+  const { page, close } = await openPage({ query: `sharp=1&${values.query}`, width: WIDTH, height: HEIGHT, gpu: values.gpu === 'fast' ? true : values.gpu === 'none' ? false : 'integrated', collection: await collection(over), open: true })
   try {
     /** @param {string} scene */
     const keep = async (scene) => {

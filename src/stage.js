@@ -758,8 +758,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
 
   /** What is drawn under all the cases, instead of black. @type {Scene | null} */
   let under = null
-  function behind(/** @type {Scene | null} */ scene) {
+  /** The same, over the shelf, as the shelf goes and one volume stays in the hand: `much` of it, up to all. @type {{ scene: Scene, much: { value: number } } | null} */
+  let over = null
+  function behind(/** @type {Scene | null} */ scene, /** @type {typeof over} */ instead = null) {
     under = scene
+    over = scene && instead
     finish.uniforms.uBehind.value = scene ? 1 : 0
   }
   const corner = new Vector3()
@@ -1045,7 +1048,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     renderer.setRenderTarget(on.target)
     renderer.setClearColor(new Color(0, 0, 0), 1)
     renderer.clear()
-    if (under && !alone) renderer.render(under, flat)
+    if (under) renderer.render(under, flat)
     drawn = 0
     const depth = (/** @type {Vector3} */ p) => (p.x * p.x + p.y * p.y) * (1 - view.flat) + p.z * p.z
     const order = [...cases].sort((a, b) => depth(b.position) - depth(a.position))
@@ -1102,8 +1105,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     }
     if (dusk) {
       if (!alone) {
-        dark.uniforms.uMuch.value = dusk
-        renderer.render(night, flat)
+        const by = over?.much ?? dark.uniforms.uMuch
+        by.value = dusk
+        renderer.render(over?.scene ?? night, flat)
       }
       for (const c of outs) {
         setMatrices(c)

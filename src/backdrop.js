@@ -1,11 +1,16 @@
 // What is behind the shelf, instead of black: a trial, to choose one. Nothing in the menu turns it on: `?backdrop=art`, `night`,
-// `place` or `glow` does, or the same word kept as `backdrop`. It is one triangle under the cases, with one look at a small picture
+// `place`, `glow` or `room` (and `room-soft`, `room-strong`) does, or the same word kept as `backdrop`. It is one triangle under the cases, with one look at a small picture
 // that was blurred beforehand (tools/backdrops), so there is no blur to work out while the shelf moves; and it asks for pictures only
 // while the shelf moves or its own colours change: a still shelf costs nothing, as with black.
 import { DataTexture, LinearFilter, Mesh, NoBlending, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector3 } from 'three'
 
-/** @typedef {'art' | 'night' | 'place' | 'glow'} Backdrop */
-export const BACKDROPS = /** @type {const} */ (['art', 'night', 'place', 'glow'])
+/** @typedef {'art' | 'night' | 'place' | 'glow' | 'room-soft' | 'room' | 'room-strong'} Backdrop */
+export const BACKDROPS = /** @type {const} */ (['art', 'night', 'place', 'glow', 'room-soft', 'room', 'room-strong'])
+/** The light of the cover in the room of `night`, beside the room's own. */
+const LIT = { 'room-soft': 0.3, room: 0.6, 'room-strong': 1.05 }
+/** Milliseconds a cover has to stay in front before the room turns to it, and how fast it does: in 2.5 seconds it is there. */
+const RESTS = 320
+const EASES = 3
 /** @param {string | null} [asked] @returns {Backdrop | null} */
 export const backdropFor = (asked) => BACKDROPS.find((b) => b === asked) ?? null
 
@@ -82,6 +87,48 @@ export function coloursOf(pixels) {
   return { art: now, left, right }
 }
 
+/**
+ * The light that a cover throws on the room of `room`: the strongest of its colours, alone, for all of them together would be mud;
+ * and how much of it there is, down to nothing for a cover that is grey, white or black: the room is then as if nobody were there.
+ * @param {ArrayLike<number>} pixels SIDE by SIDE, four numbers each @returns {[number, number, number]}
+ */
+export function lightOf(pixels) {
+  const HUES = 24
+  const n = SIDE * SIDE
+  const hues = new Float32Array(n)
+  const strong = new Float32Array(n)
+  const all = new Float32Array(HUES)
+  for (let i = 0; i < n; i++) {
+    const [r, g, b] = [pixels[i * 4] / 255, pixels[i * 4 + 1] / 255, pixels[i * 4 + 2] / 255]
+    const most = Math.max(r, g, b)
+    const colour = most - Math.min(r, g, b)
+    if (colour < 0.004) continue
+    hues[i] = ((most === r ? (g - b) / colour + 6 : most === g ? (b - r) / colour + 2 : (r - g) / colour + 4) % 6) * (HUES / 6)
+    strong[i] = (colour * colour) / most // cream is hardly a colour, and neither is what is almost black
+    all[Math.floor(hues[i]) % HUES] += strong[i]
+  }
+  const near = (/** @type {number} */ h) => [-2, -1, 0, 1, 2].reduce((sum, k) => sum + all[(h + k + HUES) % HUES] * (3 - Math.abs(k)), 0)
+  let best = 0
+  for (let h = 1; h < HUES; h++) if (near(h) > near(best)) best = h
+  const sum = [0, 0, 0]
+  let [whole, squares] = [0, 1e-9]
+  for (let i = 0; i < n; i++) {
+    const away = Math.abs(((hues[i] - best - 0.5 + HUES * 1.5) % HUES) - HUES / 2)
+    if (away > 3) continue
+    // Its brightest patches say which colour it is, and a large dull ground does not.
+    for (let c = 0; c < 3; c++) sum[c] += toLight(pixels[i * 4 + c] / 255) * strong[i] * strong[i]
+    squares += strong[i] * strong[i]
+    whole += strong[i]
+  }
+  const [r, was, b] = sum.map((v) => v / squares)
+  const g = amber(r, was, b)
+  const l = Math.max(1e-4, bright(r, g, b))
+  const lift = Math.min(1 / l, 1.9 / Math.max(r, g, b, 1e-4)) // as in coloursOf
+  const k = Math.max(0, Math.min(1, (whole / n - 0.012) / 0.05))
+  const much = k * k * (3 - 2 * k)
+  return /** @type {[number, number, number]} */ ([r, g, b].map((v) => (l + (v - l) * 0.9) * lift * much))
+}
+
 const VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`
@@ -90,8 +137,9 @@ varying vec2 vUv;
 uniform sampler2D uPicture;
 uniform vec4 uPart;     // the piece of it that fills the window, and how far it is moved
 uniform float uMuch;
+uniform float uOver;    // how much of what was there it covers
 uniform float uSides;   // how dark it is at the sides: on a telephone what is seen of it is there
-#ifdef GLOW
+#if defined(GLOW) || defined(ROOM)
 uniform vec3 uLeft;
 uniform vec3 uRight;
 #endif
@@ -107,21 +155,25 @@ void main() {
   // What the cover lights, in the colours of its two halves, and the lamps that are always on.
   c = c * mix(uLeft, uRight, smoothstep(0.22, 0.78, vUv.x)) + texture2D(uNext, at).rgb * uTurn;
 #endif
+#ifdef ROOM
+  // The room by its own lamps, which nothing changes, and over it what the cover lights.
+  c += texture2D(uNext, at).rgb * uLeft;
+#endif
   // It goes to black at the edges, and is quieter where the controls are.
   vec2 q = vUv * 2.0 - 1.0;
   float edge = (1.0 - uSides * q.x * q.x * q.x * q.x) * (1.0 - 0.55 * q.y * q.y * q.y * q.y);
   float foot = mix(0.45, 1.0, smoothstep(0.0, 0.3, vUv.y));
-  gl_FragColor = vec4(c * (uMuch * edge * foot), 1.0);
+  gl_FragColor = vec4(c * (uMuch * edge * foot), uOver);
 }`
 
 /** How much of its light each one gives. Chosen looking at white covers and at black ones. */
-const MUCH = { art: 0.16, night: 0.4, place: 0.42, glow: 0.46 }
+const MUCH = { art: 0.16, night: 0.4, place: 0.42, glow: 0.46, 'room-soft': 0.4, room: 0.4, 'room-strong': 0.4 }
 
 /** The small lamps of `glow`, beside the light of the cover. */
 const LAMPS = 0.8
 
 /**
- * @param {{ how: Backdrop, stage: { behind: (scene: Scene | null) => void }, full: import('three').BufferGeometry, wake: () => void }} on `full`: a triangle over all the picture; `wake`: asks for pictures while `look` says that something changes
+ * @param {{ how: Backdrop, stage: { behind: (scene: Scene | null, instead?: { scene: Scene, much: { value: number } } | null) => void }, full: import('three').BufferGeometry, wake: () => void }} on `full`: a triangle over all the picture; `wake`: asks for pictures while `look` says that something changes
  */
 export function createBackdrop({ how, stage, full, wake }) {
   const start = new Uint8Array(SIDE * SIDE * 4).fill(255)
@@ -132,13 +184,18 @@ export function createBackdrop({ how, stage, full, wake }) {
   art.needsUpdate = true
   const uniforms = {
     uPicture: { value: /** @type {Texture} */ (art) }, uNext: { value: /** @type {Texture} */ (art) }, uTurn: { value: 0 },
-    uPart: { value: /** @type {any} */ ({ x: 1, y: 1, z: 0, w: 0 }) }, uMuch: { value: 0 }, uSides: { value: 0.62 },
+    uPart: { value: /** @type {any} */ ({ x: 1, y: 1, z: 0, w: 0 }) }, uMuch: { value: 0 }, uOver: { value: 1 }, uSides: { value: 0.62 },
     uLeft: { value: new Vector3() }, uRight: { value: new Vector3() }
   }
-  const material = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: how === 'glow' ? { GLOW: 1 } : how === 'place' ? { TWO: 1 } : {}, depthTest: false, depthWrite: false, blending: NoBlending })
+  const drawn = /** @type {const} */ ({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: how === 'glow' ? { GLOW: 1 } : how in LIT ? { ROOM: 1 } : how === 'place' ? { TWO: 1 } : {}, depthTest: false, depthWrite: false })
+  const material = new ShaderMaterial({ ...drawn, blending: NoBlending })
   const mesh = new Mesh(full, material)
   mesh.frustumCulled = false
   const scene = new Scene().add(mesh)
+  // Over the shelf, when a comic is alone in the hand: the shelf goes into the room, and not into black.
+  const much = { value: 1 }
+  const veil = new ShaderMaterial({ ...drawn, uniforms: { ...uniforms, uOver: much }, transparent: true })
+  const instead = { scene: new Scene().add(Object.assign(new Mesh(full, veil), { frustumCulled: false })), much }
 
   /** @type {Map<string, Promise<Texture>>} */
   const rooms = new Map()
@@ -177,6 +234,29 @@ export function createBackdrop({ how, stage, full, wake }) {
   let aim = 0
   let there = how === 'art'
   const size = new Vector2()
+  /** The light of the covers that were read, the one the room goes to, and how fast it goes: it neither starts nor stops at once. @type {Map<string, Vector3>} */
+  const lights = new Map()
+  const unlit = new Vector3()
+  let light = unlit
+  let [lighting, awaits] = [false, false]
+  const speed = new Vector3()
+  const strong = LIT[/** @type {keyof typeof LIT} */ (how)] ?? 0
+  /** @param {number} dt @param {boolean} still @returns {boolean} whether it is on its way */
+  function stepLight(dt, still) {
+    const now = uniforms.uLeft.value
+    const away = now.clone().sub(light)
+    if (still || (away.length() < 0.012 && speed.length() < 0.03)) {
+      now.copy(light)
+      speed.set(0, 0, 0)
+      return false
+    }
+    // A spring that does not swing, worked out for the whole step.
+    const push = speed.clone().addScaledVector(away, EASES)
+    const left = Math.exp(-EASES * dt)
+    now.copy(light).addScaledVector(away.addScaledVector(push, dt), left)
+    speed.addScaledVector(push, -EASES * dt).multiplyScalar(left)
+    return true
+  }
 
   /** What is between the two, on the card: a few thousand numbers, while they change. */
   function mixed() {
@@ -202,8 +282,10 @@ export function createBackdrop({ how, stage, full, wake }) {
       const g = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(SIDE, SIDE).getContext('2d', { willReadFrequently: true }))
       g.drawImage(picture, 0, 0)
       picture.close()
-      known.set(id, coloursOf(g.getImageData(0, 0, SIDE, SIDE).data))
-      if (known.size > 60) known.delete(/** @type {string} */ (known.keys().next().value))
+      const { data } = g.getImageData(0, 0, SIDE, SIDE)
+      if (strong) lights.set(id, new Vector3(...lightOf(data)).multiplyScalar(strong))
+      else known.set(id, coloursOf(data))
+      for (const kept of [lights, known]) if (kept.size > 60) kept.delete(/** @type {string} */ (kept.keys().next().value))
       wake()
     } catch { /* a cover that cannot be read leaves the colours there were */ }
   }
@@ -212,7 +294,12 @@ export function createBackdrop({ how, stage, full, wake }) {
     try {
       const texture = await roomOf(`${name}-${shape}`)
       if (place !== name) return
-      if (how === 'glow') {
+      if (strong) {
+        const lit = await roomOf(`${name}-cover-${shape}`)
+        if (place !== name) return
+        uniforms.uPicture.value = texture
+        uniforms.uNext.value = lit
+      } else if (how === 'glow') {
         const lamps = await roomOf(`${name}-lamps-${shape}`)
         if (place !== name) return
         uniforms.uPicture.value = texture
@@ -232,7 +319,7 @@ export function createBackdrop({ how, stage, full, wake }) {
     }
   }
 
-  stage.behind(scene)
+  stage.behind(scene, instead)
   return {
     how,
     /** For the tools, which time it. */
@@ -247,9 +334,25 @@ export function createBackdrop({ how, stage, full, wake }) {
         shape = upright
         place = ''
       }
-      const wanted = how === 'night' ? 'night' : how === 'glow' ? 'wall' : how === 'place' ? { music: 'records', comics: 'comics', books: 'library' }[kind] : ''
+      const wanted = how === 'night' || strong ? 'night' : how === 'glow' ? 'wall' : how === 'place' ? { music: 'records', comics: 'comics', books: 'library' }[kind] : ''
       if (wanted && wanted !== place) void go(wanted)
       let waits = false
+      if (strong) {
+        if (id !== front) [front, since] = [id, performance.now()]
+        const stood = performance.now() - since
+        const has = cover ? lights.get(id) : unlit
+        if (!has && asked !== id) {
+          if (stood > STAYS) void bring(id, /** @type {string} */ (cover))
+          else waits = true
+        }
+        // While the shelf runs, the covers it goes past do not light the room: it would blink.
+        if (has && has !== light) {
+          if (still || (stood > RESTS && Math.abs(travel) < 0.5)) light = has
+          else waits = true
+        }
+        lighting = stepLight(dt, still)
+        awaits = !has || waits
+      }
       if (how === 'art' || how === 'glow') {
         if (id !== front) [front, since] = [id, performance.now()]
         const has = known.get(front)
@@ -284,13 +387,14 @@ export function createBackdrop({ how, stage, full, wake }) {
       const sway = still ? 0 : 0.018 * Math.tanh(travel / 3)
       const part = 0.95
       Object.assign(uniforms.uPart.value, { x: part * Math.min(1, window / own), y: part * Math.min(1, own / window), z: sway, w: 0 })
-      return waits || turn < 1 || shown !== goal || (how === 'place' && uniforms.uNext.value !== uniforms.uPicture.value && uniforms.uTurn.value < 1)
+      return waits || lighting || turn < 1 || shown !== goal || (how === 'place' && uniforms.uNext.value !== uniforms.uPicture.value && uniforms.uTurn.value < 1)
     },
     /** For the tools: whether what it shows is what it has to show. */
-    settled: () => shown > 0 && shown === aim && turn === 1 && (how === 'art' || placed === place) && (how === 'art' || how === 'glow' ? to !== none : true) && (how !== 'place' || uniforms.uNext.value === uniforms.uPicture.value || uniforms.uTurn.value === 1),
+    settled: () => !lighting && !awaits && shown > 0 && shown === aim && turn === 1 && (how === 'art' || placed === place) && (how === 'art' || how === 'glow' ? to !== none : true) && (how !== 'place' || uniforms.uNext.value === uniforms.uPicture.value || uniforms.uTurn.value === 1),
     dispose() {
       stage.behind(null)
       material.dispose()
+      veil.dispose()
       art.dispose()
       for (const room of rooms.values()) void room.then((t) => t.dispose(), () => {})
     }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { stat } from 'node:fs/promises'
 import { test } from 'node:test'
-import { BACKDROPS, backdropFor, coloursOf, SIDE } from '../src/backdrop.js'
+import { BACKDROPS, backdropFor, coloursOf, createBackdrop, lightOf, SIDE } from '../src/backdrop.js'
 
 const cover = (/** @type {(x: number, y: number) => number[]} */ at) => Uint8ClampedArray.from({ length: SIDE * SIDE * 4 }, (_, i) => [...at((i >> 2) % SIDE, Math.floor((i >> 2) / SIDE)), 255][i % 4])
 const bright = (/** @type {ArrayLike<number>} */ c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
@@ -35,6 +35,79 @@ test('each half of the cover gives its own light, and a grey one a warm light', 
 
 test('the pictures of the rooms are small', async () => {
   let all = 0
-  for (const name of ['night', 'records', 'comics', 'library', 'wall', 'wall-lamps']) for (const shape of ['wide', 'tall']) all += (await stat(new URL(`../public/backdrops/${name}-${shape}.webp`, import.meta.url))).size
+  for (const name of ['night', 'night-cover', 'records', 'comics', 'library', 'wall', 'wall-lamps']) for (const shape of ['wide', 'tall']) all += (await stat(new URL(`../public/backdrops/${name}-${shape}.webp`, import.meta.url))).size
   assert.ok(all < 80 * 1024, `${all} bytes`)
+})
+
+const plain = (/** @type {number[]} */ colour) => cover(() => colour)
+const PINK = [224, 86, 143], GREEN = [20, 110, 70]
+
+test('a cover without a colour of its own leaves the room as it is, and one with it lights it with that alone', () => {
+  const few = cover((x, y) => (y === 4 && x < 20 ? [190, 40, 40] : [240, 240, 238])) // white, with a red line
+  for (const [name, pixels] of Object.entries({ white: plain([255, 255, 255]), grey: plain([128, 128, 128]), black: plain([0, 0, 0]), 'nearly black': plain([11, 10, 13]), cream: plain([239, 232, 218]), 'white with a line': few })) assert.deepEqual(lightOf(pixels), [0, 0, 0], name)
+  const [r, g, b] = lightOf(plain(PINK))
+  assert.ok(r > b && b > g * 1.5, `pink: ${[r, g, b]}`)
+  // Half pink and half green would be mud together.
+  const both = lightOf(cover((x) => (x < SIDE * 0.6 ? PINK : GREEN)))
+  assert.ok(both[0] > both[1] * 3, `${both}`)
+})
+
+/** The room with covers of one colour each, in a page that is not there. @param {import('node:test').TestContext} t @param {number[][]} covers */
+async function roomWith(t, covers) {
+  let clock = 1000
+  /** @type {any} */
+  const world = globalThis
+  const was = { fetch: world.fetch, createImageBitmap: world.createImageBitmap, OffscreenCanvas: world.OffscreenCanvas }
+  t.after(() => Object.assign(world, was))
+  t.mock.method(performance, 'now', () => clock)
+  world.fetch = async (/** @type {string} */ to) => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0), blob: async () => covers[Number(to.split('/').at(-1))] })
+  world.createImageBitmap = async (/** @type {any} */ of) => ({ colour: of, close() {} })
+  world.OffscreenCanvas = class {
+    getContext() {
+      /** @type {number[]} */
+      let colour = []
+      return { drawImage: (/** @type {any} */ p) => { colour = p.colour }, getImageData: () => ({ data: plain(colour) }) }
+    }
+  }
+  const { BufferGeometry } = await import('three')
+  const room = createBackdrop({ how: 'room', stage: { behind() {} }, full: new BufferGeometry(), wake() {} })
+  const light = () => /** @type {any} */ (room.scene.children[0]).material.uniforms.uLeft.value.toArray()
+  /** @param {number} n which cover is in front @param {{ travel?: number, still?: boolean, seconds?: number }} [how] @returns {Promise<number[][]>} the light in each picture */
+  const stay = async (n, { travel = 0, still = false, seconds = 1 } = {}) => {
+    const seen = []
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      room.look({ id: String(n), cover: `/api/cover/${n}`, kind: 'music', travel, still, width: 1600, height: 900 }, 1 / 60)
+      seen.push(light())
+      clock += 1000 / 60
+      await new Promise((then) => setImmediate(then))
+    }
+    return seen
+  }
+  return { room, light, stay }
+}
+
+test('the room does not blink while the shelf runs, and turns slowly to where it stops', async (t) => {
+  const covers = Array.from({ length: 8 }, (_, i) => (i % 2 ? PINK : GREEN))
+  const { room, light, stay } = await roomWith(t, covers)
+  for (let n = 0; n < covers.length; n++) await stay(n, { seconds: 0.6 }) // each is known by now
+  await stay(0, { seconds: 4 })
+  assert.ok(room.settled())
+  const green = light()
+  assert.ok(green[1] > green[0])
+  for (let turn = 0; turn < 5; turn++) for (let n = 0; n < covers.length; n++) for (const now of await stay(n, { travel: 6, seconds: 0.1 })) assert.deepEqual(now, green)
+  const way = await stay(1, { seconds: 4 })
+  assert.ok(room.settled())
+  const pink = light()
+  const whole = Math.hypot(...pink.map((/** @type {number} */ v, /** @type {number} */ c) => v - green[c]))
+  const steps = way.slice(1).map((now, i) => Math.hypot(...now.map((v, c) => v - way[i][c])) / whole)
+  assert.ok(Math.max(...steps) < 0.03, `the largest step: ${Math.max(...steps)}`)
+  const half = way.findIndex((now) => now[0] > (green[0] + pink[0]) / 2) / 60
+  assert.ok(half > 0.6 && half < 1.4, `half way after ${half} s`)
+})
+
+test('who asked for less motion sees the light change at once', async (t) => {
+  const { stay } = await roomWith(t, [GREEN, PINK])
+  await stay(0, { still: true })
+  const way = await stay(1, { still: true })
+  assert.equal(new Set(way.map(String)).size, 2)
 })

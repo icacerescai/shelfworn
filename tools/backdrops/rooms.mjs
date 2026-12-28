@@ -81,8 +81,12 @@ function plant(b, [x, y, z], size) {
   }
 }
 
-/** A room of one's own at night: a wall of books, a lamp by the armchair, the town far away in the window. @param {boolean} tall @returns {Room} */
-export function night(tall) {
+/**
+ * A room of one's own at night: a wall of books, a lamp by the armchair, the town far away in the window. `by`: its own lamps, or with all
+ * of them out, a white light before the books, where the cover is: the page gives it the cover's colour and adds it to the others.
+ * @param {boolean} tall @param {'lamps' | 'cover'} [by] @returns {Room}
+ */
+export function night(tall, by = 'lamps') {
   const b = builder(11)
   const Z = -4.1
   b.box([0, -0.05, -3], [12, 0.1, 10], '#5a3c26')
@@ -124,9 +128,11 @@ export function night(tall) {
   plant(b, tall ? [-0.75, 0, -2.6] : [-3.1, 0, -2.6], 1.0)
   // Three small lights among the books.
   for (const [x, y] of tall ? [[-0.55, 1.35], [-0.2, 2.06]] : [[-2.55, 1.35], [-0.95, 2.06], [0.2, 0.6]]) b.ball([x, y, Z + 0.04], 0.028, '#000000', { seen: true, glow: times(WARM, 9) })
+  const cover = [-1, 1].map((side) => ({ at: /** @type {V3} */ ([side * (tall ? 0.1 : 0.24), 1.4, Z + 0.62]), radius: 0.2, power: /** @type {V3} */ ([0.5, 0.5, 0.5]) }))
   return {
-    things: b.things, eye: [0, 1.35, 0.3], down: 2, fov: tall ? 47 : 40, focus: 0.75, lens: 0.026, air: [0, 0, 0],
-    lamps: [
+    things: by === 'lamps' ? b.things : b.things.map((thing) => ({ ...thing, paint: { albedo: thing.paint.albedo } })),
+    eye: [0, 1.35, 0.3], down: 2, fov: tall ? 47 : 40, focus: 0.75, lens: 0.026, air: [0, 0, 0],
+    lamps: by === 'cover' ? cover : [
       { at: [lamp[0], lamp[1], lamp[2]], radius: 0.1, power: times(WARM, 1.9) },
       { at: [wx - 0.1, 1.8, Z + 0.1], radius: 0.4, power: [0.03, 0.05, 0.12] },
       ...(tall ? [[-0.55, 1.35], [-0.2, 2.06]] : [[-2.55, 1.35], [-0.95, 2.06], [0.2, 0.6]]).map(([x, y]) => ({ at: /** @type {V3} */ ([x, y, Z + 0.08]), radius: 0.03, power: times(WARM, 0.05) })),
