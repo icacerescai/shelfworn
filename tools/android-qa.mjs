@@ -114,7 +114,8 @@ const pick = async (/** @type {string} */ name) => {
   // It opens where it was the last time, inside a folder: back until Music is there. A list that is read again just then
   // loses the finger, so Music is touched again, and not gone back from: that would leave the picker.
   for (let i = 0; i < 5 && !(await there()); i++) {
-    const { x, y } = (await onScreen(/^Music$/)) ?? {}
+    // While the telephone is new its list is read again each second, and a look in between finds nothing in it.
+    const { x, y } = await until(() => onScreen(/^Music$/), 'Music', 9000).catch(() => null) ?? {}
     await shell(x ? `input tap ${x} ${y}` : 'input keyevent 4')
     await wait(1200)
   }
