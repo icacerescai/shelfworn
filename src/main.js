@@ -103,7 +103,8 @@ if (config.comics && (!albums.length || wished() !== 'music')) {
   const from = performance.now()
   do {
     toldComics = await comicsNow().catch(() => null)
-    if (toldComics?.volumes || !toldComics?.folders.length || toldComics.phase === 'ready') break
+    // Only what is on its way is waited for: settings that were damaged have nothing coming until somebody chooses.
+    if (toldComics?.volumes || !toldComics?.folders.length || !['looking', 'reading'].includes(toldComics.phase)) break
     await new Promise((resolve) => setTimeout(resolve, 150))
   } while (!albums.length || performance.now() - from < 2500)
 }
