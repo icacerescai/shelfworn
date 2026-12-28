@@ -248,11 +248,14 @@ export async function createComics({ stage, send, handheld, wake, words, languag
    * @param {ReturnType<typeof bodyOf>} volume @param {number} across pixels @param {ImageBitmap | null} picture its cover, which is given away; without one it has its name @param {string} [title] @returns {Promise<Outside>}
    */
   const outsideMade = (volume, across, picture, title = '') => madeApart({ dress: { volume, size: metricsOf(volume), across, picture, name: { series: volume.series, title } } }, picture ? [picture] : [])
-  /** @param {Item} item @param {() => void} [opened] its cover is there, and what is left is to draw it @returns {Promise<Dressed>} */
-  async function dressedOf(item, opened = () => {}) {
+  /** @param {Item} item @param {() => Promise<boolean>} [turn] its cover is there, and it waits to be drawn; or it is not to be @returns {Promise<Dressed | null>} */
+  async function dressedOf(item, turn) {
     const { volume } = item
     const [cover, marks] = await Promise.all([coverOf(volume), safeMarks(volume)])
-    opened()
+    if (turn && !await turn()) {
+      cover.close()
+      return null
+    }
     const body = bodyOf(volume, cover)
     const outside = await outsideMade(body, WIDE, cover).catch(async (error) => {
       console.warn(String(error)) // without the worker it is drawn here
@@ -335,7 +338,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const now = performance.now()
     if (!since.has(item.id)) since.set(item.id, now)
     if (!blind.has(item.id) && now - /** @type {number} */ (since.get(item.id)) < LATE) return plainFor(item.volume)
-    if (!document.hidden && !names.has(item.id) && !naming.size) void nameOf(item)
+    if (!document.hidden && !names.has(item.id) && !naming.size && !drawing) void nameOf(item)
     return plainFor(item.volume)
   }
   /** Those whose names are being drawn. @type {Set<string>} */
@@ -371,24 +374,51 @@ export async function createComics({ stage, send, handheld, wake, words, languag
 
   const AT_ONCE = handheld ? 2 : 4
   let opening = 0
+  const AT_WORK = 2 // volumes given to the worker: the one that it draws, and the next
+  let drawing = 0
+  /** Those whose cover is open, until the worker has time for them. @type {Map<string, (draw: boolean) => void>} */
+  const queue = new Map()
+  /** Those in the picture go to the worker before those that were passed by, of which a few are kept for when they are come to again. */
+  function drawNext() {
+    while (drawing < AT_WORK && queue.size) {
+      const id = [...near, ...ahead].find((i) => queue.has(i.id))?.id ?? /** @type {string} */ (queue.keys().next().value)
+      const go = queue.get(id)
+      queue.delete(id)
+      drawing++
+      go?.(true)
+    }
+    const passed = [...queue].filter(([id]) => !near.some((i) => i.id === id) && !ahead.some((i) => i.id === id))
+    for (const [id, go] of passed.slice(0, Math.max(0, passed.length - AT_ONCE))) {
+      queue.delete(id)
+      go(false)
+    }
+  }
   async function bring() {
     if (document.hidden || opening >= AT_ONCE) return
     const item = [...near, ...ahead].find((i) => (!objects.has(i.id) || isStale(i)) && !waiting.has(i.id) && !coming.has(i.id) && !blind.has(i.id))
     if (!item) return
     coming.add(item.id)
     opening++
-    let open = false
+    let [open, drawn] = [false, false]
     const opened = () => {
       if (open) return
       open = true
       opening--
       void bring()
     }
+    const turn = async () => {
+      opened()
+      drawn = await new Promise((/** @type {(draw: boolean) => void} */ go) => {
+        queue.set(item.id, go)
+        drawNext()
+      })
+      return drawn
+    }
     void bring()
     try {
-      const dressed = await dressedOf(item, opened)
+      const dressed = await dressedOf(item, turn)
       // One that was left behind is kept, for when it is come to again.
-      if (near.length) {
+      if (dressed && near.length) {
         names.delete(item.id)
         waiting.set(item.id, dressed)
         wake()
@@ -400,6 +430,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     }
     coming.delete(item.id)
     opened()
+    if (drawn) drawing--
+    drawNext()
     settled.add(stampOf(item.volume))
     void bring()
     later()
@@ -978,6 +1010,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     /** The shelf shows none of them from now on: what was still to come for it is let go. */
     leave() {
       near = ahead = []
+      for (const go of queue.values()) go(false)
+      queue.clear()
       waiting.clear()
       names.clear()
       later()
