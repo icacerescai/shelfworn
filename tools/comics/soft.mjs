@@ -177,7 +177,9 @@ async function open(which) {
     await until((s) => s.out?.phase === 'opening', true)
     for (let i = 0; i < 150; i++) {
       await each('open')
-      if ((await state()).out.phase === 'open') break
+      // Under the reader of pictures it is never quite open: nothing goes on from here.
+      const now = await state()
+      if (now.out.phase === 'open' || (i > 56 && now.holds === 'reading' && name !== 'novel')) break
     }
     await until((s) => (name === 'novel' ? s.reader : s.reader?.ready && s.reader.sharp), true)
     await wait(300)
