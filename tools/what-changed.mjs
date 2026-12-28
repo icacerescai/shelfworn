@@ -25,7 +25,7 @@ const BREAKS = [
   [/^android\/web\//, ['page', 'android']],
   [/^android\//, ['android']],
   [/^desktop\//, ['program', 'upgrade']],
-  [/^tools\/android-(apk|device|tones)\.mjs$/, ['android']],
+  [/^tools\/android-(apk|device|tones|update)\.mjs$/, ['android']],
   [/^tools\/upgrade[^/]*$/, ['upgrade']],
 ]
 
