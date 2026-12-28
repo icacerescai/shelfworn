@@ -357,7 +357,7 @@ void main() {
   vec3 col = mix(faded, vivid * mix(1.0, 0.75, mask.b), sounds) * light;
   if (!gl_FrontFacing) col *= 0.35; // the back of the ink
 #ifdef LIGHT
-  float cover = pow(mix(mask.g, mask.r, sounds), 0.5); // dark on light, a thin ink is lost before
+  float cover = min(pow(mix(mask.g, mask.r, sounds), 0.5) * 1.25, 1.0); // dark on light, a thin ink is lost before
 #else
   float cover = pow(mix(mask.g, mask.r, sounds), 1.2);
 #endif
