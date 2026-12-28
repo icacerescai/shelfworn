@@ -219,6 +219,8 @@ try {
   assert.ok(whole > 0.1 && wholeColor > 0.2, 'there is nothing to compare with')
   const chosen = [...STARTS.entries()].filter(([n]) => !values.only || Number(values.only) === n)
   for (const [n, { told, touched, shown, added, after: hideAfter }] of Array.from({ length: Number(values.repeat) }, () => chosen).flat()) {
+    // Each start compares against the first, in Cascade, even if the preceding start chose another view.
+    await page.evaluate(() => localStorage.removeItem('view'))
     if (starts++ || n) {
       stuck.step(`before start ${starts}, of kind ${n}: the page anew with ${BEFORE} volumes (${Math.round(freemem() / 1e6)} MB free)`)
       await page.evaluate(() => sessionStorage.removeItem('asleep'))

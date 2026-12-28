@@ -178,6 +178,7 @@ function installPage() {
     querySelector: () => null,
     querySelectorAll: () => []
   })
+  const storage = new Map([['view', 'wave']])
   const win = Object.assign(new EventTarget(), {
     setTimeout: setTimer, clearTimeout: clearTimer, setInterval: setRepeat, clearInterval: clearTimer,
     requestAnimationFrame: reqRaf, cancelAnimationFrame: cancelRaf,
@@ -185,7 +186,7 @@ function installPage() {
     devicePixelRatio: 1, location: { search: '?light', reload() {} }, screen: { width: 1920, height: 1080 },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     getComputedStyle: () => ({ opacity: '0', borderTopLeftRadius: '0px', fontSize: '16px' }),
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: (/** @type {string} */ key) => storage.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => storage.set(key, value) },
     sessionStorage: { getItem: () => '1', setItem() {} },
     navigator: { language: 'en-US', getGamepads: () => [] }
   })
@@ -311,6 +312,9 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
     await import('../src/main.js')
     const { cds } = g.window
     await env.advance(2000)
+    assert.equal(cds.state.view, 'wave')
+    cds.show('shelf')
+    assert.equal(env.win.localStorage.getItem('view'), 'shelf')
 
     // 1. Play track t1 while visible: follows lyrics immediately and spins.
     emitChanged({ playing: true, albumId: 'a1', trackId: 't1' })
