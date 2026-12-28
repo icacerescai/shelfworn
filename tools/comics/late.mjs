@@ -20,6 +20,7 @@ await writeFile(join(root, 'Made Up.epub'), zipOf([
 const app = await openApp({ discs: 6, folders: [root] })
 try {
   const { page } = app
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then a volume is open at once
   const until = (/** @type {string} */ what, ms = 15000) => page.waitForFunction(`(() => { const comics = window.cds?.comics, s = comics?.state(); return ${what} })()`, { timeout: ms, polling: 50 }).catch(async () => {
     throw new Error(`never: ${what}, but ${JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).cds?.comics?.state()))}`)
   })

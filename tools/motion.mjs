@@ -225,7 +225,7 @@ const SCENES = {
 const { page, close } = await openPage({
   width: 1280, height: 720, gpu: true, query: 'n=30&sharp=1', collection: pretendCollection(30, { doubleEvery: 4, art: true }),
   async before(page) {
-    if (values.still) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: values.still ? 'reduce' : 'no-preference' }])
     await page.evaluateOnNewDocument(() => {
       for (const [key, value] of [['tutorial', 'done'], ['touches', 'off'], ['seen', '1']]) try { localStorage.setItem(key, value) } catch { /* the blank page keeps nothing */ }
     })
