@@ -3,7 +3,7 @@
 // random; `covers` draws the covers made for books; `new`, `three` and `old` walk in as somebody new with one folder, with
 // three, and from 0.5.0 with only music, and count the taps to the first disc, comic and book.
 import assert from 'node:assert/strict'
-import { cp, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { cp, link, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -40,10 +40,24 @@ function epubOf(author, title) {
   ].map(([name, text]) => [name, Buffer.from(text)])))
 }
 
+/**
+ * A folder again somewhere else, each file under another name and not written twice: the volumes are half a gigabyte, and
+ * nothing here writes in them. What is on another disk is copied. @param {string} from @param {string} to @param {(path: string) => boolean} [filter]
+ */
+const again = (from, to, filter = () => true) => cp(from, to, {
+  recursive: true,
+  filter: async (path, at) => {
+    if (!filter(path)) return false
+    if ((await stat(path)).isDirectory()) return true
+    await mkdir(dirname(at), { recursive: true })
+    return link(path, at).then(() => false, () => true)
+  }
+})
+
 /** The made-up comics with some made-up books beside them, made once. */
 export async function makeShelves(to = fileURLToPath(new URL('../dist/media', import.meta.url))) {
   if (await stat(join(to, 'made.txt')).catch(() => null)) return to
-  await cp(await makeComics(), to, { recursive: true, filter: (path) => !path.endsWith('made.txt') })
+  await again(await makeComics(), to, (path) => !path.endsWith('made.txt'))
   for (const [author, title] of BOOKS) {
     const at = join(to, 'Books', author, `${title}.epub`)
     await mkdir(dirname(at), { recursive: true })
@@ -277,8 +291,8 @@ const root = await mkdtemp(join(tmpdir(), 'shelfworn-walk-'))
 // What they have, each medium apart, with nothing in it that cannot be opened.
 const apart = { music: join(root, 'Music'), comics: join(root, 'Comics'), books: join(root, 'Novels') }
 await makeMusic(apart.music, DISCS, true)
-await cp(place, apart.comics, { recursive: true, filter: (path) => !/made\.txt$|\.cbr$|[\\/]Books$/.test(path) })
-await cp(join(place, 'Books'), apart.books, { recursive: true })
+await again(place, apart.comics, (path) => !/made\.txt$|\.cbr$|[\\/]Books$/.test(path))
+await again(join(place, 'Books'), apart.books)
 
 /** @param {boolean} phone @param {'new' | 'three' | 'old'} who */
 async function walkIn(phone, who) {
@@ -286,14 +300,14 @@ async function walkIn(phone, who) {
   // One folder with everything in it, as somebody keeps it.
   const one = join(root, `one-${phone}-${who}`, 'Collection')
   if (who === 'new') {
-    await cp(apart.comics, join(one, 'Comic'), { recursive: true })
-    await cp(apart.books, join(one, 'Book'), { recursive: true })
+    await again(apart.comics, join(one, 'Comic'))
+    await again(apart.books, join(one, 'Book'))
     if (!phone) await makeMusic(join(one, 'Music'), DISCS, true)
   }
   const old = join(root, `old-${phone}`, 'Reading')
   if (who === 'old') {
-    await cp(apart.comics, old, { recursive: true })
-    await cp(apart.books, join(old, 'Books'), { recursive: true })
+    await again(apart.comics, old)
+    await again(apart.books, join(old, 'Books'))
   }
   // Which folder the window of folders gives back, in turn.
   /** @type {string[]} */
@@ -452,17 +466,20 @@ async function walkIn(phone, who) {
       }
       await putBack()
     }
-    // The music goes on from one medium to another, and each keeps its place.
-    await at.go('comics')
-    await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.state.goal = 3; cds.wake() })
-    await wait(1500)
-    const left = await page.evaluate(() => /** @type {any} */ (window).cds.rows.album(3).id)
-    await at.go('books')
-    await at.go('comics')
-    assert.equal(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); return cds.rows.album(Math.round(cds.state.goal)).id }), left, 'it is where it was left')
     assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing), 'the music goes on')
+    // Each keeps its place. Which folders it all came from changes nothing of this: once for each screen.
+    if (who === 'new') {
+      await at.go('comics')
+      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.state.goal = 3; cds.wake() })
+      await wait(1500)
+      const left = await page.evaluate(() => /** @type {any} */ (window).cds.rows.album(3).id)
+      await at.go('books')
+      await at.go('comics')
+      assert.equal(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); return cds.rows.album(Math.round(cds.state.goal)).id }), left, 'it is where it was left')
+      assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing), 'the music goes on')
+    }
     await quiet()
-    step(`${where}: ${counted.join('; ')}; the music goes on and each medium keeps its place`)
+    step(`${where}: ${counted.join('; ')}; the music goes on${who === 'new' ? ' and each medium keeps its place' : ''}`)
   } finally {
     await app.close()
   }
