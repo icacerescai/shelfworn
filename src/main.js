@@ -625,8 +625,8 @@ let placed = []
 /** The place on the shelf of each one in `placed`. @type {number[]} */
 let slots = []
 const now = { playing: false, albumId: /** @type {string | null} */ (null), trackId: /** @type {string | null} */ (null) }
-/** `moves`: it carries the picture, and not what is in it, until it lets go; `rings`: it takes the track along the ring round the disc; `caught`: it came down on a shelf that was going by, and stopped it. */
-const hand = { down: false, moves: false, rings: false, x: 0, y: 0, far: 0, at: 0, missed: 0, caught: false, trail: /** @type {{ x: number, y: number, time: number }[]} */ ([]) }
+/** `moves`: it carries the picture, and not what is in it, until it lets go; `rings`: it takes the track along the ring round the disc; `caught`: it came down on a shelf that was going by, and stopped it; `left`: how far that one still had to go, and `since` when it is caught. */
+const hand = { down: false, moves: false, rings: false, x: 0, y: 0, far: 0, at: 0, missed: 0, caught: false, left: 0, since: 0, trail: /** @type {{ x: number, y: number, time: number }[]} */ ([]) }
 /** Whether the last thing used was the keyboard, and how much what it is on stands out. */
 const keyboard = { used: false, glow: 0, repeats: false }
 /** The marks round the disc: each shows until a moment, and then goes by itself. */
@@ -2562,9 +2562,11 @@ function scrollBy(amount, held = false) {
   settleSoon()
   wake()
 }
+const AGAIN = 400 // milliseconds from a hand on it to its throw, for that to add to the last one
 /** A hand comes down: a shelf that goes by stops under it. */
 function catchShelf() {
   hand.caught = Math.abs(state.speed) > 2
+  Object.assign(hand, { left: state.thrown === null ? 0 : state.goal - state.scroll, since: performance.now() })
   if (state.scroll === state.goal || comics?.holds()) return
   clearTimeout(settle)
   Object.assign(state, { goal: state.scroll, speed: 0, sideSpeed: 0, thrown: null })
@@ -2574,12 +2576,17 @@ function letGo(along, down) {
   if (comics?.holds()) return
   clearTimeout(settle)
   const smaller = Math.min(1, zoom.z)
+  // Closer, a finger takes fewer of them along, but throws as many as at normal size.
+  const [across, below] = heavy(pullScale(canvas.clientWidth))
   if (down) {
-    const lines = restFor(state.side, down / smaller)
+    const lines = restFor(state.side, (down * below) / smaller)
     if (lines) changeRow(lines)
     state.sideSpeed = down / smaller
   }
-  state.goal = rows.hold(restFor(state.scroll, along / smaller))
+  // Thrown again while it was going, it goes on from where it was going to.
+  const left = hand.left * along > 0 && performance.now() - hand.since < AGAIN ? hand.left : 0
+  hand.left = 0
+  state.goal = rows.hold(restFor(state.scroll + left, (along * across) / smaller))
   // As fast as takes it there, when that is not as far as the hand threw it.
   const [speed, far] = [along / smaller, (state.goal - state.scroll) * PACE.glide]
   state.speed = speed * far > 0 ? Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(far) * 1.25) : 0

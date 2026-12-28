@@ -160,6 +160,24 @@ const SCENES = {
     },
     right: (r) => r.after > r.hand * 0.75 && r.after < r.hand * 1.25 && r.exact && r.past < 0.1 && r.went > 0.9
   },
+  // Thrown twice, one right after the other: the second goes on from where the first was going to.
+  again: {
+    async does(h) {
+      const { x, y } = await h.at()
+      const from = last(h.seen)?.scroll ?? 4
+      for (let n = 0; n < 2; n++) {
+        await h.mouse('down', x, y)
+        for (let i = 1; i <= 5; i++) {
+          await h.mouse('move', x - i * 40, y)
+          await h.frame(1)
+        }
+        await h.mouse('up', x - 200, y)
+        await h.frame(n ? 150 : 4)
+      }
+      return { went: round(last(h.seen).scroll - from), ...rests(h.seen, 10) }
+    },
+    right: (r) => r.went >= 4 && r.exact && r.past < 0.1
+  },
   // An arrow, and two more before it is there.
   arrows: {
     async does(h) {
