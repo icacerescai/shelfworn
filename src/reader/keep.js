@@ -7,11 +7,14 @@
  */
 export const wholeShelf = ({ phase, folders }) => (phase === 'ready' || phase === 'new') && !folders.some((f) => f.trouble === 'away' || f.trouble === 'closed')
 
+/** How long until the base is asked for again, each time, in milliseconds. */
+const HELD = [100, 200, 400]
+
 /** @param {string} [name] */
 export function createKeep(name = 'shelfworn-reader') {
   /** @type {Promise<IDBDatabase> | null} */
   let opened = null
-  const base = () => (opened ??= new Promise((done, failed) => {
+  const open = () => /** @type {Promise<IDBDatabase>} */ (new Promise((done, failed) => {
     const asked = indexedDB.open(name, 1)
     asked.onupgradeneeded = () => {
       asked.result.createObjectStore('kept')
@@ -20,6 +23,19 @@ export function createKeep(name = 'shelfworn-reader') {
     asked.onsuccess = () => done(asked.result)
     asked.onerror = () => failed(asked.error)
   }))
+  /** An app that was just killed can hold its files for a moment more, and Chrome says UnknownError then: it is asked again. After that it is given up for good, or a place could be written over one that was not read. */
+  async function patient() {
+    for (const ms of HELD) {
+      try {
+        return await open()
+      } catch (error) {
+        if (/** @type {DOMException} */ (error).name !== 'UnknownError') throw error
+        await new Promise((done) => setTimeout(done, ms))
+      }
+    }
+    return open()
+  }
+  const base = () => (opened ??= patient())
   /** @template T @param {IDBRequest<T>} asked @returns {Promise<T>} */
   const answer = (asked) => new Promise((done, failed) => {
     asked.onsuccess = () => done(asked.result)

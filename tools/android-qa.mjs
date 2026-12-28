@@ -83,7 +83,7 @@ const middle = (/** @type {string} */ selector) => until(() => page((/** @type {
 const library = (url, how = {}) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
   const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
   const name = `check ${Math.random()}`
-  answers.onmessage = ({ data }) => { if (data.answer !== name) return; api.close(); answers.close(); done(typeof data.body === 'string' ? JSON.parse(data.body) : data.status) }
+  answers.onmessage = ({ data }) => { if (data.answer !== name) return; api.postMessage({ came: name }); api.close(); answers.close(); done(typeof data.body === 'string' ? JSON.parse(data.body) : data.status) }
   api.postMessage({ ask: name, url, method: 'POST', body })
 }), url, JSON.stringify(how))
 
