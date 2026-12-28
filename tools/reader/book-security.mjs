@@ -238,6 +238,38 @@ try {
       assert.deepEqual(late, {
         swapped: { text: 'Chapter 5.', chapter: 5 }, lost: { text: 'Chapter 5.', chapter: 5 }, hasty: { text: 'Chapter 2.', chapter: 2 }
       }, `${platform}: the chapter asked for last is the one that is read and kept, and a turn while one comes does not go past it`)
+      await page.goto(address)
+      const controller = await page.evaluate(async ({ module, id }) => {
+        const api = await import(module)
+        const pad = { id: 'test', connected: true, buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+        window.fetch = async (input) => /\/meta$/.test(String(input)) ? Response.json({ chapters: 3, toc: [] }) : Response.json({ html: '<p>Words</p>', chapters: 3 })
+        let closed = false
+        let music = 0
+        const reader = api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 3 }, keep: { get: async () => null, put: async () => {} }, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, music: { playing: () => false, title: () => '', toggle: () => { music++ } }, closed: () => { closed = true }, still: () => true })
+        const rest = () => new Promise((done) => setTimeout(done, 120))
+        const press = async (/** @type {number} */ n) => { pad.buttons[n].pressed = true; pad.buttons[n].value = 1; await rest(); pad.buttons[n].pressed = false; pad.buttons[n].value = 0; await rest() }
+        for (let i = 0; i < 40 && !document.querySelector('.text-reader.open'); i++) await rest()
+        await press(15)
+        const page = reader.state().place
+        await press(4)
+        const previous = reader.state().place
+        await press(5)
+        await press(7)
+        const fanned = reader.state().place
+        await press(3)
+        await press(2)
+        const zoomed = reader.state().size > 1
+        await press(1)
+        const zoomClosed = reader.state().size === 1
+        await press(0)
+        const bar = reader.state().bar
+        await press(1)
+        const barClosed = !reader.state().bar
+        await press(1)
+        return { page, previous, fanned, music, zoomed, zoomClosed, bar, barClosed, closed }
+      }, { module, id })
+      assert.deepEqual(controller, { page: 1, previous: 0, fanned: 2, music: 1, zoomed: true, zoomClosed: true, bar: true, barClosed: true, closed: true }, `${platform}: a controller turns text pages, zooms, plays music and goes back`)
       console.log(`${platform}: hostile EPUB, image, notes, chapter link and direct parser-confusion barrier passed under CSP`)
       await page.close()
     }
