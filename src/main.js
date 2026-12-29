@@ -3598,6 +3598,8 @@ document.addEventListener('visibilitychange', () => {
   }
   clearTimeout(shedTimer)
   shedTimer = 0
+  // The card may have returned while the hidden canvas had no size, without a later resize event.
+  fit()
   wake()
   runPace()
   syncRoom()

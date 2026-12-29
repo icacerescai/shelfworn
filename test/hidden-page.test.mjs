@@ -243,6 +243,8 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
 
   /** @type {{ full: boolean }[]} */
   const draws = []
+  /** @type {number[]} */
+  const widths = []
   /** @type {(s: { playing: boolean, albumId: string | null, trackId: string | null }) => void} */
   let emitChanged = () => {}
 
@@ -253,6 +255,7 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
       for (const c of cases) c.seen = true
     },
     setEmit(/** @type {typeof emitChanged} */ fn) { emitChanged = fn },
+    widths,
     stageEl: env.stageEl
   }
 
@@ -273,12 +276,13 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
             source: `
               export const skinTexture = () => ({ image: { data: new Uint8Array(4) }, dispose() {} })
               export const maskTexture = () => ({ dispose() {} })
-              export async function createStage() {
+              export async function createStage(_canvas, how) {
+                globalThis.__A3_HOOKS.restore = how.given
                 return {
                   renderer: { getContext: () => ({}), domElement: globalThis.__A3_HOOKS.stageEl, resetState() {} },
                   card: 'Test', modest: true,
                   compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
-                  resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
+                  resize: () => (globalThis.__A3_HOOKS.widths.push(globalThis.__A3_HOOKS.stageEl.clientWidth), true), reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,
                   draw(cases, _view, turned) { globalThis.__A3_HOOKS.onStageDraw(cases, turned) }
@@ -353,6 +357,16 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
     await env.advance(100)
     assert.ok(draws.length >= 1 && draws[0].full, 'returning with same track must still draw a full frame')
     assert.equal(lyricsFetches.length, 0, 'returning with unchanged track must not refetch lyrics')
+
+    // A restored card can be fitted while the hidden canvas reports zero, without a later resize event.
+    env.setHidden(true)
+    env.stageEl.clientWidth = 0
+    g.__A3_HOOKS.restore()
+    env.stageEl.clientWidth = 1280
+    widths.length = 0
+    env.setHidden(false)
+    await env.advance(100)
+    assert.equal(widths.at(-1), 1280, 'the returned canvas must be fitted to its visible size')
   } finally {
     hooks.deregister()
   }
