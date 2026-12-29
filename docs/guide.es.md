@@ -2,7 +2,7 @@
 
 ## Cómo conseguirlo
 
-Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u 11, de 64 bits. Nada más: ni cuenta ni administrador.
+Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u 11, de 64 bits. No hace falta ser administrador.
 
 1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
 2. **El instalador no tiene firma**, así que Windows puede decir *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas** si confiás en la descarga.
