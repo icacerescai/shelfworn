@@ -309,7 +309,7 @@ try {
     await push(join(root, 'More'), 'More')
     await first()
     const panel = async () => {
-      await page(() => document.getElementById('to-music')?.click())
+      await page(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
       await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
       await wait(1200)
     }
@@ -628,11 +628,10 @@ try {
           await page(() => /** @type {any} */ (window).cds.settings.close())
           await until(async () => !(await state()).dialog, 'Settings, shut')
         }
-        for (const at of ['to-music', 'comic-folders']) {
+        for (const at of ['folders', 'comicFolders']) {
           await page((/** @type {string} */ at) => {
-            if (at === 'to-music') return document.getElementById(at)?.click()
-            ;/** @type {any} */ (window).cds.settings.open('general')
-            const row = /** @type {HTMLElement | null} */ (document.querySelector('#settings [data-set=comicFolders]'))
+            /** @type {any} */ (window).cds.settings.open('general')
+            const row = /** @type {HTMLElement | null} */ (document.querySelector(`#settings [data-set=${at}]`))
             row?.click()
           }, at)
           await until(async () => !['', 'settings'].includes((await state()).dialog), at)

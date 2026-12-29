@@ -4,7 +4,7 @@
 import { choice, icon, isTouchOnly, make, mark, say, setDisabled, sits, slider, steerParts, steerWithArrows } from './parts.js'
 import { focusNext } from './controller-input.js'
 import { GESTURES, gestureList } from './gestures.js'
-import { keyGroups } from './keys.js'
+import { keyGroups, padGroup } from './keys.js'
 import { SECTIONS, settingsShown } from './settings-list.js'
 import { createUpdates } from './updates.js'
 import { KEYS as HELP_KEYS } from './words.js'
@@ -26,7 +26,7 @@ let names = 0
 export function createSettings(panel, page) {
   /** @type {import('./menu.js').Words} */
   let words
-  /** What the buttons of a controller do, here and everywhere. @type {{ goes: string, all: string } | null} */
+  /** What the buttons of a controller do, here and everywhere. @type {{ goes: string, buttons: import('./keys.js').Buttons } | null} */
   let pad = null
   const updates = createUpdates({ icon, busy() {
     if (page.now().playing) return 'music'
@@ -34,15 +34,15 @@ export function createSettings(panel, page) {
     // Another question, the menu, the tutorial, the drawing of the start, a case in the hand.
     return document.querySelector('dialog[open], #tutorial:not([hidden]), #signature') || !page.idle?.() ? 'other' : null
   } })
-  const [gestures, keys] = [make('div', 'keys'), make('div', 'keys')]
+  const [gestures, buttons, keys] = [make('div', 'keys'), make('div', 'keys'), make('div', 'keys')]
   /** A telephone does not say that it has a keyboard: it has one once a key is pressed that no remote has. */
   let typed = false
   /** What draws itself. @type {Record<string, { nodes: HTMLElement[], draw?: () => void }>} */
-  const own = { gestures: { nodes: [gestures] }, keys: { nodes: [keys] }, updates: { nodes: updates.rows, draw: updates.draw } }
+  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: () => buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : [])) }, keys: { nodes: [keys] }, updates: { nodes: updates.rows, draw: updates.draw } }
 
   const mouse = matchMedia('(pointer: fine)')
   /** @returns {At} */
-  const at = () => ({ now: page.now(), words, page, pad: pad?.all ?? '', updates: updates.rows.some((e) => !e.hidden), fingers: !mouse.matches, keyboard: mouse.matches || typed })
+  const at = () => ({ now: page.now(), words, page, pad: Boolean(pad), updates: updates.rows.some((e) => !e.hidden), fingers: !mouse.matches, keyboard: mouse.matches || typed })
   const narrow = matchMedia(NARROW)
   /** The place that is seen; null is the list alone. @type {string | null} */
   let here = null
@@ -140,6 +140,13 @@ export function createSettings(panel, page) {
         e.addEventListener('click', () => ask(row.act))
         return { e, draw: text.draw }
       }
+      // Its page is a panel that others draw, and they say when it is ready: `hold`.
+      case 'held': {
+        const e = make('button', 'set-row', text.e, icon('chevR'))
+        e.addEventListener('click', () => ask(row.act))
+        place(row.id, [], row.name, section, e)
+        return { e, draw: text.draw }
+      }
       case 'link': {
         const e = Object.assign(make('a', 'set-row', text.e, icon('outside')), { target: '_blank', rel: 'noopener noreferrer' })
         return { e, draw(at) {
@@ -225,7 +232,7 @@ export function createSettings(panel, page) {
     for (const { id, e, name, hint } of items) {
       e.hidden = !shown.includes(id)
       say(name, now.words[`set_${id}`])
-      say(hint, id === 'general' && now.now.unopened ? String(now.now.unopened) : /** @type {Record<string, string>} */ (now.words)[`set_${id}_hint`] ?? '')
+      say(hint, id === 'general' && now.now.unopened ? String(now.now.unopened) : '')
       hint.classList.toggle('count', id === 'general' && Boolean(now.now.unopened))
       mark(e, 'aria-current', id === of ? 'page' : 'false')
       // One stop of Tab for the list beside; alone, each of its rows is one.
@@ -245,11 +252,16 @@ export function createSettings(panel, page) {
   }
   /** Where each was left, for going back to it. @type {Map<string | null, number>} */
   const left = new Map()
+  /** Whether Settings was only opened for the panel it holds. */
+  let alone = false
+  /** @param {string | null} id */
+  const letGo = (id) => /** @type {HTMLDialogElement | null | undefined} */ (places.get(String(id))?.e.querySelector('dialog[open]'))?.close()
   /** @param {string | null} to @param {'in' | 'out' | null} way for the eye to follow, and the focus; null leaves both */
   function go(to, way) {
     left.set(here, here === null ? list.scrollTop : pages.scrollTop)
     const from = here
     here = to
+    if (from !== to) letGo(from)
     panel.classList.toggle('narrow', narrow.matches)
     panel.classList.toggle('listed', to === null)
     for (const [id, { e }] of places) e.hidden = id !== to
@@ -274,15 +286,17 @@ export function createSettings(panel, page) {
   }
   back.addEventListener('click', goBack)
   close.addEventListener('click', () => panel.close())
-  // With two columns Escape closes it at once; Android's back and a controller's go one step, as everything does with one.
   panel.addEventListener('cancel', (event) => {
-    if ((narrow.matches || !event.isTrusted) && goBack()) event.preventDefault()
+    if (goBack()) event.preventDefault()
   })
   panel.addEventListener('click', (e) => {
     const box = panel.getBoundingClientRect()
     if (e.target === panel && e.detail && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) panel.close()
   })
-  panel.addEventListener('close', () => page.onSettings?.(null))
+  panel.addEventListener('close', () => {
+    letGo(here)
+    page.onSettings?.(null)
+  })
   narrow.addEventListener('change', () => {
     if (!panel.open) return
     go(here ?? first(), null)
@@ -313,6 +327,8 @@ export function createSettings(panel, page) {
     if (here === null) return focusNext(list, way)
     if (list.contains(focused)) return way === 'left' ? false : way === 'right' ? focusNext(pages, 'down') : focusNext(list, way)
     if (pages.contains(focused)) {
+      const held = /** @type {Element} */ (focused).closest('dialog')
+      if (held && held !== panel && focusNext(held, way)) return true
       // What is only read scrolls by before the focus leaves it behind.
       const [box, seen] = [/** @type {Element} */ (focused).getBoundingClientRect(), pages.getBoundingClientRect()]
       if (way === 'up' && box.bottom <= seen.top) return false
@@ -346,12 +362,31 @@ export function createSettings(panel, page) {
       const to = here !== null && narrow.matches ? back : items.find(({ id, e }) => (here === null ? !e.hidden : id === here))?.e
       to?.focus({ preventScroll: true })
     },
+    /** Shows a panel of others as the page `id`. Once it closes, that page is left. @param {string} id @param {HTMLDialogElement} held */
+    hold(id, held) {
+      const { e, from } = /** @type {Place} */ (places.get(id))
+      alone = !panel.open
+      this.open(from ?? undefined)
+      if (held.parentElement !== e) {
+        e.append(held)
+        held.setAttribute('closedby', 'closerequest') // one that is not modal hears no Escape otherwise, and nor does Settings around it
+        held.addEventListener('close', () => {
+          if (held.open || here !== id || !panel.open) return
+          if (alone) panel.close()
+          else go(from, 'out')
+        })
+      }
+      go(id, 'in')
+      held.show()
+    },
     draw, steer, turn,
     scrolls: () => (here === null ? list : pages),
     close: () => panel.close(),
-    /** @param {{ goes: string, all: string } | null} to */
+    /** The place that is seen, while it is open. */
+    at: () => (panel.open ? here : null),
+    /** @param {{ goes: string, buttons: import('./keys.js').Buttons } | null} to */
     pad(to) {
-      if (pad?.goes === to?.goes && pad?.all === to?.all) return
+      if (JSON.stringify(pad) === JSON.stringify(to)) return
       pad = to
       draw()
     },

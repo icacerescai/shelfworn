@@ -89,6 +89,8 @@ export function createKeep(name = 'shelfworn-reader') {
       if (unread.has(key)) throw new Error(`${key} was not read`)
       await put('kept', key, value)
     },
+    /** @param {string} key */
+    drop: (key) => write('kept', (into) => into.delete(key)),
     /** All that was kept under names that begin so, by the rest of the name. @param {string} start @returns {Promise<Map<string, any>>} */
     async all(start) {
       const store = (await base()).transaction('kept').objectStore('kept')

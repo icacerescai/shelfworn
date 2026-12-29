@@ -10,7 +10,7 @@ import { VIEWS } from './views/index.js'
 /**
  * How things are. `covers`: what was said of those of the series in the hand, null with none there; `cream`: whether manga and novels have such paper; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `text`: how the letters of a book are; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track; `speaks`: whether the language is chosen here.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, cream?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
- * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
+ * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'first' | 'groupBefore' | 'groupAfter' | 'last' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
  * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, paper?: (cream: boolean) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme' | 'look_background', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
@@ -335,7 +335,7 @@ export function createMenu(opener, panel, page, settings) {
       say(prompts, goes)
       settings.pad({
         goes: `${goes} · ${labels.left}/${labels.right}: ${words.set_pad_sections}`,
-        all: words.help_pad_hint.replace('{menu}', labels.menu).replace('{left}', labels.left).replace('{right}', labels.right).replaceAll('{accept}', labels.accept).replace('{back}', labels.back).replace('{view}', labels.view).replace('{stickLeft}', labels.stickLeft).replace('{stickRight}', labels.stickRight).replace('{play}', play).replace('{lyrics}', lyrics).replace('{previous}', prevTrig).replace('{next}', nextTrig)
+        buttons: { ...labels, play, lyrics, previous: prevTrig, next: nextTrig }
       })
     } else settings.pad(null)
     page.onPadChange?.(labels)
@@ -371,14 +371,13 @@ export function createMenu(opener, panel, page, settings) {
       const along = focused instanceof HTMLInputElement && focused.type === 'range' ? focused : null
       const way = hit(12) ? 'up' : hit(13) ? 'down' : hit(14) ? 'left' : hit(15) ? 'right' : null
       const y = pad?.axes?.[3] ?? 0
-      const scrolls = own?.scrolls() ?? (dialog.id === 'help' ? dialog : null)
+      const scrolls = own?.scrolls()
       if (scrolls && Math.abs(y) > 0.22) scrolls.scrollTop += Math.sign(y) * (Math.abs(y) - 0.22) / 0.78 * 600 * dt
       if (hit(9) && own) dialog.close()
       else if (hit(1)) {
         if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
       } else if (hit(4) || hit(5)) own?.turn(hit(4) ? -1 : 1)
       else if (along && (way === 'left' || way === 'right')) adjust(along, way === 'right' ? 1 : -1)
-      else if (way && dialog.id === 'help' && (way === 'up' || way === 'down')) dialog.scrollTop += (way === 'up' ? -0.4 : 0.4) * dialog.clientHeight
       else if (way && own) {
         if (!own.steer(way) && (way === 'up' || way === 'down')) own.scrolls().scrollTop += (way === 'up' ? -0.4 : 0.4) * own.scrolls().clientHeight
       } else if (way) focusNext(dialog, way)

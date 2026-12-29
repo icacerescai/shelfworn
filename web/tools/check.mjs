@@ -275,10 +275,10 @@ const VISITS = {
     await v.page.waitForFunction(() => document.querySelector('#support-words .free-note')?.textContent === 'Dirección copiada', { timeout: 5000 })
     assert.equal(await v.page.evaluate(() => /** @type {any} */ (window).__copied), 'https://shelfworn.dev/es/')
     await v.page.keyboard.press('?')
-    await v.page.waitForSelector('#help[open]')
-    assert.equal(await v.page.$$eval('#keys section', (all) => all.length), 5, 'the keys screen is in five groups')
+    await v.page.waitForSelector('#settings[open]')
+    assert.equal(await v.page.$$eval('#settings .set-own.keys section', (all) => all.length), 5, 'the keys screen is in five groups')
     await v.page.keyboard.press('?')
-    await v.page.waitForSelector('#help:not([open])')
+    await v.page.waitForSelector('#settings:not([open])')
     return 'takes a case out, puts it back, opens Support with the amounts and both ways to give, and shows the grouped keys'
   }],
   'an address with #download, and the way back': [{ screen: 'phone', hash: '#download', reduced: true }, async (v) => {

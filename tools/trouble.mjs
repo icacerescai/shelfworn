@@ -253,13 +253,13 @@ async function foldersStuck(/** @type {'en' | 'es'} */ language = 'en', /** @typ
   const { page, words, close } = await open(it, { language, ...size })
   try {
     it.broken.library = true
-    const press = () => page.evaluate(() => /** @type {HTMLButtonElement} */ (document.querySelector('#to-music button')).click())
+    const press = () => page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
     await press()
     await page.waitForSelector('#stuck[open]', { timeout: SOON })
     await says(page, '#stuck-says', words.failed_reading)
     await says(page, '#stuck-leave', words.back)
-    // It lies over the discs, so it needs the dark glass of the notices to be read over a bright one.
-    assert.equal(await page.$eval('#stuck', (e) => getComputedStyle(e).backgroundColor), 'rgba(17, 14, 21, 0.82)', 'nothing dark behind what is said')
+    // It lies over the discs, so nothing of them is seen through it.
+    assert.equal(await page.$eval('#stuck', (e) => getComputedStyle(e).backgroundColor), 'rgb(26, 22, 31)', 'something is seen through what is said')
     await shot(page, 'folders-unread')
     await page.click('#stuck-leave')
     await page.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: SOON })
@@ -280,7 +280,7 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type
   const it = madeUp()
   const { page, words, close } = await open(it, { language, ...size })
   try {
-    await page.evaluate(() => /** @type {HTMLButtonElement} */ (document.querySelector('#to-music button')).click())
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
     await page.waitForSelector('#music[open]', { timeout: SOON })
     const press = (/** @type {string} */ selector) => page.evaluate((s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), selector)
     /** Makes it fail, does it, reads what is said, mends it and asks again. @param {string} name @param {string} broken @param {Key} key @param {() => Promise<unknown>} act @param {() => Promise<unknown>} [then] */
@@ -304,7 +304,7 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type
     await fails('save', 'folders', 'failed_saving', () => press('#done'))
     // Saved, and with nothing new to show, it closes.
     const reopen = async () => {
-      if (!(await page.$('#music[open]'))) await press('#to-music button')
+      if (!(await page.$('#music[open]'))) await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
       await page.waitForFunction(() => document.querySelector('#music[open]') && !(/** @type {HTMLButtonElement} */ (document.getElementById('again'))).disabled, { timeout: SOON })
     }
     await page.waitForFunction(() => !document.querySelector('#music[open]'), { timeout: SOON })
@@ -606,9 +606,11 @@ async function focusMark() {
         console.log(`  ${what}: ${seen} pixels stand out`)
         assert.ok(seen > 4000, `${what}: its light is not seen, ${seen} pixels`)
       }
-      await page.keyboard.press('Escape')
-      await wait(600)
-      await page.keyboard.press('Escape')
+      // Each one is a step back: the notice of a song without its file, when it is in sight, then the lid, then to the shelf.
+      for (let i = 0; i < 3 && await page.evaluate(() => Boolean(/** @type {any} */ (window).cds.state.chosen)); i++) {
+        await page.keyboard.press('Escape')
+        await wait(600)
+      }
       await page.waitForFunction(() => !(/** @type {any} */ (window).cds.state.chosen), { timeout: SOON })
       await wait(800)
     }

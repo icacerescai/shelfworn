@@ -2,11 +2,11 @@
 
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Five music and comic files turn, one after another, into CDs, a comic and a manga."></picture></h1>
 
-<p align="center"><b>Your collection, back on the shelf</b><br>Shelfworn is a free app for Windows and Android that turns your music, comic and book files into a 3D shelf of CDs and books you can pick up, play and read. One folder is enough to start.</p>
+<p align="center"><b>Your collection, back on the shelf</b><br>Shelfworn is an app for Windows and Android that turns your music, comic and book files into a 3D shelf of CDs and books you can pick up, play and read. One folder is enough to start.</p>
 
 <p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
 
-<p align="center"><sub>Shelfworn is free. If it keeps you company, <a href="https://shelfworn-shop.fourthwall.com/">you can support it</a>.</sub></p>
+<p align="center"><sub>If it keeps you company, <a href="https://shelfworn-shop.fourthwall.com/">you can support it</a>.</sub></p>
 
 ## 1. Take one out
 
@@ -71,9 +71,9 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 **Android.** [Download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) on your phone, with Android 8 or newer, and open it. If Android asks, allow your browser to install apps. So far it has been tried on few real phones. [Installation details](docs/guide.md#on-android).
 
-## Your files stay yours
+## Your files and your connection
 
-Your music, comic and book files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
+Shelfworn reads your files on your device, without changing them. The optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
 
 ## What it plays and opens
 

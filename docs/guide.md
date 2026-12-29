@@ -2,12 +2,12 @@
 
 ## Get it
 
-For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bits. Nothing else: no account, no administrator.
+For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bits. It installs without administrator rights.
 
 1. [Download the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) and open it.
 2. **The installer is not signed**, so Windows may say *“Windows protected your PC”*. Choose **More info**, and then **Run anyway** if you trust the download.
 3. It installs by itself, leaves an icon on the desktop and in the Start menu, and opens.
-4. It shows the folders where it found music. Tick yours, or press *Browse…* and choose another one from the list of drives and folders, with the mouse, the keyboard or a gamepad. One folder is enough: Shelfworn finds your music, comics and books in it, or you can add separate folders. An external disk or a network folder works too. On a new installation, looking things up on the internet is off unless you tick it there. When upgrading from 0.1.0, Shelfworn asks before making any online lookup.
+4. It shows the folders where it found music. Tick yours, or press *Choose a folder…* and pick another one. With a gamepad, *Browse…* shows the list of drives and folders. One folder is enough: Shelfworn finds your music, comics and books in it, or you can add separate folders. An external disk or a network folder works too. On a new installation, looking things up on the internet is off unless you tick it there. When upgrading from 0.1.0, Shelfworn asks before making any online lookup.
 
 **Without installing it:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) is the same Shelfworn in one file. Put it in a folder of its own, or on a USB stick, and open it. The first time takes some seconds more, and from a slow USB stick a few minutes. What it knows stays in `Shelfworn-data`, beside it.
 
@@ -37,7 +37,7 @@ Shelfworn opens in the last view you chose. On the first visit it opens in Casca
 
 ### Settings
 
-*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` closes it. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. The `?` button on the screen opens it at *Controls*.
+*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` goes one step back, like the arrow at the top. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. The `?` button on the screen opens it at *Controls*.
 
 | Section | What is in it |
 | --- | --- |
@@ -97,7 +97,7 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 | `,` `.` | Previous or next track |
 | `R` | A disc, comic or book at random |
 | `X` | Shuffle: off, this disc, all music |
-| `↑` `↓` | Volume; in Floor, the row above or below |
+| `↑` `↓` | Volume; in Floor, another row |
 | `M` | Mute |
 | `L` | Show or hide the lyrics |
 | `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
@@ -140,10 +140,9 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | L3 R3 / left and right stick buttons | Zoom out, zoom in |
 | Right stick | Turn the case; when zoomed, move the picture |
 
-## Your files stay yours
+## Your files and your connection
 
-- It never changes, moves or renames your music.
-- It reports nothing to anybody.
+- It reads your music without changing, moving or renaming it.
 - What it knows of your discs is kept in `%LOCALAPPDATA%\Shelfworn`. With the portable, `Shelfworn-Portable.exe`, it is in `Shelfworn-data`, beside that file, and goes away if you delete that folder. The next time it opens at once, and reads only what changed.
 
 **What it looks for on the internet, if you want.** On a new installation it is off until you turn it on in *Music folders*; when upgrading from 0.1.0, Shelfworn asks before making any online lookup. Then it goes through the whole collection by itself, and through each disc you add later: what you are looking at or playing first, then names and covers, then the art of the discs, then lyrics. It asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for the track names, year and front cover a disc does not have, and for the art printed on each CD, which the *Classic* skin shows (checking other CD editions in the same MusicBrainz release group when the matched edition has none). It goes at the pace those services ask for, so a collection of 45 albums takes some 10 to 25 minutes. With no connection it waits, and goes on when there is one; closing Shelfworn half way loses nothing. *Music folders* says what is left. The privacy policy describes what each request can contain. It uses the answer only when it is sure which disc it is. The same switch also looks for lyrics, with [LRCLIB](https://lrclib.net), but only for a track that has none in its file or in an .lrc beside it: it says the artist, the title, the album and the length of that track. Synced lyrics work like an .lrc. It never replaces what you have, and does not write it in your files. You can switch it off again there. [Privacy](privacy.md). Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*.

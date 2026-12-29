@@ -179,11 +179,39 @@ async function everything(page, at) {
   await section('general')
   await pick('language', 'es')
   assert.deepEqual([await kept('language'), await page.evaluate(() => document.documentElement.lang)], ['es', 'es'])
+  // `rgb(` and not `rgba(` or `rgb( / `: a colour that lets nothing through.
+  const thin = await page.evaluate(() => [...document.querySelectorAll('body > dialog, #note, #tutorial')].filter((e) => {
+    const { backgroundColor, backgroundImage, backdropFilter } = getComputedStyle(e)
+    return !/^rgb\([^/]*\)$/.test(backgroundColor) || backgroundImage !== 'none' || backdropFilter !== 'none'
+  }).map((e) => e.id || e.className))
+  assert.deepEqual(thin, [], 'nothing is seen through what is read or asked')
   for (const [id, dialog] of [['folders', '#music'], ['comicFolders', '#comics']]) {
     await press(row(id))
     await page.waitForSelector(`${dialog}[open]`)
-    await page.$eval(dialog, (e) => /** @type {HTMLDialogElement} */ (e).close())
+    await wait(500)
+    await at.shot(`${page.viewport()?.isMobile ? 'phone' : 'pc'}-${id}`)
+    const panel = await page.$eval(dialog, (e) => {
+      const shows = (/** @type {Element} */ one) => one.getClientRects().length > 0
+      return {
+        page: e.parentElement?.closest('[data-place]')?.getAttribute('data-place'), open: document.querySelectorAll('dialog:modal').length, back: shows(/** @type {Element} */ (document.querySelector('#settings .set-back'))),
+        quit: [...e.querySelectorAll('button')].some((b) => shows(b) && ['Quit', 'Salir'].includes(b.textContent.trim())),
+        pickers: [...e.querySelectorAll('#choose, #browse, .choose, .browse')].filter(shows).length,
+        wide: e.scrollWidth - e.clientWidth
+      }
+    })
+    assert.deepEqual(panel, { page: id, open: 1, back: true, quit: false, pickers: 1, wide: 0 }, `${id}: it is a page of Settings with its way back, there is one way to choose a folder, and none to quit`)
+    if (id === 'folders') {
+      const more = '#lookups summary'
+      const ticked = () => page.$eval('#online', (e) => /** @type {HTMLInputElement} */ (e).checked)
+      const was = await ticked()
+      await press(more)
+      assert.deepEqual([await page.$eval('#lookups details', (e) => /** @type {HTMLDetailsElement} */ (e).open), await ticked()], [true, was], 'what is sent is one tap away, and the tap turns nothing on')
+      await at.shot(`${page.viewport()?.isMobile ? 'phone' : 'pc'}-${id}-more`)
+    }
+    if (id === 'folders') await press('#settings .set-back')
+    else await page.keyboard.press('Escape')
     await wait(200)
+    assert.equal(await page.$eval(dialog, (e) => /** @type {HTMLDialogElement} */ (e).open), false, `${id}: it is closed`)
     assert.equal((await at.look()).place, 'general', `${id}: closing its own window leaves Settings where it was`)
   }
   await pick('language', 'en')

@@ -79,6 +79,8 @@ if (updater) {
 
 /** @type {BrowserWindow | undefined} */
 let window
+ipcMain.on('shelfworn:full', (event) => { event.returnValue = window?.isFullScreen() ?? false })
+ipcMain.on('shelfworn:full:turn', () => window?.setFullScreen(!window.isFullScreen()))
 let quitting = false
 /** Writes what the library still has to, and removes the pages unpacked for a while; there is none until they open. @type {(() => Promise<unknown>) | null} */
 let settle = null
@@ -140,8 +142,9 @@ async function start() {
   library.useLyrics(createLrclib())
 
   const pages = session.defaultSession
-  pages.setPermissionRequestHandler((_, what, answer) => answer(what === 'fullscreen'))
-  pages.setPermissionCheckHandler((_, what) => what === 'fullscreen')
+  // Not even the whole screen: Chromium leaves the one a page asks for with Escape. The window's own is only left when it is asked to.
+  pages.setPermissionRequestHandler((_, _what, answer) => answer(false))
+  pages.setPermissionCheckHandler(() => false)
   pages.webRequest.onBeforeRequest(({ url }, answer) => answer({ cancel: !(url.startsWith(`${address}/`) || /^(blob|data|devtools):/.test(url)) }))
   pages.webRequest.onBeforeSendHeaders(({ url, requestHeaders }, answer) => answer({ requestHeaders: url.startsWith(`${address}/`) ? { ...requestHeaders, [KEY]: key } : requestHeaders }))
 
@@ -156,6 +159,7 @@ async function start() {
     window.showInactive()
   }
   else window.once('ready-to-show', () => window?.show())
+  for (const [what, on] of /** @type {const} */ ([['enter-full-screen', true], ['leave-full-screen', false]])) window.on(/** @type {any} */ (what), () => window?.webContents.send('shelfworn:full', on))
   let locked = false
   let suspended = false
   const syncWatch = () => {
