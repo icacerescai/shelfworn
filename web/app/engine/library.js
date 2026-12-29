@@ -6,3 +6,4 @@ export const forVersion = () => {}
 export const fill = (text, what) => text.replace(/\{(\w+)\}/g, (_, key) => String(what[key] ?? ''))
 export const askOnlineConsent = async () => {}
 export const connected = () => {}
+export const findAgain = async () => ({})
