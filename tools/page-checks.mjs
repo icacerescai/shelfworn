@@ -40,6 +40,8 @@ export const PARTS = {
   ],
   zoom: [
     'node tools/zoom.mjs',
+    'node tools/letters.mjs --times 20',
+    'node tools/letters.mjs --times 5 --theme light',
     // Which colour format each card is given.
     'node tools/card-formats.mjs'
   ],
@@ -51,6 +53,8 @@ export const PARTS = {
     'node tools/screens.mjs',
     'node tools/phone.mjs',
     'node tools/returns.mjs',
+    // A telephone's page that started out of sight has its shelf once it is seen.
+    'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
     'node tools/comics/slow-book.mjs'
   ],
@@ -71,8 +75,8 @@ export const PARTS = {
   shelves: ['node tools/media.mjs --only covers,looks,new'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
   folders: ['node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs'],
-  // What is taken at random.
-  shuffle: ['node tools/shuffle.mjs'],
+  // What is taken at random, and what is over a case that is out.
+  shuffle: ['node tools/shuffle.mjs', 'node tools/over-case.mjs'],
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [
     'node tools/comics/walk.mjs',

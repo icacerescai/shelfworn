@@ -591,7 +591,9 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   /** Says that a book is on its way, for as long as it was asked for and there is nothing else to see. */
   function sayWait() {
     const phase = out?.state.phase
-    if (!out?.reads || out.asks || out.seen) waits.wait(false)
+    // Open at the page that was left, there is that page to see, and it is the one the reader comes with.
+    const worn = phase === 'open' && Boolean(out?.print.before ?? out?.print.after)
+    if (!out?.reads || out.asks || out.seen || worn) waits.wait(false)
     else if (phase === 'held' || phase === 'open' || still()) waits.wait(true)
     else waits.moves()
   }
@@ -1258,6 +1260,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       ready: warm && near.every(({ id }) => objects.has(id) || blind.has(id)), out: out && { id: out.item.id, at: out.at, ...out.state, wears: out.near === 'yes' }
     }),
     reader: () => reader,
+    /** The small cover it wears on the shelf, whatever its file is; who asks for it closes it. */
+    coverOf,
     /** For the checks: the stand-in variants kept after shader preparation. */
     standIns: () => [...plain.keys()],
     /** For the checks: whether it wears its own cover, and nothing stands in its place. @param {string} id */

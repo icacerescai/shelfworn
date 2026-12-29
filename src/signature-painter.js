@@ -2,7 +2,7 @@
 // meanwhile, and the pieces go on falling without a stop. What it draws goes by the clock that the sound goes by.
 
 /** How the canvas lies: how many of its pixels a unit of the stage takes, and where the stage begins in it. @typedef {{ width: number, height: number, unit: number, x: number, y: number }} Lies */
-/** `at`: when it begins, in milliseconds as `Date` counts them. @typedef {{ canvas?: OffscreenCanvas, lies?: Lies, at?: number, stop?: boolean }} Told */
+/** `at`: when it begins, in milliseconds as `Date` counts them. @typedef {{ canvas?: OffscreenCanvas, lies?: Lies, theme?: 'dark' | 'light', at?: number, stop?: boolean }} Told */
 /** How it went: how many pictures, the longest wait for one, and how many waits took more than 50 ms. @typedef {{ pictures: number, worst: number, late: number }} Went */
 /** @typedef {{ ready?: true, over?: Went }} Says */
 
@@ -62,7 +62,7 @@ here.onmessage = async (/** @type {MessageEvent<Told>} */ { data }) => {
   if (data.canvas) {
     canvas = data.canvas
     const { canvasIntro, duration } = await brand
-    ;[paint, end] = [canvasIntro(VERSION, 'dark'), duration(VERSION)]
+    ;[paint, end] = [canvasIntro(VERSION, data.theme), duration(VERSION)]
     g = canvas.getContext('2d')
     // Once with all of it, where nobody sees it: the first time the letters are drawn takes longer.
     seconds = end

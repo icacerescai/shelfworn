@@ -1,3 +1,8 @@
+/* theme */
+/* What floats over the book goes with the page; the book's own paper has its colours, light or dark, whichever the reader chose. */
+.text-reader { --text-read: 242 236 224; --text-lit: 255 255 255; --text-board: rgb(24 21 18 / 0.94); --text-on: #181614; --text-under: 0 0 0; --text-deep: 1; }
+:root[data-theme="light"] .text-reader { --text-read: 28 23 34; --text-lit: 28 23 34; --text-board: rgb(242 232 203 / 0.98); --text-on: #f2e8cb; --text-under: 92 62 20; --text-deep: 0.55; }
+/* end of theme */
 /* Tactile open-book paginated text reader (EPUB, MOBI, AZW3, FB2).
    Shares Shelfworn's warm paper, grain, center fold, stacked page edges, lamp falloff, and night paper,
    using pure lightweight CSS layers so text stays razor-sharp, selectable, and smooth on modest phones. */
@@ -73,7 +78,7 @@
   height: 100%;
   max-height: 920px;
   border-radius: 3px;
-  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 22px 58px rgb(var(--text-under) / calc(0.56 * var(--text-deep))), 0 4px 14px rgb(var(--text-under) / calc(0.35 * var(--text-deep)));
 }
 
 /* Stacked page edges at outer book sides (width updated gently by progress) */
@@ -425,9 +430,9 @@
   width: min(94vw - var(--clear-left) - var(--clear-right), 600px);
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(24, 21, 18, 0.94);
-  color: #f2ece0;
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.5);
+  background: var(--text-board);
+  color: rgb(var(--text-read));
+  box-shadow: 0 14px 38px rgb(var(--text-under) / calc(0.5 * var(--text-deep)));
   backdrop-filter: blur(12px);
   font-family: "Schibsted Grotesk", system-ui, sans-serif;
   font-size: 13px;
@@ -474,7 +479,7 @@
 }
 .text-reader-bar button {
   border: 0;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--text-lit) / 0.1);
   color: inherit;
   border-radius: 8px;
   padding: 6px 10px;
@@ -483,17 +488,17 @@
 }
 .text-reader-bar button:hover,
 .text-reader-bar button:focus-visible {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgb(var(--text-lit) / 0.22);
 }
 .text-reader-bar button[aria-pressed="true"] {
-  background: rgba(242, 236, 224, 0.94);
-  color: #181614;
+  background: rgb(var(--text-read) / 0.94);
+  color: var(--text-on);
 }
 
 .text-reader-panel {
   margin-bottom: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgb(var(--text-lit) / 0.12);
   display: grid;
   gap: 9px;
 }
@@ -526,9 +531,9 @@
   width: 100%;
   text-align: left;
   padding: 7px 10px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--text-lit) / 0.06);
 }
 .text-reader-toc button.current {
-  background: rgba(242, 236, 224, 0.24);
+  background: rgb(var(--text-read) / 0.24);
   font-weight: 700;
 }

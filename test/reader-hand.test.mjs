@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { createHand, pagesFor } from '../src/reader/hand.js'
 import { createCloser } from '../src/reader/closer.js'
 
-/** @param {{ ahead?: number, closer?: boolean }} [how] */
-function make({ ahead = 1, closer = false } = {}) {
+/** @param {{ ahead?: number, closer?: boolean, ends?: number[] }} [how] `ends`: the sides where there is no more of the page */
+function make({ ahead = 1, closer = false, ends = [] } = {}) {
   /** @type {string[]} */
   const log = []
   /** @type {(() => void)[]} */
@@ -12,7 +12,7 @@ function make({ ahead = 1, closer = false } = {}) {
   let time = 0
   const say = (/** @type {string} */ what) => (/** @type {number[]} */ ...values) => void log.push([what, ...values.map((v) => Math.round(v * 100) / 100)].join(' '))
   const hand = createHand({
-    width: () => 400, closer: () => closer, ahead: () => ahead, take: (way) => (log.push(`take ${way}`), true), pull: () => {}, release: (v) => void log.push(v ? `throw ${Math.sign(v)}` : 'release'),
+    width: () => 400, closer: () => closer, ends: (side) => ends.includes(side), ahead: () => ahead, take: (way) => (log.push(`take ${way}`), true), pull: () => {}, release: (v) => void log.push(v ? `throw ${Math.sign(v)}` : 'release'),
     edge: say('edge'), slide: () => {}, leaveEdge: say('leaveEdge'), pinch: () => void (log.at(-1) === 'pinch' || log.push('pinch')), drag: () => void (log.at(-1) === 'drag' || log.push('drag')), leave: () => void log.push('leave'),
     turn: say('turn'), twice: say('twice'), bar: say('bar')
   }, { later: (act) => waiting.push(act), forget: (i) => { waiting[i - 1] = () => {} } })
@@ -103,6 +103,25 @@ test('closer, nothing that a finger does turns a page', () => {
   assert.ok(!t.log.some((what) => /turn|take|edge/.test(what)), t.log.join(', '))
 })
 
+test('closer, at the end of the page a swipe takes the next one, and any other moves about it', () => {
+  for (const ahead of [1, -1]) {
+    const x = (/** @type {number} */ v) => (ahead > 0 ? v : 400 - v)
+    const t = make({ ahead, closer: true, ends: [ahead] })
+    t.down(x(300), 300)
+    t.move(x(100), 310)
+    t.up(x(100), 310)
+    assert.deepEqual(t.log, ['take 1', `throw ${-ahead}`])
+    // Towards the page there still is, and down it.
+    for (const [a, b] of [[350, 300], [310, 500]]) {
+      t.log.length = 0
+      t.down(x(300), 300)
+      t.move(x(a), b)
+      t.up(x(a), b)
+      assert.deepEqual(t.log, ['drag', 'leave'])
+    }
+  }
+})
+
 test('a second finger lets go of the page, and the one that stays turns nothing', () => {
   const t = make()
   t.down(300, 300)
@@ -147,4 +166,25 @@ test('going closer keeps what is between the fingers there, and never shows past
   closer.twice(200, 400)
   for (let i = 0; i < 100; i++) closer.step(1 / 60)
   assert.deepEqual(closer.now, { size: 1, x: 0, y: 0 })
+})
+
+test('closer, it knows the ends of the page, and the next one is as close from its corner, also when it is not as large', () => {
+  const page = { left: 0, top: 100, right: 400, bottom: 700 }
+  const closer = createCloser(() => ({ width: 400, height: 800, page }))
+  const lies = () => { for (let i = 0; i < 200; i++) closer.step(1 / 60) }
+  closer.twice(200, 400)
+  lies()
+  assert.deepEqual([closer.ends(1), closer.ends(-1)], [false, false])
+  closer.move(-5000, 0)
+  assert.deepEqual([closer.ends(1), closer.ends(-1)], [true, false])
+  lies()
+  const { size } = closer.now
+  closer.toCorner(-1, 1)
+  closer.step(1 / 60)
+  Object.assign(page, { left: 20, top: 60, right: 380 })
+  lies()
+  assert.equal(closer.now.size, size)
+  assert.ok(Math.abs((20 - 200) * size + 200 + closer.now.x) < 0.01, 'its left side is not at the left')
+  assert.ok(Math.abs((60 - 400) * size + 400 + closer.now.y) < 0.01, 'its top is not at the top')
+  assert.deepEqual([closer.ends(1), closer.ends(-1)], [false, true])
 })

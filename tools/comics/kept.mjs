@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
+import { SHOW_CHOSEN } from '../made-phone.mjs'
 import { countCard } from '../processes.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
@@ -81,8 +82,8 @@ try {
           throw error
         })
         await page.click('#comics .choose')
-        await page.waitForSelector('#comics .folders input')
-        await page.click('#comics > .row .main')
+        await page.waitForSelector(SHOW_CHOSEN)
+        await page.click(SHOW_CHOSEN)
       }
       await until(`cds.comics?.items.length === ${VOLUMES}`)
       await cds('cds.tutorial?.skip()')

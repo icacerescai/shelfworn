@@ -178,7 +178,7 @@ try {
   assert.deepEqual(await seen(), { open: true, place: 'general', focus: 'general' })
   await pad(5)
   await pad(15)
-  assert.equal((await seen()).focus, 'skin', 'right goes in from the list')
+  assert.equal((await seen()).focus, 'look_theme', 'right goes in from the list')
   assert.equal(await fuchsia('#settings'), 1, 'one mark, on the section that is seen')
   const step = (/** @type {string} */ which) => page.click(`#settings [data-set=size] .step.${which}`)
   assert.deepEqual(await size(), ['100%', true], 'a PC is at its normal size')

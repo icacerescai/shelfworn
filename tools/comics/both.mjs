@@ -128,8 +128,10 @@ async function chooseBooks({ page, pick }) {
   await press(page, '#to-comics')
   await page.waitForFunction(() => /** @type {HTMLDialogElement | null} */ (document.getElementById('comics'))?.open && !document.querySelector('#comics .choose[disabled]'))
   pick('books')
+  const listed = () => page.$$eval('#comics .folders li', (all) => all.length)
+  const before = await listed()
   await press(page, '#comics .choose')
-  await page.waitForFunction(() => document.querySelector('#comics .folders input'))
+  await page.waitForFunction((n) => document.querySelectorAll('#comics .folders li').length > n, {}, before)
 }
 const SHOW = '#comics > .row .main'
 /** Waits for the page that starts after this one. @param {Page} page @param {() => Promise<unknown>} by what makes it start again */

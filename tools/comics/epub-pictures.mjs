@@ -65,6 +65,46 @@ async function look(phone) {
     const missing = PICTURES.filter(({ colour }) => !seen.some((it) => it && near(it, colour))).map(({ name }) => name)
     console.log(`  ${missing.length ? 'WRONG' : 'ok   '} ${where}: ${PICTURES.length - missing.length} of ${PICTURES.length} pictures are seen${missing.length ? `; missing: ${missing.join(', ')}` : ''}`)
     if (missing.length) return [`${where}: ${missing.join(', ')}`]
+    // Left at a page with one of them, the volume opens at it with the picture on, and not only with its words. The other page here has no volume that opens before it.
+    if (phone) {
+      await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().turn(1))
+      await until('comics.reader().state().page === 1')
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        w.cds.comics.reader().back()
+        w.worn = 0
+        const { drawImage } = CanvasRenderingContext2D.prototype
+        CanvasRenderingContext2D.prototype.drawImage = function (/** @type {any[]} */ ...how) {
+          if (this.canvas.width > 16 && how[0] instanceof HTMLImageElement && how[0].closest('.text-reader:not(.open)')) w.worn++
+          return drawImage.apply(this, /** @type {any} */ (how))
+        }
+      })
+      await until("s.holds === 'hand' && s.out?.phase === 'held'")
+      // The volume waits almost shut until they are there: on a slow machine they may come after it is open, and then it is right that it has none.
+      await page.evaluate(async (n) => {
+        const { cds } = /** @type {any} */ (window)
+        const until = async (/** @type {() => boolean} */ is, meanwhile = () => {}) => {
+          while (!is()) {
+            meanwhile()
+            await new Promise((done) => setTimeout(done, 10))
+          }
+        }
+        const reader = () => document.querySelector('.text-reader')
+        const all = () => [.../** @type {NodeListOf<HTMLImageElement>} */ (document.querySelectorAll('.text-reader-flow img'))]
+        cds.freeze(true)
+        void cds.comics.open()
+        await until(() => Boolean(reader()), () => cds.advance(0.001))
+        await until(() => all().length === n && all().every((img) => img.naturalWidth))
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+        if (reader()?.classList.contains('open')) throw new Error('the volume was open before its pictures came: this says nothing')
+        cds.freeze(false)
+      }, PICTURES.length)
+      await page.waitForFunction(() => document.querySelector('.text-reader.open'), { timeout: 15000 })
+      const { worn, at } = await page.evaluate(() => { const w = /** @type {any} */ (window); return { worn: w.worn, at: w.cds.comics.reader().state().page } })
+      console.log(`  ${worn ? 'ok   ' : 'WRONG'} ${where}: the volume opens at page ${at} with ${worn} of its pictures on`)
+      if (!worn) return [`${where}: the volume opens with words alone`]
+      await page.waitForFunction((/** @type {number} */ n) => [...document.querySelectorAll('.text-reader-flow img')].filter((img) => /** @type {HTMLImageElement} */ (img).naturalWidth).length === n, { timeout: 5000 }, PICTURES.length)
+    }
     // What was made to show them goes with the chapter.
     const urls = await page.evaluate(() => [...document.querySelectorAll('.text-reader-flow img')].map((img) => /** @type {HTMLImageElement} */ (img).src))
     await page.evaluate(() => { const reader = /** @type {any} */ (window).cds.comics.reader(); for (let i = 0; i < 12 && !document.querySelector('.text-reader-flow')?.textContent?.includes('Only words'); i++) reader.turn(1) })

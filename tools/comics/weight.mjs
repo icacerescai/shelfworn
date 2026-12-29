@@ -12,7 +12,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { COMICS, openPhone } from '../made-phone.mjs'
+import { COMICS, openPhone, SHOW_CHOSEN } from '../made-phone.mjs'
 import { countCard, watchProcesses } from '../processes.mjs'
 import { addStrange, makeHeavy, unmake } from './heavy.mjs'
 
@@ -72,8 +72,8 @@ try {
     })
     await page.waitForSelector('#comics .choose:enabled')
     await page.click('#comics .choose')
-    await page.waitForSelector('#comics .folders input')
-    await page.click('#comics > .row .main')
+    await page.waitForSelector(SHOW_CHOSEN)
+    await page.click(SHOW_CHOSEN)
     const listed = await until((s) => s.volumes === SHOWN, 'the list of volumes')
     await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
     const first = await until((s) => s.collection === 'comics' && s.objects > 0, 'the first cover')

@@ -60,6 +60,7 @@ test('desktop main keeps watch paused across power resume while the screen stays
     dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showErrorBox() {} },
     ipcMain: { on() {} },
     Menu: { setApplicationMenu() {} },
+    nativeTheme: { themeSource: 'system', shouldUseDarkColors: true, on() {} },
     powerMonitor: power,
     screen: { getPrimaryDisplay: () => ({ workAreaSize: { width: 1280, height: 720 } }) },
     session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeRequest() {}, onBeforeSendHeaders() {} } } },

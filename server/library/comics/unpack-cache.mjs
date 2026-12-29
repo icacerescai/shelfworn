@@ -400,11 +400,19 @@ export async function openWasmArchive(path, format) {
   }
 }
 
+/** The longest that closing the program waits for it: what is left then goes the next time, with `clearFallen`. */
+const PARTING = 2000
+
 /** Stops unpacking and removes what was unpacked: the program is closing. */
 export async function closeUnpackCache() {
   closing = true
-  await Promise.allSettled(unpacking.values())
-  await clearUnpackCache()
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let enough
+  await Promise.race([
+    Promise.allSettled(unpacking.values()).then(clearUnpackCache),
+    new Promise((resolve) => { enough = setTimeout(resolve, PARTING) })
+  ])
+  clearTimeout(enough)
 }
 
 /** Removes all cached temporary unpacked volumes. */

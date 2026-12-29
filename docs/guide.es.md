@@ -21,7 +21,7 @@ Necesitás Android 8 o posterior. Por ahora se probó en pocos teléfonos reales
 2. Si Android pregunta, permití que tu navegador instale apps, y volvé.
 3. Abrí Shelfworn y elegí una carpeta. Con una para tu música, cómics y libros alcanza. Lee solo las carpetas que elegís. Buscar cosas en internet viene apagado salvo que lo actives. Si lo activás, también usa datos móviles.
 
-Tocá una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Tocá el borde de abajo de la pantalla para traer los botones. Arrastrá con un dedo para recorrer el estante, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen, y en un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en *Ajustes*, en *Controles*. Para actualizar, abrí el archivo nuevo: tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
+Tocá una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Tocá el borde de abajo de la pantalla para traer los botones. Arrastrá con un dedo para recorrer el estante, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen. Los botones que alcanza una caja agrandada se van, y un toque en el borde de abajo la devuelve a su tamaño con todos ellos. En un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en *Ajustes*, en *Controles*. Para actualizar, abrí el archivo nuevo: tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
 
 **En una TV con Android** alcanza con el control remoto. Las flechas recorren el estante, OK saca un elemento, lo abre y reproduce o lee, y Atrás vuelve un paso. Con OK apretado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu colección.
 
@@ -40,7 +40,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 | Sección | Qué tiene |
 | --- | --- |
 | **General** | El idioma, English o Español. *Carpetas de música*, con las búsquedas en internet, y *Carpetas de cómics y libros*. Los archivos que no se pudieron abrir, cuando hay. |
-| **Apariencia** | *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. Pantalla completa. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
+| **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. *Fondo*: *Liso* o *Cuarto*, un cuarto fuera de foco detrás del estante que toma el color de la tapa que está adelante. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el celular saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Sonido** | *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
 | **Lectura** | La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tenés cómics o libros. |
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
@@ -50,7 +50,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
 **La guía** tiene cuatro pasos: recorrer, abrir una caja, reproducir un tema, abrir el menú. Aparece sola la primera vez que ves tus discos, y avanza a medida que hacés cada cosa. *Omitir* o `Esc` la cierran. *Guía interactiva*, en *Ajustes*, en *Controles*, la empieza de nuevo.
 
-**Algo al azar.** El dado en la pantalla, `R`, o la opción al azar en el menú sacan un disco, un cómic o un libro del estante sin mirar. Un disco se pone a sonar; un cómic o un libro llega a tu mano y queda cerrado. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. `Esc` lo frena mientras el estante todavía está pasando.
+**Algo al azar.** El dado en la pantalla, `R`, o la opción al azar en el menú sacan un disco, un cómic o un libro del estante sin mirar. Un disco se pone a sonar; un cómic o un libro llega a tu mano y queda cerrado. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. El dado está en la pantalla mientras está el estante: con algo afuera, `R` saca otro. `Esc` lo frena mientras el estante todavía está pasando.
 
 **Aleatorio.** En el menú, debajo de los controles de reproducción, o con `X`: *No*, *Este disco* o *Toda la música*. Ningún tema se repite hasta que sonaron todos, contando los que ya habías escuchado, y ahí para. Atrás recorre lo que sonó de verdad. Cuando el tema siguiente es de otro disco, la caja que sacaste cambia con él. Shelfworn recuerda la elección. Con el sonido saliendo por AIMP acá no hay aleatorio: usá el de AIMP.
 

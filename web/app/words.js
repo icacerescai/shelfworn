@@ -4,6 +4,8 @@
 const en = {
   enter_what: 'Step up to your virtual shelf: music, comics and books.',
   share_text: 'Your music, comics and books, on a 3D shelf.',
+  own_shelf: 'Or open your own folder',
+  own_shelf_here: 'Try it here first, with your own folder and nothing to install',
   enter_word: 'Enter',
   enter_action: 'Enter Shelfworn',
   enter_action_silent: 'Enter Shelfworn without sound',
@@ -121,6 +123,8 @@ const en = {
 const es = {
   enter_what: 'Da un paso a tu estante virtual: música, cómics y libros.',
   share_text: 'Tu música, tus cómics y tus libros, en un estante 3D.',
+  own_shelf: 'O abrí tu propia carpeta',
+  own_shelf_here: 'Probalo primero acá, con tu propia carpeta y sin instalar nada',
   enter_word: 'Entrar',
   enter_action: 'Entrar a Shelfworn',
   enter_action_silent: 'Entrar a Shelfworn sin sonido',

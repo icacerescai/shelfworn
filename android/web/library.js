@@ -27,17 +27,16 @@ async function native(what, how) {
   throw trouble(CODES[error] ?? 'EIO', String(how.path))
 }
 const own = store('shelfworn')
-use({
-  store: own,
-  music: {
-    list: async (path) => (await (await native('list', { path })).json()).entries,
-    stat: async (path) => (await native('stat', { path })).json(),
-    async read(path, from, length) {
-      const res = await native('file', { path, from, length })
-      return { bytes: new Uint8Array(await res.arrayBuffer()), size: Number(res.headers.get('x-size')) }
-    }
+/** @type {import('./node/fs-promises.js').Music} */
+const music = {
+  list: async (path) => (await (await native('list', { path })).json()).entries,
+  stat: async (path) => (await native('stat', { path })).json(),
+  async read(path, from, length) {
+    const res = await native('file', { path, from, length })
+    return { bytes: new Uint8Array(await res.arrayBuffer()), size: Number(res.headers.get('x-size')) }
   }
-})
+}
+use({ store: own, music })
 
 /** The way out to the internet, which the Android half goes: what it brings, as `fetch` would have. @type {typeof fetch} */
 const out = async (url, { headers, signal } = {}) => {
@@ -149,6 +148,15 @@ serve(async ({ url, body }) => {
       const file = await library.audio(t.id)
       return { ...t, albumId: id, album, artist, path: file?.path, trouble: t.trouble ?? file?.missing ?? null }
     })))
+  }
+  if (what === 'audio') {
+    // A piece of a track, for a page that makes the sound itself: on a telephone Android does, and nobody asks for this.
+    const file = await library.audio(id)
+    if (!file || file.missing) return { status: file ? 409 : 404, body: JSON.stringify({ error: file?.missing ?? 'file_gone' }) }
+    const from = Number(searchParams.get('from'))
+    if (from >= file.size) return { status: 416, body: '' }
+    const { bytes, size } = await music.read(file.path, from, Number(searchParams.get('length')))
+    return { status: 206, body: /** @type {Uint8Array<ArrayBuffer>} */ (bytes), type: file.type, headers: { 'content-range': `bytes ${from}-${from + bytes.length - 1}/${size}` } }
   }
   if (what === 'lyrics') return say(await library.lyrics(id))
   if (what === 'cover') return picture(await library.cover(id))

@@ -7,6 +7,7 @@ import { createHand, pagesFor } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
 import { clearDesk, createPainter, prepareDesk, roomOf } from './paint.js'
+import { onTheme } from '../theme.js'
 import { createPace } from './pace.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST, stackFrameTime } from './stack.js'
@@ -72,7 +73,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const paper = lent ?? createPaper({ context: () => new AudioContext({ latencyHint: 'interactive' }), volume: () => mode.sound, takes: sounds })
   paper.holds(volume)
   const stack = createStack({
-    still, halfway: () => (two ? 0 : 0.5),
+    // Closer, a hand that goes across the whole screen goes over only a part of the page.
+    still, halfway: () => (closer.closer() ? (two ? going * 0.7 : going > 0 ? 0.8 : 0.2) : two ? 0 : 0.5),
     landed: () => { if (handled) paper.lies(); handled = false },
     passed: (many, speed) => paper.fan(many, speed, lasted)
   })
@@ -175,11 +177,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (n === null) return null
     // One that goes by too fast to be read, before its own is ready, looks like its neighbour and not like nothing: in the
     // air, lying under those, and where they stop until its own comes.
-    const print = pages.print(n) ?? (leftAt !== null && !pages.failed(n) ? pages.near(n) : null)
-    if (!print) {
-      if (!first) blank++
-      return null
-    }
+    const known = pages.print(n) ?? (leftAt !== null && !pages.failed(n) ? pages.near(n) : null)
+    if (!known && !first) blank++
+    if (!known && pages.failed(n)) return null
+    const print = known ?? {} // paper, and not a hole in the book
     const size = sizeOf(n)
     const own = size.double ? size.width / 2 : size.width
     // One that is larger than the paper is for now comes to its size as it lies down.
@@ -208,6 +209,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       leaves.push({ ...sheet, tilt, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
     })
     const { extras, part } = pace.now()
+    /** @param {number} x */
+    const seenAt = (x) => Math.min(canvas.width, Math.max(0, (x - canvas.width / 2) * closer.now.size + canvas.width / 2 + closer.now.x))
     // On both sides together the stacks follow the volume's real physical thickness, transferring from unread to read as pages turn.
     const m = bookMetrics()
     const most = stackRatio() * at.width
@@ -218,7 +221,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const gutter = m.binding === 'stapled' ? 0.28 + Math.min(0.24, m.thickness * 1.1) : Math.min(1.2, 0.65 + m.thickness * 0.28)
     painter.draw({
       leaves, ...at, way, two, thick: [thick(readCount), thick(leftCount)], sheets: [Math.ceil(readCount), Math.ceil(leftCount)], gutter, closer: closer.now, light: mode.light, stock, dots, extras: extras || !moves, part: moves ? part : 1,
-      clip: two ? null : way > 0 ? [at.spine, canvas.width] : [0, at.spine]
+      clip: two ? null : way > 0 ? [seenAt(at.spine), canvas.width] : [0, seenAt(at.spine)]
     })
     drawn++
   }
@@ -297,9 +300,12 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const { one, double } = room()
     const times = closer.closer() ? Math.min(closer.now.size, 3) : 1
     const larger = (/** @type {[number, number]} */ [w, h]) => /** @type {[number, number]} */ ([Math.min(painter.most, Math.round(w * times)), Math.min(painter.most, Math.round(h * times))])
-    const near = times > 1.02 ? seenNow() : wanted(openings, stack.place(), going)
+    // Closer, only what is seen is as sharp as that: the next ones wait as they are for everybody.
+    const [all, close] = [{ one, double }, { one: larger(one), double: larger(double) }]
+    const seen = seenNow()
+    const near = wanted(openings, stack.place(), going)
     const far = awaited === null ? [] : wanted(openings, openingWith(openings, awaited), 1).slice(0, 2)
-    pages.want([...new Set([...far, ...near])], larger(one), larger(double))
+    pages.want([...new Set([...far, ...near])], (n) => (seen.includes(n) ? close : all))
   }
 
   /** The book is laid out again when the screen changes, or a wide page was found. What is being read stays where it is. */
@@ -335,8 +341,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   // --- What is done ------------------------------------------------------------------------------------------
   const pageWide = () => layout().width / dots
+  /** What is seen there, in pixels of the canvas as the book lies when it is not closer. @param {number} x @param {number} y */
+  const under = (x, y) => ({ x: (x * dots - canvas.width / 2 - closer.now.x) / closer.now.size + canvas.width / 2, y: (y * dots - canvas.height / 2 - closer.now.y) / closer.now.size + canvas.height / 2 })
   /** Where a finger is, in widths of a page from the spine. @param {number} x */
-  const across = (x) => (way * (x * dots - layout().spine)) / (pageWide() * dots)
+  const across = (x) => (way * (under(x, 0).x - layout().spine)) / (pageWide() * dots)
   const catchUp = () => { if (stale && !stack.held() && !stack.fanning()) laidOut() }
 
   /** @param {number} to 1 for the next one, -1 for the one before */
@@ -422,7 +430,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   let takenAt = 0
   const hand = createHand({
-    width: () => width, closer: closer.closer, ahead: () => way,
+    width: () => width, closer: closer.closer, ends: closer.ends, ahead: () => way,
     take(to, x, y) {
       catchUp()
       bar.go()
@@ -430,16 +438,19 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       takenAt = y
       going = to
       handled = true
-      return stack.take(to, across(x), Math.min(1, Math.max(0, (y * dots - top) / tall)), tall / w)
+      return stack.take(to, across(x), Math.min(1, Math.max(0, (under(0, y).y - top) / tall)), tall / w)
     },
     pull(x, y) {
-      stack.pull(across(x), (y - takenAt) / pageWide())
+      stack.pull(across(x), (y - takenAt) / pageWide() / closer.now.size)
       wake()
     },
     release(vx) {
-      const speed = (way * vx) / pageWide()
+      const speed = (way * vx) / pageWide() / closer.now.size
       const from = stack.turned()
-      if (stack.release(speed) && !still()) {
+      const went = stack.release(speed)
+      // The next page is read from where it begins, as close as this one was, and the one before from its end.
+      if (went && closer.closer()) closer.toCorner(-way * went, went)
+      if (went && !still()) {
         // It goes over by itself from here: what is heard is that page, and no longer the hand.
         handled = false
         paper.quiet()
@@ -660,6 +671,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     ended = true
     cancelAnimationFrame(frame)
     quit.abort()
+    untold()
     unwatch()
     sized.disconnect()
     bar.end()
@@ -670,6 +682,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   // --- It opens ---------------------------------------------------------------------------------------------
   lights()
+  const untold = onTheme(() => {
+    lights()
+    wake()
+  })
   const start = startOf(volume)
   openings = openingsOf(volume.pages, { from: start })
   stack.set(openings.length, start)
@@ -683,6 +699,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   return {
     turn, readTo, goTo, close: shut, end, wake, back,
+    /** Whether what is looked at can be seen, or is said that it cannot be opened. */
+    there: () => !first && seenNow().every((n) => pages.print(n) || pages.failed(n)),
     /** For the checks: what is going on. */
     state: () => ({
       place: stack.place(), page: firstOf(now()), last: lastOf(now()), seen: seenNow(), openings: openings.length, two, drawn, blank, fanning: stack.fanning(), asks: Boolean(asks), moves: Boolean(frame) || awaited !== null, doing: hand.doing(), turned: stack.turned(), edge: stack.sheets().find((s) => Math.abs(s.edge) < 1)?.edge ?? null,

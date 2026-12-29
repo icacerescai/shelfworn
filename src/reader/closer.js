@@ -5,12 +5,15 @@ const { abs, exp, max, min } = Math
 export const MOST = 5
 const TWICE = 2.3 // how close two taps bring it
 const RATE = 16
+const FAR = 1e6 // pixels: past the end of any page
 
 /** @param {() => { width: number, height: number, page: { left: number, top: number, right: number, bottom: number } }} view the screen, and the pages on it as they lie */
 export function createCloser(view) {
   const now = { size: 1, x: 0, y: 0 }
   let goal = { ...now }
   let held = false
+  /** The corner it is going to, of a page that may still be coming to its size. @type {{ x: number, y: number } | null} */
+  let corner = null
 
   /** As far aside as there is page to see, and in the middle when it all fits. @param {typeof now} at */
   function keep(at) {
@@ -36,6 +39,7 @@ export function createCloser(view) {
     /** Two fingers: so many times larger, about their middle, which moved by so much. @param {number} times @param {number} x @param {number} y @param {number} dx @param {number} dy */
     pinch(times, x, y, dx, dy) {
       held = true
+      corner = null
       const size = min(MOST, max(0.8, now.size * times))
       const to = about(now, size, x, y)
       Object.assign(now, to, { x: to.x + dx, y: to.y + dy })
@@ -44,6 +48,7 @@ export function createCloser(view) {
     /** One finger, or the mouse. @param {number} dx @param {number} dy */
     drag(dx, dy) {
       held = true
+      corner = null
       const to = keep({ size: now.size, x: now.x + dx, y: now.y + dy })
       Object.assign(now, to)
       goal = { ...to }
@@ -55,24 +60,35 @@ export function createCloser(view) {
     },
     /** Two taps: close to there, or back. @param {number} x @param {number} y */
     twice(x, y) {
+      corner = null
       goal = goal.size > 1.02 ? { size: 1, x: 0, y: 0 } : keep(about(now, TWICE, x, y))
     },
     /** A key, a wheel or a button. @param {number} times @param {number} [x] @param {number} [y] */
     by(times, x = view().width / 2, y = view().height / 2) {
+      corner = null
       const size = min(MOST, goal.size * times)
       goal = size < 1.02 ? { size: 1, x: 0, y: 0 } : keep(about(goal, size, x, y))
     },
     /** @param {number} dx @param {number} dy */
     move(dx, dy) {
+      corner = null
       goal = keep({ ...goal, x: goal.x + dx, y: goal.y + dy })
     },
+    /** Whether there is no more of the page to see at that side. @param {number} side 1 at the right, -1 at the left */
+    ends: (side) => abs(keep({ ...goal, x: goal.x - side * FAR }).x - goal.x) < 1,
+    /** As close as it is, to the corner where another page begins, or where it ends. @param {number} side 1 at the right, -1 at the left @param {number} up 1 at the top, -1 at the bottom */
+    toCorner(side, up) {
+      corner = { x: -side * FAR, y: up * FAR }
+    },
     back(atOnce = false) {
+      corner = null
       goal = { size: 1, x: 0, y: 0 }
       if (atOnce) Object.assign(now, goal)
     },
     /** @param {number} dt @param {boolean} [atOnce] less movement was asked for @returns {boolean} whether it still moves */
     step(dt, atOnce = false) {
       if (held) return false
+      if (corner) goal = keep({ size: goal.size, ...corner })
       const part = atOnce ? 1 : 1 - exp(-RATE * dt)
       now.size += (goal.size - now.size) * part
       now.x += (goal.x - now.x) * part

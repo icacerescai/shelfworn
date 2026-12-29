@@ -142,15 +142,16 @@ async function look(phone) {
     await page.evaluate(() => { for (const d of document.querySelectorAll('dialog')) d.close(); const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.showCollection('all') })
     await until('window.cds.shown() && s.ready && !s.coming')
     await page.evaluate(() => {
-      const w = /** @type {any} */ (window), real = w.fetch
+      // At the picture itself, and not at what is asked for: the telephone's page reads them out of the file, with no request that says which.
+      const w = /** @type {any} */ (window), src = /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'))
       /** @type {(() => void)[]} */
       let waiting = []
       Object.assign(w, { come: 1000, never: -1, goOn() { const all = waiting; waiting = []; for (const then of all) then() } })
-      w.fetch = async (/** @type {any[]} */ ...of) => {
-        const [, n] = /\/res\/p(\d+)\.png$/.exec(String(of[0])) ?? []
+      Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, async set(/** @type {string} */ url) {
+        const [, n] = /\/res\/p(\d+)\.png$/.exec(this.dataset.bookSrc ?? '') ?? []
         while (n && (Number(n) >= w.come || Number(n) === w.never)) await new Promise((then) => waiting.push(() => then(undefined)))
-        return real(...of)
-      }
+        if (!n || this.isConnected) src.set?.call(this, url) // not that of a book shut meanwhile
+      } })
     })
 
     for (const [title, turns] of /** @type {[string, number[]][]} */ ([['Even', [13, 17]], ['Last', [20]], ['Six', [2]], ['Right', [3]], ['Words', [5]]])) {
@@ -181,12 +182,13 @@ async function look(phone) {
 
     await fourteen()
     await open(10)
+    const before = await seen()
     await turn(1)
     const turned = await seen()
     await letCome(1000)
     await came(pictures)
     now = await seen()
-    is(turned.first > start.first && holds(turned, now), 'a page turned while the pictures come is the one that stays', [turned, now])
+    is(turned.page === before.page + 1 && turned.first > before.last && holds(turned, now), 'a page turned while the pictures come is the one that stays', [before, turned, now])
     await shut()
     await open()
     is(same(now, await seen()), 'and it opens there again', [now, await seen()])

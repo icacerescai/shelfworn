@@ -66,7 +66,12 @@ function harness(initial = {}) {
     toggleLid: () => void log.push('toggleLid'),
     hudTap: () => void log.push('hudTap'),
     onEdge: (y) => y >= state.edge,
-    hudBring: () => void log.push('hudBring'),
+    hudBring: () => {
+      log.push('hudBring')
+      const over = state.zoom > state.normal // what was over them goes back to its size
+      if (over) state.zoom = state.normal
+      return over
+    },
     goToSounding: () => void log.push('goToSounding'),
     zoomBy: (times) => {
       const was = state.zoom
@@ -126,6 +131,16 @@ test('a tap on the bottom edge brings the controls, whatever is under it: a case
   for (let x = 180; x > 60; x -= 20) gestures.move({ id: 1, x, y: 760, time: 200 - x })
   gestures.up({ id: 1, x: 60, y: 760, time: 160 })
   assert.ok(log.some((e) => e.startsWith('scroll')) && !log.includes('hudBring'), 'a finger that goes along the edge still moves the shelf')
+})
+
+test('a second tap on the bottom edge, after the first put back what was over the controls, does not go to what sounds', () => {
+  const { state, log, gestures } = harness({ picked: 0, chosen: true, opening: true, open: 1, zoom: 2 })
+  for (const time of [1000, 1180]) {
+    gestures.down({ id: 1, x: 180, y: 760, time })
+    gestures.up({ id: 1, x: 180, y: 760, time: time + 40 })
+  }
+  assert.equal(state.zoom, 1)
+  assert.deepEqual(log.filter((e) => /choose|toggle|play|hud|goTo|zoomNormal/.test(e)), ['hudBring', 'hudBring'])
 })
 
 test('tap on shelf case chooses it; tap on empty toggles HUD; double-tap jumps to sounding or resets zoom', () => {

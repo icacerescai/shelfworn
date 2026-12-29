@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { openApp } from './comics/app.mjs'
+import { SHOW_CHOSEN } from './made-phone.mjs'
 import { countCard, watchProcesses } from './processes.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, comics: { type: 'string' }, slow: { type: 'string', default: '4' }, rounds: { type: 'string', default: '12' } } })
@@ -39,8 +40,8 @@ for (const where of positionals.length ? positionals : ['phone', 'windows']) {
       })
       await page.waitForSelector('#comics .choose:enabled')
       await page.click('#comics .choose')
-      await page.waitForSelector('#comics .folders input')
-      await page.click('#comics > .row .main')
+      await page.waitForSelector(SHOW_CHOSEN)
+      await page.click(SHOW_CHOSEN)
     }
     if (values.comics) {
       await until('cds.comics?.items.length > 0')

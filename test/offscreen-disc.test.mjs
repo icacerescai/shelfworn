@@ -71,7 +71,7 @@ function installPage() {
       this.id = id
       this.attrs = new Map()
       this.dataset = {}
-      this.style = { setProperty() {}, removeProperty() {}, transform: '' }
+      this.style = { setProperty() {}, getPropertyValue: () => '', removeProperty() {}, transform: '' }
       this.children = /** @type {any[]} */ ([])
       /** @type {any} */
       this.parentElement = null
@@ -322,7 +322,7 @@ test('an off-screen playing disc does not keep drawing, while an on-screen playi
                 return {
                   renderer: { getContext: () => ({}), domElement: globalThis.__A2_HOOKS.stageEl, resetState() {} },
                   card: 'Test', modest: true,
-                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   extent: () => ({ left: 100, right: 1180, top: 80, bottom: 640 }),
