@@ -6,6 +6,7 @@ import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { bundleLibrary, shared as android } from '../../android/web/build.mjs'
+import { PRIVACY } from '../../src/links.js'
 import { MINE } from './says.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -47,11 +48,12 @@ export async function buildMine(site, links) {
   for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
   await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })
   for (const f of ['reader.css', 'text-reader.css']) await cp(join(ROOT, 'src/reader', f), join(to, 'src/reader', f))
-  for (const f of ['mine.css', 'old.js']) await cp(join(HERE, f), join(to, f))
+  await cp(join(HERE, 'old.js'), join(to, 'old.js'))
   // The app tells its server the language by a cookie: here there is no server to tell.
   const page = { ...shared, inject: [join(HERE, 'fetch.js')], plugins: [seams], define: { ...shared.define, 'document.cookie': 'globalThis.untold' } }
   const app = (/** @type {string} */ file) => build({ ...page, entryPoints: [join(ROOT, file)], outfile: join(to, file) })
   await Promise.all([
+    build({ ...shared, entryPoints: [join(HERE, 'mine.css')], outfile: join(to, 'mine.css'), external: ['/font/*'] }),
     build({ ...shared, entryPoints: [join(HERE, 'mine.js')], outfile: join(to, 'mine.js'), external: ['./reading.js'] }),
     build({ ...shared, entryPoints: [join(HERE, 'reading.js')], outfile: join(to, 'reading.js') }),
     build({ ...page, entryPoints: [join(HERE, 'app.js')], outfile: join(to, 'src/main.js') }),
@@ -82,7 +84,7 @@ export async function buildMine(site, links) {
   const template = placed(await readFile(join(HERE, 'index.html'), 'utf8'))
   for (const lang of /** @type {const} */ (['en', 'es'])) {
     const other = lang === 'en' ? 'es' : 'en'
-    const values = { ...MINE[lang], ...links, lang, home: lang === 'en' ? '/' : '/es/', there: PLACES[other], other_lang: other }
+    const values = { ...MINE[lang], ...links, privacy_at: PRIVACY, lang, home: lang === 'en' ? '/' : '/es/', there: PLACES[other], other_lang: other }
     await mkdir(join(site, PLACES[lang]), { recursive: true })
     await writeFile(join(site, PLACES[lang], 'index.html'), template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, any>} */ (values)[key] ?? (() => { throw new Error(`Unknown text: ${key}`) })())))
   }

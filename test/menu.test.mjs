@@ -17,8 +17,8 @@ test('one mark of the brand at a time, none under the white border, and no live 
   const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8')
   assert.match(css, /#settings \.set-item\[aria-current="page"\]:focus-visible \.row-title::before, body\.controller-connected #settings \.set-item:focus \.row-title::before \{ visibility: hidden/)
   assert.match(css, /body:has\(#menu\[open\]\) #views button\[aria-pressed="true"\]::before\s*\{\s*visibility:\s*hidden/)
-  assert.match(css, /body\.simple-glass #menu[^}]*backdrop-filter:\s*none/)
-  assert.match(css, /\n#settings \{[^}]*background: var\(--flat\);/, 'Settings is one flat surface')
+  assert.doesNotMatch(css, /backdrop-filter/)
+  assert.match(css, /\ndialog, #note, #tutorial \{[^}]*background: var\(--flat\);/, 'all that is read or asked is one solid surface')
   assert.equal(css.match(/--flat: #\w{6};/g)?.length, 2, 'by night and by day')
 })
 
@@ -306,10 +306,11 @@ for (const narrow of [false, true]) test(`from the menu to Settings, further in 
     assert.equal(h.row('tutorial').hidden, true)
     settings.close()
 
-    // Escape on the PC closes it at once, from further in too.
+    // Escape goes one step as well, from further in too.
     settings.open('appearance')
     h.row('fine').click()
-    assert.equal(cancel(true), !narrow)
+    assert.equal(cancel(true), false)
+    assert.equal(place(), 'appearance')
   } finally {
     h.restore()
   }

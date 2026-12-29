@@ -68,9 +68,7 @@ const pressBack = () => tellPage({ event: 'back' })
 try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
-  await page.waitForFunction(() => document.getElementById('music-says')?.textContent === 'Choose a folder. One for your music, comics and books is enough.')
-  // What is read of the phone is said once, under everything, for the music and the comics alike.
-  await page.waitForFunction(() => document.getElementById('only-reads')?.textContent?.includes('nothing else on your phone'))
+  await page.waitForFunction(() => document.getElementById('music-says')?.textContent === 'Choose a folder.')
   assert.deepEqual(await page.$$eval('#path, #browse, #quit', (all) => all.map((e) => e.getClientRects().length)), [0, 0, 0])
   assert.equal(await page.$eval('#online', (e) => /** @type {HTMLInputElement} */ (e).checked), false, 'lookups are on')
   await shot('first')
@@ -482,7 +480,7 @@ try {
   await pressBack()
   await page.waitForSelector('#settings.listed[open]')
   await page.tap('#settings [data-section=controls]')
-  assert.match(await page.$eval('#settings .keys', (e) => e.textContent ?? ''), /Dos dedos/)
+  assert.match(await page.$eval('#settings .set-own.gestures', (e) => e.textContent ?? ''), /Dos dedos/)
   await pressBack()
   await page.tap('#settings [data-section=about]')
   await wait(300)
@@ -517,11 +515,11 @@ try {
 
   // With lookups on and nobody to reach, it waits, and Android's word that there is a connection sets it going at once.
   await page.evaluate(() => {
-    /** @type {HTMLElement} */ (document.getElementById('to-music')).click()
+    /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()
   })
   await page.waitForSelector('#music[open] #online')
   await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('online')).click())
-  await page.waitForFunction(() => document.getElementById('asking')?.textContent?.startsWith('Esperando conexión'), { timeout: 15000 })
+  await page.waitForFunction(() => document.getElementById('asking')?.textContent?.startsWith('Sin conexión'), { timeout: 15000 })
   // The library's clock is stopped, so no rest of its own ends: only Android's word can set it going, however slow the machine is.
   const keeper = page.workers().find((worker) => new URL(worker.url()).pathname === '/library.js')
   assert.ok(keeper, 'the library has no worker')

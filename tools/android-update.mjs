@@ -289,7 +289,7 @@ try {
   for (const [file, sealedList, text] of /** @type {[Buffer, string, RegExp][]} */ ([
     [changed, sealed(list, ours), /not the one that was published/],
     [whole.subarray(0, whole.length >> 1), sealed(list, ours), /not the one that was published/],
-    [await readFile(other), sealed(stranger, ours), /not signed by whoever signed this Shelfworn/]
+    [await readFile(other), sealed(stranger, ours), /The file is not signed by whoever makes Shelfworn/]
   ])) {
     Object.assign(feed, { file, list: sealedList })
     await press(ROW)

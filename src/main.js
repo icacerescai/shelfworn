@@ -2,7 +2,6 @@
 import { signature } from './signature.js' // before the rest: it plays while the rest loads
 import { Euler, Quaternion, Vector3 } from 'three'
 import { seeded } from './art.js'
-import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
@@ -58,7 +57,7 @@ import { BARS, createBars } from './bars.js'
 import { createSlide } from './slide.js'
 import { VIEWS } from './views/index.js'
 import { ENTER, GUIDE } from './views/pose.js'
-import { decadeIn, KEYS, languageFor, LANGUAGES, WORDS } from './words.js'
+import { decadeIn, languageFor, WORDS } from './words.js'
 import { createWear } from './worn.js'
 
 /** @typedef {import('./art.js').Album} Album */
@@ -2050,8 +2049,6 @@ function speak(to) {
   const text = (/** @type {string | undefined} */ key) => words[/** @type {keyof typeof words} */ (key)]
   for (const e of document.querySelectorAll('[data-word]')) e.textContent = text(/** @type {HTMLElement} */ (e).dataset.word)
   for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', text(/** @type {HTMLElement} */ (e).dataset.label))
-  $('keys').replaceChildren(...keyGroups(KEYS, words))
-  for (const b of $('languages').children) b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).lang === to))
   notices.draw()
   settings.speak(words)
   menu.speak(words)
@@ -2062,24 +2059,6 @@ function speak(to) {
   controls()
   wake()
 }
-
-const help = /** @type {HTMLDialogElement} */ ($('help'))
-function showHelp() {
-  help.showModal()
-  help.focus({ preventScroll: true })
-  help.scrollTop = 0
-}
-$('languages').append(...Object.entries(LANGUAGES).map(([lang, name]) => Object.assign(document.createElement('button'), { lang, textContent: name })))
-$('languages').addEventListener('click', (e) => {
-  const lang = e.target instanceof HTMLButtonElement ? e.target.lang : ''
-  if (lang in LANGUAGES) speak(languageFor(remember('language', lang) ?? lang))
-})
-// Outside the panel is its backdrop, which is the dialog itself.
-help.addEventListener('click', (e) => {
-  const box = help.getBoundingClientRect()
-  if (e.target === help && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) help.close()
-})
-help.addEventListener('close', () => hud.come())
 
 /** The window's title. Writing it can hold the picture for a tenth of a second, so it waits until nothing moves. */
 let caption = ''
@@ -3359,13 +3338,11 @@ const browse = (/** @type {1 | -1} */ by) => {
 }
 /** One step back: what is wrong and in sight is closed, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
-  if (stopPick()) return true
-  if (comics?.back()) return true
-  if (notices.close()) return true
-  if (state.chosen?.opening && zoom.toZ <= 1) toggleLid()
-  else if (state.chosen || zoom.toZ > 1) KEY.Escape.act()
-  else if (tutorial.skip()) return true
-  else return false
+  if (stopPick() || comics?.back() || notices.close()) return true
+  if (zoom.toZ > 1) zoomRest()
+  else if (state.chosen?.opening) toggleLid()
+  else if (state.chosen) leave()
+  else return tutorial.skip()
   return true
 }
 const turn = (/** @type {number} */ yaw, /** @type {number} */ pitch) => {
@@ -3377,8 +3354,23 @@ const turn = (/** @type {number} */ yaw, /** @type {number} */ pitch) => {
   else Object.assign(c, yaw ? { dyaw: yaw } : { dpitch: pitch })
 }
 
-/** Android's own way to take the whole screen, where the page cannot ask for it: android/web/hello.js. */
-const ownFull = /** @type {{ shelfworn?: { full?: { on: boolean, turn: () => void } | null } }} */ (globalThis).shelfworn?.full ?? null
+/**
+ * The whole screen as each place gives it. Android and the program have their own way, and there Escape means nothing to it. A
+ * browser leaves it with Escape: some let the page have that key while it is pressed, and only leave if it is held.
+ */
+const ownFull = /** @type {{ shelfworn?: { full?: { on?: boolean, turn: () => void, listen?: (hear: (on: boolean) => void) => void } | null } }} */ (globalThis).shelfworn?.full ?? null
+let filled = false
+ownFull?.listen?.((on) => {
+  filled = on
+  document.dispatchEvent(new Event('fullscreenchange'))
+})
+async function turnFull() {
+  if (ownFull) return ownFull.turn()
+  if (document.fullscreenElement) return document.exitFullscreen()
+  await document.documentElement.requestFullscreen()
+  // Only the page on top may ask, and on the website the shelf is inside one.
+  await /** @type {any} */ (window.top ?? window).navigator.keyboard?.lock?.(['Escape'])
+}
 
 /**
  * The keys, by what they write and not by where they are, so they work on any keyboard.
@@ -3399,11 +3391,7 @@ const KEY = {
   'Ctrl ArrowUp': { act: () => moveZoom(0, -0.3, true), held: true },
   'Ctrl ArrowDown': { act: () => moveZoom(0, 0.3, true), held: true },
   Enter: { act: enter },
-  Escape: {
-    act() {
-      if (!stopPick() && !notices.close()) zoom.toZ > 1 ? zoomRest() : state.chosen ? leave() : tutorial.skip()
-    }
-  },
+  Escape: { act: () => void stepBack() },
   r: { act: () => void surprise() },
   x: { act: nextShuffle },
   '+': { act: () => zoomKey(1.25), held: true },
@@ -3438,11 +3426,11 @@ const KEY = {
       remember('guides', guides.on ? 'on' : 'off')
     }
   },
-  f: { act: () => void (ownFull ? ownFull.turn() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) },
+  f: { act: () => void turnFull().catch(() => {}) },
   '?': {
     act() {
       touches.did('button')
-      showHelp()
+      settings.open('controls')
     }
   },
   ...Object.fromEntries(VIEWS.map(({ id }, i) => [String(i + 1), { act: () => show(id) }]))
@@ -3552,7 +3540,7 @@ const panels = {
       // The sheet of a window held upright lies over them.
       if (reads && sheet.matches) menu.close()
     },
-    folders: () => $('to-music').click(),
+    folders: () => musicFolders(),
     comicFolders: () => comicFolders(),
     touches: () => void turnTouches(),
     surprise() {
@@ -3620,7 +3608,7 @@ const panels = {
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull?.on ?? Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -3755,12 +3743,11 @@ addEventListener('keydown', (e) => {
 }, { capture: true })
 
 addEventListener('keydown', (e) => {
-  // With any dialog open the keys are for it. The help is the only one that a key of the shelf closes.
-  if (document.querySelector('dialog[open]:not(#help)')) return
-  if (help.open) {
-    if (e.key !== '?') return
+  // With any dialog open the keys are for it. The list of keys is the only one that a key of the shelf closes.
+  if (document.querySelector('dialog[open]')) {
+    if (e.key !== '?' || settings.at() !== 'controls') return
     e.preventDefault()
-    return help.close()
+    return settings.close()
   }
   // The browser's own zoom would make the page blurred, not closer.
   if (e.ctrlKey && !e.altKey && ['+', '=', '-', '0'].includes(e.key)) {
@@ -4262,6 +4249,7 @@ function tidyComics(told) {
   void readerKeep.sweep(comicsShelf).catch(() => {})
 }
 const comicFolders = () => openComicFolders(words, {
+  put: (panel) => settings.hold('comicFolders', panel),
   told: (told) => { if (told.version !== comicsVersion) void comicsNow(comicsVersion).then(takeComics).catch(() => {}) },
   async shown() {
     settings.close() // they are seen where they are
@@ -4375,10 +4363,7 @@ addEventListener('pagehide', () => tally(true))
 tally() // the page can start with the music on
 
 $('fresh').addEventListener('click', () => location.reload())
-$('to-music').addEventListener('click', () => {
-  help.close()
-  void openMusic(words, atFirst?.version ?? 0)
-})
+const musicFolders = () => void openMusic(words, atFirst?.version ?? 0, { put: (panel) => settings.hold('folders', panel), shown: () => settings.close() })
 
 /** Stamps per-case wear onto `placed` before `stage.draw`: O(1) no-op when wear is off. @param {(Placed & { album: string })[]} list */
 function applyWear(list) {

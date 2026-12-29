@@ -1,4 +1,4 @@
-// node web/mine/check.mjs [desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
+// node web/mine/check.mjs [start|desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
 // made-up collection. SOFT=1: without a graphics card, as on GitHub. The browser's own windows, to choose a folder and to let it be
 // read again, no tool can answer: what they would give is put in their place, and that is what is NOT proved here.
 import assert from 'node:assert/strict'
@@ -14,7 +14,7 @@ import { MINE } from './says.js'
 const SHOTS = resolve('shots/mine')
 await mkdir(SHOTS, { recursive: true })
 const SLOW = 90000 // milliseconds: without a card each picture takes up to a second and a half
-const parts = ['desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
+const parts = ['start', 'desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
 const does = (/** @type {string} */ part) => !parts.length || parts.includes(part)
 const fill = (/** @type {string} */ text, /** @type {Record<string, string>} */ what) => text.replace(/\{(\w+)\}/g, (_, k) => what[k])
 const says = (/** @type {Page} */ page, /** @type {string} */ id) => page.$eval(`#${id}`, (e) => (/** @type {HTMLElement} */ (e).checkVisibility() ? e.textContent?.trim() ?? '' : ''))
@@ -91,6 +91,52 @@ const answer = (/** @type {Page} */ page, /** @type {Record<string, string>} */ 
   Object.assign(/** @type {any} */ (window).answers, what)
 }, what)
 
+/** How something beats: the movement, its time and its curve. Nothing, if it is still. @param {Page} page @param {string} what */
+const beat = (page, what) => page.$eval(what, (e) => e.getAnimations().filter((a) => 'animationName' in a).map((a) => {
+  const { duration, iterations, easing } = /** @type {AnimationEffect} */ (a.effect).getTiming()
+  return { name: /** @type {CSSAnimation} */ (a).animationName, state: a.playState, duration, iterations: String(iterations), easing, steps: /** @type {KeyframeEffect} */ (a.effect).getKeyframes().map((k) => `${k.offset} ${k.easing} ${String(k.transform).replace(/rotate\(.*?\)+ /, '')}`) }
+}))
+if (does('start')) {
+  const door = await visit({ path: '/', screen: 'desk' })
+  await door.page.waitForSelector('#enter .box')
+  const theirs = await beat(door.page, '#enter .box')
+  await door.close()
+  assert.equal(theirs[0]?.state, 'running', 'the door of the site does not beat')
+  for (const lang of /** @type {const} */ (['en', 'es'])) for (const screen of /** @type {const} */ (['phone', 'desk'])) {
+    const t = MINE[lang]
+    const v = await visit({ path: lang === 'en' ? '/mine/' : '/es/mine/', screen })
+    const { page } = v
+    try {
+      await page.waitForSelector('#main:enabled', { timeout: SLOW })
+      const words = (await page.evaluate(() => document.body.innerText)).split(/\s*\n\s*|(?<=\S) (?=Windows|Android|Privac|Español|English)/).map((w) => w.trim()).filter(Boolean)
+      // On a telephone nothing is dropped.
+      assert.deepEqual(words, [t.title, t.lead, t.choose, ...(screen === 'desk' ? [t.drop] : []), t.made, t.other_language, 'Windows', 'Android', t.privacy])
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'it does not fit')
+      if (screen === 'desk') assert.equal(await page.$$eval('#ways a', (all) => new Set(all.map((a) => a.getBoundingClientRect().top)).size), 1, 'the last row is broken in two')
+      await page.screenshot({ path: join(SHOTS, `start-${lang}-${screen}.png`) })
+      assert.deepEqual(await beat(page, '#main'), theirs, 'it does not beat as the door of the site')
+      if (screen === 'desk') {
+        const box = await (await page.$('#main'))?.boundingBox()
+        assert.ok(box)
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await page.mouse.down()
+        assert.equal((await beat(page, '#main'))[0]?.state, 'paused', 'it beats under the finger')
+        await page.mouse.move(2, 2)
+        await page.mouse.up()
+        await page.$eval('#main', (e) => e.setAttribute('disabled', ''))
+        assert.deepEqual(await beat(page, '#main'), [], 'it beats before it can answer')
+        await page.$eval('#main', (e) => e.removeAttribute('disabled'))
+        await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+        assert.deepEqual(await beat(page, '#main'), [], 'it beats for who asked for less movement')
+      }
+      assert.deepEqual([v.outside, v.errors], [[], []])
+      ok(`the start page, ${lang}, ${screen}: its few words, and the button beats as the door of the site`)
+    } finally {
+      await v.close()
+    }
+  }
+}
+
 if (does('desk')) {
   const t = MINE.en
   const v = await visit({ path: '/mine/', screen: 'desk', reduced: true, before: standIn })
@@ -117,6 +163,7 @@ if (does('desk')) {
 
     await answer(page, { choose: 'Mine' })
     await page.click('#main')
+    await page.waitForFunction(() => { const main = /** @type {HTMLElement} */ (document.getElementById('main')); return main.hidden && !main.getAnimations().length }, { timeout: SLOW })
     let app = await onShelf(v, 'desk-shelf')
     ok('a folder was chosen, and its covers are on the shelf')
     await app.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.albums.length === 2 && cds.comics.items.length === 6 }, { timeout: SLOW })
@@ -211,13 +258,36 @@ if (does('desk')) {
     assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.8), `the rows at the foot of the menu are squeezed: ${rows} of ${foot}`)
     await page.screenshot({ path: join(SHOTS, 'desk-menu.png') })
     await page.keyboard.press('Escape')
-    await app.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('help')).showModal())
-    await app.waitForSelector('#help .in-app button', { visible: true, timeout: SLOW })
-    await page.screenshot({ path: join(SHOTS, 'desk-help.png') })
-    ok('the way back to the made-up shelf is in the menu, and forgetting is in the help')
-    await Promise.all([page.waitForNavigation({ timeout: SLOW }), app.$eval('#help .in-app button', (e) => { setTimeout(() => /** @type {HTMLElement} */ (e).click()) }).catch(() => {})])
+    await app.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu .settings-row')).click())
+    await app.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-section=about]')).click())
+    await app.waitForSelector('#settings .in-app button', { visible: true, timeout: SLOW })
+    await page.screenshot({ path: join(SHOTS, 'desk-about.png') })
+    ok('the way back to the made-up shelf is in the menu, and forgetting is in Settings')
+    const kept = () => page.evaluate(async () => {
+      const pages = await (await navigator.storage.getDirectory()).getDirectoryHandle('shelfworn-volume-cache').then(() => ['pages'], () => [])
+      return [...(await indexedDB.databases()).map((d) => d.name), ...pages].sort()
+    })
+    const before = await kept()
+    for (const name of ['mine', 'prints', 'shelfworn', 'shelfworn-reader']) assert.ok(before.includes(name), `${name} is not where the shelf is kept: ${before}`)
+    // Small covers and the pages of a large comic are not always there: they are put, so that it is seen that they go.
+    await page.evaluate(async () => {
+      await (await navigator.storage.getDirectory()).getDirectoryHandle('shelfworn-volume-cache', { create: true })
+      await new Promise((done) => { const q = indexedDB.open('glimpses'); q.onsuccess = () => done(q.result.close()) })
+    })
+    await Promise.all([page.waitForNavigation({ timeout: SLOW }), app.$eval('#settings .in-app button', (e) => { setTimeout(() => /** @type {HTMLElement} */ (e).click()) }).catch(() => {})])
     await until(page, 'main', t.choose)
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['language'])
+    // The page is making its own store again, and it may not be there yet. It has to be empty.
+    assert.deepEqual((await kept()).filter((name) => name !== 'mine'), [], 'something of the shelf is still kept')
+    assert.deepEqual(await page.evaluate(() => new Promise((done, failed) => {
+      const asked = indexedDB.open('mine', 1)
+      asked.onupgradeneeded = () => asked.result.createObjectStore('shelf')
+      asked.onerror = () => failed(asked.error)
+      asked.onsuccess = () => {
+        const has = asked.result.transaction('shelf').objectStore('shelf').get('shelf')
+        has.onsuccess = () => { asked.result.close(); done(has.result?.roots ?? []) }
+      }
+    })), [], 'the folder is still kept')
     ok('forgotten: it is the first day again')
     quiet(v)
     ok('it asked nobody for anything but its own files')

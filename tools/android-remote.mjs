@@ -94,7 +94,7 @@ try {
   const from = (await state()).goal
   await press('ArrowRight')
   await until((s) => s.goal === from + 1, 'the next disc')
-  await guided(/Press OK .* case/)
+  await guided(/Press OK, and again to open it/)
   await press('Enter')
   await until((s) => s.out, 'the disc comes out')
   await press('Enter')

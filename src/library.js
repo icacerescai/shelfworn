@@ -3,6 +3,7 @@
 
 import { createDirectionRepeater, watchControllers } from './controller-input.js'
 import { folderSays } from './comics-folders.js'
+import { PRIVACY } from './links.js'
 import { askUntil, stuckPanel } from './start.js'
 import { LANGUAGES, WORDS } from './words.js'
 
@@ -103,7 +104,6 @@ function translateMusic() {
   // The first time, with comics there too, the panel is for the whole collection: one part for each medium.
   const both = onScreen === null && !$('comics-part').hidden
   $('music-title').dataset.word = both ? 'where_collection' : 'where_music'
-  $('only-reads').dataset.word = both ? 'all_only_read' : 'only_reads'
   for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
   path.placeholder = words.or_write
   path.setAttribute('aria-label', words.or_write)
@@ -314,7 +314,7 @@ async function follow(mine, version, closeIfSame = false) {
       void sayVolumes(mine)
       $('look').hidden = true
       if (s.discs && s.version !== version) return location.reload()
-      if (s.discs && closeIfSame && version !== null) return dialog.close()
+      if (s.discs && closeIfSame && version !== null) return finish()
       // The first time with no music at all: a shelf of comics or books opens the same way.
       if (!s.discs && version === null && (await comicsFound(mine))) return location.reload()
       if (mine !== turn) return
@@ -343,13 +343,24 @@ async function followLookups() {
   following = false
 }
 
-/** @param {Words} to @param {number | null} version the discs on screen, or null when there are none yet */
-export async function openMusic(to, version) {
+/** The person is done with it, and wants the shelf. */
+let finish = () => dialog.close()
+/**
+ * @param {Words} to @param {number | null} version the discs on screen, or null when there are none yet
+ * @param {{ put: (dialog: HTMLDialogElement) => void, shown: () => void }} [inside] `put`: opens it as a page of Settings; `shown`: the shelf is what is wanted
+ */
+export async function openMusic(to, version, inside) {
   words = to
+  finish = () => {
+    dialog.close()
+    inside?.shown()
+  }
   onScreen = version
   const mine = ++turn
   if (!dialog.open) coming = mine
   firstLanguages.hidden = version !== null
+  // The first time there is nothing behind it: it is the program that is left. Later it is a page of Settings.
+  $('quit').hidden = !leave || version !== null
   translateMusic()
   $('again').hidden = version === null
   $('look').hidden = true
@@ -366,10 +377,11 @@ export async function openMusic(to, version) {
   $('asking').textContent = lookupsSay(words, status)
   savedFolders = status.folders.map((f) => f.path.toLowerCase())
   lines = status.folders.map(lineOf)
-  say(version === null ? words.find_first : '')
+  say('')
   draw()
   if (!dialog.open) {
-    dialog.showModal()
+    if (inside) inside.put(dialog)
+    else dialog.showModal()
     coming = 0
     // Begin at the labelled heading: Enter must not change language or open a picker.
     if (version === null) $('music-title').focus()
@@ -387,7 +399,7 @@ export async function openMusic(to, version) {
     lines.push({ path, on: n > 0, says: '', found: { discs: n, more }, wrong: false })
   }
   const any = found.some((f) => f.discs)
-  say(any ? words.found_some : words.found_none)
+  say(any ? '' : words.found_none)
   draw()
   // Somebody may be writing one by now, or be in the list of folders: only what nobody chose yet is moved. The first
   // time with nothing found it stays on the heading: there is more than one way on, and Enter is to take none of them.
@@ -432,10 +444,8 @@ $('browse-close').addEventListener('click', () => {
 })
 // A program that is a window of its own can be left from here, also with no keyboard.
 const leave = /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit
-if (leave) {
-  $('quit').hidden = false
-  $('quit').addEventListener('click', () => leave())
-}
+if (leave) $('quit').addEventListener('click', () => leave())
+$('look-up-privacy').setAttribute('href', PRIVACY)
 $('choose').addEventListener('click', async () => {
   retrying()
   $('choose').toggleAttribute('disabled', true)
@@ -479,7 +489,7 @@ $('done').addEventListener('click', async () => {
       busy = false
       draw()
       if (s.discs && s.version !== onScreen) return location.reload()
-      return dialog.close()
+      return finish()
     } catch {
       if (mine !== turn) return
       busy = false

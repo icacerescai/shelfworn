@@ -17,14 +17,13 @@ test('the app for Android opens the same ones', () => {
   assert.deepEqual([...rule.matchAll(/"(https:[^"]*)"/g)].map((m) => m[1]).sort(), [GITHUB, PRIVACY, CREDIT, SUPPORT, `${ISSUES}?`].sort())
 })
 
-test('the support line and address in every language', () => {
+test('the support address and its row in every language', () => {
   assert.equal(SUPPORT, 'https://shelfworn-shop.fourthwall.com/')
   assert.deepEqual(Object.keys(WORDS).sort(), ['en', 'es'])
-  for (const [language, says, link] of /** @type {[import('../src/words.js').Language, string, string][]} */ ([
-    ['en', 'Shelfworn is free. If it keeps you company, you can support it.', 'Support Shelfworn'],
-    ['es', 'Shelfworn es gratis. Si te acompaña, podés apoyarla.', 'Apoyar Shelfworn']
+  for (const [language, link] of /** @type {[import('../src/words.js').Language, string][]} */ ([
+    ['en', 'Support Shelfworn'],
+    ['es', 'Apoyar Shelfworn']
   ])) {
-    assert.equal(WORDS[language].set_support_says, says)
     assert.equal(WORDS[language].menu_support_row, link)
   }
 })

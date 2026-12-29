@@ -328,6 +328,8 @@ async function walkIn(phone, who) {
     return cds.collection === shelf && cds.comics.holds() === 'hand'
   }, { timeout: 30000 }, shelf)
   const putBack = async () => {
+    // One step at a time: a lid that is open is closed first.
+    if (await page.evaluate(() => Boolean(/** @type {any} */ (window).cds.state.chosen?.opening))) await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => {
       const { cds } = /** @type {any} */ (window)
