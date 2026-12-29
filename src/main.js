@@ -661,7 +661,7 @@ giveChances()
  */
 const state = {
   /** The view's id. */
-  view: viewOf(query.get('view') ?? '').id,
+  view: viewOf(query.get('view') ?? remember('view') ?? '').id,
   /** Seconds since the view, or the chosen case, started coming in. */
   since: 0,
   scroll: 0,
@@ -1943,6 +1943,7 @@ function show(/** @type {string} */ view) {
   if (state.chosen || state.then || comics?.holds()) return
   if (view !== state.view) touches.did('view', rows.album(Math.round(state.goal)))
   state.view = view
+  remember('view', view)
   state.goal = Math.round(state.goal)
   zoomRest()
   controls()

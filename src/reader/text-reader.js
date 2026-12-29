@@ -7,6 +7,8 @@ import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
+import { createDirectionRepeater, holdControllers, watchControllers } from '../controller-input.js'
+import { createCloser } from './closer.js'
 
 /** @typedef {import('./text-tastes.js').TextTastes} TextTastes */
 /**
@@ -267,12 +269,13 @@ export function openTextReader({
     }
   }
 
+  function saveTextTastes() {
+    void keep.put('text-tastes', { ...textTastes }).catch(() => {})
+    applyStyle()
+  }
+
   function buildTypePanel() {
     typePanel.replaceChildren()
-    const saveTextTastes = () => {
-      void keep.put('text-tastes', { ...textTastes }).catch(() => {})
-      applyStyle()
-    }
     // Letter size
     const minus = make('button', { type: 'button', textContent: 'A−' })
     const sizeOut = make('span', { textContent: `${textTastes.size} px` })
@@ -677,6 +680,8 @@ export function openTextReader({
     if (ended) return
     savePlace()
     if (!lent) paper.close()
+    closer.back(true)
+    book.style.transform = ''
     try {
       closed(picture())
     } finally {
@@ -713,6 +718,7 @@ export function openTextReader({
     cancelAnimationFrame(roomFrame)
     dropPictures()
     quit.abort()
+    unwatch()
     ro.disconnect()
     root.remove()
   }
@@ -720,6 +726,82 @@ export function openTextReader({
   // --- Events ----------------------------------------------------------------------------------------------
   const quit = new AbortController()
   const on = (/** @type {EventTarget} */ target, /** @type {string} */ ev, /** @type {(e: any) => void} */ fn, opts = {}) => target.addEventListener(ev, fn, { signal: quit.signal, ...opts })
+
+  // The same buttons as the picture reader; the bar keeps focus until it is dismissed.
+  let pageBounds = book.getBoundingClientRect()
+  const closer = createCloser(() => ({ width: innerWidth, height: innerHeight, page: pageBounds }))
+  const repeater = createDirectionRepeater()
+  const openingPad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
+  /** @type {boolean[]} */
+  let pressed = openingPad?.buttons.map((button) => button.pressed) ?? []
+  let padId = openingPad?.id ?? ''
+  let lastPadTime = 0
+  let nextFan = 0
+  let padTransform = ''
+  function barKey(/** @type {string} */ key) {
+    const all = /** @type {HTMLElement[]} */ ([...bar.querySelectorAll('button, input')].filter((e) => e.getClientRects().length))
+    const i = all.indexOf(/** @type {HTMLElement} */ (document.activeElement))
+    const focused = all[i]
+    stayBar()
+    if (focused instanceof HTMLInputElement && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+      focused.value = String(Number(focused.value) + (key === 'ArrowRight' ? 1 : -1))
+      focused.dispatchEvent(new Event('change', { bubbles: true }))
+    } else if (key.startsWith('Arrow')) {
+      all[(i + (key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1) + all.length) % all.length]?.focus()
+    } else focused?.click()
+  }
+  function togglePadBar() {
+    showBar(!barShown)
+    if (barShown) typeBtn.focus()
+    else root.focus({ preventScroll: true })
+  }
+  function padBack() {
+    if (barShown) { showBar(false); root.focus({ preventScroll: true }) }
+    else if (closer.closer()) closer.back()
+    else {
+      // Keep the closing press from reaching the shelf until it has been released.
+      const held = holdControllers(() => {})
+      requestAnimationFrame(() => held.release())
+      shut()
+    }
+  }
+  const unwatch = watchControllers((time) => {
+    if (ended) return false
+    const pad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
+    if (!pad) { pressed = []; padId = ''; repeater.reset(); lastPadTime = 0; nextFan = 0; return }
+    if (pad.id !== padId) { pressed = []; repeater.reset(); padId = pad.id }
+    const buttons = pad.buttons.map((b) => b.pressed)
+    const hit = (/** @type {number} */ i) => buttons[i] && !pressed[i]
+    const dt = Math.min(0.05, Math.max(0, (time - (lastPadTime || time)) / 1000))
+    lastPadTime = time
+    for (const i of repeater.read(buttons, pad.axes, time)) {
+      const direction = /** @type {const} */ (['up', 'down', 'left', 'right'])[i - 12]
+      if (barShown) barKey(`Arrow${direction[0].toUpperCase()}${direction.slice(1)}`)
+      else if (closer.closer()) closer.move(direction === 'left' ? innerWidth * 0.22 : direction === 'right' ? -innerWidth * 0.22 : 0, direction === 'up' ? innerHeight * 0.22 : direction === 'down' ? -innerHeight * 0.22 : 0)
+      else turn(direction === 'up' ? -1 : direction === 'down' ? 1 : (direction === 'right') !== rtl ? 1 : -1)
+    }
+    if (hit(0)) barShown ? barKey('Enter') : togglePadBar()
+    if (hit(1)) padBack()
+    if (hit(2) || hit(11)) {
+      if (!closer.closer()) pageBounds = book.getBoundingClientRect()
+      closer.twice(innerWidth / 2, innerHeight / 2)
+    }
+    if (hit(3)) music?.toggle()
+    if (hit(4)) turn(rtl ? 1 : -1)
+    if (hit(5)) turn(rtl ? -1 : 1)
+    if (hit(9)) togglePadBar()
+    const push = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0)
+    if (Math.abs(push) > 0.08 && time >= nextFan) {
+      turn(Math.sign(push))
+      nextFan = time + 400 - Math.abs(push) * 200
+    } else if (Math.abs(push) <= 0.08) nextFan = 0
+    const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0]
+    if (closer.closer() && Math.hypot(x, y) > 0.18) closer.move(-x * innerWidth * dt * 1.3, -y * innerHeight * dt * 1.3)
+    closer.step(dt, still())
+    const transform = closer.now.size === 1 && !closer.now.x && !closer.now.y ? '' : `translate(${closer.now.x}px, ${closer.now.y}px) scale(${closer.now.size})`
+    if (transform !== padTransform) { book.style.transform = transform; padTransform = transform }
+    pressed = buttons
+  })
 
   closeBtn.addEventListener('click', shut)
   tocBtn.addEventListener('click', () => { typePanel.hidden = true; tocPanel.hidden = !tocPanel.hidden; stayBar() })
@@ -788,11 +870,11 @@ export function openTextReader({
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault()
       textTastes.size = Math.min(TEXT_SIZE.max, textTastes.size + TEXT_SIZE.step)
-      buildTypePanel(); applyStyle()
+      buildTypePanel(); saveTextTastes()
     } else if (e.key === '-') {
       e.preventDefault()
       textTastes.size = Math.max(TEXT_SIZE.min, textTastes.size - TEXT_SIZE.step)
-      buildTypePanel(); applyStyle()
+      buildTypePanel(); saveTextTastes()
     } else if (e.key === 'Home') {
       e.preventDefault()
       void loadChapter(0, 0)
@@ -848,6 +930,6 @@ export function openTextReader({
     end,
     wake: () => {},
     back: () => (barShown ? showBar(false) : shut()),
-    state: () => ({ place: chapterIdx, page: pageInChapter, last: pagesInChapter - 1, seen: [pageInChapter], openings: pagesInChapter, two: isSpread, drawn: 1, blank: 0, fanning: false, asks: false, moves: false, doing: 'idle', turned: pageInChapter, edge: null, size: 1, x: 0, y: 0, rtl, bar: barShown, sound: paper.state(), memory: { sharp: 0, small: 0, pixels: 0 }, sharp: true, ready: true, bounds: { left: 0, right: innerWidth, top: 0, bottom: innerHeight } })
+    state: () => ({ place: chapterIdx, page: pageInChapter, last: pagesInChapter - 1, seen: [pageInChapter], openings: pagesInChapter, two: isSpread, drawn: 1, blank: 0, fanning: false, asks: false, moves: false, doing: 'idle', turned: pageInChapter, edge: null, ...closer.now, rtl, bar: barShown, sound: paper.state(), memory: { sharp: 0, small: 0, pixels: 0 }, sharp: true, ready: true, bounds: { left: 0, right: innerWidth, top: 0, bottom: innerHeight } })
   })
 }

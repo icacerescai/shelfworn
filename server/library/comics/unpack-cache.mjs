@@ -37,9 +37,10 @@ function parseReady(raw) {
   }
 }
 
-/** Desktop (Node) bounded disk cache under `%TEMP%/shelfworn-volume-cache`. @returns {CacheBackend} */
-function createDiskBackend() {
-  const readyPath = (/** @type {string} */ key) => join(OURS, key, '.ready')
+/** Desktop (Node) bounded disk cache under `%TEMP%/shelfworn-volume-cache`.
+ * @param {string} [ours] @param {typeof rename} [move] @param {(ms: number) => Promise<void>} [wait] @returns {CacheBackend} */
+export function createDiskBackend(ours = OURS, move = rename, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))) {
+  const readyPath = (/** @type {string} */ key) => join(ours, key, '.ready')
   return {
     hasReady: (key) => stat(readyPath(key)).then(() => true, () => false),
     async touchReady(key) {
@@ -47,7 +48,7 @@ function createDiskBackend() {
       await writeFile(readyPath(key), JSON.stringify({ at: Date.now(), bytes: prev?.bytes ?? 0 })).catch(() => {})
     },
     async readSlot(key, slot, most) {
-      const fh = await open(join(OURS, key, slot), 'r')
+      const fh = await open(join(ours, key, slot), 'r')
       try {
         const s = await fh.stat()
         if (!s.isFile()) fail('invalid_archive')
@@ -58,7 +59,7 @@ function createDiskBackend() {
       }
     },
     async stage(key) {
-      const dir = join(OURS, key)
+      const dir = join(ours, key)
       const tmp = `${dir}.tmp`
       await rm(tmp, { recursive: true, force: true }).catch(() => {})
       await mkdir(tmp, { recursive: true })
@@ -67,18 +68,26 @@ function createDiskBackend() {
         async commit(totalBytes) {
           await writeFile(join(tmp, '.ready'), JSON.stringify({ at: Date.now(), bytes: totalBytes }))
           await rm(dir, { recursive: true, force: true }).catch(() => {})
-          await rename(tmp, dir)
+          for (let attempt = 0; ; attempt++) {
+            try {
+              await move(tmp, dir)
+              break
+            } catch (error) {
+              if (attempt >= 4 || !['EPERM', 'EACCES', 'EBUSY'].includes(/** @type {NodeJS.ErrnoException} */ (error).code ?? '')) throw error
+              await wait((attempt + 1) * 100)
+            }
+          }
         },
         abort: () => rm(tmp, { recursive: true, force: true }).catch(() => {})
       }
     },
     async trim(held) {
-      const items = await readdir(OURS, { withFileTypes: true }).catch(() => [])
+      const items = await readdir(ours, { withFileTypes: true }).catch(() => [])
       /** @type {{ name: string, path: string, at: number, bytes: number }[]} */
       const dirs = []
       for (const item of items) {
         if (!item.isDirectory()) continue
-        const p = join(OURS, item.name)
+        const p = join(ours, item.name)
         if (item.name.endsWith('.tmp')) {
           if (held.has(item.name.slice(0, -'.tmp'.length))) continue
           await rm(p, { recursive: true, force: true }).catch(() => {})
@@ -102,7 +111,7 @@ function createDiskBackend() {
         count--
       }
     },
-    clear: () => rm(OURS, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+    clear: () => rm(ours, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
   }
 }
 
