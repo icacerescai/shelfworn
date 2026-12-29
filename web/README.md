@@ -23,7 +23,7 @@ The four before the last open the installed Chrome, hidden and muted, and refuse
 - `app/words.js`: every text, in English and Spanish.
 
 - `static/share.jpg`: what is seen when the address is shared. `node web/tools/clean-brand.mjs --share` draws it (and `docs/readme/comics.jpg`) from the app's real 3D stage with made-up covers.
-- `discord.html`: shelfworn.dev/discord, the short address of the Discord. Discord gives no picture for an invitation, so this page has its own card, `static/discord.jpg`, and takes whoever opens it to the invitation at once. `--share` draws that picture too, and `--only=discord` only that one. If the invitation changes, it is twice in this file.
+- `discord.html`: shelfworn.dev/discord, the short address of the Discord. Discord gives no picture for an invitation, so this page has its own card, `static/discord.jpg`, and `app/discord.js` takes whoever opens it to the invitation at once. It is a script and not a refresh in the page, because some of what reads cards follows a refresh and would end at Discord. Without scripts there is the button. `--share` draws that picture too, and `--only=discord` only that one. If the invitation changes, it is only in the button.
 - `docs/launch-screenshots/`: the page without 3D and its 404, on a computer and on a telephone. `node web/tools/launch.mjs` draws them.
 
 ## Sound and vibration

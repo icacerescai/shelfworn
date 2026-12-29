@@ -97,6 +97,7 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/discord.jpg', await readFile(join(WEB, 'static/discord.jpg'))],
+  ['/discord.js', await readFile(join(WEB, 'app/discord.js'))],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })

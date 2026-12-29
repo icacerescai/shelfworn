@@ -48,9 +48,11 @@ test('built search pages expose localized content, metadata and crawlable links'
     }
     const invitation = await (await fetch(`${origin}/discord/`)).text()
     const to = 'https://discord.gg/RUcyUeeeKd'
-    assert.ok(invitation.includes(`<meta http-equiv="refresh" content="0; url=${to}" />`))
+    assert.ok(!/http-equiv="refresh"/i.test(invitation), 'what reads the card would follow it to Discord')
     assert.ok(invitation.includes(`<a href="${to}">`))
-    assert.ok(!invitation.includes('<script'))
+    const script = /<script src="(\/discord\.[A-Z0-9]{8}\.js)" defer><\/script>/.exec(invitation)?.[1]
+    assert.ok(script)
+    assert.equal((await fetch(`${origin}${script}`)).status, 200)
     assert.ok(invitation.includes('<title>The Shelfworn Discord</title>'))
     for (const [name, value] of [['property="og:title"', 'The Shelfworn Discord'], ['property="og:description"', 'New versions first, and a say in the next one.'], ['property="og:url"', 'https://shelfworn.dev/discord/'], ['name="twitter:card"', 'summary_large_image']]) assert.ok(invitation.includes(`<meta ${name} content="${value}" />`), name)
     const cards = [...invitation.matchAll(/(?:og|twitter):image" content="https:\/\/shelfworn\.dev(\/static\/discord\.[A-Z0-9]{8}\.jpg)"/g)].map(([, at]) => at)
