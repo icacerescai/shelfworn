@@ -9,12 +9,12 @@ const { bindScratch } = await import('../src/scratch.js')
 const RADIUS = 150 // pixels, about what a phone gives the disc
 function hand() {
   const canvas = /** @type {any} */ (Object.assign(new EventTarget(), { style: {}, classList: { add() {}, remove() {} }, setPointerCapture() {} }))
-  /** @type {{ grabs: number, taps: number, others: number, stills: boolean[], fingers: number[] }} */
-  const heard = { grabs: 0, taps: 0, others: 0, stills: [], fingers: [] }
+  /** @type {{ grabs: number, taps: number, others: number, stills: boolean[], rates: number[], fingers: number[] }} */
+  const heard = { grabs: 0, taps: 0, others: 0, stills: [], rates: [], fingers: [] }
   /** @type {{ at: number, of: number, rate: number, scratching: boolean, session: number, tapeAt?: number }} */
   const place = { at: 1, of: 100, rate: 1, scratching: false, session: 1 }
   const player = /** @type {any} */ ({
-    grab: () => Boolean(++heard.grabs), turn() {}, release: (/** @type {boolean} */ still) => void heard.stills.push(Boolean(still)),
+    grab: () => Boolean(++heard.grabs), turn() {}, release: (/** @type {boolean} */ still, /** @type {number} */ rate) => void (heard.stills.push(Boolean(still)), heard.rates.push(rate)),
     pause: () => void heard.taps++, position: () => place
   })
   const scratch = bindScratch(canvas, player, /** @type {any} */ ({ playing: true, albumId: 'a' }), /** @type {any} */ ({
@@ -63,6 +63,20 @@ test('only a hand that lifts throws the disc: a second finger, or the system, le
     else send(how, -100, -100, 1044, 'touch', how === 'pointerdown' ? 2 : 1)
     assert.deepEqual(heard.stills, [still], how)
     assert.deepEqual(heard.fingers, how === 'pointerdown' ? [1] : [])
+  }
+})
+
+test('the player is told how fast the hand went as it lifted, also by a page that hears of it late', () => {
+  for (const rate of [1, 2, -1]) for (const [late, rests, thrown] of [[0, 8, rate], [400, 8, rate], [0, 80, 0]]) {
+    const { heard, send } = hand()
+    const from = performance.now() - 300 - late
+    const at = (/** @type {number} */ ms) => /** @type {const} */ ([100 * Math.sin((NOMINAL_SPEED * rate * ms) / 1000), -100 * Math.cos((NOMINAL_SPEED * rate * ms) / 1000)])
+    send('pointerdown', ...at(0), from)
+    // As Android says them: the time of the first of the places it puts together, and the last place.
+    for (let ms = 32; ms <= 256; ms += 32) send('pointermove', ...at(ms + 24), from + ms)
+    send('pointerup', ...at(280), from + 280 + rests)
+    assert.equal(heard.rates.length, 1)
+    assert.ok(Math.abs(heard.rates[0] - thrown) < 0.05, `at ${rate}, ${late} ms late, after ${rests} ms at rest: ${heard.rates[0]}`)
   }
 })
 

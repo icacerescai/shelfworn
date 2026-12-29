@@ -30,7 +30,7 @@ They are in [`src/dj-feel.js`](../src/dj-feel.js), and both players use them.
 
 `src/players/player.js` has the types.
 
-- `grab()`: whether it could be taken. Then `turn(deltaSeconds, atMilliseconds)`, in seconds of music, signed, with the time of the event, and `release(still)`. `still` is for a hand that was taken away and did not lift, as when a second finger comes: the disc is not thrown.
+- `grab()`: whether it could be taken. Then `turn(deltaSeconds, atMilliseconds)`, in seconds of music, signed, with the time of the event, and `release(still, rate)`. `rate` is how fast the hand went as it lifted, by the time of its events; so far only Android uses it. `still` is for a hand that was taken away and did not lift, as when a second finger comes: the disc is not thrown.
 - `position()` has `rate`, signed, and `scratching`, which lasts until the music is as before. Also `tapeAt`, seconds that go on over the end of a song, for the picture of the disc, and `session`, which changes when something else takes the disc to another place: then the hand has lost it.
 - `ready(on)`, if it has it, says that the disc can be reached, so that a grab is heard at once.
 

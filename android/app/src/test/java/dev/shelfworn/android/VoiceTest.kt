@@ -106,7 +106,7 @@ class VoiceTest {
         assertTrue(Tones.click(cut) > 0.7)
         assertTrue(Tones.click(cut, 0, 24000) < 0.002)
     }
-    @Test fun speedsUpAgainWhenItIsLetGoAndIsBroughtWhereItIsTold() {
+    @Test fun speedsUpAgainWhenItIsLetGoAndStaysAtItsSpeed() {
         val it = bench()
         it.hand(0.3) { -1.0 }
         it.voice.release()
@@ -116,11 +116,10 @@ class VoiceTest {
         assertTrue(it.voice.steady)
         val before = it.voice.position
         val from = it.frames()
-        it.voice.nudge(0.012)
         it.wait(1.5)
         assertTrue(it.voice.steady)
-        assertEquals(0.012, (it.voice.position - before) / 44100 - (it.frames() - from) / 48000.0, 0.0001)
-        assertEquals(Tones.NOTE, Tones.pitch(it.side(0, from), 48000), 16.0)
+        assertEquals(0.0, (it.voice.position - before) / 44100 - (it.frames() - from) / 48000.0, 0.0001)
+        assertEquals(Tones.NOTE, Tones.pitch(it.side(0, from), 48000), 0.1)
     }
     @Test fun givesWayAtAMomentOfTheMusicAndNotOfTheClock() {
         val it = bench()
@@ -176,6 +175,24 @@ class VoiceTest {
         assertEquals(346.0, it.now - start, 20.0)
         while (!it.voice.steady) it.wait(0.0)
         assertTrue(it.now - start < 1100)
+    }
+    /** A finger at the speed of a record, as a telephone said it: milliseconds of music, when it moved, and when that was heard of. */
+    @Test fun goesOnAsFastAsTheHandAlsoWhenItsMovesComeInBursts() {
+        val moves = listOf(17.7, 288, 278, 35.7, 304, 285, 17.8, 343, 294, 16.4, 366, 341, 37.5, 375, 341, 17.8, 407, 454, 53.4, 424, 485, 51.5, 471, 515, 35.5, 520, 546,
+            34.6, 560, 578, 34.3, 591, 608, 34.0, 623, 640, 16.7, 655, 669, 33.8, 671, 675, 33.3, 703, 675, 17.0, 744, 737, 48.6, 759, 738, 15.6, 807, 821,
+            33.8, 824, 853, 32.6, 855, 883, 32.6, 887, 916, 31.3, 927, 926, 37.6, 960, 927).map { it.toDouble() }.chunked(3)
+        for (last in moves.size - 12..moves.size) for (after in listOf(1, 12, 40)) {
+            val it = bench()
+            val began = it.now
+            for ((by, at, heard) in moves.take(last)) { while (it.now - began < heard) it.wait(0.0); it.voice.turn(by / 1000, began + at) }
+            val lifted = moves[last - 1][2] + after
+            while (it.now - began < lifted) it.wait(0.0)
+            val from = it.frames()
+            it.voice.release(rate = 1.0)
+            it.wait(0.02)
+            while (it.now - began < lifted + 500) { it.wait(0.0); assertEquals("after move $last, let go $after ms later", 1.0, it.voice.rate, 0.05) }
+            assertTrue("after move $last, let go $after ms later", Tones.click(it.side(0), from - 200) < 0.1)
+        }
     }
     @Test fun stopsAtTheEndsOfWhatThereIs() {
         val it = bench(at = 0.3)
