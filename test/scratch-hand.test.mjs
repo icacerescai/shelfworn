@@ -72,8 +72,9 @@ test('the player is told how fast the hand went as it lifted, also by a page tha
     const from = performance.now() - 300 - late
     const at = (/** @type {number} */ ms) => /** @type {const} */ ([100 * Math.sin((NOMINAL_SPEED * rate * ms) / 1000), -100 * Math.cos((NOMINAL_SPEED * rate * ms) / 1000)])
     send('pointerdown', ...at(0), from)
-    for (let ms = 32; ms <= 256; ms += 32) send('pointermove', ...at(ms), from + ms)
-    send('pointerup', ...at(256), from + 256 + rests)
+    // As Android says them: the time of the first of the places it puts together, and the last place.
+    for (let ms = 32; ms <= 256; ms += 32) send('pointermove', ...at(ms + 24), from + ms)
+    send('pointerup', ...at(280), from + 280 + rests)
     assert.equal(heard.rates.length, 1)
     assert.ok(Math.abs(heard.rates[0] - thrown) < 0.05, `at ${rate}, ${late} ms late, after ${rests} ms at rest: ${heard.rates[0]}`)
   }
