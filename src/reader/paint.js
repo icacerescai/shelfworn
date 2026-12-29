@@ -4,7 +4,7 @@ import { seeded } from '../art.js'
 import { isSoftware } from '../quality.js'
 import { fromFor, pointAt, reach } from './sheet.js'
 
-/** A page as it is on the card: `tex`, as sharp as the screen; `layer`, its small version. @typedef {{ tex?: WebGLTexture, layer?: number }} Print */
+/** A page as it is on the card: `tex`, as sharp as the screen; `layer`, its small version; with neither, paper that waits for what is printed on it. @typedef {{ tex?: WebGLTexture, layer?: number }} Print */
 /** One side of a sheet: what is printed, where on the paper (across from the spine, down, width, height, from 0 to 1), and which part of the picture, from where and how much. @typedef {{ print: Print, box: [number, number, number, number], part: [number, number] }} Side */
 /** @typedef {{ edge: number, along: number, tilt: number, hold: number, front: Side | null, back: Side | null, through: boolean, order: number }} Leaf `through`: the back is the front, seen through the paper */
 /**
@@ -396,7 +396,7 @@ export function createPainter({ smooth = false, layers, lost, back }) {
       const [readSheets, leftSheets] = way > 0 ? (sheets ?? [999, 999]) : [sheets?.[1] ?? 999, sheets?.[0] ?? 999]
       /** Whether there is a page lying at the left, and at the right. */
       const lies = [way > 0, way < 0].map((turned) => leaves.some((l) => (turned ? two && l.edge <= -1 && l.back : l.edge >= 1 && l.front)))
-      if (clip && closer.size === 1) {
+      if (clip) {
         // One page at a time: what is turned goes away past the spine, and does not lie down beside it.
         const k = wide / canvas.width
         gl.enable(gl.SCISSOR_TEST)
@@ -438,7 +438,9 @@ export function createPainter({ smooth = false, layers, lost, back }) {
         gl.uniform4f(bent.at.look, light, (two ? 1 : 0.5) * gutter, through ? 1 : 0, extras ? 1 : 0)
         // Of a book that lies open the paper is seen round a smaller picture. By itself, under one the next page may be larger:
         // it comes into sight as this one is lifted, and not at once.
-        gl.uniform2f(bent.at.empty, flat ? 0 : 1, two ? 1 : flat ? 0 : Math.min(1, Math.max(0, (Math.abs(edge) - 0.78) / 0.2)))
+        const lies = flat && (edge >= 1 ? front : behind)
+        const waits = lies && !lies.print.tex && lies.print.layer === undefined
+        gl.uniform2f(bent.at.empty, flat && !waits ? 0 : 1, two ? 1 : flat ? 0 : Math.min(1, Math.max(0, (Math.abs(edge) - 0.78) / 0.2)))
         const kind = (/** @type {Side | null} */ side) => (!side ? -2 : side.print.tex ? -1 : side.print.layer ?? -2)
         gl.uniform2f(bent.at.kinds, kind(front), kind(behind))
         gl.uniform4f(bent.at.frontBox, ...(front?.box ?? /** @type {const} */ ([0, 0, 1, 1])))

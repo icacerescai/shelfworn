@@ -115,6 +115,7 @@ export async function buildPage(to) {
     build({ ...page, entryPoints: [join(ROOT, 'src/painter.js')], outfile: join(to, 'src/painter.js') }),
     build({ ...page, entryPoints: [join(ROOT, 'src/signature-painter.js')], outfile: join(to, 'src/signature-painter.js') }),
     build({ ...page, entryPoints: [join(ROOT, 'src/reader/decode.js')], outfile: join(to, 'src/reader/decode.js') }),
+    build({ ...page, external: ['/vendor/*'], entryPoints: [join(ROOT, 'src/reader/pdf-worker.js')], outfile: join(to, 'src/reader/pdf-worker.js') }),
     build({ ...page, entryPoints: [join(ROOT, 'src/volume/wear-worker.js')], outfile: join(to, 'src/volume/wear-worker.js') }),
     bundleLibrary(join(HERE, 'library.js'), join(to, 'library.js'))
   ])

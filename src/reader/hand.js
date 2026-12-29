@@ -4,19 +4,20 @@
 //   up or down, on a side     the fore-edge: pages past the thumb
 //   a tap on a side           a page at once
 //   a tap in the middle       the bar; two, closer
-//   two fingers               closer, and about the page; from then on one finger moves it, and turns nothing
+//   two fingers               closer, and about the page; from then on one finger moves it, and only from the end of the
+//                             page a second swipe takes it, as from anywhere
 //
 // A page can be taken from anywhere, and not only from its edge, because on Android the edge of the screen is "back".
 
 /** @typedef {{ id: number, x: number, y: number, time: number, mouse?: boolean }} Touch */
 /**
  * @typedef {{
- *   width: () => number, closer: () => boolean, ahead: () => number,
+ *   width: () => number, closer: () => boolean, ends: (side: number) => boolean, ahead: () => number,
  *   take: (way: number, x: number, y: number) => boolean, pull: (x: number, y: number) => void, release: (vx: number) => void,
  *   edge: () => void, slide: (dy: number, speed: number) => void, leaveEdge: () => void,
  *   pinch: (times: number, x: number, y: number, dx: number, dy: number) => void, drag: (dx: number, dy: number) => void, leave: (vx: number, vy: number) => void,
  *   turn: (way: number) => void, twice: (x: number, y: number) => void, bar: () => void
- * }} Does `ahead`: which way the next page is, 1 at the right and -1 at the left; speeds are in pixels a second
+ * }} Does `ends`: closer, whether there is no more of the page to see at that side, 1 the right and -1 the left; `ahead`: which way the next page is, 1 at the right and -1 at the left; speeds are in pixels a second
  */
 
 export const SLOP = 9 // pixels before a touch is not a tap: 4 with a mouse
@@ -121,7 +122,7 @@ export function createHand(does, { later = setTimeout, forget = clearTimeout } =
         if (Math.hypot(dx, dy) < (t.mouse ? 4 : SLOP)) return
         forgetTap()
         const across = began.x / does.width()
-        if (does.closer()) doing = 'moving'
+        if (does.closer() && !(Math.abs(dx) > Math.abs(dy) * 1.5 && does.ends(dx > 0 ? -1 : 1))) doing = 'moving'
         else if (Math.abs(dx) >= Math.abs(dy)) doing = does.take(dx > 0 === does.ahead() > 0 ? -1 : 1, began.x, began.y) ? 'turning' : 'spent'
         else if (across < EDGE || across > 1 - EDGE) {
           doing = 'fanning'
