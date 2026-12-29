@@ -95,12 +95,16 @@ export const askLibrary = (page, url, how = {}) => page.evaluate(async (url, sen
     const [way, answers, name] = [new BroadcastChannel('api'), new BroadcastChannel('api check'), `check ${Math.random()}`]
     answers.onmessage = ({ data }) => {
       if (data.answer !== name) return
+      clearInterval(asking)
       way.postMessage({ came: name })
       way.close()
       answers.close()
       done(data.body)
     }
-    way.postMessage({ ask: name, url, method: 'POST', body: sent })
+    // One can be lost on the way, see android/web/calls.js: it is asked again by the same name, and done once.
+    const say = () => way.postMessage({ ask: name, url, method: 'POST', body: sent })
+    const asking = setInterval(say, 1000)
+    say()
   }) : await fetch(url, { method: 'POST', body: sent }).then((r) => r.text())
   return JSON.parse(body)
 }, url, JSON.stringify(how))
