@@ -30,6 +30,7 @@ import java.util.concurrent.Future
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -54,6 +55,8 @@ class Looked {
  * Listens to what the player sends to the phone's sound, only when it is told to: a piece of it after a seek, to know which
  * music it is, and which moment is being heard. The player is asked for one place, and may start at another nearby.
  * It can also shut the player's mouth, and open it at a moment of the music: a change of volume is heard sooner or later on each phone.
+ * While it is shut it can make the player wait, or leave some of its music out, which nobody hears: Android counts what it is given, and
+ * everybody else is told the place in the music.
  */
 @OptIn(UnstableApi::class)
 class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
@@ -80,11 +83,25 @@ class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
     private var ours: ByteBuffer? = null
     /** Where that is made, each time the same: outside the reach of who tidies up the memory, a new one each time adds up. */
     private var spare = ByteBuffer.allocateDirect(0)
+    /** Frames the player has still to wait, or to leave out if it is less than 0. */
+    private var owed = 0
+    private var moving = false
+    /** By Android's count, when the buffer begins that it is given now. */
+    private var sentAt = 0L
+    /** Microseconds that Android's count is ahead of the music: from `turn` on, by that count, and what it was until then. */
+    private var shift = 0.0
+    private var was = 0.0
+    private var turn = Double.NEGATIVE_INFINITY
 
     fun shut() { opening = Double.POSITIVE_INFINITY }
-    fun open() { opening = Double.NEGATIVE_INFINITY }
+    @Synchronized fun open() { opening = Double.NEGATIVE_INFINITY; owed = 0; moving = false }
+    /** Only while it is shut: later by these seconds, or sooner if they are less than 0. */
+    @Synchronized fun wait(seconds: Double) { if (opening == Double.POSITIVE_INFINITY) { owed = (seconds.coerceIn(-2.0, 2.0) * rate).roundToInt(); moving = owed != 0; was = shift } }
+    /** What it was told to wait is behind it. */
+    @Synchronized fun waited() = !moving
+    private fun stay() { theirs = null; ours = null; given = 0.0; owed = 0; moving = false; shift = 0.0; was = 0.0; turn = Double.NEGATIVE_INFINITY }
     /** Opens it as soon as nothing that was given already is in the way, but not before `least`. Says when that is. */
-    @Synchronized fun openAfter(least: Double) = max(least, given + 40_000).also { opening = it }
+    @Synchronized fun openAfter(least: Double) = max(least, given + 40_000).also { opening = it; owed = 0; moving = false }
 
     /** From the next seek on. */
     @Synchronized fun listen() { listening = true; flushed = false; count = 0; seen = C.TIME_UNSET; heardTime = C.TIME_UNSET }
@@ -103,21 +120,42 @@ class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
     override fun flush() {
         super.flush()
         looked.stopped()
-        synchronized(this) { theirs = null; ours = null; given = 0.0; if (listening) { flushed = true; count = 0; seen = C.TIME_UNSET; heardTime = C.TIME_UNSET } }
+        synchronized(this) { stay(); if (listening) { flushed = true; count = 0; seen = C.TIME_UNSET; heardTime = C.TIME_UNSET } }
     }
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         // The same one comes again until all of it was taken.
         val sent = synchronized(this) {
             if (listening && flushed && count < kept.size && presentationTimeUs != seen) { seen = presentationTimeUs; keep(buffer.duplicate().order(ByteOrder.nativeOrder()), presentationTimeUs) }
-            if (theirs !== buffer) { theirs = buffer; ours = heardOf(buffer, presentationTimeUs) }
+            if (theirs !== buffer) { theirs = buffer; sentAt = presentationTimeUs + shift.roundToLong(); ours = moved(buffer, presentationTimeUs) ?: heardOf(buffer, presentationTimeUs) }
             ours!!
         }
-        val done = super.handleBuffer(sent, presentationTimeUs, encodedAccessUnitCount)
-        if (sent !== buffer) buffer.position(buffer.limit() - sent.remaining())
+        val done = !sent.hasRemaining() || super.handleBuffer(sent, sentAt, encodedAccessUnitCount)
+        // With silence before it there may be more to come than it had.
+        if (sent !== buffer) buffer.position(max(buffer.position(), buffer.limit() - sent.remaining()))
         if (done) synchronized(this) { theirs = null; ours = null }
         return done
     }
-    override fun reset() { super.reset(); looked.stopped(); synchronized(this) { theirs = null; ours = null; given = 0.0 } }
+    override fun reset() { super.reset(); looked.stopped(); synchronized(this) { stay() } }
+    /** As long as it is by now, or null when there is nothing to wait. It is shut, so all of it is silence. */
+    private fun moved(buffer: ByteBuffer, time: Long): ByteBuffer? {
+        val size = bytes() * channels
+        if (owed == 0 || size == 0 || rate == 0) return null
+        val frames = buffer.remaining() / size
+        val by = max(owed, -frames)
+        owed -= by
+        shift += by * 1e6 / rate
+        turn = sentAt + max(0, by) * 1e6 / rate
+        given = time + frames * 1e6 / rate
+        val none = if (encoding == C.ENCODING_PCM_8BIT) 128.toByte() else 0.toByte()
+        return copy((frames + by) * size).also { for (i in 0 until it.limit()) it.put(i, none) }
+    }
+    private fun copy(size: Int): ByteBuffer {
+        if (spare.capacity() < size) spare = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder())
+        spare.clear().limit(size)
+        return spare
+    }
+    /** The place in the music, when Android's count is this. */
+    private fun music(count: Long) = (if (count >= turn) count - shift else min(count - was, turn - shift)).roundToLong()
     /** What is to be heard of it: itself, or a copy with silence until its moment. */
     private fun heardOf(buffer: ByteBuffer, time: Long): ByteBuffer {
         val bytes = bytes()
@@ -128,9 +166,7 @@ class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
         given = time + frames * step
         val from = opening
         if (time >= from + Deck.MIX * 1e6) return buffer
-        if (spare.capacity() < buffer.remaining()) spare = ByteBuffer.allocateDirect(buffer.remaining()).order(ByteOrder.nativeOrder())
-        val copy = spare
-        copy.clear().limit(buffer.remaining())
+        val copy = copy(buffer.remaining())
         val silent = ((from - time) / step).coerceIn(0.0, frames.toDouble()).toInt()
         val source = buffer.duplicate().order(ByteOrder.nativeOrder())
         val none = if (encoding == C.ENCODING_PCM_8BIT) 128.toByte() else 0.toByte()
@@ -155,9 +191,11 @@ class PlayerEar(sink: AudioSink) : ForwardingAudioSink(sink) {
         return copy
     }
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
-        val time = super.getCurrentPositionUs(sourceEnded)
-        if (time != AudioSink.CURRENT_POSITION_NOT_SET) looked.at(time, System.nanoTime())
-        synchronized(this) { if (listening && flushed && time != AudioSink.CURRENT_POSITION_NOT_SET) { heardTime = time; heardAt = System.nanoTime() } }
+        val count = super.getCurrentPositionUs(sourceEnded)
+        if (count == AudioSink.CURRENT_POSITION_NOT_SET) return count
+        val time = synchronized(this) { if (owed == 0 && count >= turn) moving = false; music(count) }
+        looked.at(time, System.nanoTime())
+        synchronized(this) { if (listening && flushed) { heardTime = time; heardAt = System.nanoTime() } }
         return time
     }
     /** How many a sample takes, or 0 when it is not one of those a song may come in. */
@@ -272,7 +310,7 @@ class DeckOutput(context: Context) : Thread("disc") {
  */
 @OptIn(UnstableApi::class)
 class Deck(private val context: Context, private val player: ExoPlayer, private val ear: PlayerEar) {
-    enum class State { OFF, WARM, WAITING, HELD, LOOSE, SEEKING, NUDGING, MIXING }
+    enum class State { OFF, WARM, WAITING, HELD, LOOSE, SEEKING, MEETING, MIXING }
     /** `song`: its id; `at` in seconds of it, as it is heard; `tape` goes on from song to song, from anywhere; `rate` in music per second, signed. */
     class Report(val song: String, val at: Double, val tape: Double, val rate: Double, val held: Boolean, val on: Boolean)
     var listener: ((Report) -> Unit)? = null
@@ -288,9 +326,8 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
     private var mine = false
     private var since = 0L
     private var brought = 0L
-    /** Seconds the player takes from being told to go somewhere to being heard there: learnt as it goes. */
-    private var lead = 0.25
-    private var tries = 0
+    /** Since when it has been measured that the player is where the disc is, or 0. */
+    private var together = 0L
     private var late = 0.0
     /** From this one on, what the output writes is this time's. */
     private var opened = 0L
@@ -346,12 +383,11 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         return true
     }
     fun turn(by: Double, at: Double) { if (state == State.HELD) output!!.voice.turn(by, at) }
-    /** `still`: the hand did not throw it, it was taken away. */
-    fun release(still: Boolean = false) {
+    /** `still`: the hand did not throw it, it was taken away. `rate`: how fast it threw it, if that is known. */
+    fun release(still: Boolean = false, rate: Double = Double.NaN) {
         if (state == State.WAITING) { become(State.WARM); report(true); look() }
         if (state != State.HELD) return
-        output!!.voice.release(still)
-        tries = 0
+        output!!.voice.release(still, rate)
         become(State.LOOSE)
     }
     /** Lets go of the songs' files too, which a pause keeps open. */
@@ -450,14 +486,15 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
                 val gap = gap(waited)
                 if (waited > 2.5 || ending(music!!)) hurry()
                 else if (gap != null) {
-                    // It does not take the same each time. What is left is made up for by the disc, which takes a while.
-                    if (abs(gap) > (if (tries < 4) 0.03 else 0.1) && tries < 8) { lead = (lead - (if (tries < 2) gap else gap / 2)).coerceIn(0.02, 1.5); seek() }
-                    else { out.voice.nudge(gap); become(State.NUDGING) }
+                    // It does not take the same each time. The player makes up for what is left, in silence: the disc is heard, and goes on at its speed.
+                    meet(gap)
+                    become(State.MEETING)
                 }
             }
-            State.NUDGING -> if (ending(music!!) || waited > 40) mix() else if (waited > 0.05 && out.voice.steady) {
+            State.MEETING -> if (ending(music!!) || waited > 40) mix() else if (ear.waited()) {
+                // For its first seconds Android's clock slides to where it should be, and what was measured with it changes.
                 val gap = gap(waited)
-                if (gap != null) { if (abs(gap) > 0.002 && tries++ < 6) { out.voice.nudge(gap); become(State.NUDGING) } else mix() }
+                if (gap != null) { if (abs(gap) > 0.002) meet(gap) else if (together == 0L) together = now else if (now - together > SURE) mix() }
             }
             State.MIXING -> {
                 if (waited > late + MIX + 0.05) { ear.open(); become(State.WARM); report(true); return look() }
@@ -500,15 +537,15 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         report(true)
         look()
     }
+    private fun meet(gap: Double) { ear.wait(gap); gaps.clear(); together = 0 }
     private fun seek() {
-        tries++
         gaps.clear()
         match = null
         searching = null
         // It is silent by itself from here on, until its moment comes; its volume is only changed once it is on its way.
         ear.shut()
         ear.listen()
-        bring(reader!!.place(place().frame + lead * reader!!.window!!.rate)!!)
+        bring(reader!!.place(place().frame + LEAD * reader!!.window!!.rate)!!)
         player.volume = 1f
         become(State.SEEKING)
     }
@@ -551,7 +588,7 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         if (gaps.size < 6) return null
         val middle = gaps.sorted().let { (it[2] + it[3]) / 2 }
         gaps.clear()
-        if (BuildConfig.DEBUG) Log.d("Disc", "the player is ${"%.1f".format(middle * 1000)} ms ahead, found with ${"%.3f".format(likeness)}, asked ${"%.0f".format(lead * 1000)} ms before")
+        if (BuildConfig.DEBUG) Log.d("Disc", "the player is ${"%.1f".format(middle * 1000)} ms ahead, found with ${"%.3f".format(likeness)}")
         return middle
     }
     /** The frame of the tape the piece begins at. */
@@ -572,6 +609,10 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
          * up to a millisecond apart, and while both sound they take away from each other: no longer than it has to be.
          */
         const val MIX = 0.006
+        /** Seconds the player takes, more or less, from being told to go somewhere to being heard there. */
+        private const val LEAD = 0.15
+        /** Nanoseconds the player has to stay where the disc is. */
+        private const val SURE = 400_000_000L
         /** Where a song is that was at `said` some seconds ago: no further than its end. Less than 0 is an end that is not known. */
         fun goneOn(said: Double, since: Double, speed: Float, end: Double): Double {
             val now = said + since * speed

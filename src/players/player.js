@@ -21,7 +21,7 @@ import { directPlayer } from './direct.js'
  *   ready?: (on: boolean) => void,
  *   grab?: () => boolean,
  *   turn?: (deltaSeconds: number, atMilliseconds: number) => void,
- *   release?: (still?: boolean) => void,
+ *   release?: (still?: boolean, rate?: number) => void,
  *   seek: (at: number) => Promise<void>,
  *   loudness?: () => number | null,
  *   ownsVolume?: boolean,
