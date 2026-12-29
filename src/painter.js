@@ -98,9 +98,9 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   lap('faces')
   const { image, native, blind = false } = await cover(album, most, small, lap).catch(() => ({ image: blankCover(album), native: 4096, blind: false }))
   if (titles) {
-    const { list, lengths, vivid } = trackList(image, album, titles, wide, quiet, discs, touch)
+    const { list, lengths, vivid, layout } = trackList(image, album, titles, wide, quiet, discs, touch, /** @type {any} */ (data).sample)
     const ink = still(list)
-    return postMessage({ job, ink, lengths, vivid }, { transfer: [ink.data.buffer] })
+    return postMessage({ job, ink, lengths, vivid, layout }, { transfer: [ink.data.buffer] })
   }
   /** The last word of this job. */
   const lastly = async () => {

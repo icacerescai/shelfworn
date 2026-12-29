@@ -352,8 +352,11 @@ let making = 0
 
 /** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin, keeps?: boolean, sum?: number, unseen?: boolean, of?: string }, glimpsed?: (glimpse: import('./glimpses.js').Glimpse | null) => void) => Promise<import('./kept.js').Prints & { blind: boolean, same?: boolean, took: Record<string, number> }>} */
 const paint = painters.order
-/** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number] }>} */
-const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld })
+/** SAMPLE: see src/samples-list.js. */
+const SAMPLE = { how: Number(query.get('list') ?? 0), from: Number(query.get('from') ?? 0) }
+const isSplitList = (/** @type {List['tracks']} */ tracks) => discsOf(tracks).length > 1
+/** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number], layout?: any }>} */
+const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld, sample: SAMPLE.how && !isSplitList(tracks) ? SAMPLE : null })
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
 
@@ -654,7 +657,7 @@ const giveChances = () => things().forEach(({ id }) => {
 giveChances()
 /**
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
- * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
+ * @typedef {{ tracks: import('./players/direct.js').Track[], whole?: boolean, layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
  *   wide: number, vivid: [number, number, number], mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard
  * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
  *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
@@ -1382,7 +1385,7 @@ function freeNow() {
   const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--android-inset-top')) || 0
   const over = Math.max(bar, ...['more', 'help-button'].map((id) => $(id)?.getBoundingClientRect()).filter((r) => r?.height).map((r) => r.bottom))
   const under = Math.min(high, controlsTop())
-  return { top: over / high, bottom: under / high, ...(handheld ? { across: 0.9, air: 8 / high } : { across: 0.72, air: 0.04 }) }
+  return { top: over / high, bottom: under / high, ...(touched ? { across: 0.9, air: 8 / high } : { across: 0.72, air: 0.04 }) }
 }
 /** As it was last seen, for asking the page at each picture would have it laid out each time; and where the case has got to on its way there. */
 let spared = freeNow()
@@ -2117,7 +2120,7 @@ async function printList(c) {
     if (state.chosen === c && c.opening) notices.wrong('list', () => words.list_failed)
     return
   }
-  const { ink, lengths, vivid } = await paintList(c.album, tracks)
+  const { ink, lengths, vivid, layout } = await paintList(c.album, tracks)
   const sheet = maskTexture(ink, stage.anisotropy)
   // On a phone after the case has come: under its lid nobody misses it, and its texture is the largest.
   if (handheld && !c.opening) await new Promise((resolve) => setTimeout(resolve, 900))
@@ -2127,7 +2130,7 @@ async function printList(c) {
     return sheet.dispose()
   }
   const none = () => ({ row: -1, rect: null, amount: 0 })
-  c.list = { tracks, layout: listLayout(tracks.length, discsOf(tracks).map((d) => d.count), handheld), lengths, ink: sheet, wide: 1408, vivid, mark: 0, lit: [none(), none(), none()], over: -1 }
+  c.list = { tracks, whole: SAMPLE.how === 3 && Boolean(layout), layout: layout ?? listLayout(tracks.length, discsOf(tracks).map((d) => d.count), handheld), lengths, ink: sheet, wide: 1408, vivid, mark: 0, lit: [none(), none(), none()], over: -1 }
   tellQuiet(c)
   wake()
 }

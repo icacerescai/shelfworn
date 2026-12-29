@@ -1,5 +1,6 @@
 // What a cover does not bring is made from it: the disc's print and the worn paper of the spine.
 // Everything is drawn in memory and sent to the graphics card. Those seen as the app opens are kept: src/kept.js.
+import { sampleList } from './samples-list.js'
 import { drawing } from './frame.js'
 import { FACES } from './lettering.js'
 import { DOUBLE_SPINE, SPINE_TALL } from './case-display.js'
@@ -473,9 +474,14 @@ export function fitted(title, fits) {
  * three masks: the ink as new in red, the ink that is left in green, the numbers in blue.
  * @param {CanvasImageSource} cover @param {Album} album @param {string[]} titles @param {number} [w] @param {number[]} [quiet] the ones that cannot sound: paler, and struck out
  * @param {number[]} [discs] how many tracks each CD of a double case has: each gets its own columns, under its name, and its tracks are numbered from 1 @param {boolean} [touch] spread for a finger
- * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb }} how far each line reaches, and the ink of the one that sounds
+ * @param {{ how: number, from: number } | null} [sample] SAMPLE
+ * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb, layout?: any }} how far each line reaches, and the ink of the one that sounds
  */
-export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false) {
+export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false, sample = null) {
+  if (sample) { // SAMPLE
+    const { list, rows, size, shown, more } = sampleList(titles, chances(album.id).faces.small, sample.how, sample.from, w)
+    return { list, lengths: rows.map((r) => r.width), vivid: [255, 226, 178], layout: { rows, size, heads: [], shown, more } }
+  }
   const { rows, size, heads } = listLayout(titles.length, discs, touch)
   const numbers = numbersOn(titles.length, discs)
   const cm = w / PRINT.width
