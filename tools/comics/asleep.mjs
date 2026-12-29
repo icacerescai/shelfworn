@@ -16,7 +16,7 @@ import { watchStuck } from '../stuck.mjs'
 import { wait } from './app.mjs'
 import { makeComics } from './made.mjs'
 import { startComics } from './start.mjs'
-import { addFolder } from '../folders.mjs'
+import { addFolder, SEE } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' }, repeat: { type: 'string', default: '1' }, 'no-debugger': { type: 'boolean' } } })
 /** How many volumes there were, and how many there are at the next start. */
@@ -211,7 +211,7 @@ try {
   await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
   await page.waitForSelector('#choose:enabled')
   await page.tap('#choose')
-  await page.waitForSelector('#done:not([hidden]):enabled')
+  await page.waitForSelector(SEE)
   await page.tap('#done')
   it.phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })

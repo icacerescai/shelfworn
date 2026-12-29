@@ -7,6 +7,7 @@
 //   node tools/zoom-cost.mjs --compare main.json branch.json        a table, for the summary of a run
 import { readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { SEE } from './folders.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, frames: { type: 'string', default: '30' }, only: { type: 'string' }, compare: { type: 'boolean' } } })
 
@@ -89,7 +90,7 @@ for (const [screen, width, height] of /** @type {const} */ ([['upright', 412, 91
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
     await page.tap('#choose')
-    await page.waitForSelector('#done:not([hidden]):enabled')
+    await page.waitForSelector(SEE)
     await page.tap('#done')
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 180000 })
     await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true })

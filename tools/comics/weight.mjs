@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { countCard, watchProcesses } from '../processes.mjs'
 import { addStrange, makeHeavy, unmake } from './heavy.mjs'
-import { addFolder } from '../folders.mjs'
+import { addFolder, SEE } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { folder: { type: 'string' }, page: { type: 'string' } } })
 const VOLUMES = 25
@@ -60,7 +60,7 @@ try {
     await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
     await page.waitForSelector('#choose:enabled')
     await page.tap('#choose')
-    await page.waitForSelector('#done:not([hidden]):enabled')
+    await page.waitForSelector(SEE)
     await page.tap('#done')
     it.phone.picks = COMICS
     await begun()

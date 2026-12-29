@@ -1,7 +1,7 @@
 // A folder chosen in the screen of the collection, for the checks that need one, as a person does it.
 
-/** The button that goes on to the shelf, once there is something to see on it. */
-export const SEE = '#music[open] #done:not([hidden]):enabled'
+/** The button that goes on to the shelf, once there is something to see on it and nothing is being read: until then it moves as the lines fill. */
+export const SEE = '#music[open]:has(#again:not([aria-disabled=true])) #done:not([hidden]):enabled'
 /** The screen, with nothing being read any more. */
 const READ = '#music[open]:has(#again:not([hidden])[aria-disabled=false])'
 

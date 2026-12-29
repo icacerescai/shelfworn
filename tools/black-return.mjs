@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const { page, phone, port, wrong, close } = await openPhone({ discs: 8 })
@@ -47,7 +48,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#done:not([hidden]):enabled')
+  await page.waitForSelector(SEE)
   await page.tap('#done')
   await until('window.cds?.begun && cds.shown()')
   // As a telephone that could not keep up has it written down.

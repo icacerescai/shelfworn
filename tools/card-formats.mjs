@@ -5,6 +5,7 @@
 //   node tools/card-formats.mjs
 import assert from 'node:assert/strict'
 import { openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const LIGHT = 'R11F_G11F_B10F'
 const WIDE = 'RGBA16F'
@@ -58,7 +59,7 @@ try {
   await page.goto(at)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#done:not([hidden]):enabled')
+  await page.waitForSelector(SEE)
   await page.tap('#done')
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
   for (const { card, without = false, gets } of CARDS) {

@@ -57,7 +57,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#done:not([hidden]):enabled')
+  await page.waitForSelector(SEE)
   await page.tap('#done')
   phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 })

@@ -11,6 +11,7 @@ import { FARTHEST } from '../src/zoom.js'
 import { openPage } from './browser.mjs'
 import { openPhone } from './made-phone.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { shots: { type: 'boolean' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -131,7 +132,7 @@ async function telephone() {
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
     await page.tap('#choose')
-    await page.waitForSelector('#done:not([hidden]):enabled')
+    await page.waitForSelector(SEE)
     await page.tap('#done')
     await shown()
     await wait(1500)

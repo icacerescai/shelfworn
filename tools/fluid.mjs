@@ -20,7 +20,7 @@ import { waitForCard } from './card.mjs'
 import { fluidLibrary } from './fluid-library.mjs'
 import { COMICS, openPhone } from './made-phone.mjs'
 import { watchProcesses } from './processes.mjs'
-import { addFolder } from './folders.mjs'
+import { addFolder, SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { part: { type: 'string', default: 'open' }, where: { type: 'string', default: 'pc' }, library: { type: 'string', default: 'home' }, root: { type: 'string' }, card: { type: 'string', default: 'fast' }, slow: { type: 'string', default: '1' }, rounds: { type: 'string', default: '1' }, why: { type: 'boolean' } } })
 const HERE = fileURLToPath(new URL('..', import.meta.url))
@@ -94,7 +94,7 @@ async function open() {
     await it.page.goto(`http://127.0.0.1:${it.port}/`)
     await it.page.waitForSelector('#music[open]')
     await it.page.tap('#choose')
-    await it.page.waitForSelector('#done:not([hidden]):enabled')
+    await it.page.waitForSelector(SEE)
     await it.page.tap('#done')
     return it
   }

@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { openPage } from './browser.mjs'
 import { openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, as: { type: 'string', default: 'now' }, only: { type: 'string' } } })
 const dir = `shots/small-print/${values.as}`
@@ -78,7 +79,7 @@ for (const skin of ['translucent', 'classic']) {
       await page.goto(`http://127.0.0.1:${port}/?skin=${skin}`)
       await page.waitForSelector('#music[open]')
       await page.tap('#choose')
-      await page.waitForSelector('#done:not([hidden]):enabled')
+      await page.waitForSelector(SEE)
       await page.tap('#done')
       await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 120000 })
       await scenes(page, `phone-${skin}`)

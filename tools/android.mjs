@@ -9,6 +9,7 @@ import { UPRIGHT } from '../src/layouts.js'
 import { aroundDisc, discNow } from './hand.mjs'
 import { startTurn } from './android-turn.mjs'
 import { FOLDER, INSETS, openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' }, discs: { type: 'string', default: '40' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -78,7 +79,7 @@ try {
   ok('the first time it asks for a folder, with lookups off, and Back leaves')
 
   await page.tap('#choose')
-  await page.waitForSelector('#done:not([hidden]):enabled')
+  await page.waitForSelector(SEE)
   await page.tap('#done')
   await shown()
   assert.deepEqual(phone.kept, [FOLDER])

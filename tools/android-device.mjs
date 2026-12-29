@@ -102,10 +102,11 @@ async function page(what, ...args) {
 }
 /** The window that has the screen: that of the notifications is the lock screen's too. */
 const inFront = () => shell('dumpsys window | grep mCurrentFocus')
+// `shown`: and the signature has left, which takes every press while it is over the shelf.
 const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
   const c = cds?.state.chosen
-  return { goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, list: c?.list?.tracks.length ?? 0, row: c?.list?.lit[0].row ?? -1, shown: Boolean(cds?.shown()), dialog: document.querySelector('dialog[open]')?.id ?? '', words: document.querySelector('#play span')?.textContent }
+  return { goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, list: c?.list?.tracks.length ?? 0, row: c?.list?.lit[0].row ?? -1, shown: Boolean(cds?.shown()) && !document.getElementById('signature'), dialog: document.querySelector('dialog[open]')?.id ?? '', words: document.querySelector('#play span')?.textContent }
 })
 /** Where the page is on the screen, in pixels for each of its own. @type {number} */
 let scale = 1
