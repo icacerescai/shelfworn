@@ -159,6 +159,8 @@ const HANDED = { type: 'image/jpeg', quality: 0.95 }
 async function renderPageBlob(doc, pageNumber1Based, maxSide) {
   const page = await doc.getPage(pageNumber1Based)
   try {
+    // In place of a first page that is not there pdf.js gives an empty one, which is of no object of the file.
+    if (!page.ref && !(await page.getOperatorList()).fnArray.length) throw new Error('pdf page lost')
     const base = page.getViewport({ scale: 1 })
     const longest = Math.max(base.width, base.height, 1)
     const scale = Math.min(4, maxSide / longest)

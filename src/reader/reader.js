@@ -699,6 +699,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   return {
     turn, readTo, goTo, close: shut, end, wake, back,
+    /** Whether what is looked at can be seen, or is said that it cannot be opened. */
+    there: () => !first && seenNow().every((n) => pages.print(n) || pages.failed(n)),
     /** For the checks: what is going on. */
     state: () => ({
       place: stack.place(), page: firstOf(now()), last: lastOf(now()), seen: seenNow(), openings: openings.length, two, drawn, blank, fanning: stack.fanning(), asks: Boolean(asks), moves: Boolean(frame) || awaited !== null, doing: hand.doing(), turned: stack.turned(), edge: stack.sheets().find((s) => Math.abs(s.edge) < 1)?.edge ?? null,
