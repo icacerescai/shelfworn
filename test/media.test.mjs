@@ -36,7 +36,7 @@ test('a volume is on the shelf of its kind, and what the person said of it wins 
 test('books are ordered by who wrote them, or by title, and each order has its name', () => {
   assert.equal(ordersFor('books'), BOOK_ORDERS)
   assert.equal(orderFor('artist', BOOK_ORDERS), 'author')
-  assert.deepEqual(BOOK_ORDERS.map((by) => orderSays(by, 'books')), ['order_author', 'order_title', 'year', 'order_read'])
+  assert.deepEqual(BOOK_ORDERS.map((by) => orderSays(by, 'books')), ['order_author', 'order_title', 'year', 'order_read', 'order_most_read'])
 })
 
 test('a text book is bound and as thick as a novel, however few its chapters', () => {

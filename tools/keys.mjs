@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { byUse } from '../src/order.js'
 import { openPage } from './browser.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, sharp: { type: 'string' } } })
@@ -165,9 +166,13 @@ try {
   })
   const first = await order()
   assert.equal(first.guides, 0, 'no letters until they are asked for')
-  for (const [by, word] of [['album', 'Álbum'], ['year', 'Año'], ['recent', 'Último escuchado'], ['artist', 'Artista']]) {
+  let { sounding } = first
+  for (const [by, word] of [['album', 'Álbum'], ['year', 'Año'], ['recent', 'Último escuchado'], ['most', 'Más escuchado'], ['artist', 'Artista']]) {
     await press('s')
-    assert.deepEqual(await order(), { ...first, by, kept: by, word })
+    const got = await order()
+    // By use, the disc that sounds comes to the front once it has been listened to.
+    if (byUse(/** @type {import('../src/order.js').Order} */ (by))) sounding = got.sounding
+    assert.deepEqual(got, { ...first, sounding, by, kept: by, word })
     await wait(250)
   }
   await wait(1100)
