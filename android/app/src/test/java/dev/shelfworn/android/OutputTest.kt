@@ -11,6 +11,7 @@ import java.nio.ByteOrder
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** What is known of the sound once it was given to Android, and what the player's own sound passes through. */
 class OutputTest {
@@ -127,6 +128,68 @@ class OutputTest {
             for (n in 200 until 210) assertTrue(sink.ear.handleBuffer(tone(encoding, n * 1024, 1024), n * 1024 * 1_000_000L / 48000, 1))
             assertTrue(opens > 200 * 1024 * 1e6 / 48000)
             assertTrue("encoding $encoding stays shut", sink.bytes.last().any { abs(it - silence) > 20 })
+        }
+    }
+    /** Android's side: it plays what it is given one frame after another, and says how far it is by the time it was given first. */
+    private class Counting(encoding: Int) {
+        val out = ArrayList<ByteArray>()
+        var first = -1L
+        var frames = 0L
+        var played = 0L
+        private val size = 2 * mapOf(C.ENCODING_PCM_24BIT to 3, C.ENCODING_PCM_16BIT to 2, C.ENCODING_PCM_32BIT to 4, C.ENCODING_PCM_FLOAT to 4, C.ENCODING_PCM_8BIT to 1)[encoding]!!
+        val ear = PlayerEar(Proxy.newProxyInstance(AudioSink::class.java.classLoader, arrayOf(AudioSink::class.java)) { _, method, args ->
+            when (method.name) {
+                "handleBuffer" -> {
+                    val buffer = args[0] as ByteBuffer
+                    if (first < 0) first = args[1] as Long
+                    // As Android does it: another time than the one that follows is music that is missing.
+                    if (frames > 0 && buffer.position() == 0) assertEquals("it follows", first + frames * 1e6 / 48000, (args[1] as Long).toDouble(), 40.0)
+                    // It takes a part of it, and is given the rest again.
+                    val some = minOf(buffer.remaining(), 700 * size)
+                    out.add(ByteArray(some).also { buffer.get(it) })
+                    frames += some / size
+                    !buffer.hasRemaining()
+                }
+                "getCurrentPositionUs" -> first + played * 1_000_000 / 48000
+                else -> null
+            }
+        } as AudioSink).apply { configure(AudioSink.AudioSinkConfig.Builder(Format.Builder().setSampleRate(48000).setChannelCount(2).setPcmEncoding(encoding).build()).build()) }
+    }
+    @Test fun thePlayerWaitsOrLeavesSomeOutWhileNobodyHearsIt() {
+        for (encoding in encodings.keys) for (by in listOf(0.03, -0.03, 0.2, -0.2, 1.5)) {
+            val what = "encoding $encoding, by $by"
+            val sink = Counting(encoding)
+            val ear = sink.ear
+            var n = 0
+            fun give(blocks: Int) = repeat(blocks) { val b = tone(encoding, n * 1024, 1024); while (!ear.handleBuffer(b, n * 1024 * 1_000_000L / 48000, 1)) { }; assertFalse(b.hasRemaining()); n++ }
+            fun place(frame: Long): Double { sink.played = frame; return ear.getCurrentPositionUs(false) / 1e6 }
+            ear.shut()
+            give(20)
+            val asked = sink.frames
+            ear.wait(by)
+            assertFalse(what, ear.waited())
+            give(40)
+            assertEquals("$what: what was given", (60 * 1024 + by * 48000), sink.frames.toDouble(), 1.0)
+            // What is heard goes back never, and once it is behind, it is the place in the music.
+            assertEquals(what, (asked - 100) / 48000.0, place(asked - 100), 1e-4)
+            assertFalse("$what: not yet heard", ear.waited())
+            if (by > 0) assertEquals("$what: it stands still meanwhile", asked / 48000.0, place(asked + (by * 24000).toLong()), 1e-3)
+            assertEquals(what, (sink.frames - 10) / 48000.0 - by, place(sink.frames - 10), 1e-3)
+            assertTrue(what, ear.waited())
+            // And it opens at its moment of the music, wherever that is by now.
+            val opens = ear.openAfter(0.0) / 1e6
+            give(10)
+            val all = sink.out.flatMap { it.toList() }.toByteArray()
+            val wide = encodings[encoding]!!
+            val from = ((opens + 0.02 + by) * 48000).toInt()
+            for (i in from until from + 300) {
+                val expected = tone(encoding, i - (by * 48000).roundToInt(), 1)
+                for (b in 0 until wide * 2) assertEquals("$what, frame $i", expected.get(b), all[i * 2 * wide + b])
+            }
+            // From a seek on there is nothing of before.
+            ear.flush()
+            sink.first = 7_000_000; sink.played = 0
+            assertEquals(what, 7.0, ear.getCurrentPositionUs(false) / 1e6, 0.0)
         }
     }
 }
