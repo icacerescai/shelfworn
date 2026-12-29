@@ -1,7 +1,7 @@
 /* theme */
 /* What floats over the book goes with the page; the book's own paper has its colours, light or dark, whichever the reader chose. */
-.text-reader { --text-read: 242 236 224; --text-lit: 255 255 255; --text-board: rgb(24 21 18 / 0.94); --text-on: #181614; --text-under: 0 0 0; --text-deep: 1; }
-:root[data-theme="light"] .text-reader { --text-read: 28 23 34; --text-lit: 28 23 34; --text-board: rgb(242 232 203 / 0.98); --text-on: #f2e8cb; --text-under: 92 62 20; --text-deep: 0.55; }
+.text-reader { --text-read: 242 236 224; --text-lit: 255 255 255; --text-board: rgb(24 21 18); --text-on: #181614; --text-under: 0 0 0; --text-deep: 1; }
+:root[data-theme="light"] .text-reader { --text-read: 28 23 34; --text-lit: 28 23 34; --text-board: rgb(242 232 203); --text-on: #f2e8cb; --text-under: 92 62 20; --text-deep: 0.55; }
 /* end of theme */
 /* Tactile open-book paginated text reader (EPUB, MOBI, AZW3, FB2).
    Shares Shelfworn's warm paper, grain, center fold, stacked page edges, lamp falloff, and night paper,
@@ -433,7 +433,6 @@
   background: var(--text-board);
   color: rgb(var(--text-read));
   box-shadow: 0 14px 38px rgb(var(--text-under) / calc(0.5 * var(--text-deep)));
-  backdrop-filter: blur(12px);
   font-family: "Schibsted Grotesk", system-ui, sans-serif;
   font-size: 13px;
   opacity: 0;
