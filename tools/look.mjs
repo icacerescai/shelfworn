@@ -1,4 +1,4 @@
-// node tools/look.mjs [--only pc,phone,side] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--all]: what docs/look.md
+// node tools/look.mjs [--only pc,phone,side,android] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--all]: what docs/look.md
 // says, asked of every screen there is, in light and dark: the colours, the pill, the solid panels and the block; and that all
 // of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing.
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
@@ -16,7 +16,7 @@ import { makeShelves } from './made-shelves.mjs'
 const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' } } })
 if (values.shots) await mkdir(values.shots, { recursive: true })
 const SIZES = { pc: [1440, 810], phone: [393, 851], side: [851, 393] }
-const ways = values.only?.split(',') ?? ['pc', 'phone', 'side']
+const ways = values.only?.split(',') ?? ['pc', 'phone', 'side', 'android']
 const wanted = values.scenes?.split(',')
 const FOUND = { at: 'found', version: '9.9.9', size: 9e7, ask: true, daily: true }
 
@@ -31,7 +31,9 @@ function eyes(page, way, finger) {
     if (wanted && !wanted.some((w) => what.startsWith(w))) return
     for (const theme of ['dark', 'light']) {
       await page.evaluate(async (to) => {
-        const { setTheme } = await import(/** @type {string} */ (document.querySelector('script[src*="main"]') ? new URL('theme.js', /** @type {HTMLScriptElement} */ (document.querySelector('script[src*="main"]')).src).href : '/src/theme.js'))
+        const { cds } = /** @type {any} */ (window)
+        if (cds?.theme) return cds.theme.set(to)
+        const { setTheme } = await import(/** @type {string} */ ('/src/theme.js'))
         setTheme(to)
       }, theme)
       if (values.letters) await page.evaluate(enlarge, Number(values.letters))
@@ -281,11 +283,53 @@ async function first(way) {
   }
 }
 
+/** The page of the Android app, where it is not that of the PC: its own styles, its folders and its licences. */
+async function android() {
+  const app = await openApp({ phone: true, discs: 6 })
+  const { page } = app
+  try {
+    await settled(app)
+    const look = eyes(page, 'android', true)
+    const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
+    await cds("(cds.speak('es'), cds.tutorial.skip())")
+    await wait(500)
+    await look('shelf', () => cds('cds.hud.come(60000)'))
+    await cds('cds.menu.open()')
+    await wait(450)
+    await look('menu')
+    await cds('cds.menu.close()')
+    await wait(300)
+    await cds("cds.settings.open('about')")
+    await wait(300)
+    await look('settings-about')
+    await page.$eval('#settings .licences', (e) => /** @type {HTMLElement} */ (e).click())
+    await page.waitForSelector('#licences[open]')
+    await wait(400)
+    await look('settings-licences')
+    await page.$eval('#licences', (e) => /** @type {HTMLDialogElement} */ (e).close())
+    await cds('cds.settings.close()')
+    await wait(300)
+    await cds("cds.settings.open('general')")
+    await wait(300)
+    for (const row of ['folders', 'comicFolders']) {
+      await page.$eval(`#settings [data-set="${row}"]`, (e) => /** @type {HTMLElement} */ (e).click())
+      await page.waitForSelector(row === 'folders' ? '#music[open]' : '#comics[open]', { timeout: 10000 })
+      await wait(400)
+      await look(`settings-${row}`)
+      await page.$eval('#settings .set-back', (e) => /** @type {HTMLElement} */ (e).click())
+      await wait(300)
+    }
+  } finally {
+    await app.close()
+  }
+}
+
 const SCREENS = values.scenes?.split(',') ?? []
-for (const way of /** @type {('pc' | 'phone' | 'side')[]} */ (ways)) {
+for (const way of /** @type {('pc' | 'phone' | 'side')[]} */ (ways.filter((w) => w !== 'android'))) {
   if (!SCREENS.length || SCREENS.some((s) => !s.startsWith('first'))) await around(way)
   if (!SCREENS.length || SCREENS.some((s) => s.startsWith('first'))) await first(way)
 }
+if (ways.includes('android')) await android()
 const lines = [...wrong].sort(([a], [b]) => a.localeCompare(b))
 const LEAST = 60
 for (const [line, where] of values.all ? lines : lines.slice(0, LEAST)) console.log(`BAD ${line}\n      ${[...where].slice(0, 3).join(', ')}${where.size > 3 ? ` and ${where.size - 3} more` : ''}`)

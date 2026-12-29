@@ -103,7 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [keys, looks, rule, hand, list, ink, zoom, mouse, away, trouble, more, settings, shelves, folders, shuffle, reading, memory, asleep]
+        part: [keys, looks, rule, rule-phone, hand, list, ink, zoom, mouse, away, trouble, more, settings, shelves, folders, shuffle, reading, memory, asleep]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -111,7 +111,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/drawn
-        if: contains(fromJSON('["rule", "settings", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
+        if: contains(fromJSON('["rule", "rule-phone", "settings", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
       - run: node tools/page-checks.mjs ${{ matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
