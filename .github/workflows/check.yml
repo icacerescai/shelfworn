@@ -218,12 +218,17 @@ jobs:
         with: { electron: true }
       - run: npm run installer
       - run: npm run portable
+      - name: Mark the files as trials
+        shell: pwsh
+        run: |
+          Move-Item -LiteralPath dist/Shelfworn-Setup.exe -Destination dist/Shelfworn-0.5.3-trial-Setup.exe
+          Move-Item -LiteralPath dist/Shelfworn-Portable.exe -Destination dist/Shelfworn-0.5.3-trial-Portable.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Shelfworn-0.5.3-trial-Windows
           path: |
-            dist/Shelfworn-Setup.exe
-            dist/Shelfworn-Portable.exe
+            dist/Shelfworn-0.5.3-trial-Setup.exe
+            dist/Shelfworn-0.5.3-trial-Portable.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
