@@ -215,9 +215,17 @@ if (does('desk')) {
     await app.waitForSelector('#help .in-app button', { visible: true, timeout: SLOW })
     await page.screenshot({ path: join(SHOTS, 'desk-help.png') })
     ok('the way back to the made-up shelf is in the menu, and forgetting is in the help')
+    const kept = () => page.evaluate(async () => {
+      const pages = await (await navigator.storage.getDirectory()).getDirectoryHandle('shelfworn-volume-cache').then(() => ['pages'], () => [])
+      return [...(await indexedDB.databases()).map((d) => d.name), ...pages].sort()
+    })
+    const before = await kept()
+    for (const name of ['glimpses', 'mine', 'prints', 'shelfworn', 'shelfworn-reader']) assert.ok(before.includes(name), `${name} is not where the shelf is kept: ${before}`)
+    await page.evaluate(async () => void await (await navigator.storage.getDirectory()).getDirectoryHandle('shelfworn-volume-cache', { create: true }))
     await Promise.all([page.waitForNavigation({ timeout: SLOW }), app.$eval('#help .in-app button', (e) => { setTimeout(() => /** @type {HTMLElement} */ (e).click()) }).catch(() => {})])
     await until(page, 'main', t.choose)
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['language'])
+    assert.deepEqual(await kept(), ['mine'], 'something of the shelf is still kept') // the page makes its own again, empty
     ok('forgotten: it is the first day again')
     quiet(v)
     ok('it asked nobody for anything but its own files')

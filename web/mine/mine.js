@@ -258,6 +258,8 @@ async function reopen(asking) {
   return roots
 }
 
+/** Every base there is of a shelf: this page's, the library's (android/web/library.js), the prints and small covers (src/kept.js), and the places (src/reader/keep.js). */
+const KEPT_IN = ['mine', 'shelfworn', 'prints', 'glimpses', 'shelfworn-reader']
 Object.assign(window, {
   /** The app's own panel of folders asks for one more. */
   async chooseFolder() {
@@ -271,7 +273,14 @@ Object.assign(window, {
     frame.remove()
     library?.terminate()
     ;(await kept).close()
-    for (const name of ['mine', 'shelfworn']) await new Promise((done) => { const gone = indexedDB.deleteDatabase(name); gone.onsuccess = gone.onerror = gone.onblocked = done })
+    for (const name of KEPT_IN) await new Promise((done) => { const gone = indexedDB.deleteDatabase(name); gone.onsuccess = gone.onerror = gone.onblocked = done })
+    // The pages of a large comic: a reader that has just been stopped can hold them for a moment more.
+    const files = await navigator.storage?.getDirectory?.().catch(() => null)
+    for (let n = 0; files && n < 10; n++) {
+      const gone = await files.removeEntry('shelfworn-volume-cache', { recursive: true }).then(() => true, (error) => error.name === 'NotFoundError')
+      if (gone) break
+      await wait(100)
+    }
     // The language is of the whole site, and says nothing of the shelf.
     const language = localStorage.getItem('language')
     localStorage.clear()
