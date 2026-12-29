@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createQuality, finest, fineness, isModest, mixesBadly, LEVELS, needs, LIGHT, shownOf, PHONE, volumesKept } from '../src/quality.js'
+import { canRest, createQuality, fineness, finest, isModest, LEVELS, LIGHT, mixesBadly, needs, PHONE, shownOf, volumesKept } from '../src/quality.js'
 
 /**
  * Plays `seconds` of movement. @param {ReturnType<typeof createQuality>} q @param {number} seconds
@@ -230,4 +230,8 @@ test('the volumes that stay made go by what the device has', () => {
 test('only a PowerVR is drawn without the light format, however its name comes', () => {
   for (const name of ['PowerVR Rogue GE8320', 'ANGLE (Imagination Technologies, PowerVR Rogue GE8320, OpenGL ES 3.2)']) assert.ok(mixesBadly(name), name)
   for (const name of ['', 'null', 'WebKit WebGL', 'Adreno (TM) 610', 'Mali-G52 MC2', 'Xclipse 540', 'Apple GPU', 'ANGLE (Intel, Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)']) assert.ok(!mixesBadly(name), name)
+})
+
+test('what stands still is drawn finer only where the card has room for it', () => {
+  assert.deepEqual([null, 0, 600, 700].map((free) => canRest(200, free)), [true, false, false, true])
 })
