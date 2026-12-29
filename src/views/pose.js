@@ -1,5 +1,5 @@
 // What the views are made of. Pure: no WebGL here, so node --test can check it.
-import { Euler, MathUtils, Quaternion } from 'three'
+import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
 
 /** @typedef {{ position: import('three').Vector3, quaternion: Quaternion }} Pose */
 /**
@@ -96,4 +96,32 @@ export function along(values, first, o) {
   const t = x - i
   const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
   return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+}
+
+/**
+ * What is free of the window for a case that is open, as shares of it: from where to where of its height nothing else is, how much of
+ * its width the pair may take at most, and the air it keeps from what is over and under it.
+ * @typedef {{ top: number, bottom: number, across: number, air: number }} Free
+ */
+/** An open pair, the case and its lid, in the case's own centimetres. */
+const PAIR = { left: -19.8, right: 7.1, high: 6.25, back: -0.63, front: 0.63 }
+
+/**
+ * How much a lens has to see, and how high the open pair has to be, for it to be as large as what is free of the window lets it.
+ * @param {Free} free @param {number} aspect the window's width over its height
+ * @param {{ position: [number, number, number], quaternion: Quaternion, pivot: number }} pose where it is and how it is turned, its height apart
+ * @returns {{ half: number, y: number }} `half`: what the lens sees above its middle, a centimetre away; `y`: in centimetres
+ */
+export function fitPair({ top, bottom, across, air }, aspect, { position: [x, , z], quaternion, pivot }) {
+  const [high, low] = [1 - 2 * (top + air), 1 - 2 * (bottom - air)]
+  const corners = [PAIR.left, PAIR.right].flatMap((a) => [-PAIR.high, PAIR.high].flatMap((b) => [PAIR.back, PAIR.front].map((c) => new Vector3(a + pivot, b, c).applyQuaternion(quaternion))))
+  let [half, y] = [1, 0]
+  // Higher or lower its near and far ends are seen otherwise, by little: it settles at once.
+  for (let i = 0; i < 6; i++) {
+    const [ups, asides] = [corners.map((c) => (c.y + y) / -(c.z + z)), corners.map((c) => Math.abs(c.x + x) / -(c.z + z))]
+    const [up, down] = [Math.max(...ups), Math.min(...ups)]
+    half = Math.max((up - down) / (high - low), Math.max(...asides) / (aspect * across))
+    y += (((high + low) / 2) * half - (up + down) / 2) * -z
+  }
+  return { half, y }
 }

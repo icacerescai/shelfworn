@@ -6,7 +6,7 @@ import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
@@ -1303,6 +1303,7 @@ function step(/** @type {number} */ dt) {
     if (zoom.toZ <= 1) zoomRest()
   }
   const goal = c.opening ? 1 : 0
+  if (makeRoom(dt)) moving = true
   moving ||= c.open !== goal
   ;[c.open, c.openSpeed] = restful.matches ? [goal, 0] : come(c.open, c.openSpeed, goal, dt, PACE.lid)
   if (!restful.matches && !hand.down && Math.abs(c.dyaw) + Math.abs(c.dpitch) > 0.002) {
@@ -1372,6 +1373,34 @@ function controlsTop() {
   const tops = [...$('close-up').querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect().top)
   return tops.length ? Math.min(...tops) : Infinity
 }
+/**
+ * What the buttons leave of the window for a case that is open: between those over it and those under it. Of a PC's large window
+ * it does not take all, or there would be no table round it. @returns {import('./views/pose.js').Free}
+ */
+function freeNow() {
+  const high = canvas.clientHeight || 1
+  const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--android-inset-top')) || 0
+  const over = Math.max(bar, ...['more', 'help-button'].map((id) => $(id)?.getBoundingClientRect()).filter((r) => r?.height).map((r) => r.bottom))
+  const under = Math.min(high, controlsTop())
+  return { top: over / high, bottom: under / high, ...(handheld ? { across: 0.9, air: 8 / high } : { across: 0.72, air: 0.04 }) }
+}
+/** As it was last seen, for asking the page at each picture would have it laid out each time; and where the case has got to on its way there. */
+let spared = freeNow()
+let free = spared
+/** A button that comes or goes gives the case less room or more, and it goes there softly. */
+const rooms = new ResizeObserver(() => {
+  spared = freeNow()
+  wake()
+})
+for (const id of ['more', 'help-button', 'back', 'play']) if ($(id)) rooms.observe($(id))
+/** @param {number} dt @returns {boolean} whether it still goes */
+function makeRoom(dt) {
+  if (free === spared) return false
+  const [top, bottom] = /** @type {const} */ (['top', 'bottom']).map((k) => free[k] + (spared[k] - free[k]) * (1 - Math.exp(-dt * 9)))
+  const there = restful.matches || !state.chosen?.open || Math.abs(top - spared.top) + Math.abs(bottom - spared.bottom) < 0.0005
+  free = there ? spared : { ...spared, top, bottom }
+  return !there
+}
 let clearing = false
 /**
  * A case turned by hand goes no lower behind the buttons than it was: what is not allowed is given up, first for one of its two
@@ -1433,10 +1462,10 @@ const eased = (t) => t * t * (3 - 2 * t)
 function placeOut(c, fov) {
   const skin = skinOf(c.album) ?? meanwhile(c.album)
   const { open: o, out: k } = c
-  const { tall, roll, y, up, lens } = restIn(aspect(), handheld)
+  const { tall, roll, y, up, lens } = restIn(aspect(), handheld, free)
   const place = withWords({
     position: new Vector3(REST.shut.x, mixed(up, y, o), REST.shut.z + (REST.open.z - REST.shut.z) * o),
-    quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
+    quaternion: restTurn(o, roll, c.pitch, c.yaw),
     skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer, ...(c.finer ? { front: c.finer.front, print2: c.finer.print2 } : {}) },
     open: o,
     ...discsFor(c.album, discOf(c.album.id).spin + roll * o, o), // what is on the disc stays upright
@@ -1541,7 +1570,7 @@ function arrange() {
     // As far back as it has to be for none to stand in front of it.
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
     const behind = (/** @type {number} */ depth) => Math.max(20, nearest - depth + 14)
-    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restIn(aspect(), handheld).lens) - standBack(fov)) : 0)
+    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restIn(aspect(), handheld, free).lens) - standBack(fov)) : 0)
   }
   /** @param {(typeof inReach)[number]} each @param {number} [since] */
   function poseOf(each, since) {
@@ -1590,7 +1619,7 @@ function seenNow() {
   const shelf = shelfView()
   const c = state.chosen ?? state.back[0]
   if (!c || !state.near) return shelf
-  const rest = restIn(aspect(), handheld)
+  const rest = restIn(aspect(), handheld, free)
   const { z, x, y } = state.chosen ? zoom : other
   const [k, lens] = [state.near > DARK ? 1 : state.near, mixed(rest.lens, CLOSE_UP, c.reading)]
   // By how much more the narrow window sees, which is what the eye sees change.
@@ -3488,6 +3517,7 @@ $('play').addEventListener('click', playOrPause)
 let still = 0
 /** The window changed its size, or its screen. Its shape is followed at once; the buffers wait until it is still. */
 function reshape() {
+  free = spared = freeNow()
   stage.reshape()
   // A window of another shape may go farther, or not as far.
   if (zoom.toZ <= 1 && restingSize() !== zoom.toZ) zoomRest(true)
