@@ -28,7 +28,7 @@ async function jpegOf(albumId) {
 }
 
 /** @param {string} _kind @param {import('../../src/players/player.js').Listener} listener @returns {import('../../src/players/player.js').Player} */
-export function createPlayer(_kind, { changed, heard, trouble }) {
+export function createPlayer(_kind, { changed, waits, heard, trouble }) {
   let now = hello.now
   let since = performance.now()
   /** What Android goes along, the whole of it, where in it the music is, and the part Android holds. @type {{ songs: Track[], index: number, from: number, end: number } | null} */
@@ -131,6 +131,16 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
    * @type {{ albumId: string, held: boolean } | null}
    */
   let asking = null
+  const coming = () => asking ?? (now.loading && now.albumId ? { albumId: now.albumId, held: false } : null)
+  let said = ''
+  /** After each change of what is on its way: whoever shows it is told, once. */
+  function tellComing() {
+    const it = coming()
+    const says = it ? `${it.albumId} ${it.held}` : ''
+    if (says === said) return
+    said = says
+    waits?.()
+  }
   const fails = () => trouble('failed')
   const at = () => Math.min(now.of, now.at + (now.playing ? (performance.now() - since) / 1000 : 0))
   const { place, ...scratch } = createScratch(() => now.playing, at)
@@ -141,6 +151,7 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
       since = performance.now()
       follows()
       changed({ playing: now.playing, albumId: now.albumId, trackId: now.trackId })
+      tellComing()
     } else if (told.event === 'scratch') {
       if (!told.on || told.trackId !== now.trackId) {
         // The hand goes from song to song, and Android may say so a little later.
@@ -168,7 +179,7 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
   return {
     ...scratch,
     ownsVolume: true,
-    coming: () => asking ?? (now.loading && now.albumId ? { albumId: now.albumId, held: false } : null),
+    coming,
     songs,
     cancelFill,
     queueAll: (/** @type {boolean} */ value) => { all = value },
@@ -177,8 +188,10 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
       cancelFill()
       const wanted = { albumId, held: false }
       asking = wanted
+      tellComing()
       const answered = () => {
         if (asking === wanted) asking = null
+        tellComing()
       }
       const all = await songs(albumId) ?? []
       if (mine !== turn) return
@@ -225,10 +238,12 @@ export function createPlayer(_kind, { changed, heard, trouble }) {
     },
     pause: () => {
       if (asking) asking.held = true
+      tellComing()
       return tell('pause').then(() => {}, fails)
     },
     resume: () => {
       if (asking) asking.held = false
+      tellComing()
       return tell('resume').then(() => {}, fails)
     },
     skip: (by) => tell('skip', { by }).then(() => {}, fails),
