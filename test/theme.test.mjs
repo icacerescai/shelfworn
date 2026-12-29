@@ -60,9 +60,19 @@ test('both inks read on the cream and on the panels', () => {
   for (const ink of [INK, FAINT]) for (const ground of [CREAM, PANEL]) assert.ok((bright(ground) + 0.05) / (bright(ink) + 0.05) >= 4.5, `${ink} on ${ground}`)
 })
 
+/** The styles of the app, as one rule holds for all of them: docs/look.md. The book's own paper has its colours and its corners, and is not of the page. @param {string} file */
+async function styleOf(file) {
+  const css = (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n')
+  if (!file.endsWith('text-reader.css')) return css
+  const [from, to] = ['.text-reader-stage {', '/* Round paper that is dark'].map((mark) => css.indexOf(mark))
+  assert.ok(from > 0 && to > from, 'where the paper of a book begins and ends')
+  return css.slice(0, from) + css.slice(to)
+}
+const STYLES = ['public/style.css', 'src/reader/reader.css', 'src/reader/text-reader.css', 'android/web/android.css', 'web/mine/mine.css', 'web/mine/inner.css']
+
 test('every colour of the page has a name: none is written below where they are given', async () => {
-  for (const file of ['public/style.css', 'src/reader/reader.css', 'android/web/android.css']) {
-    const css = (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n')
+  for (const file of STYLES) {
+    const css = await styleOf(file)
     const [start, end] = ['/* theme */', '/* end of theme */'].map((mark) => css.indexOf(mark))
     const below = (start < 0 ? css : css.slice(0, start) + css.slice(end)).replace(/\/\*[\s\S]*?\*\//g, '')
     // What is on the page only: a mask has no colour, only how much there is; and the names themselves are the theme's.
@@ -72,10 +82,10 @@ test('every colour of the page has a name: none is written below where they are 
 })
 
 test('every corner of the page has a name: a pill, a panel, a card, or a key and a tick', async () => {
-  for (const file of ['public/style.css']) {
-    const css = (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const file of STYLES) {
+    const css = (await styleOf(file)).replace(/\/\*[\s\S]*?\*\//g, '')
     // A circle is a pill as wide as high, and the block has the corner of the book of the logo.
-    const other = [...css.matchAll(/border-radius:\s*([^;}]+)/g)].map(([, value]) => value.trim()).filter((value) => !/^(0|50%|0\.05em|var\(--(pill|sheet|card|key)\)|((0|var\(--card\)) ?){4})$/.test(value))
+    const other = [...css.matchAll(/border-radius:\s*([^;}]+)/g)].map(([, value]) => value.trim()).filter((value) => !/^(0|50%|0\.05em|var\(--(pill|sheet|card|key)(, \d+px)?\)|((0|var\(--card\)) ?){4})$/.test(value))
     assert.deepEqual(other, [], file)
   }
 })

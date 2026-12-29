@@ -1,10 +1,14 @@
-// node tools/look.mjs [--only pc,phone,side,first] [--scenes menu,book] [--lang en|es] [--letters 1.3] [--shots folder] [--all]: what docs/look.md
+// node tools/look.mjs [--only pc,phone,side] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--all]: what docs/look.md
 // says, asked of every screen there is, in light and dark: the colours, the pill, the solid panels and the block; and that all
 // of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing.
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
+import { openComics } from '../server/library/comics/shelf.mjs'
+import { openLibrary } from '../server/library/library.mjs'
+import { openPage } from './browser.mjs'
 import { openApp, settled, wait } from './comics/app.mjs'
 import { broken, enlarge, unringed } from './look-rule.mjs'
 import { makeShelves } from './made-shelves.mjs'
@@ -12,7 +16,7 @@ import { makeShelves } from './made-shelves.mjs'
 const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' } } })
 if (values.shots) await mkdir(values.shots, { recursive: true })
 const SIZES = { pc: [1440, 810], phone: [393, 851], side: [851, 393] }
-const ways = values.only?.split(',') ?? ['pc', 'phone', 'side', 'first']
+const ways = values.only?.split(',') ?? ['pc', 'phone', 'side']
 const wanted = values.scenes?.split(',')
 const FOUND = { at: 'found', version: '9.9.9', size: 9e7, ask: true, daily: true }
 
@@ -85,7 +89,7 @@ async function around(way) {
     // --- The shelf, and what comes over it ---
     await look('shelf', come)
     if (asked('surprise')) {
-      await page.evaluate(() => { for (const id of ['surprise', 'fresh']) { const e = /** @type {HTMLElement} */ (document.getElementById(id)); e.hidden = false; if (!e.textContent) e.textContent = id === 'fresh' ? 'Hay 3 discos nuevos' : 'Sorpréndeme' } })
+      await page.evaluate(() => { for (const id of ['surprise', 'fresh']) { const e = /** @type {HTMLElement} */ (document.getElementById(id)); e.hidden = false; if (id === 'fresh') e.textContent ||= 'Hay 3 discos nuevos' } })
       await look('surprise', come)
       await page.evaluate(() => { for (const id of ['surprise', 'fresh']) /** @type {HTMLElement} */ (document.getElementById(id)).hidden = true })
     }
@@ -95,10 +99,10 @@ async function around(way) {
         get('note-says').textContent = 'No se pudo leer el disco. ¿Está conectado?'
         get('note-act').textContent = 'Reintentar'
         for (const id of ['note-act', 'note-close']) get(id).hidden = false
-        get('note').classList.add('on')
+        get('note').classList.add('on', 'wrong')
       })
       await look('note', come)
-      await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('note')).classList.remove('on'))
+      await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('note')).classList.remove('on', 'wrong'))
     }
     if (asked('waits')) {
       await page.evaluate(() => { const e = document.getElementById('waits'); if (e) { e.textContent = 'Abriendo…'; e.classList.add('on') } })
@@ -133,37 +137,49 @@ async function around(way) {
 
     // --- Settings, every section and what opens from it ---
     if (asked('settings')) {
-      for (const section of ['general', 'appearance', 'sound', 'reading', 'controls', 'updates', 'support', 'about']) {
-        if (!asked(`settings-${section}`)) continue
+      /** It opens where it was asked only when it was shut. @param {string} section */
+      const to = async (section) => {
+        await cds('cds.settings.close()')
+        await wait(250)
         await cds(`cds.settings.open('${section}')`)
         await wait(250)
+        const at = await page.evaluate(() => /** @type {HTMLElement | null} */ (document.querySelector('#settings .set-place:not([hidden])'))?.dataset.place)
+        if (at !== section) throw new Error(`Settings was asked for ${section}, and it is at ${at}`)
+      }
+      for (const section of ['general', 'appearance', 'sound', 'reading', 'controls', 'updates', 'support', 'about']) {
+        if (!asked(`settings-${section}`)) continue
+        await to(section)
         await look(`settings-${section}`)
         const more = await page.evaluate(() => { const e = [...document.querySelectorAll('#settings .set-pages, #settings .set-place:not([hidden])')].find((e) => e.scrollHeight > e.clientHeight + 40); e?.scrollTo(0, 1e5); return Boolean(e) })
         if (more) await look(`settings-${section}-end`)
         if (section === 'appearance') {
           await page.$eval('#settings [data-set="fine"]', (e) => /** @type {HTMLElement} */ (e).click())
           await wait(250)
-          await look('settings-fine')
+          await look('settings-appearance-fine')
         }
         if (section === 'general') {
           await page.$eval('#settings [data-set="forgetUses"]', (e) => /** @type {HTMLElement} */ (e).click())
           await page.waitForSelector('#forget-uses[open]')
-          await look('settings-forget')
+          await look('settings-general-forget')
           await page.$eval('#forget-uses', (e) => /** @type {HTMLDialogElement} */ (e).close())
           for (const row of ['folders', 'comicFolders']) {
             const there = await page.evaluate((row) => { const e = /** @type {HTMLElement | null} */ (document.querySelector(`#settings [data-set="${row}"]`)); e?.click(); return Boolean(e) }, row)
             if (!there) continue
-            await wait(700)
-            await page.evaluate(() => { for (const e of document.querySelectorAll('dialog[open] details')) /** @type {HTMLDetailsElement} */ (e).open = true })
-            await look(`settings-${row}`)
-            await cds("cds.settings.open('general')")
-            await wait(250)
+            await page.waitForSelector(row === 'folders' ? '#music[open]' : '#comics[open]', { timeout: 10000 })
+            await wait(500)
+            await page.evaluate(() => {
+              for (const e of document.querySelectorAll('dialog[open] details')) /** @type {HTMLDetailsElement} */ (e).open = true
+              // The pictures are for everybody to see: no folder of the PC where they are taken.
+              for (const e of document.querySelectorAll('#folders span, .folders span')) if (e.childElementCount === 0) e.textContent = 'D:\\Shelf'
+            })
+            await look(`settings-general-${row}`)
+            await to('general')
           }
         }
         if (finger && section === 'general') {
           await page.$eval('#settings .set-back', (e) => /** @type {HTMLElement} */ (e).click())
           await wait(250)
-          await look('settings-list')
+          await look('settings-general-list')
         }
       }
       await cds('cds.settings.close()')
@@ -239,7 +255,37 @@ async function around(way) {
   }
 }
 
-for (const way of ways) if (way !== 'first') await around(/** @type {'pc'} */ (way))
+/** The first time, with nothing chosen yet: some music that was found, or none. @param {'pc' | 'phone' | 'side'} way */
+async function first(way) {
+  const [width, height] = SIZES[way]
+  const finger = way !== 'pc'
+  const data = await mkdtemp(join(tmpdir(), 'shelfworn-look-'))
+  const library = await openLibrary({ data, before: '', find: async () => [{ path: 'D:\\Music', discs: 214, more: false }] })
+  const comics = await openComics({ data, find: async () => [] })
+  const app = await openPage({ width, height, mobile: finger, library, comics, query: '&light', first: true, before: (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] }) })
+  const { page } = app
+  try {
+    await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && document.querySelector('#folders label'), { timeout: 30000 })
+    if (finger) await page.evaluate(() => { for (const [side, px] of [['top', 32], ['bottom', 24]]) document.documentElement.style.setProperty(`--android-inset-${side}`, `${px}px`) })
+    await wait(500)
+    const look = eyes(page, way, finger)
+    await look('first')
+    await page.evaluate(() => {
+      for (const e of document.querySelectorAll('#music details')) /** @type {HTMLDetailsElement} */ (e).open = true
+      document.querySelector('#music')?.scrollTo(0, 1e5)
+    })
+    await look('first-more')
+  } finally {
+    await app.close()
+    await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+  }
+}
+
+const SCREENS = values.scenes?.split(',') ?? []
+for (const way of /** @type {('pc' | 'phone' | 'side')[]} */ (ways)) {
+  if (!SCREENS.length || SCREENS.some((s) => !s.startsWith('first'))) await around(way)
+  if (!SCREENS.length || SCREENS.some((s) => s.startsWith('first'))) await first(way)
+}
 const lines = [...wrong].sort(([a], [b]) => a.localeCompare(b))
 const LEAST = 60
 for (const [line, where] of values.all ? lines : lines.slice(0, LEAST)) console.log(`BAD ${line}\n      ${[...where].slice(0, 3).join(', ')}${where.size > 3 ? ` and ${where.size - 3} more` : ''}`)

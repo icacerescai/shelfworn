@@ -51,7 +51,7 @@
 .reader-tastes output { text-align: right; font-variant-numeric: tabular-nums; }
 /* Held upright there is no room for one line: what is read, the place, and under them the words. */
 @media (max-width: 680px) {
-  :is(.reader-bar, .text-reader-bar) { display: block; padding: 12px 10px 6px; }
+  :is(.reader-bar, .text-reader-bar) { display: flex; flex-direction: column; align-items: stretch; padding: 12px 10px 6px; }
   .reader-title { display: flex; justify-content: space-between; margin: 0 10px; }
   .reader-title > * { max-width: none !important; margin: 0 !important; }
   .reader-line { display: flex; flex-wrap: wrap; align-items: center; }

@@ -30,6 +30,14 @@ export const PARTS = {
     'git fetch --depth 1 origin tag v0.3.2',
     'node tools/rim.mjs'
   ],
+  // The rule of docs/look.md, on every screen there is: PC, telephone, telephone on its side, and with large letters.
+  rule: [
+    'node tools/look.mjs --only pc --shots shots/look',
+    'node tools/look.mjs --only phone --shots shots/look',
+    'node tools/look.mjs --only side --lang en --scenes shelf,menu,settings-appearance,comic,first',
+    'node tools/look.mjs --only phone --letters 1.3 --scenes shelf,menu,settings,question,first',
+    'node tools/look.mjs --only phone --letters 2 --scenes shelf,menu,settings-appearance'
+  ],
   hand: [
     'node tools/scratch.mjs',
     'node tools/swipe.mjs',

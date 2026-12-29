@@ -29,6 +29,10 @@
    or a tick has the corner of its letters. `--hit`: the least a finger is given. */
 :root { --pill: 99px; --sheet: 28px; --card: 20px; --key: 0.35em; --wash: rgb(var(--ink) / 0.055); --line: rgb(var(--ink) / 0.16); --hit: 0px; }
 @media (pointer: coarse) { :root { --hit: 48px; --text: 15px; } }
+/* The thin line round what floats: of light over dark, and of the card's own brown over cream. */
+:root { --edge: inset 0 1px 0 rgb(var(--ink) / 0.22), inset 0 0 0 1px var(--rim); }
+:root[data-theme="light"] { --edge: inset 0 0 0 1px var(--rim); }
+/* end of shapes: the start page on the web (web/mine/build.mjs) takes what is written down to here */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page); }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; cursor: grab; }
@@ -73,7 +77,7 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #note { position: fixed; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.6em 1.1em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
 /* Over a panel the browser has a place and a look of its own for it: it keeps these. Under a window in the middle there is only the foot of the page. */
 /* A book is on its way: over the volume, where nothing else is said meanwhile. */
-#waits { position: fixed; z-index: 45; left: 50%; bottom: max(8vh, calc(var(--safe-bottom, 0px) + 24px)); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); box-sizing: border-box; padding: 0.5em 1.1em; font: 400 max(var(--ui), 14px) / 1.3 var(--letters); opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0s 0.18s; pointer-events: none; }
+#waits { position: fixed; z-index: 45; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); box-sizing: border-box; padding: 0.5em 1.1em; font: 400 max(var(--ui), 14px) / 1.3 var(--letters); opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0s 0.18s; pointer-events: none; }
 #waits.on { opacity: 1; visibility: visible; transition: opacity 0.25s; }
 #waits::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.6em; border-radius: 50%; vertical-align: 0.1em; background: var(--cream); }
 #waits.on::before { animation: waits 1.6s ease-in-out infinite alternate; }
@@ -122,6 +126,7 @@ dialog h1 { margin: 0; font-size: 1.32em; font-weight: 660; line-height: 1.25; c
 #music, #comics { width: min(33em, 94vw); padding: 1.7em 1.4em 1.4em; }
 #music-title:focus { outline: none; } /* where the keys begin, with nothing there to press */
 #music-says, #comics .says { min-height: 1.35em; margin: 0.6em 0 1em; text-align: center; }
+#music-says:empty { display: none; }
 #music-failed { margin: -0.3em 0 1em; }
 #music-failed:has(> [hidden]) { display: none; }
 #lookup-failed { text-align: center; }
@@ -174,10 +179,8 @@ dialog h1 { margin: 0; font-size: 1.32em; font-weight: 660; line-height: 1.25; c
  */
 :root {
   --glass: rgb(var(--panel) / calc(1 - 0.22 * var(--thin)));
-  --edge: inset 0 1px 0 rgb(var(--ink) / 0.22), inset 0 0 0 1px var(--rim);
   --big: clamp(1rem, 2.15vh, 1.7rem);
 }
-:root[data-theme="light"] { --edge: inset 0 0 0 1px var(--rim); }
 body.glass { --glass: none; }
 /* The shade under the letters is as fine as they are: with it the glass can stay light over a white cover, and the discs are still seen. */
 body.glass :is(#views, #media, #close-up, #fresh) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
@@ -375,7 +378,7 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings .set-main { min-width: 0; display: flex; flex-direction: column; }
 #settings .set-head { flex: none; display: flex; align-items: center; gap: 0.6em; padding: 1.3em 4em 0.85em 1em; }
 #settings h2 { font-size: 1.12em; font-weight: 660; }
-#settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin-left: -0.6em; padding: 0.45em 0.7em 0.45em 0.35em; }
+#settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin: -0.45em 0 -0.45em -0.6em; padding: 0.45em 0.7em 0.45em 0.35em; }
 #settings .set-close, .way-back { position: absolute; top: 0.85em; right: 0.95em; display: grid; place-items: center; width: 2.4em; height: 2.4em; padding: 0; }
 #settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.3em 1.3em 0.4em; scroll-padding-block: 1em; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.3) transparent; }
 #settings section { margin-bottom: 0.6em; }
@@ -520,6 +523,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 /* The folders are a page of Settings. The first time there is no Settings yet: they are the panel themselves. */
 #settings :is(#music, #comics) { position: static; width: auto; max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; font-size: inherit; transition: none; }
 #settings :is(#music, #comics):not([open]), #settings :is(#music, #comics) > :is(.logo, h1, .way-back) { display: none; }
+#settings .solid.main { color: var(--night); }
 #settings :is(#add, #comics .add) { align-items: center; margin-top: 0.8em; }
 #settings :is(#music-says, #comics .says) { margin: 0 0 0.6em; text-align: left; }
 #settings :is(#folders, #comics .folders) span { overflow-wrap: anywhere; }
@@ -607,6 +611,7 @@ body:has(#comics:modal) #music { opacity: 0; }
   #note { bottom: calc(var(--pad-bottom) + 68px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 24px); font-size: 14px; }
   #note-close { width: 48px; height: 48px; }
   #note-act { min-height: 48px; }
+  #waits { bottom: calc(var(--pad-bottom) + 68px); }
   #hint { bottom: calc(var(--pad-bottom) + 18px); }
   #guides span.on { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
 

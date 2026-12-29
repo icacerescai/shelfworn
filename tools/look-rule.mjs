@@ -197,7 +197,7 @@ export function broken({ finger }) {
     }
   }
   // What is over the shelf has each its own place.
-  const over = top ? [] : here.filter((e) => e.matches('#views, #media, #more, #help-button, #surprise, #fresh, #close-up button, #note.on, #tutorial'))
+  const over = top ? [] : here.filter((e) => e.matches('#views, #media, #more, #help-button, #surprise, #fresh, #close-up button, #note.on, #waits.on, #tutorial'))
   over.forEach((e, i) => {
     const a = e.getBoundingClientRect()
     for (const other of over.slice(i + 1)) {
@@ -241,7 +241,8 @@ export function unringed() {
       if ((a + 0.05) / (b + 0.05) < 3) out.push(`${says}: its ring is ${((a + 0.05) / (b + 0.05)).toFixed(1)} to 1`)
     }
   }
-  was?.focus?.()
+  if (was && was !== document.body) was.focus()
+  else if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   return [...new Set(out)]
 }
 
