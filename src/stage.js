@@ -1328,19 +1328,27 @@ export async function createStage(canvas, { light: modest = () => false, phone =
 
   const ray = new Ray()
   const hit = new Vector3()
-  /** Points `ray` from the eye through a point of the page, in a piece's own coordinates. @param {number} x @param {number} y @param {Matrix4} matrix */
+  const sight = new Ray()
+  /** Points `sight` from the eye through a point of the page. It is the same for all the cases, and asking the page for its size is not free. @param {number} x @param {number} y */
+  function sightAt(x, y) {
+    sight.origin.set(0, 0, 0)
+    sight.direction.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2, 0.5).unproject(camera).normalize()
+  }
+  /** `ray` is `sight` in a piece's own coordinates. @param {Matrix4} matrix */
+  const within = (matrix) => ray.copy(sight).applyMatrix4(inverse.copy(matrix).invert())
+  /** Both, for one piece. @param {number} x @param {number} y @param {Matrix4} matrix */
   function aim(x, y, matrix) {
-    ray.origin.set(0, 0, 0)
-    ray.direction.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2, 0.5).unproject(camera).normalize()
-    ray.applyMatrix4(inverse.copy(matrix).invert())
+    sightAt(x, y)
+    within(matrix)
   }
   /** The nearest case under a point of the page, or -1. @param {Placed[]} cases @param {number} x @param {number} y */
   function pick(cases, x, y) {
     let best = -1
     let near = Infinity
+    sightAt(x, y)
     cases.forEach((c, i) => {
       setMatrices(c)
-      aim(x, y, caseMatrix)
+      within(caseMatrix)
       for (const box of c.open > 0.5 ? [boxOf(c), OPEN_LID, ...(c.double ? [FAN] : [])] : [boxOf(c)]) {
         if (!ray.intersectBox(box, hit)) continue
         const d = hit.applyMatrix4(caseMatrix).length()
