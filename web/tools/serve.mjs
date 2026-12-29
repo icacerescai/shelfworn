@@ -16,6 +16,8 @@ export const HEADERS = {
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'cross-origin-opener-policy': 'same-origin'
 }
 
+/** A folder with its content in its name: what is in it never changes. */
+const LASTING = /^\/mine\/[0-9A-F]{8}\//
 const POLICY = HEADERS['content-security-policy']
 /** The same policy for each file, but for what a person's own shelf (web/mine/) cannot do without. The same is in web/README.md, for Caddy. @param {string} path */
 export function policyFor(path) {
@@ -51,7 +53,7 @@ export const serve = (gave, gate) => createServer(async (req, res) => {
   const range = rangeOf(req.headers.range, size)
   if (!range) return void res.writeHead(416, HEADERS).end()
   res.writeHead(req.headers.range ? 206 : 200, {
-    ...HEADERS, 'content-security-policy': policyFor(path), 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-length': range.to - range.from + 1, 'accept-ranges': 'bytes', 'cache-control': 'no-cache',
+    ...HEADERS, 'content-security-policy': policyFor(path), 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-length': range.to - range.from + 1, 'accept-ranges': 'bytes', 'cache-control': LASTING.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache',
     ...(small ? { 'content-encoding': 'br' } : {}), ...(req.headers.range ? { 'content-range': `bytes ${range.from}-${range.to}/${size}` } : {})
   })
   gave?.(path, range.to - range.from + 1)

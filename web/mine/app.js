@@ -13,18 +13,23 @@ answerHere('/api/library/choose', () => around.chooseFolder())
 await import('../../src/main.js')
 
 const text = () => MINE[/** @type {'en' | 'es'} */ (document.documentElement.lang)] ?? MINE.en
-const part = Object.assign(document.createElement('div'), { className: 'in-app' })
-const link = (/** @type {'windows' | 'android'} */ system, /** @type {string} */ says) => Object.assign(document.createElement('a'), { href: links[system], textContent: says, target: '_blank', rel: 'noopener' })
-/** One quiet place, in the menu's help: what the app does that a page cannot, and how to leave nothing here. */
+/** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {Partial<HTMLElementTagNameMap[K]>} how @param {...(Node | string)} children @returns {HTMLElementTagNameMap[K]} */
+const make = (tag, how, ...children) => {
+  const e = Object.assign(document.createElement(tag), how)
+  e.append(...children)
+  return e
+}
+const made = make('a', { className: 'row-action', target: '_top' })
+const part = make('div', { className: 'in-app' })
+/** The way back to the made-up shelf, in the foot of the menu; and one quiet place in the help: what the app does that a page cannot, and how to leave nothing here. */
 function write() {
   const t = text()
-  const forget = Object.assign(document.createElement('button'), { type: 'button', className: 'solid', textContent: t.forget, title: t.forget_says })
-  forget.addEventListener('click', () => void around.forget())
-  const made = Object.assign(document.createElement('a'), { href: document.documentElement.lang === 'es' ? '/es/' : '/', textContent: t.made, target: '_top' })
-  part.replaceChildren(made, document.createElement('br'), Object.assign(document.createElement('b'), { textContent: t.app_title }), document.createElement('br'), t.app_says, document.createElement('br'),
-    link('windows', t.app_windows), ' · ', link('android', t.app_android),
-    document.createElement('br'), t.stays, document.createElement('br'), forget)
+  Object.assign(made, { href: document.documentElement.lang === 'es' ? '/es/' : '/', textContent: t.made })
+  const away = (/** @type {'windows' | 'android'} */ system) => make('a', { href: links[system], target: '_blank', rel: 'noopener' }, t[`app_${system}`])
+  const forget = make('button', { type: 'button', className: 'solid', title: t.forget_says, onclick: () => void around.forget() }, t.forget)
+  part.replaceChildren(make('p', {}, t.stays), make('p', {}, make('b', {}, t.app_title), ': ', t.app_says, make('br', {}), away('windows'), ' · ', away('android')), make('p', {}, forget, make('br', {}), make('small', {}, t.forget_says)))
 }
 write()
 new MutationObserver(write).observe(document.documentElement, { attributeFilter: ['lang'] })
-document.querySelector('#menu .menu-help')?.append(part)
+document.querySelector('#menu .sheet-foot')?.append(made)
+document.getElementById('about')?.after(part)

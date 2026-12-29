@@ -212,6 +212,7 @@ async function shelve(roots) {
   if (!localStorage.getItem('language')) localStorage.setItem('language', lang)
   sessionStorage.setItem('signed', '1') // the covers were what there was to see while it loads
   void navigator.storage?.persist?.().catch(() => {})
+  mark('app asked for')
   frame.hidden = false
   frame.src = '/app.html'
   const from = performance.now()

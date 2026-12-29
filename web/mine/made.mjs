@@ -50,7 +50,8 @@ function tar(files) {
 
 /** @param {number} n files in all @param {string} [to] */
 export async function made(n, to = join(ROOT, `dist/mine-made/${n}`)) {
-  if (await stat(join(to, '../', `${n}.done`)).catch(() => null)) return to
+  const [there, done] = await Promise.all([to, `${to}.done`].map((path) => stat(path).catch(() => null)))
+  if (there && done) return to
   await rm(to, { recursive: true, force: true })
   await mkdir(to, { recursive: true })
   // The reader's own rustle of paper, over and over, without its notes: as long and as heavy as a short song.
@@ -84,7 +85,7 @@ export async function made(n, to = join(ROOT, `dist/mine-made/${n}`)) {
     await writeFile(join(to, folder, file), bytes)
   })
   await Promise.all(Array.from({ length: 4 }, async () => { for (let job; (job = jobs.shift());) await job() }))
-  await writeFile(join(to, '../', `${n}.done`), '')
+  await writeFile(`${to}.done`, '')
   return to
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) console.log(await made(Number(process.argv[2]) || 50))

@@ -5,6 +5,7 @@ import { ask } from '../../android/web/calls.js'
 let page
 const TILES = 40
 const SCREENFUL = 12 // things on the shelf: with these there is something to go in to
+const LONG = 6000 // milliseconds of reading: a collection that takes more is gone in to with the discs there are
 const SIDE = 180 // pixels
 /** @type {Set<string>} */
 const hung = new Set()
@@ -46,8 +47,9 @@ async function keepCovers() {
 }
 
 /**
- * Follows the reading, and tells when the shelf can be opened: with a screenful, or with all there is. The rest is read while the
- * app comes, and arrives on its shelf. Covers go on being hung until `over`.
+ * Follows the reading, and tells when the shelf can be opened. The app puts by itself on its shelf the comics and books that come
+ * later, but for discs it has a button that starts it again: so it waits for all the music, unless it is long, and not for the rest.
+ * Covers go on being hung until `over`.
  * @param {typeof page} around
  * @returns {Promise<{ n: number, music: boolean, comics: boolean, why: 'none' | 'unread' | 'denied', covers: typeof keepCovers }>} `why`: with nothing, what happened
  */
@@ -56,6 +58,7 @@ export const follow = (around) => new Promise((done, failed) => {
   const { say, fill, words, call, over, wait } = around
   const bar = /** @type {HTMLProgressElement} */ (around.bar)
   let [discs, volumes] = [-1, -1]
+  const from = performance.now()
   bar.hidden = false
   const go = async () => {
     while (!over.aborted) {
@@ -71,7 +74,8 @@ export const follow = (around) => new Promise((done, failed) => {
       say(looking && !n ? fill(words.looking, { n: music.files }) : fill(words.reading, { n, read, total }))
       const ready = [music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')
       // Whether there is music, and whether there are comics, is known once all the folder was looked through.
-      if (ready || (!looking && n >= SCREENFUL)) {
+      const discsAreIn = music.phase === 'ready' || music.phase === 'new' || (music.discs > 0 && performance.now() - from > LONG)
+      if (ready || (!looking && n >= SCREENFUL && discsAreIn)) {
         const shut = [...music.folders, ...comics.folders].some((f) => f.trouble === 'closed' || f.trouble === 'away')
         const some = music.total > 0 || comics.folders.some((/** @type {Record<string, number>} */ f) => f.broken || f.protected || f.tooLarge || f.cloud)
         done({ n, music: Boolean(music.discs || (!ready && music.total)), comics: Boolean(comics.volumes || (!ready && comics.total)), why: shut ? 'denied' : some ? 'unread' : 'none', covers: keepCovers })

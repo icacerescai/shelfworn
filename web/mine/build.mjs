@@ -1,7 +1,7 @@
 // The page where somebody sees their own folder on the shelf, as plain files inside the site (web/build.mjs). It is the app's page
 // (src/) and the library of the app for Android (android/web/, server/library/), over a folder that the visitor chooses.
 import { createHash } from 'node:crypto'
-import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
@@ -74,7 +74,9 @@ export async function buildMine(site, links) {
   const at = `/mine/${sum.digest('hex').slice(0, 8).toUpperCase()}/`
   const placed = (/** @type {string} */ text) => text.replace(OWN, `$1${at}`)
   await Promise.all(all.filter((file) => TEXT.has(extname(file))).map(async (file) => writeFile(file, placed(await readFile(file, 'utf8')))))
-  await rename(to, join(site, at))
+  // Not renamed: Windows does not let go of a folder while something, such as its antivirus, looks at a file in it.
+  await cp(to, join(site, at), { recursive: true })
+  await rm(to, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   const template = placed(await readFile(join(HERE, 'index.html'), 'utf8'))
   for (const lang of /** @type {const} */ (['en', 'es'])) {
     const other = lang === 'en' ? 'es' : 'en'
