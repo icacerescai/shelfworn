@@ -1,12 +1,14 @@
 <p align="center"><img src="docs/readme/flag-gb.svg" height="13" alt=""> <b>English</b> &nbsp;·&nbsp; <a href="README.es.md"><img src="docs/readme/flag-py.svg" height="13" alt=""> Español</a></p>
 
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Five music and comic files turn, one after another, into CDs, a comic and a manga."></picture></h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn, a 3D shelf for your music, comics, manga and books. Five files turn, one after another, into CDs, a comic and a manga."></picture></h1>
 
-<p align="center"><b>Your collection, back on the shelf</b><br>Shelfworn is a free app for Windows and Android that turns your music, comic and book files into a 3D shelf of CDs and books you can pick up, play and read. One folder is enough to start.</p>
+<p align="center"><b>Your collection, back on the shelf</b><br>Shelfworn is an open-source app for Windows and Android that turns your own music, comic, manga and book files into a 3D shelf: CD cases you open and play, and volumes you pick up and read. One folder is enough to start.</p>
 
-<p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
+<p align="center"><a href="https://shelfworn.dev/"><b>Try it in your browser at shelfworn.dev</b></a></p>
 
-<p align="center"><sub>Shelfworn is free. If it keeps you company, <a href="https://shelfworn-shop.fourthwall.com/">you can support it</a>.</sub></p>
+<p align="center">Free. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Download for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe"><b>Portable for Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Download for Android</b></a></p>
+
+<p align="center"><sub>If Shelfworn keeps you company, <a href="https://shelfworn-shop.fourthwall.com/">you can support it</a>.</sub></p>
 
 ## 1. Take one out
 
