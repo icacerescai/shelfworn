@@ -296,27 +296,82 @@ class SoundTest {
         }
         right()
     }
+    /** The page's own code of the disc, in the app's own page: what the shelf calls when a finger comes and goes. */
+    private inner class Page(which: String) : java.io.Closeable {
+        private val scenario = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
+        fun web(): android.webkit.WebView { var web: android.webkit.WebView? = null; scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.webkit.WebView }; return web!! }
+        fun js(script: String): String { val latch = java.util.concurrent.CountDownLatch(1); var result = ""; val w = web(); main { w.evaluateJavascript(script) { result = it; latch.countDown() } }; latch.await(20, TimeUnit.SECONDS); return result }
+        init {
+            need("the page is there", 60.0) { js("typeof android") == "\"object\"" }
+            // It says hello by itself and asks its first question: past that it says nothing more.
+            Thread.sleep(6000)
+            js(instrumentation.context.assets.open("hand-$which.js").use { it.reader().readText() } + ";true")
+            need("the hand is there") { js("typeof window.hand") == "\"object\"" }
+            js("hand.ready(true); true")
+            need("the disc is ready") { deck.output?.let { it.frames() > it.rate / 2 } == true }
+        }
+        override fun close() = scenario.close()
+    }
+    /** A finger that comes back before the page has read that the music is itself again, and lifts: old page and new one. */
+    @Test fun aFingerThatComesBackEarly() {
+        val silent = ArrayList<String>()
+        for (which in listOf("old", "new")) for (busy in listOf(false, true)) {
+            val what = "$which page, ${if (busy) "busy while the music came back" else "two short touches"}"
+            start(album, 4, 1500)
+            main { audio.setStreamVolume(AudioManager.STREAM_MUSIC, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0) }
+            Page(which).use { page ->
+                main { controller.seekTo(4, 1500) }
+                val e = listen()
+                Thread.sleep(1000)
+                val before = now(e, 0.1)
+                if (!busy) page.js("hand.grab(); hand.release(); window.took = hand.grab(); setTimeout(() => hand.release(), 400); true")
+                else {
+                    page.js("hand.grab(); true")
+                    need("the disc is held") { deck.state == Deck.State.HELD }
+                    // The page is busy from the moment the finger lifts until after the music is itself again.
+                    page.js("setTimeout(() => { hand.release(); const end = performance.now() + 9000; while (performance.now() < end); window.took = hand.grab(); setTimeout(() => hand.release(), 400) }); true")
+                    Thread.sleep(500)
+                    say("$what: back in the player ${until(12.0) { deck.state == Deck.State.WARM }}")
+                    need("the busy page is done", 20.0) { page.js("Boolean(window.took)") == "true" }
+                }
+                Thread.sleep(1500)
+                val held = deck.state
+                // As long as the app ever needs to give the music back, and more than anyone waits.
+                val back = until(12.0) { !deck.sounds && deck.state != Deck.State.WAITING }
+                Thread.sleep(1200)
+                val after = now(e, 0.1)
+                val plays = main { controller.isPlaying }
+                e.end()
+                say("$what: 1.5 s after the finger lifted $held; back $back, ${deck.state}; before $before, after $after; the player says it plays: $plays; the page: ${page.js("JSON.stringify([window.took, hand.place().scratching === true, window.failed])")}")
+                if (after.loud < 0.1) silent.add(what)
+                if (which == "old" && silent.isNotEmpty()) {
+                    main { controller.pause() }; Thread.sleep(500); main { controller.play() }
+                    val again = listen(); Thread.sleep(1200); say("$what: after pause and play ${now(again, 0.1)}, ${deck.state}"); again.end()
+                }
+            }
+            main { controller.pause(); deck.release(); deck.ready(false) }
+            Thread.sleep(500)
+        }
+        say("silent: $silent")
+        assertTrue("the new page is silent: $silent", silent.none { it.startsWith("new") })
+        assertTrue("the old page was not silent, so this proves nothing: $silent", silent.any { it.startsWith("old") })
+    }
     /** The page ends, starts again or is hidden while a hand has the disc: nobody is left holding it. */
     @Test fun nobodyIsLeftHoldingIt() {
-        for (how in listOf("the page starts again", "the page ends", "the app is hidden", "the screen goes off", "the page is busy for ten seconds")) {
-            start(listOf(song("tones")), 0, 2000)
-            androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun web(): android.webkit.WebView { var web: android.webkit.WebView? = null; scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.webkit.WebView }; return web!! }
-                fun js(script: String): String { val latch = java.util.concurrent.CountDownLatch(1); var result = ""; val w = web(); main { w.evaluateJavascript(script) { result = it; latch.countDown() } }; latch.await(5, TimeUnit.SECONDS); return result }
-                need("the page is there", 60.0) { js("document.querySelector('#lookup-no')?.checkVisibility() && document.querySelector('#lookup-no').click(); Boolean(window.cds && cds.player && cds.now.playing)") == "true" }
-                js("cds.player.ready(true); true")
-                need("the disc is ready") { deck.output?.let { it.frames() > it.rate / 2 } == true }
-                js("cds.player.grab()")
+        for (how in listOf("the app is hidden", "the screen goes off", "the page is busy for ten seconds", "the page starts again", "the page ends")) {
+            start(album, 4, 1500)
+            Page("new").use { page ->
+                page.js("hand.grab(); true")
                 need("the disc is held") { deck.state == Deck.State.HELD }
                 Thread.sleep(3000)
                 val still = deck.state
                 val began = SystemClock.elapsedRealtime()
                 when (how) {
-                    "the page starts again" -> js("location.reload(); true")
-                    "the page ends" -> { val w = web(); main { w.loadUrl("chrome://crash") } }
+                    "the page starts again" -> page.js("location.reload(); true")
+                    "the page ends" -> { val w = page.web(); main { w.loadUrl("chrome://crash") } }
                     "the app is hidden" -> UiDevice.getInstance(instrumentation).pressHome()
                     "the screen goes off" -> UiDevice.getInstance(instrumentation).sleep()
-                    else -> js("setTimeout(() => { const end = performance.now() + 10000; setTimeout(() => cds.player.release()); while (performance.now() < end); }); true")
+                    else -> page.js("setTimeout(() => { const end = performance.now() + 10000; setTimeout(() => hand.release()); while (performance.now() < end); }); true")
                 }
                 val free = until(40.0) { deck.state != Deck.State.HELD }
                 val took = SystemClock.elapsedRealtime() - began
@@ -327,7 +382,7 @@ class SoundTest {
                 UiDevice.getInstance(instrumentation).wakeUp()
                 shell("wm dismiss-keyguard")
             }
-            main { controller.pause(); deck.ready(false) }
+            main { controller.pause(); deck.release(); deck.ready(false) }
         }
         right()
     }

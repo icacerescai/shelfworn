@@ -380,7 +380,7 @@ jobs:
       matrix:
         android: [30, 36]
         # The page needs a newer WebView than the one of Android 11's emulator.
-        exclude: [{ android: 30, test: 'SoundTest#nobodyIsLeftHoldingIt' }, { android: 30, test: 'DiscTest#aHandThatTakesItAgainBeforeThePageHearsCanLetGo' }]
+        exclude: [{ android: 30, test: 'SoundTest#nobodyIsLeftHoldingIt' }]
         test: ${{ fromJSON(inputs.tests || '["SoundTest#turnedBackAndLetGo", "SoundTest#turnedBackAtTheBorder", "SoundTest#hiddenRightAfter", "SoundTest#nobodyIsLeftHoldingIt", "SoundTest#anotherSoundInTheMiddle", "SoundTest#manySoundsInARow,dev.shelfworn.android.SoundTest#theCableLosesContact", "SoundTest#anotherWayOut,dev.shelfworn.android.SoundTest#theSoundOfAndroidStartsAgain"]') }}
     env: { ANDROID: '${{ matrix.android }}' }
     runs-on: ubuntu-24.04
