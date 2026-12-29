@@ -152,7 +152,10 @@ async function openPdfTask(id, spoilt = () => {}, mend = false, gone) {
   }
 }
 
-/** Renders a single PDF page onto a fresh canvas scaled to fit `maxSide` px, returning a WebP/PNG Blob and pixel dimensions. @param {any} doc @param {number} pageNumber1Based @param {number} maxSide */
+/** A page goes to who draws it as a file that nobody keeps: what counts is how soon it is made, and as WebP it takes over ten times as long, more than drawing the page. */
+const HANDED = { type: 'image/jpeg', quality: 0.95 }
+
+/** Renders a single PDF page onto a fresh canvas scaled to fit `maxSide` px, returning a JPEG Blob and pixel dimensions. @param {any} doc @param {number} pageNumber1Based @param {number} maxSide */
 async function renderPageBlob(doc, pageNumber1Based, maxSide) {
   const page = await doc.getPage(pageNumber1Based)
   try {
@@ -169,7 +172,7 @@ async function renderPageBlob(doc, pageNumber1Based, maxSide) {
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, width, height)
       await page.render({ canvasContext: ctx, viewport: vp }).promise
-      const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 })
+      const blob = await canvas.convertToBlob(HANDED)
       return { data: blob, width, height }
     }
     const canvas = Object.assign(document.createElement('canvas'), { width, height })
@@ -178,7 +181,7 @@ async function renderPageBlob(doc, pageNumber1Based, maxSide) {
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, width, height)
     await page.render({ canvasContext: ctx, viewport: vp }).promise
-    const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/webp', 0.9))
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), HANDED.type, HANDED.quality))
     canvas.width = canvas.height = 0
     return { data: /** @type {Blob} */ (blob), width, height }
   } finally {
