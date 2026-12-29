@@ -292,7 +292,9 @@ void main() {
     float endRub = (1.0 - smoothstep(0.0, endReach, endDist)) * wp;
     float foldDist = min(clamp(across, 0.0, 1.0), 1.0 - clamp(across, 0.0, 1.0));
     float foldRub = (1.0 - smoothstep(0.0, 0.035 + 0.065 * wp, foldDist)) * smoothstep(0.42, 0.82, sNoise) * wp * 0.48;
-    float spineRub = clamp(endRub * 0.82 + foldRub, 0.0, 0.82);
+    // It rubs at the ends and at the folds, and never where the words are.
+    float words = (1.0 - smoothstep(0.34, 0.46, abs(across - 0.5))) * smoothstep(0.015, 0.045, endDist);
+    float spineRub = clamp(endRub * 0.82 + foldRub, 0.0, 0.82) * (1.0 - words);
     float paperLuma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     vec3 pulp = mix(vec3(0.34, 0.32, 0.28), vec3(0.74, 0.71, 0.65), smoothstep(0.08, 0.42, paperLuma));
     col = mix(col, pulp, spineRub);
@@ -301,7 +303,8 @@ void main() {
   float light = 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
   if (!printed) light *= smoothstep(-0.1, 0.75, dot(n, toEye()));
   if (!gl_FrontFacing) light *= 0.3; // the inside of the folded strip
-  gl_FragColor = vec4(col * light * mix(1.0, 0.80, uClose), 1.0);
+  // In the hand its paper and its ink are as they were chosen, one to be read on the other.
+  gl_FragColor = vec4(printed ? mix(col * light, kept(col), uClose) : col * light * mix(1.0, 0.80, uClose), 1.0);
 }`,
   // The classic skin's booklet: the cover in front, and behind it black card, where the track list is printed.
   front: COMMON + /* glsl */ `
@@ -369,6 +372,12 @@ uniform float uLit[3];   // how lit each one is: the one that sounds, the one be
 uniform vec3 uVivid;
 uniform float uInk;
 uniform float uMark;     // a fine rule under the third line, for a hand on the keyboard
+uniform vec4 uTold;      // of the first line, in centimetres: from its corner to the middle of its mark, how large its letters are, and whether it plays, or is paused at 0
+uniform float uBeat;
+float boxed(vec2 p, vec2 half_, float round_, float soft) {
+  vec2 q = abs(p) - half_ + round_;
+  return 1.0 - smoothstep(-soft, soft, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - round_);
+}
 float lit(vec2 at, int i) {
   vec2 p = (at - uRows[i].xy) / uRows[i].zw;
   return uLit[i] * step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0);
@@ -394,13 +403,34 @@ void main() {
   vec3 col = mix(faded, vivid * mix(1.0, 0.75, mask.b), sounds) * light;
   if (!gl_FrontFacing) col *= 0.35; // the back of the ink
 #ifdef LIGHT
-  float cover = min(pow(mix(mask.g, mask.r, sounds), 0.5) * 1.25, 1.0); // dark on light, a thin ink is lost before
+  float cover = min(pow(mask.r, 0.5) * 1.25, 1.0); // dark on light, a thin ink is lost before
 #else
-  float cover = pow(mix(mask.g, mask.r, sounds), 1.2);
+  float cover = pow(mask.r, 1.2);
 #endif
+  // The one that sounds is told by more than its colour: three bars that move are where its number was, and its line is filled.
+  // Paused, the sign of a pause is there, still, and the line is only drawn round.
+  const vec2 lid = vec2(${PRINT.width}, ${PRINT.height});
+  vec2 here_ = at * lid - uRows[0].xy * lid, long_ = uRows[0].zw * lid;
+  float px = fwidth(vUv.x) * lid.x * 0.75, big = max(uTold.z, 0.01);
+  cover *= 1.0 - sounds * step(0.001, uTold.x) * step(at.x * lid.x, uRows[0].x * lid.x + uTold.x + big * 0.5);
+  vec2 g = (here_ - uTold.xy) / big;
+  vec3 tall3 = 0.30 + 0.21 * (1.0 + sin(uBeat * vec3(5.2, 7.1, 6.1) + vec3(0.6, 2.4, 4.4)));
+  float bars = 0.0;
+  for (int i = 0; i < 3; i++) bars = max(bars, boxed(g - vec2(float(i - 1) * 0.27, 0.36 - tall3[i] * 0.5), vec2(0.09, tall3[i] * 0.5), 0.03, px / big));
+  float halt = boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, px / big);
+  float told = mix(halt, bars, uTold.w) * step(0.001, uTold.x) * uLit[0];
+  cover = max(cover, told);
+  vec2 side = vec2(long_.x * 0.5 + 0.17, min(long_.y * 0.5, long_.y * 0.5 - uTold.y + big * 0.95));
+  vec2 from_ = here_ - long_ * 0.5;
+  float filled = boxed(from_, side, 0.16, px), drawn = filled - boxed(from_, side - 0.035, 0.125, px);
+  float under = uLit[0] * max(filled * uTold.w * 0.17, drawn * mix(0.55, 0.30, uTold.w));
+  col = mix(col, vivid * light, max(told, 1.0 - step(0.001, cover)));
   vec2 p = (at - uRows[2].xy) / uRows[2].zw;
   float rule = uMark * step(0.0, p.x) * step(p.x, 1.0) * (1.0 - smoothstep(0.5, 1.5, abs(p.y - 0.93) / fwidth(p.y)));
-  gl_FragColor = vec4(mix(col, vec3(0.60, 0.575, 0.52), rule * (1.0 - cover)), max(cover, rule * 0.45) * uInk);
+  col = mix(col, vec3(0.60, 0.575, 0.52), rule * (1.0 - cover));
+  cover = max(cover, rule * 0.45);
+  float all_ = cover + under * (1.0 - cover);
+  gl_FragColor = vec4(mix(vivid * light, col, cover / max(all_, 0.001)), all_ * uInk);
   if (uSlide.y > 1.0) {
     // It goes on past the end where it fades, and a mark at the right says where in the whole of it this is.
     vec2 cm = vec2(${PRINT.width}, ${PRINT.height});
@@ -605,8 +635,11 @@ void main() {
 #endif
   // The clear lid catches a soft reflection over a booklet without tinting its ink.
   col += plate * uBooklet * vec3(0.96, 0.98, 1.0) * room(refl, 0.35) * 0.025 * (1.0 - art);
+  // No scratch goes over the words of the spine, from the front nor from its side: they have to be read.
+  float clean = 1.0 - (1.0 - smoothstep(-5.80, -5.65, vLocal.x)) * (1.0 - smoothstep(5.55, 5.85, abs(vLocal.y))) * mix(1.0, smoothstep(-7.04, -6.88, vLocal.x), step(0.5, abs(local.z)));
   // Hairlines only light up when the light runs across them.
   vec3 hair = texture2D(uHairlines, vLocal.xy / 9.0 + 0.31).rgb;
+  hair.b *= clean;
   if (plate * hair.b > HAIR) {
     vec2 across = hair.rg * 2.0 - 1.0;
     vec3 leaned = normalize(n + 0.32 * vec3(across, 0.0));
@@ -618,6 +651,7 @@ void main() {
     float wp = pow(uWear, 0.80);
     // Only outer front/back faces accumulate face scuffs and hairlines; the protected interior stays clean.
     float outerFace = plate * smoothstep(0.53, 0.59, abs(vLocal.z));
+    outerFace *= clean;
     // Shared wear map, offset and rotated by this album's fixed seed so its marks only grow and never move.
     vec2 wpos = (vLocal.xy + vLocal.z * vec2(1.7, 1.3)) / 13.5;
     vec2 wuv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * wpos + uWearSeed.xy;
@@ -643,7 +677,7 @@ void main() {
     float cornerMask = max(exOuter * eyOuter, exHinge * eyOuter * 0.72) * (0.44 + 0.56 * cornerBreak) * wp;
     float edgeLine = max(max(rimLineX, rimLineY), rimLineHinge * 0.70) * (0.06 + 0.94 * edgeBreak) * wp;
     float wallFrost = (1.0 - plate) * max(exOuter, eyOuter) * (0.10 + 0.90 * edgeBreak) * wp;
-    float onOuter = max(outerFace, 1.0 - plate);
+    float onOuter = max(outerFace, (1.0 - plate) * clean);
     float frost = onOuter * clamp(cornerMask * 1.18 + edgeLine * 0.74 + wallFrost * 0.48, 0.0, 1.0);
 
     // 2. Secondary cue: large, very soft hazy satin scuffs across handling zones of the outer face.

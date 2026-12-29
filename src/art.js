@@ -109,19 +109,6 @@ function chances(id) {
   }
 }
 
-/** Soft noise between 0 and 1, at any point. @param {() => number} random */
-function clouds(random) {
-  const coarse = Array.from({ length: 24 * 180 }, random)
-  return (/** @type {number} */ u, /** @type {number} */ v) => {
-    const i = Math.floor(u)
-    const j = Math.floor(v)
-    const at = (/** @type {number} */ a, /** @type {number} */ b) => coarse[(b % 180) * 24 + (a % 24)]
-    const s = (u - i) ** 2 * (3 - 2 * (u - i))
-    const t = (v - j) ** 2 * (3 - 2 * (v - j))
-    return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t
-  }
-}
-
 /**
  * The same noise, for a picture that needs it at every pixel: what a row shares with the one above is not worked out again.
  * @param {() => number} random @returns {(us: number[]) => (v: number) => Float64Array} for where the pixels are across, the noise of the row at `v`
@@ -400,7 +387,7 @@ export function spineLabel(cover, album, w = 128) {
     x += g.measureText(t).width + px * 0.6
   })
   g.restore()
-  // Where the words are, down the spine and across it: there the paper is calmer and the ink has not flaked.
+  // Where the words are, down the spine and across it: there the paper is even and nothing has flaked or creased, so that they read.
   const near = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ soft) => {
     const t = Math.max(0, Math.min(1, 1 - Math.max(low - v, v - high) / (soft * k)))
     return t * t * (3 - 2 * t)
@@ -429,7 +416,7 @@ export function spineLabel(cover, album, w = 128) {
       const edge = Math.min(u, (full - 1) / k - u, v * 1.2, ((h - 1) / k - v) * 1.2)
       const rub = Math.max(0, 1 - edge / (2 + 20 * rubs[xx] ** 2))
       const flake = Math.max(0, blot - 0.74) * 2.2
-      const calm = 1 - 0.8 * along * lettered[xx]
+      const calm = 1 - along * lettered[xx]
       const fade = calm * Math.min(0.85, rub * 0.75 + flake)
       const grain = 1 + calm * (fine * 0.16 + (blot - 0.5) * 0.3 + (broads[xx] - 0.5) * 0.6)
       for (let k = 0; k < 3; k++) px8[i + k] = (px8[i + k] * (1 - fade) + worn[k] * fade) * grain
@@ -439,6 +426,11 @@ export function spineLabel(cover, album, w = 128) {
   }
   g.putImageData(img, 0, 0)
   g.globalCompositeOperation = 'source-atop'
+  // Creases go round the words, not through them.
+  g.beginPath()
+  g.rect(0, 0, full, h)
+  g.rect(full / 2 - px * 0.6, start - px * 0.3, px * 1.2, x - start)
+  g.clip('evenodd')
   for (let crease = 0; crease < 13; crease++) {
     g.strokeStyle = `rgba(${light ? '90,84,74' : '190,186,176'},${0.06 + random() * 0.12})`
     g.lineWidth = (0.6 + random()) * k
@@ -470,15 +462,15 @@ export function fitted(title, fits) {
 
 /**
  * The track list, as ink on the inside of the lid, in the spine's own lettering. Not a picture but
- * three masks: the ink as new in red, the ink that is left in green, the numbers in blue.
+ * two masks: the ink in red, and which of it is the numbers in blue.
  * @param {CanvasImageSource} cover @param {Album} album @param {string[]} titles @param {number} [w] @param {number[]} [quiet] the ones that cannot sound: paler, and struck out
  * @param {number[]} [discs] how many tracks each CD of a double case has: each goes under its name, and its tracks are numbered from 1 @param {boolean} [touch] spread for a finger
- * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds }} how far each line reaches, and the ink of the one that sounds
+ * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }} how far each line reaches, the ink of the one that sounds, and `told`: from the corner of its line, in centimetres, the middle of the mark that takes its number's place
  */
 export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false) {
   const long = isLong(titles.length, discs, touch)
   const numbers = numbersOn(titles.length, discs)
-  const { random, faces: { small: face } } = chances(album.id)
+  const { faces: { small: face } } = chances(album.id)
   const { c, g } = canvas(1, 1)
   let cm = w / PRINT.width
   const fontAt = (/** @type {number} */ cmHigh) => (g.font = face.replace('{s}', (cmHigh * cm).toFixed(1)))
@@ -556,25 +548,12 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
     g.restore()
   }
 
-  const cloud = clouds(random)
-  const wear = size < 0.42 ? 0.5 : 1 // small letters have little to lose
+  // The ink is whole: a list is there to be read, and what is worn is the plastic and the disc.
   const img = g.getImageData(0, 0, c.width, c.height)
   const d = img.data
-  for (let y = 0; y < c.height; y++) {
-    for (let x = 0; x < c.width; x++) {
-      const i = (y * c.width + x) * 4
-      // Letters have no green yet. A symbol brings colours of its own, and its ink is the strongest of them.
-      if (d[i + 1]) [d[i], d[i + 2]] = [Math.max(d[i], d[i + 1], d[i + 2]), 0]
-      if (!d[i]) continue
-      // By its place in the list: a strip ends as the next one begins.
-      const fold = Math.floor(x / folds.width)
-      const [u, v] = [((x - fold * folds.width) * 1408) / folds.width, (Math.max(0, y + (fold * folds.tall - folds.pad) * cm) * 1408) / folds.width]
-      const blot = cloud(u / 7, v / 7) * 0.5 + cloud(u / 2.6 + 5, v / 2.6) * 0.5
-      const flake = Math.max(0, blot - 0.62) * 4.2 * wear
-      const thin = 1 - 0.32 * wear * cloud(u / 80 + 3, v / 55 + 9)
-      // Worn ink is paler, never gone: a hole in a small letter is more to look at than the letter.
-      d[i + 1] = d[i] * Math.max(0.62, thin - flake)
-    }
+  for (let i = 0; i < d.length; i += 4) {
+    // Letters have no green. A symbol brings colours of its own, and its ink is the strongest of them.
+    if (d[i + 1]) [d[i], d[i + 1], d[i + 2]] = [Math.max(d[i], d[i + 1], d[i + 2]), 0, 0]
   }
   g.putImageData(img, 0, 0)
 
@@ -583,7 +562,7 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
   // On black plastic, so light enough to read whatever the cover is.
   let vivid = /** @type {Rgb} */ (colourful ? ink : [255, 226, 178])
   while (luma(vivid) < 0.76) vivid = mix(vivid, [255, 255, 255], 0.08)
-  return { list: c, lengths, vivid, layout, folds }
+  return { list: c, lengths, vivid, layout, folds, told: margin ? { x: margin / cm - size * 0.98, y: first / 2 } : null }
 }
 
 /** Fine hairlines for the plastic: direction in red and green, depth in blue. */

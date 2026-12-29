@@ -62,7 +62,7 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ print: Texture, print2?: Texture, front?: Texture, label: Texture, native: number, blind?: boolean }} Skin `print`: the disc's, or the first disc's; `print2`: the second disc's, in a case of two; `front`: the cover as the booklet's front, in the classic skin; `native`: the pixels the cover really has; `blind`: it has one that could not be seen when this was made
  * @typedef {{ x: number, y: number, width: number, height: number }} Row
  * @typedef {import('./layers.js').Rect} Rect
- * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number, layout: { high: number }, folds: import('./tracklist.js').Folds, slide: { at: number } }} List its lines that stand out: `lit`, three at most; `mark` underlines the third; `slide`: how far down it the lid shows, in centimetres
+ * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number, told: { x: number, y: number } | null, plays: number, beat: number, layout: { high: number, size: number }, folds: import('./tracklist.js').Folds, slide: { at: number } }} List its lines that stand out: `lit`, three at most; `mark` underlines the third; `told`: where the mark of the first is; `plays`: 1 while it sounds and 0 paused; `beat`: seconds that its bars have moved; `slide`: how far down it the lid shows, in centimetres
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
  * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `out`: it is out of the row, over the rest
@@ -457,6 +457,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     uVivid: { value: new Color() },
     uInk: { value: 0 },
     uMark: { value: 0 },
+    uTold: { value: new Vector4() },
+    uBeat: { value: 0 },
     uSlide: { value: new Vector2(0, 1) },
     uFolds: { value: new Vector3(1, 1, 0) },
     uLeaf: { value: new Matrix4() },
@@ -493,7 +495,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).normalize().z > 0.3
   }
   /** @param {List} list @param {number} open */
-  function inkList({ ink, vivid, lit, mark, layout, folds, slide }, open) {
+  function inkList({ ink, vivid, lit, mark, layout, folds, slide, told, plays, beat }, open) {
+    listInk.uTold.value.set(told?.x ?? 0, told?.y ?? (lit[0].rect?.height ?? 0) / 2, layout.size, plays)
+    listInk.uBeat.value = beat
     listInk.uSlide.value.set(slide.at, layout.high).divideScalar(PRINT.height)
     listInk.uFolds.value.set(folds.n, folds.tall / PRINT.height, folds.pad / PRINT.height)
     listInk.uMark.value = mark

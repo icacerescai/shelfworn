@@ -1,8 +1,9 @@
 // A case in the hand, as a person uses it: with more songs than its lid has room for, the list slides with a finger, the wheel, the
 // keys and a controller, without turning the case nor playing a song; a tap plays; the song that sounds is in view as the lid
-// opens; and the help and the menu leave while it is out, with the keys and the controller still opening them. Made-up discs.
+// opens; and the help and the menu leave while it is out, with the keys and the controller still opening them. And every letter reads,
+// with the wear at its highest, and the song that plays is told from one that is paused. Made-up discs.
 //
-//   node tools/long-list.mjs [--only finger,small,large,side,tablet,still,pc,guide] [--shots <folder>] [--card integrated | --gpu]
+//   node tools/long-list.mjs [--only finger,small,large,side,tablet,still,reads,pc,guide] [--shots <folder>] [--card integrated | --gpu]
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -219,6 +220,114 @@ async function withFinger(at, name) {
   await back()
 }
 
+/** How light a colour is, and how well two of them are told apart, as WCAG 2 counts it. @param {number[]} rgb */
+const lightOf = (rgb) => rgb.reduce((sum, v, n) => sum + [0.2126, 0.7152, 0.0722][n] * ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), 0)
+const against = (/** @type {number} */ a, /** @type {number} */ b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+const part = (/** @type {number[]} */ list, /** @type {number} */ of) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * of)]
+const ENOUGH = 4.5
+
+/** Every number, title and name of the open case against what is behind it, with the wear at its highest. @param {At} at @param {string} name */
+async function reads(at, name) {
+  const { ev, page, take, back, until, shoot } = at
+  const seen = async () => sharp(await page.screenshot({ type: 'png' })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const drawn = () => ev(async () => { /** @type {any} */ (window).cds.wake(); await new Promise((then) => setTimeout(then, 600)) })
+  await ev(() => /** @type {any} */ (window).cds.wear.set(1))
+  await take(LONG)
+  // Whose each point of the page is: twice its line, and one more for the title than for the number. What fades at the end says that it goes on, and is not to be read yet.
+  const { whose, wide } = await ev(() => {
+    const { cds } = /** @type {any} */ (window)
+    const [p] = cds.placed()
+    const { layout, told } = cds.state.chosen.list
+    const whose = []
+    for (let y = 0; y < innerHeight; y++) for (let x = 0; x < innerWidth; x++) {
+      const on = cds.stage.onList(p, x + 0.5, y + 0.5)
+      const row = on ? layout.rows.findIndex((/** @type {any} */ r) => on.y >= r.y && on.y < r.y + r.height && on.x >= r.x && on.x < r.x + r.width && r.y + r.height < 10.4) : -1
+      whose.push(row < 0 ? -1 : row * 2 + (on.x > layout.rows[row].x + (told?.x ?? 0.5) + layout.size * 0.6 ? 1 : 0))
+    }
+    return { whose, wide: innerWidth }
+  })
+  for (const theme of ['dark', 'light']) {
+    await ev((theme) => /** @type {any} */ (window).cds.theme.set(theme), theme)
+    await drawn()
+    const { data, info } = await seen()
+    await shoot(`${name}-reads-${theme}`)
+    const grey = (/** @type {number} */ i) => 0.3 * data[i * 3] + 0.59 * data[i * 3 + 1] + 0.11 * data[i * 3 + 2]
+    /** @type {number[][]} */
+    const points = []
+    for (let i = info.width; i < info.width * (info.height - 1); i++) {
+      const id = whose[Math.floor((Math.floor(i / info.width) * wide) / info.width) * wide + Math.floor(((i % info.width) * wide) / info.width)]
+      if (id >= 0) (points[id] ??= []).push(i)
+    }
+    // Most of a line is what is behind it. Its ink is what is inside a stroke, with ink at its four sides, for at the edge of a letter the
+    // screen mixes both; and of that the weakest tenth, so that a letter with holes does not pass by what is left of it.
+    const ratios = points.map((all) => {
+      const ground = part(all.map(grey), 0.5)
+      const far = Math.max(...all.map((i) => Math.abs(grey(i) - ground)))
+      const isInk = (/** @type {number} */ i) => Math.abs(grey(i) - ground) > far * 0.4
+      const lightAt = (/** @type {number} */ i) => lightOf([data[i * 3], data[i * 3 + 1], data[i * 3 + 2]])
+      const inside = all.filter((i) => [i, i - 1, i + 1, i - info.width, i + info.width].every(isInk))
+      const behind = part(all.filter((i) => !isInk(i)).map(lightAt), 0.5)
+      return part(inside.map((i) => against(lightAt(i), behind)), 0.1)
+    }).filter((r) => r !== undefined)
+    assert.ok(ratios.length >= 12, `${name}, ${theme}: only ${ratios.length} numbers and titles were seen`)
+    // The spine: a window goes along it, and the names are where dark and light are farthest apart.
+    const box = await ev(() => { const { cds } = /** @type {any} */ (window); const [x0, y0, x1, y1] = cds.stage.extent([cds.placed()[0]]); return { left: ((x0 + 1) / 2) * innerWidth, right: ((x1 + 1) / 2) * innerWidth, top: ((1 - y1) / 2) * innerHeight, bottom: ((1 - y0) / 2) * innerHeight } })
+    const upright = box.bottom - box.top > box.right - box.left
+    const k = info.width / wide
+    const [long, across] = upright ? [box.right - box.left, box.bottom - box.top] : [box.bottom - box.top, box.right - box.left]
+    /** @type {number[]} */
+    const windows = []
+    for (let from = 0.08; from < 0.9; from += 0.04) {
+      const all = []
+      for (let u = long * from; u < long * (from + 0.06); u += 1 / k) for (let v = across * 0.489; v < across * (upright ? 0.517 : 0.53); v += 1 / k) {
+        const [x, y] = upright ? [box.left + u, box.top + v] : [box.left + v, box.top + u]
+        const i = (Math.round(y * k) * info.width + Math.round(x * k)) * 3
+        all.push(lightOf([data[i], data[i + 1], data[i + 2]]))
+      }
+      windows.push(against(part(all, 0.96), part(all, 0.12)))
+    }
+    const spine = part(windows, 0.7)
+    console.log(`${name}, ${theme}: the list from ${Math.min(...ratios).toFixed(1)} to 1, half of it over ${part(ratios, 0.5).toFixed(1)}; the names on the spine ${spine.toFixed(1)}`)
+    assert.ok(Math.min(...ratios) >= ENOUGH, `${name}, ${theme}: a line has only ${Math.min(...ratios).toFixed(2)} to 1 against what is behind it`)
+    if (gpu) assert.ok(spine >= ENOUGH, `${name}, ${theme}: the names on the spine have only ${spine.toFixed(2)} to 1`)
+  }
+  if (name === 'phone') {
+    // Told apart with no colour: in greys, the line that plays, the same paused, and as it was before.
+    const greys = async () => {
+      const { data, info } = await sharp(await page.screenshot({ type: 'png' })).greyscale().raw().toBuffer({ resolveWithObject: true })
+      const [number, title] = [/** @type {number[]} */ ([]), /** @type {number[]} */ ([])]
+      whose.forEach((id, i) => { if (id >> 1 === 3) (id & 1 ? title : number).push(data[Math.floor(((Math.floor(i / wide) + 0.5) * info.width) / wide) * info.width + Math.floor((((i % wide) + 0.5) * info.width) / wide)]) })
+      return { number, title }
+    }
+    const apart = (/** @type {number[]} */ a, /** @type {number[]} */ b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length
+    for (const theme of ['dark', 'light']) {
+      await ev((theme) => /** @type {any} */ (window).cds.theme.set(theme), theme)
+      await drawn()
+      const none = await greys()
+      for (let n = 0; n < 4; n++) await page.keyboard.press('Tab')
+      await page.keyboard.press('Enter')
+      await until((s) => s.playing && s.sounds === 3, 'the fourth plays')
+      await ev(() => { /** @type {any} */ (window).cds.state.chosen.list.over = -1 })
+      await wait(1500)
+      const plays = await greys()
+      await shoot(`${name}-plays-${theme}`)
+      await page.keyboard.press('Space')
+      await until((s) => !s.playing, 'and is paused')
+      await wait(1500)
+      const paused = await greys()
+      await shoot(`${name}-paused-${theme}`)
+      const found = { 'the line that plays': apart(plays.title, none.title), 'its mark': apart(plays.number, none.number), 'the mark of a pause': apart(paused.number, plays.number), 'the line that is paused': apart(paused.title, plays.title) }
+      console.log(`${name}, ${theme}: in greys, of 255: ${Object.entries(found).map(([what, by]) => `${what} ${by.toFixed(0)}`).join(', ')}`)
+      for (const [what, by] of Object.entries(found)) assert.ok(by >= 5, `${name}, ${theme}: ${what} is not told without its colour: ${by.toFixed(1)}`)
+      await back()
+      await ev(() => { const { cds } = /** @type {any} */ (window); cds.now.albumId = ''; cds.now.trackId = null })
+      await take(LONG)
+      await ev(() => { /** @type {any} */ (window).cds.state.chosen.list.slide.to(0, true) })
+      await drawn()
+    }
+  }
+}
+
 /** @type {Record<string, () => Promise<void>>} */
 const CHECKS = {
   async finger() {
@@ -255,6 +364,12 @@ const CHECKS = {
       assert.ok(s.at > 3 && s.at < 6.5, `the finger went 5 cm and the list ${s.at}`)
     } finally { await at.close() }
   },
+  async reads() {
+    for (const [name, size] of Object.entries({ phone: { phone: true, width: 393, height: 873, scale: 2 }, pc: { width: 1440, height: 810, scale: 2 } })) {
+      const at = await open(size)
+      try { await reads(at, name) } finally { await at.close() }
+    }
+  },
   async pc() {
     const at = await open({ width: 1440, height: 810 })
     const { page, now, until, onPage, take, back, shoot } = at
@@ -286,9 +401,10 @@ const CHECKS = {
       s = await until((s) => s.at > 0 && s.at === s.goal, 'the list follows the line of the keys')
       assert.ok(s.over >= 18 && rowIn(s, s.over), `the line of the keys, ${s.over}, is in view`)
       const { over: row } = s
-      await page.keyboard.press('Enter')
-      s = await until((s) => s.sounds >= 0, 'Enter plays it')
-      assert.equal(s.sounds, row)
+      // The first that is asked for: these songs have no sound in them, so each one ends at once and the next one comes.
+      const [asked] = await Promise.all([page.waitForRequest((r) => r.url().includes('/api/audio/')), page.keyboard.press('Enter')])
+      const ids = await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.list.tracks.map((/** @type {any} */ t) => t.id))
+      assert.equal(ids.indexOf(new URL(asked.url()).pathname.split('/').at(-1)), row, 'Enter plays another song than its line')
       await shoot('pc-keys')
       // The help and the menu, by their keys, though their buttons are away.
       await page.keyboard.press('o')

@@ -390,9 +390,9 @@ let making = 0
 
 /** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin, keeps?: boolean, sum?: number, unseen?: boolean, of?: string }, glimpsed?: (glimpse: import('./glimpses.js').Glimpse | null) => void) => Promise<import('./kept.js').Prints & { blind: boolean, same?: boolean, took: Record<string, number> }>} */
 const paint = painters.order
-/** How many pixels across a list is painted: letters twice as large as those of a short one need fewer, and there are more of them. @param {List['tracks']} tracks */
-const listWide = (tracks) => (isLong(tracks.length, discsOf(tracks).map((d) => d.count), handheld) ? 1024 : 1408)
-/** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds }>} */
+/** How many pixels across a list is painted: never fewer than the lid has on the screen. Letters twice as large as those of a short one need no more than that, and there are more of them. @param {List['tracks']} tracks */
+const listWide = (tracks) => (isLong(tracks.length, discsOf(tracks).map((d) => d.count), handheld) && canvas.clientWidth * devicePixelRatio < (handheld ? 1165 : 2800) ? 1024 : 1408)
+/** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }>} */
 const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld})
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
@@ -695,7 +695,7 @@ giveChances()
 /**
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
  * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: ReturnType<typeof createSlide>, lengths: number[], ink: import('three').Texture,
- *   wide: number, vivid: [number, number, number], mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
+ *   wide: number, vivid: [number, number, number], told: { x: number, y: number } | null, plays: number, beat: number, mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
  * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
  *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
@@ -921,7 +921,11 @@ function lightList(list, albumId, dt) {
   if (lit[2].row !== list.over && list.over >= 0) lit[2] = line(list.over)
   const goals = [sounds >= 0 ? 1 : 0, 0, list.over >= 0 ? 1 : 0]
   const mark = keyboard.used && list.over >= 0 ? 1 : 0
-  let moving = list.mark !== mark
+  // Its bars move while the disc turns, which draws the page anyway: they ask for no picture of their own.
+  if (now.playing && sounds >= 0 && !restful.matches) list.beat = (list.beat + dt) % 600
+  const plays = now.playing ? 1 : 0
+  let moving = list.mark !== mark || (sounds >= 0 && list.plays !== plays)
+  list.plays = toward(list.plays, plays, 8, dt)
   list.mark = toward(list.mark, mark, 14, dt)
   lit.forEach((l, i) => {
     moving ||= l.amount !== goals[i]
@@ -2252,7 +2256,7 @@ async function printList(c) {
     return
   }
   const wide = listWide(tracks)
-  const { ink, lengths, vivid, layout, folds } = await paintList(c.album, tracks, wide)
+  const { ink, lengths, vivid, layout, folds, told } = await paintList(c.album, tracks, wide)
   const sheet = maskTexture(ink, stage.anisotropy)
   // On a phone after the case has come: under its lid nobody misses it, and its texture is the largest.
   if (handheld && !c.opening) await new Promise((resolve) => setTimeout(resolve, 900))
@@ -2262,7 +2266,7 @@ async function printList(c) {
     return sheet.dispose()
   }
   const none = () => ({ row: -1, rect: null, amount: 0 })
-  c.list = { tracks, layout, folds, slide: createSlide(layout.high, PRINT.height), lengths, ink: sheet, wide, vivid, mark: 0, lit: [none(), none(), none()], over: -1 }
+  c.list = { tracks, layout, folds, slide: createSlide(layout.high, PRINT.height), lengths, ink: sheet, wide, vivid, told, plays: now.playing ? 1 : 0, beat: 0, mark: 0, lit: [none(), none(), none()], over: -1 }
   if (c.opening) toSounding(c.list, c.album.id)
   tellQuiet(c)
   wake()
