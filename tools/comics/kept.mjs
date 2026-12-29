@@ -16,7 +16,7 @@ import sharp from 'sharp'
 import { SHOW_CHOSEN } from '../made-phone.mjs'
 import { countCard } from '../processes.mjs'
 import { zipOf } from '../reader/zip.mjs'
-import { openApp, wait } from './app.mjs'
+import { comicsCome, openApp, wait } from './app.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '90' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' }, detail: { type: 'boolean' } } })
 const VOLUMES = Number(values.volumes)
@@ -85,7 +85,7 @@ try {
         await page.waitForSelector(SHOW_CHOSEN)
         await page.click(SHOW_CHOSEN)
       }
-      await until(`cds.comics?.items.length === ${VOLUMES}`)
+      await comicsCome(page, where, VOLUMES)
       await cds('cds.tutorial?.skip()')
       const ready = "cds.collection === 'comics' && cds.shown() && cds.comics.state().ready && !cds.comics.state().coming"
       // The fine disc print is useful on the music shelf but has no use on a shelf of volumes only.

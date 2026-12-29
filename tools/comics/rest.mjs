@@ -12,7 +12,7 @@ import process from 'node:process'
 import sharp from 'sharp'
 import { SHOW_CHOSEN } from '../made-phone.mjs'
 import { zipOf } from '../reader/zip.mjs'
-import { openApp, wait } from './app.mjs'
+import { comicsCome, openApp, wait } from './app.mjs'
 import { makeComics } from './made.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-rest-'))
@@ -78,11 +78,7 @@ try {
           await page.waitForSelector(SHOW_CHOSEN)
           await page.click(SHOW_CHOSEN)
         }
-        // GitHub's machines can take long to list a folder: of 200 times, 198 were under 6 s and two took 20 and 24.
-        await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 20, { timeout: 60000, polling: 50 }).catch(async (error) => {
-          const got = await page.evaluate(() => JSON.stringify({ volumes: /** @type {any} */ (window).cds.comics?.items.length ?? null, says: document.querySelector('#comics .says')?.textContent, open: [...document.querySelectorAll('dialog[open]')].map((d) => d.id) }))
-          throw new Error(`${where}: ${name}: its volumes did not come: ${got}`, { cause: error })
-        })
+        await comicsCome(page, `${where}: ${name}`, 21)
         await page.evaluate((to) => /** @type {any} */ (window).cds.showCollection(to), to)
         await until(`cds.collection === '${to}' && cds.comics.state().coming > 0 && window.asked > 0`)
         if (then === 'disc') {
