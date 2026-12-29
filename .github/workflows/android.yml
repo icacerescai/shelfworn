@@ -23,13 +23,17 @@ on:
         description: Only what goes wrong with a large collection, a large book, no memory, no space and other sounds.
         type: boolean
         default: false
+      sound:
+        description: Only whether the music comes back as it was after a hand and after other sounds.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa && !inputs.sound }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -65,7 +69,7 @@ jobs:
 
   # Updating from inside the app: two debug builds, with a key of this run only.
   inside:
-    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa && !inputs.sound }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -107,7 +111,7 @@ jobs:
 
   # Its Kotlin half, on a telephone.
   native:
-    if: ${{ !inputs.folder && !inputs.qa }}
+    if: ${{ !inputs.folder && !inputs.qa && !inputs.sound }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -155,7 +159,7 @@ jobs:
   # The app itself, as people will have it but for the key, which is of this run only and goes nowhere: from the first folder,
   # with many discs, and all that is heard, with a few. And put over the version people have.
   walk:
-    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa && !inputs.sound }}
     strategy:
       fail-fast: false
       matrix:
@@ -361,5 +365,50 @@ jobs:
         with:
           name: android-qa-${{ matrix.part }}
           path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What the telephone sounds like after the disc was turned, after other sounds and after another way out. By hand.
+  sound:
+    if: ${{ inputs.sound }}
+    strategy:
+      fail-fast: false
+      matrix:
+        android: [30, 36]
+        test: [turnedBackAndLetGo, turnedBackAtTheBorder, hiddenRightAfter, anotherSoundInTheMiddle, 'manySoundsInARow,dev.shelfworn.android.SoundTest#theCableLosesContact', 'anotherWayOut,dev.shelfworn.android.SoundTest#theSoundOfAndroidStartsAgain']
+    env: { ANDROID: '${{ matrix.android }}' }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - run: node tools/android-tones.mjs
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests '*PassTest'
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - name: What it sounds like
+        working-directory: android
+        run: ./gradlew --console=plain :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=dev.shelfworn.android.SoundTest#${{ matrix.test }}"
+      - name: What was heard
+        if: ${{ always() }}
+        run: find android/app/build/outputs -name sound.txt -exec cat {} + || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: sound-${{ matrix.android }}-${{ strategy.job-index }}
+          path: |
+            android/app/build/reports/
+            android/app/build/outputs/androidTest-results/
+            android/app/build/outputs/connected_android_test_additional_output/
           if-no-files-found: ignore
           retention-days: 14
