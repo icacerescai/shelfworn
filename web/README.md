@@ -24,6 +24,7 @@ The four before the last open the installed Chrome, hidden and muted, and refuse
 
 - `static/share.jpg`: what is seen when the address is shared. `node web/tools/clean-brand.mjs --share` draws it (and `docs/readme/comics.jpg`) from the app's real 3D stage with made-up covers.
 - `discord.html`: shelfworn.dev/discord, the short address of the Discord. Discord gives no picture for an invitation, so this page has its own card, `static/discord.jpg`, and `app/discord.js` takes whoever opens it to the invitation at once. It is a script and not a refresh in the page, because some of what reads cards follows a refresh and would end at Discord. Without scripts there is the button. `--share` draws that picture too, and `--only=discord` only that one. If the invitation changes, it is only in the button.
+- `static/google7450c9bd884d9220.html`: Google's proof that the site is ours, for Search Console. It goes to the root as it is, and it is public. Do not change it, rename it or take it out: Google looks again from time to time.
 - `docs/launch-screenshots/`: the page without 3D and its 404, on a computer and on a telephone. `node web/tools/launch.mjs` draws them.
 
 ## Sound and vibration
