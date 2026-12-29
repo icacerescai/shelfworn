@@ -4,7 +4,7 @@ import { waitFromOutside } from '../tools/browser.mjs'
 
 /** A page that only answers whether what is waited for has come. @param {() => boolean | Promise<boolean>} come */
 function pageThat(come) {
-  const page = /** @type {any} */ ({ setDefaultNavigationTimeout() {}, goto: async () => null, reload: async () => null, evaluate: async () => come() })
+  const page = /** @type {any} */ ({ setDefaultNavigationTimeout() {}, goto: async () => null, reload: async () => null, evaluate: async () => come(), evaluateOnNewDocument: async () => {} })
   waitFromOutside(page)
   return /** @type {import('puppeteer-core').Page} */ (page)
 }
