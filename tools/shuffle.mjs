@@ -431,8 +431,19 @@ try {
         return e
       })
       await wait(400)
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window)
+        w.tapped = []
+        for (const what of ['touchstart', 'touchend', 'touchcancel', 'click', 'scroll']) addEventListener(what, (e) => w.tapped.push([what, Math.round(e.timeStamp), e.target instanceof Element ? e.target.outerHTML.slice(0, 60) : '']), { capture: true, passive: true })
+      })
       await /** @type {import('puppeteer-core').ElementHandle<Element>} */ (row).tap()
-      await at.until((s) => s.mode === 'all', 'a finger chooses all the music')
+      await at.until((s) => s.mode === 'all', 'a finger chooses all the music').catch(async (error) => {
+        console.error('what the finger did', JSON.stringify(await page.evaluate(() => {
+          const row = document.querySelector('#menu .shuffle-row')
+          return { events: /** @type {any} */ (window).tapped, open: /** @type {HTMLDialogElement} */ (document.getElementById('menu')).open, box: row?.getBoundingClientRect(), pressed: row?.querySelector('[aria-pressed=true]')?.textContent }
+        })))
+        throw error
+      })
       await wait(300)
       await at.shot('phone-menu')
       step('telephone: a finger takes a disc and shuffles all the music; the button covers no other control')
