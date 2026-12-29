@@ -59,6 +59,7 @@ import { VIEWS } from './views/index.js'
 import { ENTER, GUIDE } from './views/pose.js'
 import { decadeIn, languageFor, WORDS } from './words.js'
 import { createWear } from './worn.js'
+import { createWaits, saysWhile } from './waits.js'
 
 /** @typedef {import('./art.js').Album} Album */
 /** @typedef {import('./stage.js').Placed} Placed */
@@ -77,6 +78,7 @@ const answer = async (what, signal) => {
 let language = languageFor(remember('language') ?? navigator.language)
 let words = WORDS[language]
 document.documentElement.lang = language
+signature?.says(words.comics_opening)
 /** Lifts the signature, and waits until it has gone: what is to be decided or said is not shown over it. */
 async function uncovered() {
   signature?.ready()
@@ -113,6 +115,10 @@ if (config.comics && (!albums.length || wished() !== 'music')) {
     await new Promise((resolve) => setTimeout(resolve, 150))
   } while (!albums.length || performance.now() - from < 2500)
 }
+signature?.brings([
+  ...albums.filter((a) => a.hasCover).map(({ id }) => ({ id, url: `/api/cover/${id}` })),
+  ...(toldComics?.shelf ?? []).map(({ id }) => ({ id, url: `/api/comic/${id}/0` }))
+])
 if (!albums.length && !toldComics?.volumes) {
   document.body.classList.remove('bare')
   // Nothing to show yet: where the music is comes first, and then the page starts again.
@@ -2060,9 +2066,16 @@ function speak(to) {
   wake()
 }
 
+const listWaits = createWaits(() => words.comics_opening)
+/** A lid that opens on a list that is still on its way says so. */
+function sayList() {
+  const c = state.chosen
+  listWaits.wait(Boolean(c?.opening && c.listing && !c.list))
+}
 /** The window's title. Writing it can hold the picture for a tenth of a second, so it waits until nothing moves. */
 let caption = ''
 function controls() {
+  sayList()
   const c = state.chosen
   const volume = inHand()
   // Others came: they are shown, whatever brought them.
@@ -2253,10 +2266,12 @@ function takeReady(album) {
 async function printList(c) {
   if (c.list || c.listing) return
   c.listing = true
+  sayList()
   /** @type {List['tracks']} */
   const tracks = await answer(`/api/tracks/${c.album.id}`).catch((error) => (console.error(error), []))
   if (!tracks.length) {
     c.listing = false
+    sayList()
     if (state.chosen === c && c.opening) notices.wrong('list', () => words.list_failed)
     return
   }
@@ -2272,6 +2287,7 @@ async function printList(c) {
   }
   const none = () => ({ row: -1, rect: null, amount: 0 })
   c.list = { tracks, layout, folds, slide: createSlide(layout.high, PRINT.height, layout.rows[0]?.y), lengths, ink: sheet, wide, inks, rolls: 0, told, plays: now.playing ? 1 : 0, bars: createBars(), slid: -Infinity, mark: 0, lit: [none(), none(), none()], over: -1 }
+  sayList()
   if (c.opening) toSounding(c.list, c.album.id)
   tellQuiet(c)
   wake()
@@ -4253,9 +4269,8 @@ const comicFolders = () => openComicFolders(words, {
   told: (told) => { if (told.version !== comicsVersion) void comicsNow(comicsVersion).then(takeComics).catch(() => {}) },
   async shown() {
     settings.close() // they are seen where they are
-    await comicsNow(comicsVersion).then(takeComics).catch(() => {})
     // Somebody else may have been told of them before, and be still bringing them.
-    await onTheWay.catch(() => {})
+    await saysWhile(words.comics_opening, comicsNow(comicsVersion).then(takeComics).catch(() => {}).then(() => onTheWay).catch(() => {}))
     if (collection === 'music') showCollection(mediaNow().includes('comics') ? 'comics' : 'books')
   }
 })
@@ -4550,6 +4565,7 @@ if (left && rows.placeOf(left) >= 0) {
   void goBackTo(left)
 }
 begun = true
+signature?.seen()
 void signature?.over.then(() => {
   reached('signature left')
   state.since = restful.matches ? 60 : 0
