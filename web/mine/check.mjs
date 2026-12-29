@@ -276,7 +276,17 @@ if (does('desk')) {
     await Promise.all([page.waitForNavigation({ timeout: SLOW }), app.$eval('#help .in-app button', (e) => { setTimeout(() => /** @type {HTMLElement} */ (e).click()) }).catch(() => {})])
     await until(page, 'main', t.choose)
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['language'])
-    assert.deepEqual(await kept(), ['mine'], 'something of the shelf is still kept') // the page makes its own again, empty
+    // The page is making its own store again, and it may not be there yet. It has to be empty.
+    assert.deepEqual((await kept()).filter((name) => name !== 'mine'), [], 'something of the shelf is still kept')
+    assert.deepEqual(await page.evaluate(() => new Promise((done, failed) => {
+      const asked = indexedDB.open('mine', 1)
+      asked.onupgradeneeded = () => asked.result.createObjectStore('shelf')
+      asked.onerror = () => failed(asked.error)
+      asked.onsuccess = () => {
+        const has = asked.result.transaction('shelf').objectStore('shelf').get('shelf')
+        has.onsuccess = () => { asked.result.close(); done(has.result?.roots ?? []) }
+      }
+    })), [], 'the folder is still kept')
     ok('forgotten: it is the first day again')
     quiet(v)
     ok('it asked nobody for anything but its own files')
