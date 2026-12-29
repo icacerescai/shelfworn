@@ -333,8 +333,10 @@ export function spineLabel(cover, album, w = 128) {
   const k = w / 128 // the same wear at any size
   const h = Math.round(w * SPINE_TALL)
   const full = album.discs === 2 ? Math.round(w * DOUBLE_SPINE) : w // the lettering is as large on both
+  // Its colours are those of what is seen of the cover here, and not of what is left out.
+  const { x, y, side: seen } = squareOf(cover.width, cover.height)
   const small = canvas(48, 48)
-  small.g.drawImage(cover, 0, 0, 48, 48)
+  small.g.drawImage(cover, x, y, seen, seen, 0, 0, 48, 48)
   const { paper, title, artist } = spineInks(small.g.getImageData(0, 0, 48, 48).data)
   const { c, g } = canvas(full, h)
   g.fillStyle = css(paper)
@@ -342,9 +344,8 @@ export function spineLabel(cover, album, w = 128) {
   // A record with no cover has no picture either: one made up would only be its name again.
   const art = album.hasCover ? full : 0
   if (art) {
-    const { x, y, side } = squareOf(cover.width, cover.height)
     g.imageSmoothingQuality = 'high'
-    g.drawImage(cover, x, y, side, side, 0, 0, art, art)
+    g.drawImage(cover, x, y, seen, seen, 0, 0, art, art)
   }
 
   // The lettering runs down the spine, as on a disc made for shelves read with the head tilted right.

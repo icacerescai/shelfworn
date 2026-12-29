@@ -59,3 +59,12 @@ test('the artist is in the other colour of the cover, if it has one', () => {
   assert.equal(order(spineInks(picture([blue, 85], [yellow, 15])).paper)[0], 2)
   assert.equal(order(spineInks(picture([blue, 100])).artist)[0], 2, 'blue, with nothing else')
 })
+
+test('the paper of a spine is of a colour that the cover has: not a brown from its cream, nor an olive if it has a red', () => {
+  const cream = /** @type {Rgb} */ ([255, 244, 194]), green = /** @type {Rgb} */ ([44, 122, 75])
+  assert.equal(order(spineInks(picture([cream, 70], [green, 30])).paper)[0], 1, 'green, though there is more cream')
+  const { paper } = spineInks(picture([cream, 100]))
+  assert.ok(Math.max(...paper) - Math.min(...paper) < 22, `cream with nothing else is nearly a grey: ${paper.map(Math.round)}`)
+  const red = spineInks(picture([[246, 196, 69], 60], [[122, 46, 18], 25], [[240, 138, 36], 15])).paper
+  assert.ok(red[0] > red[1] * 1.8, `the red of a yellow cover: ${red.map(Math.round)}`)
+})
