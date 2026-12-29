@@ -44,7 +44,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 | **General** | El idioma, English o Español. *Carpetas de música*, con las búsquedas en internet, y *Carpetas de cómics y libros*. Los archivos que no se pudieron abrir, cuando hay. |
 | **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. *Fondo*: *Liso* o *Cuarto*, un cuarto fuera de foco detrás del estante que toma el color de la tapa que está adelante. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el celular saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Sonido** | *Efectos de sonido* sí o no, los de la apertura y los de moverse, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
-| **Lectura** | La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tenés cómics o libros. |
+| **Lectura** | *Lado de lectura*, para lo que todavía no empezaste. La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tenés cómics o libros. |
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
 | **Actualizaciones** | *Buscar una versión nueva*, y *Buscar versiones nuevas una vez al día*, sí o no. |
 | **Apoyar** | Un enlace para apoyar Shelfworn. |
@@ -76,12 +76,12 @@ Elegí *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambiás cualquiera 
 
 **Dos estilos de caja**, en *Ajustes*, en *Apariencia*. *Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es el librillo del frente y sus temas están impresos adentro; el disco lleva su propio arte oficial de CD si Cover Art Archive lo tiene — buscando también en otras ediciones en CD del mismo álbum cuando la edición encontrada no lo tiene, nunca vinilos, casetes ni DVD —, y si no es plateado liso (también en un álbum doble cuando no es seguro a qué disco pertenece una imagen). [Más sobre los aspectos](skins.md) (en inglés).
 
-**Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Tocá un disco o un tema de cualquiera, o cambiá de disco con L2/R2 (LT/RT) en un gamepad.
+**Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Tocá un disco o un tema de cualquiera, o, con un gamepad, bajá por la lista de temas hasta el segundo disco.
 
 ## Controles
 
 Todo se puede hacer con el teclado, el mouse o un gamepad. La misma lista está en *Ajustes*, en *Controles*, y `?` la muestra.
-Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, Re Pág y Av Pág, o la cruceta o palanca derecha del gamepad.
+Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, Re Pág y Av Pág, o la cruceta del gamepad.
 
 ### Teclado
 
@@ -128,17 +128,17 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 
 | Botón | Qué hace |
 | --- | --- |
-| Cruceta o palanca izquierda | Recorrer los discos (en Sueltos, en las dos direcciones); elegir temas, o moverse en la letra y el menú |
+| Cruceta o palanca izquierda | Moverse: por los discos (en Sueltos en las dos direcciones), los temas de una caja abierta, los versos al lado de una caja y el menú |
 | ✕ / A | Elegir |
-| ○ / B | Volver |
+| ○ / B | Cancelar o volver |
 | □ / X | Reproducir o pausar |
-| △ / Y | Mostrar u ocultar la letra |
-| L1 R1 / LB RB | Cambiar la vista, o la sección en *Ajustes* |
-| L2 R2 / LT RT | Tema anterior o siguiente; con una caja de dos discos abierta y el aleatorio en No, cambiar de CD |
-| Options / ≡ | Abrir el menú |
-| Create / View | Elegir un verso |
-| L3 R3 / botones de las palancas | Alejar, acercar |
-| Palanca derecha | Girar la caja; con zoom, mover la imagen |
+| Options / ≡ | Abrir el menú; en el lector, su barra |
+| L1 R1 / LB RB | Cambiar la vista; en *Ajustes*, la sección; al leer, la página |
+| L2 R2 / LT RT | Cambiar entre Todo, Música, Cómics y Libros; al leer, pasar páginas de corrido |
+| Palanca derecha, arriba y abajo | Volumen |
+| Palanca derecha, a los lados | Girar la caja o el tomo que sacaste |
+
+Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. El tamaño de la imagen está en *Ajustes*, en *Apariencia*, y en un lector *Acercar* es un botón de su barra. Un empujón en diagonal de la palanca derecha hace una sola cosa: la dirección que gana se mantiene hasta que la palanca descansa. △ / Y, Create / View y los botones de las palancas no hacen nada.
 
 ## Tus archivos y tu conexión
 
@@ -161,6 +161,8 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
 
 **Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los EPUB de texto se abren en un lector con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas, los PDF y los cómics se abren página por página con zoom, luz cálida y sonido del papel. Con un tomo en la mano, el menú permite decir si su serie tiene tapa blanda o dura. El manga y las novelas pueden tener papel crema. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
+
+**De qué lado se lee.** *Lado de lectura*, en *Ajustes*, en *Lectura*, lo dice para lo que todavía no empezaste: *Automático* (lo que dice el archivo o su carpeta, y cuando ninguno lo dice, Shelfworn pregunta), *De izquierda a derecha* o *De derecha a izquierda*. Para cambiar lo que estás leyendo, usá el botón de la flecha en la barra del lector, o *Lado de lectura* dentro de *Letra* en un libro de texto. Shelfworn lo recuerda para toda la serie. Los toques, las flechas, los deslizamientos, el gamepad y el giro de la página lo siguen.
 
 <details>
 <summary><b>Cómo sabe qué disco es cada uno</b></summary>

@@ -55,15 +55,15 @@ Press `O` (or Options on a gamepad) for the menu: what plays, the view and the o
 
 ## Two discs, one case
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/9-double-en-dark.svg"><img src="docs/readme/9-double-en-light.svg" width="100%" alt="A case of two discs. It opens like any other, with one list of tracks for each disc. The first tray swings out, and both discs are seen at once. A click on the second disc plays it, and the L2 key of the pad changes to the first."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/9-double-en-dark.svg"><img src="docs/readme/9-double-en-light.svg" width="100%" alt="A case of two discs. It opens like any other, with one list of tracks for each disc. The first tray swings out, and both discs are seen at once. A click on the second disc plays it, and the D-pad of a gamepad goes up the list to the first."></picture>
 
-An album with a `CD1` and a `CD2` is one case, with a list of tracks for each disc. Open it and the second tray swings out, so both discs are seen at once. Click the one you want, or change with L2 and R2 on a gamepad.
+An album with a `CD1` and a `CD2` is one case, with a list of tracks for each disc. Open it and the second tray swings out, so both discs are seen at once. Click the one you want, or on a gamepad go down the list to the second.
 
 ## Play it from the sofa
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-pad-en-dark.svg"><img src="docs/readme/10-pad-en-light.svg" width="100%" alt="A gamepad and what its buttons do: Options opens the menu, L1 and R1 change the view or the section, L2 and R2 change the track or the CD, the D-pad browses, the face buttons choose, go back, play or pause, and show the lyrics, and the sticks turn the case and zoom."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-pad-en-dark.svg"><img src="docs/readme/10-pad-en-light.svg" width="100%" alt="A gamepad and what its buttons do: Options opens the menu, L1 and R1 change the view or the section, L2 and R2 change between all, music, comics and books, the D-pad and the left stick move, the face buttons choose, go back, and play or pause, and the right stick is the volume, or sideways turns the case."></picture>
 
-Plug in a gamepad and it works: no setting to change. Options opens the menu, and the buttons are named as on your pad (Sony or Xbox). [All the buttons and keys](docs/guide.md#controls).
+Plug in a gamepad and it works: no setting to change. It takes few buttons: Options opens the menu, and the rest is there. They are named as on your pad (Sony or Xbox). [All the buttons and keys](docs/guide.md#controls).
 
 ## Get it
 

@@ -8,9 +8,12 @@ import { WORDS } from '../src/words.js'
 import { PRESETS } from '../src/video.js'
 
 test('controller vendors select the right button labels', () => {
-  assert.deepEqual(controllerLabels('Wireless Controller (Vendor: 054c Product: 0ce6)'), { left: 'L1', right: 'R1', accept: '✕', back: '○', extra: '□ △', menu: 'Options', view: 'Create', stickLeft: 'L3', stickRight: 'R3' })
-  assert.deepEqual(controllerLabels('Xbox (Vendor: 045e)'), { left: 'LB', right: 'RB', accept: 'A', back: 'B', extra: 'X Y', menu: '≡', view: 'View', stickLeft: 'LS', stickRight: 'RS' })
-  assert.deepEqual(controllerLabels('unknown'), { left: 'L', right: 'R', accept: '1', back: '2', extra: '3 4', menu: 'Menu', view: '9', stickLeft: 'L3', stickRight: 'R3' })
+  assert.deepEqual(controllerLabels('Wireless Controller (Vendor: 054c Product: 0ce6)'), { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', menu: 'Options' })
+  const xbox = { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', menu: '≡' }
+  assert.deepEqual(controllerLabels('Xbox (Vendor: 045e)'), xbox)
+  // What Windows says of an Xbox pad names no maker.
+  assert.deepEqual(controllerLabels('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), xbox)
+  assert.deepEqual(controllerLabels('unknown'), { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', menu: 'Menu' })
 })
 
 test('one mark of the brand at a time, none under the white border, and no live blur where it costs', () => {
@@ -171,6 +174,7 @@ function makeHarness({ narrow = false } = {}) {
     createElement: (/** @type {string} */ tag) => new FakeElement(tag),
     createElementNS: (/** @type {string} */ _ns, /** @type {string} */ tag) => new FakeElement(tag),
     querySelector: (/** @type {string} */ sel) => (sel === '#views' ? views : null),
+    querySelectorAll: (/** @type {string} */ sel) => (sel === 'dialog[open]' ? [panel, window_].filter((e) => e.open) : []),
     addEventListener: docEvents.addEventListener.bind(docEvents),
     removeEventListener: docEvents.removeEventListener.bind(docEvents)
   }
@@ -509,3 +513,192 @@ test('what is under the medium follows it: its controls and its orders', () => {
   }
 })
 
+
+/** A pad that is not there, read by the menu one picture at a time. @param {ReturnType<typeof makeHarness>} h */
+function simulatedPads(h) {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  /** @type {any[]} */
+  let pads = []
+  /** @type {FrameRequestCallback[]} */
+  let frames = []
+  let time = 0
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => pads } })
+  globalThis.requestAnimationFrame = (fn) => frames.push(fn)
+  const pad = (/** @type {string} */ id, index = 0) => ({ id, index, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) })
+  const step = (ms = 16) => {
+    time += ms
+    const now = frames
+    frames = []
+    for (const fn of now) fn(time)
+  }
+  return {
+    pad, step,
+    plug(/** @type {any[]} */ ...them) {
+      pads = them
+      for (const each of them) h.winEvents.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: each }))
+    },
+    /** Down for one picture, and up in the next. */
+    press(/** @type {any} */ who, /** @type {number} */ i) {
+      who.buttons[i] = { pressed: true, value: 1 }
+      step()
+      who.buttons[i] = { pressed: false, value: 0 }
+      step()
+    },
+    restore: () => Object.defineProperty(globalThis, 'navigator', /** @type {PropertyDescriptor} */ (before))
+  }
+}
+
+/** The page a pad asks things of, with what it asked. */
+function asked() {
+  /** @type {string[]} */
+  const called = []
+  let reading = false
+  const state = {
+    playing: false, sounds: 'Album · Artist', place: null, seeks: false, level: 0.5, muted: false, video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
+    zoom: 1, zoomed: false, full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1, lyrics: false, folders: true, reports: true, language: 'en',
+    medium: 'all', collection: 'all', media: ['all', 'music', 'comics']
+  }
+  const page = {
+    act: {}, video: {}, now: () => state,
+    gamepad: (/** @type {string} */ action) => void called.push(action),
+    changeView: (/** @type {number} */ by) => void called.push(`view ${by}`),
+    changeMedium: (/** @type {number} */ by) => void called.push(`medium ${by}`),
+    volumeBy: (/** @type {number} */ by) => void called.push(`volume ${by}`),
+    camera: (/** @type {number} */ x) => void called.push(x > 0 ? 'turn right' : 'turn left'),
+    reading: () => reading
+  }
+  return { page, called, read: (/** @type {boolean} */ on) => { reading = on }, since: () => called.splice(0) }
+}
+
+/** @param {(rig: { h: ReturnType<typeof makeHarness>, pads: ReturnType<typeof simulatedPads>, menu: any, settings: any } & ReturnType<typeof asked>) => void} run */
+function withPads(run) {
+  const h = makeHarness()
+  const pads = simulatedPads(h)
+  try {
+    const rig = asked()
+    const { menu, settings, speak } = h.both(rig.page)
+    speak(WORDS.en)
+    run({ h, pads, menu, settings, ...rig })
+  } finally {
+    pads.restore()
+    h.restore()
+  }
+}
+
+for (const id of ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'Xbox 360 Controller (XInput STANDARD GAMEPAD)']) test(`on the shelf each button does one thing: ${id.split(' ')[0]}`, () => withPads(({ pads, h, since }) => {
+  const one = pads.pad(id)
+  pads.plug(one)
+  pads.step()
+  since()
+  const does = (/** @type {number} */ i) => {
+    pads.press(one, i)
+    return since()
+  }
+  assert.deepEqual([12, 13, 14, 15].map(does), [['up'], ['down'], ['left'], ['right']])
+  assert.deepEqual([4, 5].map(does), [['view -1'], ['view 1']])
+  assert.deepEqual([6, 7].map(does), [['medium -1'], ['medium 1']])
+  assert.deepEqual([0, 1, 2].map(does), [['choose'], ['back'], ['play']])
+  assert.deepEqual([3, 8, 10, 11, 16].map(does), [[], [], [], [], []], 'the others have nothing to do')
+  one.axes = [-0.9, 0, 0, 0]
+  pads.step()
+  one.axes = [0, 0, 0, 0]
+  pads.step()
+  assert.deepEqual(since(), ['left'], 'the left stick only moves')
+  pads.press(one, 9)
+  assert.equal(h.panel.open, true)
+}))
+
+test('in the menu the shoulders and triggers mean the same, and in Settings the shoulders change the section', () => withPads(({ pads, h, settings, since }) => {
+  const one = pads.pad('Vendor: 054c')
+  pads.plug(one)
+  pads.step()
+  pads.press(one, 9)
+  since()
+  for (const i of [5, 4, 7, 6, 2]) pads.press(one, i)
+  assert.deepEqual(since(), ['view 1', 'view -1', 'medium 1', 'medium -1', 'play'])
+  assert.equal(h.panel.open, true)
+  pads.press(one, 9)
+  assert.equal(h.panel.open, false)
+  settings.open('appearance')
+  since()
+  for (const i of [5, 7, 6]) pads.press(one, i)
+  assert.deepEqual(since(), [], 'nothing changes on the shelf behind Settings')
+  pads.press(one, 2)
+  assert.deepEqual(since(), ['play'], 'Square plays and pauses here too')
+  pads.press(one, 1)
+  assert.equal(h.window.open, false)
+}))
+
+test('the right stick is the volume everywhere, and sideways it turns what is in the hand', () => withPads(({ pads, h, read, since }) => {
+  const one = pads.pad('Vendor: 054c')
+  pads.plug(one)
+  pads.step()
+  since()
+  const push = (/** @type {number} */ x, /** @type {number} */ y) => {
+    one.axes = [0, 0, x, y]
+    pads.step()
+    const did = since()
+    one.axes = [0, 0, 0, 0]
+    pads.step()
+    since()
+    return did
+  }
+  assert.deepEqual(push(0.3, -0.9), ['volume 1'])
+  assert.deepEqual(push(0, 0.9), ['volume -1'])
+  assert.deepEqual(push(-0.9, 0.3), ['turn left'])
+  pads.press(one, 9)
+  assert.deepEqual(push(0.9, 0), [], 'nothing is turned behind the menu')
+  assert.deepEqual(push(0, -0.9), ['volume 1'])
+  pads.press(one, 9)
+  assert.equal(h.panel.open, false)
+  read(true)
+  since()
+  assert.deepEqual(push(0, -0.9), ['volume 1'], 'while reading too')
+  assert.deepEqual(push(0.9, 0), [])
+  for (const i of [0, 1, 2, 4, 5, 6, 7, 9, 12]) pads.press(one, i)
+  assert.deepEqual(since(), [], 'the buttons are the reader’s')
+}))
+
+test('a pad that says it is not the standard one moves no volume with what may be a trigger', () => withPads(({ pads, since }) => {
+  const one = Object.assign(pads.pad('Unknown pad'), { mapping: '' })
+  pads.plug(one)
+  pads.step()
+  since()
+  one.axes = [0, 0, 0, -1]
+  for (let n = 0; n < 60; n++) pads.step()
+  assert.deepEqual(since(), [])
+}))
+
+test('with a controller, what sounds can be skipped from the menu over comics and books too', () => withPads(({ pads, h, page }) => {
+  Object.assign(page.now(), { medium: 'comics', collection: 'comics' })
+  const one = pads.pad('Vendor: 054c')
+  pads.plug(one)
+  pads.step()
+  pads.press(one, 9)
+  const hidden = () => h.panel.findAll((e) => e.classList.contains('play-block'))[0].hidden
+  assert.equal(hidden(), false)
+  pads.press(one, 9)
+  page.now().sounds = ''
+  pads.press(one, 9)
+  assert.equal(hidden(), true, 'with nothing that sounds there is nothing to skip')
+}))
+
+test('two pads and a pad pulled out: no press acts twice', () => withPads(({ pads, since }) => {
+  const [one, two] = [pads.pad('Vendor: 054c', 0), pads.pad('Vendor: 045e', 1)]
+  pads.plug(one)
+  pads.step()
+  since()
+  one.buttons[0] = { pressed: true, value: 1 }
+  pads.step()
+  assert.deepEqual(since(), ['choose'])
+  pads.plug(one, two)
+  pads.step()
+  assert.deepEqual(since(), [], 'another one connects while a button is held')
+  two.buttons[0] = { pressed: true, value: 1 }
+  pads.step()
+  assert.deepEqual(since(), [], 'only the first one is listened to')
+  pads.plug(two)
+  pads.step()
+  pads.step()
+  assert.deepEqual(since(), [], 'the first is pulled out while both hold the same button')
+}))

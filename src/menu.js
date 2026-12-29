@@ -1,7 +1,7 @@
 // What a person touches while looking at the shelf, for a hand on a mouse, a finger, a keyboard, a remote or a controller:
 // which medium is on it, what plays, how it is seen and in what order. All the rest is one row further, in Settings. The
 // sheet of a phone is pulled down to close it.
-import { createDirectionRepeater, focusNext, watchControllers } from './controller-input.js'
+import { createDirectionRepeater, createPresses, createRightStick, focusNext, watchControllers } from './controller-input.js'
 import { orderSays, ordersFor } from './order.js'
 import { choice, clock, controllerLabels, icon, isTouchOnly, make, mark, pct, say, setDisabled, sits, slider, steerParts, steerWithArrows } from './parts.js'
 import { bindPull } from './pull.js'
@@ -9,9 +9,9 @@ import { VIEWS } from './views/index.js'
 
 /**
  * How things are. `covers`: what was said of those of the series in the hand, null with none there; `cream`: whether manga and novels have such paper; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `text`: how the letters of a book are; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track; `speaks`: whether the language is chosen here.
- * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, cream?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
+ * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, cream?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, side?: import('./reading-side.js').Side, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'guides' | 'folders' | 'comicFolders' | 'touches' | 'lyrics' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, paper?: (cream: boolean) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme' | 'look_background', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, paper?: (cream: boolean) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, dt: number) => void, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme' | 'look_background', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -183,6 +183,8 @@ export function createMenu(opener, panel, page, settings) {
       accompanied = false
     }
     const music = medium === 'music'
+    // With a controller the player of the discs comes over the rest too: skipping and the lyrics are nowhere else.
+    const plays = music || (padId !== null && (medium === 'all' || Boolean(now.sounds)))
     syncTimer(now)
     const b = (/** @type {string} */ act) => /** @type {NonNullable<ReturnType<typeof buttons.get>>} */ (buttons.get(act)).e
     const pressed = (/** @type {Element} */ e, /** @type {boolean} */ on) => mark(e, 'aria-pressed', String(on))
@@ -221,9 +223,9 @@ export function createMenu(opener, panel, page, settings) {
     setDisabled(b('before'), !now.sounds)
     setDisabled(b('after'), !now.sounds)
     shows.hidden = !now.collection
-    playBlock.hidden = !music
-    accompanied ||= !music && panel.open && now.playing
-    miniBlock.hidden = music || !(now.playing || (accompanied && Boolean(now.sounds)))
+    playBlock.hidden = !plays
+    accompanied ||= !plays && panel.open && now.playing
+    miniBlock.hidden = plays || !(now.playing || (accompanied && Boolean(now.sounds)))
     b('lyrics').hidden = now.lyrics === null
     pressed(b('lyrics'), Boolean(now.lyrics))
 
@@ -292,8 +294,11 @@ export function createMenu(opener, panel, page, settings) {
   const steer = (way) => steerParts([head, content, foot], way)
   steerWithArrows(panel, steer)
 
-  // Standard gamepad mapping: D-pad moves the focus, Cross activates, Circle goes back, and in Settings the shoulders change the section.
-  let held = /** @type {boolean[]} */ ([])
+  // Standard gamepad mapping, the same everywhere: the left stick and the D-pad move, Cross chooses, Circle goes back, Options is
+  // the menu, the shoulders change the view (in Settings, the section), the triggers what the shelf shows, Square plays or
+  // pauses, and the right stick is the volume, or sideways turns what is in the hand. The rest is in the menu.
+  const presses = createPresses()
+  const rightStick = createRightStick()
   const directions = createDirectionRepeater()
   let padId = /** @type {string | null} */ (null)
   let lastPoll = 0
@@ -317,16 +322,13 @@ export function createMenu(opener, panel, page, settings) {
       say(viewLeft, labels.left)
       say(viewRight, labels.right)
       say(menuHint, `${labels.menu}: ${words.menu}`)
-      const [play, lyrics] = labels.extra.split(' ')
-      const prevTrig = labels.left === 'L1' ? 'L2' : labels.left === 'LB' ? 'LT' : 'L trigger'
-      const nextTrig = labels.right === 'R1' ? 'R2' : labels.right === 'RB' ? 'RT' : 'R trigger'
       const discHint = document.querySelector('#disc-pad-hint')
-      if (discHint) say(discHint, words.menu_pad_disc.replace('{previous}', prevTrig).replace('{next}', nextTrig))
+      if (discHint) say(discHint, words.menu_pad_disc)
       const goes = words.menu_pad_hint.replace('{accept}', labels.accept).replace('{back}', labels.back)
       say(prompts, goes)
       settings.pad({
         goes: `${goes} · ${labels.left}/${labels.right}: ${words.set_pad_sections}`,
-        buttons: { ...labels, play, lyrics, previous: prevTrig, next: nextTrig }
+        buttons: labels
       })
     } else settings.pad(null)
     page.onPadChange?.(labels)
@@ -336,38 +338,51 @@ export function createMenu(opener, panel, page, settings) {
     controllerHints()
     if (words && panel.open) draw()
   }
-  addEventListener('gamepadconnected', (event) => { padId = event.gamepad.id; padChanged() })
+  /** The one that is listened to: the first there is, also when another one comes. */
+  const listened = () => navigator.getGamepads?.().find((p) => p?.connected)
+  addEventListener('gamepadconnected', (event) => { padId = listened()?.id ?? event.gamepad.id; padChanged() })
   addEventListener('gamepaddisconnected', () => {
-    padId = navigator.getGamepads?.().find((p) => p?.connected)?.id ?? null
-    held = []
+    padId = listened()?.id ?? null
     directions.reset()
     padChanged()
   })
   function pollGamepad(/** @type {number} */ time) {
     const dt = Math.min(0.05, Math.max(0, (time - (lastPoll || time)) / 1000))
     lastPoll = time
-    const pad = navigator.getGamepads?.().find((p) => p?.connected)
-    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; held = []; directions.reset(); padChanged() }
-    const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
-    const moved = directions.read(pressed, pad?.axes ?? [], time)
-    const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : pressed[i] && !held[i]
-    const stick = (/** @type {number} */ i) => Math.abs(pad?.axes?.[i] ?? 0) > 0.22
-    if (moved.length || pressed.some((on, i) => on && !held[i]) || stick(2) || stick(3)) page.did?.()
-    // The reader has the controller while it is there.
-    if (page.reading?.()) return void (held = pressed)
+    const pad = listened()
+    if ((pad?.id ?? null) !== padId) { padId = pad?.id ?? null; directions.reset(); padChanged() }
+    const { down, hit: went } = presses.read(pad)
+    const moved = directions.read(down, pad?.axes ?? [], time)
+    const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : went(i)
+    // Of a pad that says it is not the standard one, the fourth axis may be a trigger that rests at one end.
+    const right = rightStick.read(pad?.axes?.[2] ?? 0, pad?.mapping === '' ? 0 : pad?.axes?.[3] ?? 0, time)
+    if (moved.length || down.some((_, i) => went(i)) || right.turn || right.volume) page.did?.()
+    // Here and only here, over the reader too: a push of the stick is one step.
+    if (right.volume) {
+      page.volumeBy?.(right.volume)
+      if (panel.open) draw()
+    }
+    // The reader has the rest of the controller while it is there.
+    if (page.reading?.()) return
     const dialog = [.../** @type {NodeListOf<HTMLDialogElement>} */ (document.querySelectorAll('dialog[open]'))].at(-1)
     if (dialog) {
-      const own = dialog === panel ? { steer, scrolls: () => content, turn() {} } : dialog === settings.panel ? settings : null
+      const views = (/** @type {number} */ by) => { page.changeView(by); draw() }
+      const own = dialog === panel ? { steer, scrolls: () => content, turn: views } : dialog === settings.panel ? settings : null
       const focused = document.activeElement
       const along = focused instanceof HTMLInputElement && focused.type === 'range' ? focused : null
       const way = hit(12) ? 'up' : hit(13) ? 'down' : hit(14) ? 'left' : hit(15) ? 'right' : null
-      const y = pad?.axes?.[3] ?? 0
-      const scrolls = own?.scrolls()
-      if (scrolls && Math.abs(y) > 0.22) scrolls.scrollTop += Math.sign(y) * (Math.abs(y) - 0.22) / 0.78 * 600 * dt
       if (hit(9) && own) dialog.close()
       else if (hit(1)) {
         if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
       } else if (hit(4) || hit(5)) own?.turn(hit(4) ? -1 : 1)
+      else if (hit(2)) {
+        page.gamepad('play')
+        if (panel.open) draw()
+      }
+      else if ((hit(6) || hit(7)) && dialog === panel) {
+        page.changeMedium?.(hit(6) ? -1 : 1)
+        draw()
+      }
       else if (along && (way === 'left' || way === 'right')) adjust(along, way === 'right' ? 1 : -1)
       else if (way && own) {
         if (!own.steer(way) && (way === 'up' || way === 'down')) own.scrolls().scrollTop += (way === 'up' ? -0.4 : 0.4) * own.scrolls().clientHeight
@@ -375,29 +390,17 @@ export function createMenu(opener, panel, page, settings) {
       else if (hit(0) && !along && focused instanceof HTMLElement) focused.click()
     } else if (hit(9)) open()
     else {
-      // On a line of the lyrics, the D-pad, Cross and Circle are for the lines until it is let go; View picks one.
+      // On a line of the lyrics, up, down, Cross and Circle are for the lines until it is let go.
       const line = document.activeElement instanceof HTMLElement && document.activeElement.classList.contains('seek-line') ? document.activeElement : null
-      if (hit(8)) { if (line) line.blur(); else page.lyricsFocus(0) }
-      else if (hit(10)) page.act.farther()
-      else if (hit(11)) page.act.closer()
-      else if (hit(4) || hit(5)) page.changeView(hit(4) ? -1 : 1)
+      if (hit(4) || hit(5)) page.changeView(hit(4) ? -1 : 1)
+      else if (hit(6) || hit(7)) page.changeMedium?.(hit(6) ? -1 : 1)
       else if (hit(12) || hit(13)) { if (line) page.lyricsFocus(hit(12) ? -1 : 1); else page.gamepad(hit(12) ? 'up' : 'down') }
       else if (hit(14) || hit(15)) page.gamepad(hit(14) ? 'left' : 'right')
       else if (hit(0)) { if (line) page.lyricsChoose(); else page.gamepad('choose') }
       else if (hit(1)) { if (line) line.blur(); else page.gamepad('back') }
       else if (hit(2)) page.gamepad('play')
-      else if (hit(3)) page.gamepad('lyrics')
-      else if (hit(6)) page.gamepad('previous')
-      else if (hit(7)) page.gamepad('next')
-      if (pad && dt) {
-        const x = pad.axes?.[2] ?? 0
-        const y = pad.axes?.[3] ?? 0
-        const dead = (/** @type {number} */ v) => Math.abs(v) < 0.22 ? 0 : Math.sign(v) * (Math.abs(v) - 0.22) / 0.78
-        const dx = dead(x), dy = dead(y)
-        if (dx || dy) page.camera(dx, dy, dt)
-      }
+      if (right.turn && dt) page.camera(right.turn, dt)
     }
-    held = pressed
   }
   watchControllers(pollGamepad)
 

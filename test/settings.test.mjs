@@ -10,7 +10,7 @@ const THERE = {
   general: ['language', 'unopened', 'folders', 'comicFolders', 'forgetUses'],
   appearance: ['look_theme', 'look_background', 'skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'touchLevel'],
-  reading: ['light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],
+  reading: ['side', 'light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
   updates: ['updates'],
   support: ['support'],
@@ -31,7 +31,7 @@ function pretend(state = now()) {
   const asked = []
   const note = (/** @type {string} */ name) => (/** @type {any[]} */ ...with_) => void asked.push([name, ...with_])
   const act = new Proxy({}, { get: (_, name) => note(`act.${String(name)}`) })
-  const page = /** @type {any} */ ({ act, now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') }, look_background: { now: () => 'plain', set: note('background') } } })
+  const page = /** @type {any} */ ({ act, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') }, look_background: { now: () => 'plain', set: note('background') } } })
   return { page, asked, at: (/** @type {'en' | 'es'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: true, updates: true, fingers: true, keyboard: true }) }
 }
 const row = (/** @type {string} */ id) => {
@@ -100,6 +100,7 @@ test('each row says how it is, and asks the page for the change', () => {
     ['touchLevel', 0.2, 0.7, ['touchVolume', 0.2]],
     ['light', 0.1, 0.35, ['taste', 'light', 0.1]],
     ['sound', 0, 0.6, ['taste', 'sound', 0]],
+    ['side', 'rtl', 'auto', ['side', 'rtl']],
     ['cream', true, false, ['paper', true]],
     ['font', 'sans', 'serif', ['text', { font: 'sans' }]],
     ['margin', 'wide', 'medium', ['text', { margin: 'wide' }]],

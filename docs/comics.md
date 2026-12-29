@@ -12,10 +12,11 @@ A shelf with volumes on it shows each one once, and has two ends, until there ar
 
 The first of these that says so:
 
-1. What the person said, for the whole series, in the question or in the reader's bar.
-2. The file, in its ComicInfo.xml. One that says it is not manga says left to right; one that says nothing does not.
-3. A folder above it called Manga, or Comics or Cómics. One name with both, such as "Comic Manga", decides nothing.
-4. The person, asked once for the series when one of its volumes is taken out.
+1. What the person said, for the whole series, in the question, in the reader's bar or in the *Type* panel of a text book.
+2. *Reading side*, in *Settings*, when it says one side. A series that was begun before it changed keeps the side it had.
+3. The file, in its ComicInfo.xml. One that says it is not manga says left to right; one that says nothing does not.
+4. A folder above it called Manga, or Comics or Cómics. One name with both, such as "Comic Manga", decides nothing.
+5. The person, asked once for the series when one of its volumes is taken out.
 
 The direction decides the side of the spine, so in Shelf a manga stands turned round, with its spine to the front.
 
