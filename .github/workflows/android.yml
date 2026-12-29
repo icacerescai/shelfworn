@@ -402,9 +402,19 @@ jobs:
       - name: Wait for the telephone
         timeout-minutes: 8
         run: bash android/telephone.sh ready
+      - name: What the telephone notes by itself
+        run: |
+          adb push android/alone.sh /data/local/tmp/alone.sh
+          adb shell 'nohup setsid sh /data/local/tmp/alone.sh 20 /data/local/tmp/alone dev.shelfworn.app.debug >/dev/null 2>&1 </dev/null &'
       - name: What it sounds like
         working-directory: android
         run: ./gradlew --console=plain :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=dev.shelfworn.android.${{ matrix.test }}"
+      - name: What it noted
+        if: ${{ always() }}
+        run: |
+          adb shell touch /data/local/tmp/alone/stop; sleep 12
+          adb pull /data/local/tmp/alone android/app/build/outputs/connected_android_test_additional_output/alone || true
+          cat android/app/build/outputs/connected_android_test_additional_output/alone/line.txt || true
       - name: What was heard
         if: ${{ always() }}
         run: find android/app/build/outputs '(' -name sound.txt -o -name disc.txt ')' -exec cat {} + || true
