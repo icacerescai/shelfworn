@@ -71,6 +71,22 @@ try {
     step(`${view}: ${count} letters as their cases, and ${clicks} clicks`)
   }
 
+  // A letter asks at many points what is there, in each picture: with every case asking the page for its size again, that was
+  // half of all the page did on a telephone.
+  const { asked, cases } = await page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    const canvas = cds.stage.renderer.domElement
+    const wide = /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth'))
+    let asked = 0
+    Object.defineProperty(canvas, 'clientWidth', { configurable: true, get() { asked++; return wide.get?.call(canvas) } })
+    cds.stage.pick(cds.placed(), innerWidth / 2, innerHeight / 2)
+    delete canvas.clientWidth
+    return { asked, cases: cds.placed().length }
+  })
+  assert.ok(cases > 3, `${cases} cases`)
+  assert.equal(asked, 1, `what is at one point, among ${cases} cases, asks the page for its size ${asked} times`)
+  step(`what is at a point asks the page for its size once, with ${cases} cases`)
+
   let met = 0
   for (const from of views) {
     for (const to of views) {
