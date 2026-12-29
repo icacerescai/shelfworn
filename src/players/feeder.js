@@ -6,10 +6,10 @@ import { capacity, CHUNK, HISTORY } from './window.js'
 
 /**
  * What the page asks for, and what it is told. `rate`: an output at this rate is needed, and comes
- * back as `reel`; `ahead`: seconds kept decoded; `start`: a track's first sample is on the tape; `over`: nothing could be played.
+ * back as `reel`, which is null while there is none; `ahead`: seconds kept decoded; `start`: a track's first sample is on the tape; `over`: nothing could be played.
  * @typedef {{ id: string, from?: number, to?: number }} Wanted a track; `from` and `to` are its part of a file that has more
  * `follow`: the line of the run is another past the track `after`; `redo`: what is past it was read already, so it has to start again.
- * @typedef {{ run: number, tracks: Wanted[], first: number, at: number, ahead: number } | { session: number, follow: Wanted[], after: number } | { quit: true } | { reel: MessagePort, rate: number }} Ask
+ * @typedef {{ run: number, tracks: Wanted[], first: number, at: number, ahead: number } | { session: number, follow: Wanted[], after: number } | { quit: true } | { reel: MessagePort, rate: number } | { reel: null }} Ask
  * `waits`: the disk went, and it will go on if it comes back soon; `lost`: it did not.
  * @typedef {{ session: number, rate?: number, begin?: number, start?: { at: number, index: number, seconds: number }, broken?: string, index?: number, waits?: true, lost?: true, over?: true, redo?: true }} Told
  */
@@ -270,9 +270,9 @@ async function run(tracks, first, at, mine) {
 
 addEventListener('message', (/** @type {MessageEvent<Ask>} */ { data }) => {
   if ('reel' in data) {
-    reel = { port: data.reel, rate: data.rate }
-    const dataPort = reel.port
-    reel.port.onmessage = ({ data }) => {
+    reel = data.reel && { port: data.reel, rate: data.rate }
+    const dataPort = data.reel
+    if (dataPort) dataPort.onmessage = ({ data }) => {
       if (data.session === session && reel?.port === dataPort) {
         played = data.played
         scratched ||= data.scratching
