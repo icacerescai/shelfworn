@@ -36,6 +36,16 @@ try {
   const [version] = await readdir(apps)
   const executable = join(apps, version, 'Shelfworn.exe')
   const before = await digest(executable)
+  const mark = join(apps, version, '.executable-sha256')
+  const expectedMark = await readFile(mark, 'utf8')
+  // An unchanged file must not be hashed on an ordinary start, even if the digest would disagree.
+  await writeFile(mark, '0'.repeat(64))
+  instance = await open()
+  await instance.page.waitForSelector('#music[open]', { timeout: 30000 })
+  await instance.close()
+  instance = null
+  assert.equal(await readFile(mark, 'utf8'), '0'.repeat(64), 'an ordinary start must not reread the executable')
+  await writeFile(mark, expectedMark)
   const own = join(data, 'made-up-settings.txt')
   await writeFile(own, 'kept')
   // Appended data leaves a PE executable launchable, so merely checking CreateProcess is insufficient.

@@ -22,6 +22,9 @@ Var previous
 Var valid
 Var expected
 Var actual
+Var stamp
+Var savedStamp
+Var checkFile
 
 !define MUI_PAGE_HEADER_TEXT "$title"
 !define MUI_PAGE_HEADER_SUBTEXT "$why"
@@ -103,9 +106,38 @@ Function Wait
   ${Loop}
 FunctionEnd
 
-; The mark is written only after an unpack has passed the whole-package check.
+; Size and last-write time are enough to avoid a full read on an ordinary start.
+Function FileStamp
+  StrCpy $stamp ""
+  System::Alloc 36
+  Pop $1
+  System::Call 'kernel32::GetFileAttributesEx(t "$checkFile", i 0, p r1) i .r2'
+  ${If} $2 != 0
+    System::Call '*$1(i .r2, i .r3, i .r4, i .r5, i .r6, i .r7, i .r8, i .r9, i .rR0)'
+    StrCpy $stamp "$7:$8:$9:$R0"
+  ${EndIf}
+  System::Free $1
+FunctionEnd
+
+; A changed or missing stamp requires the full digest; an unchanged file opens without reading it whole.
 Function CheckApp
   StrCpy $valid 0
+  StrCpy $checkFile "$app\${APP_EXECUTABLE_FILENAME}"
+  Call FileStamp
+  ${If} $stamp == ""
+    Return
+  ${EndIf}
+  ClearErrors
+  StrCpy $savedStamp ""
+  FileOpen $0 "$app\.executable-stat" r
+  ${IfNot} ${Errors}
+    FileRead $0 $savedStamp
+    FileClose $0
+    ${If} $stamp == $savedStamp
+      StrCpy $valid 1
+      Return
+    ${EndIf}
+  ${EndIf}
   ClearErrors
   FileOpen $0 "$app\.executable-sha256" r
   ${IfNot} ${Errors}
@@ -116,6 +148,12 @@ Function CheckApp
     ${If} $0 = 64
     ${AndIf} $actual == $expected
       StrCpy $valid 1
+      ClearErrors
+      FileOpen $0 "$app\.executable-stat" w
+      ${IfNot} ${Errors}
+        FileWrite $0 $stamp
+        FileClose $0
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 FunctionEnd
@@ -307,6 +345,21 @@ Section
     Call UnpackFailed
   ${EndIf}
   FileWrite $1 $actual
+  FileClose $1
+  ${If} ${Errors}
+    Call UnpackFailed
+  ${EndIf}
+  StrCpy $checkFile "$app.new\${APP_EXECUTABLE_FILENAME}"
+  Call FileStamp
+  ${If} $stamp == ""
+    Call UnpackFailed
+  ${EndIf}
+  ClearErrors
+  FileOpen $1 "$app.new\.executable-stat" w
+  ${If} ${Errors}
+    Call UnpackFailed
+  ${EndIf}
+  FileWrite $1 $stamp
   FileClose $1
   ${If} ${Errors}
     Call UnpackFailed
