@@ -40,7 +40,7 @@ const open = (/** @type {string} */ medium, /** @type {string} */ name) => async
 const shelf = () => goTo(page, pink)
 /** What is asked for, and how it is left. @type {Record<string, () => Promise<unknown>>} */
 const SHOTS = {
-  keys: () => shelf().then(() => run(() => /** @type {HTMLDialogElement} */ (document.getElementById('help')).showModal())),
+  keys: () => shelf().then(() => run(() => /** @type {any} */ (window).cds.settings.open('controls'))),
   tutorial: () => shelf().then(() => run(() => void /** @type {any} */ (window).cds.tutorial.start({ manual: true, hasDiscs: true, blocked: false }))),
   notice: () => shelf().then(() => run(() => {
     const note = /** @type {HTMLElement} */ (document.getElementById('note'))

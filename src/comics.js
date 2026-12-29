@@ -660,7 +660,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       }
       const row = Object.assign(document.createElement('div'), { className: 'ways' })
       row.append(one(true), one(false))
-      dialog.append(p(fill(text.comics_asks, { series: volume.series })), row, p(text.comics_asks_once, 'small'))
+      dialog.append(p(fill(text.comics_asks, { series: volume.series })), row)
       dialog.addEventListener('close', () => {
         dialog.remove()
         done(answer)

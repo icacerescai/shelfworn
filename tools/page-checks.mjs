@@ -65,7 +65,10 @@ export const PARTS = {
     // A telephone's page that started out of sight has its shelf once it is seen.
     'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
-    'node tools/comics/slow-book.mjs'
+    'node tools/comics/slow-book.mjs',
+    // What was counted of the person's use is deleted when they ask, and nothing else.
+    'node tools/comics/forget-uses.mjs pc',
+    'node tools/comics/forget-uses.mjs phone'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
   trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs'],

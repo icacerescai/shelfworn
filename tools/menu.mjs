@@ -259,8 +259,9 @@ try {
 
   await page.mouse.click(more.x, more.y)
   await until((s) => s.open, 'open')
-  await press('Keys')
-  assert.equal(await page.$eval('#help', (e) => e.hasAttribute('open')), true)
+  await page.click('#menu .settings-row')
+  await page.click('#settings [data-section=controls]')
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.settings.at()), 'controls')
   step('the keys have their place there')
 
   // As Edge is with F11: the window fills the screen and the page did not ask.

@@ -58,7 +58,7 @@ try {
       await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
       await /** @type {any} */ (app).tellPage({ event: 'insets', ...insets })
       await wait(600)
-      /** @type {{ left: number, right: number, top: number, bottom: number, out: boolean } | null} */
+      /** @type {{ left: number, right: number, top: number, bottom: number, out: boolean, ground: string } | null} */
       let r = null
       // It goes by itself: it is measured while it is there, and at rest.
       while (!r) {
@@ -70,10 +70,11 @@ try {
           const [left, top] = [Math.min(...all.map((r) => r.left)), Math.min(...all.map((r) => r.top))]
           const [right, bottom] = [Math.max(...all.map((r) => r.right)), Math.max(...all.map((r) => r.bottom))]
           const out = right > bar.getBoundingClientRect().right + 1
-          return bar.matches('.shown') && !bar.getAnimations().length ? { left, right, top, bottom, out } : null
+          return bar.matches('.shown') && !bar.getAnimations().length ? { left, right, top, bottom, out, ground: getComputedStyle(bar).backgroundColor } : null
         })
       }
       if (r.out) wrong.push(`${kind}, ${name}: a button is out of its bar`)
+      if (!/^rgb\([^/]*\)$/.test(r.ground)) wrong.push(`${kind}, ${name}: the page is seen through the bar`)
       const clear = r.left >= insets.left && r.right <= width - insets.right && r.top >= insets.top && r.bottom <= height - insets.bottom
       await page.screenshot({ path: join(SHOTS, `${kind}, ${name}.png`.toLowerCase().replace(/,? /g, '-')) })
       console.log(`  ${clear ? 'ok   ' : 'WRONG'} ${kind}, ${name}: ${Math.round(height - r.bottom)} px from the bottom and ${Math.round(width - r.right)} from the right, where Android takes ${insets.bottom} and ${insets.right}`)
