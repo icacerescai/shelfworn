@@ -20,6 +20,11 @@ const NEAR = 0.3 // how far apart the page and its worker may count the same mom
 /** Of all of it: at 60 a second there are 360. A PC that draws without a card, with other work, gets this many at least. */
 const [PICTURES, WORST] = gpu ? [340, 60] : [240, 200]
 
+const PASS = 280 // milliseconds from the signature to the shelf
+const DARK = 0.004 // of the picture lit: with less there is nothing to be seen
+/** Milliseconds of nothing, at the most, from the signature to the shelf: its cases come in from outside the picture. */
+const GAP = gpu ? 250 : 600
+
 /** Opens the page again as another day would. @param {import('puppeteer-core').Page} page */
 async function another(page) {
   await page.evaluate(() => sessionStorage.clear())
@@ -30,6 +35,17 @@ async function another(page) {
 function watch() {
   const seen = /** @type {any} */ (window)
   seen.keys = []
+  // A shelf that is late: its list comes so many seconds after the signature began.
+  const late = Number(localStorage.getItem('late'))
+  const ask = window.fetch
+  if (late) window.fetch = async (what, how) => {
+    if (String(what).startsWith('/api/albums')) {
+      let begins
+      while (!(begins = /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature begins')[0]))) await new Promise((resolve) => setTimeout(resolve, 20))
+      await new Promise((resolve) => setTimeout(resolve, begins.detail + late * 1000 - performance.now()))
+    }
+    return ask(what, how)
+  }
   // Before the signature's own, that keeps it.
   for (const what of /** @type {const} */ (['pointerdown', 'keydown'])) addEventListener(what, () => {
     const cover = document.getElementById('signature')
@@ -63,9 +79,9 @@ function playedInFull(it, name) {
   assert.ok(Number(it.left) - it.begins >= lasts * 1000 - 100, `${name}: it did not come to its end`)
   assert.ok(Number(it.pictures) >= (PICTURES * lasts) / WHOLE && Number(it.worst) <= WORST, `${name}: it stopped while the app was loading`)
 }
-/** How much of a picture is lit, from 0 to 1. @param {string} path */
-async function lit(path) {
-  const { data } = await sharp(path).greyscale().raw().toBuffer({ resolveWithObject: true })
+/** How much of a picture is lit, from 0 to 1. @param {string | Buffer} picture */
+async function lit(picture) {
+  const { data } = await sharp(picture).greyscale().raw().toBuffer({ resolveWithObject: true })
   return data.reduce((n, v) => n + Number(v > 60), 0) / data.length
 }
 
@@ -79,6 +95,41 @@ try {
   playedInFull(await opening(page), 'the first time')
   await another(page)
   playedInFull(await opening(page), 'the second')
+
+  /** Opens it and films what is on the screen as it leaves. @param {string} name @param {number} late seconds from its beginning to the list of the shelf, or 0 for at once */
+  async function filmed(name, late) {
+    /** @type {{ at: number, data: string }[]} */
+    const film = []
+    const cdp = await page.createCDPSession()
+    cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+      film.push({ at: Number(metadata.timestamp) * 1000, data })
+      void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
+    })
+    await page.evaluate((late) => localStorage.setItem('late', String(late)), late)
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, everyNthFrame: 1 })
+    await another(page)
+    const it = await opening(page)
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    await cdp.send('Page.stopScreencast')
+    const leaves = await page.evaluate((left) => (localStorage.removeItem('late'), performance.timeOrigin + Number(left)), it.left) - PASS
+    await cdp.detach()
+    const seen = await Promise.all(film.map(async ({ at, data }) => ({ at: Math.round(at - leaves), lit: await lit(Buffer.from(data, 'base64')) })))
+    /** How long there was nothing, at the longest: each picture stays until the next. */
+    let [gap, from] = [0, /** @type {number | null} */ (null)]
+    for (const { at, lit } of [...seen, { at: 2500, lit: 1 }]) {
+      if (from !== null && at > 0) gap = Math.max(gap, at - Math.max(from, 0))
+      from = lit < DARK ? from ?? at : null
+    }
+    console.log(`${name}:`, JSON.stringify({ ...it, gap }), `lit, each with its milliseconds from when it leaves: ${seen.filter(({ at }) => at > -100 && at < 1200).map(({ at, lit }) => `${at}:${(100 * lit).toFixed(1)}%`).join(' ')}`)
+    assert.ok(seen.some(({ at, lit }) => at > PASS && lit >= DARK), `${name}: the shelf was not seen`)
+    assert.ok(gap <= GAP, `${name}: nothing was to be seen for ${gap} ms as it left`)
+    return it
+  }
+  const quick = await filmed('a quick shelf', 0)
+  if (gpu) assert.ok(Number(quick.left) - Number(quick.begins) < 3500, 'the shelf was ready and it stayed')
+  const slow = await filmed('a slow shelf', LATEST + 0.2)
+  assert.equal(slow.early, null, 'the shelf was late and it did not play whole')
+  assert.ok(Number(slow.left) - Number(slow.begins) >= WHOLE * 1000 - 100 && Number(slow.left) >= Number(slow.ready), 'it left before the shelf was ready')
 
   // Its pictures on their own: taking one holds the others back.
   await another(page)

@@ -10,7 +10,7 @@ const PASS = 280 // milliseconds from the signature to the collection
 const SOUND = 900 // milliseconds the signature waits for its sound: after that it goes without
 const PAINTER = 3000 // and for the worker that draws it: after that the page draws it itself
 const SOON = 100 // from saying when it begins to beginning, so that the picture and the sound both know in time
-const FADES = 0.12 // seconds in which its sound falls to a third when it ends early: it is gone before the picture is
+const FADES = 0.16 // seconds in which its sound falls to a third when it ends early: it goes down as the picture comes to rest
 const SPARE = 1500 // how much longer than it lasts a busy PC may take to draw it, when the page draws it
 const [WIDE, TALL, ROUND] = [1400, 420, 90] // the stage of the drawing, in its own units, and the room over and under it
 
