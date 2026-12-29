@@ -152,10 +152,12 @@ export const mark = (e, name, value) => {
 export const setDisabled = (e, off) => {
   if (e.disabled !== off) e.toggleAttribute('disabled', off)
 }
+/** How much of a slider is behind its knob: that part is drawn full. @param {HTMLInputElement} input */
+export const filled = (input) => input.style.setProperty('--part', `${((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min) || 1)) * 100}%`)
 /** Where a slider from 0 to 1 is, unless a hand has it. @param {HTMLInputElement} input @param {Element} says @param {number} value @param {string} text */
 export const sits = (input, says, value, text) => {
   if (document.activeElement !== input || !input.matches(':active')) input.value = String(value)
-  input.style.setProperty('--part', `${Number(input.value) * 100}%`)
+  filled(input)
   say(says, text)
   mark(input, 'aria-valuetext', text)
 }

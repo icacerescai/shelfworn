@@ -190,7 +190,7 @@ dialog, #note, #tutorial, #waits { --ash: var(--ash-flat); color: var(--cream); 
 :is(#views, #media, #first-languages, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #surprise, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip):is(:hover, :focus-visible, [aria-pressed="true"]) span { color: var(--bright); }
 /* The block: the book of the logo, 7 degrees and 3.4 times as wide as high, over the beginning of the word. It says where one is and nothing else, and it is
    the mark there is least of, as it tires the eye: what is chosen says it with a full pill. All its rule is in docs/look.md, and tools/look.mjs keeps it. */
-:is(#views, #media, #menu .shows, #first-languages) button[aria-pressed="true"]::before, #settings .set-item[aria-current="page"] .row-title::before {
+:is(#views, #media, #menu .shows, #first-languages) button[aria-pressed="true"]::before, #settings .set-item[aria-current="page"] .row-title::before, .text-reader-toc .current::before {
   content: ""; position: absolute; width: 1.02em; height: 0.3em; margin: calc(0.5lh - 0.96em) 0 0 0.02em; border-radius: 0.05em; background: var(--pink); transform: rotate(-7deg); pointer-events: none;
 }
 :is(#menu, #settings) .choice:not(.shows) button[aria-pressed="true"] { font-weight: 620; color: var(--night); background: var(--cream); }

@@ -6,7 +6,8 @@ import { createCloser } from './closer.js'
 import { createHand, pagesFor } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
-import { clearDesk, createPainter, prepareDesk, roomOf } from './paint.js'
+import { clearDesk, createPainter, prepareDesk } from './paint.js'
+import { filled } from '../parts.js'
 import { onTheme } from '../theme.js'
 import { createPace } from './pace.js'
 import { createPaper } from './paper.js'
@@ -506,15 +507,11 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     go: goTo, close: shut, reads: readTo,
     tasted(which) {
       tasted({ ...mode })
-      lights()
       if (which === 'sound') paper.tried()
       wake()
     }
   })
   root.append(bar.root)
-  function lights() {
-    root.style.backgroundColor = `rgb(${roomOf(mode.light).map((v) => Math.round(v * 255))})`
-  }
 
   // --- Keys, wheel, controller, remote ----------------------------------------------------------------------
   const quit = new AbortController()
@@ -681,11 +678,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   }
 
   // --- It opens ---------------------------------------------------------------------------------------------
-  lights()
-  const untold = onTheme(() => {
-    lights()
-    wake()
-  })
+  const untold = onTheme(() => wake())
   const start = startOf(volume)
   openings = openingsOf(volume.pages, { from: start })
   stack.set(openings.length, start)
@@ -715,15 +708,17 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
  */
 function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, tasted }) {
   const ICONS = {
-    close: 'M6 6l12 12M18 6L6 18', ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13', look: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4'
+    ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13'
   }
   const draw = (/** @type {keyof typeof ICONS} */ name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`
-  /** @param {keyof typeof ICONS} icon @param {string} label @param {() => void} act */
+  /** With no drawing it says its word. @param {keyof typeof ICONS | null} icon @param {string} label @param {() => void} act */
   function button(icon, label, act) {
     const b = document.createElement('button')
     b.type = 'button'
-    b.innerHTML = draw(icon)
-    b.ariaLabel = b.title = label
+    if (icon) {
+      b.innerHTML = draw(icon)
+      b.ariaLabel = b.title = label
+    } else b.textContent = label
     b.addEventListener('click', act)
     return b
   }
@@ -732,7 +727,11 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     const s = document.createElement('input')
     Object.assign(s, { type: 'range', min: 0, max: most, step: 1, ariaLabel: label })
     s.value = String(value)
-    s.addEventListener('input', () => act(Number(s.value)))
+    filled(s)
+    s.addEventListener('input', () => {
+      filled(s)
+      act(Number(s.value))
+    })
     return s
   }
   const root = document.createElement('div')
@@ -767,7 +766,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   }
   read(rtl)
   const tastes = document.createElement('div')
-  tastes.className = 'reader-tastes'
+  tastes.className = 'reader-panel reader-tastes'
   tastes.hidden = true
   for (const [which, label] of /** @type {[keyof Tastes, string][]} */ ([['light', words.light], ['sound', words.sound]])) {
     const line = document.createElement('label')
@@ -783,21 +782,23 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     line.append(Object.assign(document.createElement('span'), { textContent: label }), s, value)
     tastes.append(line)
   }
-  const look = button('look', words.look, () => {
+  const look = button(null, words.look, () => {
     tastes.hidden = !tastes.hidden
     look.ariaExpanded = String(!tastes.hidden)
   })
   look.ariaExpanded = 'false'
   const line = document.createElement('div')
   line.className = 'reader-line'
-  line.append(button('close', words.close, close), place, direction, ...(playing ? [playing] : []), look)
+  line.append(button(null, words.close, close), place, direction, ...(playing ? [playing] : []), look)
   const head = document.createElement('p')
+  head.className = 'reader-title'
   head.append(Object.assign(document.createElement('span'), { textContent: title }), said)
   root.append(head, tastes, line)
 
   let [shown, at] = [false, 0]
   function show() {
     place.value = String(at)
+    filled(place)
     said.textContent = `${at + 1} / ${pages}`
   }
   /** @type {any} */
