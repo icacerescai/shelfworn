@@ -48,7 +48,7 @@ Press `O`, or Options on a gamepad (or press the menu button on the screen). The
 
 **The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Settings*, in *Controls*, starts it again.
 
-**A random pick.** The die on the screen, `R`, or the random pick in the menu takes a disc, comic or book off the shelf without looking. A disc starts playing; a comic or book comes to your hand and stays closed. Whatever was out goes back first, and nothing says which one it is until it comes out. `Esc` stops it while the shelf is still going by.
+**A random pick.** The die on the screen, `R`, or the random pick in the menu takes a disc, comic or book off the shelf without looking. A disc starts playing; a comic or book comes to your hand and stays closed. Whatever was out goes back first, and nothing says which one it is until it comes out. The die on the screen is there while the shelf is: with something out, `R` takes another. `Esc` stops it while the shelf is still going by.
 
 **Shuffle.** In the menu, under the playback controls, or with `X`: *Off*, *This disc* or *All music*. No song comes again until every one has played, what you already heard included, and it stops when they have. Back goes through what really sounded. When the next song is from another disc, the case you took out changes with it. Shelfworn remembers the choice. With the sound going out to AIMP there is no shuffle here: use AIMP's.
 

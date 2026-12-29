@@ -398,7 +398,7 @@ try {
       const got = await at.until((s) => s.playing && s.opening && !s.picking, 'a finger takes a disc')
       assert.equal(got.album, got.out)
       await at.awake()
-      await clear('with a disc out and sounding')
+      assert.equal(await page.$eval('#surprise', (e) => e.checkVisibility()), false, 'with a disc out there is nothing to choose')
       await at.shot('phone-surprise-playing')
       await page.tap('#more')
       await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.getElementById('menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 20000 }) // the sheet slides in
@@ -481,7 +481,10 @@ try {
         await wait(1500)
         assert.equal((await holds()).holds, 'hand', 'still closed, in the hand')
         await at.shot(`${where}-comic`)
+        // The button is of the shelf, and comes back with it; the key takes another from wherever one is.
         if (phone) {
+          await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
+          await page.waitForFunction(() => !/** @type {any} */ (window).cds.comics.holds(), { timeout: 20000 })
           await at.awake()
           await page.tap('#surprise')
         } else await page.keyboard.press('r')

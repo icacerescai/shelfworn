@@ -48,7 +48,7 @@ Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantal
 
 **La guía** tiene cuatro pasos: recorrer, abrir una caja, reproducir un tema, abrir el menú. Aparece sola la primera vez que ves tus discos, y avanza a medida que hacés cada cosa. *Omitir* o `Esc` la cierran. *Guía interactiva*, en *Ajustes*, en *Controles*, la empieza de nuevo.
 
-**Algo al azar.** El dado en la pantalla, `R`, o la opción al azar en el menú sacan un disco, un cómic o un libro del estante sin mirar. Un disco se pone a sonar; un cómic o un libro llega a tu mano y queda cerrado. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. `Esc` lo frena mientras el estante todavía está pasando.
+**Algo al azar.** El dado en la pantalla, `R`, o la opción al azar en el menú sacan un disco, un cómic o un libro del estante sin mirar. Un disco se pone a sonar; un cómic o un libro llega a tu mano y queda cerrado. Lo que estaba afuera vuelve primero, y nada dice cuál es hasta que sale. El dado está en la pantalla mientras está el estante: con algo afuera, `R` saca otro. `Esc` lo frena mientras el estante todavía está pasando.
 
 **Aleatorio.** En el menú, debajo de los controles de reproducción, o con `X`: *No*, *Este disco* o *Toda la música*. Ningún tema se repite hasta que sonaron todos, contando los que ya habías escuchado, y ahí para. Atrás recorre lo que sonó de verdad. Cuando el tema siguiente es de otro disco, la caja que sacaste cambia con él. Shelfworn recuerda la elección. Con el sonido saliendo por AIMP acá no hay aleatorio: usá el de AIMP.
 

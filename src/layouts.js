@@ -215,8 +215,9 @@ const TALL = 0.8
 /**
  * How an open case is shown in a window of some width over height.
  * @param {number} aspect @param {boolean} [phone] held in the hand: clear of the menu's button when it is upright, and with a lens that fills its little height on its side
+ * @param {number} [height] of the window, in pixels: the buttons do not get smaller with it, and from here down the case leaves them more of it
  */
-export function restIn(aspect, phone = false) {
+export function restIn(aspect, phone = false, height = 393) {
   const tall = aspect < TALL
   const pose = { tall, roll: tall ? 90 * DEG : 0, lens: CLOSE_UP, shut: 0.55, up: 0 }
   if (!phone) return { ...pose, y: tall ? 0.8 : 0, wide: tall ? 0.5 : 0.97 }
@@ -224,7 +225,7 @@ export function restIn(aspect, phone = false) {
   // space for that edge above the buttons, even on a shorter phone.
   return tall ? { ...pose, shut: 0.62, y: 0.7, wide: Math.max(0.6, 1.32 * aspect) }
     // There the buttons take the lowest part of so little height: shut and open, it ends over them.
-    : { ...pose, y: 0.35, wide: Math.max(1.88, 1.04 * aspect), lens: 26.5, shut: 1.08 * aspect, up: 1.05 }
+    : { ...pose, y: 0.35, wide: Math.max(1.88, 1.04 * aspect), lens: 26.5 * (1 + 0.55 * Math.max(0, 393 / height - 1)), shut: 1.08 * aspect, up: 1.05 }
 }
 /** How the case is framed while lyrics are shown: stacked vertically on portrait phones, side-by-side on wide windows. @param {number} aspect */
 export const readIn = (aspect) => (aspect < TALL ? { stacked: true, ...READ_PORTRAIT, wide: Math.max(READ_PORTRAIT.wide, 1.14 * aspect) } : { stacked: false, y: 0, ...READ })

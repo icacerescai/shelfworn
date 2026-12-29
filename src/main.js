@@ -1467,7 +1467,7 @@ const eased = (t) => t * t * (3 - 2 * t)
 function placeOut(c, fov) {
   const skin = skinOf(c.album) ?? meanwhile(c.album)
   const { open: o, out: k } = c
-  const { tall, roll, y, up, lens } = restIn(aspect(), handheld)
+  const { tall, roll, y, up, lens } = restIn(aspect(), handheld, canvas.clientHeight || undefined)
   const place = withWords({
     position: new Vector3(REST.shut.x, mixed(up, y, o), REST.shut.z + (REST.open.z - REST.shut.z) * o),
     quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
@@ -1575,7 +1575,7 @@ function arrange() {
     // As far back as it has to be for none to stand in front of it.
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
     const behind = (/** @type {number} */ depth) => Math.max(20, nearest - depth + 14)
-    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restIn(aspect(), handheld).lens) - standBack(fov)) : 0)
+    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restIn(aspect(), handheld, canvas.clientHeight || undefined).lens) - standBack(fov)) : 0)
   }
   /** @param {(typeof inReach)[number]} each @param {number} [since] */
   function poseOf(each, since) {
@@ -1624,7 +1624,7 @@ function seenNow() {
   const shelf = shelfView()
   const c = state.chosen ?? state.back[0]
   if (!c || !state.near) return shelf
-  const rest = restIn(aspect(), handheld)
+  const rest = restIn(aspect(), handheld, canvas.clientHeight || undefined)
   const { z, x, y } = state.chosen ? zoom : other
   const [k, lens] = [state.near > DARK ? 1 : state.near, mixed(rest.lens, CLOSE_UP, c.reading)]
   // By how much more the narrow window sees, which is what the eye sees change.
@@ -1969,7 +1969,8 @@ function controls() {
   const die = document.getElementById('surprise')
   die?.setAttribute('aria-label', picks)
   die?.setAttribute('title', picks)
-  die?.toggleAttribute('hidden', !things().length)
+  // It chooses from the shelf: with something out of it there is nothing to choose.
+  die?.toggleAttribute('hidden', !things().length || Boolean(c || volume))
   const mine = now.playing && now.albumId === c?.album.id
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')

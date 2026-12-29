@@ -71,8 +71,8 @@ export const PARTS = {
   shelves: ['node tools/media.mjs --only covers,looks,new'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
   folders: ['node tools/media.mjs --only three,old', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs'],
-  // What is taken at random.
-  shuffle: ['node tools/shuffle.mjs'],
+  // What is taken at random, and what is over a case that is out.
+  shuffle: ['node tools/shuffle.mjs', 'node tools/over-case.mjs'],
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [
     'node tools/comics/walk.mjs',
