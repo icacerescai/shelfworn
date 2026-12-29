@@ -56,6 +56,16 @@ How it is not used:
 - Not for what is chosen, what is new or what went wrong.
 - Not more than two over the shelf, nor more than one in a panel. If a new screen seems to ask for more, it asks for pills.
 
+## Spaces and letters
+
+- **Spaces** go up one scale: 4, 8, 12, 16, 24, 32, 48. They are written as much of the letters beside them, ¼, ½, ¾, 1, 1½, 2 and 3, as the page grows with the window and with the letters of the telephone. What is pressed has a height of the scale of 4.
+- **What starts at the left starts at the same place.** The title of a panel, the title of a card and the words of its rows are on one line. Smaller letters are measured in those of their card for it: `calc(1em / 0.875)`.
+- **Letters** have five sizes, 0.75, 0.875, 1, 1.25 and 1.5 of the panel's, and three weights: 400 to read, 540 for the name of what is pressed, 640 for a title and what is chosen.
+- **Icons** are those of `src/parts.js`: a line of 1.75 in a square of 24, with round ends. Only play, read, before and after are full.
+- **A label says what is not seen already.** A row that says it with its own words has no title over it.
+
+`node --test test/theme.test.mjs` fails where a style leaves the scale, the sizes or the weights. The words of a song and what is drawn over the picture are measured with the picture, and have their own.
+
 ## Everything else
 
 - With a finger, 44 px at least.

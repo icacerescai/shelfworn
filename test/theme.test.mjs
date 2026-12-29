@@ -90,6 +90,40 @@ test('every corner of the page has a name: a pill, a panel, a card, or a key and
   }
 })
 
+/** Each thing a style says, with whom it says it of. @param {string} css @returns {[of: string, what: string, value: string][]} */
+const saidIn = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{([^{}]*)(?=\})/g)].flatMap(([, of, all]) => [...all.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)].map(([, what, value]) => /** @type {[string, string, string]} */ ([of.trim(), what, value.trim()])))
+// The words over the picture are measured with it; a part that is only drawn, and the thumb of a slider, have the measures of their drawing.
+const DRAWN = /#lyrics|#guides|::before|::after|slider-thumb|@font-face/
+const lengths = (/** @type {string} */ value) => [...value.matchAll(/(?<![\w.-])-?([\d.]+)(px|r?em)\b/g)].map(([, n, unit]) => ({ n: Number(n), unit }))
+
+test('every space of the page is a step of one scale: 4, 8, 12, 16, 24, 32, 48, or as much of its letters', async () => {
+  const STEPS = [0, 4, 8, 12, 16, 24, 32, 48, 64]
+  // The panels of the page inside the app are being made again, and come into this with them.
+  for (const file of STYLES.filter((name) => name !== 'web/mine/inner.css')) {
+    const other = saidIn(await styleOf(file))
+      // A row of buttons that gives way as the telephone is narrower has its own sum.
+      .filter(([of, what, value]) => /^((row-|column-)?gap|(padding|margin)(-[\w-]+)?)$/.test(what) && !DRAWN.test(of) && !/\d+vw - /.test(value))
+      .filter(([, , value]) => lengths(value).some(({ n, unit }) => !STEPS.includes(unit === 'px' ? n : n * 16)))
+    assert.deepEqual(other.map((it) => it.join(' | ')), [], file)
+  }
+})
+
+test('what is pressed has a height of the scale of 4', async () => {
+  for (const file of STYLES) {
+    const other = saidIn(await styleOf(file)).filter(([of, what]) => what === 'min-height' && !DRAWN.test(of)).filter(([, , value]) => lengths(value).some(({ n, unit }) => (unit === 'px' ? n : n * 16) % 4 !== 0))
+    assert.deepEqual(other.map((it) => it.join(' | ')), [], file)
+  }
+})
+
+test('there are five sizes of letters in a panel, and three weights', async () => {
+  for (const file of STYLES) {
+    const said = saidIn(await styleOf(file)).filter(([of]) => !DRAWN.test(of))
+    const sizes = said.filter(([, what, value]) => what === 'font-size' && /^[\d.]+(em|px|rem)$/.test(value) && !/^((0\.75|0\.875|1|1\.25|1\.5)r?em|(12|14|16|20)px)$/.test(value))
+    const weights = said.filter(([, what, value]) => (what === 'font-weight' && !/^(400|540|640|inherit)$/.test(value)) || (what === 'font' && !/^(inherit|(400|540|640) )/.test(value)))
+    assert.deepEqual([...sizes, ...weights].map((it) => it.join(' | ')), [], file)
+  }
+})
+
 test('each name has its value in dark, and what is read turns over in light', async () => {
   const css = await readFile(new URL('../public/style.css', import.meta.url), 'utf8')
   const [dark, light] = css.slice(css.indexOf('/* theme */'), css.indexOf('/* end of theme */')).split(':root[data-theme="light"] {')
