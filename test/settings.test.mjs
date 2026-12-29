@@ -14,7 +14,7 @@ const THERE = {
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
   updates: ['updates'],
   support: ['support'],
-  about: ['version', 'credit', 'github', 'privacy', 'report']
+  about: ['version', 'credit', 'discord', 'github', 'privacy', 'report']
 }
 
 /** A PC with music, comics and books, as the page tells it. @returns {any} */

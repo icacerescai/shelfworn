@@ -4,7 +4,7 @@ import { CHOICES, KEYS, NAMES } from './video.js'
 import { SKINS, getSkin } from './skin.js'
 import { THEMES } from './theme.js'
 import { BACKGROUNDS } from './backdrop.js'
-import { CREDIT, GITHUB, PRIVACY, SUPPORT } from './links.js'
+import { CREDIT, DISCORD, GITHUB, PRIVACY, SUPPORT } from './links.js'
 import { TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './reader/text-tastes.js'
 import { WORDS as READS } from './reader/words.js'
 import { pct } from './parts.js'
@@ -151,6 +151,7 @@ export const SECTIONS = [
       { kind: 'link', id: 'credit', name: word('menu_credit'), href: () => CREDIT }
     ] },
     { rows: [
+      { kind: 'link', id: 'discord', name: () => 'Discord', href: () => DISCORD },
       { kind: 'link', id: 'github', name: () => 'GitHub', href: () => GITHUB },
       { kind: 'link', id: 'privacy', name: word('menu_privacy'), href: () => PRIVACY },
       { kind: 'action', id: 'report', name: word('menu_report'), act: ({ page }) => page.act.report(), shown: ({ now }) => now.reports }
