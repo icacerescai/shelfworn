@@ -1,4 +1,4 @@
-// node web/mine/check.mjs [desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
+// node web/mine/check.mjs [start|desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
 // made-up collection. SOFT=1: without a graphics card, as on GitHub. The browser's own windows, to choose a folder and to let it be
 // read again, no tool can answer: what they would give is put in their place, and that is what is NOT proved here.
 import assert from 'node:assert/strict'
@@ -14,7 +14,7 @@ import { MINE } from './says.js'
 const SHOTS = resolve('shots/mine')
 await mkdir(SHOTS, { recursive: true })
 const SLOW = 90000 // milliseconds: without a card each picture takes up to a second and a half
-const parts = ['desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
+const parts = ['start', 'desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
 const does = (/** @type {string} */ part) => !parts.length || parts.includes(part)
 const fill = (/** @type {string} */ text, /** @type {Record<string, string>} */ what) => text.replace(/\{(\w+)\}/g, (_, k) => what[k])
 const says = (/** @type {Page} */ page, /** @type {string} */ id) => page.$eval(`#${id}`, (e) => (/** @type {HTMLElement} */ (e).checkVisibility() ? e.textContent?.trim() ?? '' : ''))
@@ -91,6 +91,52 @@ const answer = (/** @type {Page} */ page, /** @type {Record<string, string>} */ 
   Object.assign(/** @type {any} */ (window).answers, what)
 }, what)
 
+/** How something beats: the movement, its time and its curve. Nothing, if it is still. @param {Page} page @param {string} what */
+const beat = (page, what) => page.$eval(what, (e) => e.getAnimations().filter((a) => 'animationName' in a).map((a) => {
+  const { duration, iterations, easing } = /** @type {AnimationEffect} */ (a.effect).getTiming()
+  return { name: /** @type {CSSAnimation} */ (a).animationName, state: a.playState, duration, iterations: String(iterations), easing, steps: /** @type {KeyframeEffect} */ (a.effect).getKeyframes().map((k) => `${k.offset} ${k.easing} ${String(k.transform).replace(/rotate\(.*?\)+ /, '')}`) }
+}))
+if (does('start')) {
+  const door = await visit({ path: '/', screen: 'desk' })
+  await door.page.waitForSelector('#enter .box')
+  const theirs = await beat(door.page, '#enter .box')
+  await door.close()
+  assert.equal(theirs[0]?.state, 'running', 'the door of the site does not beat')
+  for (const lang of /** @type {const} */ (['en', 'es'])) for (const screen of /** @type {const} */ (['phone', 'desk'])) {
+    const t = MINE[lang]
+    const v = await visit({ path: lang === 'en' ? '/mine/' : '/es/mine/', screen })
+    const { page } = v
+    try {
+      await page.waitForSelector('#main:enabled', { timeout: SLOW })
+      const words = (await page.evaluate(() => document.body.innerText)).split(/\s*\n\s*|(?<=\S) (?=Windows|Android|Privac|Español|English)/).map((w) => w.trim()).filter(Boolean)
+      // On a telephone nothing is dropped.
+      assert.deepEqual(words, [t.title, t.lead, t.choose, ...(screen === 'desk' ? [t.drop] : []), t.made, t.other_language, 'Windows', 'Android', t.privacy])
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'it does not fit')
+      if (screen === 'desk') assert.equal(await page.$$eval('#ways a', (all) => new Set(all.map((a) => a.getBoundingClientRect().top)).size), 1, 'the last row is broken in two')
+      await page.screenshot({ path: join(SHOTS, `start-${lang}-${screen}.png`) })
+      assert.deepEqual(await beat(page, '#main'), theirs, 'it does not beat as the door of the site')
+      if (screen === 'desk') {
+        const box = await (await page.$('#main'))?.boundingBox()
+        assert.ok(box)
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await page.mouse.down()
+        assert.equal((await beat(page, '#main'))[0]?.state, 'paused', 'it beats under the finger')
+        await page.mouse.move(2, 2)
+        await page.mouse.up()
+        await page.$eval('#main', (e) => e.setAttribute('disabled', ''))
+        assert.deepEqual(await beat(page, '#main'), [], 'it beats before it can answer')
+        await page.$eval('#main', (e) => e.removeAttribute('disabled'))
+        await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+        assert.deepEqual(await beat(page, '#main'), [], 'it beats for who asked for less movement')
+      }
+      assert.deepEqual([v.outside, v.errors], [[], []])
+      ok(`the start page, ${lang}, ${screen}: its few words, and the button beats as the door of the site`)
+    } finally {
+      await v.close()
+    }
+  }
+}
+
 if (does('desk')) {
   const t = MINE.en
   const v = await visit({ path: '/mine/', screen: 'desk', reduced: true, before: standIn })
@@ -117,6 +163,7 @@ if (does('desk')) {
 
     await answer(page, { choose: 'Mine' })
     await page.click('#main')
+    await page.waitForFunction(() => { const main = /** @type {HTMLElement} */ (document.getElementById('main')); return main.hidden && !main.getAnimations().length }, { timeout: SLOW })
     let app = await onShelf(v, 'desk-shelf')
     ok('a folder was chosen, and its covers are on the shelf')
     await app.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.albums.length === 2 && cds.comics.items.length === 6 }, { timeout: SLOW })

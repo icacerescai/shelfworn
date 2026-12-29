@@ -21,13 +21,13 @@ const make = (tag, how, ...children) => {
 }
 const made = make('a', { className: 'row-action', target: '_top' })
 const part = make('div', { className: 'in-app' })
-/** The way back to the made-up shelf, in the foot of the menu; and one quiet place in the help: what the app does that a page cannot, and how to leave nothing here. */
+/** The way back to the made-up shelf, in the foot of the menu; and one quiet place in the help: the apps, and how to leave nothing here. */
 function write() {
   const t = text()
   Object.assign(made, { href: document.documentElement.lang === 'es' ? '/es/' : '/', textContent: t.made })
   const away = (/** @type {'windows' | 'android'} */ system) => make('a', { href: links[system], target: '_blank', rel: 'noopener' }, t[`app_${system}`])
   const forget = make('button', { type: 'button', className: 'solid', title: t.forget_says, onclick: () => void around.forget() }, t.forget)
-  part.replaceChildren(make('p', {}, t.stays), make('p', {}, make('b', {}, t.app_title), ': ', t.app_says, make('br', {}), away('windows'), ' · ', away('android')), make('p', {}, forget, make('br', {}), make('small', {}, t.forget_says)))
+  part.replaceChildren(make('p', {}, away('windows'), ' · ', away('android')), make('p', {}, forget, make('br', {}), make('small', {}, t.forget_says)))
 }
 write()
 new MutationObserver(write).observe(document.documentElement, { attributeFilter: ['lang'] })

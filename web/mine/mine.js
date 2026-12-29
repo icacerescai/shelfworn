@@ -157,7 +157,7 @@ function start(why = '') {
   $('main').removeAttribute('disabled') // its words were there before this could answer to it
   $('main').onclick = () => void begin(back && !byHand ? () => reopen(true) : choose)
   $('drop').textContent = picker || byFolder ? (matchMedia('(pointer: coarse)').matches ? '' : t.drop) : t.many
-  show(true, 'main', 'drop', 'ways', 'apps')
+  show(true, 'lead', 'main', 'drop', 'ways')
   show(back, 'second')
   show(false, 'reading')
   dropsWelcome = true
@@ -168,7 +168,7 @@ function start(why = '') {
 function stop(why) {
   start()
   dropsWelcome = false
-  show(false, 'main', 'second', 'drop')
+  show(false, 'lead', 'main', 'second', 'drop')
   $('cannot').textContent = why
   show(true, 'cannot')
 }
@@ -191,7 +191,7 @@ async function shelve(roots) {
   if (!roots.length) return
   mark('given')
   dropsWelcome = false
-  show(false, 'main', 'second', 'drop', 'ways', 'apps')
+  show(false, 'main', 'second', 'drop', 'ways')
   $('lead').textContent = ''
   say('')
   fetchAhead()

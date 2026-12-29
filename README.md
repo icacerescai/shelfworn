@@ -73,7 +73,7 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 ## Your files and your connection
 
-Shelfworn reads your files on your device, without changing them. The optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
+Shelfworn reads your files on your device, without changing them. The optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
 
 ## What it plays and opens
 
