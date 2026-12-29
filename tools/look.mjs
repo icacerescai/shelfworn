@@ -261,8 +261,8 @@ async function first(way) {
   const finger = way !== 'pc'
   const data = await mkdtemp(join(tmpdir(), 'shelfworn-look-'))
   const library = await openLibrary({ data, before: '', find: async () => [{ path: 'D:\\Music', discs: 214, more: false }] })
-  const comics = await openComics({ data, find: async () => [] })
-  const app = await openPage({ width, height, mobile: finger, library, comics, query: '&light', first: true, before: (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] }) })
+  const comics = await openComics({ data })
+  const app = await openPage({ width, height, gpu: false, mobile: finger, library, comics, query: '&light', first: true, before: (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] }) })
   const { page } = app
   try {
     await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && document.querySelector('#folders label'), { timeout: 30000 })
