@@ -35,14 +35,10 @@ async function strangers(language) {
   const decade = language === 'en' ? /^Años \d+$/ : /^\d{4}s$/
   return (await texts()).filter((t) => decade.test(t) || theirs.some((w) => t === w || t.endsWith(`: ${w}`)))
 }
-/** As a person does it, in Settings; and looks at the next picture. @param {Language} language */
+/** With the button of Settings; and looks at the next picture. @param {Language} language */
 async function choose(language) {
   await page.evaluate((language) => {
-    const { settings } = /** @type {any} */ (window).cds
-    const button = /** @type {HTMLElement} */ (document.querySelector(`#settings [data-set=language] [data-key=${language}]`))
-    settings.open('general')
-    button.click()
-    settings.close()
+    /** @type {HTMLElement} */ (document.querySelector(`#settings [data-set=language] [data-key=${language}]`)).click()
   }, language)
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 }

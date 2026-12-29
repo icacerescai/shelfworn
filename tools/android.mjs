@@ -480,7 +480,7 @@ try {
   await pressBack()
   await page.waitForSelector('#settings.listed[open]')
   await page.tap('#settings [data-section=controls]')
-  assert.match(await page.$eval('#settings .keys', (e) => e.textContent ?? ''), /Dos dedos/)
+  assert.match(await page.$eval('#settings .set-own.gestures', (e) => e.textContent ?? ''), /Dos dedos/)
   await pressBack()
   await page.tap('#settings [data-section=about]')
   await wait(300)
