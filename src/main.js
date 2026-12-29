@@ -1902,7 +1902,8 @@ function frame(/** @type {number} */ t) {
   const turnsBehind = lookBehind(dt)
   calm = moving || turnsBehind || discs === 'changing' ? 0 : calm + 1
   stillSince = calm ? stillSince || t : 0
-  standing = calm > 0 && t - stillSince >= SETTLES && mayRest()
+  // While a disc turns that picture goes on being drawn, in part: the processor's own graphics are late with it.
+  standing = calm > 0 && t - stillSince >= SETTLES && (discs === 'still' || !isModest(stage.card)) && mayRest()
   syncRoom()
   const from = performance.now()
   render(calm > 2)
@@ -1935,7 +1936,7 @@ function frame(/** @type {number} */ t) {
   else if (more) next = requestAnimationFrame(frame)
   else {
     rest()
-    if (!standing && mayRest()) settling = window.setTimeout(again, SETTLES)
+    if (!standing && mayRest()) settling = window.setTimeout(again, SETTLES + 20) // a picture's own clock is a little behind this one
   }
 }
 /** Whether the card is still at the last picture under the signature, and whether another was asked for meanwhile. */
