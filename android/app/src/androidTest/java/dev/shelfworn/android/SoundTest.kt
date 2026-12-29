@@ -90,6 +90,9 @@ class SoundTest {
             assertEquals("the phone lets it listen", AudioRecord.STATE_INITIALIZED, record.state)
             record.startRecording()
             instrumentation.uiAutomation.dropShellPermissionIdentity()
+            // How loud what is recorded is, is a setting of its own while it is recorded.
+            Thread.sleep(300)
+            main { audio.setStreamVolume(AudioManager.STREAM_MUSIC, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0) }
             start()
         }
         override fun run() {
@@ -158,8 +161,20 @@ class SoundTest {
             val from = e.heard()
             val began = SystemClock.elapsedRealtime()
             main { deck.release(how.still) }
+            // When the disc goes at its speed again, and when it goes from one state to another.
+            val steps = StringBuilder()
+            var was = deck.state
+            var speed = false
+            val watch = Thread { while (!Thread.interrupted()) {
+                val ms = SystemClock.elapsedRealtime() - began
+                val state = deck.state
+                if (!speed && state >= Deck.State.LOOSE && abs((deck.output?.voice?.rate ?: 0.0) - 1) < 0.03) { speed = true; steps.append(" speed $ms") }
+                if (state != was) { was = state; steps.append(" $state $ms") }
+                try { Thread.sleep(3) } catch (_: InterruptedException) { return@Thread }
+            } }.apply { start() }
             then()
             val back = until(70.0) { !deck.sounds }
+            Thread.sleep(20); watch.interrupt(); watch.join()
             val took = (SystemClock.elapsedRealtime() - began) / 1000.0
             if (!plays) return
             until(6.0) { main { controller.isPlaying } }
@@ -174,7 +189,7 @@ class SoundTest {
             if (abs(after.cents) > 5) bad.add("${"%.1f".format(after.cents)} cents off")
             if (main { controller.volume } != 1f) bad.add("the volume stays at ${main { controller.volume }}")
             if (between.silent > 0.4) bad.add("silent for ${"%.2f".format(between.silent)} s")
-            say("${how.what}, take $n: back in ${"%.2f".format(took)} s, of them out of tune ${"%.2f".format(between.off)} s by up to ${"%.1f".format(between.worst)} cents, longest silence ${"%.2f".format(between.silent)} s; before $before; after $after; $state${if (bad.isEmpty()) "" else " WRONG $bad"}")
+            say("${how.what}, take $n: back in ${"%.2f".format(took)} s ($steps ), of them out of tune ${"%.2f".format(between.off)} s by up to ${"%.1f".format(between.worst)} cents, longest silence ${"%.2f".format(between.silent)} s; before $before; after $after; $state${if (bad.isEmpty()) "" else " WRONG $bad"}")
             if (bad.isEmpty()) return
             // The machine has moments of its own: what is wrong with the app is wrong each time.
             if (n == 3) wrong.add("${how.what}: $bad")
@@ -278,6 +293,41 @@ class SoundTest {
             until(5.0) { main { !controller.playWhenReady } }
             Thread.sleep(300)
             main { controller.play() }
+        }
+        right()
+    }
+    /** The page ends, starts again or is hidden while a hand has the disc: nobody is left holding it. */
+    @Test fun nobodyIsLeftHoldingIt() {
+        for (how in listOf("the page starts again", "the page ends", "the app is hidden", "the screen goes off", "the page is busy for ten seconds")) {
+            start(listOf(song("tones")), 0, 2000)
+            androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                fun web(): android.webkit.WebView { var web: android.webkit.WebView? = null; scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.webkit.WebView }; return web!! }
+                fun js(script: String): String { val latch = java.util.concurrent.CountDownLatch(1); var result = ""; val w = web(); main { w.evaluateJavascript(script) { result = it; latch.countDown() } }; latch.await(5, TimeUnit.SECONDS); return result }
+                need("the page is there", 60.0) { js("Boolean(window.cds && cds.player && cds.now.playing)") == "true" }
+                js("cds.player.ready(true); true")
+                need("the disc is ready") { deck.output?.let { it.frames() > it.rate / 2 } == true }
+                js("cds.player.grab()")
+                need("the disc is held") { deck.state == Deck.State.HELD }
+                Thread.sleep(3000)
+                val still = deck.state
+                val began = SystemClock.elapsedRealtime()
+                when (how) {
+                    "the page starts again" -> js("location.reload(); true")
+                    "the page ends" -> { val w = web(); main { w.loadUrl("chrome://crash") } }
+                    "the app is hidden" -> UiDevice.getInstance(instrumentation).pressHome()
+                    "the screen goes off" -> UiDevice.getInstance(instrumentation).sleep()
+                    else -> js("setTimeout(() => { const end = performance.now() + 10000; setTimeout(() => cds.player.release()); while (performance.now() < end); }); true")
+                }
+                val free = until(40.0) { deck.state != Deck.State.HELD }
+                val took = SystemClock.elapsedRealtime() - began
+                val back = until(60.0) { !deck.sounds }
+                say("$how: held still for 3 s it was $still; let go $free after $took ms, back $back, ${deck.state}, volume ${main { controller.volume }}, playing ${main { controller.isPlaying }}")
+                if (still != Deck.State.HELD) wrong.add("$how: a hand that holds it still lost it")
+                if (!free || !back) wrong.add("$how: it is still held")
+                UiDevice.getInstance(instrumentation).wakeUp()
+                shell("wm dismiss-keyguard")
+            }
+            main { controller.pause(); deck.ready(false) }
         }
         right()
     }
