@@ -118,12 +118,21 @@ async function look(phone) {
     await until("window.cds.collection === 'books' && window.cds.shown() && s.ready && !s.coming", 60000)
     await page.evaluate(() => {
       const w = /** @type {any} */ (window)
+      const clock = window.setTimeout
       // Each page is a sound of its own; what is heard under the hand is one that goes on for ever, and is not counted.
       w.turned = 0
       const { start } = AudioBufferSourceNode.prototype
       AudioBufferSourceNode.prototype.start = function (/** @type {number | undefined} */ when, /** @type {number | undefined} */ from) {
         if (!this.loop) w.turned++
         return start.call(this, when, from)
+      }
+      // What is opened away from the page takes so many milliseconds more to be asked for.
+      w.lag = 0
+      const { postMessage } = Worker.prototype
+      Worker.prototype.postMessage = function (/** @type {any[]} */ ...what) {
+        const send = () => postMessage.apply(this, /** @type {any} */ (what))
+        if (w.lag) clock(send, w.lag)
+        else send()
       }
       // What the photographs of its pages are drawn from.
       w.photos = { frames: 0, pictures: 0 }
@@ -148,7 +157,6 @@ async function look(phone) {
       }
       look()
       // The sign waits its time by a clock. With `late`, that time is up just after there is a page to read.
-      const clock = window.setTimeout
       /** @type {Map<unknown, () => void>} */
       const signs = new Map()
       const set = (/** @type {() => void} */ then, /** @type {number | undefined} */ ms, /** @type {unknown[]} */ ...more) => {
@@ -290,6 +298,17 @@ async function look(phone) {
     await wait(900)
     const again = { .../** @type {{ page: number, kept: number }} */ (await now()), ...await said() }
     is(again.page === at.page && again.kept === at.kept && !again.text, 'it opens where it was left', again)
+    await act('back')
+    await until("s.holds === 'hand' && s.out?.phase === 'held'")
+    await wait(1200)
+    await page.evaluate(() => { /** @type {any} */ (window).lag = 2500 })
+    await act('open')
+    await until("s.out?.phase === 'open'")
+    await wait(1500)
+    const worn = { ...await said(), seen: await page.evaluate(() => Boolean(document.querySelector('.reader.open'))) }
+    is(!worn.text && !worn.seen, 'once the volume is open at that page, it is not said over it', worn)
+    await page.evaluate(() => { /** @type {any} */ (window).lag = 0 })
+    await until("document.querySelector('.reader.open')")
     await act('back')
     await until("s.holds === 'hand' && s.out?.phase === 'held'")
     await toShelf()
