@@ -2,7 +2,7 @@
 
 ## Get it
 
-For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bits. Nothing else: no account, no administrator.
+For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bits. You don't need to be an administrator.
 
 1. [Download the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) and open it.
 2. **The installer is not signed**, so Windows may say *“Windows protected your PC”*. Choose **More info**, and then **Run anyway** if you trust the download.

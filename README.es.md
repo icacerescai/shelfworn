@@ -4,7 +4,7 @@
 
 <p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app de código abierto para Windows y Android que convierte tus propios archivos de música, cómics, manga y libros en un estante 3D: cajas de CD que abrís y escuchás, y tomos que agarrás y leés. Con una carpeta alcanza para empezar.</p>
 
-<p align="center"><a href="https://shelfworn.dev/es/"><b>Probala en tu navegador en shelfworn.dev</b></a></p>
+<p align="center"><a href="https://shelfworn.dev/es/"><b>Probala en tu navegador en shelfworn.dev</b></a> &nbsp;·&nbsp; <a href="https://shelfworn.dev/discord"><b>Entrá al Discord</b></a></p>
 
 <p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe"><b>Portable para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
@@ -75,7 +75,7 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 ## Tus archivos siguen siendo tuyos
 
-Tus archivos de música, cómics y libros nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
+Shelfworn lee tu música, tus cómics y tus libros sin modificarlos. Buscar nombres, tapas, arte de los discos y letras en internet es opcional, y viene apagado en una instalación nueva hasta que lo actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
 
 ## Qué reproduce y abre
 
