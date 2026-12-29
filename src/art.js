@@ -4,7 +4,7 @@ import { drawing } from './frame.js'
 import { FACES, listFont } from './lettering.js'
 import { spineInks } from './inks.js'
 import { DOUBLE_SPINE, SIDE_SPINE, SPINE_TALL } from './case-display.js'
-import { broken, foldsOf, listLayout, numbersOn, PRINT, ROLL, TITLE } from './tracklist.js'
+import { broken, foldsOf, listLayout, LONGEST, numbersOn, PRINT, ROLL, TITLE } from './tracklist.js'
 
 /** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
 /** @typedef {[number, number, number]} Rgb */
@@ -341,7 +341,8 @@ const SPINE = { line: 0.62, full: 0.76, least: 0.43, two: 0.9, twoOnTwo: 1.1, sm
  * border, which is transparent, and never where the words are.
  * @param {CanvasImageSource & { width: number, height: number }} cover @param {Album} album
  */
-export function spineLabel(cover, album, w = 128) {
+export function spineLabel(cover, album, asked = 128) {
+  const w = Math.min(asked, Math.floor(LONGEST / SPINE_TALL))
   const k = w / 128 // the same wear at any size
   const h = Math.round(w * SPINE_TALL)
   const full = album.discs === 2 ? Math.round(w * DOUBLE_SPINE) : w // the lettering is as large on both

@@ -121,8 +121,9 @@ function filled(title, wide, room) {
  * `tall`: how much of the list each has, and `pad`: how much more of it over and under, in centimetres; `width`, `height`: a strip's pixels.
  * @typedef {{ n: number, tall: number, pad: number, width: number, height: number }} Folds
  */
-/** The longest side a picture may have on any card, and the most pixels of a list: on a telephone they are its memory. */
-const LONGEST = 4096
+/** The longest side a picture may have on any card: a longer one is not drawn at all. */
+export const LONGEST = 4096
+/** The most pixels of a list: on a telephone they are its memory. */
 const MOST = { touch: 6e6, other: 12e6 }
 /** @param {number} high the list's height @param {number} wide pixels across the lid, if they go in @param {boolean} touch @returns {Folds} */
 export function foldsOf(high, wide, touch) {

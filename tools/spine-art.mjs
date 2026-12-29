@@ -68,6 +68,14 @@ try {
   }
   console.log('ok: printed, a circle is a circle with 1, 2, 3 and 4 discs')
 
+  // A telephone draws nothing of a picture longer than this, and says so to nobody: the spine in the hand was blank there.
+  const longest = await page.evaluate(async () => {
+    const { spineLabel, blankCover } = await import(/** @type {string} */ ('/src/art.js'))
+    return Math.max(...[1, 2].map((discs) => { const album = { id: 'near', title: 'Title', artist: 'Artist', year: 1990, tracks: 4, discs, hasCover: true }; const { width, height } = spineLabel(blankCover(album), album, 1024); return Math.max(width, height) }))
+  })
+  assert.ok(longest > 3800 && longest <= 4096, `the largest spine is ${longest} pixels long, and a card may take no more than 4096`)
+  console.log('ok: the largest spine goes into any card')
+
   // With no cover there is none, and the words come first.
   const [bare, art] = await page.evaluate(async () => {
     const { spineLabel, blankCover } = await import(/** @type {string} */ ('/src/art.js'))
