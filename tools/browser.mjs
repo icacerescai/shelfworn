@@ -73,7 +73,20 @@ export function waitFromOutside(page) {
   page.waitForFunction = /** @type {any} */ (async (/** @type {string | Function} */ what, /** @type {{ timeout?: number, polling?: unknown }} */ { timeout = 30000, polling } = {}, /** @type {unknown[]} */ ...args) => {
     const asked = `(async () => Boolean(await (${typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`})))()`
     const from = performance.now()
-    const end = from + timeout
+    let [end, beat] = [from + timeout, from]
+    // A machine can stop for many seconds, with this process and the page in it. That is no time that the page had: it is
+    // looked at again afterwards. A page that is slow while this goes on has no more time for it.
+    const left = () => {
+      const now = performance.now()
+      const stopped = now - beat
+      beat = now
+      if (stopped > 1000) {
+        end += stopped
+        console.log(`this process was stopped for ${(stopped / 1000).toFixed(1)} s while waiting for ${what}`)
+      }
+      return end - now
+    }
+    const beats = setInterval(left, 100)
     let [is, times, answers] = [false, 0, 0]
     /** @type {unknown[]} */
     const broke = []
@@ -86,11 +99,15 @@ export function waitFromOutside(page) {
         if (!/context was destroyed|Cannot find context|navigat/i.test(String(error))) broke.push(error)
       })
     }
-    while (performance.now() < end) {
-      await Promise.race([atMost(Math.min(5000, end - performance.now())), ask()])
-      if (is) return told(from, what)
-      if (broke.length) throw broke[0]
-      await wait(typeof polling === 'number' ? polling : 30)
+    try {
+      for (let ms = left(); ms > 0; ms = left()) {
+        await Promise.race([atMost(Math.min(5000, ms)), ask()])
+        if (is) return told(from, what)
+        if (broke.length) throw broke[0]
+        await wait(typeof polling === 'number' ? polling : 30)
+      }
+    } finally {
+      clearInterval(beats)
     }
     throw new Error(`Waited ${timeout} ms for ${what}${answers < times ? ` (asked ${times} times, ${times - answers} without an answer)` : ''}`)
   })
