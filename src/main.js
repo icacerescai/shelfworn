@@ -286,6 +286,7 @@ let [LIST_PRINT, CLOSE_PRINT] = printsFor(light)
 let values = valuesOf(video, stage.card, weak)
 /** The levels of quality it moves along. Away from the PC the page has its own. @type {import('./quality.js').Level[]} */
 let levels = away ? handheld ? PHONE : LIGHT : ladder(values).map((level) => video.preset === 'auto' ? level : { ...level, fullSize: true })
+if (query.has('plastic')) stage.sample(Number(query.get('plastic'))) // SAMPLE
 /** For the tools: `?sharp=1.25` draws always the same. */
 const fixed = query.has('sharp') ? { ...levels[0], sharp: Number(query.get('sharp')) } : null
 /** Quality stepping and starting level for the current video settings. */
@@ -1382,24 +1383,29 @@ function controlsTop() {
  */
 function freeNow() {
   const high = canvas.clientHeight || 1
-  const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--android-inset-top')) || 0
+  const bar = parseFloat(document.documentElement.style.getPropertyValue('--android-inset-top')) || 0
   const over = Math.max(bar, ...['more', 'help-button'].map((id) => $(id)?.getBoundingClientRect()).filter((r) => r?.height).map((r) => r.bottom))
   const under = Math.min(high, controlsTop())
   return { top: over / high, bottom: under / high, ...(touched ? { across: 0.9, air: 8 / high } : { across: 0.72, air: 0.04 }) }
 }
-/** As it was last seen, for asking the page at each picture would have it laid out each time; and where the case has got to on its way there. */
-let spared = freeNow()
-let free = spared
+/** As it was last seen, for asking the page at each picture would have it laid out each time; and where the case has got to on its way there. @type {import('./views/pose.js').Free | undefined} */
+let spared
+/** @type {import('./views/pose.js').Free | undefined} */
+let free
 /** A button that comes or goes gives the case less room or more, and it goes there softly. */
-const rooms = new ResizeObserver(() => {
-  spared = freeNow()
-  wake()
-})
-for (const id of ['more', 'help-button', 'back', 'play']) if ($(id)) rooms.observe($(id))
+function seeRoom() {
+  if (spared) return
+  free = spared = freeNow()
+  const rooms = new ResizeObserver(() => {
+    spared = freeNow()
+    wake()
+  })
+  for (const id of ['more', 'help-button', 'back', 'play']) if ($(id)) rooms.observe($(id))
+}
 /** @param {number} dt @returns {boolean} whether it still goes */
 function makeRoom(dt) {
-  if (free === spared) return false
-  const [top, bottom] = /** @type {const} */ (['top', 'bottom']).map((k) => free[k] + (spared[k] - free[k]) * (1 - Math.exp(-dt * 9)))
+  if (!free || !spared || free === spared) return false
+  const [top, bottom] = /** @type {const} */ ([[free.top, spared.top], [free.bottom, spared.bottom]]).map(([a, b]) => a + (b - a) * (1 - Math.exp(-dt * 9)))
   const there = restful.matches || !state.chosen?.open || Math.abs(top - spared.top) + Math.abs(bottom - spared.bottom) < 0.0005
   free = there ? spared : { ...spared, top, bottom }
   return !there
@@ -1954,6 +1960,7 @@ function controls() {
   $('play').hidden = !c?.opening
   $('read').hidden = !volume
   $('disc-pad-hint').hidden = !(c?.opening && isDouble(c.album))
+  if (c) seeRoom()
   for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view))
   drawMedia()
   const picks = words[`surprise_${collection}`]
@@ -3520,7 +3527,7 @@ $('play').addEventListener('click', playOrPause)
 let still = 0
 /** The window changed its size, or its screen. Its shape is followed at once; the buffers wait until it is still. */
 function reshape() {
-  free = spared = freeNow()
+  if (spared) free = spared = freeNow()
   stage.reshape()
   // A window of another shape may go farther, or not as far.
   if (zoom.toZ <= 1 && restingSize() !== zoom.toZ) zoomRest(true)

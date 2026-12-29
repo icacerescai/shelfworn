@@ -138,7 +138,9 @@ const takes = () => ev(() => {
  */
 async function sharpness(corners) {
   const [x0, x1, y0, y1] = [0, 1].flatMap((k) => { const all = corners.map((c) => c[k] * scale); return [Math.round(Math.min(...all)), Math.round(Math.max(...all))] })
-  const { data, width: w, height: h } = await read(Buffer.from(await page.screenshot({ type: 'png' })))
+  const shot = Buffer.from(await page.screenshot({ type: 'png' }))
+  if (shots) await writeFile(join(shots, 'letters.png'), shot)
+  const { data, width: w, height: h } = await read(shot)
   const luma = (/** @type {number} */ x, /** @type {number} */ y) => { const i = 3 * (Math.min(h - 1, y) * w + Math.min(w - 1, x)); return 0.21 * data[i] + 0.72 * data[i + 1] + 0.07 * data[i + 2] }
   const [steps, all] = /** @type {number[][]} */ ([[], []])
   for (let y = Math.max(0, y0); y < y1; y++) for (let x = Math.max(0, x0); x < x1; x++) { all.push(luma(x, y)); steps.push(Math.abs(luma(x + 1, y) - luma(x, y))) }

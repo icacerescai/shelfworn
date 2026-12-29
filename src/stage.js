@@ -199,7 +199,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     uFront: { value: /** @type {Texture | null} */ (null) },
     uBehind: { value: /** @type {Texture | null} */ (null) },
     uBooklet: { value: 0 },
-    uPlastic: { value: Number(new URLSearchParams(location.search).get('plastic') ?? 0) }, // SAMPLE
+    uPlastic: { value: 0 }, // SAMPLE
     uHairlines: { value: hair },
     uSize: { value: size },
     uBend: { value: 0.006 },
@@ -595,6 +595,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let soloShows = 1
   /** The canvas's pixels for each of the page's when it has all of the screen's. */
   let fullShows = 1
+  /** Whether the last picture had letters on the canvas itself. */
+  let letters = false
   let soloSamples = 0
   let soloNeeded = false
   let baseShows = 1
@@ -760,7 +762,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     soloSamples = Math.min(4, most)
     stretched = !light && k < shownOf(own)
     if (holds) holdCanvas()
-    setCanvasScale(baseShows)
+    // A canvas that changes its size is wiped. With letters on it, it has the screen's pixels at any level: it stays.
+    setCanvasScale(letters ? Math.max(baseShows, fullShows) : baseShows)
     // A slower frame must not let a pinch go past what the print can show when the
     // phone draws at full quality again. Keep the PC's existing drawing dimensions.
     if (phone) zoomPixels.set(w, h).multiplyScalar(ratio * fineness(own, 1)).floor()
@@ -1068,7 +1071,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     if (!alone && dusk < 0.004) dropSolo()
     if (soloNow && !holds && isSoftware(name)) holdCanvas()
     // Letters are drawn on the canvas itself: it has the screen's pixels while there are any. Without a card it would never give them back.
-    const letters = view.close === 1 && cases.some((c) => c.list && c.open > 0.98) && !isSoftware(name)
+    letters = view.close === 1 && cases.some((c) => c.list && c.open > 0.98) && !isSoftware(name)
     setCanvasScale(soloNow ? soloShows : letters ? Math.max(baseShows, fullShows) : baseShows)
     lettered = null
     soloDrawn = soloNow
