@@ -37,6 +37,11 @@ function world() {
   new MutationObserver(() => {
     if (document.getElementById('signature')?.style.pointerEvents === 'none') it.left ??= performance.now()
   }).observe(document, { subtree: true, attributeFilter: ['style'] })
+  // Before the signature's own, that keeps it.
+  addEventListener('pointerdown', () => {
+    const cover = document.getElementById('signature')
+    it.inTime ??= Boolean(cover && cover.style.pointerEvents !== 'none')
+  }, true)
   navigator.getGamepads = () => [it.pad ?? null]
   it.buttons = (/** @type {number[]} */ ...down) => {
     const first = !it.pad
@@ -144,11 +149,17 @@ try {
     }
   })
 
-  await another()
-  await letGo()
-  await canBeSeen()
-  const pressed = await now()
-  await page.touchscreen.tap(X, Y)
+  // It leaves soon after the shelf is ready, and a touch that comes later is the shelf's: that one is not counted.
+  let pressed = 0
+  for (let i = 0, inTime = false; !inTime; i++) {
+    assert.ok(i < 6, 'no touch came in time')
+    await another()
+    await letGo()
+    await canBeSeen()
+    pressed = await now()
+    await page.touchscreen.tap(X, Y)
+    inTime = await page.evaluate(() => /** @type {any} */ (window).inTime)
+  }
   await gone()
   const took = await leftAt() - pressed
   assert.ok(took < SOON, `a touch with the shelf ready: the signature stayed ${Math.round(took)} ms`)

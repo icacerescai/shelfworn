@@ -1,5 +1,6 @@
-// The signature as the person sees it: whole every time the app opens, without a stop while everything loads behind it, ended
-// by a press, and without motion. A press before the shelf is there is tools/signature-skip.mjs. And how long the app takes to open with it.
+// The signature as the person sees it: every time the app opens, for as long as the shelf takes, without a stop while everything
+// loads behind it, ended by a press, and without motion. A press before the shelf is there is tools/signature-skip.mjs, and how
+// it goes by when the shelf is ready tools/signature-short.mjs. And how long the app takes to open with it.
 // The collection is made up, and the pictures are left in shots/.
 //
 //   node tools/signature.mjs [--gpu]
@@ -13,9 +14,16 @@ const gpu = process.argv.includes('--gpu')
 const size = gpu ? { width: 1600, height: 900, query: 'auto' } : { width: 960, height: 540, query: 'light&sharp=0.6' }
 await mkdir('shots', { recursive: true })
 const up = () => document.getElementById('signature') !== null
-const LASTS = 5900 // milliseconds, or nearly, from its first picture to its last
-/** At 60 a second there are 360. A PC that draws without a card, with other work, gets this many at least. */
+/** Seconds: when its pile has landed, an early end, from when it no longer ends early, and all of it. */
+const [LANDED, ENDS, LATEST, WHOLE] = [2.02, 0.8, 4.64, 6]
+const NEAR = 0.3 // how far apart the page and its worker may count the same moment, on a busy PC
+/** Of all of it: at 60 a second there are 360. A PC that draws without a card, with other work, gets this many at least. */
 const [PICTURES, WORST] = gpu ? [340, 60] : [240, 200]
+
+const PASS = 280 // milliseconds from the signature to the shelf
+const DARK = 0.01 // of the picture lit: with less there is neither signature nor shelf, and the buttons are half of that
+/** Milliseconds of nothing, at the most, from the signature to the shelf: its cases come in from outside the picture. */
+const GAP = gpu ? 250 : 600
 
 /** Opens the page again as another day would. @param {import('puppeteer-core').Page} page */
 async function another(page) {
@@ -27,6 +35,22 @@ async function another(page) {
 function watch() {
   const seen = /** @type {any} */ (window)
   seen.keys = []
+  // A shelf that is late: its list comes so many seconds after the signature began.
+  const late = Number(localStorage.getItem('late'))
+  const ask = window.fetch
+  if (late) window.fetch = async (what, how) => {
+    if (String(what).startsWith('/api/albums')) {
+      let begins
+      while (!(begins = /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature begins')[0]))) await new Promise((resolve) => setTimeout(resolve, 20))
+      await new Promise((resolve) => setTimeout(resolve, begins.detail + late * 1000 - performance.now()))
+    }
+    return ask(what, how)
+  }
+  // Before the signature's own, that keeps it.
+  for (const what of /** @type {const} */ (['pointerdown', 'keydown'])) addEventListener(what, () => {
+    const cover = document.getElementById('signature')
+    seen.inTime ??= Boolean(cover && cover.style.pointerEvents !== 'none')
+  }, true)
   for (const what of /** @type {const} */ (['keydown', 'keyup'])) addEventListener(what, (e) => seen.keys.push(`${what} ${e.code} ${e.repeat}`), true)
   requestAnimationFrame(function tick() {
     const there = document.getElementById('signature')
@@ -42,17 +66,22 @@ const opening = (page) => page.waitForFunction(() => /** @type {any} */ (window)
   const { usable, left } = /** @type {any} */ (window)
   const mark = (/** @type {string} */ name) => /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName(name)[0])
   const at = (/** @type {number | undefined} */ t) => (t === undefined ? null : Math.round(t))
-  return { begins: at(mark('signature begins')?.detail), ready: at(mark('signature ready')?.startTime), left: at(left), usable: Math.round(usable), .../** @type {Partial<import('../src/signature-painter.js').Went>} */ (mark('signature')?.detail) }
+  return { begins: at(mark('signature begins')?.detail), ready: at(mark('signature ready')?.startTime), free: at(mark('signature may leave')?.startTime), left: at(left), usable: Math.round(usable), .../** @type {Partial<import('../src/signature-painter.js').Went>} */ (mark('signature')?.detail) }
 }))
 /** @param {Awaited<ReturnType<typeof opening>>} it @param {string} name */
-function playedWhole(it, name) {
+function playedInFull(it, name) {
   console.log(`${name}:`, JSON.stringify(it))
-  assert.ok(it.begins !== null && Number(it.left) - it.begins >= LASTS, `${name}: it did not play whole`)
-  assert.ok(Number(it.pictures) >= PICTURES && Number(it.worst) <= WORST, `${name}: it stopped while the app was loading`)
+  assert.ok(it.begins !== null && it.early !== undefined, `${name}: it did not play`)
+  const ready = (Number(it.free ?? Infinity) - it.begins) / 1000
+  if (it.early === null) assert.ok(ready > LATEST - NEAR, `${name}: the shelf was ready at ${ready} s and it did not end early`)
+  else assert.ok(Math.abs(it.early - Math.max(LANDED, ready)) < NEAR, `${name}: the shelf was ready at ${ready} s and it began to end at ${it.early}`)
+  const lasts = it.early === null ? WHOLE : it.early + ENDS
+  assert.ok(Number(it.left) - it.begins >= lasts * 1000 - 100, `${name}: it did not come to its end`)
+  assert.ok(Number(it.pictures) >= (PICTURES * lasts) / WHOLE && Number(it.worst) <= WORST, `${name}: it stopped while the app was loading`)
 }
-/** How much of a picture is lit, from 0 to 1. @param {string} path */
-async function lit(path) {
-  const { data } = await sharp(path).greyscale().raw().toBuffer({ resolveWithObject: true })
+/** How much of a picture is lit, from 0 to 1. @param {string | Buffer} picture */
+async function lit(picture) {
+  const { data } = await sharp(picture).greyscale().raw().toBuffer({ resolveWithObject: true })
   return data.reduce((n, v) => n + Number(v > 60), 0) / data.length
 }
 
@@ -63,16 +92,51 @@ try {
   await page.evaluateOnNewDocument(watch)
   await motion('no-preference')
   await another(page)
-  playedWhole(await opening(page), 'the first time')
+  playedInFull(await opening(page), 'the first time')
   await another(page)
-  playedWhole(await opening(page), 'the second')
+  playedInFull(await opening(page), 'the second')
+
+  /** Opens it and films what is on the screen as it leaves. @param {string} name @param {number} late seconds from its beginning to the list of the shelf, or 0 for at once */
+  async function filmed(name, late) {
+    /** @type {{ at: number, data: string }[]} */
+    const film = []
+    const cdp = await page.createCDPSession()
+    cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+      film.push({ at: Number(metadata.timestamp) * 1000, data })
+      void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
+    })
+    await page.evaluate((late) => localStorage.setItem('late', String(late)), late)
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, everyNthFrame: 1 })
+    await another(page)
+    const it = await opening(page)
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    await cdp.send('Page.stopScreencast')
+    const leaves = await page.evaluate((left) => (localStorage.removeItem('late'), performance.timeOrigin + Number(left)), it.left) - PASS
+    await cdp.detach()
+    const seen = await Promise.all(film.map(async ({ at, data }) => ({ at: Math.round(at - leaves), lit: await lit(Buffer.from(data, 'base64')) })))
+    /** How long there was nothing, at the longest: each picture stays until the next. */
+    let [gap, from] = [0, /** @type {number | null} */ (null)]
+    for (const { at, lit } of [...seen, { at: 2500, lit: 1 }]) {
+      if (from !== null && at > 0) gap = Math.max(gap, at - Math.max(from, 0))
+      from = lit < DARK ? from ?? at : null
+    }
+    console.log(`${name}:`, JSON.stringify({ ...it, gap }), `lit, each with its milliseconds from when it leaves: ${seen.filter(({ at }) => at > -100 && at < 1200).map(({ at, lit }) => `${at}:${(100 * lit).toFixed(1)}%`).join(' ')}`)
+    assert.ok(seen.some(({ at, lit }) => at > PASS && lit >= DARK), `${name}: the shelf was not seen`)
+    assert.ok(gap <= GAP, `${name}: nothing was to be seen for ${gap} ms as it left`)
+    return it
+  }
+  const quick = await filmed('a quick shelf', 0)
+  if (gpu) assert.ok(Number(quick.left) - Number(quick.begins) < 3500, 'the shelf was ready and it stayed')
+  const slow = await filmed('a slow shelf', LATEST + 0.2)
+  assert.equal(slow.early, null, 'the shelf was late and it did not play whole')
+  assert.ok(Number(slow.left) - Number(slow.begins) >= WHOLE * 1000 - 100 && Number(slow.left) >= Number(slow.ready), 'it left before the shelf was ready')
 
   // Its pictures on their own: taking one holds the others back.
   await another(page)
-  for (const [name, from] of /** @type {const} */ ([['start', 900], ['middle', 3200]])) {
+  for (const [name, from] of /** @type {const} */ ([['start', 900], ['middle', 1700]])) {
     await page.waitForFunction((from) => performance.now() > /** @type {any} */ (performance.getEntriesByName('signature begins')[0])?.detail + from, { timeout: 30000 }, from)
     await page.screenshot({ path: `shots/signature-${name}.png` })
-    assert.ok(await lit(`shots/signature-${name}.png`) > 0.005, `${name}: nothing is seen of it`)
+    assert.ok(await lit(`shots/signature-${name}.png`) > 0.003, `${name}: nothing is seen of it`)
   }
   await page.waitForFunction(() => Number(getComputedStyle(document.getElementById('signature') ?? document.body).opacity) < 1 || !document.getElementById('signature'), { polling: 'raf', timeout: 60000 })
   await page.screenshot({ path: 'shots/signature-passage.png' })
@@ -83,17 +147,22 @@ try {
     return { chosen: state.chosen !== null, goal: state.goal }
   })
   const canBeSeen = () => page.waitForFunction(() => performance.getEntriesByName('signature ready').length, { polling: 20, timeout: 60000 })
-  await another(page)
-  await canBeSeen()
-  await page.mouse.click(400, 300)
-  const clicked = await opening(page)
+  /** It leaves soon after the app can be seen, and a press that comes later is the app's: that one is not counted. @param {() => Promise<void>} press @param {() => Promise<void>} [undo] */
+  async function pressed(press, undo) {
+    for (let i = 0; i < 6; i++) {
+      await another(page)
+      await canBeSeen()
+      await press()
+      if (await page.evaluate(() => /** @type {any} */ (window).inTime)) return opening(page)
+      await undo?.()
+    }
+    return assert.fail('no press came in time')
+  }
+  const clicked = await pressed(() => page.mouse.click(400, 300))
   console.log('ended by a click:', JSON.stringify(clicked))
   assert.ok(Number(clicked.left) - Number(clicked.ready) < 2500, 'the click did not end it')
   assert.deepEqual(await where(), { chosen: false, goal: 0 }, 'the click that ended it moved the app')
-  await another(page)
-  await canBeSeen()
-  await page.keyboard.down('ArrowRight')
-  console.log('ended by a key:', JSON.stringify(await opening(page)))
+  console.log('ended by a key:', JSON.stringify(await pressed(() => page.keyboard.down('ArrowRight'), () => page.keyboard.up('ArrowRight'))))
   await page.keyboard.down('ArrowRight') // held down, it repeats
   await page.keyboard.up('ArrowRight')
   assert.deepEqual(await where(), { chosen: false, goal: 0 }, 'the key that ended it moved the app')

@@ -36,6 +36,7 @@ import { printed, sinceStart, stage as reached } from './stages.js'
 import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
+import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
 import { createReopen } from './reopen.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
@@ -2308,8 +2309,8 @@ function goToGroup(by) {
 }
 
 /** How loud what the hand does is, from 0 to 1, and whether it is heard at all. */
-const touchLevel = () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0))
-const touching = () => remember('touches') !== 'off'
+const touchLevel = () => effectsLevel(remember)
+const touching = () => effectsOn(remember)
 const shake = matchMedia('(pointer: coarse)').matches && 'vibrate' in navigator ? (/** @type {number} */ ms) => navigator.vibrate(ms) : null
 /** The small sounds of what the hand does, and the touch that goes with each on a telephone that can. */
 const touches = createTouches({
@@ -4261,7 +4262,7 @@ Object.assign(window, {
     },
     placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
-    shown: () => (wanted.length > 0 || collection !== 'music') && wanted.every((a) => skins.get(a.id)?.skin) && (collection === 'music' || Boolean(comics?.state().ready)),
+    shown: isDressed,
     /** How many of the cases in the picture have their own print. */
     inSight: () => {
       const cases = placed.filter((p) => p.seen)
@@ -4351,6 +4352,14 @@ async function measure() {
   lastMeasure = { ms, picked: video.picked }
   applyVideo()
 }
+/** Every case in reach has its picture. */
+function isDressed() {
+  return (wanted.length > 0 || collection !== 'music') && wanted.every((a) => skins.get(a.id)?.skin) && (collection === 'music' || Boolean(comics?.state().ready))
+}
+/** Waits for that, for as long as the signature could be over it. */
+async function dressed() {
+  for (const from = performance.now(); things().length && !isDressed() && performance.now() - from < 8000;) await new Promise((resolve) => setTimeout(resolve, 30))
+}
 /** For the tools. @type {{ ms: number, picked: string | null } | null} */
 let lastMeasure = null
 
@@ -4360,7 +4369,7 @@ fit()
 await stage.warm()
 warmed = true
 void askPace()
-void measure()
+const measuring = measure()
 // Before the first picture, which keeps the page busy for a while: the painters work meanwhile.
 const worn = wearKept()
 // Under the signature they are in their places, with nothing to draw; they come in as it leaves.
@@ -4382,7 +4391,7 @@ void signature?.over.then(() => {
 })
 reached('can be seen')
 await Promise.race([worn, new Promise((resolve) => setTimeout(resolve, 1500))])
-signature?.ready()
+signature?.ready(Promise.all([measuring, dressed()]))
 lookBack()
 // With nothing to show, what is over the shelf comes all the same.
 void waitVisible(8000).then(dress)
