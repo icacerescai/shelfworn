@@ -2,6 +2,7 @@
 // plastic, the disc and the paper read by direction, so every bevel catches the same lights.
 
 import { SPINE_TALL } from './case-display.js'
+import { LIT as BRIGHTEST } from './inks.js'
 import { PRINT } from './tracklist.js'
 
 /**
@@ -116,6 +117,10 @@ vec4 onLight(float l, vec3 n) {
 #endif
 `
 
+/** The room's light on the sheet inside the lid, the same for its paper and for its ink: 1 when it is held straight. */
+const ON_SHEET = /* glsl */ `
+float onSheet(vec3 n) { return 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0); }
+`
 /** Cover on the disc, its data side, its rim, and paper: the parts light does not go through. */
 export const SOLID = {
   vertexShader: VERTEX,
@@ -317,11 +322,7 @@ uniform sampler2D uWearMap;
 void main() {
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-#ifdef LIGHT
-  const vec3 inner = vec3(0.86, 0.77, 0.58); // paper, for the list is in ink
-#else
-  const vec3 inner = vec3(0.009, 0.0088, 0.0085); // linear: 0.05 would come out a flat grey
-#endif
+  const vec3 inner = vec3(0.009, 0.0088, 0.0085); // black card, under the sheet
   vec3 col = gl_FrontFacing ? texture2D(uFront, vUv).rgb : inner;
 #ifdef WORN
   if (gl_FrontFacing && uWear > 0.0) {
@@ -344,7 +345,30 @@ void main() {
   gl_FragColor = vec4(vec3(0.014, 0.0135, 0.013) * light * mix(1.0, 0.86, uClose), 1.0);
 }`,
   // The track list: ink on the inside of the lid, drawn after the plastic it lies on.
-  list: COMMON + /* glsl */ `
+  // The sheet inside the lid: dark paper, matt, with a fine grain, a touch lighter where the light of the room falls on it, and in
+  // the shade of the lid's rim at its edge. No wear: it is there for what is written on it.
+  sheet: COMMON + ON_SHEET + /* glsl */ `
+uniform vec3 uPaper;
+float cell(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float grain(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f *= f * (3.0 - 2.0 * f);
+  float fine = 1.0 - smoothstep(0.35, 0.9, max(fwidth(p.x), fwidth(p.y)));
+  return fine <= 0.0 ? 0.0 : fine * (mix(mix(cell(i), cell(i + vec2(1.0, 0.0)), f.x), mix(cell(i + vec2(0.0, 1.0)), cell(i + 1.0), f.x), f.y) - 0.5);
+}
+void main() {
+  const vec2 lid = vec2(${PRINT.width}, ${PRINT.height});
+  vec3 n = normalize(vNormalWorld);
+  if (!gl_FrontFacing) n = -n;
+  vec2 on = vUv * lid;
+  // Fibres lie every way, and are longer than they are wide.
+  float grains = 0.34 * grain(on * 26.0) + 0.26 * grain(mat2(0.8, 0.6, -0.6, 0.8) * on * vec2(30.0, 7.0)) + 0.26 * grain(mat2(0.5, -0.87, 0.87, 0.5) * on * vec2(30.0, 7.0) + 40.0);
+  float falls = mix(${BRIGHTEST}, 0.85, smoothstep(0.0, 1.25, length(vUv * vec2(0.8, 1.0))));
+  vec2 far = min(on, lid - on);
+  float edge = min(far.x, far.y), shade = mix(0.55, 1.0, smoothstep(0.0, 0.45, edge));
+  gl_FragColor = vec4(kept(uPaper * falls * shade * (1.0 + grains) * onSheet(n)), 1.0);
+}`,
+  list: COMMON + ON_SHEET + /* glsl */ `
 #ifdef LAST
 // Drawn after the last pass, on the screen's own pixels: it brings the light to the screen itself.
 vec3 toScreen(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -369,9 +393,11 @@ uniform vec2 uSlide;     // how far down the list the lid shows, and how long it
 uniform vec3 uFolds;     // it is painted in strips, one beside the other: how many, how much of the list is in each, and how much more over and under
 uniform vec4 uRows[3];   // lines of the list: left, top, width, height
 uniform float uLit[3];   // how lit each one is: the one that sounds, the one before it, the one under the hand
-uniform vec3 uVivid;
+uniform vec3 uInks[3];   // of a song, of the title and the song that plays, and of a number
 uniform float uInk;
-uniform float uMark;     // a fine rule under the third line, for a hand on the keyboard
+uniform float uHead;     // where the title ends
+uniform vec2 uMark;      // a fine rule under the words of the third line: how strong, and how far down the line
+uniform float uRolls;    // whether the list slides now
 uniform vec4 uTold;      // of the first line, in centimetres: from its corner to the middle of its mark, how large its letters are, and whether it plays, or is paused at 0
 uniform vec3 uBars;      // how high its three bars are
 float boxed(vec2 p, vec2 half_, float round_, float soft) {
@@ -389,66 +415,45 @@ void main() {
   // Half a step finer than its size asks for: between two sizes the card would mix in the coarser one.
   vec3 mask = textureGrad(uList, vec2(at.x + fold, at.y - fold * uFolds.y + uFolds.z) * strip, dFdx(vUv) * strip * 0.707, dFdy(vUv) * strip * 0.707).rgb;
   mask *= step(0.0, at.y) * step(at.y, uSlide.y);
-  float sounds = max(lit(at, 0), lit(at, 1));
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-  float light = 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
-#ifdef LIGHT
-  vec3 faded = vec3(0.020, 0.015, 0.022) * (1.0 - 0.6 * lit(at, 2));
-  vec3 vivid = vec3(0.0116, 0.0086, 0.0160);
-#else
-  vec3 vivid = uVivid;
-  vec3 faded = vec3(0.80, 0.77, 0.70) * mix(1.0, 0.7, mask.b) * (1.0 + 0.55 * lit(at, 2));
-#endif
-  vec3 col = mix(faded, vivid * mix(1.0, 0.75, mask.b), sounds) * light;
-  if (!gl_FrontFacing) col *= 0.35; // the back of the ink
-#ifdef LIGHT
-  float cover = min(pow(mask.r, 0.5) * 1.25, 1.0); // dark on light, a thin ink is lost before
-#else
-  float cover = pow(mask.r, 1.2);
-#endif
-  // The one that sounds is told by more than its colour: three bars that move are where its number was, and its line is filled.
-  // Paused, the sign of a pause is there, still, and the line is only drawn round.
-  // Only that line is worked out: it is one of many, and all the lid is drawn at each picture.
+  float light = onSheet(n);
+  if (!gl_FrontFacing) light *= 0.35; // the back of the ink
   const vec2 lid = vec2(${PRINT.width}, ${PRINT.height});
-  float under = 0.0, px = fwidth(vUv.x) * lid.x * 0.75;
-  cover *= 1.0 - sounds * step(0.001, uTold.x) * step(at.x * lid.x, uRows[0].x * lid.x + uTold.x + uTold.z * 0.5);
-  vec2 long_ = uRows[0].zw * lid, here_ = at * lid - uRows[0].xy * lid, from_ = here_ - long_ * 0.5;
-  if (uLit[0] > 0.0 && abs(from_.y) < long_.y * 0.5 + 0.1) {
-    float told = 0.0;
-    if (uTold.x > 0.0 && here_.x < uTold.x + uTold.z * 0.5) {
+  float px = fwidth(vUv.x) * lid.x * 0.75, sounds = max(lit(at, 0), lit(at, 1));
+  float cover = mix(mask.r, mask.g, sounds);
+  vec3 col = mix(uInks[0], uInks[2], min(mask.b / max(mask.r, 0.01), 1.0));
+  col = mix(col, uInks[1], max(max(sounds, lit(at, 2)), step(at.y, uHead)));
+  // The song that sounds is told by more than its colour: it is heavier, and three bars that move, or the sign of a pause, are where its number was.
+  // Only that line is worked out: it is one of many, and all the lid is drawn at each picture.
+  vec2 here_ = (at - uRows[0].xy) * lid;
+  if (uTold.x > 0.0) {
+    if (lit(at, 0) > 0.0 && here_.x < uTold.x + uTold.z * 0.5) {
       vec2 g = (here_ - uTold.xy) / uTold.z;
       vec3 tall = 0.14 + 0.60 * uBars;
       float bars = 0.0, soft = px / uTold.z;
       for (int i = 0; i < 3; i++) bars = max(bars, boxed(g - vec2(float(i - 1) * 0.27, 0.36 - tall[i] * 0.5), vec2(0.09, tall[i] * 0.5), 0.03, soft));
-      told = mix(boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, soft), bars, uTold.w) * uLit[0];
+      cover = mix(cover, mix(boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, soft), bars, uTold.w), uLit[0]);
     }
-    vec2 side = vec2(long_.x * 0.5 + 0.17, min(long_.y * 0.5, long_.y * 0.5 - uTold.y + uTold.z * 0.95));
-    float filled = boxed(from_, side, 0.16, px), drawn = filled - boxed(from_, side - 0.035, 0.125, px);
-    under = uLit[0] * max(filled * uTold.w * 0.17, drawn * mix(0.55, 0.30, uTold.w));
-    col = mix(col, vivid * light, max(told, 1.0 - step(0.001, cover)));
-    cover = max(cover, told);
   }
-  vec2 p = (at - uRows[2].xy) / uRows[2].zw;
-  float rule = uMark * step(0.0, p.x) * step(p.x, 1.0) * (1.0 - smoothstep(0.5, 1.5, abs(p.y - 0.93) / fwidth(p.y)));
-  col = mix(col, vec3(0.60, 0.575, 0.52), rule * (1.0 - cover));
-  cover = max(cover, rule * 0.45);
-  float all_ = cover + under * (1.0 - cover);
-  gl_FragColor = vec4(mix(vivid * light, col, cover / max(all_, 0.001)), all_ * uInk);
+  vec2 under = (at - uRows[2].xy) * lid;
+  float rule = uMark.x * uLit[2] * step(0.0, under.x) * step(under.x, uRows[2].z * lid.x) * (1.0 - smoothstep(-px, px, abs(under.y - uMark.y) - 0.014));
+  col = mix(col, uInks[1], rule * (1.0 - cover));
+  cover = max(cover, rule);
   if (uSlide.y > 1.0) {
-    // It goes on past the end where it fades, and a mark at the right says where in the whole of it this is.
-    vec2 cm = vec2(${PRINT.width}, ${PRINT.height});
-    vec2 on = vUv * cm;
-    vec2 left = clamp(vec2(uSlide.x, uSlide.y - 1.0 - uSlide.x) * cm.y / 0.8, 0.0, 1.0);
-    gl_FragColor.a *= mix(1.0, smoothstep(0.0, 1.1, on.y), left.x) * mix(1.0, smoothstep(0.0, 1.5, cm.y - on.y), left.y);
-    const float ends = 0.6, wide = 0.05;
-    float tall = cm.y - 2.0 * ends, x = on.x - (cm.x - 0.36), soft = fwidth(on.x) * 0.75;
-    vec2 part = ends + tall * clamp(vec2(uSlide.x, uSlide.x + 1.0) / uSlide.y, 0.0, 1.0);
-    float all = 1.0 - smoothstep(-soft, soft, length(vec2(x, on.y - clamp(on.y, ends, cm.y - ends))) - wide * 0.6);
-    float here = 1.0 - smoothstep(-soft, soft, length(vec2(x, on.y - clamp(on.y, part.x, part.y))) - wide);
-    float bar = max(0.22 * all, 0.75 * here) * uInk;
-    gl_FragColor = vec4(mix(gl_FragColor.rgb, faded * light, step(gl_FragColor.a, bar)), max(gl_FragColor.a, bar));
+    // It goes on past the end where it fades; and while it slides, a mark at the right says where in the whole of it this is.
+    vec2 on = vUv * lid;
+    vec2 left = clamp(vec2(uSlide.x, uSlide.y - 1.0 - uSlide.x) * lid.y / 0.8, 0.0, 1.0);
+    cover *= mix(1.0, smoothstep(0.0, 1.1, on.y), left.x) * mix(1.0, smoothstep(0.0, 1.5, lid.y - on.y), left.y);
+    if (uRolls > 0.0) {
+      const float ends = 0.5;
+      vec2 part = ends + (lid.y - 2.0 * ends) * clamp(vec2(uSlide.x, uSlide.x + 1.0) / uSlide.y, 0.0, 1.0);
+      float bar = uRolls * (1.0 - smoothstep(-px, px, length(vec2(on.x - lid.x + 0.24, on.y - clamp(on.y, part.x, part.y))) - 0.022));
+      col = mix(col, uInks[2], bar);
+      cover = max(cover, bar);
+    }
   }
+  gl_FragColor = vec4(col * light, cover * uInk);
 #ifdef LAST
   gl_FragColor.rgb = toScreen(gl_FragColor.rgb);
   gl_FragColor.a *= seen();

@@ -3,7 +3,7 @@
 // opens; and the help and the menu leave while it is out, with the keys and the controller still opening them. And every letter reads,
 // with the wear at its highest, and the song that plays is told from one that is paused. Made-up discs.
 //
-//   node tools/long-list.mjs [--only finger,small,large,side,tablet,still,reads,bars,pc,guide] [--shots <folder>] [--card integrated | --gpu]
+//   node tools/long-list.mjs [--only finger,small,large,side,tablet,still,reads,colours,bars,pc,guide] [--shots <folder>] [--card integrated | --gpu]
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -31,12 +31,15 @@ const SONGS = [
 const DISCS = [
   { artist: 'Ana Quill', title: 'The Long Bridge', songs: 45, colour: '#2b6a86', discs: 1 },
   { artist: 'Bea Marlow', title: 'Two Winters', songs: 24, colour: '#8a3b2a', discs: 2 },
-  { artist: 'Cleo Reed', title: 'Short Story', songs: 9, colour: '#4d6b3a', discs: 1 },
+  { artist: 'Cleo Reed', title: 'Short Story', songs: 5, colour: '#4d6b3a', discs: 1 },
   { artist: 'Dora Ash', title: 'Fourteen Rooms', songs: 14, colour: '#6b5a2e', discs: 1, wordy: true }
 ]
 /** The twelfth song of the last one: longer than a line of any lettering. */
 const WORDY = 'Everything Is Closed On Sundays And Nobody Remembers Who Decided That It Should Be So (feat. Bea Marlow)'
 const [LONG, TWIN, SHORT, ROOMS] = [0, 1, 2, 3]
+/** Records of one colour each, for its letters are of that colour too. In the order of the shelf. */
+const COLOURS = { 'dark blue': '#0c184e', 'dark red': '#540a0e', yellow: '#fad61e', white: '#ffffff', black: '#000000', grey: '#808082', red: '#d62828', green: '#28783c', pink: '#fa82be', cyan: '#00e6f0' }
+Object.entries(COLOURS).forEach(([title, colour], i) => DISCS.push({ artist: `Eve ${String.fromCharCode(65 + i)}`, title, songs: 5, colour, discs: 1 }))
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-long-'))
 const music = join(root, 'Music')
 for (const { artist, title, songs, colour, discs, wordy } of DISCS) {
@@ -219,7 +222,7 @@ async function withFinger(at, name) {
   await back()
   await take(SHORT)
   s = await now()
-  assert.equal(s.most, 0, `${name}: nine songs stay as they were`)
+  assert.equal(s.most, 0, `${name}: a few songs stay where they are`)
   await back()
 }
 
@@ -227,15 +230,13 @@ async function withFinger(at, name) {
 const lightOf = (rgb) => rgb.reduce((sum, v, n) => sum + [0.2126, 0.7152, 0.0722][n] * ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), 0)
 const against = (/** @type {number} */ a, /** @type {number} */ b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 const part = (/** @type {number[]} */ list, /** @type {number} */ of) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * of)]
-const ENOUGH = 4.5
+/** What a song's title has to have, and what is enough for its number and for the spine. */
+const [SONG, ENOUGH] = [7, 4.5]
 
-/** Every number, title and name of the open case against what is behind it, with the wear at its highest. @param {At} at @param {string} name */
-async function reads(at, name) {
-  const { ev, page, take, back, until, shoot } = at
-  const seen = async () => sharp(await page.screenshot({ type: 'png' })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-  const drawn = () => ev(async () => { /** @type {any} */ (window).cds.wake(); await new Promise((then) => setTimeout(then, 600)) })
-  await ev(() => /** @type {any} */ (window).cds.wear.set(1))
-  await take(LONG)
+const seenOn = async (/** @type {At['page']} */ page) => sharp(await page.screenshot({ type: 'png' })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+const drawnOn = (/** @type {At['ev']} */ ev) => ev(async () => { /** @type {any} */ (window).cds.wake(); await new Promise((then) => setTimeout(then, 600)) })
+/** Whose line each point of the page is. @param {At} at */
+async function linesOn({ ev }) {
   // Whose each point of the page is: twice its line, and one more for the title than for the number. What fades at the end says that it goes on, and is not to be read yet.
   const { whose, wide } = await ev(() => {
     const { cds } = /** @type {any} */ (window)
@@ -249,30 +250,56 @@ async function reads(at, name) {
     }
     return { whose, wide: innerWidth }
   })
+  return { whose, wide }
+}
+/**
+ * What each line has against what is behind it, from what is on the screen.
+ * @param {Awaited<ReturnType<typeof seenOn>>} picture @param {Awaited<ReturnType<typeof linesOn>>} lines
+ */
+function ratiosOf({ data, info }, { whose, wide }) {
+  const grey = (/** @type {number} */ i) => 0.3 * data[i * 3] + 0.59 * data[i * 3 + 1] + 0.11 * data[i * 3 + 2]
+  /** @type {number[][]} */
+  const points = []
+  for (let i = info.width; i < info.width * (info.height - 1); i++) {
+    const id = whose[Math.floor((Math.floor(i / info.width) * wide) / info.width) * wide + Math.floor(((i % info.width) * wide) / info.width)]
+    if (id >= 0) (points[id] ??= []).push(i)
+  }
+  // Most of a line is what is behind it. Its ink is what is inside a stroke, with ink at its four sides, for at the edge of a letter the
+  // screen mixes both; and of that the weakest tenth, so that a letter with holes does not pass by what is left of it.
+  const ratio = (/** @type {number[]} */ all) => {
+    const ground = part(all.map(grey), 0.5)
+    const far = Math.max(...all.map((i) => Math.abs(grey(i) - ground)))
+    const isInk = (/** @type {number} */ i) => Math.abs(grey(i) - ground) > far * 0.4
+    const lightAt = (/** @type {number} */ i) => lightOf([data[i * 3], data[i * 3 + 1], data[i * 3 + 2]])
+    const inside = all.filter((i) => [i, i - 1, i + 1, i - info.width, i + info.width].every(isInk))
+    const behind = part(all.filter((i) => !isInk(i)).map(lightAt), 0.5)
+    return part(inside.map((i) => against(lightAt(i), behind)), 0.1)
+  }
+  /** @type {{ numbers: number[], songs: number[] }} */
+  const found = { numbers: [], songs: [] }
+  points.forEach((all, id) => {
+    const r = ratio(all)
+    if (r !== undefined) found[id & 1 ? 'songs' : 'numbers'].push(r)
+  })
+  return found
+}
+
+/** Every number, title and name of the open case against what is behind it, with the wear at its highest. @param {At} at @param {string} name */
+async function reads(at, name) {
+  const { ev, page, take, back, until, shoot } = at
+  const drawn = () => drawnOn(ev)
+  await ev(() => /** @type {any} */ (window).cds.wear.set(1))
+  await take(LONG)
+  const lines = await linesOn(at)
+  const { whose, wide } = lines
   for (const theme of ['dark', 'light']) {
     await ev((theme) => /** @type {any} */ (window).cds.theme.set(theme), theme)
     await drawn()
-    const { data, info } = await seen()
+    const picture = await seenOn(page)
+    const { data, info } = picture
     await shoot(`${name}-reads-${theme}`)
-    const grey = (/** @type {number} */ i) => 0.3 * data[i * 3] + 0.59 * data[i * 3 + 1] + 0.11 * data[i * 3 + 2]
-    /** @type {number[][]} */
-    const points = []
-    for (let i = info.width; i < info.width * (info.height - 1); i++) {
-      const id = whose[Math.floor((Math.floor(i / info.width) * wide) / info.width) * wide + Math.floor(((i % info.width) * wide) / info.width)]
-      if (id >= 0) (points[id] ??= []).push(i)
-    }
-    // Most of a line is what is behind it. Its ink is what is inside a stroke, with ink at its four sides, for at the edge of a letter the
-    // screen mixes both; and of that the weakest tenth, so that a letter with holes does not pass by what is left of it.
-    const ratios = points.map((all) => {
-      const ground = part(all.map(grey), 0.5)
-      const far = Math.max(...all.map((i) => Math.abs(grey(i) - ground)))
-      const isInk = (/** @type {number} */ i) => Math.abs(grey(i) - ground) > far * 0.4
-      const lightAt = (/** @type {number} */ i) => lightOf([data[i * 3], data[i * 3 + 1], data[i * 3 + 2]])
-      const inside = all.filter((i) => [i, i - 1, i + 1, i - info.width, i + info.width].every(isInk))
-      const behind = part(all.filter((i) => !isInk(i)).map(lightAt), 0.5)
-      return part(inside.map((i) => against(lightAt(i), behind)), 0.1)
-    }).filter((r) => r !== undefined)
-    assert.ok(ratios.length >= 12, `${name}, ${theme}: only ${ratios.length} numbers and titles were seen`)
+    const { numbers, songs } = ratiosOf(picture, lines)
+    assert.ok(numbers.length >= 6 && songs.length >= 6, `${name}, ${theme}: only ${numbers.length} numbers and ${songs.length} titles were seen`)
     // The spine: a window goes along it, and the names are where dark and light are farthest apart.
     const box = await ev(() => { const { cds } = /** @type {any} */ (window); const [x0, y0, x1, y1] = cds.stage.extent([cds.placed()[0]]); return { left: ((x0 + 1) / 2) * innerWidth, right: ((x1 + 1) / 2) * innerWidth, top: ((1 - y1) / 2) * innerHeight, bottom: ((1 - y0) / 2) * innerHeight } })
     const upright = box.bottom - box.top > box.right - box.left
@@ -290,8 +317,8 @@ async function reads(at, name) {
       windows.push(against(part(all, 0.96), part(all, 0.12)))
     }
     const spine = part(windows, 0.7)
-    console.log(`${name}, ${theme}: the list from ${Math.min(...ratios).toFixed(1)} to 1, half of it over ${part(ratios, 0.5).toFixed(1)}; the names on the spine ${spine.toFixed(1)}`)
-    assert.ok(Math.min(...ratios) >= ENOUGH, `${name}, ${theme}: a line has only ${Math.min(...ratios).toFixed(2)} to 1 against what is behind it`)
+    console.log(`${name}, ${theme}: the songs from ${Math.min(...songs).toFixed(1)} to 1, the numbers from ${Math.min(...numbers).toFixed(1)}; the names on the spine ${spine.toFixed(1)}`)
+    assert.ok(Math.min(...songs) >= SONG && Math.min(...numbers) >= ENOUGH, `${name}, ${theme}: a song has ${Math.min(...songs).toFixed(2)} to 1 against what is behind it, and a number ${Math.min(...numbers).toFixed(2)}`)
     if (gpu) assert.ok(spine >= ENOUGH, `${name}, ${theme}: the names on the spine have only ${spine.toFixed(2)} to 1`)
   }
   if (name === 'phone') {
@@ -372,6 +399,24 @@ const CHECKS = {
       const at = await open(size)
       try { await reads(at, name) } finally { await at.close() }
     }
+  },
+  /** The letters are of the colour of the record, and read whatever it is. */
+  async colours() {
+    const at = await open({ phone: true, width: 393, height: 873, scale: 2.5 })
+    try {
+      const failed = []
+      for (const [i, name] of Object.keys(COLOURS).entries()) {
+        await at.take(4 + i)
+        const lines = await linesOn(at)
+        await drawnOn(at.ev)
+        const { songs, numbers } = ratiosOf(await seenOn(at.page), lines)
+        await at.shoot(`colours-${name.replace(' ', '-')}`)
+        console.log(`${name}: the songs from ${Math.min(...songs).toFixed(1)} to 1, the numbers from ${Math.min(...numbers).toFixed(1)}`)
+        if (songs.length < 4 || numbers.length < 4 || Math.min(...songs) < SONG || Math.min(...numbers) < ENOUGH) failed.push(name)
+        await at.back()
+      }
+      assert.deepEqual(failed, [], 'records whose list does not read')
+    } finally { await at.close() }
   },
   /**
    * The bars by the song that plays: they go with what the page hears where it can, move by themselves where it cannot, as on a

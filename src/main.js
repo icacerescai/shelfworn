@@ -393,8 +393,8 @@ let making = 0
 const paint = painters.order
 /** How many pixels across a list is painted: never fewer than the lid has on the screen. */
 const listWide = () => (canvas.clientWidth * devicePixelRatio < (handheld ? 1165 : 2800) ? 1024 : 1408)
-/** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }>} */
-const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld})
+/** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], inks: import('./inks.js').Inks, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }>} */
+const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld, skin: getSkin() })
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
 
@@ -592,6 +592,9 @@ function paintAgain() {
     if (c.finer) freeSkin(c.finer)
     c.finer = null
     void printClose(c)
+    // The disc may be another, and the sheet is of its colour.
+    if (c.list) c.list.wide = 0
+    void fineList()
   }
   wake()
 }
@@ -696,7 +699,7 @@ giveChances()
 /**
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
  * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: ReturnType<typeof createSlide>, lengths: number[], ink: import('three').Texture,
- *   wide: number, vivid: [number, number, number], told: { x: number, y: number } | null, plays: number, bars: ReturnType<typeof createBars>, slid: number, mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `slid`: when the person last slid it; `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
+ *   wide: number, inks: import('./inks.js').Inks, rolls: number, told: { x: number, y: number } | null, plays: number, bars: ReturnType<typeof createBars>, slid: number, mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `slid`: when the person last slid it; `rolls`: whether it slides now, from 0 to 1; `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
  * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
  *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
@@ -930,11 +933,12 @@ function lightList(list, albumId, dt) {
   const { lit, slide, layout: { rows: lines } } = list
   // The next song comes into view by itself, but not from under who is going about the list.
   if (sounds !== lit[0].row && lines[sounds] && !hand.down && performance.now() - list.slid > GOES_ABOUT) slide.show(lines[sounds], restful.matches)
-  const line = (/** @type {number} */ row) => ({ row, rect: list.layout.rows[row] ?? null, amount: 0 })
+  const line = (/** @type {number} */ row) => ({ row, rect: lines[row] ? { ...lines[row], width: list.lengths[row] + 0.1 } : null, amount: 0 })
   if (lit[0].row !== sounds) [lit[1], lit[0]] = [lit[0], lit[1].row === sounds ? lit[1] : line(sounds)]
   if (lit[2].row !== list.over && list.over >= 0) lit[2] = line(list.over)
   const goals = [sounds >= 0 ? 1 : 0, 0, list.over >= 0 ? 1 : 0]
-  const mark = keyboard.used && list.over >= 0 ? 1 : 0
+  // Under a mouse the rule is fainter than for the keys, which have no arrow to say where they are.
+  const mark = keyboard.used ? 1 : 0.45
   // They move while the disc turns, which draws the page anyway: they ask for no picture of their own.
   if (now.playing && sounds >= 0) list.bars.step(dt, barsEar?.hear() ?? null, restful.matches)
   const plays = now.playing ? 1 : 0
@@ -1226,12 +1230,14 @@ async function fineList() {
   const wide = zoom.toZ > 1.3 ? NEAR.list : c?.list ? listWide() : 0
   if (!c || !list || list.wide === wide) return
   list.wide = wide
-  const { ink, folds } = await paintList(c.album, list.tracks, wide)
+  const { ink, ...made } = await paintList(c.album, list.tracks, wide)
   const finer = maskTexture(ink, stage.anisotropy)
   if (state.chosen === c && list.wide === wide) await send(finer)
   if (state.chosen !== c || list.wide !== wide) return finer.dispose()
   list.ink.dispose()
-  Object.assign(list, { ink: finer, folds })
+  // With other titles it may be longer, or shorter.
+  if (made.layout.high !== list.layout.high) list.slide = createSlide(made.layout.high, PRINT.height, made.layout.rows[0]?.y)
+  Object.assign(list, { ink: finer, ...made })
   wake()
 }
 
@@ -1387,7 +1393,9 @@ function step(/** @type {number} */ dt) {
     const slides = c.list.slide.step(dt) || c.list.slide.at !== was
     if (slides && pointer === 'mouse' && !keyboard.used && !hand.down) reachFor(trackUnder(mouse.x, mouse.y))
     // Of a case that is still only the letters are drawn again, where they go on the finished picture.
-    letters = lights || slides
+    const rolls = slides || performance.now() - c.list.slid < 250 ? 1 : 0
+    letters = lights || slides || rolls > 0 || c.list.rolls > 0
+    c.list.rolls = toward(c.list.rolls, rolls, rolls ? 14 : 4, dt)
     if (letters && !stage.printsLast()) moving = true
   }
   return moving
@@ -2271,7 +2279,7 @@ async function printList(c) {
     return
   }
   const wide = listWide()
-  const { ink, lengths, vivid, layout, folds, told } = await paintList(c.album, tracks, wide)
+  const { ink, lengths, inks, layout, folds, told } = await paintList(c.album, tracks, wide)
   const sheet = maskTexture(ink, stage.anisotropy)
   // On a phone after the case has come: under its lid nobody misses it, and its texture is the largest.
   if (handheld && !c.opening) await new Promise((resolve) => setTimeout(resolve, 900))
@@ -2281,7 +2289,7 @@ async function printList(c) {
     return sheet.dispose()
   }
   const none = () => ({ row: -1, rect: null, amount: 0 })
-  c.list = { tracks, layout, folds, slide: createSlide(layout.high, PRINT.height), lengths, ink: sheet, wide, vivid, told, plays: now.playing ? 1 : 0, bars: createBars(), slid: -Infinity, mark: 0, lit: [none(), none(), none()], over: -1 }
+  c.list = { tracks, layout, folds, slide: createSlide(layout.high, PRINT.height, layout.rows[0]?.y), lengths, ink: sheet, wide, inks, rolls: 0, told, plays: now.playing ? 1 : 0, bars: createBars(), slid: -Infinity, mark: 0, lit: [none(), none(), none()], over: -1 }
   if (c.opening) toSounding(c.list, c.album.id)
   tellQuiet(c)
   wake()
@@ -3963,6 +3971,10 @@ async function drawAgain() {
     album.hasCover = fresh.hasCover
     album.hasDiscArt = fresh.hasDiscArt
     if (!redraw) continue
+    if (c?.list && c.album === album) {
+      c.list.wide = 0
+      void fineList()
+    }
     const skin = skins.get(fresh.id)?.skin
     if (skin) skin.blind = true
     dropNear((other) => other !== fresh.id)

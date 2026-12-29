@@ -11,12 +11,20 @@ export const PRINT = { width: 12.46, height: 12.1 }
 export const onItsSide = ({ x, y }) => ({ x: (PRINT.width - PRINT.height) / 2 + y, y: (PRINT.height + PRINT.width) / 2 - x })
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} Row
- * @typedef {{ rows: Row[], size: number, first: number, more: number, heads: Row[], high: number }} Layout `size` is the height of the letters' box; `first`, `more`: that of a song's first line and of each one after it; `heads`: where each disc's name goes, when there is more than one disc; `high`: all of it, which is more than the lid when it slides
+ * @typedef {{ rows: Row[], size: number, first: number, more: number, heads: Row[], title: Row, artist: Row, high: number }} Layout `size` is the height of the letters' box; `first`, `more`: that of a song's first line and of each one after it; `heads`: where each disc's name goes, when there is more than one disc; `title`, `artist`: whose record it is, over the songs; `high`: all of it, which is more than the lid when it slides
  */
 
-/** The letters' size, and how high a song's line is at most when there is room: on a telephone as much as a finger likes. In centimetres. */
-const PRINTED = { size: 0.52, one: 0.88 }
-const TOUCHED = { size: 0.62, one: 1.6 }
+/**
+ * The letters' size, how high a song's line is when the list slides, and how high it is at least and at most when all of it goes in: with
+ * a mouse they may be closer for that, and a finger likes them apart. In centimetres.
+ */
+const PRINTED = { size: 0.52, line: 0.74, least: 0.63, most: 0.82 }
+const TOUCHED = { size: 0.62, line: 0.88, least: 0.88, most: 1.3 }
+/** Against the letters' size: the title's own, and the height of its lines and of every other line that is not a song's first. */
+export const TITLE = 1.5
+const MORE = 1.14
+/** Over the title, between it and the artist, and between the artist and the songs. */
+const OVER = { title: 0.62, artist: 0.06, songs: 0.42 }
 
 const HEAD = 0.85 // the height of a disc's name over its songs
 
@@ -26,49 +34,67 @@ const isSplit = (count, discs) => discs.length > 1 && discs.every((n) => n > 0) 
 /** Each track's number on its own CD, from 1: one count for a case with one disc. @param {number} count @param {number[]} [discs] */
 export const numbersOn = (count, discs = [count]) => (isSplit(count, discs) ? discs.flatMap((n) => Array.from({ length: n }, (_, i) => i + 1)) : Array.from({ length: count }, (_, i) => i + 1))
 
-/** In centimetres: the left of the list, what is kept at its right for the mark of where one is, and over its first line and under its last. */
-export const ROLL = { left: 0.6, right: 0.75, end: 0.35 }
-/** And over and under one that goes in whole. */
-const EDGE = 0.14
-/** The height of a song's first line and of each one after it, for letters of a size. @param {number} size */
-const linesOf = (size) => ({ first: size * 1.42, more: size * 1.08 })
+/** In centimetres: what is kept free at the left of the list and at its right, and under its last line. */
+export const ROLL = { left: 0.68, right: 0.6, end: 0.45 }
 
 /**
- * Where the songs go, on any screen: one under the other, in letters of one good size, each with as many lines as its whole title
- * takes, and each disc after the one before, under its name. What goes in is spread over the lid; what does not, slides.
- * @param {number[]} lines how many lines each title takes @param {number[]} [discs] how many songs each disc has @param {boolean} [touch] for a finger
- * @returns {Layout}
+ * Where everything goes, on any screen: the title and the artist, and the songs one under the other, in letters of one good size, each
+ * with as many lines as its whole title takes, and each disc after the one before, under its name. What does not go in slides, and the
+ * title with it.
+ * @param {number[]} lines how many lines each song takes @param {number[]} [discs] how many songs each disc has @param {boolean} [touch] for a finger
+ * @param {{ title: number, artist: number }} [over] how many lines those two take @returns {Layout}
  */
-export function listLayout(lines, discs = [lines.length], touch = false) {
-  const { size, one } = touch ? TOUCHED : PRINTED
-  const { first, more } = linesOf(size)
+export function listLayout(lines, discs = [lines.length], touch = false, over = { title: 1, artist: 1 }) {
+  const { size, line, least, most } = touch ? TOUCHED : PRINTED
+  const more = size * MORE
   const across = { x: ROLL.left, width: PRINT.width - ROLL.left - ROLL.right }
+  const title = { ...across, y: OVER.title, height: over.title * more * TITLE }
+  const artist = { ...across, y: title.y + title.height + OVER.artist, height: over.artist * more }
+  const from = artist.y + artist.height + OVER.songs
   const firsts = isSplit(lines.length, discs) ? discs.map((_, d) => discs.slice(0, d).reduce((a, b) => a + b, 0)) : []
-  const tall = lines.reduce((all, n) => all + first + (n - 1) * more, 0) + (firsts.length ? firsts.length * HEAD + (firsts.length - 1) * HEAD * 0.4 : 0)
-  const goesIn = tall <= PRINT.height - 2 * EDGE
-  const airy = goesIn ? Math.min(one - first, (PRINT.height - 2 * EDGE - tall) / Math.max(1, lines.length)) : 0
-  const high = goesIn ? PRINT.height : tall + 2 * ROLL.end
+  /** All but the songs' first lines. */
+  const rest = from + ROLL.end + lines.reduce((all, n) => all + (n - 1) * more, 0) + (firsts.length ? firsts.length * HEAD + (firsts.length - 1) * HEAD * 0.4 : 0)
+  const room = (PRINT.height - rest) / Math.max(1, lines.length)
+  const first = room >= least ? Math.min(most, room) : line
   /** @type {Row[]} */
   const heads = []
-  let y = goesIn ? (high - tall - airy * lines.length) / 2 : ROLL.end
+  let y = from
   const rows = lines.map((n, i) => {
     if (firsts.includes(i)) {
       if (i) y += HEAD * 0.4
       heads.push({ ...across, y, height: HEAD })
       y += HEAD
     }
-    const row = { ...across, y, height: first + airy + (n - 1) * more }
+    const row = { ...across, y, height: first + (n - 1) * more }
     y += row.height
     return row
   })
-  return { rows, size, first: first + airy, more, heads, high }
+  return { rows, size, first, more, heads, title, artist, high: room >= least ? PRINT.height : rest + first * lines.length }
 }
 
 /**
  * A title in as many lines as it takes: broken between words, and a word that is longer than a line, or a language that writes
- * without spaces, wherever it has to be. @param {string} title @param {(text: string) => boolean} fits @returns {string[]}
+ * without spaces, wherever it has to be. The lines come out even, so that no word is left alone under a full one.
+ * @param {string} title @param {(text: string) => number} wide @param {number} room @returns {string[]}
  */
-export function broken(title, fits) {
+export function broken(title, wide, room) {
+  const lines = filled(title, wide, room)
+  if (lines.length < 2) return lines
+  // The narrowest they can be without one more of them.
+  let [lo, hi, even] = [room / lines.length / 2, room, lines]
+  for (let n = 0; n < 8; n++) {
+    const mid = (lo + hi) / 2
+    const tried = filled(title, wide, mid)
+    if (tried.length > lines.length || cuts(tried, title) > cuts(lines, title)) lo = mid
+    else [hi, even] = [mid, tried]
+  }
+  return even
+}
+/** How many times a word goes on in the next line. @param {string[]} lines @param {string} title */
+const cuts = (lines, title) => lines.join(' ').split(/\s+/).length - title.trim().split(/\s+/).length
+/** Each line as full as it goes. @param {string} title @param {(text: string) => number} wide @param {number} room */
+function filled(title, wide, room) {
+  const fits = (/** @type {string} */ text) => wide(text) <= room
   const lines = ['']
   const last = () => lines[lines.length - 1]
   for (const word of title.trim().split(/\s+/)) {
@@ -125,8 +151,8 @@ export function rowAt({ rows }, lengths, at) {
  * and snaps slight vertical misses inside the column to the nearest row within 0.65 row heights.
  * @param {Layout} layout @param {{ x: number, y: number } | null} at
  */
-export function rowAtTouch({ rows }, at) {
-  if (!at || !rows.length) return -1
+export function rowAtTouch({ rows, artist }, at) {
+  if (!at || !rows.length || at.y < artist.y + artist.height) return -1
   const padX = 0.4
   const exact = rows.findIndex((r) => at.x >= r.x - padX && at.x <= r.x + r.width + padX && at.y >= r.y && at.y < r.y + r.height)
   if (exact >= 0) return exact

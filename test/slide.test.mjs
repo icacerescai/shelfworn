@@ -100,3 +100,12 @@ test('a tap on it plays its song, but not the tap that stops it', () => {
   assert.deepEqual(hand().go(2, 1), ['play 7'])
   assert.deepEqual(hand({ caught: true }).go(2, 1), [])
 })
+
+test('with the first song in view, the title over it is too', () => {
+  const slide = createSlide(50, 12, 2.6)
+  slide.to(20, true)
+  slide.show({ y: 3.4, height: 0.8 }, true)
+  assert.ok(Math.abs(slide.at - 2.3) < 1e-9)
+  slide.show({ y: 2.6, height: 0.8 }, true)
+  assert.equal(slide.at, 0)
+})

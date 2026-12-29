@@ -200,7 +200,7 @@ function installPage() {
         // Nothing is kept from another day: that is answered at once, without the made-up clock, as the page starts with it.
         if (!data.album) return void queueMicrotask(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job } })))
         const px = { data: new Uint8ClampedArray(4), width: 1, height: 1 }
-        setTimer(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job, print: px, print2: null, front: px, spine: px, native: 1, blind: false, ink: px, lengths: [], vivid: [255, 255, 255], layout: { rows: [], heads: [], size: 0.5, high: 12.1 }, folds: { n: 1, tall: 12.1, pad: 0, width: 1, height: 1 } } })), 0)
+        setTimer(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job, print: px, print2: null, front: px, spine: px, native: 1, blind: false, ink: px, lengths: [], inks: { paper: [20, 20, 20], ink: [180, 180, 180], on: [220, 220, 220], soft: [140, 140, 140] }, layout: { rows: [], heads: [], title: { x: 0, y: 0, width: 1, height: 1 }, artist: { x: 0, y: 1, width: 1, height: 1 }, size: 0.5, first: 0.7, more: 0.6, high: 12.1 }, folds: { n: 1, tall: 12.1, pad: 0, width: 1, height: 1 } } })), 0)
       }
     },
     location: win.location, screen: win.screen,

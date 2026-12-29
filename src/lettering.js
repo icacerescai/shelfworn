@@ -27,6 +27,9 @@ const font = (/** @type {string} */ own) => `700 {s}px ${own}, ${SYSTEM}`
 const GROTESK = font('"Schibsted Grotesk", "Atkinson Hyperlegible", "Inter"')
 const LEGIBLE = font('"Atkinson Hyperlegible", "Inter"')
 
+/** The list inside the lid is in one face on every record, the app's, in the weight it is asked in. @param {number} weight */
+export const listFont = (weight) => GROTESK.replace('700', String(weight))
+
 /** What a record's lettering is: `large` for its titles when they are printed big, `small` for all the rest. */
 export const FACES = [{ large: GROTESK, small: GROTESK }, { large: LEGIBLE, small: LEGIBLE }, { large: font('"Literata"'), small: LEGIBLE }]
 

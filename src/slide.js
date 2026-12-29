@@ -9,9 +9,9 @@ const PAST = 2.5
 const SLOWEST = 2
 
 /**
- * @param {number} high of the whole list @param {number} page how much of it shows @param {{ over: number, under: number }} [ends] what is kept free of a song that is brought into view, for there the list fades
+ * @param {number} high of the whole list @param {number} page how much of it shows @param {number} [first] where its first song is, under the title @param {{ over: number, under: number }} [ends] what is kept free of a song that is brought into view, for there the list fades
  */
-export function createSlide(high, page, ends = { over: 1.1, under: 1.5 }) {
+export function createSlide(high, page, first = 0, ends = { over: 1.1, under: 1.5 }) {
   const most = Math.max(0, high - page)
   const within = (/** @type {number} */ at) => Math.max(0, Math.min(most, at))
   let [at, speed, goal, pace, held] = [0, 0, 0, PACE.step, false]
@@ -58,7 +58,8 @@ export function createSlide(high, page, ends = { over: 1.1, under: 1.5 }) {
     shows: (row) => row.y >= goal - 0.01 && row.y + row.height <= goal + page + 0.01,
     /** Just as far as it takes for a song to be clear of the ends. @param {{ y: number, height: number }} row @param {boolean} still */
     show(row, still) {
-      const [least, highest] = [row.y + row.height + ends.under - page, row.y - ends.over]
+      // With the first song, the title over it.
+      const [least, highest] = [row.y + row.height + ends.under - page, row.y <= first ? 0 : row.y - ends.over]
       go(Math.max(least, Math.min(highest, goal)), still)
     },
     /** @param {number} dt seconds @returns {boolean} whether it still goes */
