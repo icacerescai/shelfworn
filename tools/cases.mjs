@@ -1,8 +1,8 @@
 // What a jewel case lets be seen of what is inside. Four made-up discs, in both looks, on the shelf, in the hand and open: how far
 // each colour of the cover and of the disc is from that of its file, how wide the open case comes, and how high its letters are.
 //
-//   node tools/cases.mjs [--phone] [--look classic,translucent] [--only flat,view,dark,white,twin] [--at shelf,hand,open] [--size 393x873x2.29] [--query <q>] [--shots <folder>] [--turn 0.3,-0.4] [--swing 0.5] [--dressed] [--photo <file>] [--card integrated]
-//   --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
+//   node tools/cases.mjs [--phone] [--look classic,translucent] [--only flat,view,dark,white,twin] [--at shelf,hand,open] [--size 393x873x2.29] [--query <q>] [--shots <folder>] [--theme light] [--turn 0.3,-0.4] [--swing 0.5] [--dressed] [--photo <file>] [--card integrated]
+//   --theme: by day; --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
 import { Buffer } from 'node:buffer'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,7 +15,7 @@ import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
 import { openPhone } from './made-phone.mjs'
 
-const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, swing: { type: 'string' }, dressed: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
+const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, theme: { type: 'string', default: 'dark' }, swing: { type: 'string' }, dressed: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
 const phone = Boolean(values.phone)
 const [width, height, scale] = (values.size ?? (phone ? '393x873x2.29' : '1440x810x1')).split('x').map(Number)
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
@@ -154,6 +154,7 @@ try {
   await begun()
   await ev(() => { const { cds } = /** @type {any} */ (window); cds.tutorial.skip(); document.querySelectorAll('dialog[open]').forEach((d) => /** @type {HTMLDialogElement} */ (d).close()) })
   if (!values.dressed) await ev(() => { const sheet = new CSSStyleSheet(); sheet.replaceSync('body > :not(:has(#stage)):not(#stage) { visibility: hidden !important }'); document.adoptedStyleSheets.push(sheet) })
+  await ev((theme) => /** @type {any} */ (window).cds.theme.set(theme), values.theme)
   for (const look of (values.look ?? 'classic,translucent').split(',')) {
     await ev((look) => /** @type {any} */ (window).cds.skin.set(look), look)
     await wait(1500)
@@ -191,7 +192,7 @@ try {
         for (const [n, yaw] of (values.turn ?? '').split(',').filter(Boolean).map(Number).entries()) {
           await ev((yaw) => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw, pitch: yaw * -0.35 }); cds.wake() }, yaw)
           await wait(400)
-          await look1(`turned${n + 1}`, [])
+          await look1(`turned${n + 1}`, shut)
           await ev(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0 }); cds.wake() })
         }
         if (at.includes('open')) {

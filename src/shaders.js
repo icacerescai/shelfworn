@@ -450,6 +450,14 @@ export const GLASS = {
   fragmentShader: COMMON + /* glsl */ `
 #define SAMPLE_FROM 0.40
 #define SAMPLE_TO 0.50
+// The window where there is no print, and the light at the very edge: over paper they need more to be seen than over black.
+#ifdef LIGHT
+#define SAMPLE_BARE 0.17
+#define SAMPLE_RIM 0.50
+#else
+#define SAMPLE_BARE 0.085
+#define SAMPLE_RIM 0.20
+#endif
 #ifndef HAIR
 #define HAIR 0.0
 #endif
@@ -576,23 +584,24 @@ void main() {
       float az = atan(refl.x, refl.z) - refl.y * 0.45;
       float pane = band(az, SAMPLE_FROM, SAMPLE_TO, 0.006) + 0.6 * band(az, SAMPLE_TO + 0.025, SAMPLE_TO + 0.06, 0.006);
       // Weaker over the spine, whose title is small and has to be read at any turn.
-      col += outer * vec3(0.93, 0.97, 1.0) * pane * 0.085 * mix(0.22, 1.0, smoothstep(-5.75, -5.45, vLocal.x));
+      col += outer * vec3(0.93, 0.97, 1.0) * pane * mix(0.0187, mix(SAMPLE_BARE, 0.085, art), smoothstep(-5.75, -5.45, vLocal.x));
     }
     if (uPlastic > 2.5) {
       // The light that a sheet carries inside and lets out at its ends.
       vec2 in_ = vec2(7.06, 6.16) - abs(vLocal.xy);
       float lean = 0.55 + 0.45 * smoothstep(-7.0, 7.0, vLocal.y - vLocal.x);
-      col += outer * vec3(0.90, 0.96, 1.0) * lean * (0.20 * exp(-min(in_.x, in_.y) * 9.0) + 0.05 * exp(-min(in_.x, in_.y) * 2.6));
+      col += outer * vec3(0.90, 0.96, 1.0) * lean * (SAMPLE_RIM * exp(-min(in_.x, in_.y) * 9.0) + 0.05 * exp(-min(in_.x, in_.y) * 2.6));
     }
   }
   col += plate * vec3(1.0, 0.95, 0.88) * veil * (1.0 - art);
 #ifdef LIGHT
   // By day there is a window high at the left, and a flat side gives some of it back.
   float window = max(0.0, dot(refl, WINDOW));
-  col += plate * vec3(1.0, 0.99, 0.96) * (0.07 * window * window * window * window * (0.45 + 0.55 * across0));
+  col += plate * vec3(1.0, 0.99, 0.96) * (0.07 * window * window * window * window * (0.45 + 0.55 * across0)) * (1.0 - art);
   // And its two panes, slanting over whatever is flat and turned to the eye: what tells a clear lid from a sheet of card.
+  // SAMPLE: 1 and 3 have none, and that of 2 is the one that crosses it at night too.
   float pane = (refl.x + 0.55 * refl.y) / max(0.3, refl.z);
-  float panes = smoothstep(-0.13, -0.115, pane) * (1.0 - smoothstep(-0.03, -0.015, pane)) + 0.7 * smoothstep(0.0, 0.012, pane) * (1.0 - smoothstep(0.035, 0.047, pane));
+  float panes = uPlastic > 0.0 ? 0.0 : smoothstep(-0.13, -0.115, pane) * (1.0 - smoothstep(-0.03, -0.015, pane)) + 0.7 * smoothstep(0.0, 0.012, pane) * (1.0 - smoothstep(0.035, 0.047, pane));
   col += plate * vec3(1.0, 0.99, 0.95) * 0.085 * panes * uClose;
 #endif
   // The clear lid catches a soft reflection over a booklet without tinting its ink.
