@@ -522,6 +522,13 @@ try {
   await page.waitForSelector('#music[open] #online')
   await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('online')).click())
   await page.waitForFunction(() => document.getElementById('asking')?.textContent?.startsWith('Esperando conexión'), { timeout: 15000 })
+  // The library's clock is stopped, so no rest of its own ends: only Android's word can set it going, however slow the machine is.
+  const keeper = page.workers().find((worker) => new URL(worker.url()).pathname === '/library.js')
+  assert.ok(keeper, 'the library has no worker')
+  await keeper.evaluate(() => {
+    const now = Date.now()
+    Date.now = () => now
+  })
   const quiet = async () => {
     for (let last = -1; last !== lookups.length; await wait(3000)) last = lookups.length
     return lookups.length
@@ -529,9 +536,10 @@ try {
   const tries = await quiet()
   assert.ok(tries > 0, 'it did not try')
   await tellPage({ event: 'connected' })
-  await wait(1000)
+  const saidAt = performance.now()
+  while (lookups.length === tries && performance.now() - saidAt < 30000) await wait(20)
   assert.ok(lookups.length > tries, 'it kept resting with a connection')
-  ok(`lookups wait for a connection (${tries} tries) and go on within a second of Android saying there is one`)
+  ok(`lookups wait for a connection (${tries} tries) and go on once Android says there is one, ${Math.round(performance.now() - saidAt)} ms later here`)
 } catch (error) {
   await shot('failed')
   console.error({ wrong, last: phone.heard.slice(-8) })
