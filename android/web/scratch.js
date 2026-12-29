@@ -11,6 +11,9 @@ export function createScratch(playing, at) {
   let disc = null
   /** Another each time the disc is taken from the hand by something else. */
   let session = 0
+  let last = 0
+  /** The grab Android has not answered yet. It says things in their order: that the disc is back, before that answer, is of the hand before. */
+  let asking = 0
   const over = () => {
     if (held) session++
     held = false
@@ -19,7 +22,7 @@ export function createScratch(playing, at) {
   listen((told) => {
     if (told.event !== 'scratch' || !disc) return
     if (told.on) disc = { at: told.at, rate: told.rate, since: performance.now(), tape: told.tape ?? NaN }
-    else over()
+    else if (!asking) over()
   })
   return {
     /** The case is open and the disc in it plays, or no longer: a grab after it is heard at once. @param {boolean} on */
@@ -28,7 +31,13 @@ export function createScratch(playing, at) {
       if (held || !playing()) return false
       held = true
       disc ??= { at: at(), rate: 0, since: performance.now(), tape: NaN }
-      tell('grab').catch(over)
+      const mine = asking = ++last
+      const answered = () => {
+        if (asking !== mine) return false
+        asking = 0
+        return true
+      }
+      tell('grab').then(answered, () => { if (answered()) over() })
       return true
     },
     /** @param {number} deltaSeconds @param {number} atMilliseconds */
