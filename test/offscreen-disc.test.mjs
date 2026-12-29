@@ -323,7 +323,7 @@ test('an off-screen playing disc does not keep drawing, while an on-screen playi
                   renderer: { getContext: () => ({}), domElement: globalThis.__A2_HOOKS.stageEl, resetState() {} },
                   card: 'Test', modest: true,
                   compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
-                  resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
+                  resize: () => true, reshape() {}, canRest: () => false, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => globalThis.__A2_HOOKS.pick, onDisc: () => false, onList: () => null,
                   extent: () => ({ left: 100, right: 1180, top: 80, bottom: 640 }),
                   planeOf: () => null, roundDisc: () => ({ turn: 0.25, radius: 0.6, near: false }),
