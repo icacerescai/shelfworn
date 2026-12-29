@@ -282,6 +282,32 @@ test('the first folders chosen are searched for comics and books too, beside the
   }
 })
 
+test('music saved on the way to the comics is searched for comics too, whichever button the person goes on by', async () => {
+  const { keepTicked, openMusic, shareTicked } = await import('../src/library.js')
+  for (const goOn of [() => byId.get('done').click(), shareTicked]) {
+    byId.get('music').close()
+    /** @type {string[][]} */
+    const given = []
+    let music = /** @type {string[]} */ ([])
+    globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ options) => {
+      const said = JSON.parse(options?.body ?? '{}')
+      if (url === '/api/comics') return new Response(JSON.stringify({ phase: 'ready', volumes: 1, folders: [{ path: 'E:\\Comics' }] }))
+      if (url === '/api/comics/folders') given.push(said.folders)
+      if (url === '/api/library/find') return new Response('[]')
+      if (url === '/api/library/folders') music = said.folders
+      return new Response(JSON.stringify({ phase: music.length ? 'ready' : 'new', folders: music.map((path) => ({ path })), discs: 0, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }))
+    })
+    await openMusic(WORDS.en, null)
+    byId.get('path').value = 'D:\\Music'
+    byId.get('path').dispatchEvent({ type: 'change' })
+    await keepTicked()
+    assert.deepEqual([music, given], [['D:\\Music'], []], 'only saved, until the person goes on')
+    await goOn()
+    await new Promise((r) => setTimeout(r, 40))
+    assert.deepEqual(given, [['E:\\Comics', 'D:\\Music']])
+  }
+})
+
 test('a folder of books added later among those of music is searched for books, and the panel says what it has', async () => {
   const { openMusic } = await import('../src/library.js')
   byId.get('music').close()
