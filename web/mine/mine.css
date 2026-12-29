@@ -16,6 +16,11 @@ button { min-height: 2.75rem; font: inherit; cursor: pointer; }
 .plain { padding: 0.4rem 0.9rem; border: 0; color: var(--ash); background: none; text-decoration: underline; text-underline-offset: 0.2em; }
 .plain:hover, summary:hover { color: var(--cream); }
 :focus-visible { outline: 3px solid var(--cream); outline-offset: 4px; border-radius: 4px; }
+#ways, #apps { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 1.2rem; }
+#apps { gap: 0 0.4rem; color: var(--ash); font-size: 0.9em; }
+#ways a, #apps a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ash); text-underline-offset: 0.2em; }
+#ways a:hover, #apps a:hover { color: var(--cream); }
+#cannot, noscript p { font-weight: 600; }
 summary { min-height: 2.75rem; align-content: center; cursor: pointer; list-style-position: inside; }
 progress { width: min(20rem, 80%); height: 0.4rem; accent-color: var(--pink); }
 #wall { position: fixed; inset: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(5rem, 11vw, 9rem), 1fr)); gap: 0.6rem; align-content: start; padding: 0.6rem; overflow: hidden; }

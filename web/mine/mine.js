@@ -5,15 +5,12 @@ import { MINE } from './says.js'
 /** @typedef {{ path: string, handle?: FileSystemDirectoryHandle, files?: [string, File][] }} Root */
 /** @typedef {{ roots: { path: string, handle?: FileSystemDirectoryHandle }[], n: number, covers: Blob[] }} Shelf what is kept for the next time */
 
-/** Whether this server keeps its few totals, and this browser asked to be left out of them: then what it asks for says so. */
-const nav = /** @type {Navigator & { globalPrivacyControl?: boolean }} */ (navigator)
-const leftOut = () => localStorage.getItem('no-count') === '1' || nav.doNotTrack === '1' || nav.globalPrivacyControl === true
-const named = (/** @type {string} */ address) => (SHELFWORN_COUNT && leftOut() ? `${address}?no-count` : address)
-
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
-let language = /** @type {'en' | 'es'} */ (/^es\b/i.test(localStorage.getItem('language') ?? navigator.language) ? 'es' : 'en')
-const t = () => MINE[language]
-const fill = (/** @type {string} */ text, /** @type {Record<string, string | number>} */ what) => text.replace(/\{(\w+)\}/g, (_, k) => (typeof what[k] === 'number' ? what[k].toLocaleString(language) : String(what[k] ?? '')))
+Object.assign(window, { mineRuns: true }) // for old.js
+/** Each language has its own address, with its words in it before this runs (build.mjs). */
+const lang = /** @type {import('./says.js').Language} */ (document.documentElement.lang)
+const t = MINE[lang]
+const fill = (/** @type {string} */ text, /** @type {Record<string, string | number>} */ what) => text.replace(/\{(\w+)\}/g, (_, k) => (typeof what[k] === 'number' ? what[k].toLocaleString(lang) : String(what[k] ?? '')))
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const mark = (/** @type {string} */ name) => void (performance.getEntriesByName(name).length || performance.mark(name))
 
@@ -39,7 +36,7 @@ const keep = (/** @type {Partial<Shelf>} */ more) => {
   return inKept('readwrite', (s) => s.put(shelf, 'shelf')).catch(console.warn)
 }
 /** @type {Shelf} */
-const shelf = { roots: [], n: 0, covers: [], ...(await inKept('readonly', (s) => s.get('shelf')).catch(() => null)) }
+const shelf = { roots: [], n: 0, covers: [] }
 
 // --- The library ------------------------------------------------------------------------------------
 
@@ -61,7 +58,7 @@ async function give(/** @type {Root[]} */ roots) {
   for (const root of roots) open.set(root.path, root)
   if (!library) {
     library = new Worker(`/library.js?formats=${(await formats()).join(',')}`, { type: 'module' })
-    library.addEventListener('error', () => say(t().failed))
+    library.addEventListener('error', () => say(t.failed))
   }
   library.postMessage({ roots })
 }
@@ -138,40 +135,47 @@ async function dropped(data) {
       roots.push({ path: await placeFor(entry.name), files: files.map(([path, f]) => [path.split('/').slice(1).join('/'), f]) })
     } else if (entry) await walk(entry, '', loose)
   }
-  if (loose.length) roots.push({ path: await placeFor(language === 'es' ? 'Sueltos' : 'Loose'), files: loose })
+  if (loose.length) roots.push({ path: await placeFor(lang === 'es' ? 'Sueltos' : 'Loose'), files: loose })
   return roots
 }
-
-/** @type {() => void} */
-let go = () => {}
 
 // --- The page ---------------------------------------------------------------------------------------
 
 const say = (/** @type {string} */ text) => void ($('says').textContent = text)
-const names = () => shelf.roots.map((r) => r.path.slice(1)).join(', ')
-function write() {
-  document.documentElement.lang = language
+const names = (/** @type {{ path: string }[]} */ roots) => roots.map((r) => r.path.slice(1)).join(', ')
+const show = (/** @type {boolean} */ on, /** @type {string[]} */ ...ids) => { for (const id of ids) $(id).hidden = !on }
+/** Whether a folder can be dropped now. */
+let dropsWelcome = true
+/** The start page, for somebody new or for who comes back; and what happened, if something did. */
+function start(why = '') {
   const back = shelf.roots.length > 0
   const byHand = back && !shelf.roots.every((r) => r.handle)
-  const what = { n: shelf.n, folders: names() }
-  $('title').textContent = back ? t().back : t().title
-  $('lead').textContent = back ? fill(byHand ? t().again_says : t().back_says, what) : t().lead
-  $('main').textContent = back ? fill(byHand ? t().again : t().open, what) : t().choose
-  $('second').textContent = t().other
-  $('second').hidden = !back
-  $('drop').textContent = picker || byFolder ? (matchMedia('(pointer: coarse)').matches ? '' : t().drop) : t().many
-  $('stays').textContent = t().stays
-  $('how').textContent = t().how
-  $('how-says').textContent = t().how_says
-  $('over').textContent = t().drop_now
-  $('language').textContent = language === 'en' ? 'Español' : 'English'
-  $('counting').hidden = !SHELFWORN_COUNT
-  $('counts-word').textContent = t().counts
-  $('counts-says').textContent = t().counts_says
+  const what = { n: shelf.n, folders: names(shelf.roots) }
+  $('title').textContent = back ? t.back : t.title
+  $('lead').textContent = back ? fill(byHand ? t.again_says : t.back_says, what) : t.lead
+  $('main').textContent = back ? fill(byHand ? t.again : t.open, what) : t.choose
+  $('main').onclick = () => void begin(back && !byHand ? () => reopen(true) : choose)
+  $('drop').textContent = picker || byFolder ? (matchMedia('(pointer: coarse)').matches ? '' : t.drop) : t.many
+  show(true, 'main', 'drop', 'ways', 'apps')
+  show(back, 'second')
+  show(false, 'reading')
+  dropsWelcome = true
+  $('wall').replaceChildren(...shelf.covers.map((blob) => Object.assign(new Image(), { src: URL.createObjectURL(blob) })))
+  say(why)
 }
+/** The start page with nothing to press but the ways out. @param {string} why */
+function stop(why) {
+  start()
+  dropsWelcome = false
+  show(false, 'main', 'second', 'drop')
+  $('cannot').textContent = why
+  show(true, 'cannot')
+}
+
 const frame = /** @type {HTMLIFrameElement} */ ($('app'))
 /** The app is brought while the folder is read, so it is there when its shelf is. */
 const fetchAhead = () => { for (const href of ['/src/main.js', '/models/case.glb']) void fetch(href).then((r) => r.arrayBuffer()).catch(() => {}) }
+const folders = (/** @type {{ path: string }[]} */ roots) => Promise.all(['library', 'comics'].map((of) => call(`/api/${of}/folders`, { folders: roots.map((r) => r.path), recovered: true })))
 /** How much there is once all is read, for the page of the next time: until then what the library says is only a part. */
 async function count() {
   for (;;) {
@@ -180,59 +184,57 @@ async function count() {
     if ([music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')) return keep({ n: music.discs + comics.volumes })
   }
 }
-/** Reads what was given and shows it. @param {Root[]} roots */
-async function show(roots) {
+const PATIENCE = 20000 // milliseconds the app has to come: past them it is seen as it is, for it says itself what stops it
+/** Reads what was given, and opens the shelf. @param {Root[]} roots */
+async function shelve(roots) {
   if (!roots.length) return
   mark('given')
-  for (const id of ['main', 'second', 'drop', 'language']) $(id).hidden = true
+  dropsWelcome = false
+  show(false, 'main', 'second', 'drop', 'ways', 'apps')
   $('lead').textContent = ''
+  say('')
   fetchAhead()
   const again = roots.every((r) => shelf.roots.some((was) => was.path === r.path))
+  if (!again) $('wall').replaceChildren()
   await give(roots)
-  const both = ['/api/library', '/api/comics']
-  if (!again) {
-    const paths = [...new Set([...shelf.roots.map((r) => r.path), ...roots.map((r) => r.path)])]
-    await Promise.all(both.map((url) => call(`${url}/folders`, { folders: paths, recovered: true })))
-  }
-  const enough = new AbortController()
-  go = () => enough.abort()
+  if (!again) await folders(roots)
+  const over = new AbortController()
   // What is known already needs no reading to be waited for: the shelf opens as it was, and what is new comes to it.
-  const { n, discs, volumes, ready, covers } = again ? { n: shelf.n, discs: 0, volumes: 0, ready: false, covers: null } : await (await import(/** @type {string} */ (named('/reading.js')))).follow({ say, fill, words: t(), call, wall: $('wall'), bar: $('reading'), main: $('main'), go: () => go(), enough: enough.signal, wait, mark })
-  if (ready) mark('whole read')
-  if (!n && !again) {
-    $('title').textContent = t().title
-    say(t().none)
-    $('main').hidden = false
-    $('main').textContent = t().other
-    $('main').onclick = () => void begin(choose)
-    return
+  const first = again ? null : await (await import('./reading.js')).follow({ say, fill, words: t, call, wall: $('wall'), bar: $('reading'), over: over.signal, wait, mark })
+  if (first && !first.n) {
+    // It is as if it had not been chosen: a shelf there was before is still the one to come back to.
+    await folders(shelf.roots)
+    return start(fill(t[first.why], { folder: names(roots) }))
   }
-  $('main').hidden = true
-  await keep({ roots: [...shelf.roots.filter((r) => !roots.some((x) => x.path === r.path)), ...roots.map(({ path, handle }) => ({ path, ...(handle ? { handle } : {}) }))], n })
-  if (!localStorage.getItem('collection')) localStorage.setItem('collection', discs && volumes ? 'all' : volumes ? 'comics' : 'music')
+  await keep({ roots: again ? shelf.roots.map((was) => ({ ...was, ...withHandle(roots.find((r) => r.path === was.path)) })) : roots.map((r) => ({ path: r.path, ...withHandle(r) })), n: first?.n ?? shelf.n })
+  // The made-up shelf keeps its own under the same name, and that says nothing of this one.
+  if (first) localStorage.setItem('collection', first.music && first.comics ? 'all' : first.comics ? 'comics' : 'music')
+  if (!localStorage.getItem('language')) localStorage.setItem('language', lang)
   sessionStorage.setItem('signed', '1') // the covers were what there was to see while it loads
   void navigator.storage?.persist?.().catch(() => {})
   frame.hidden = false
-  frame.src = named('/app.html')
-  const inside = () => /** @type {any} */ (frame.contentWindow).cds
-  while (!inside()?.shown?.()) await wait(50)
+  frame.src = '/app.html'
+  const from = performance.now()
+  while (!(/** @type {any} */ (frame.contentWindow).cds?.shown?.()) && performance.now() - from < PATIENCE) await wait(50)
   mark('shelf shown')
+  over.abort()
   frame.classList.add('in')
   frame.focus()
-  if (covers) await keep({ covers: await covers() })
-  setTimeout(() => $('wall').replaceChildren(), 600)
   void count().catch(console.warn)
+  if (first) await keep({ covers: await first.covers() })
+  setTimeout(() => $('wall').replaceChildren(), 600)
 }
+const withHandle = (/** @type {Root | undefined} */ root) => (root?.handle ? { handle: root.handle } : {})
 /** @param {() => Promise<Root | Root[] | null>} how */
 async function begin(how) {
   try {
     const got = await how()
-    if (got) await show([got].flat())
+    if (got) await shelve([got].flat())
+    else if (how === choose) say(t.unchosen)
   } catch (error) {
-    console.error(error)
-    write()
-    $('main').hidden = false
-    say(error instanceof DOMException && error.name === 'NotAllowedError' ? t().denied : t().failed)
+    const name = error instanceof DOMException ? error.name : ''
+    if (name !== 'NotAllowedError' && name !== 'NotFoundError') console.error(error)
+    start(name === 'NotAllowedError' ? t.denied : name === 'NotFoundError' ? t.gone : t.failed)
   }
 }
 /** The folders of the last time, with the browser's leave. @param {boolean} asking */
@@ -240,7 +242,6 @@ async function reopen(asking) {
   /** @type {Root[]} */
   const roots = []
   for (const { path, handle } of shelf.roots) {
-    if (!handle) continue
     const may = /** @type {any} */ (handle)
     let state = await may.queryPermission({ mode: 'read' })
     if (state !== 'granted' && asking) state = await may.requestPermission({ mode: 'read' })
@@ -248,6 +249,8 @@ async function reopen(asking) {
       if (asking) throw new DOMException('not let in', 'NotAllowedError')
       return null
     }
+    // A folder that is not there any more is found out here, and not by a shelf where nothing opens.
+    await may.keys().next()
     roots.push({ path, handle })
   }
   return roots
@@ -259,55 +262,56 @@ Object.assign(window, {
     const got = await choose().catch(() => null)
     if (!got) return { path: null }
     await give([got])
-    await keep({ roots: [...shelf.roots.filter((r) => r.path !== got.path), { path: got.path, ...(got.handle ? { handle: got.handle } : {}) }] })
+    await keep({ roots: [...shelf.roots.filter((r) => r.path !== got.path), { path: got.path, ...withHandle(got) }] })
     return { path: got.path }
   },
   async forget() {
     frame.remove()
     library?.terminate()
     ;(await kept).close()
-    for (const { name } of await indexedDB.databases()) if (name) indexedDB.deleteDatabase(name)
-    for (const name of await caches.keys()) await caches.delete(name)
+    for (const name of ['mine', 'shelfworn']) await new Promise((done) => { const gone = indexedDB.deleteDatabase(name); gone.onsuccess = gone.onerror = gone.onblocked = done })
+    // The language is of the whole site, and says nothing of the shelf.
+    const language = localStorage.getItem('language')
     localStorage.clear()
+    if (language) localStorage.setItem('language', language)
     sessionStorage.clear()
     location.reload()
   }
 })
 
-write()
-for (const blob of shelf.covers) {
-  const tile = new Image()
-  tile.src = URL.createObjectURL(blob)
-  $('wall').append(tile)
+/** What this browser lacks for a shelf, if anything: told before a folder is asked for. @returns {Promise<'cannot' | 'flat' | 'unkept' | null>} */
+async function lacks() {
+  if (!('locks' in navigator && 'BroadcastChannel' in window && 'OffscreenCanvas' in window)) return 'cannot'
+  const gl = document.createElement('canvas').getContext('webgl2')
+  if (!gl) return 'flat'
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  try {
+    Object.assign(shelf, await inKept('readonly', (s) => s.get('shelf')))
+    return null
+  } catch {
+    return 'unkept'
+  }
 }
-const counts = /** @type {HTMLInputElement} */ ($('counts'))
-counts.checked = !leftOut()
-counts.addEventListener('change', () => (counts.checked ? localStorage.removeItem('no-count') : localStorage.setItem('no-count', '1')))
-$('language').addEventListener('click', () => {
-  language = language === 'en' ? 'es' : 'en'
-  localStorage.setItem('language', language)
-  write()
-})
-const back = shelf.roots.length > 0 && shelf.roots.every((r) => r.handle)
-$('main').onclick = () => void begin(back ? () => reopen(true) : choose)
+
+const lack = await lacks()
+if (lack) stop(t[lack])
+else start()
 $('second').onclick = () => void begin(choose)
+$('language').addEventListener('click', () => localStorage.setItem('language', $('language').lang))
 let over = 0
-addEventListener('dragenter', (e) => { e.preventDefault(); over++; $('over').hidden = false })
-addEventListener('dragleave', () => { if (!--over) $('over').hidden = true })
+addEventListener('dragenter', (e) => { e.preventDefault(); over++; show(dropsWelcome, 'over') })
+addEventListener('dragleave', () => { if (!--over) show(false, 'over') })
 addEventListener('dragover', (e) => e.preventDefault())
 addEventListener('drop', (e) => {
   e.preventDefault()
   over = 0
-  $('over').hidden = true
+  show(false, 'over')
   const { dataTransfer } = e
-  if (dataTransfer) void begin(() => dropped(dataTransfer))
+  if (dataTransfer && dropsWelcome) void begin(() => dropped(dataTransfer))
 })
 // One tab at a time: two libraries would write over each other's index, and both would answer.
-void navigator.locks.request('mine', { ifAvailable: true }, async (lock) => {
-  if (!lock) {
-    for (const id of ['main', 'second', 'drop']) $(id).hidden = true
-    return say(t().twice)
-  }
-  if (back) await begin(() => reopen(false))
+if (!lack) void navigator.locks.request('mine', { ifAvailable: true }, async (lock) => {
+  if (!lock) return stop(t.twice)
+  if (shelf.roots.length && shelf.roots.every((r) => r.handle)) await begin(() => reopen(false))
   await new Promise(() => {})
 })

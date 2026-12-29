@@ -46,6 +46,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #enter.gone .box-word { opacity: 0; }
 #enter-what { position: absolute; left: 50%; top: calc(50% + 2.35rem + 16px); translate: -50% 0; width: min(36ch, calc(100vw - min(2.5rem, 32px))); color: rgb(245 235 221 / 0.82); font-size: clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem); font-weight: 400; line-height: 1.35; letter-spacing: -0.005em; text-align: center; text-wrap: balance; transition: opacity 0.14s; }
 #enter.gone #enter-what { opacity: 0; }
+#own-shelf { position: fixed; z-index: 2; left: 50%; bottom: calc(1.5rem + var(--bottom)); translate: -50% 0; display: grid; place-items: center; min-height: 2.75rem; padding: 0.5rem 1rem; color: var(--cream); font-size: clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem); text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; transition: opacity 0.14s; }
+#door.gone #own-shelf { opacity: 0; pointer-events: none; }
+.arriving #own-shelf { visibility: hidden; }
 @keyframes door-beat { 0%, 100% { transform: rotate(-7deg) scale(1); } 45% { transform: rotate(-7deg) scale(1.038); } }
 
 /* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */

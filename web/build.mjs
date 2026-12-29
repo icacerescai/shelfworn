@@ -11,6 +11,7 @@ import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
 import { cleanThanks } from './app/thanks.js'
 import { SAYS } from './app/words.js'
+import { buildMine, PLACES } from './mine/build.mjs'
 
 const WEB = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(WEB, '..')
@@ -212,7 +213,7 @@ function page(lang) {
   const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${words.path}`, downloadUrl: [support.links.windows, support.links.android].filter(Boolean), sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
   const primarySupport = support.links?.fourthwall || support.links?.sponsors || support.sponsors
   const noscript_support = primarySupport ? ` · <a href="${primarySupport}">${support.links?.fourthwall ? SAYS[lang].support_card_paypal : SAYS[lang].donate}</a>` : ''
-  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
+  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, own_shelf_at: PLACES[lang], url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
   return template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, string>} */ (values)[key] ?? (() => { throw new Error(`Unknown page value: ${key}`) })()))
     .replace(/(<(\w+)[^>]* data-say="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, opens, _tag, key, closes) => opens + SAYS[lang][/** @type {keyof typeof SAYS.en} */ (key)].replace('{artists}', words.artists) + closes)
 }
@@ -223,8 +224,11 @@ if (lost.length) throw new Error(`Nobody asks for ${lost.join(', ')}: its addres
 await mkdir(join(DIST, 'es'), { recursive: true })
 await Promise.all([writeFile(join(DIST, 'index.html'), html), writeFile(join(DIST, 'es/index.html'), spanish)])
 
+// A person's own folder on the shelf, at /mine/ and /es/mine/.
+await buildMine(DIST, support.links)
+
 // Made small here, once, so the home server only hands them over. Not support.json: it can be changed where it is served.
-const SMALLER = new Set(['.js', '.css', '.html', '.svg', '.bin', '.json', '.txt'])
+const SMALLER = new Set(['.js', '.mjs', '.glb', '.wasm', '.css', '.html', '.svg', '.bin', '.json', '.txt'])
 const [br, gz] = [promisify(brotliCompress), promisify(gzip)]
 for (const entry of await readdir(DIST, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile() || !SMALLER.has(extname(entry.name)) || entry.name === 'support.json') continue

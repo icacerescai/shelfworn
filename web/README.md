@@ -58,6 +58,12 @@ header {
 }
 @named path_regexp \.[A-Z0-9]{8}\.\w+$
 header @named Cache-Control "public, max-age=31536000, immutable"
+@own path /mine/ /mine/index.html /es/mine/ /es/mine/index.html
+header @own Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'"
+@ownapp path_regexp ^/mine/[0-9A-F]{8}/app\.html$
+header @ownapp Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+@ownwasm path_regexp ^/mine/[0-9A-F]{8}/(library\.js|vendor/pdfjs/build/pdf\.worker\.min\.mjs)$
+header @ownwasm Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 @answers path /api/*
 header @answers ?Content-Type application/json
 ```
@@ -67,6 +73,16 @@ Cloudflare has browsers keep scripts, styles, fonts and music for hours whatever
 In Cloudflare, leave off what adds its own script to the page (Web Analytics, Rocket Loader, Email Obfuscation): the policy above blocks it, and the page promises nobody else is asked for anything.
 
 `style-src-attr 'unsafe-inline'` is there because the signature and the app place things with `style` attributes. No inline script is allowed.
+
+## A person's own shelf
+
+`/mine/` and `/es/mine/` (`web/mine/`) open a folder of whoever visits, in their browser. Nothing of it leaves the page: there is no server for it, and the policy above lets it ask only this site for its own files.
+
+It is not a third version of the app. The page is `src/`, the library is `server/library/` as the app for Android already runs it in a worker, and `web/mine/files.js` answers that worker with the chosen folder in the place of Android. The page around them (`mine.js`) keeps the folder, because the app may start again and most browsers give a folder once: so the app is in a frame.
+
+Chrome and Edge keep the folder for the next time and may ask again. Firefox and Safari do not: the same folder is chosen again, and what was read of it is still there. Its files are in a folder named after their content, for the reason above. Until the three `@own` rules are in Caddy, the page says that it could not open the shelf.
+
+`npm run mine` builds the site and serves it here. `node web/mine/made.mjs 50` makes a folder that is nobody's to try it with. `node web/mine/check.mjs` uses it as a person would; `node web/mine/measure.mjs 1000` says how long it takes and how much memory. Both need `npm run web` first.
 
 ## Deploying shelfworn.dev
 

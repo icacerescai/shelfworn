@@ -1,10 +1,8 @@
 // node web/mine/made.mjs <files> [folder]: a collection that is nobody's, with so many files: songs with their tags and covers,
 // comics, books and PDF, drawn and sounded here.
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { execFile } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 import sharp from 'sharp'
 import { id3Tag } from '../../tools/made.mjs'
 import { zipOf } from '../../tools/reader/zip.mjs'
@@ -55,11 +53,13 @@ export async function made(n, to = join(ROOT, `dist/mine-made/${n}`)) {
   if (await stat(join(to, '../', `${n}.done`)).catch(() => null)) return to
   await rm(to, { recursive: true, force: true })
   await mkdir(to, { recursive: true })
-  const sound = join(to, '../tune.mp3')
-  if (!(await stat(sound).catch(() => null))) await promisify(execFile)('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', "aevalsrc='0.12*sin(2*PI*(220+55*floor(mod(t,4)))*t)*(1-mod(t,1)*0.8)|0.12*sin(2*PI*(330+55*floor(mod(t,8)))*t)*(1-mod(t,0.5))':d=60:s=44100", '-b:a', '128k', '-id3v2_version', '0', '-write_xing', '0', sound])
-  const tune = await readFile(sound)
+  // The reader's own rustle of paper, over and over, without its notes: as long and as heavy as a short song.
+  const rustle = await readFile(join(ROOT, 'public/paper/soft.mp3'))
+  const notes = 10 + rustle.subarray(6, 10).reduce((n, b) => n * 128 + b, 0)
+  const tune = Buffer.concat(Array(6).fill(rustle.subarray(notes)))
   const volumes = Math.max(6, Math.round(n * 0.2))
   const songs = n - volumes
+  /** @type {(() => Promise<void>)[]} */
   const jobs = []
   for (let at = 0, album = 0; at < songs; album++) {
     const count = Math.min(10, songs - at)

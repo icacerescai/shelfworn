@@ -29,6 +29,8 @@ addEventListener('message', (/** @type {MessageEvent<{ roots?: { path: string, h
   if (!data?.roots) return
   for (const { path, handle, files } of data.roots) roots.set(path, handle ? { ...dir(), handle } : treeOf(files ?? []))
   known.clear()
+  ways.clear()
+  lists.clear()
   begin()
 })
 
@@ -39,17 +41,25 @@ const says = (/** @type {unknown} */ error) => {
   const name = error instanceof DOMException ? error.name : ''
   return name === 'NotFoundError' || name === 'TypeMismatchError' ? 'gone' : name === 'NotAllowedError' || name === 'SecurityError' ? 'closed' : 'failed'
 }
+/** The way to each folder that was gone to: walking there again costs a question to the browser for each step. @type {Map<string, Promise<Dir>>} */
+const ways = new Map()
 /** @param {string} path @returns {Promise<Dir>} */
-async function dirAt(path) {
+function dirAt(path) {
+  const way = ways.get(path) ?? walkTo(path)
+  ways.set(path, way)
+  way.catch(() => ways.delete(path))
+  return way
+}
+/** @param {string} path @returns {Promise<Dir>} */
+async function walkTo(path) {
   const root = [...roots.keys()].find((r) => path === r || path.startsWith(`${r}/`))
   if (!root) throw new Trouble('away')
-  let at = /** @type {Dir} */ (roots.get(root))
-  for (const part of path.slice(root.length).split('/').filter(Boolean)) {
-    const next = at.handle ? { ...dir(), handle: await at.handle.getDirectoryHandle(part) } : at.dirs.get(part)
-    if (!next) throw new Trouble('gone')
-    at = next
-  }
-  return at
+  if (path === root) return /** @type {Dir} */ (roots.get(root))
+  const cut = path.lastIndexOf('/')
+  const [at, name] = [await dirAt(path.slice(0, cut)), path.slice(cut + 1)]
+  const next = at.handle ? { ...dir(), handle: await at.handle.getDirectoryHandle(name) } : at.dirs.get(name)
+  if (!next) throw new Trouble('gone')
+  return next
 }
 /** Every file that was looked at, by its place: only its name, size and date are held, and its bytes stay on the disk. @type {Map<string, File>} */
 const known = new Map()
@@ -65,8 +75,21 @@ async function fileAt(path) {
   known.set(path, file)
   return file
 }
+const FRESH = 3000 // milliseconds a list serves: music and comics each go through the same folders, one just after the other
+/** @type {Map<string, ReturnType<typeof listNow>>} */
+const lists = new Map()
 /** @param {string} path */
-async function list(path) {
+function list(path) {
+  const was = lists.get(path)
+  if (was) return was
+  const now = listNow(path)
+  lists.set(path, now)
+  const forget = () => { if (lists.get(path) === now) lists.delete(path) }
+  now.then(() => setTimeout(forget, FRESH), () => { forget(); ways.delete(path) })
+  return now
+}
+/** @param {string} path */
+async function listNow(path) {
   const at = await dirAt(path)
   /** @type {{ name: string, dir: boolean, file?: File | FileSystemFileHandle }[]} */
   const all = []
@@ -120,7 +143,7 @@ class AtOnce {
     const file = known.get(how.get('path') ?? '')
     if (!file) return void (this.status = 404)
     const from = Number(how.get('from'))
-    this.response = new FileReaderSync().readAsArrayBuffer(file.slice(from, from + Number(how.get('length'))))
+    this.response = new (/** @type {any} */ (globalThis).FileReaderSync)().readAsArrayBuffer(file.slice(from, from + Number(how.get('length'))))
     this.status = 200
   }
 }

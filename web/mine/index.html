@@ -1,33 +1,36 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
 <meta name="theme-color" content="#000000" />
-<title>Shelfworn</title>
+<title>{{title}} · Shelfworn</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml" />
 <link rel="preload" href="/font/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/mine.css" />
+<script src="/old.js"></script>
 <script type="module" src="/mine.js"></script>
 </head>
 <body>
 <div id="wall" aria-hidden="true"></div>
 <main>
   <img id="logo" src="/icon.svg" alt="Shelfworn" />
-  <h1 id="title"></h1>
-  <p id="lead"></p>
+  <h1 id="title">{{title}}</h1>
+  <p id="lead">{{lead}}</p>
   <p id="says" role="status"></p>
-  <progress id="reading" hidden></progress>
-  <p><button id="main" type="button"></button></p>
+  <noscript><p>{{script}}</p></noscript>
+  <p id="cannot" role="alert" hidden>{{cannot}}</p>
+  <progress id="reading" aria-label="{{title}}" hidden></progress>
+  <p><button id="main" type="button">{{choose}}</button></p>
   <p id="drop"></p>
-  <p><button id="second" type="button" class="plain" hidden></button></p>
-  <p id="stays"></p>
-  <details><summary id="how"></summary><p id="how-says"></p></details>
-  <p id="counting" hidden><label><input type="checkbox" id="counts" /> <span id="counts-word"></span></label> <small id="counts-says"></small></p>
-  <p><button id="language" type="button" class="plain"></button></p>
+  <p><button id="second" type="button" class="plain" hidden>{{other}}</button></p>
+  <p id="stays">{{stays}}</p>
+  <details><summary>{{how}}</summary><p id="how-says">{{how_says}}</p></details>
+  <p id="ways"><a id="made" href="{{home}}">{{made}}</a> <a id="language" href="{{there}}" lang="{{other_lang}}">{{other_language}}</a></p>
+  <p id="apps">{{app_get}} <a href="{{windows}}">Windows</a> · <a href="{{android}}">Android</a></p>
 </main>
-<p id="over" hidden></p>
+<p id="over" hidden>{{drop_now}}</p>
 <input id="folder" type="file" webkitdirectory multiple hidden />
 <input id="files" type="file" multiple hidden />
 <iframe id="app" title="Shelfworn" allow="fullscreen; autoplay; gamepad" hidden></iframe>

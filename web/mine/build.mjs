@@ -1,27 +1,45 @@
-// node web/mine/build.mjs [folder]: the trial of a person's own shelf in a browser, as plain files. It is the app's page (src/)
-// and the library of the Android app (android/web/, server/library/), over a folder that the visitor chooses.
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, extname, join, resolve } from 'node:path'
+// The page where somebody sees their own folder on the shelf, as plain files inside the site (web/build.mjs). It is the app's page
+// (src/) and the library of the app for Android (android/web/, server/library/), over a folder that the visitor chooses.
+import { createHash } from 'node:crypto'
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
-import { brotliCompress, constants } from 'node:zlib'
 import { build } from 'esbuild'
 import { bundleLibrary, shared as android } from '../../android/web/build.mjs'
+import { MINE } from './says.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
-export const DIST = join(ROOT, 'dist/mine')
-const shared = { ...android, target: ['chrome111', 'firefox130', 'safari16.4'], define: { ...android.define, SHELFWORN_COUNT: String(process.env.COUNT === '1') } }
+const shared = { ...android, target: ['chrome111', 'firefox130', 'safari16.4'] }
+/** Cases that stay made on the card, seen or not. The app fills it with 72, some 9 MB each: a page in a browser has other pages beside it. */
+const KEPT = ['handheld ? 18 : 72', 'handheld ? 12 : 24']
+
 /** @type {import('esbuild').Plugin} */
 const seams = {
   name: 'seams',
   setup(b) {
     b.onResolve({ filter: /^\.\/words\.js$/ }, ({ importer }) => (dirname(importer) === join(ROOT, 'src') ? { path: join(HERE, 'words.js') } : undefined))
     b.onResolve({ filter: /^\/brand\// }, ({ path }) => ({ path, external: true }))
+    b.onLoad({ filter: /[\\/]src[\\/]main\.js$/ }, async ({ path }) => {
+      const text = await readFile(path, 'utf8')
+      if (!text.includes(KEPT[0])) throw new Error('src/main.js keeps its cases in another way: web/mine/build.mjs has the old one')
+      return { contents: text.replace(KEPT[0], KEPT[1]), loader: 'js' }
+    })
   }
 }
-export async function buildMine(to = DIST) {
-  await rm(to, { recursive: true, force: true })
+/** An address of the app's own files, at the start of a text of the code or of a page. */
+const OWN = /(["'`(])\/(?=(?:src|font|paper|models|vendor|brand)\/|(?:style\.css|icon\.svg|library\.js|app\.html|mine\.css|mine\.js|old\.js)\b)/g
+const TEXT = new Set(['.js', '.css', '.html'])
+/** Where the pages are, in each language. */
+export const PLACES = /** @type {const} */ ({ en: '/mine/', es: '/es/mine/' })
+
+/**
+ * All but the two pages goes in a folder named after what is in it: a browser may keep a file for hours (web/README.md, Cloudflare).
+ * @param {string} site the folder of the site @param {{ windows: string, android: string }} links
+ */
+export async function buildMine(site, links) {
+  const to = join(site, 'mine/new')
+  await rm(join(site, 'mine'), { recursive: true, force: true })
   for (const folder of ['src/reader', 'src/volume', 'src/players', 'vendor/pdfjs/build', 'vendor/pdfjs/wasm']) await mkdir(join(to, folder), { recursive: true })
   await cp(join(ROOT, 'public'), to, { recursive: true, filter: (path) => !path.endsWith('.d.ts') })
   await cp(join(ROOT, 'server/library/comics/vendor/shelfworn-archive.wasm'), join(to, 'vendor/shelfworn-archive.wasm'))
@@ -29,11 +47,12 @@ export async function buildMine(to = DIST) {
   for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
   await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })
   for (const f of ['reader.css', 'text-reader.css']) await cp(join(ROOT, 'src/reader', f), join(to, 'src/reader', f))
-  await cp(join(HERE, 'mine.css'), join(to, 'mine.css'))
+  for (const f of ['mine.css', 'old.js']) await cp(join(HERE, f), join(to, f))
+  // The app tells its server the language by a cookie: here there is no server to tell.
   const page = { ...shared, inject: [join(HERE, 'fetch.js')], plugins: [seams], define: { ...shared.define, 'document.cookie': 'globalThis.untold' } }
   const app = (/** @type {string} */ file) => build({ ...page, entryPoints: [join(ROOT, file)], outfile: join(to, file) })
   await Promise.all([
-    build({ ...shared, entryPoints: [join(HERE, 'mine.js')], outfile: join(to, 'mine.js') }),
+    build({ ...shared, entryPoints: [join(HERE, 'mine.js')], outfile: join(to, 'mine.js'), external: ['./reading.js'] }),
     build({ ...shared, entryPoints: [join(HERE, 'reading.js')], outfile: join(to, 'reading.js') }),
     build({ ...page, entryPoints: [join(HERE, 'app.js')], outfile: join(to, 'src/main.js') }),
     ...['src/painter.js', 'src/signature-painter.js', 'src/reader/decode.js', 'src/volume/wear-worker.js', 'src/players/feeder.js'].map(app),
@@ -45,17 +64,22 @@ export async function buildMine(to = DIST) {
   const html = await readFile(join(to, 'index.html'), 'utf8')
   const bare = html.replace(/<script type="importmap">.*?<\/script>\r?\n/, '').replaceAll(/(href|src)="(?=(?:icon|font|style))/g, '$1="/')
   if (bare.includes('importmap')) throw new Error('public/index.html changed')
+  await rm(join(to, 'index.html'))
   await writeFile(join(to, 'app.html'), bare)
-  await writeFile(join(to, 'index.html'), await readFile(join(HERE, 'index.html'), 'utf8'))
   await writeFile(join(to, 'style.css'), `${await readFile(join(to, 'style.css'), 'utf8')}\n${await readFile(join(HERE, 'inner.css'), 'utf8')}`)
-  const br = promisify(brotliCompress)
-  const small = (await readdir(to, { recursive: true, withFileTypes: true })).filter((e) => e.isFile() && ['.js', '.mjs', '.css', '.html', '.svg', '.glb', '.wasm'].includes(extname(e.name)))
-  await Promise.all(small.map(async (e) => {
-    const bytes = await readFile(join(e.parentPath, e.name))
-    await writeFile(join(e.parentPath, `${e.name}.br`), await br(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }))
-  }))
-}
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await buildMine(process.argv[2] ? resolve(process.argv[2]) : DIST)
-  console.log('dist/mine is ready')
+
+  const all = (await readdir(to, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).sort()
+  const sum = createHash('sha256')
+  for (const file of all) sum.update(relative(to, file).replaceAll('\\', '/')).update(await readFile(file))
+  const at = `/mine/${sum.digest('hex').slice(0, 8).toUpperCase()}/`
+  const placed = (/** @type {string} */ text) => text.replace(OWN, `$1${at}`)
+  await Promise.all(all.filter((file) => TEXT.has(extname(file))).map(async (file) => writeFile(file, placed(await readFile(file, 'utf8')))))
+  await rename(to, join(site, at))
+  const template = placed(await readFile(join(HERE, 'index.html'), 'utf8'))
+  for (const lang of /** @type {const} */ (['en', 'es'])) {
+    const other = lang === 'en' ? 'es' : 'en'
+    const values = { ...MINE[lang], ...links, lang, home: lang === 'en' ? '/' : '/es/', there: PLACES[other], other_lang: other }
+    await mkdir(join(site, PLACES[lang]), { recursive: true })
+    await writeFile(join(site, PLACES[lang], 'index.html'), template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, any>} */ (values)[key] ?? (() => { throw new Error(`Unknown text: ${key}`) })())))
+  }
 }

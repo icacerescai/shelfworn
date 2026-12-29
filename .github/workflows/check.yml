@@ -70,6 +70,31 @@ jobs:
       - run: node web/tools/smoke.mjs
         env: { SOFT: '1' }
 
+  # A person's own folder on the site's shelf, with a made-up one: web/mine/check.mjs.
+  own:
+    needs: plan
+    if: needs.plan.outputs.site == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        visitor: [desk, phone, unable]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - run: npm run web
+      - run: node web/mine/check.mjs ${{ matrix.visitor }}
+        env: { SOFT: '1' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: own-shelf-captures-${{ matrix.visitor }}
+          path: shots/mine/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # What a person does with a keyboard, with a pad and with a finger, with made-up discs and no graphics card. What each
   # part runs, and how to add a check, is in tools/page-checks.mjs.
   page:
@@ -157,7 +182,7 @@ jobs:
 
   # One answer for all of it. What was left out is what the plan left out.
   all:
-    needs: [plan, quick, site, page, program, upgrade, android]
+    needs: [plan, quick, site, own, page, program, upgrade, android]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

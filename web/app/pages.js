@@ -107,6 +107,8 @@ export function write(language, support, artists, thanks = latestThanks) {
     e.textContent = says[key].replace('{artists}', named)
   }
   $('other').setAttribute('lang', language === 'en' ? 'es' : 'en')
+  // A person's own shelf has an address for each language, and here the language can change without going anywhere.
+  for (const a of document.querySelectorAll('[data-say^="own_shelf"]')) a.setAttribute('href', language === 'en' ? '/mine/' : '/es/mine/')
   $('tabs').setAttribute('aria-label', says.tabs)
   writeThanks(language, thanks)
   if (!support) return

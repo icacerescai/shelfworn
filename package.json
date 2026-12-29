@@ -13,6 +13,7 @@
     "model": "node tools/model.mjs",
     "web": "node web/build.mjs",
     "web:serve": "node web/tools/serve.mjs",
+    "mine": "node web/build.mjs && node web/tools/serve.mjs",
     "web:check": "node web/tools/check.mjs",
     "web:flow": "node web/tools/flow.mjs",
     "android:web": "node android/web/build.mjs",

@@ -1,9 +1,10 @@
 // What is only needed for a folder that is new here: its covers are hung as they are read, until there is a shelf to go to.
 import { ask } from '../../android/web/calls.js'
 
-/** The page this is for. @type {{ say: (text: string) => void, fill: (text: string, what: Record<string, string | number>) => string, words: typeof import('./says.js').MINE.en, call: (url: string, how?: object) => Promise<any>, wall: HTMLElement, bar: HTMLProgressElement, main: HTMLElement, go: () => void, enough: AbortSignal, wait: (ms: number) => Promise<unknown>, mark: (name: string) => void }} */
+/** The page this is for. @type {{ say: (text: string) => void, fill: (text: string, what: Record<string, string | number>) => string, words: typeof import('./says.js').MINE.en, call: (url: string, how?: object) => Promise<any>, wall: HTMLElement, bar: HTMLElement, over: AbortSignal, wait: (ms: number) => Promise<unknown>, mark: (name: string) => void }} */
 let page
-const TILES = 80
+const TILES = 40
+const SCREENFUL = 12 // things on the shelf: with these there is something to go in to
 const SIDE = 180 // pixels
 /** @type {Set<string>} */
 const hung = new Set()
@@ -45,35 +46,39 @@ async function keepCovers() {
 }
 
 /**
- * Follows the reading until there is a shelf to go to, or whoever waits has seen enough.
+ * Follows the reading, and tells when the shelf can be opened: with a screenful, or with all there is. The rest is read while the
+ * app comes, and arrives on its shelf. Covers go on being hung until `over`.
  * @param {typeof page} around
+ * @returns {Promise<{ n: number, music: boolean, comics: boolean, why: 'none' | 'unread' | 'denied', covers: typeof keepCovers }>} `why`: with nothing, what happened
  */
-export async function follow(around) {
+export const follow = (around) => new Promise((done, failed) => {
   page = around
-  const { say, fill, words, call, bar, main, enough, wait } = around
+  const { say, fill, words, call, over, wait } = around
+  const bar = /** @type {HTMLProgressElement} */ (around.bar)
   let [discs, volumes] = [-1, -1]
   bar.hidden = false
-  for (;;) {
-    const [music, comics] = await Promise.all([call('/api/library'), call('/api/comics', { version: volumes })])
-    if (music.version !== discs && music.discs) for (const a of await call('/api/albums')) if (a.hasCover) cover(a.id, `/api/cover/${a.id}`)
-    for (const v of comics.shelf ?? []) cover(v.id, `/api/comic/${v.id}/0`)
-    ;[discs, volumes] = [music.version, comics.version]
-    const n = music.discs + comics.volumes
-    const [read, total] = [music.read + comics.read, music.total + comics.total]
-    const looking = music.phase === 'looking' || comics.phase === 'looking'
-    if (total && !looking) Object.assign(bar, { max: total, value: read })
-    else bar.removeAttribute('value')
-    say(looking && !n ? fill(words.looking, { n: music.files }) : fill(words.reading, { n, read, total }))
-    const ready = [music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')
-    if (n) {
-      main.textContent = words.enter
-      main.hidden = false
-      main.onclick = page.go
+  const go = async () => {
+    while (!over.aborted) {
+      const [music, comics] = await Promise.all([call('/api/library'), call('/api/comics', { version: volumes })])
+      if (music.version !== discs && music.discs) for (const a of await call('/api/albums')) if (a.hasCover) cover(a.id, `/api/cover/${a.id}`)
+      for (const v of comics.shelf ?? []) cover(v.id, `/api/comic/${v.id}/0`)
+      ;[discs, volumes] = [music.version, comics.version]
+      const n = music.discs + comics.volumes
+      const [read, total] = [music.read + comics.read, music.total + comics.total]
+      const looking = music.phase === 'looking' || comics.phase === 'looking'
+      if (total && !looking) Object.assign(bar, { max: total, value: read })
+      else bar.removeAttribute('value')
+      say(looking && !n ? fill(words.looking, { n: music.files }) : fill(words.reading, { n, read, total }))
+      const ready = [music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')
+      // Whether there is music, and whether there are comics, is known once all the folder was looked through.
+      if (ready || (!looking && n >= SCREENFUL)) {
+        const shut = [...music.folders, ...comics.folders].some((f) => f.trouble === 'closed' || f.trouble === 'away')
+        const some = music.total > 0 || comics.folders.some((/** @type {Record<string, number>} */ f) => f.broken || f.protected || f.tooLarge || f.cloud)
+        done({ n, music: Boolean(music.discs || (!ready && music.total)), comics: Boolean(comics.volumes || (!ready && comics.total)), why: shut ? 'denied' : some ? 'unread' : 'none', covers: keepCovers })
+      }
+      if (ready) return page.mark('whole read')
+      await wait(120)
     }
-    if (ready || enough.aborted) {
-      bar.hidden = true
-      return { n, discs: music.discs, volumes: comics.volumes, ready, covers: keepCovers }
-    }
-    await wait(120)
   }
-}
+  go().catch(failed)
+})
