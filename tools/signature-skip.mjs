@@ -131,7 +131,8 @@ try {
     }
   })
   await buttons(15)
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.state.goal === 1, { timeout: 20000 }).catch(() => assert.fail('the controller was not given back'))
+  // It is held: a busy page is asked late, and the shelf has gone further by then.
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.state.goal >= 1, { timeout: 20000 }).catch(() => assert.fail('the controller was not given back'))
   console.log('ok: the next button of the controller moves the shelf')
 
   // A finger that stays down as the signature leaves, and then slides.

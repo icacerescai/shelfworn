@@ -1,16 +1,26 @@
 // What there is to see while the shelf is on its way and nothing else is there: the covers of what comes, and a word that says
 // that it does. Under the signature neither is wanted: only once it is over, or where it does not play.
+import { readGlimpse } from './kept.js'
 import { createWaits } from './waits.js'
 import { createWall } from './wall.js'
 
 const read = (/** @type {string} */ url) => fetch(url).then((r) => (r.ok ? r.blob() : null))
-/** A wall, behind all else that is in there. @param {HTMLElement} room */
-function wallIn(room) {
+/**
+ * A disc's cover as it is kept small from another day, where it is: to open the whole one takes a telephone from the shelf
+ * that is waited for. @param {string} url
+ */
+async function readSmall(url) {
+  const id = url.startsWith('/api/cover/') ? url.slice('/api/cover/'.length) : null
+  const kept = id ? await readGlimpse(id).catch(() => undefined) : undefined
+  return kept ? new Blob([kept.front], { type: 'image/webp' }) : read(url)
+}
+/** A wall, behind all else that is in there. @param {HTMLElement} room @param {typeof read} [how] */
+function wallIn(room, how = read) {
   const e = document.createElement('div')
   e.className = 'wall'
   e.setAttribute('aria-hidden', 'true')
   room.prepend(e)
-  return { e, ...createWall(e, read) }
+  return { e, ...createWall(e, how) }
 }
 
 /** @type {ReturnType<typeof wallIn> | null} */
@@ -47,7 +57,7 @@ export function createMeanwhile() {
     begin(room) {
       if (on) return
       on = true
-      wall = wallIn(room)
+      wall = wallIn(room, readSmall)
       show()
     },
     /** The shelf is there. */

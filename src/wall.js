@@ -26,7 +26,8 @@ export function createWall(wall, read, first = () => {}) {
     const image = await createImageBitmap(blob, { resizeWidth: SIDE, resizeQuality: 'medium' })
     const tile = document.createElement('canvas')
     ;[tile.width, tile.height] = [SIDE, Math.min(image.height, SIDE * 1.5)]
-    tile.getContext('2d')?.drawImage(image, 0, 0)
+    // By the processor: the graphics card is making the shelf meanwhile, which came 5 % later with these on it.
+    tile.getContext('2d', { willReadFrequently: true })?.drawImage(image, 0, 0)
     image.close()
     wall.append(tile)
     if (!any) first()

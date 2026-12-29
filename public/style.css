@@ -81,8 +81,9 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 .wall.gone { opacity: 0; }
 .wall > * { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: top; border-radius: 3px; animation: hung 0.35s ease-out; }
 @keyframes hung { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
-/* Fainter behind the name, which is read over them; and the word says what the dots did. */
-#signature > .wall { z-index: -1; opacity: 0.45; mask-image: radial-gradient(ellipse 62% 30% at center, rgb(0 0 0 / 0.12) 55%, #000); }
+/* Fainter, and more so behind the name, which is read over them: the page's colour over them, as a mask takes a telephone from the shelf it makes. And the word says what the dots did. */
+#signature > .wall { z-index: -1; }
+#signature > .wall::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 62% 30% at center, color-mix(in srgb, var(--page) 95%, transparent) 55%, color-mix(in srgb, var(--page) 55%, transparent)); }
 #signature-waiting { transition: opacity 0.25s; }
 #signature:has(~ #waits.on) > #signature-waiting { opacity: 0; }
 #signature ~ #waits { z-index: 101; }
