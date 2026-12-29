@@ -7,8 +7,8 @@ const [MOST, WHILE] = [3, 5 * 60000]
 export const tooMany = (falls) => falls.filter((at) => at > falls[falls.length - 1] - WHILE).length >= MOST
 
 const SAYS = {
-  en: { text: 'Shelfworn closed several times in a row. Your collection, your settings and your place in each volume are kept.', again: 'Try again' },
-  es: { text: 'Shelfworn se cerró varias veces seguidas. Tu colección, tus ajustes y tu lugar en cada tomo están guardados.', again: 'Probar de nuevo' }
+  en: { text: 'Shelfworn closed several times in a row.', again: 'Try again' },
+  es: { text: 'Shelfworn se cerró varias veces seguidas.', again: 'Probar de nuevo' }
 }
 /** A page with nothing of the other one in it, that says so and goes back to it when asked. @param {string} address @param {string} locale @param {string} [ground] what the window is painted with */
 export function fallenPage(address, locale, ground = '#000000') {

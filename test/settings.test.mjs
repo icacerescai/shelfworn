@@ -11,9 +11,9 @@ const THERE = {
   appearance: ['look_theme', 'look_background', 'skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'touchLevel'],
   reading: ['light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],
-  controls: ['tutorial', 'how', 'pad', 'views', 'gestures', 'keys'],
+  controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
   updates: ['updates'],
-  support: ['supportSays', 'support'],
+  support: ['support'],
   about: ['version', 'credit', 'github', 'privacy', 'report']
 }
 

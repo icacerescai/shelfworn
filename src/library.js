@@ -104,7 +104,6 @@ function translateMusic() {
   // The first time, with comics there too, the panel is for the whole collection: one part for each medium.
   const both = onScreen === null && !$('comics-part').hidden
   $('music-title').dataset.word = both ? 'where_collection' : 'where_music'
-  $('only-reads').dataset.word = both ? 'all_only_read' : 'only_reads'
   for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
   path.placeholder = words.or_write
   path.setAttribute('aria-label', words.or_write)
@@ -378,7 +377,7 @@ export async function openMusic(to, version, inside) {
   $('asking').textContent = lookupsSay(words, status)
   savedFolders = status.folders.map((f) => f.path.toLowerCase())
   lines = status.folders.map(lineOf)
-  say(version === null ? words.find_first : '')
+  say('')
   draw()
   if (!dialog.open) {
     if (inside) inside.put(dialog)
@@ -400,7 +399,7 @@ export async function openMusic(to, version, inside) {
     lines.push({ path, on: n > 0, says: '', found: { discs: n, more }, wrong: false })
   }
   const any = found.some((f) => f.discs)
-  say(any ? words.found_some : words.found_none)
+  say(any ? '' : words.found_none)
   draw()
   // Somebody may be writing one by now, or be in the list of folders: only what nobody chose yet is moved. The first
   // time with nothing found it stays on the heading: there is more than one way on, and Enter is to take none of them.

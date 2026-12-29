@@ -68,9 +68,7 @@ const pressBack = () => tellPage({ event: 'back' })
 try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
-  await page.waitForFunction(() => document.getElementById('music-says')?.textContent === 'Choose a folder. One for your music, comics and books is enough.')
-  // What is read of the phone is said once, under everything, for the music and the comics alike.
-  await page.waitForFunction(() => document.getElementById('only-reads')?.textContent?.includes('nothing else on your phone'))
+  await page.waitForFunction(() => document.getElementById('music-says')?.textContent === 'Choose a folder.')
   assert.deepEqual(await page.$$eval('#path, #browse, #quit', (all) => all.map((e) => e.getClientRects().length)), [0, 0, 0])
   assert.equal(await page.$eval('#online', (e) => /** @type {HTMLInputElement} */ (e).checked), false, 'lookups are on')
   await shot('first')

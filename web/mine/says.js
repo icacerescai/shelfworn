@@ -24,7 +24,7 @@ const en = {
   forget: 'Forget this shelf', forget_says: 'Deletes this shelf from the browser, not your files.',
   app_windows: 'Shelfworn for Windows', app_android: 'Shelfworn for Android',
   app: {
-    video_picked: 'Automatic chose {preset} for this device.', video_waiting: 'Automatic measures this device the first time.', closed: 'the browser does not let its folder be read',
+    closed: 'the browser does not let its folder be read',
     searching: 'Choose a folder.', found_none: 'Choose a folder.', format: 'this browser cannot play {format}',
     folder_closed: 'The browser does not let it be read. Choose it again.', folder_gone: '{path} is not open in this tab. Its discs will not play', folder_shut: 'The browser does not let {path} be read'
   }
@@ -54,7 +54,7 @@ const es = {
   forget: 'Olvidar este estante', forget_says: 'Borra este estante del navegador, no tus archivos.',
   app_windows: 'Shelfworn para Windows', app_android: 'Shelfworn para Android',
   app: {
-    video_picked: 'Automático eligió {preset} para este dispositivo.', video_waiting: 'Automático mide este dispositivo la primera vez.', closed: 'el navegador no deja leer su carpeta',
+    closed: 'el navegador no deja leer su carpeta',
     searching: 'Elegí una carpeta.', found_none: 'Elegí una carpeta.', format: 'este navegador no puede reproducir {format}',
     folder_closed: 'El navegador no deja leerla. Elegila otra vez.', folder_gone: '{path} no está abierta en esta pestaña. Sus discos no suenan', folder_shut: 'El navegador no deja leer {path}'
   }

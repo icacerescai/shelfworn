@@ -192,7 +192,7 @@ try {
   await late.page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 30000 })
   assert.notEqual(slow.status().phase, 'ready')
   await late.page.waitForFunction(() => /^Reading your music: \d+ %$/.test(document.getElementById('fresh')?.textContent ?? ''), { timeout: 10000 })
-  await late.page.waitForFunction(() => document.getElementById('fresh')?.textContent === 'Your collection has changed · Show it', { timeout: 40000 })
+  await late.page.waitForFunction(() => document.getElementById('fresh')?.textContent === 'Show the changes', { timeout: 40000 })
   step('while a slow disk is read the discs can be looked at, and it says when there is more to show')
 } finally {
   await late.close()

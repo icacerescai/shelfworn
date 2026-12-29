@@ -48,7 +48,7 @@ const VIDEO_SAYS = {
 }
 
 const video = KEYS.map(/** @returns {Choice} */ (key) => ({
-  kind: 'choice', id: key, name: word(`video_${key}`), hint: word(`video_${key}_hint`),
+  kind: 'choice', id: key, name: word(`video_${key}`),
   options: CHOICES[key].map(String), says: (at, v) => (VIDEO_SAYS[key] ?? ((at, v) => word(`video_${v}`)(at)))(at, v),
   value: ({ now }) => String(now.video.values[key]),
   set: ({ page }, v) => page.video.set(key, typeof CHOICES[key][0] === 'number' ? Number(v) : v),
@@ -85,7 +85,7 @@ export const SECTIONS = [
     { rows: looks },
     { rows: [
       { kind: 'choice', id: 'skin', name: word('menu_case_style'), options: SKINS, says: ({ words }, skin) => /** @type {Record<string, string>} */ (words)[`skin_${skin}`], value: getSkin, set: ({ page }, skin) => page.skin?.(skin), shown: has('music') },
-      { kind: 'switch', id: 'worn', name: word('set_worn'), hint: word('set_worn_hint'), value: (at) => worn(at).on, set: (at, on) => at.page.wear?.({ ...worn(at), on }) },
+      { kind: 'switch', id: 'worn', name: word('set_worn'), value: (at) => worn(at).on, set: (at, on) => at.page.wear?.({ ...worn(at), on }) },
       { kind: 'slider', id: 'wornLevel', step: 0.5, name: word('menu_worn_level'), value: (at) => worn(at).level, set: (at, level) => at.page.wear?.({ ...worn(at), level }), says: (at) => word(`worn_${worn(at).level * 2}`)(at), off: (at) => !worn(at).on }
     ] },
     { rows: [
@@ -102,9 +102,9 @@ export const SECTIONS = [
       {
         kind: 'choice', id: 'preset', name: word('menu_video_quality'), options: ['auto', ...NAMES], says: ({ words }, preset) => /** @type {Record<string, string>} */ (words)[`video_${preset}`],
         value: ({ now }) => now.video.preset, set: ({ page }, preset) => page.video.choose(/** @type {'auto'} */ (preset)),
-        hint: ({ now: { video }, words }) => (video.preset === 'custom' ? words.video_custom : video.preset !== 'auto' || !video.shape ? '' : video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${video.picked}`)]) : words.video_waiting)
+        hint: ({ now: { video }, words }) => (video.preset === 'custom' ? words.video_custom : video.preset !== 'auto' || !video.shape ? '' : video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${video.picked}`)]) : '')
       },
-      { kind: 'page', id: 'fine', name: word('menu_fine_video'), hint: word('menu_fine_video_sub'), rows: video }
+      { kind: 'page', id: 'fine', name: word('menu_fine_video'), rows: video }
     ] }
   ] },
   { id: 'sound', icon: 'loud', groups: [{ rows: [
@@ -126,18 +126,16 @@ export const SECTIONS = [
     ] }
   ] },
   { id: 'controls', icon: 'keys', groups: [
-    { rows: [{ kind: 'action', id: 'tutorial', name: word('menu_guide'), hint: word('menu_guide_sub'), act: ({ page }) => page.act.tutorial(), shown: ({ now }) => now.guide !== false }] },
+    { rows: [{ kind: 'action', id: 'tutorial', name: word('menu_guide'), act: ({ page }) => page.act.tutorial(), shown: ({ now }) => now.guide !== false }] },
     { rows: [
       { kind: 'text', id: 'how', name: word('help_how') },
-      { kind: 'text', id: 'pad', name: ({ pad }) => pad, shown: ({ pad }) => Boolean(pad) },
-      { kind: 'text', id: 'views', name: word('help_view_descriptions') }
+      { kind: 'text', id: 'pad', name: ({ pad }) => pad, shown: ({ pad }) => Boolean(pad) }
     ] },
     { rows: [{ kind: 'own', id: 'gestures', shown: ({ fingers }) => fingers }] },
     { rows: [{ kind: 'own', id: 'keys', shown: ({ keyboard }) => keyboard }] }
   ] },
   { id: 'updates', icon: 'update', groups: [{ rows: [{ kind: 'own', id: 'updates', shown: ({ updates }) => updates }] }] },
   { id: 'support', icon: 'support', groups: [{ rows: [
-    { kind: 'text', id: 'supportSays', name: word('set_support_says') },
     { kind: 'link', id: 'support', name: word('menu_support_row'), href: () => SUPPORT }
   ] }] },
   { id: 'about', icon: 'about', groups: [

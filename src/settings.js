@@ -232,7 +232,7 @@ export function createSettings(panel, page) {
     for (const { id, e, name, hint } of items) {
       e.hidden = !shown.includes(id)
       say(name, now.words[`set_${id}`])
-      say(hint, id === 'general' && now.now.unopened ? String(now.now.unopened) : /** @type {Record<string, string>} */ (now.words)[`set_${id}_hint`] ?? '')
+      say(hint, id === 'general' && now.now.unopened ? String(now.now.unopened) : '')
       hint.classList.toggle('count', id === 'general' && Boolean(now.now.unopened))
       mark(e, 'aria-current', id === of ? 'page' : 'false')
       // One stop of Tab for the list beside; alone, each of its rows is one.

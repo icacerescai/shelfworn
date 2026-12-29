@@ -134,7 +134,6 @@ kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0.
 #languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 0.14em; left: 0.9em; width: 0.99em; height: 0.25em; background: var(--pink); transform: rotate(-7deg); }
 .logo { display: block; width: 3em; height: 3em; margin: 0 auto 0.6em; }
 dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream); text-align: center; letter-spacing: -0.03em; }
-#about { margin: 0.25em 0 1.5em; text-align: center; color: var(--ash); }
 #music, #comics { width: min(38rem, 94vw); }
 #music-title:focus { outline: none; } /* where the keys begin, with nothing there to press */
 #music-says, #comics .says { min-height: 1.35em; margin: 0.6em 0 1em; text-align: center; }
@@ -255,7 +254,6 @@ body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#setting
 #stuck-says { margin: 0; text-align: center; }
 @media (min-width: 60rem) {
   #help { width: min(54em, 94vw); padding-block: 1em 0.9em; }
-  #help #about { margin: 0.2em 0 0.85em; }
   #keys { display: grid; grid-template: "music discs" auto "music views" 1fr "window views" auto "last last" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 1em 2.8em; }
   #keys section + section { margin: 0; }
   #keys h2 { margin-bottom: 0.45em; }
@@ -269,7 +267,7 @@ body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#setting
   #keys section:last-child dd:not(:last-child) { margin-right: 2em; }
   #help #languages { margin-top: 0.85em; }
 }
-@media (max-height: 44rem) { #about { margin-bottom: 0.6em; } #keys { gap: 0.9em 3em !important; } #keys h2 { margin-bottom: 0.4em; } #keys dl { row-gap: 0.4em; } }
+@media (max-height: 44rem) { #keys { gap: 0.9em 3em !important; } #keys h2 { margin-bottom: 0.4em; } #keys dl { row-gap: 0.4em; } }
 /* In a low window the panel comes down to the row, and through glass both would be read at once. */
 @media (max-height: 44rem) { body:has(#menu[open]) :is(#views, #media, #close-up, #fresh) { opacity: 0; } }
 #views, #close-up, #fresh, #note { font-size: min(var(--big), 3.2vw); }
@@ -675,7 +673,6 @@ body:has(#comics:modal) #music { opacity: 0; }
   #first-languages button[aria-pressed="true"]::after, #languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 8px; left: 16px; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
   #to-music button { min-height: 48px; padding: 12px 18px; }
   #help { padding: 1.1em 1.5em 1em; }
-  #help #about { margin: 0.2em 0 0.75em; }
   #help #keys dl { gap: 0.32em 0.9em; }
   #help #languages { margin-top: 0.75em; }
   #folders label, #comics .folders label { min-height: 52px; padding: 10px 6px; gap: 0 12px; }

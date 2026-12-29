@@ -84,7 +84,7 @@ function installDom() {
     ['asking', 'small'], ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'],
     ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['stuck', 'dialog'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'],
-    ['music-title', 'h1'], ['only-reads', 'p'], ['comics-part', 'section']
+    ['music-title', 'h1'], ['comics-part', 'section']
   ]) makeEl(tag, id)
   // As in index.html: the part for comics shows only when the page says there are comics.
   byId.get('comics-part').hidden = true
@@ -367,22 +367,22 @@ test('the first time, with comics too, the panel is for the whole collection; la
   const status = { phase: 'ready', folders: [{ path: 'D:\\Music' }], discs: 0, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 }
   globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify(status)))
   const { openMusic } = await import('../src/library.js')
-  const parts = () => [byId.get('music-title').dataset.word, byId.get('only-reads').dataset.word]
+  const title = () => byId.get('music-title').dataset.word
 
   byId.get('comics-part').hidden = false
   await openMusic(WORDS.es, null)
-  assert.deepEqual(parts(), ['where_collection', 'all_only_read'])
+  assert.equal(title(), 'where_collection')
   byId.get('music').close()
 
   await openMusic(WORDS.es, 1)
-  assert.deepEqual(parts(), ['where_music', 'only_reads'], 'from the menu it is the music\'s folders only')
+  assert.equal(title(), 'where_music', 'from the menu it is the music\'s folders only')
   byId.get('music').close()
 
   byId.get('comics-part').hidden = true
   await openMusic(WORDS.es, null)
-  assert.deepEqual(parts(), ['where_music', 'only_reads'], 'without comics nothing of them is said')
+  assert.equal(title(), 'where_music', 'without comics nothing of them is said')
   byId.get('music').close()
-  for (const words of [WORDS.en, WORDS.es]) for (const key of /** @type {const} */ (['where_collection', 'comics_apart', 'add_comics', 'all_only_read'])) assert.ok(words[key])
+  for (const words of [WORDS.en, WORDS.es]) for (const key of /** @type {const} */ (['where_collection', 'comics_apart', 'add_comics'])) assert.ok(words[key])
 })
 
 test('the panel says what is left, that it waits for a connection, and when all is done', async () => {
@@ -390,12 +390,12 @@ test('the panel says what is left, that it waits for a connection, and when all 
   const status = /** @type {any} */ ({ online: true, phase: 'ready', discs: 45, asking: 45, left: { names: 1, art: 44, lyrics: 45 }, lookups: 'going' })
   assert.equal(lookupsSay(WORDS.en, status), 'Still to look up: names and covers (1 disc), disc art (44 discs), lyrics (45 discs).')
   assert.equal(lookupsSay(WORDS.es, status), 'Falta buscar: nombres y tapas (1 disco), arte de los discos (44 discos), letras (45 discos).')
-  assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'waiting' }), /^Waiting for a connection/)
-  assert.match(lookupsSay(WORDS.es, { ...status, lookups: 'waiting' }), /^Esperando conexión/)
+  assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'waiting' }), /^No connection/)
+  assert.match(lookupsSay(WORDS.es, { ...status, lookups: 'waiting' }), /^Sin conexión/)
   assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'later' }), /tried again/)
   assert.equal(lookupsSay(WORDS.en, { ...status, asking: 0 }), WORDS.en.asked_all)
   assert.equal(lookupsSay(WORDS.en, { ...status, online: false }), '')
-  for (const words of [WORDS.en, WORDS.es]) for (const text of [words.look_up, words.consent_detail]) assert.match(text, /disc art|arte de los discos/)
+  for (const words of [WORDS.en, WORDS.es]) for (const text of [words.look_up_discs, words.consent_detail]) assert.match(text, /disc art|arte de los discos/)
 })
 
 test('while the panel is open, what is left to look up moves by itself, and it stops asking once closed', async (t) => {
@@ -447,10 +447,10 @@ test('the comics\' panel opened again right after it closed can be used, though 
   await settle()
   const dialog = /** @type {any} */ (document.body.children[document.body.children.length - 1])
   const says = dialog.children.find((/** @type {any} */ e) => e.className === 'says')
-  assert.equal(says.textContent, WORDS.en.comics_first)
+  assert.equal(says.textContent, '')
   dialog.open = false
   open()
   dialog.dispatchEvent({ type: 'close' })
   await settle()
-  assert.equal(says.textContent, WORDS.en.comics_first)
+  assert.equal(says.textContent, '')
 })

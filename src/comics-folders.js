@@ -72,11 +72,10 @@ function createPanel() {
   const add = make('form', { className: 'add' }, choose, browse, path)
   const [where, inside, use, shut] = [make('p', { className: 'small' }), make('ul', { className: 'inside' }), button('main'), button()]
   const browser = make('section', { className: 'browser', hidden: true }, where, inside, make('p', { className: 'row' }, use, shut))
-  const only = make('p', { className: 'small' })
   const back = make('button', { type: 'button', className: 'way-back' })
   back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>'
   back.addEventListener('click', () => dialog.close())
-  const dialog = make('dialog', { id: 'comics' }, title, says, bar, list, add, browser, make('p', { className: 'row' }, again, done), only, back)
+  const dialog = make('dialog', { id: 'comics' }, title, says, bar, list, add, browser, make('p', { className: 'row' }, again, done), back)
   dialog.setAttribute('aria-labelledby', 'comics-title')
   document.body.append(dialog)
 
@@ -135,7 +134,7 @@ function createPanel() {
         busy = false
         take(told)
         draw()
-        says.textContent = unavailable ? words.comics_unavailable : recovering ? words.comics_recovered : !told.folders.length ? words.comics_first : !told.volumes ? words.comics_none : told.volumes === 1 ? words.comics_volume : fill(words.comics_volumes, { n: told.volumes })
+        says.textContent = unavailable ? words.comics_unavailable : recovering ? words.comics_recovered : !told.folders.length ? '' : !told.volumes ? words.comics_none : told.volumes === 1 ? words.comics_volume : fill(words.comics_volumes, { n: told.volumes })
         // What was left out is read before it goes: then the panel stays.
         if (shows && dialog.open && told.volumes && !lines.some((l) => l.wrong)) {
           dialog.close()
@@ -244,7 +243,7 @@ function createPanel() {
       const mine = ++turn
       // Until the server says which folders there are: one put in before would be lost.
       busy = true
-      for (const [e, key] of /** @type {[HTMLElement, keyof Words][]} */ ([[title, 'where_comics'], [choose, 'choose_folder'], [browse, 'browse_folders'], [use, 'browse_add'], [shut, 'browse_close'], [again, 'read_again'], [done, 'comics_show'], [only, 'comics_only_read']])) e.textContent = words[key]
+      for (const [e, key] of /** @type {[HTMLElement, keyof Words][]} */ ([[title, 'where_comics'], [choose, 'choose_folder'], [browse, 'browse_folders'], [use, 'browse_add'], [shut, 'browse_close'], [again, 'read_again'], [done, 'comics_show']])) e.textContent = words[key]
       back.setAttribute('aria-label', words.back)
       back.title = words.back
       path.placeholder = words.comics_folder_or_write
@@ -278,7 +277,6 @@ function createPanel() {
         return
       }
       if (told.folders.length) return follow(mine, false)
-      says.textContent = words.comics_first
       draw()
       ;(document.body.classList.contains('controller-connected') ? browse : choose).focus()
     }
