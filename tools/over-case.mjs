@@ -55,10 +55,11 @@ function eyes(page) {
       const ran = await page.evaluate(() => /** @type {any} */ (window).ran.splice(0))
       if (!ran.includes('opacity')) bad.push(`${when}: the die was cut, and did not fade`)
     },
-    listen: () => page.evaluate(() => {
+    // The PC of who runs this may ask for less movement, as GitHub's do: then it goes at once.
+    listen: () => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]).then(() => page.evaluate(() => {
       const ran = Object.assign(window, { ran: /** @type {string[]} */ ([]) }).ran
       document.getElementById('surprise')?.addEventListener('transitionrun', (e) => ran.push(e.propertyName))
-    }),
+    })),
     /**
      * Which buttons are over the case: touching its edge is not that, being over what is looked at and touched in it is. Open,
      * that is its discs and its list; shut, all of it. @param {string} when @param {boolean} [open]

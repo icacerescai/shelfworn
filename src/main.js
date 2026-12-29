@@ -1653,7 +1653,7 @@ function dress() {
  * Closer than it comes, what is out can reach the buttons of a telephone: those go away while it is under them, and there is
  * nothing over what is being looked at. The bottom edge brings it back to its size, with all of them: `hudBring`.
  */
-const BUTTONS = ['more', 'help-button', 'fresh', 'back', 'play', 'read'].map($)
+const BUTTONS = ['more', 'help-button', 'fresh', 'back', 'play', 'read'].map((id) => document.getElementById(id)).filter((e) => e !== null) // the website has not all of them
 /** Pixels: into a button, for it to go, and around it, for it to come back. Without the difference it would come and go at the edge. */
 const REACHES = -3
 const CLEARS = 6
