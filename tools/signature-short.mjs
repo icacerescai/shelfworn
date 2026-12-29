@@ -15,6 +15,7 @@ const { values } = parseArgs({ options: { to: { type: 'string' } } })
 const [LANDED, ENDS, WHOLE] = [2.02, 0.8, 6] // seconds: the pile is there, how long an early end takes, and all of it
 const SLOW = 0.45 // how much later a busy PC may be
 const RATE = 48000
+const QUICKEST = 7 // how much of its loudness it may lose in a second, at the pace it goes down
 const PASS = 0.28 // seconds from the signature to the shelf
 const HEARD = 0.003 // fifty decibels under the loudest there is
 
@@ -35,6 +36,9 @@ function world() {
     const own = /** @type {any} */ (AudioParam.prototype)[name]
     AudioParam.prototype[name] = /** @this {AudioParam} @param {number} value @param {number} at @param {number} [dies] */ function (value, at, dies) {
       told.push({ of: this, name, value, at, dies })
+      // The clock of the sound can start after the page's: when it goes down, by the page's.
+      const { source } = it.asked ?? {}
+      if (dies !== undefined && source) it.falls ??= { at, page: performance.now() + Math.max(0, at - source.context.currentTime) * 1000 }
       return dies === undefined ? own.call(this, value, at) : own.call(this, value, at, dies)
     }
   }
@@ -86,13 +90,13 @@ function world() {
 
 /**
  * Opens it, and has the shelf ready `ready` seconds after it began.
- * @param {string} name @param {{ ready: number, tap?: number, calm?: boolean, itself?: boolean, volume?: number }} how `itself`: no worker draws it
+ * @param {string} name @param {{ ready: number, busy?: number, tap?: number, calm?: boolean, itself?: boolean, volume?: number }} how `busy`: until when the shelf that is ready has something to finish; `itself`: no worker draws it
  */
-async function plays(name, { ready, tap, calm = false, itself = false, volume = 0.8 }) {
+async function plays(name, { ready, busy, tap, calm = false, itself = false, volume = 0.8 }) {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }])
   await page.evaluate((volume) => (sessionStorage.clear(), localStorage.setItem('volume', String(volume))), volume)
   await page.goto(`${home}alone${itself ? '?itself' : ''}`)
-  await page.evaluate(async (ready, tap) => {
+  await page.evaluate(async (ready, busy, tap) => {
     const it = /** @type {any} */ (window)
     const { signature } = await import(/** @type {string} */ ('/src/signature.js'))
     const mark = /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature begins')[0])
@@ -100,20 +104,20 @@ async function plays(name, { ready, tap, calm = false, itself = false, volume = 
     const at = (/** @type {number} */ s, /** @type {() => void} */ then) => setTimeout(then, it.began + s * 1000 - performance.now())
     at(ready, () => {
       it.readied = performance.now()
-      signature.ready()
+      signature.ready(busy === undefined ? undefined : new Promise((resolve) => at(busy, () => resolve(null))))
     })
     if (tap !== undefined) at(tap, () => {
       it.tapped = performance.now()
       document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
     })
     await signature.over
-  }, ready, tap)
+  }, ready, busy, tap)
   await wait(800) // the last of the sound, and the passage
   const got = await page.evaluate(async () => {
     const it = /** @type {any} */ (window)
     const went = /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature')[0])?.detail
     const s = (/** @type {number | undefined} */ t) => (t === undefined ? null : (t - it.began) / 1000)
-    return { left: Number(s(it.left)), readied: s(it.readied), tapped: s(it.tapped), contexts: it.contexts, went, gone: !document.getElementById('signature'), soundBegan: s(it.asked?.began), sound: await it.heard() }
+    return { left: Number(s(it.left)), readied: s(it.readied), tapped: s(it.tapped), contexts: it.contexts, went, gone: !document.getElementById('signature'), falls: it.falls ? { sound: it.falls.at - it.asked.zero, picture: Number(s(it.falls.page)) } : null, sound: await it.heard() }
   })
   const raw = Buffer.from(got.sound ?? '', 'base64')
   const sound = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
@@ -131,26 +135,29 @@ const loud = (sound, from, to) => {
 }
 /**
  * From where it began to leave, its sound is that of the whole one going down: never a step, and nothing to be heard once the picture has gone.
- * @param {{ sound: Float32Array, soundBegan: number | null, left: number, name: string }} it @param {Float32Array} whole @param {number} from
+ * @param {{ sound: Float32Array, falls: { sound: number, picture: number } | null, left: number, name: string }} it @param {Float32Array} whole @param {number} leaves
  */
-function goesDown({ sound, soundBegan, left, name }, whole, from) {
-  assert.ok(soundBegan !== null, `${name}: it had no sound`)
-  assert.ok(Math.abs(soundBegan) < 0.15, `${name}: its sound and its picture began ${soundBegan.toFixed(3)} s apart`)
+function goesDown({ sound, falls, left, name }, whole, leaves) {
+  assert.ok(falls, `${name}: it had no sound to go down`)
+  assert.ok(Math.abs(falls.picture - leaves) < 0.15, `${name}: the picture leaves at ${leaves.toFixed(2)} s and its sound goes down at ${falls.picture.toFixed(2)}`)
+  const from = falls.sound
   let [strays, cut] = [0, 0]
-  /** @type {number | null} */
+  /** @type {{ share: number, i: number } | null} */
   let last = null
   for (let i = Math.round(0.1 * RATE); i < Math.round((from + 1.2) * RATE); i++) {
     if (Math.abs(whole[i]) < 0.005) continue
     const share = sound[i] / whole[i]
     if (i < (from - 0.05) * RATE) strays = Math.max(strays, Math.abs(share - 1))
-    else if (last !== null) cut = Math.max(cut, Math.abs(share - last))
-    last = share
+    // Where the whole one is silent nothing can be compared, and it goes on going down.
+    else if (last) cut = Math.max(cut, Math.abs(share - last.share) - ((i - last.i) / RATE) * QUICKEST)
+    last = { share, i }
   }
+  const behind = falls.picture - from // the sound, after the picture
   const gone = left + PASS // the picture, all of it
   /** Until when it can be heard. */
   let ends = 0
-  for (let s = 0; s < 7.9; s += 0.01) if (loud(sound, s, s + 0.01) > HEARD) ends = s + 0.01
-  console.log(`  its sound: ${[0, 0.2, 0.4, 0.6, 0.8].map((s) => `${Math.round((100 * loud(sound, from + s, from + s + 0.05)) / (loud(whole, from + s, from + s + 0.05) || 1))}%`).join(' ')} of the whole one, each fifth of a second from ${from.toFixed(2)} s; heard until ${ends.toFixed(2)} s, and the picture is there until ${gone.toFixed(2)}`)
+  for (let s = 0; s < 7.9; s += 0.01) if (loud(sound, s, s + 0.01) > HEARD) ends = s + 0.01 + behind
+  console.log(`  its sound: ${[0, 0.2, 0.4, 0.6, 0.8].map((s) => `${Math.round((100 * loud(sound, from + s, from + s + 0.05)) / (loud(whole, from + s, from + s + 0.05) || 1))}%`).join(' ')} of the whole one, each fifth of a second from ${falls.picture.toFixed(2)} s; it is ${Math.round(behind * 1000)} ms behind the picture, heard until ${ends.toFixed(2)} s, and the picture is there until ${gone.toFixed(2)}`)
   assert.ok(strays < 0.02, `${name}: its sound is another before it leaves (${strays.toFixed(3)})`)
   assert.ok(cut < 0.02, `${name}: its sound is cut (${cut.toFixed(3)})`)
   assert.ok(ends <= gone, `${name}: its sound stays after it`)
@@ -162,7 +169,7 @@ const home = `http://127.0.0.1:${port}/`
 try {
   await page.setRequestInterception(true)
   page.on('request', (r) => void (new URL(r.url()).pathname === '/alone'
-    ? r.respond({ contentType: 'text/html', body: '<!doctype html><title>.</title><style>:root{--page:#151018;--bright:#f5ebdd}body{margin:0;background:#445}</style><body>' })
+    ? r.respond({ contentType: 'text/html', body: '<!doctype html><title>.</title><link rel=icon href=data:,><style>:root{--page:#151018;--bright:#f5ebdd}body{margin:0;background:#445}</style><body>' })
     : r.continue()))
   await page.evaluateOnNewDocument(world)
   await page.evaluateOnNewDocument(() => {
@@ -183,6 +190,8 @@ try {
   leavesAt(middle, middle.went.early + ENDS)
   assert.ok(middle.went.early >= 3.29 && middle.went.early < 3.3 + SLOW)
   goesDown(middle, late.sound, middle.went.early)
+  leavesAt(await plays('ready, and busy until the middle', { ready: 0.3, busy: 3 }), 3 + ENDS)
+  leavesAt(await plays('ready, and busy for ever', { ready: 0.3, busy: 60 }), WHOLE)
   console.log('ok: it leaves when the shelf is ready, never before the pile has landed; late it plays whole, and waits there for the shelf; its sound goes down with it')
 
   const tapped = await plays('tapped as it plays, the shelf ready', { ready: 0.3, tap: 1.2 })

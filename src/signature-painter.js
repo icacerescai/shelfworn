@@ -77,6 +77,8 @@ here.onmessage = async (/** @type {MessageEvent<Told>} */ { data }) => {
     // Once with all of it, where nobody sees it: the first time the letters are drawn takes longer.
     seconds = lasts()
     draw()
+    // Asked for as a picture, or it would be wiped before it had ever been drawn.
+    ;(await createImageBitmap(canvas)).close()
     seconds = 0
     g?.clearRect(0, 0, canvas.width, canvas.height)
     g?.resetTransform()

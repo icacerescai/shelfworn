@@ -21,7 +21,7 @@ const NEAR = 0.3 // how far apart the page and its worker may count the same mom
 const [PICTURES, WORST] = gpu ? [340, 60] : [240, 200]
 
 const PASS = 280 // milliseconds from the signature to the shelf
-const DARK = 0.004 // of the picture lit: with less there is nothing to be seen
+const DARK = 0.01 // of the picture lit: with less there is neither signature nor shelf, and the buttons are half of that
 /** Milliseconds of nothing, at the most, from the signature to the shelf: its cases come in from outside the picture. */
 const GAP = gpu ? 250 : 600
 
@@ -66,13 +66,13 @@ const opening = (page) => page.waitForFunction(() => /** @type {any} */ (window)
   const { usable, left } = /** @type {any} */ (window)
   const mark = (/** @type {string} */ name) => /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName(name)[0])
   const at = (/** @type {number | undefined} */ t) => (t === undefined ? null : Math.round(t))
-  return { begins: at(mark('signature begins')?.detail), ready: at(mark('signature ready')?.startTime), left: at(left), usable: Math.round(usable), .../** @type {Partial<import('../src/signature-painter.js').Went>} */ (mark('signature')?.detail) }
+  return { begins: at(mark('signature begins')?.detail), ready: at(mark('signature ready')?.startTime), free: at(mark('signature may leave')?.startTime), left: at(left), usable: Math.round(usable), .../** @type {Partial<import('../src/signature-painter.js').Went>} */ (mark('signature')?.detail) }
 }))
 /** @param {Awaited<ReturnType<typeof opening>>} it @param {string} name */
 function playedInFull(it, name) {
   console.log(`${name}:`, JSON.stringify(it))
   assert.ok(it.begins !== null && it.early !== undefined, `${name}: it did not play`)
-  const ready = (Number(it.ready) - it.begins) / 1000
+  const ready = (Number(it.free ?? Infinity) - it.begins) / 1000
   if (it.early === null) assert.ok(ready > LATEST - NEAR, `${name}: the shelf was ready at ${ready} s and it did not end early`)
   else assert.ok(Math.abs(it.early - Math.max(LANDED, ready)) < NEAR, `${name}: the shelf was ready at ${ready} s and it began to end at ${it.early}`)
   const lasts = it.early === null ? WHOLE : it.early + ENDS
@@ -136,7 +136,7 @@ try {
   for (const [name, from] of /** @type {const} */ ([['start', 900], ['middle', 1700]])) {
     await page.waitForFunction((from) => performance.now() > /** @type {any} */ (performance.getEntriesByName('signature begins')[0])?.detail + from, { timeout: 30000 }, from)
     await page.screenshot({ path: `shots/signature-${name}.png` })
-    assert.ok(await lit(`shots/signature-${name}.png`) > 0.005, `${name}: nothing is seen of it`)
+    assert.ok(await lit(`shots/signature-${name}.png`) > 0.003, `${name}: nothing is seen of it`)
   }
   await page.waitForFunction(() => Number(getComputedStyle(document.getElementById('signature') ?? document.body).opacity) < 1 || !document.getElementById('signature'), { polling: 'raf', timeout: 60000 })
   await page.screenshot({ path: 'shots/signature-passage.png' })

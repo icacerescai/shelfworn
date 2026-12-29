@@ -223,17 +223,22 @@ function open() {
   const { release } = hold(window, end)
   const controllers = holdControllers(end)
   document.addEventListener('visibilitychange', end, { once: true }) // the picture would stop and the sound would not
-  /** @type {() => void} */
+  /** @type {(calm?: Promise<unknown>) => void} */
   let ready = () => {}
+  /** What would still be seen to stop the shelf. @type {Promise<unknown>} */
+  let settled = Promise.resolve()
   const loaded = new Promise((resolve) => {
-    ready = () => {
+    ready = (calm) => {
       if (!able) performance.mark('signature ready')
       able = true
+      if (calm) settled = calm.catch(() => {})
       resolve(null)
     }
   })
+  /** From here on nothing keeps it from ending early. */
+  const free = loaded.then(() => settled).then(() => void performance.mark('signature may leave'))
   // Whatever the app has to say when it cannot start is under this.
-  for (const what of ['error', 'unhandledrejection']) addEventListener(what, ready, { once: true })
+  for (const what of ['error', 'unhandledrejection']) addEventListener(what, () => ready(), { once: true })
 
   async function play() {
     const level = 0.95 * Math.min(1, Number(kept(() => localStorage.getItem('volume')) ?? 0.8) || 0)
@@ -264,7 +269,7 @@ function open() {
         performance.mark('signature begins', { detail: at - performance.timeOrigin })
         const went = apart.play(at)
         begins()
-        void loaded.then(() => apart.leave((from) => hush(from, FADES)))
+        void free.then(() => apart.leave((from) => hush(from, FADES)))
         performance.mark('signature', { detail: await went })
         return
       }
@@ -276,7 +281,7 @@ function open() {
       const late = setTimeout(stop, duration('stack') * 1000 + SPARE)
       const plays = it.play()
       begins()
-      void loaded.then(() => {
+      void free.then(() => {
         const left = it.leave()
         if (left !== null) hush(now() + left * 1000, FADES)
       })
@@ -298,7 +303,7 @@ function open() {
   return { ready, begun, over }
 }
 
-/** `ready` says the collection can be seen; `over` is when the app is the person's. */
+/** `ready` says the collection can be seen, and what it is still busy with, if anything: it does not end early before that. `over` is when the app is the person's. */
 export const signature = typeof document === 'undefined' ? null : open()
 // The page keeps its thread to itself for seconds as it starts, and a worker needs it to begin: all else waits these moments.
 await signature?.begun
