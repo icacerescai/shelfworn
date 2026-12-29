@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openComics } from '../../server/library/comics/shelf.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
-import { openPage } from '../browser.mjs'
+import { ofTheMachine, openPage } from '../browser.mjs'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { flacFile } from '../made.mjs'
 import { makeComics } from './made.mjs'
@@ -79,7 +79,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
     before: async (page) => {
       await before(page)
       page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
-      page.on('console', (m) => m.type() === 'error' && wrong.push(`${m.text()} ${m.location().url ?? ''}`.trim()))
+      page.on('console', (m) => m.type() === 'error' && !ofTheMachine(m.text()) && wrong.push(`${m.text()} ${m.location().url ?? ''}`.trim()))
     }
   })
   return { ...it, wrong, phone: null, comics, close: () => it.close().then(tidy) }
