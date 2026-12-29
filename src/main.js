@@ -2074,7 +2074,7 @@ function controls() {
   $('disc-pad-hint').hidden = !(c?.opening && isDouble(c.album))
   buttonsAway()
   if (c) seeRoom()
-  for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view))
+  for (const b of $('views').querySelectorAll('button')) press(b, b.dataset.view === state.view)
   drawMedia()
   const picks = words[`surprise_${collection}`]
   const die = document.getElementById('surprise')
@@ -4276,12 +4276,18 @@ $('media').append(...(/** @type {const} */ (['all', 'music', 'comics', 'books'])
   b.addEventListener('click', () => showCollection(medium))
   return b
 }))
+/** With large letters a bar slides to the side: the one that is chosen is brought into sight. @param {HTMLElement} button @param {boolean} on */
+function press(button, on) {
+  if (button.getAttribute('aria-pressed') === String(on)) return
+  button.setAttribute('aria-pressed', String(on))
+  if (on) button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
 function drawMedia() {
   const there = mediaNow()
   $('media').hidden = there.length < 2
   for (const b of $('media').querySelectorAll('button')) {
     b.hidden = !there.includes(/** @type {Collection} */ (b.dataset.medium))
-    b.setAttribute('aria-pressed', String(b.dataset.medium === (going ?? collection)))
+    press(b, b.dataset.medium === (going ?? collection))
   }
 }
 

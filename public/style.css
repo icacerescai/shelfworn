@@ -59,7 +59,7 @@ button { font: inherit; letter-spacing: inherit; color: var(--ash); background: 
 button:hover { color: var(--cream); }
 button:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 button:not([disabled]):active { scale: 0.97; }
-:is(#views, #media) button { position: relative; padding: 0.95em 0.8em; font-weight: 560; }
+:is(#views, #media) button { flex: none; position: relative; padding: 0.95em 0.8em; font-weight: 560; outline-offset: -3px; }
 #close-up button { display: inline-flex; align-items: center; gap: 0.55em; padding: 0.95em 1.5em; font-weight: 600; }
 /* The one that comes makes its own room: the others move over, and do not jump. */
 #close-up { interpolate-size: allow-keywords; }
@@ -221,7 +221,7 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0
   width: min(23em, calc(100vw - 4vh));
   max-height: calc(97.4vh - var(--from-top));
   padding: 0.8em;
-  overflow: hidden;
+  overflow: hidden auto;
   line-height: 1.25;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -245,7 +245,7 @@ body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:
 /* --- The menu: what goes together is a card --- */
 #menu { flex-direction: column; }
 #menu[open] { display: flex; }
-#menu .menu-pages { min-height: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; scrollbar-width: thin; }
+#menu .menu-pages { min-height: 6em; padding: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 0.8em; scrollbar-width: thin; }
 #menu section { padding: 0.75em; border-radius: var(--card); background: var(--wash); }
 #menu section:not([hidden]) ~ section:not([hidden]) { margin-top: 0.5em; }
 :is(#menu, #settings) button { color: var(--cream); touch-action: manipulation; }
@@ -297,10 +297,11 @@ body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:
 /* The head: the bar the sheet is pulled by, the medium and the sections. */
 #menu .sheet-head { flex: none; }
 #menu .sheet-bar { display: none; }
-#menu .shows { flex-wrap: nowrap; gap: 0; margin: 0 0 0.5em; padding: 0.3em 0.4em 0.1em; }
+#menu .shows { gap: 0; margin: 0 0 0.5em; padding: 0.3em 0.4em 0.1em; }
 #menu .shows button { flex: 1 1 0; min-height: max(2.6em, var(--hit)); font-weight: 600; }
-#menu :is(.view-choice, .order-choice, .cover-choice) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#menu .order-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Three and two in a line, and fewer once the letters are so large that a word would not fit. */
+#menu :is(.view-choice, .order-choice, .cover-choice) { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(33.3% - 0.2em, 4.8em), 1fr)); }
+#menu .order-choice { grid-template-columns: repeat(auto-fit, minmax(max(50% - 0.2em, 7em), 1fr)); }
 #menu .mini-row { display: flex; align-items: center; gap: 0.6em; }
 #menu .mini-row .now-title { padding-left: 0.2em; }
 /* It goes with the hand; let go, it leaves or goes back. */
@@ -334,8 +335,8 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 :is(#menu, #settings) .menu-prompts { flex: none; margin: 0.55em 0 0; padding: 0.45em 0 0; border-top: 1px solid rgb(var(--ink) / 0.14); text-align: center; font-size: 0.84em; color: var(--cream); }
 
 /* The foot of the menu, always in sight: the way to all the rest, and the way out. */
-#menu .sheet-foot { flex: none; display: flex; align-items: stretch; gap: 0.5em; margin-top: 0.5em; }
-#menu .settings-row { flex: 1; min-width: 0; }
+#menu .sheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5em; margin-top: 0.5em; }
+#menu .settings-row { flex: 1 1 9em; width: auto; min-width: 0; }
 #menu .sheet-foot :is(.settings-row, .quit-btn) { min-height: max(3em, var(--hit)); padding: 0.4em 1.1em; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); }
 #menu .sheet-foot .quit-btn { flex: 0 0 auto; width: auto; }
 #menu .refresh-btn { justify-content: center; font-weight: 600; background: rgb(var(--ink) / 0.12); }
@@ -356,6 +357,8 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings::backdrop { background: rgb(var(--veil) / 0.3); }
 #settings svg { flex: none; width: 1.25em; height: 1.25em; }
 #settings :focus-visible, body.controller-connected #settings :is(button, input, a):focus { outline: 2px solid var(--cream); outline-offset: -2px; }
+/* A full pill has no room for it inside: it would be of its own colour. */
+#settings :is(.choice button, .step, .solid):focus-visible, body.controller-connected #settings :is(.choice button, .step, .solid):focus { outline-offset: 2px; }
 #settings dialog:focus-visible { outline: none; } /* a page of it: what is in it has the keys */
 #settings :is(h1, h2, h3, p) { margin: 0; text-align: left; letter-spacing: 0; }
 
@@ -595,7 +598,7 @@ body:has(#comics:modal) #music { opacity: 0; }
     max-width: calc(100vw - var(--pad-left) - var(--pad-right));
   }
   #views, #media { padding: 0 4px; font-size: min(14px, 3.75vw); }
-  #views { overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+  :is(#views, #media) { overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
   /* All six at once from 360 px across, in both languages. */
   #views button { flex: 1 0 auto; min-width: 44px; min-height: 48px; padding: 12px clamp(4px, 6.4vw - 18px, 12px); font-weight: 540; scroll-snap-align: center; }
   #close-up { gap: 10px; font-size: 15px; }
@@ -609,7 +612,8 @@ body:has(#comics:modal) #music { opacity: 0; }
 
   /* Hide HUD behind open #menu at all viewport heights. */
   body:has(#menu[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
-  #media { left: calc(var(--pad-left) + 4px); }
+  /* It ends before the buttons of the other corner: with very large letters it slides, as the views do. */
+  #media { left: calc(var(--pad-left) + 4px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px - var(--also, 0px)); }
   #media button { min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 3.4vw - 5px, 12px); font-weight: 540; }
 
   /* Menu touch targets (>= 48dp) and sliders. */
@@ -672,6 +676,7 @@ body:has(#comics:modal) #music { opacity: 0; }
 }
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   /* Landscape phone: side-docked sheet so vertical space stays usable. */
+  #media { --also: 54px; }
   #hint { bottom: calc(var(--safe-bottom) + 2px); font-size: 13px; }
   #tutorial { top: var(--from-top); left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }
   #menu {

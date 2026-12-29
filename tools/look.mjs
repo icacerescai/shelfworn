@@ -1,4 +1,4 @@
-// node tools/look.mjs [--only pc,phone,side,first] [--scenes menu,book] [--lang en|es] [--shots folder] [--all]: what docs/look.md
+// node tools/look.mjs [--only pc,phone,side,first] [--scenes menu,book] [--lang en|es] [--letters 1.3] [--shots folder] [--all]: what docs/look.md
 // says, asked of every screen there is, in light and dark: the colours, the pill, the solid panels and the block; and that all
 // of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing.
 import { mkdir } from 'node:fs/promises'
@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { openApp, settled, wait } from './comics/app.mjs'
-import { broken } from './look-rule.mjs'
+import { broken, enlarge, unringed } from './look-rule.mjs'
 import { makeShelves } from './made-shelves.mjs'
 
-const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' } } })
 if (values.shots) await mkdir(values.shots, { recursive: true })
 const SIZES = { pc: [1440, 810], phone: [393, 851], side: [851, 393] }
 const ways = values.only?.split(',') ?? ['pc', 'phone', 'side', 'first']
@@ -30,6 +30,7 @@ function eyes(page, way, finger) {
         const { setTheme } = await import(/** @type {string} */ (document.querySelector('script[src*="main"]') ? new URL('theme.js', /** @type {HTMLScriptElement} */ (document.querySelector('script[src*="main"]')).src).href : '/src/theme.js'))
         setTheme(to)
       }, theme)
+      if (values.letters) await page.evaluate(enlarge, Number(values.letters))
       await ready()
       // What moves in or changes colour has got there.
       await page.evaluate(() => { for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish() })
@@ -39,6 +40,11 @@ function eyes(page, way, finger) {
         wrong.set(line, (wrong.get(line) ?? new Set()).add(`${way} ${what} ${theme}`))
       }
       screens++
+      // The keyboard, once: its ring is of the same ink in both.
+      if (theme === 'light' && !values.letters) {
+        await page.keyboard.press('Shift')
+        for (const line of await page.evaluate(unringed)) wrong.set(`keyboard ${line}`, (wrong.get(`keyboard ${line}`) ?? new Set()).add(`${way} ${what}`))
+      }
       if (values.shots) await page.screenshot({ path: join(values.shots, `${way}-${what}-${theme}.png`) })
     }
   }

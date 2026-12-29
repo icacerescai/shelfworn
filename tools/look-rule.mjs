@@ -189,9 +189,73 @@ export function broken({ finger }) {
       const r = (e.matches('label input') ? /** @type {Element} */ (e.closest('label')) : e).getBoundingClientRect()
       const inText = e.matches('a[href]') && getComputedStyle(e).display === 'inline'
       if (finger && !inText && Math.min(r.width, r.height) < 43.5) say('touch', e, `${r.width.toFixed(0)}x${r.height.toFixed(0)}, and a finger asks for 44`)
-      if (r.right > innerWidth + 1 || r.left < -1) say('cut', e, 'it goes out of the screen')
+      // What slides to the side is seen by sliding it.
+      let slides = false
+      for (let up = e.parentElement; up && !slides; up = up.parentElement) slides = /auto|scroll/.test(getComputedStyle(up).overflowX) && up.scrollWidth > up.clientWidth + 1 && !up.matches('dialog, .menu-pages, .set-pages')
+      if (!slides && (r.right > innerWidth + 1 || r.left < -1)) say('cut', e, 'it goes out of the screen')
       if (e.matches('button') && e.scrollWidth > e.clientWidth + 2) say('cut', e, `${e.scrollWidth} of words in ${e.clientWidth}`)
     }
   }
+  // What is over the shelf has each its own place.
+  const over = top ? [] : here.filter((e) => e.matches('#views, #media, #more, #help-button, #surprise, #fresh, #close-up button, #note.on, #tutorial'))
+  over.forEach((e, i) => {
+    const a = e.getBoundingClientRect()
+    for (const other of over.slice(i + 1)) {
+      const b = other.getBoundingClientRect()
+      const [wide, high] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)]
+      if (wide > 1 && high > 1) say('cut', e, `it is ${wide.toFixed(0)}x${high.toFixed(0)} over ${called(other)}`)
+    }
+  })
   return out
+}
+
+/** What the keyboard gets to and does not say so: its ring is not there, is cut, or is not told from what is round it. In the page, as `broken`. @returns {string[]} */
+export function unringed() {
+  const read = (/** @type {string} */ css) => { const [r, g, b, a = 1] = (css.match(/-?[\d.]+/g) ?? []).map(Number); return [r, g, b, a] }
+  const light = (/** @type {number[]} */ c) => [0.2126, 0.7152, 0.0722].reduce((sum, part, i) => { const v = c[i] / 255; return sum + part * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) }, 0)
+  const top = [...document.querySelectorAll('dialog[open]')].filter((d) => !d.parentElement?.closest('dialog')).at(-1) ?? document.body
+  const was = /** @type {HTMLElement | null} */ (document.activeElement)
+  const out = []
+  for (const e of /** @type {NodeListOf<HTMLElement>} */ (top.querySelectorAll('button, a[href], input, summary, [tabindex="0"]:not(canvas)'))) {
+    if (e.matches('[disabled], .text-reader-stage *') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.tabIndex < 0) continue
+    e.focus({ preventScroll: false })
+    if (document.activeElement !== e) continue // it is not for the keyboard now
+    const s = getComputedStyle(e)
+    const says = `${e.id ? `#${e.id}` : e.className || e.tagName} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24)}"`
+    const wide = parseFloat(s.outlineWidth)
+    if (s.outlineStyle === 'none' || wide < 2) { out.push(`${says}: no ring`); continue }
+    const [ring, r] = [parseFloat(s.outlineOffset) + wide, e.getBoundingClientRect()]
+    let ground = null
+    for (let up = e.parentElement; up; up = up.parentElement) {
+      const o = getComputedStyle(up), b = up.getBoundingClientRect()
+      if (o.overflowX !== 'visible' && up !== document.body && up !== document.documentElement) {
+        if (r.left - ring < b.left - 0.5 || r.right + ring > b.right + 0.5) out.push(`${says}: its ring is cut at the side`)
+        if (up.scrollHeight <= up.clientHeight + 1 && (r.top - ring < b.top - 0.5 || r.bottom + ring > b.bottom + 0.5)) out.push(`${says}: its ring is cut over or under`)
+      }
+      ground ??= read(o.backgroundColor)[3] === 1 ? read(o.backgroundColor) : null
+    }
+    // Inside the thing itself, the ring is on its own ground.
+    if (parseFloat(s.outlineOffset) < 0 && read(s.backgroundColor)[3] === 1) ground = read(s.backgroundColor)
+    if (ground) {
+      const [a, b] = [light(read(s.outlineColor)), light(ground)].sort((a, b) => b - a)
+      if ((a + 0.05) / (b + 0.05) < 3) out.push(`${says}: its ring is ${((a + 0.05) / (b + 0.05)).toFixed(1)} to 1`)
+    }
+  }
+  was?.focus?.()
+  return [...new Set(out)]
+}
+
+/** The letters as large as the telephone's own setting makes them: a WebView does it to all of them, and not to what is round them. In the page. @param {number} times */
+export async function enlarge(times) {
+  const own = /** @type {Set<string>} */ (/** @type {any} */ (window).enlarged ??= new Set())
+  for (const link of /** @type {NodeListOf<HTMLLinkElement>} */ (document.querySelectorAll('link[rel="stylesheet"]'))) {
+    if (own.has(link.href)) continue
+    own.add(link.href)
+    const css = (await (await fetch(link.href)).text()).replace(/@font-face\s*\{[^}]*\}/g, '')
+      .replace(/font-size:\s*([^;}]+?)( !important)?(?=\s*[;}])/g, (all, size, strong = '') => (/^[\d.]+(em|%)$|inherit/.test(size) ? all : `font-size: calc((${size}) * ${times})${strong}`))
+      .replace(/(font:\s*(?:\d+ )?)((?:clamp|max|min|calc)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|var\(--[\w-]+\)|[\d.]+(?:px|rem))(?=\s*\/)/g, (_, before, size) => `${before}calc((${size}) * ${times})`)
+    const sheet = new CSSStyleSheet() // what the page's own rules let in
+    sheet.replaceSync(css)
+    document.adoptedStyleSheets.push(sheet)
+  }
 }
