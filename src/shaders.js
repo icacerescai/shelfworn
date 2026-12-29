@@ -373,7 +373,7 @@ uniform vec3 uVivid;
 uniform float uInk;
 uniform float uMark;     // a fine rule under the third line, for a hand on the keyboard
 uniform vec4 uTold;      // of the first line, in centimetres: from its corner to the middle of its mark, how large its letters are, and whether it plays, or is paused at 0
-uniform float uBeat;
+uniform vec3 uBars;      // how high its three bars are
 float boxed(vec2 p, vec2 half_, float round_, float soft) {
   vec2 q = abs(p) - half_ + round_;
   return 1.0 - smoothstep(-soft, soft, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - round_);
@@ -418,7 +418,7 @@ void main() {
     float told = 0.0;
     if (uTold.x > 0.0 && here_.x < uTold.x + uTold.z * 0.5) {
       vec2 g = (here_ - uTold.xy) / uTold.z;
-      vec3 tall = 0.30 + 0.21 * (1.0 + sin(uBeat * vec3(5.2, 7.1, 6.1) + vec3(0.6, 2.4, 4.4)));
+      vec3 tall = 0.14 + 0.60 * uBars;
       float bars = 0.0, soft = px / uTold.z;
       for (int i = 0; i < 3; i++) bars = max(bars, boxed(g - vec2(float(i - 1) * 0.27, 0.36 - tall[i] * 0.5), vec2(0.09, tall[i] * 0.5), 0.03, soft));
       told = mix(boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, soft), bars, uTold.w) * uLit[0];

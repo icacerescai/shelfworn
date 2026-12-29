@@ -52,7 +52,8 @@ import { keepNone } from './kept.js'
 import { createGlimpses, madeOf } from './glimpses.js'
 import { createPainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
-import { isLong, PRINT, rowAt, rowAtTouch } from './tracklist.js'
+import { PRINT, rowAt, rowAtTouch } from './tracklist.js'
+import { BARS, createBars } from './bars.js'
 import { createSlide } from './slide.js'
 import { VIEWS } from './views/index.js'
 import { ENTER, GUIDE } from './views/pose.js'
@@ -390,8 +391,8 @@ let making = 0
 
 /** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin, keeps?: boolean, sum?: number, unseen?: boolean, of?: string }, glimpsed?: (glimpse: import('./glimpses.js').Glimpse | null) => void) => Promise<import('./kept.js').Prints & { blind: boolean, same?: boolean, took: Record<string, number> }>} */
 const paint = painters.order
-/** How many pixels across a list is painted: never fewer than the lid has on the screen. Letters twice as large as those of a short one need no more than that, and there are more of them. @param {List['tracks']} tracks */
-const listWide = (tracks) => (isLong(tracks.length, discsOf(tracks).map((d) => d.count), handheld) && canvas.clientWidth * devicePixelRatio < (handheld ? 1165 : 2800) ? 1024 : 1408)
+/** How many pixels across a list is painted: never fewer than the lid has on the screen. */
+const listWide = () => (canvas.clientWidth * devicePixelRatio < (handheld ? 1165 : 2800) ? 1024 : 1408)
 /** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }>} */
 const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld})
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
@@ -695,7 +696,7 @@ giveChances()
 /**
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
  * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: ReturnType<typeof createSlide>, lengths: number[], ink: import('three').Texture,
- *   wide: number, vivid: [number, number, number], told: { x: number, y: number } | null, plays: number, beat: number, mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
+ *   wide: number, vivid: [number, number, number], told: { x: number, y: number } | null, plays: number, bars: ReturnType<typeof createBars>, slid: number, mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `slid`: when the person last slid it; `over`: the line under the hand, or the keyboard; `slide`: how far down it the lid shows, when it is longer
  * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
  *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
  */
@@ -729,7 +730,7 @@ let placed = []
 let slots = []
 const now = { playing: false, albumId: /** @type {string | null} */ (null), trackId: /** @type {string | null} */ (null) }
 /** `moves`: it carries the picture, and not what is in it, until it lets go; `rings`: it takes the track along the ring round the disc; `rolls`: two fingers on a touchpad have it, rows and all; `caught`: it came down on a shelf that was going by, and stopped it; `left`: how far that one still had to go, and `since` when it is caught. */
-const hand = { down: false, moves: false, rings: false, rolls: false, x: 0, y: 0, far: 0, at: 0, missed: 0, caught: false, left: 0, since: 0, trail: /** @type {{ x: number, y: number, time: number }[]} */ ([]) }
+const hand = { down: false, moves: false, rings: false, rolls: false, slides: /** @type {boolean | null} */ (null), x: 0, y: 0, far: 0, at: 0, missed: 0, caught: false, left: 0, since: 0, trail: /** @type {{ x: number, y: number, time: number }[]} */ ([]) }
 /** Whether the last thing used was the keyboard, and how much what it is on stands out. */
 const keyboard = { used: false, glow: 0, repeats: false }
 /** The marks round the disc: each shows until a moment, and then goes by itself. */
@@ -910,19 +911,32 @@ function pastFor(o) {
   return { mix: between(a.mix, b.mix), shares: between(a.shares, b.shares) }
 }
 
+/** Milliseconds after sliding the list in which it is still the person's. */
+const GOES_ABOUT = 8000
+/** What the bars by the song that plays listen with, only while they are there to be seen. AIMP and Android play outside of the page: there they move by themselves. @type {ReturnType<NonNullable<import('./players/player.js').Player['ear']>>} */
+let barsEar = null
+/** @param {Chosen | null} c */
+function hearForBars(c) {
+  const wanted = Boolean(c?.opening && c.list && now.playing && !restful.matches && soundingRow(c.list.tracks, c.album.id) >= 0)
+  if (barsEar && (!wanted || barsEar.over())) {
+    barsEar.stop()
+    barsEar = null
+  }
+  if (wanted) barsEar ??= player.ear?.(BARS) ?? null
+}
 /** Lights the line that sounds and the one under the hand, and lets go of the others. @param {List} list @param {string} albumId @param {number} dt */
 function lightList(list, albumId, dt) {
   const sounds = soundingRow(list.tracks, albumId)
   const { lit, slide, layout: { rows: lines } } = list
-  // The next song comes into view by itself, for who was seeing the one before it and is not going about the list.
-  if (sounds !== lit[0].row && lines[sounds] && !hand.down && (!lit[0].rect || slide.shows(lit[0].rect))) slide.show(lines[sounds], restful.matches)
+  // The next song comes into view by itself, but not from under who is going about the list.
+  if (sounds !== lit[0].row && lines[sounds] && !hand.down && performance.now() - list.slid > GOES_ABOUT) slide.show(lines[sounds], restful.matches)
   const line = (/** @type {number} */ row) => ({ row, rect: list.layout.rows[row] ?? null, amount: 0 })
   if (lit[0].row !== sounds) [lit[1], lit[0]] = [lit[0], lit[1].row === sounds ? lit[1] : line(sounds)]
   if (lit[2].row !== list.over && list.over >= 0) lit[2] = line(list.over)
   const goals = [sounds >= 0 ? 1 : 0, 0, list.over >= 0 ? 1 : 0]
   const mark = keyboard.used && list.over >= 0 ? 1 : 0
-  // Its bars move while the disc turns, which draws the page anyway: they ask for no picture of their own.
-  if (now.playing && sounds >= 0 && !restful.matches) list.beat = (list.beat + dt) % 600
+  // They move while the disc turns, which draws the page anyway: they ask for no picture of their own.
+  if (now.playing && sounds >= 0) list.bars.step(dt, barsEar?.hear() ?? null, restful.matches)
   const plays = now.playing ? 1 : 0
   let moving = list.mark !== mark || (sounds >= 0 && list.plays !== plays)
   list.plays = toward(list.plays, plays, 8, dt)
@@ -1209,7 +1223,7 @@ async function fineList() {
   const c = state.chosen
   const list = c?.list
   if (handheld && !c?.opening) return // under the lid nobody reads it
-  const wide = zoom.toZ > 1.3 ? NEAR.list : c?.list ? listWide(c.list.tracks) : 0
+  const wide = zoom.toZ > 1.3 ? NEAR.list : c?.list ? listWide() : 0
   if (!c || !list || list.wide === wide) return
   list.wide = wide
   const { ink, folds } = await paintList(c.album, list.tracks, wide)
@@ -1347,6 +1361,7 @@ function step(/** @type {number} */ dt) {
   if (comics?.step(dt)) moving = true
   if (stepOut(dt)) moving = true
   const c = state.chosen
+  hearForBars(c)
   if (!c) return moving
   if (stepLyrics(c, dt)) moving = true
   if (wordsBeside() !== besideWords) {
@@ -2255,7 +2270,7 @@ async function printList(c) {
     if (state.chosen === c && c.opening) notices.wrong('list', () => words.list_failed)
     return
   }
-  const wide = listWide(tracks)
+  const wide = listWide()
   const { ink, lengths, vivid, layout, folds, told } = await paintList(c.album, tracks, wide)
   const sheet = maskTexture(ink, stage.anisotropy)
   // On a phone after the case has come: under its lid nobody misses it, and its texture is the largest.
@@ -2266,7 +2281,7 @@ async function printList(c) {
     return sheet.dispose()
   }
   const none = () => ({ row: -1, rect: null, amount: 0 })
-  c.list = { tracks, layout, folds, slide: createSlide(layout.high, PRINT.height), lengths, ink: sheet, wide, vivid, told, plays: now.playing ? 1 : 0, beat: 0, mark: 0, lit: [none(), none(), none()], over: -1 }
+  c.list = { tracks, layout, folds, slide: createSlide(layout.high, PRINT.height), lengths, ink: sheet, wide, vivid, told, plays: now.playing ? 1 : 0, bars: createBars(), slid: -Infinity, mark: 0, lit: [none(), none(), none()], over: -1 }
   if (c.opening) toSounding(c.list, c.album.id)
   tellQuiet(c)
   wake()
@@ -2913,10 +2928,34 @@ function finely(x, y) {
 }
 /** Where on the lid the finger that slides the list has it, and where on the page it is. */
 const grip = { on: 0, x: 0, y: 0 }
+/** The list that slides under a finger, or under a mouse that drags it. */
+const dragged = {
+  /** @param {number} x @param {number} y */
+  start(x, y) {
+    longList()?.slide.hold()
+    Object.assign(grip, { on: stage.onList(placed[0], x, y, true)?.y ?? 0, x, y })
+  },
+  /** @param {number} x @param {number} y */
+  move(x, y) {
+    const list = longList()
+    const at = stage.onList(placed[0], x, y, true)
+    if (!list || !at) return
+    list.slid = performance.now()
+    list.slide.drag(grip.on - at.y)
+    Object.assign(grip, { on: at.y, x, y })
+    again()
+  },
+  /** @param {number} down pixels a second */
+  end(down) {
+    state.chosen?.list?.slide.letGo(-down * finely(grip.x, grip.y), restful.matches)
+    again()
+  }
+}
 /** Moves a list that slides by a key. @param {(list: List) => number} to @returns {boolean} whether there is one */
 function slideTo(to) {
   const list = longList()
   if (!list) return false
+  list.slid = performance.now()
   list.slide.to(to(list), restful.matches)
   again()
   return true
@@ -2949,21 +2988,9 @@ const fingers = createTouchGestures({
   onList: (x, y) => listUnder(x, y) !== null,
   trackAt: (x, y) => (state.chosen?.list ? rowAtTouch(state.chosen.list.layout, listUnder(x, y)) : -1),
   slides: (x, y) => longList() !== null && listUnder(x, y) !== null,
-  slideStart(x, y) {
-    longList()?.slide.hold()
-    Object.assign(grip, { on: stage.onList(placed[0], x, y, true)?.y ?? 0, x, y })
-  },
-  slideMove(x, y) {
-    const at = stage.onList(placed[0], x, y, true)
-    if (!at) return
-    longList()?.slide.drag(grip.on - at.y)
-    Object.assign(grip, { on: at.y, x, y })
-    again()
-  },
-  slideEnd(down) {
-    state.chosen?.list?.slide.letGo(-down * finely(grip.x, grip.y), restful.matches)
-    again()
-  },
+  slideStart: dragged.start,
+  slideMove: dragged.move,
+  slideEnd: dragged.end,
   onDisc: (x, y) => (stage.onDisc(placed[0], x, y) ? stage.discUnder(placed[0], x, y) : -1),
   onRing: (x, y) => byRing(x, y, 1.2),
   snapshot: () => ({ goal: state.goal, side: state.side, gone, yaw: state.chosen?.yaw ?? 0, pitch: state.chosen?.pitch ?? 0, slid: state.chosen?.list?.slide.at, facing: comics?.facing() }),
@@ -3102,7 +3129,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button > 1 || !e.isPrimary || e.pointerType === 'touch' || (comics?.holds() && !inHand())) return
   canvas.setPointerCapture(e.pointerId)
   const moves = e.ctrlKey || e.button === 1
-  Object.assign(hand, { down: true, moves, rings: !moves && onRing(e.clientX, e.clientY), x: e.clientX, y: e.clientY, far: 0, at: performance.now(), trail: [{ x: e.clientX, y: e.clientY, time: e.timeStamp }] })
+  Object.assign(hand, { down: true, moves, slides: null, rings: !moves && onRing(e.clientX, e.clientY), x: e.clientX, y: e.clientY, far: 0, at: performance.now(), trail: [{ x: e.clientX, y: e.clientY, time: e.timeStamp }] })
   if (state.chosen) stopCase(state.chosen)
   else if (!moves) catchShelf()
   if (inHand()) comics?.hold(true)
@@ -3136,6 +3163,13 @@ canvas.addEventListener('pointermove', (e) => {
   if (hand.far < SLACK) return
   canvas.classList.add('dragging')
   reachFor(-1)
+  // On a list that slides, up and down is the list's and sideways the case's, as with a finger: what a drag begins as, it stays.
+  if (hand.slides === null) {
+    const [from] = hand.trail
+    hand.slides = Math.abs(e.clientY - from.y) > Math.abs(e.clientX - from.x) && longList() !== null && listUnder(from.x, from.y) !== null
+    if (hand.slides) dragged.start(from.x, from.y)
+  }
+  if (hand.slides) return dragged.move(e.clientX, e.clientY)
   if (c || inHand()) turnCase(dx, dy, dt, canvas.clientHeight)
   else {
     goAlong(...byMouse(dx, dy))
@@ -3153,6 +3187,10 @@ canvas.addEventListener('pointerup', (e) => {
   }
   // A hand that stopped before letting go does not throw the case.
   const stopped = performance.now() - hand.at > 90
+  if (hand.slides) {
+    hand.slides = null
+    return dragged.end(stopped ? 0 : speedOf(hand.trail, e.timeStamp).vy * 1000)
+  }
   if (state.chosen && stopped) state.chosen.dyaw = state.chosen.dpitch = 0
   if (inHand()) comics?.hold(false, stopped)
   if (!state.chosen && !hand.moves && !comics?.holds()) {
@@ -3183,6 +3221,8 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointercancel', (e) => {
   if (e.pointerType === 'touch') return
   if (hand.rings) seeking = null
+  if (hand.slides) dragged.end(0)
+  hand.slides = null
   hand.down = hand.rings = false
   if (inHand()) comics?.hold(false)
   else if (!state.chosen) settleSoon()
@@ -3227,6 +3267,7 @@ canvas.addEventListener('wheel', (e) => {
   // On a list that is longer than the lid the wheel is the list's; beside it, the volume's as always.
   const list = longList()
   if (list && listUnder(e.clientX, e.clientY)) {
+    list.slid = performance.now()
     list.slide.by((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 30 : 1) * finely(e.clientX, e.clientY), restful.matches)
     return again()
   }
@@ -3250,7 +3291,14 @@ function nextTrack(by) {
   const n = list.tracks.length
   const from = list.over >= 0 ? list.over : by > 0 ? list.lit[0].row - 1 : list.lit[0].row + 1
   reachFor(list.over < 0 && list.lit[0].row < 0 ? (by > 0 ? 0 : n - 1) : (from + by + n) % n)
+  list.slid = performance.now()
   list.slide.show(list.layout.rows[list.over], restful.matches)
+}
+/** One song up or down a list that slides, for the arrows. @param {1 | -1} by @returns {boolean} whether there is one */
+function alongList(by) {
+  if (!longList()) return false
+  nextTrack(by)
+  return true
 }
 
 /** Enter: closer, then open, then the track the keyboard is on. */
@@ -3318,8 +3366,8 @@ const ownFull = /** @type {{ shelfworn?: { full?: { on: boolean, turn: () => voi
 const KEY = {
   ArrowLeft: { act: () => browse(-1), held: true },
   ArrowRight: { act: () => browse(1), held: true },
-  ArrowUp: { act: () => void (walk(-1) || setVolume(sound.level + 0.05)), held: true },
-  ArrowDown: { act: () => void (walk(1) || setVolume(sound.level - 0.05)), held: true },
+  ArrowUp: { act: () => void (walk(-1) || alongList(-1) || setVolume(sound.level + 0.05)), held: true },
+  ArrowDown: { act: () => void (walk(1) || alongList(1) || setVolume(sound.level - 0.05)), held: true },
   'Shift ArrowLeft': { act: () => turn(-2.2, 0), held: true },
   'Shift ArrowRight': { act: () => turn(2.2, 0), held: true },
   'Shift ArrowUp': { act: () => turn(0, -1.6), held: true },

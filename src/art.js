@@ -3,7 +3,7 @@
 import { drawing } from './frame.js'
 import { FACES } from './lettering.js'
 import { DOUBLE_SPINE, SPINE_TALL } from './case-display.js'
-import { broken, foldsOf, isLong, listLayout, numbersOn, PRINT, ROLL, rollLayout, rollLines, rollSize } from './tracklist.js'
+import { broken, foldsOf, listLayout, numbersOn, PRINT, ROLL } from './tracklist.js'
 
 /** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
 /** @typedef {[number, number, number]} Rgb */
@@ -460,6 +460,9 @@ export function fitted(title, fits) {
   return `${chars.slice(0, lo).join('').trimEnd()}…${tail}`
 }
 
+/** How narrow a letter of the list may be, of its own width. */
+const NARROW = 0.8
+
 /**
  * The track list, as ink on the inside of the lid, in the spine's own lettering. Not a picture but
  * two masks: the ink in red, and which of it is the numbers in blue.
@@ -468,7 +471,6 @@ export function fitted(title, fits) {
  * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }} how far each line reaches, the ink of the one that sounds, and `told`: from the corner of its line, in centimetres, the middle of the mark that takes its number's place
  */
 export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false) {
-  const long = isLong(titles.length, discs, touch)
   const numbers = numbersOn(titles.length, discs)
   const { faces: { small: face } } = chances(album.id)
   const { c, g } = canvas(1, 1)
@@ -481,23 +483,23 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
     fontAt(size * 0.8)
     return wide('0'.repeat(String(Math.max(...numbers, 1)).length)) + size * 0.62 * cm
   }
-  /** Each title's lines, when they are more than one. @type {string[][] | null} */
-  let whole = null
-  if (long) {
-    const size = rollSize(touch)
-    const room = (PRINT.width - ROLL.left - ROLL.right) * cm - marginOf(size)
-    fontAt(size)
-    whole = titles.map((title) => broken(title, (t) => wide(t) <= room))
-  }
-  const layout = whole ? rollLayout(whole.map((lines) => lines.length), discs, touch) : listLayout(titles.length, discs, touch)
-  const { rows, size, heads } = layout
+  // No title is cut: what is longer than its line goes on in the next. With letters a little narrower the whole list may go in at once;
+  // when it does not, it slides, and they are as they are.
+  const { size } = listLayout([], discs, touch)
+  const room = (PRINT.width - ROLL.left - ROLL.right) * cm - marginOf(size)
+  fontAt(size)
+  const written = (/** @type {number} */ narrow) => titles.map((title) => broken(title, (t) => wide(t) * narrow <= room))
+  const layoutFor = (/** @type {string[][]} */ all) => listLayout(all.map((lines) => lines.length), discs, touch)
+  let whole = written(NARROW)
+  let layout = layoutFor(whole)
+  if (layout.high > PRINT.height) layout = layoutFor(whole = written(1))
+  const { rows, heads, first, more } = layout
   const folds = foldsOf(layout.high, w, touch)
   cm = folds.width / PRINT.width
   Object.assign(c, { width: folds.width * folds.n, height: folds.height })
   g.fillStyle = '#000'
   g.fillRect(0, 0, c.width, c.height)
   g.textBaseline = 'middle'
-  const { first, more } = long ? rollLines(size) : { first: rows[0]?.height ?? 0, more: 0 }
   const margin = marginOf(size)
   const lengths = rows.map(() => 0)
   /** @param {number} i a song */
@@ -512,20 +514,14 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
     g.fillStyle = quiet.includes(i) ? '#800' : '#f00'
     const room = row.width * cm - margin
     fontAt(size)
-    // Narrower letters before losing any. Those of a list that slides have lines enough.
-    const squeeze = whole ? 1 : Math.min(1, Math.max(0.8, room / wide(titles[i])))
-    const lines = whole?.[i] ?? [fitted(titles[i], (t) => wide(t) * squeeze <= room)]
+    // Narrower letters before another line.
+    const lines = whole[i]
+    const squeeze = Math.min(1, room / Math.max(1, ...lines.map(wide)))
     lines.forEach((text, n) => {
       g.save()
       g.translate(row.x * cm + margin, y + n * more * cm)
       g.scale(squeeze, 1)
       g.fillText(text, 0, 0)
-      if (size < 0.42) {
-        // Small letters lose their thin strokes on the way to the screen.
-        g.strokeStyle = '#f00'
-        g.lineWidth = size * cm * 0.035
-        if (!quiet.includes(i)) g.strokeText(text, 0, 0)
-      }
       if (quiet.includes(i)) g.fillRect(0, -size * cm * 0.02, wide(text), Math.max(1.5, size * cm * 0.05))
       g.restore()
     })

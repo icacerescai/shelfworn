@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { broken, foldsOf, isLong, listLayout, onItsSide, PRINT, rollLayout, rowAt, rowAtTouch } from '../src/tracklist.js'
+import { broken, foldsOf, listLayout, onItsSide, PRINT, rowAt, rowAtTouch } from '../src/tracklist.js'
 
 test('every line has its own place on the lid, however many tracks there are', () => {
   for (let n = 1; n <= 99; n++) {
-    const { rows, size } = listLayout(n)
+    const { rows, size, high } = listLayout(Array(n).fill(1))
     assert.equal(rows.length, n)
     for (const r of rows) {
-      assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= PRINT.width && r.y + r.height <= PRINT.height + 1e-9, `${n} tracks: a line leaves the lid`)
+      assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= PRINT.width && r.y + r.height <= high + 1e-9, `${n} tracks: a line leaves the list`)
       assert.ok(size < r.height, `${n} tracks: lines touch`)
     }
     for (const [i, a] of rows.entries()) for (const b of rows.slice(i + 1)) assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || Math.abs(a.y - b.y) >= a.height - 1e-9, `${n} tracks: two lines share a place`)
@@ -15,7 +15,7 @@ test('every line has its own place on the lid, however many tracks there are', (
 })
 
 test('a touch finds the line under it, only as far as its words go', () => {
-  const layout = rollLayout(Array.from({ length: 45 }, (_, i) => 1 + (i % 3)), [45], true)
+  const layout = listLayout(Array.from({ length: 45 }, (_, i) => 1 + (i % 3)), [45], true)
   const lengths = layout.rows.map(() => 3)
   layout.rows.forEach((r, i) => assert.equal(rowAt(layout, lengths, { x: r.x + 1, y: r.y + r.height / 2 }), i))
   const first = layout.rows[0]
@@ -25,7 +25,7 @@ test('a touch finds the line under it, only as far as its words go', () => {
 })
 
 test('touch hit-testing covers the full column width and snaps slight vertical misses to the nearest track', () => {
-  const layout = listLayout(14)
+  const layout = listLayout(Array(14).fill(1))
   const last = layout.rows[13]
   // Touching the empty space far to the right of a short title still selects that row.
   assert.equal(rowAtTouch(layout, { x: last.x + last.width - 0.1, y: last.y + last.height / 2 }), 13)
@@ -44,38 +44,36 @@ test('on its side the list is read a quarter turn round, and all of it is on the
   assert.ok(onItsSide({ x: 12, y: 6 }).y < onItsSide({ x: 0, y: 6 }).y)
   assert.ok(onItsSide({ x: 6, y: 0 }).x < onItsSide({ x: 6, y: 12 }).x)
   const [from, to] = [onItsSide({ x: PRINT.width, y: 0 }), onItsSide({ x: 0, y: PRINT.height })]
-  for (let n = 1; n <= 16; n++) for (const r of listLayout(n).rows) assert.ok(r.x > from.x && r.y > from.y && r.x + r.width < to.x + 0.35 && r.y + r.height < to.y, `${n} tracks`)
+  for (let n = 1; n <= 16; n++) for (const r of listLayout(Array(n).fill(1)).rows) assert.ok(r.x > from.x && r.y > from.y && r.x + r.width < to.x + 0.35 && r.y + r.height < to.y, `${n} tracks`)
 })
 
-test('for a finger the lines spread over the lid: at least 20 pixels each on a phone 393 wide, and no more than 32', () => {
+test('for a finger the lines spread over the lid, up to 32 pixels each on a phone 393 wide, and the letters are as large however many there are', () => {
   const CM = 17.5 / 0.88 // pixels of such a phone for each centimetre, as measured on the page
-  const high = (/** @type {Parameters<typeof listLayout>} */ ...of) => listLayout(...of).rows[0].height * CM
-  for (let n = 1; n <= 11; n++) assert.ok(high(n, [n], true) >= 20 && high(n, [n], true) <= 32, `${n} tracks: ${high(n, [n], true)}`)
-  assert.ok(high(10, [5, 5], true) >= 20, 'and a case of two')
-  for (let n = 1; n <= 11; n++) {
-    const { rows } = listLayout(n, [n], true)
-    assert.ok(rows.every((r) => r.y >= 0 && r.y + r.height <= PRINT.height && r.x + r.width <= PRINT.width), `${n} tracks stay on the lid`)
+  for (const n of [1, 5, 11, 13, 45]) {
+    const { rows, size } = listLayout(Array(n).fill(1), [n], true)
+    assert.ok(rows[0].height * CM >= 17 && rows[0].height * CM <= 32, `${n} songs: ${rows[0].height * CM}`)
+    assert.equal(size, listLayout([1], [1], true).size)
   }
 })
 
-test('more songs than the lid has room for slide: one under the other, each as high as its whole title', () => {
-  assert.deepEqual([11, 12].map((n) => isLong(n, [n], true)), [false, true])
-  assert.deepEqual([16, 17].map((n) => isLong(n)), [false, true])
-  assert.ok(isLong(20, [10, 10], true) && !isLong(10, [5, 5], true) && isLong(5, [1, 1, 1, 1, 1]), 'and of several discs')
-  for (const discs of [[45], [12, 12], [60, 60], [4, 4, 4, 4, 4, 4]]) {
+test('whether it slides is a matter of what goes in, and not of how many songs there are', () => {
+  const slides = (/** @type {number[]} */ lines, touch = false) => listLayout(lines, [lines.length], touch).high > PRINT.height
+  assert.deepEqual([slides(Array(16).fill(1)), slides(Array(17).fill(1))], [false, true])
+  assert.deepEqual([slides(Array(13).fill(1), true), slides(Array(14).fill(1), true)], [false, true])
+  assert.ok(slides(Array(12).fill(2)) && slides(Array(9).fill(2), true), 'long titles take room too')
+  for (const touch of [false, true]) for (const discs of [[45], [12, 12], [60, 60], [4, 4, 4, 4, 4, 4]]) {
     const lines = Array.from({ length: discs.reduce((a, b) => a + b, 0) }, (_, i) => 1 + (i % 3))
-    const { rows, heads, high } = rollLayout(lines, discs, true)
+    const { rows, heads, high } = listLayout(lines, discs, touch)
     assert.equal(heads.length, discs.length > 1 ? discs.length : 0)
     const all = [...rows, ...heads].sort((a, b) => a.y - b.y)
-    assert.ok(all[0].y >= 0 && high > PRINT.height && all.at(-1)?.y !== undefined && all[all.length - 1].y + all[all.length - 1].height <= high)
+    assert.ok(all[0].y >= 0 && high > PRINT.height && all[all.length - 1].y + all[all.length - 1].height <= high)
     for (const [i, r] of all.entries()) assert.ok(r.x > 0 && r.x + r.width < PRINT.width - 0.5 && (!i || r.y >= all[i - 1].y + all[i - 1].height - 1e-9), 'one does not lie on another')
-    assert.ok(rows[1].height > rows[0].height && rows[2].height > rows[1].height)
+    assert.ok(rows[1].height > rows[0].height && rows[2].height > rows[1].height, 'each is as high as its whole title')
     if (heads.length) discs.reduce((from, n, d) => (assert.ok(Math.abs(heads[d].y + heads[d].height - rows[from].y) < 1e-9, 'a name over its first song'), from + n), 0)
   }
-  // Twelve songs of one line go in after all, and are in the middle.
-  const { rows, high } = rollLayout(Array(12).fill(1), [12], true)
-  assert.equal(high, PRINT.height)
-  assert.ok(Math.abs(rows[0].y - (high - rows[11].y - rows[11].height)) < 1e-9)
+  // Those that go in are in the middle.
+  const { rows, high } = listLayout(Array(12).fill(1), [12], true)
+  assert.ok(high === PRINT.height && Math.abs(rows[0].y - (high - rows[11].y - rows[11].height)) < 1e-9)
 })
 
 test('no word of a title is lost: it goes on in the next line', () => {

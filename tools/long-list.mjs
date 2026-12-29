@@ -3,7 +3,7 @@
 // opens; and the help and the menu leave while it is out, with the keys and the controller still opening them. And every letter reads,
 // with the wear at its highest, and the song that plays is told from one that is paused. Made-up discs.
 //
-//   node tools/long-list.mjs [--only finger,small,large,side,tablet,still,reads,pc,guide] [--shots <folder>] [--card integrated | --gpu]
+//   node tools/long-list.mjs [--only finger,small,large,side,tablet,still,reads,bars,pc,guide] [--shots <folder>] [--card integrated | --gpu]
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -31,17 +31,20 @@ const SONGS = [
 const DISCS = [
   { artist: 'Ana Quill', title: 'The Long Bridge', songs: 45, colour: '#2b6a86', discs: 1 },
   { artist: 'Bea Marlow', title: 'Two Winters', songs: 24, colour: '#8a3b2a', discs: 2 },
-  { artist: 'Cleo Reed', title: 'Short Story', songs: 9, colour: '#4d6b3a', discs: 1 }
+  { artist: 'Cleo Reed', title: 'Short Story', songs: 9, colour: '#4d6b3a', discs: 1 },
+  { artist: 'Dora Ash', title: 'Fourteen Rooms', songs: 14, colour: '#6b5a2e', discs: 1, wordy: true }
 ]
-const [LONG, TWIN, SHORT] = [0, 1, 2]
+/** The twelfth song of the last one: longer than a line of any lettering. */
+const WORDY = 'Everything Is Closed On Sundays And Nobody Remembers Who Decided That It Should Be So (feat. Bea Marlow)'
+const [LONG, TWIN, SHORT, ROOMS] = [0, 1, 2, 3]
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-long-'))
 const music = join(root, 'Music')
-for (const { artist, title, songs, colour, discs } of DISCS) {
+for (const { artist, title, songs, colour, discs, wordy } of DISCS) {
   const dir = join(music, artist, title)
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'cover.png'), await sharp({ create: { width: 600, height: 600, channels: 3, background: colour } }).png().toBuffer())
   const each = songs / discs
-  for (let n = 0; n < songs; n++) await writeFile(join(dir, `${String(n + 1).padStart(2, '0')}.flac`), flacFile({ artist, album: title, title: SONGS[n % SONGS.length], number: (n % each) + 1, year: 1990, ...(discs > 1 ? { disc: Math.floor(n / each) + 1 } : {}) }, { seconds: 180 }))
+  for (let n = 0; n < songs; n++) await writeFile(join(dir, `${String(n + 1).padStart(2, '0')}.flac`), flacFile({ artist, album: title, title: wordy && n === 11 ? WORDY : SONGS[n % SONGS.length], number: (n % each) + 1, year: 1990, ...(discs > 1 ? { disc: Math.floor(n / each) + 1 } : {}) }, { seconds: 180 }))
 }
 
 /** @param {{ phone?: boolean, width: number, height: number, scale?: number, mobile?: boolean, still?: boolean, guide?: boolean }} how */
@@ -370,6 +373,64 @@ const CHECKS = {
       try { await reads(at, name) } finally { await at.close() }
     }
   },
+  /**
+   * The bars by the song that plays: they go with what the page hears where it can, move by themselves where it cannot, as on a
+   * telephone, and stand for who asks for less motion. And the next song comes into view, unless the person is sliding the list.
+   */
+  async bars() {
+    for (const [name, size] of Object.entries({ pc: { width: 1440, height: 810 }, phone: { phone: true, width: 393, height: 873 }, still: { phone: true, width: 393, height: 873, still: true } })) {
+      const at = await open(size)
+      const { ev, take, now, until } = at
+      try {
+        // What the page hears is made up here, and so is what plays: these songs have no sound in them.
+        await ev((hears) => {
+          const w = /** @type {any} */ (window)
+          w.stopped = 0
+          w.loud = [-12, -80, -80]
+          if (hears) w.cds.player.ear = () => ({ n: 3, over: () => false, hear: () => w.loud, stop: () => w.stopped++ })
+        }, name === 'pc')
+        await take(LONG)
+        const play = (/** @type {number} */ row) => ev((row) => { const { cds } = /** @type {any} */ (window); const c = cds.state.chosen; Object.assign(cds.now, { playing: true, albumId: c.album.id, trackId: c.list.tracks[row].id }); cds.wake() }, row)
+        const bars = async () => {
+          /** @type {number[][]} */
+          const seen = []
+          for (let n = 0; n < 12; n++) {
+            await wait(110)
+            seen.push(await ev(() => [.../** @type {any} */ (window).cds.state.chosen.list.bars.high]))
+          }
+          return seen
+        }
+        await play(2)
+        await wait(400)
+        const swing = (/** @type {number[][]} */ seen, /** @type {number} */ i) => Math.max(...seen.map((h) => h[i])) - Math.min(...seen.map((h) => h[i]))
+        if (name === 'pc') {
+          const low = (await bars()).at(-1) ?? []
+          await ev(() => { /** @type {any} */ (window).loud = [-80, -80, -30] })
+          await wait(400)
+          const high = (await bars()).at(-1) ?? []
+          assert.ok(low[0] > 0.8 && low[2] < 0.2 && high[0] < 0.2 && high[2] > 0.6, `the bars do not go with what sounds: ${low.map((v) => v.toFixed(2))} with a low note, ${high.map((v) => v.toFixed(2))} with a high one`)
+        } else {
+          const seen = await bars()
+          for (const i of [0, 1, 2]) assert.ok(name === 'still' ? swing(seen, i) === 0 : swing(seen, i) > 0.15, `${name}: bar ${i} moved ${swing(seen, i).toFixed(2)}`)
+        }
+        // The next song that is out of view comes into it; but not from under who has just slid the list.
+        await play(30)
+        let s = await until((s) => s.at > 5 && s.at === s.goal, `${name}: the song that plays comes into view`)
+        assert.ok(rowIn(s, 30), `${name}: it is not in view`)
+        await ev(() => { const { cds } = /** @type {any} */ (window); const { list } = cds.state.chosen; list.slid = performance.now(); list.slide.to(0, true) })
+        await play(31)
+        await wait(700)
+        s = await now()
+        assert.equal(s.at, 0, `${name}: the list was taken from who was sliding it`)
+        if (name === 'pc') {
+          assert.equal(await ev(() => /** @type {any} */ (window).stopped), 0)
+          await ev(() => /** @type {any} */ (window).cds.leave())
+          await wait(900)
+          assert.equal(await ev(() => /** @type {any} */ (window).stopped), 1, 'with the case put away the page still listens')
+        }
+      } finally { await at.close() }
+    }
+  },
   async pc() {
     const at = await open({ width: 1440, height: 810 })
     const { page, now, until, onPage, take, back, shoot } = at
@@ -397,6 +458,37 @@ const CHECKS = {
       s = await until((s) => s.at > 8 && s.at === s.goal, 'a page down')
       await page.keyboard.press('Home')
       await until((s) => s.at === 0, 'and to the top')
+      // Dragged with the mouse it goes with it, and sideways the case turns.
+      const drag = async (/** @type {number} */ dx, /** @type {number} */ dy) => {
+        const { x, y } = await onPage(5, 9)
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        for (let n = 1; n <= 10; n++) await page.mouse.move(x + (dx * n) / 10, y + (dy * n) / 10)
+        await wait(150)
+        await page.mouse.up()
+      }
+      await drag(8, -160)
+      s = await until((s) => s.at > 2 && s.at === s.goal, 'dragged up, the list goes on')
+      assert.deepEqual([s.yaw, s.pitch, s.opening, s.playing], [0, 0, true, false], 'dragging the list turned the case, shut it or played')
+      const { at: there } = s
+      await drag(120, 6)
+      s = await now()
+      assert.ok(Math.abs(s.yaw) > 0.1 && s.at === there, 'sideways the case turns and the list stays')
+      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0 }); cds.wake() })
+      await page.mouse.move(table.x, table.y)
+      await page.keyboard.press('Home')
+      await until((s) => s.at === 0, 'and to the top once more')
+      // The arrows go along the songs, and the volume is left as it was.
+      const { volume: was } = await now()
+      for (let n = 0; n < 16; n++) await page.keyboard.press('ArrowDown')
+      s = await until((s) => s.over >= 15 && s.at > 0 && s.at === s.goal, 'the arrows go along the songs, and the list follows')
+      assert.ok(rowIn(s, s.over) && s.volume === was, 'the arrow is on a song that is not in view, or moved the volume')
+      const { over: down } = s
+      await page.keyboard.press('ArrowUp')
+      s = await until((s) => s.over === down - 1, 'and back')
+      await page.mouse.move(table.x, table.y + 5)
+      await page.keyboard.press('Home')
+      await until((s) => s.at === 0 && s.over === -1, 'the mouse takes the mark away')
       for (let n = 0; n < 20; n++) await page.keyboard.press('Tab')
       s = await until((s) => s.at > 0 && s.at === s.goal, 'the list follows the line of the keys')
       assert.ok(s.over >= 18 && rowIn(s, s.over), `the line of the keys, ${s.over}, is in view`)
@@ -425,6 +517,13 @@ const CHECKS = {
       await until((s) => s.dialog === 'menu', 'and opens the menu')
       await pulsePad(page, 'button', 1)
       await until((s) => s.dialog === '', 'and shuts it')
+      await back()
+      // No title is cut: of a list that has room, one that is too long for its line takes two.
+      await take(ROOMS)
+      s = await now()
+      const [one, two] = [s.rows[10].height, s.rows[11].height]
+      assert.ok(s.rows.length === 14 && two > one * 1.5, `a title longer than its line does not take two: ${two.toFixed(2)} cm, and the one before it ${one.toFixed(2)}`)
+      await shoot('pc-wordy')
       await back()
       await until((s) => s.more && s.help, 'the buttons come back')
     } finally { await at.close() }

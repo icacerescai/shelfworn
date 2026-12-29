@@ -9,25 +9,16 @@ export const PRINT = { width: 12.46, height: 12.1 }
  * @param {{ x: number, y: number }} at
  */
 export const onItsSide = ({ x, y }) => ({ x: (PRINT.width - PRINT.height) / 2 + y, y: (PRINT.height + PRINT.width) / 2 - x })
-const SIDE = 0.75
-const RIGHT = 0.5
-const TOP = 0.55
-const GAP = 0.4 // between the columns of two discs
-
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} Row
- * @typedef {{ rows: Row[], size: number, heads: Row[], high: number }} Layout `size` is the height of the letters' box; `heads`: where each disc's name goes, when there is more than one disc; `high`: all of it, which is more than the lid when it slides
+ * @typedef {{ rows: Row[], size: number, first: number, more: number, heads: Row[], high: number }} Layout `size` is the height of the letters' box; `first`, `more`: that of a song's first line and of each one after it; `heads`: where each disc's name goes, when there is more than one disc; `high`: all of it, which is more than the lid when it slides
  */
 
-/**
- * How the lines are spread. For a mouse they are close, as printed. For a finger, on a telephone where a centimetre of the
- * lid is some 20 pixels, they take the height there is, up to 32 pixels each. What does not go in like that slides: `rollLayout`.
- * @typedef {{ top: number, one: number, more: number, most: number, roll: number }} Spread `one`, `more`: the height of a line at most, alone or in columns; `most`: the songs that go in at once; `roll`: the letters of those that do not
- */
-const PRINTED = { top: TOP, one: 0.88, more: 0.76, most: 16, roll: 0.52 }
-const TOUCHED = { top: 0.3, one: 1.6, more: 1.6, most: 11, roll: 0.62 }
+/** The letters' size, and how high a song's line is at most when there is room: on a telephone as much as a finger likes. In centimetres. */
+const PRINTED = { size: 0.52, one: 0.88 }
+const TOUCHED = { size: 0.62, one: 1.6 }
 
-const HEAD = 0.85 // the height of a disc's name over its columns
+const HEAD = 0.85 // the height of a disc's name over its songs
 
 /** Whether `discs` really divides `count` tracks among several CDs. @param {number} count @param {number[]} discs */
 const isSplit = (count, discs) => discs.length > 1 && discs.every((n) => n > 0) && discs.reduce((a, b) => a + b, 0) === count
@@ -35,79 +26,42 @@ const isSplit = (count, discs) => discs.length > 1 && discs.every((n) => n > 0) 
 /** Each track's number on its own CD, from 1: one count for a case with one disc. @param {number} count @param {number[]} [discs] */
 export const numbersOn = (count, discs = [count]) => (isSplit(count, discs) ? discs.flatMap((n) => Array.from({ length: n }, (_, i) => i + 1)) : Array.from({ length: count }, (_, i) => i + 1))
 
-/** The discs that go side by side, each with its own column. */
-const MOST_COLUMNS = 4
-/** Whether there are too many songs for the lid: the list slides. @param {number} count @param {number[]} [discs] @param {boolean} [touch] for a finger */
-export const isLong = (count, discs = [count], touch = false) => count > (touch ? TOUCHED : PRINTED).most || (isSplit(count, discs) && discs.length > MOST_COLUMNS)
+/** In centimetres: the left of the list, what is kept at its right for the mark of where one is, and over its first line and under its last. */
+export const ROLL = { left: 0.6, right: 0.75, end: 0.35 }
+/** And over and under one that goes in whole. */
+const EDGE = 0.14
+/** The height of a song's first line and of each one after it, for letters of a size. @param {number} size */
+const linesOf = (size) => ({ first: size * 1.42, more: size * 1.08 })
 
 /**
- * Where the lines of a list that all go in at once go. A case with two discs gives each its own columns under its own name, one line for each track
- * in the disc's order, so a track's place in the list is its place in the album.
- * @param {number} count @param {number[]} [discs] how many tracks each disc has, when there are several @param {boolean} [touch] for a finger
+ * Where the songs go, on any screen: one under the other, in letters of one good size, each with as many lines as its whole title
+ * takes, and each disc after the one before, under its name. What goes in is spread over the lid; what does not, slides.
+ * @param {number[]} lines how many lines each title takes @param {number[]} [discs] how many songs each disc has @param {boolean} [touch] for a finger
  * @returns {Layout}
  */
-export function listLayout(count, discs = [count], touch = false) {
-  const spread = touch ? TOUCHED : PRINTED
-  if (isSplit(count, discs)) return layoutOfDiscs(discs, spread)
-  const pitch = Math.min(spread.one, (PRINT.height - 2 * spread.top) / count)
-  const top = (PRINT.height - pitch * count) / 2
-  const rows = Array.from({ length: count }, (_, i) => ({ x: SIDE, y: top + i * pitch, width: PRINT.width - SIDE - RIGHT, height: pitch }))
-  return { rows, size: Math.min(0.52, pitch * 0.8), heads: [], high: PRINT.height }
-}
-
-/** @param {number[]} discs @param {Spread} spread @returns {Layout} */
-function layoutOfDiscs(discs, spread) {
-  const most = Math.max(...discs)
-  const pitch = Math.min(spread.more, (PRINT.height - 2 * spread.top - HEAD) / most)
-  const width = (PRINT.width - SIDE - RIGHT - GAP * (discs.length - 1)) / discs.length
-  const top = (PRINT.height - HEAD - pitch * most) / 2
-  /** @type {Row[]} */
-  const rows = []
-  /** @type {Row[]} */
-  const heads = []
-  discs.forEach((n, d) => {
-    const x = SIDE + d * (width + GAP)
-    heads.push({ x, y: top, width, height: HEAD })
-    for (let j = 0; j < n; j++) rows.push({ x, y: top + HEAD + j * pitch, width, height: pitch })
-  })
-  return { rows, size: Math.min(0.42, pitch * 0.8), heads, high: PRINT.height }
-}
-
-/** Of a list that slides, in centimetres: its left, what is kept at its right for the mark of where one is, and over its first line and under its last. */
-export const ROLL = { left: 0.6, right: 0.75, end: 0.35 }
-/** The height of a song's first line and of each one after it, for letters of a size. @param {number} size */
-export const rollLines = (size) => ({ first: size * 1.42, more: size * 1.08 })
-/** The size of the letters of a list that slides. @param {boolean} touch */
-export const rollSize = (touch) => (touch ? TOUCHED : PRINTED).roll
-
-/**
- * Where the songs of a list that slides go: one under the other, each with as many lines as its whole title takes, and each disc
- * after the one before, under its name.
- * @param {number[]} lines how many lines each title takes @param {number[]} discs @param {boolean} touch @returns {Layout}
- */
-export function rollLayout(lines, discs, touch) {
-  const size = rollSize(touch)
-  const { first, more } = rollLines(size)
+export function listLayout(lines, discs = [lines.length], touch = false) {
+  const { size, one } = touch ? TOUCHED : PRINTED
+  const { first, more } = linesOf(size)
   const across = { x: ROLL.left, width: PRINT.width - ROLL.left - ROLL.right }
   const firsts = isSplit(lines.length, discs) ? discs.map((_, d) => discs.slice(0, d).reduce((a, b) => a + b, 0)) : []
+  const tall = lines.reduce((all, n) => all + first + (n - 1) * more, 0) + (firsts.length ? firsts.length * HEAD + (firsts.length - 1) * HEAD * 0.4 : 0)
+  const goesIn = tall <= PRINT.height - 2 * EDGE
+  const airy = goesIn ? Math.min(one - first, (PRINT.height - 2 * EDGE - tall) / Math.max(1, lines.length)) : 0
+  const high = goesIn ? PRINT.height : tall + 2 * ROLL.end
   /** @type {Row[]} */
   const heads = []
-  let y = ROLL.end
+  let y = goesIn ? (high - tall - airy * lines.length) / 2 : ROLL.end
   const rows = lines.map((n, i) => {
     if (firsts.includes(i)) {
       if (i) y += HEAD * 0.4
       heads.push({ ...across, y, height: HEAD })
       y += HEAD
     }
-    const row = { ...across, y, height: first + (n - 1) * more }
+    const row = { ...across, y, height: first + airy + (n - 1) * more }
     y += row.height
     return row
   })
-  const high = Math.max(PRINT.height, y + ROLL.end)
-  // One that goes in after all is in the middle, as the short ones are.
-  const spare = (high - y - ROLL.end) / 2
-  for (const row of [...rows, ...heads]) row.y += spare
-  return { rows, size, heads, high }
+  return { rows, size, first: first + airy, more, heads, high }
 }
 
 /**
