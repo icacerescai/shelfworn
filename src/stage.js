@@ -1425,6 +1425,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return best
   }
 
+  /** Whether a case is seen at a point of the page: its body, its open lid and its discs, but not the air that its tray turns through. @param {Placed} c @param {number} x @param {number} y */
+  function covers(c, x, y) {
+    setMatrices(c)
+    aim(x, y, caseMatrix)
+    return ray.intersectsBox(boxOf(c)) || (c.open > 0.5 && (ray.intersectsBox(OPEN_LID) || onDisc(c, x, y)))
+  }
+
   /**
    * A point of the page on the plane of one of a case's discs, from its centre, and how far along the ray that is. The first disc of a case of
    * two hangs from the spine; the second lies lower. @param {Placed} c @param {number} x @param {number} y @param {number} [which] 0 or 1
@@ -1569,5 +1576,5 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     for (const scene of wornGroups) await compiled(scene, camera, on.target)
   })())
 
-  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }
