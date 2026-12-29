@@ -23,6 +23,12 @@ test('a check that is split among parts is run whole', () => {
   assert.ok(parts.length > 4, String(parts))
   const ran = Object.values(PARTS).flat().flatMap((command) => /tools\/media\.mjs --only (\S+)/.exec(command)?.[1].split(',') ?? [])
   assert.deepEqual(ran.sort(), parts.sort())
+
+  const [, checks = ''] = /^const CHECKS = \{\n([\s\S]+?)^\}/m.exec(read('tools/long-list.mjs')) ?? []
+  const listed = [...checks.matchAll(/^ {2}(?:async )?(\w+)[(:]/gm)].map(([, name]) => name)
+  assert.ok(listed.length > 4, String(listed))
+  const listRan = Object.values(PARTS).flat().flatMap((command) => /tools\/long-list\.mjs --only (\S+)/.exec(command)?.[1].split(',') ?? [])
+  assert.deepEqual(listRan.sort(), listed.sort())
 })
 
 const run = { id: 1, head_sha: 'abc', head_branch: 'main', event: 'push', status: 'completed', conclusion: 'success', run_number: 4, html_url: '' }

@@ -9,6 +9,8 @@ For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bit
 3. It installs by itself, leaves an icon on the desktop and in the Start menu, and opens.
 4. It shows the folders where it found music. Tick yours, or press *Browse…* and choose another one from the list of drives and folders, with the mouse, the keyboard or a gamepad. One folder is enough: Shelfworn finds your music, comics and books in it, or you can add separate folders. An external disk or a network folder works too. On a new installation, looking things up on the internet is off unless you tick it there. When upgrading from 0.1.0, Shelfworn asks before making any online lookup.
 
+**Without installing it:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) is the same Shelfworn in one file. Put it in a folder of its own, or on a USB stick, and open it. The first time takes some seconds more, and from a slow USB stick a few minutes. What it knows stays in `Shelfworn-data`, beside it.
+
 **The code is written with AI.** All of it is here, if you prefer to read it first.
 
 To take it away: Windows Settings, Apps, Shelfworn, Uninstall. It asks whether to delete what it knows of your discs, comics and books as well. Your files stay as they are either way.
@@ -41,7 +43,7 @@ Shelfworn opens in the last view you chose. On the first visit it opens in Casca
 | --- | --- |
 | **General** | The language, English or Español. *Music folders*, with the online lookups, and *Comics and books folders*. The files that could not be opened, when there are any. |
 | **Appearance** | *Theme*: *Follow the system*, *Light* or *Dark*. *Background*: *Plain*, or *Room*, a room out of focus behind the shelf that takes the colour of the cover in front. *Case style*: *Translucent* or *Classic*. *Signs of use*, and how much. *Size*: farther, closer or normal. *Full screen*: on a phone it takes Android's bars away, also the next time you open it, and a swipe from an edge shows them for a moment. *Letters, years*. *Video quality*, and *Fine-tune video*, below. |
-| **Sound** | *Sounds as you move* on or off, and their volume, from 0 (silence) to 100% (as loud as these sounds go). |
+| **Sound** | *Sound effects* on or off, those of the opening and those of moving about, and their volume, from 0 (silence) to 100% (as loud as these sounds go). |
 | **Reading** | The warm light and the sound of the paper. For books, the size, the font, the margins and the paper. It appears when you have comics or books. |
 | **Controls** | *Interactive guide*, and the list of keys. On a phone, the gestures. |
 | **Updates** | *Look for a new version*, and *Look for new versions once a day*, on or off. |

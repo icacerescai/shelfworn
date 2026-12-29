@@ -3,7 +3,7 @@
 // once. Fails if they are ever missing or, with a graphics card, if they are not sharp: without one the canvas keeps the size it has.
 //
 //   node tools/letters.mjs [--times 60] [--theme light] [--card integrated | --gpu]
-//   --theme: on paper the ink is dark, and has to be as far from it
+//   --theme: the sheet they are on is dark in both
 import assert from 'node:assert/strict'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
@@ -14,7 +14,6 @@ const { values } = parseArgs({ options: { times: { type: 'string', default: '60'
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
 const app = await openApp({ phone: true, discs: 3, gpu, scale: 2 })
 const { page } = app
-const dark = values.theme !== 'light'
 const times = Number(values.times)
 const LEVELS = [1, 0.8, 0.66, 0.53, 0.45]
 /** Of each look, how much of the way from the ground to the ink is gone in one pixel, where most is; 0 with no ink. @type {number[]} */
@@ -51,8 +50,8 @@ try {
     const { data, info } = await sharp(await page.screenshot({ type: 'png', clip: { x: 50, y: 480, width: 293, height: 260 } })).greyscale().raw().toBuffer({ resolveWithObject: true })
     const steps = Uint8Array.from(data, (v, at) => (at % info.width ? Math.abs(v - data[at - 1]) : 0)).sort()
     const all = Uint8Array.from(data).sort()
-    const [ink, ground] = (dark ? [0.998, 0.2] : [0.002, 0.8]).map((part) => all[Math.floor(all.length * part)])
-    const apart = dark ? ink - ground : ground - ink
+    const [ink, ground] = [0.998, 0.2].map((part) => all[Math.floor(all.length * part)])
+    const apart = ink - ground
     found.push(apart < 60 ? 0 : steps[Math.floor(steps.length * 0.999)] / apart)
   }
 } finally {

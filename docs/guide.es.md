@@ -9,6 +9,8 @@ Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u
 3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
 4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Explorar…* y elegí otra de la lista de unidades y carpetas, con el mouse, el teclado o un gamepad. Con una carpeta alcanza: Shelfworn encuentra tu música, cómics y libros ahí, o podés agregar carpetas aparte. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marqués ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
 
+**Sin instalarlo:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) es el mismo Shelfworn en un solo archivo. Ponelo en una carpeta propia, o en un pendrive, y abrilo. La primera vez tarda unos segundos más, y desde un pendrive lento unos minutos. Lo que sabe queda en `Shelfworn-data`, al lado.
+
 **El código está escrito con IA.** Está todo acá, por si preferís leerlo antes.
 
 Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también querés borrar lo que sabe de tus discos, cómics y libros. Tus archivos quedan como están en los dos casos.
@@ -41,7 +43,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 | --- | --- |
 | **General** | El idioma, English o Español. *Carpetas de música*, con las búsquedas en internet, y *Carpetas de cómics y libros*. Los archivos que no se pudieron abrir, cuando hay. |
 | **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. *Fondo*: *Liso* o *Cuarto*, un cuarto fuera de foco detrás del estante que toma el color de la tapa que está adelante. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el celular saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
-| **Sonido** | *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
+| **Sonido** | *Efectos de sonido* sí o no, los de la apertura y los de moverse, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
 | **Lectura** | La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tenés cómics o libros. |
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
 | **Actualizaciones** | *Buscar una versión nueva*, y *Buscar versiones nuevas una vez al día*, sí o no. |

@@ -20,7 +20,8 @@ export async function aroundDisc(page, steps = 24) {
         const apart = Math.abs(at.turn * steps - k)
         const off = Math.min(apart, steps - apart) + Math.abs(at.radius - 0.7) * 6
         if (off < round[k].off) round[k] = { x, y, off }
-      } else if (at && at.radius > 1.12 && !beside && cds.stage.pick(placed, x, y) >= 0 && !cds.stage.onList(placed[0], x, y)) beside = { x, y }
+        // Not by the edges: from there Android takes the finger for its own Back.
+      } else if (at && at.radius > 1.12 && !beside && x > 56 && x < innerWidth - 56 && cds.stage.pick(placed, x, y) >= 0 && !cds.stage.onList(placed[0], x, y)) beside = { x, y }
     }
     return { round, beside }
   }, steps)

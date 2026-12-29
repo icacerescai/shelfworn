@@ -68,7 +68,7 @@ try {
     if (!values.undrawn) await new Promise((resolve) => setTimeout(resolve, 1500)) // what it keeps is kept once it rests
     return page.evaluate(() => {
       const { seen, stages } = /** @type {any} */ (window)
-      return { ...seen, kept: [...seen.kept], worn: undefined, stages }
+      return { ...seen, kept: [...seen.kept], worn: undefined, stages, early: /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature')[0])?.detail.early ?? null }
     }).then(async (said) => ({ ...said, again: await madeAgain() }))
   }
   /**
@@ -130,6 +130,8 @@ try {
   assert.equal(lookups.length > 0, Boolean(values.lookups), 'lookups')
   assert.deepEqual(wrong, [], 'the page complained')
   assert.ok(all.second.every((r) => r.cases > 4), 'nothing in sight')
+  // One that plays whole has given them all the time there is.
+  if (!values.stages) assert.deepEqual(all.first.filter((r) => r.early !== null && r.waiting), [], 'on the first start the signature ended early with cases waiting for their covers')
   if (!values.stages) assert.deepEqual(all.second.map((r) => r.waiting), all.second.map(() => 0), 'on the second start there are cases waiting for their covers')
   if (!values.stages) {
     assert.deepEqual(all.second.map((r) => r.again), all.second.map(() => []), 'prints that were right were made again')

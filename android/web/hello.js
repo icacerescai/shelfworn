@@ -99,7 +99,7 @@ const full = {
     void tell('full', { on: full.on }).catch(console.error)
   }
 }
-Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}), full: hello.full === null ? null : full } })
+Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}), full: hello.full === null ? null : full, returned: hello.returned } })
 // Said as a browser says it: without its own permission to look, a WebView never knows.
 listen((told) => told.event === 'connected' && window.dispatchEvent(new Event('online')))
 // Before the page asks for its discs: the first time, it is to find a folder and not ask for one again.

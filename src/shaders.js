@@ -2,6 +2,8 @@
 // plastic, the disc and the paper read by direction, so every bevel catches the same lights.
 
 import { SPINE_TALL } from './case-display.js'
+import { LIT as BRIGHTEST } from './inks.js'
+import { PRINT } from './tracklist.js'
 
 /**
  * The room as it is seen in each direction: how lit the panels are, and the lamps. Each smaller copy
@@ -86,7 +88,6 @@ varying highp vec3 vWorld;
 varying highp vec2 vUv;
 varying highp vec3 vEye;
 uniform float uClose;   // 0 in the four views, 1 with one case close up
-uniform float uPlastic; // SAMPLE: 0 as today, 1 to 3 the samples of what a clear case lets through
 // The light that the last pass turns into this colour of a file: the other way round of its toScreen.
 vec3 kept(vec3 c) {
   c = min(c, vec3(0.985));
@@ -116,6 +117,10 @@ vec4 onLight(float l, vec3 n) {
 #endif
 `
 
+/** The room's light on the sheet inside the lid, the same for its paper and for its ink: 1 when it is held straight. */
+const ON_SHEET = /* glsl */ `
+float onSheet(vec3 n) { return 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0); }
+`
 /** Cover on the disc, its data side, its rim, and paper: the parts light does not go through. */
 export const SOLID = {
   vertexShader: VERTEX,
@@ -140,8 +145,7 @@ void main() {
   float facing = clamp(dot(n, v), 0.0, 1.0);
   // A lacquered print: a wide soft sheen that slides as the disc tilts.
   float sheen = room(normalize(reflect(-v, n) + vec3(0.0, 0.08, 0.0)), 0.25) * (0.01 + 0.25 * pow(1.0 - facing, 4.0));
-  vec3 col = ink * mix(0.98, 0.80, uClose) * (0.86 + 0.14 * facing) + sheen;
-  if (uPlastic > 0.0) col = kept(ink) + room(normalize(reflect(-v, n) + vec3(0.0, 0.08, 0.0)), 0.25) * 0.25 * pow(1.0 - facing, 4.0);
+  vec3 col = kept(ink) + room(normalize(reflect(-v, n) + vec3(0.0, 0.08, 0.0)), 0.25) * 0.25 * pow(1.0 - facing, 4.0);
   // The moulded lip at the rim and the faint ring around the clear centre.
   col *= 1.0 - 0.35 * smoothstep(0.988, 1.0, r);
   col += 0.12 * band(r, 0.302, 0.306, 0.0015);
@@ -278,6 +282,10 @@ void main() {
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
   vec3 bare = mix(vec3(0.86, 0.82, 0.75), vec3(0.012, 0.0115, 0.011), uCard);
+#ifdef LIGHT
+  // By day the inside of the card is paper, as the inside of the booklet: as the case turns it is seen beside the spine, and black it was a hole.
+  bare = mix(bare, vec3(0.86, 0.77, 0.58), uCard * step(-0.5, vNormalLocal.z));
+#endif
   bool printed = gl_FrontFacing && (uBlank < 0.5 || uBlank > 1.5);
   vec3 col = uBlank > 1.5 && gl_FrontFacing ? texture2D(uLabel, vec2(0.02, vUv.y)).rgb : printed ? t.rgb : bare;
 #ifdef WORN
@@ -289,7 +297,9 @@ void main() {
     float endRub = (1.0 - smoothstep(0.0, endReach, endDist)) * wp;
     float foldDist = min(clamp(across, 0.0, 1.0), 1.0 - clamp(across, 0.0, 1.0));
     float foldRub = (1.0 - smoothstep(0.0, 0.035 + 0.065 * wp, foldDist)) * smoothstep(0.42, 0.82, sNoise) * wp * 0.48;
-    float spineRub = clamp(endRub * 0.82 + foldRub, 0.0, 0.82);
+    // It rubs at the ends and at the folds, and never where the words are.
+    float words = (1.0 - smoothstep(0.34, 0.46, abs(across - 0.5))) * smoothstep(0.015, 0.045, endDist);
+    float spineRub = clamp(endRub * 0.82 + foldRub, 0.0, 0.82) * (1.0 - words);
     float paperLuma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     vec3 pulp = mix(vec3(0.34, 0.32, 0.28), vec3(0.74, 0.71, 0.65), smoothstep(0.08, 0.42, paperLuma));
     col = mix(col, pulp, spineRub);
@@ -298,7 +308,8 @@ void main() {
   float light = 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
   if (!printed) light *= smoothstep(-0.1, 0.75, dot(n, toEye()));
   if (!gl_FrontFacing) light *= 0.3; // the inside of the folded strip
-  gl_FragColor = vec4(col * light * mix(1.0, 0.80, uClose), 1.0);
+  // In the hand its paper and its ink are as they were chosen, one to be read on the other.
+  gl_FragColor = vec4(printed ? mix(col * light, kept(col), uClose) : col * light * mix(1.0, 0.80, uClose), 1.0);
 }`,
   // The classic skin's booklet: the cover in front, and behind it black card, where the track list is printed.
   front: COMMON + /* glsl */ `
@@ -311,11 +322,7 @@ uniform sampler2D uWearMap;
 void main() {
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-#ifdef LIGHT
-  const vec3 inner = vec3(0.86, 0.77, 0.58); // paper, for the list is in ink
-#else
-  const vec3 inner = vec3(0.009, 0.0088, 0.0085); // linear: 0.05 would come out a flat grey
-#endif
+  const vec3 inner = vec3(0.009, 0.0088, 0.0085); // black card, under the sheet
   vec3 col = gl_FrontFacing ? texture2D(uFront, vUv).rgb : inner;
 #ifdef WORN
   if (gl_FrontFacing && uWear > 0.0) {
@@ -328,7 +335,7 @@ void main() {
   }
 #endif
   float light = 0.74 + 0.30 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
-  gl_FragColor = vec4(uPlastic > 0.0 && gl_FrontFacing ? kept(col) : col * light * mix(1.0, 0.86, uClose), 1.0);
+  gl_FragColor = vec4(gl_FrontFacing ? kept(col) : col * light * mix(1.0, 0.86, uClose), 1.0);
 }`,
   // The classic case's tray card, as it is seen from behind through the clear back.
   card: COMMON + /* glsl */ `
@@ -338,7 +345,37 @@ void main() {
   gl_FragColor = vec4(vec3(0.014, 0.0135, 0.013) * light * mix(1.0, 0.86, uClose), 1.0);
 }`,
   // The track list: ink on the inside of the lid, drawn after the plastic it lies on.
-  list: COMMON + /* glsl */ `
+  // The sheet inside the lid: dark paper, matt, with a fine grain, a touch lighter where the light of the room falls on it, and in
+  // the shade of the lid's rim at its edge. No wear: it is there for what is written on it.
+  sheet: COMMON + ON_SHEET + /* glsl */ `
+uniform vec3 uPaper;
+uniform float uAside; // whether it is read with the case on its side: the sheet is not quite square
+float cell(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float grain(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f *= f * (3.0 - 2.0 * f);
+  float fine = 1.0 - smoothstep(0.35, 0.9, max(fwidth(p.x), fwidth(p.y)));
+  return fine <= 0.0 ? 0.0 : fine * (mix(mix(cell(i), cell(i + vec2(1.0, 0.0)), f.x), mix(cell(i + vec2(0.0, 1.0)), cell(i + 1.0), f.x), f.y) - 0.5);
+}
+void main() {
+  const vec2 lid = vec2(${PRINT.width}, ${PRINT.height});
+  vec3 n = normalize(vNormalWorld);
+  if (!gl_FrontFacing) n = -n;
+  vec2 on = vUv * lid;
+  // Fibres lie every way, and are longer than they are wide; under them the pulp is uneven, which is what is seen from farther.
+  float grains = 0.38 * grain(on * 16.0) + 0.1 * grain(on * 5.0 + 9.0) + 0.5 * grain(on * 26.0) + 0.42 * grain(mat2(0.8, 0.6, -0.6, 0.8) * on * vec2(30.0, 7.0)) + 0.42 * grain(mat2(0.5, -0.87, 0.87, 0.5) * on * vec2(30.0, 7.0) + 40.0);
+  float falls = mix(${BRIGHTEST}, 0.62, smoothstep(0.0, 1.3, length(vUv * vec2(0.8, 1.0))));
+  vec2 from = uAside * vec2(0.5, -0.5) * (lid.x - lid.y);
+  vec2 far = min(on - from, lid - from - on);
+  if (length(max(0.3 - far, 0.0)) > 0.3) discard; // its corners are round, as the lid's
+  float edge = min(far.x, far.y), shade = mix(0.55, 1.0, smoothstep(0.0, 0.45, edge));
+  // It has a thickness: its cut edge takes the light above and at the left, and is dark at the other two sides.
+  vec2 near = on - from, off = lid - from - on;
+  float line = max(0.035, fwidth(on.x) * 1.2), met = 1.0 - smoothstep(line * 0.6, line, min(near.x, near.y)), away = 1.0 - smoothstep(line * 0.6, line, min(off.x, off.y));
+  vec3 col = uPaper * falls * shade * (1.0 + grains) * (1.0 - 0.7 * away) + (uPaper * 5.0 + 0.012) * met * (1.0 - away);
+  gl_FragColor = vec4(kept(col * onSheet(n)), 1.0);
+}`,
+  list: COMMON + ON_SHEET + /* glsl */ `
 #ifdef LAST
 // Drawn after the last pass, on the screen's own pixels: it brings the light to the screen itself.
 vec3 toScreen(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -358,47 +395,73 @@ float seen() {
   return 1.0 - uHangs * step(0.0, t) * step(t, 1.0) * max(disc, 0.2 * tray);
 }
 #endif
-uniform float uSheet;    // SAMPLE: on a card of its own, over the whole case
 uniform sampler2D uList;
+uniform vec2 uSlide;     // how far down the list the lid shows, and how long it is, in lids
+uniform vec3 uFolds;     // it is painted in strips, one beside the other: how many, how much of the list is in each, and how much more over and under
 uniform vec4 uRows[3];   // lines of the list: left, top, width, height
 uniform float uLit[3];   // how lit each one is: the one that sounds, the one before it, the one under the hand
-uniform vec3 uVivid;
+uniform vec3 uInks[3];   // of a song, of the title and the song that plays, and of a number
 uniform float uInk;
-uniform float uMark;     // a fine rule under the third line, for a hand on the keyboard
-float lit(int i) {
-  vec2 p = (vUv - uRows[i].xy) / uRows[i].zw;
+uniform float uHead;     // where the title ends
+uniform vec2 uMark;      // a fine rule under the words of the third line: how strong, and how far down the line
+uniform float uRolls;    // whether the list slides now
+uniform vec4 uTold;      // of the first line, in centimetres: from its corner to the middle of its mark, how large its letters are, and whether it plays, or is paused at 0
+uniform vec3 uBars;      // how high its three bars are
+float boxed(vec2 p, vec2 half_, float round_, float soft) {
+  vec2 q = abs(p) - half_ + round_;
+  return 1.0 - smoothstep(-soft, soft, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - round_);
+}
+float lit(vec2 at, int i) {
+  vec2 p = (at - uRows[i].xy) / uRows[i].zw;
   return uLit[i] * step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0);
 }
 void main() {
+  highp vec2 at = vec2(vUv.x, vUv.y + uSlide.x);
+  float fold = clamp(floor(at.y / uFolds.y), 0.0, uFolds.x - 1.0);
+  highp vec2 strip = 1.0 / vec2(uFolds.x, uFolds.y + 2.0 * uFolds.z);
   // Half a step finer than its size asks for: between two sizes the card would mix in the coarser one.
-  vec3 mask = texture2D(uList, vUv, -0.5).rgb;
-  float sounds = max(lit(0), lit(1));
+  vec3 mask = textureGrad(uList, vec2(at.x + fold, at.y - fold * uFolds.y + uFolds.z) * strip, dFdx(vUv) * strip * 0.707, dFdy(vUv) * strip * 0.707).rgb;
+  mask *= step(0.0, at.y) * step(at.y, uSlide.y);
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-  float light = 0.62 + 0.42 * max(dot(n, normalize(vec3(-0.25, 0.35, 0.9))), 0.0);
-#ifdef LIGHT
-  vec3 faded = vec3(0.020, 0.015, 0.022) * (1.0 - 0.6 * lit(2));
-  vec3 vivid = vec3(0.0116, 0.0086, 0.0160);
-#else
-  vec3 vivid = uVivid;
-  vec3 faded = vec3(0.80, 0.77, 0.70) * mix(1.0, 0.7, mask.b) * (1.0 + 0.55 * lit(2));
-#endif
-  vec3 col = mix(faded, vivid * mix(1.0, 0.75, mask.b), sounds) * light;
-  if (!gl_FrontFacing) col *= 0.35; // the back of the ink
-#ifdef LIGHT
-  float cover = min(pow(mix(mask.g, mask.r, sounds), 0.5) * 1.25, 1.0); // dark on light, a thin ink is lost before
-#else
-  float cover = pow(mix(mask.g, mask.r, sounds), 1.2);
-#endif
-  vec2 p = (vUv - uRows[2].xy) / uRows[2].zw;
-  float rule = uMark * step(0.0, p.x) * step(p.x, 1.0) * (1.0 - smoothstep(0.5, 1.5, abs(p.y - 0.93) / fwidth(p.y)));
-  gl_FragColor = vec4(mix(col, vec3(0.60, 0.575, 0.52), rule * (1.0 - cover)), max(cover, rule * 0.45) * uInk);
-#ifdef LIGHT
-  const vec3 card = vec3(0.86, 0.77, 0.58);
-#else
-  const vec3 card = vec3(0.0125, 0.0120, 0.0112);
-#endif
-  if (uSheet > 0.5) gl_FragColor = vec4(mix(card, col, cover), uInk);
+  float light = onSheet(n);
+  if (!gl_FrontFacing) light *= 0.35; // the back of the ink
+  const vec2 lid = vec2(${PRINT.width}, ${PRINT.height});
+  float px = fwidth(vUv.x) * lid.x * 0.75, sounds = max(lit(at, 0), lit(at, 1));
+  // From one weight to the other at once: they are not as wide, and half of each is a letter seen twice.
+  float heavy = smoothstep(0.42, 0.58, sounds), cover = mix(mask.r, mask.g, heavy);
+  vec3 col = mix(uInks[0], uInks[2], min(mask.b / max(mask.r, 0.01), 1.0));
+  col = mix(col, uInks[1], max(max(sounds, lit(at, 2)), step(at.y, uHead)));
+  // The song that sounds is told by more than its colour: it is heavier, and three bars that move, or the sign of a pause, are where its number was.
+  // Only that line is worked out: it is one of many, and all the lid is drawn at each picture.
+  vec2 here_ = (at - uRows[0].xy) * lid;
+  if (uTold.x > 0.0) {
+    if (lit(at, 0) > 0.0 && here_.x < uTold.x + uTold.z * 0.5) {
+      vec2 g = (here_ - uTold.xy) / uTold.z;
+      vec3 tall = 0.14 + 0.60 * uBars;
+      float bars = 0.0, soft = px / uTold.z;
+      for (int i = 0; i < 3; i++) bars = max(bars, boxed(g - vec2(float(i - 1) * 0.27, 0.36 - tall[i] * 0.5), vec2(0.09, tall[i] * 0.5), 0.03, soft));
+      cover = mix(cover, mix(boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, soft), bars, uTold.w), smoothstep(0.42, 0.58, uLit[0]));
+    }
+  }
+  vec2 under = (at - uRows[2].xy) * lid;
+  float rule = uMark.x * uLit[2] * step(0.0, under.x) * step(under.x, uRows[2].z * lid.x) * (1.0 - smoothstep(-px, px, abs(under.y - uMark.y) - 0.014));
+  col = mix(col, uInks[1], rule * (1.0 - cover));
+  cover = max(cover, rule);
+  if (uSlide.y > 1.0) {
+    // It goes on past the end where it fades; and while it slides, a mark at the right says where in the whole of it this is.
+    vec2 on = vUv * lid;
+    vec2 left = clamp(vec2(uSlide.x, uSlide.y - 1.0 - uSlide.x) * lid.y / 0.8, 0.0, 1.0);
+    cover *= mix(1.0, smoothstep(0.0, 1.1, on.y), left.x) * mix(1.0, smoothstep(0.0, 1.5, lid.y - on.y), left.y);
+    if (uRolls > 0.0) {
+      const float ends = 0.5;
+      vec2 part = ends + (lid.y - 2.0 * ends) * clamp(vec2(uSlide.x, uSlide.x + 1.0) / uSlide.y, 0.0, 1.0);
+      float bar = uRolls * (1.0 - smoothstep(-px, px, length(vec2(on.x - lid.x + 0.24, on.y - clamp(on.y, part.x, part.y))) - 0.022));
+      col = mix(col, uInks[2], bar);
+      cover = max(cover, bar);
+    }
+  }
+  gl_FragColor = vec4(col * light, cover * uInk);
 #ifdef LAST
   gl_FragColor.rgb = toScreen(gl_FragColor.rgb);
   gl_FragColor.a *= seen();
@@ -448,8 +511,13 @@ export const HALF = 'precision mediump float;\nprecision mediump samplerCube;\n#
 export const GLASS = {
   vertexShader: VERTEX,
   fragmentShader: COMMON + /* glsl */ `
-#define SAMPLE_FROM 0.40
-#define SAMPLE_TO 0.50
+// The window where there is no print: over paper it needs more to be seen than over black.
+#ifdef LIGHT
+#define PANE_BARE 0.17
+#else
+#define PANE_BARE 0.085
+#endif
+#define SPINE_GLINT 0.1
 #ifndef HAIR
 #define HAIR 0.0
 #endif
@@ -559,46 +627,36 @@ void main() {
   // The plastic's own veil: a broad, weak reflection of the lit room in front of it.
   float across0 = smoothstep(-9.0, 9.0, vLocal.x * 0.7 + vLocal.y * 0.7);
   float veil = mix(0.032, 0.0085, uClose) * (0.7 + 0.9 * (1.0 - facing)) * mix(0.75, 1.75, across0);
+  // What of the print is behind this point of the sheet, seen from here: over it the plastic has no light of its own and takes none.
   float art = 0.0;
-  if (uPlastic > 0.0) {
-    // What of the print is behind this point of the sheet, seen from here: over it the plastic has no light of its own and takes none.
-    vec3 e = normalize(vEye);
-    if (e.z > 0.05) {
-      vec2 on = vLocal.xy - e.xy / e.z * (vLocal.z - mix(0.16, 0.497, uBooklet)) - uDisc;
-      art = uBooklet > 0.5 ? 1.0 - smoothstep(5.80, 5.86, max(abs(on.x), abs(on.y))) : (1.0 - smoothstep(5.60, 5.68, length(on))) * smoothstep(1.70, 1.76, length(on));
-      art *= plate;
-    }
-    through = mix(through, 1.0, art);
-    float outer = plate * smoothstep(0.53, 0.59, vLocal.z) * step(0.05, e.z);
-    col += glow * outer * uClose * 0.9; // the room's lamps, as it is turned: in the hand they were held back to a third
-    if (uPlastic > 1.5 && uPlastic < 2.5) {
-      // A window behind who looks: from the edge at rest, over the case as it turns.
-      float az = atan(refl.x, refl.z) - refl.y * 0.45;
-      float pane = band(az, SAMPLE_FROM, SAMPLE_TO, 0.006) + 0.6 * band(az, SAMPLE_TO + 0.025, SAMPLE_TO + 0.06, 0.006);
-      // Weaker over the spine, whose title is small and has to be read at any turn.
-      col += outer * vec3(0.93, 0.97, 1.0) * pane * 0.085 * mix(0.22, 1.0, smoothstep(-5.75, -5.45, vLocal.x));
-    }
-    if (uPlastic > 2.5) {
-      // The light that a sheet carries inside and lets out at its ends.
-      vec2 in_ = vec2(7.06, 6.16) - abs(vLocal.xy);
-      float lean = 0.55 + 0.45 * smoothstep(-7.0, 7.0, vLocal.y - vLocal.x);
-      col += outer * vec3(0.90, 0.96, 1.0) * lean * (0.20 * exp(-min(in_.x, in_.y) * 9.0) + 0.05 * exp(-min(in_.x, in_.y) * 2.6));
-    }
+  vec3 e = normalize(vEye);
+  if (e.z > 0.05) {
+    vec2 on = vLocal.xy - e.xy / e.z * (vLocal.z - mix(0.16, 0.497, uBooklet)) - uDisc;
+    art = uBooklet > 0.5 ? 1.0 - smoothstep(5.80, 5.86, max(abs(on.x), abs(on.y))) : (1.0 - smoothstep(5.60, 5.68, length(on))) * smoothstep(1.70, 1.76, length(on));
+    art *= plate;
   }
+  through = mix(through, 1.0, art);
+  // The front of the case, but over the spine only a trace: its title is small and has to be read at any turn.
+  float outer = plate * smoothstep(0.53, 0.59, vLocal.z) * step(0.05, e.z);
+  outer *= mix(SPINE_GLINT, 1.0, smoothstep(-5.75, -5.45, vLocal.x));
+  col += glow * outer * uClose * 0.9; // the room's lamps, as it is turned: in the hand they were held back to a third
+  // A window behind who looks, of a wide pane and a narrow one: at the edge at rest, and over the case as it turns.
+  float az = atan(refl.x, refl.z) - refl.y * 0.45;
+  float pane = band(az, 0.40, 0.50, 0.006) + 0.6 * band(az, 0.525, 0.56, 0.006);
+  col += outer * vec3(0.93, 0.97, 1.0) * pane * mix(PANE_BARE, 0.085, art);
   col += plate * vec3(1.0, 0.95, 0.88) * veil * (1.0 - art);
 #ifdef LIGHT
   // By day there is a window high at the left, and a flat side gives some of it back.
   float window = max(0.0, dot(refl, WINDOW));
-  col += plate * vec3(1.0, 0.99, 0.96) * (0.07 * window * window * window * window * (0.45 + 0.55 * across0));
-  // And its two panes, slanting over whatever is flat and turned to the eye: what tells a clear lid from a sheet of card.
-  float pane = (refl.x + 0.55 * refl.y) / max(0.3, refl.z);
-  float panes = smoothstep(-0.13, -0.115, pane) * (1.0 - smoothstep(-0.03, -0.015, pane)) + 0.7 * smoothstep(0.0, 0.012, pane) * (1.0 - smoothstep(0.035, 0.047, pane));
-  col += plate * vec3(1.0, 0.99, 0.95) * 0.085 * panes * uClose;
+  col += plate * vec3(1.0, 0.99, 0.96) * (0.07 * window * window * window * window * (0.45 + 0.55 * across0)) * (1.0 - art);
 #endif
   // The clear lid catches a soft reflection over a booklet without tinting its ink.
   col += plate * uBooklet * vec3(0.96, 0.98, 1.0) * room(refl, 0.35) * 0.025 * (1.0 - art);
+  // No scratch goes over the words of the spine, from the front nor from its side: they have to be read.
+  float clean = 1.0 - (1.0 - smoothstep(-5.80, -5.65, vLocal.x)) * (1.0 - smoothstep(5.55, 5.85, abs(vLocal.y))) * mix(1.0, smoothstep(-7.04, -6.88, vLocal.x), step(0.5, abs(local.z)));
   // Hairlines only light up when the light runs across them.
   vec3 hair = texture2D(uHairlines, vLocal.xy / 9.0 + 0.31).rgb;
+  hair.b *= clean;
   if (plate * hair.b > HAIR) {
     vec2 across = hair.rg * 2.0 - 1.0;
     vec3 leaned = normalize(n + 0.32 * vec3(across, 0.0));
@@ -610,6 +668,7 @@ void main() {
     float wp = pow(uWear, 0.80);
     // Only outer front/back faces accumulate face scuffs and hairlines; the protected interior stays clean.
     float outerFace = plate * smoothstep(0.53, 0.59, abs(vLocal.z));
+    outerFace *= clean;
     // Shared wear map, offset and rotated by this album's fixed seed so its marks only grow and never move.
     vec2 wpos = (vLocal.xy + vLocal.z * vec2(1.7, 1.3)) / 13.5;
     vec2 wuv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * wpos + uWearSeed.xy;
@@ -635,7 +694,7 @@ void main() {
     float cornerMask = max(exOuter * eyOuter, exHinge * eyOuter * 0.72) * (0.44 + 0.56 * cornerBreak) * wp;
     float edgeLine = max(max(rimLineX, rimLineY), rimLineHinge * 0.70) * (0.06 + 0.94 * edgeBreak) * wp;
     float wallFrost = (1.0 - plate) * max(exOuter, eyOuter) * (0.10 + 0.90 * edgeBreak) * wp;
-    float onOuter = max(outerFace, 1.0 - plate);
+    float onOuter = max(outerFace, (1.0 - plate) * clean);
     float frost = onOuter * clamp(cornerMask * 1.18 + edgeLine * 0.74 + wallFrost * 0.48, 0.0, 1.0);
 
     // 2. Secondary cue: large, very soft hazy satin scuffs across handling zones of the outer face.

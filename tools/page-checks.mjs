@@ -35,13 +35,22 @@ export const PARTS = {
     'node tools/swipe.mjs',
     'node tools/opening.mjs',
     'node tools/signature-skip.mjs',
+    'node tools/signature-short.mjs',
+    'node tools/signature-return.mjs',
     'node tools/android.mjs --shots',
     'node tools/android-remote.mjs'
   ],
+  // More songs than the lid has room for, with a finger, the wheel, the keys and a controller.
+  list: ['node tools/long-list.mjs --only finger,small,large,side,tablet,still'],
+  // And how the list reads, on the records of every colour.
+  ink: ['node tools/long-list.mjs --only reads,colours,bars,pc,guide'],
   zoom: [
     'node tools/zoom.mjs',
     'node tools/letters.mjs --times 20',
     'node tools/letters.mjs --times 5 --theme light',
+    // The plastic of a case: the colours under it are those of the files, and one window crosses it as it turns.
+    'node tools/cases.mjs --phone --only flat --at hand,open --turn 0.35,-0.8 --check',
+    'node tools/cases.mjs --phone --only flat --at hand --turn 0.35,-0.8 --theme light --check',
     // Which colour format each card is given.
     'node tools/card-formats.mjs'
   ],
@@ -92,6 +101,8 @@ export const PARTS = {
     'node tools/comics/apart.mjs',
     // What a cover shows is what was printed on it.
     'node tools/comics/print.mjs',
+    // The one the keys are on is lit along its edge, and with the mouse it is as it was.
+    'node tools/comics/lit.mjs',
     'node tools/comics/soft.mjs light soft --only comic,novel',
     'node tools/bare-prints.mjs'
   ],

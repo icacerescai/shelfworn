@@ -1,8 +1,10 @@
 // What a jewel case lets be seen of what is inside. Four made-up discs, in both looks, on the shelf, in the hand and open: how far
 // each colour of the cover and of the disc is from that of its file, how wide the open case comes, and how high its letters are.
 //
-//   node tools/cases.mjs [--phone] [--look classic,translucent] [--only flat,view,dark,white,twin] [--at shelf,hand,open] [--size 393x873x2.29] [--query <q>] [--shots <folder>] [--turn 0.3,-0.4] [--swing 0.5] [--dressed] [--photo <file>] [--card integrated]
-//   --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
+//   node tools/cases.mjs [--phone] [--look classic,translucent] [--only flat,view,dark,white,twin] [--at shelf,hand,open] [--size 393x873x2.29] [--query <q>] [--shots <folder>] [--theme light] [--turn 0.3,-0.4] [--swing 0.5] [--dressed] [--photo <file>] [--card integrated]
+//   --check: fails if a colour in the hand or open is not its file's, or if turned to -0.8 no window crosses the plastic, or more than one;
+//   --theme: by day; --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
+import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,7 +17,7 @@ import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
 import { openPhone } from './made-phone.mjs'
 
-const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, swing: { type: 'string' }, dressed: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
+const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, theme: { type: 'string', default: 'dark' }, swing: { type: 'string' }, dressed: { type: 'boolean' }, check: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
 const phone = Boolean(values.phone)
 const [width, height, scale] = (values.size ?? (phone ? '393x873x2.29' : '1440x810x1')).split('x').map(Number)
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
@@ -88,6 +90,8 @@ const root = await mkdtemp(join(tmpdir(), 'shelfworn-cases-'))
 const music = join(root, 'Music')
 const [covers, art] = [await drawCovers(), await discArt()]
 await makeMusic(music, covers, art)
+/** What `--check` does not let by. @type {string[]} */
+const wrong = []
 const shots = values.shots ? resolve(values.shots) : null
 if (shots) await mkdir(shots, { recursive: true })
 const query = values.query ?? ''
@@ -132,7 +136,7 @@ const takes = () => ev(() => {
   const { from, right, up } = cds.stage.planeOf(p, { at: [-13.4, 0, -0.3], right: [1, 0, 0], up: [0, 1, 0] })
   const at = (/** @type {number} */ a, /** @type {number} */ b) => { const w = from.z + right.z * a + up.z * b; return [(from.x + right.x * a + up.x * b) / w, (from.y + right.y * a + up.y * b) / w] }
   const long = (/** @type {number[]} */ a, /** @type {number[]} */ b) => Math.hypot(a[0] - b[0], a[1] - b[1])
-  return { wide: ((x1 - x0) / 2) * innerWidth, high: ((y1 - y0) / 2) * innerHeight, top: ((1 - y1) / 2) * innerHeight, bottom: ((1 - y0) / 2) * innerHeight, along: long(at(-0.5, 0), at(0.5, 0)), across: long(at(0, -0.5), at(0, 0.5)), list: cds.state.chosen.list?.wide, size: cds.state.chosen.list.layout.size, line: cds.state.chosen.list.layout.rows[0].height, more: cds.state.chosen.list.layout.more, shown: cds.state.chosen.list.layout.shown, lid: [[-7, 7], [7, 7], [-7, -7], [7, -7]].map(([a, b]) => at(a * 0.8, b * 0.8)), drawn: cds.stage.size.x }
+  return { wide: ((x1 - x0) / 2) * innerWidth, high: ((y1 - y0) / 2) * innerHeight, top: ((1 - y1) / 2) * innerHeight, bottom: ((1 - y0) / 2) * innerHeight, along: long(at(-0.5, 0), at(0.5, 0)), across: long(at(0, -0.5), at(0, 0.5)), list: cds.state.chosen.list?.wide, size: cds.state.chosen.list.layout.size, line: cds.state.chosen.list.layout.rows[0].height, more: cds.state.chosen.list.layout.rows.filter((/** @type {any} */ r, /** @type {number} */ _, /** @type {any[]} */ all) => r.height > Math.min(...all.map((a) => a.height)) + 0.01).length, shown: cds.state.chosen.list.slide.most ? cds.state.chosen.list.layout.rows.filter((/** @type {any} */ r) => cds.state.chosen.list.slide.shows(r)).length : 0, lid: [[-7, 7], [7, 7], [-7, -7], [7, -7]].map(([a, b]) => at(a * 0.8, b * 0.8)), drawn: cds.stage.size.x }
 })
 /**
  * How sharp the letters are: how much of the way from the ground to the ink is gone in one pixel of the screen, where most is.
@@ -154,6 +158,7 @@ try {
   await begun()
   await ev(() => { const { cds } = /** @type {any} */ (window); cds.tutorial.skip(); document.querySelectorAll('dialog[open]').forEach((d) => /** @type {HTMLDialogElement} */ (d).close()) })
   if (!values.dressed) await ev(() => { const sheet = new CSSStyleSheet(); sheet.replaceSync('body > :not(:has(#stage)):not(#stage) { visibility: hidden !important }'); document.adoptedStyleSheets.push(sheet) })
+  await ev((theme) => /** @type {any} */ (window).cds.theme.set(theme), values.theme)
   for (const look of (values.look ?? 'classic,translucent').split(',')) {
     await ev((look) => /** @type {any} */ (window).cds.skin.set(look), look)
     await wait(1500)
@@ -176,11 +181,15 @@ try {
             const [p, q] = [lab(is), lab(was)]
             return { off: Math.hypot(...p.map((n, k) => n - q[k])), light: p[0] - q[0], colour: Math.hypot(p[1], p[2]) - Math.hypot(q[1], q[2]) }
           })
+          const [middle, most] = [part(off.map((o) => o.off), 0.5), part(off.map((o) => o.off), 0.9)]
+          if (/^(hand|open|turned1)$/.test(where) && middle > 1.5) wrong.push(`${look} ${name} ${where}: its colours are ${middle.toFixed(1)} from the file`)
+          if (where === 'turned2' && !(most > 15 && middle < 15)) wrong.push(`${look} ${name}: turned, no window crosses the plastic, or it is all over it: ${middle.toFixed(1)} and ${most.toFixed(1)}`)
           tell(`${look} ${name} ${where} ${round ? 'disc ' : 'cover'}: ${part(off.map((o) => o.off), 0.5).toFixed(1)} from its file, nine tenths within ${part(off.map((o) => o.off), 0.9).toFixed(1)}; lightness ${mean(off.map((o) => o.light)).toFixed(1)}, colour ${mean(off.map((o) => o.colour)).toFixed(1)}`)
         }
       }
       const shut = look === 'classic' ? [{ file: covers[name], half: 5.82, z: 0.497, round: false }] : [{ file: covers[name], half: 5.65, z: 0.16, round: true }]
-      const inside = look === 'classic' ? (['white', 'twin'].includes(name) ? [] : [{ file: art, half: 5.65 * (600 / 596), z: 0.16, round: true }]) : shut
+      // The page of the telephone has no picture of a disc from its folder: there it is plain silver.
+      const inside = look === 'classic' ? (phone || ['white', 'twin'].includes(name) ? [] : [{ file: art, half: 5.65 * (600 / 596), z: 0.16, round: true }]) : shut
       const at = (values.at ?? 'shelf,hand,open').split(',')
       if (at.includes('shelf')) await look1('shelf', shut)
       if (at.some((w) => w !== 'shelf')) {
@@ -191,7 +200,7 @@ try {
         for (const [n, yaw] of (values.turn ?? '').split(',').filter(Boolean).map(Number).entries()) {
           await ev((yaw) => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw, pitch: yaw * -0.35 }); cds.wake() }, yaw)
           await wait(400)
-          await look1(`turned${n + 1}`, [])
+          await look1(`turned${n + 1}`, shut)
           await ev(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0 }); cds.wake() })
         }
         if (at.includes('open')) {
@@ -219,4 +228,5 @@ try {
   await app.close()
   await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
 }
+if (values.check) assert.deepEqual(wrong, [])
 process.exit()

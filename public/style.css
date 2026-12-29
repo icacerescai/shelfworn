@@ -33,7 +33,6 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page); }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; cursor: grab; }
-#stage:focus-visible { outline: 2px solid rgb(var(--ink) / 0.6); outline-offset: -5px; }
 #stage.over { cursor: pointer; }
 #stage.dragging { cursor: grabbing; }
 /* The lowest place for what is pressed. A telephone with a mouse counts as a PC here, and Android's own buttons are over it all the same. */
@@ -51,8 +50,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 #views { padding: 0.15em 0.35em; border-radius: 0.9em; }
 #close-up { gap: 0.6em; }
 /* One goes as the other comes, in the same place. */
-:is(#views, #close-up, #fresh, #surprise)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
-@starting-style { :is(#views, #media, #close-up, #fresh, #surprise) { opacity: 0; } }
+:is(#views, #close-up, #fresh, #surprise, #more, #help-button)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
+@starting-style { :is(#views, #media, #close-up, #fresh, #surprise, #more, #help-button) { opacity: 0; } }
 /* Which medium is on the shelf, small, over the views: it is there while they are. */
 #media { position: fixed; left: 50%; bottom: calc(var(--low) + min(var(--big), 3.2vw) * 3.2 + 8px); translate: -50% 0; display: flex; gap: 0.15em; padding: 0.2em; border-radius: 99px; font: 400 calc(min(var(--big), 3.2vw) * 0.82) / 1 var(--letters); white-space: nowrap; }
 #media[hidden], #views[hidden] ~ #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
