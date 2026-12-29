@@ -20,7 +20,8 @@ for (const [name, fill] of Object.entries(COVERS)) {
   const page = await sharp(Buffer.from(flat(fill))).jpeg({ quality: 95 }).toBuffer()
   await writeFile(join(place, `${name} 01.cbz`), zipOf(Array.from({ length: 24 }, (_, i) => [`${String(i).padStart(3, '0')}.jpg`, page])))
 }
-const it = await openApp({ discs: 1, folders: [place], width: 1280, height: 720, query: 'auto' })
+// Always drawn as finely: by itself it draws coarser when the pictures come slowly, and every edge would be another between two of them.
+const it = await openApp({ discs: 1, folders: [place], width: 1280, height: 720, query: 'auto&sharp=0.5' })
 const { page } = it
 try {
   await settled(it)
@@ -34,13 +35,18 @@ try {
   }
   /** @param {string} name */
   const seen = async (name) => {
-    const look = () => page.screenshot({ clip: { x: 340, y: 40, width: 600, height: 560 } })
-    let png = await look()
-    // It has come to rest when a picture is the same as the one before.
-    for (let n = 0, last = null; n < 20 && !(last && Buffer.compare(last, png) === 0); n++) {
-      await wait(400)
-      ;[last, png] = [png, await look()]
-    }
+    // It has come to rest when nothing is drawn for a while. Two pictures the same do not say so: where each takes long, they are the same one.
+    await page.evaluate(async () => {
+      const pictures = () => /** @type {any} */ (window).cds.stage.renderer.info.render.frame
+      const until = performance.now() + 30000
+      for (let last = pictures(), calm = 0; calm < 10;) {
+        if (performance.now() > until) throw new Error('it has not come to rest in 30 s')
+        await new Promise(requestAnimationFrame)
+        calm = pictures() === last ? calm + 1 : 0
+        last = pictures()
+      }
+    })
+    const png = await page.screenshot({ clip: { x: 340, y: 40, width: 600, height: 560 } })
     if (shots) await writeFile(join(shots, `${name}.png`), png)
     return sharp(png).removeAlpha().raw().toBuffer()
   }
