@@ -106,8 +106,6 @@ function translateMusic() {
   $('music-title').dataset.word = both ? 'where_collection' : 'where_music'
   $('only-reads').dataset.word = both ? 'all_only_read' : 'only_reads'
   for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
-  $('music-close').setAttribute('aria-label', words.back)
-  $('music-close').title = words.back
   path.placeholder = words.or_write
   path.setAttribute('aria-label', words.or_write)
   firstLanguages.setAttribute('aria-label', words.language)
@@ -317,7 +315,7 @@ async function follow(mine, version, closeIfSame = false) {
       void sayVolumes(mine)
       $('look').hidden = true
       if (s.discs && s.version !== version) return location.reload()
-      if (s.discs && closeIfSame && version !== null) return dialog.close()
+      if (s.discs && closeIfSame && version !== null) return finish()
       // The first time with no music at all: a shelf of comics or books opens the same way.
       if (!s.discs && version === null && (await comicsFound(mine))) return location.reload()
       if (mine !== turn) return
@@ -346,16 +344,24 @@ async function followLookups() {
   following = false
 }
 
-/** @param {Words} to @param {number | null} version the discs on screen, or null when there are none yet */
-export async function openMusic(to, version) {
+/** The person is done with it, and wants the shelf. */
+let finish = () => dialog.close()
+/**
+ * @param {Words} to @param {number | null} version the discs on screen, or null when there are none yet
+ * @param {{ put: (dialog: HTMLDialogElement) => void, shown: () => void }} [inside] `put`: opens it as a page of Settings; `shown`: the shelf is what is wanted
+ */
+export async function openMusic(to, version, inside) {
   words = to
+  finish = () => {
+    dialog.close()
+    inside?.shown()
+  }
   onScreen = version
   const mine = ++turn
   if (!dialog.open) coming = mine
   firstLanguages.hidden = version !== null
-  // The first time there is nothing behind it: it is the program that is left. Later there is, and the panel is closed.
+  // The first time there is nothing behind it: it is the program that is left. Later it is a page of Settings.
   $('quit').hidden = !leave || version !== null
-  $('music-close').hidden = version === null
   translateMusic()
   $('again').hidden = version === null
   $('look').hidden = true
@@ -375,7 +381,8 @@ export async function openMusic(to, version) {
   say(version === null ? words.find_first : '')
   draw()
   if (!dialog.open) {
-    dialog.showModal()
+    if (inside) inside.put(dialog)
+    else dialog.showModal()
     coming = 0
     // Begin at the labelled heading: Enter must not change language or open a picker.
     if (version === null) $('music-title').focus()
@@ -439,7 +446,6 @@ $('browse-close').addEventListener('click', () => {
 // A program that is a window of its own can be left from here, also with no keyboard.
 const leave = /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit
 if (leave) $('quit').addEventListener('click', () => leave())
-$('music-close').addEventListener('click', () => dialog.close())
 $('look-up-privacy').setAttribute('href', PRIVACY)
 $('choose').addEventListener('click', async () => {
   retrying()
@@ -484,7 +490,7 @@ $('done').addEventListener('click', async () => {
       busy = false
       draw()
       if (s.discs && s.version !== onScreen) return location.reload()
-      return dialog.close()
+      return finish()
     } catch {
       if (mine !== turn) return
       busy = false

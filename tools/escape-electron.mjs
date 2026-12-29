@@ -1,6 +1,7 @@
 // node tools/escape-electron.mjs: in the real program, F takes the whole screen and leaves it, and Escape goes one step
-// back and never leaves it. It fills the screen it runs on, so it is only for GitHub's.
+// back and never leaves it. The keys are Windows' own: Chromium does not leave for one that the debugger sends. It fills the screen it runs on, so it is only for GitHub's.
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -12,6 +13,15 @@ import { flacFile, JPEG } from './made.mjs'
 import { zipOf } from './reader/zip.mjs'
 
 if (!process.env.CI) throw new Error('This one fills the screen: it only runs on GitHub')
+
+const NAMES = /** @type {const} */ ({ Escape: 0x1b, Enter: 0x0d, f: 0x46, o: 0x4f, '+': 0x6b })
+const keys = spawn('powershell', ['-NoProfile', '-Command', '-'], { stdio: ['pipe', 'inherit', 'inherit'] })
+keys.stdin.write(`Add-Type -Namespace Win -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint how, UIntPtr extra);'\n`)
+/** @param {keyof typeof NAMES} key */
+const press = (key) => new Promise((done) => {
+  for (const how of [0, 2]) keys.stdin.write(`[Win.Keys]::keybd_event(${NAMES[key]}, 0, ${how}, [UIntPtr]::Zero)\n`)
+  setTimeout(done, 300)
+})
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-escape-'))
 try {
@@ -30,10 +40,9 @@ try {
   await comics.settled()
   await comics.close()
 
-  const app = await openProgram({ program: resolve('node_modules/electron/dist/electron.exe'), flags: [resolve('.')], env: { SHELFWORN_DATA: data, LOCALAPPDATA: data } })
+  const app = await openProgram({ program: resolve('node_modules/electron/dist/electron.exe'), flags: [resolve('.')], env: { SHELFWORN_DATA: data, LOCALAPPDATA: data, SHELFWORN_HIDDEN: '' } })
   try {
     const { page } = app
-    await (await page.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.ready() && /** @type {any} */ (window).cds.comics?.items.length, { timeout: 90000 })
     await page.waitForFunction(() => !document.querySelector('#signature'), { timeout: 60000 })
     await page.evaluate(() => {
@@ -59,7 +68,6 @@ try {
       }
       return now
     }
-    const press = (/** @type {import('puppeteer-core').KeyInput} */ key) => page.keyboard.press(key)
     /** Escape, and what is there after it. @param {(now: Seen) => boolean} right @param {string} what */
     async function back(right, what) {
       await press('Escape')
@@ -73,6 +81,8 @@ try {
     const click = (/** @type {string} */ what) => page.evaluate((which) => /** @type {HTMLElement} */ (document.querySelector(which)).click(), what)
     const nothing = (/** @type {Seen} */ now) => !now.dialog && !now.out && !now.holds && now.zoom === 1
 
+    await page.bringToFront()
+    await page.waitForFunction(() => document.hasFocus(), { timeout: 15000 })
     assert.equal((await look()).full, false)
     await press('f')
     await until((now) => now.full, 'F does not take the whole screen')
@@ -82,7 +92,7 @@ try {
     await press('o')
     await until((now) => now.dialog === 'menu', 'the menu does not open')
     await back(nothing, 'the menu')
-    await press('?')
+    await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true })))
     await until((now) => now.dialog !== '', 'the keys are not shown')
     await back(nothing, 'the keys')
 
@@ -133,4 +143,7 @@ try {
     await until((now) => !now.full, 'F does not leave it')
     console.log('ok: F and the switch take it and leave it')
   } finally { await app.close() }
-} finally { await rm(dir, { recursive: true, force: true }) }
+} finally {
+  keys.kill()
+  await rm(dir, { recursive: true, force: true })
+}

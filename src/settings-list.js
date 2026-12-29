@@ -22,10 +22,11 @@ import { pct } from './parts.js'
  * @typedef {Named & { kind: 'action', act: (at: At) => void }} Action
  * @typedef {Named & { kind: 'link', href: (at: At) => string }} Link a page outside, in the browser
  * @typedef {Named & { kind: 'page', rows: Row[] }} Deeper more rows, one step further in
+ * @typedef {Named & { kind: 'held', act: (at: At) => void }} Held a page that is a panel of others: `act` asks for it
  * @typedef {Named & { kind: 'text' }} Text only to be read
  * @typedef {Named & { kind: 'fact', says: Says }} Fact a name and what it is
  * @typedef {{ kind: 'own', id: string, shown?: (at: At) => boolean }} Own drawn by whoever makes it
- * @typedef {Choice | Switch | Slider | Steps | Action | Link | Deeper | Text | Fact | Own} Row
+ * @typedef {Choice | Switch | Slider | Steps | Action | Link | Deeper | Text | Fact | Held | Own} Row
  * @typedef {{ title?: Says, rows: Row[] }} Group
  * @typedef {{ id: 'general' | 'appearance' | 'sound' | 'reading' | 'controls' | 'updates' | 'support' | 'about', icon: string, groups: Group[] }} Section
  */
@@ -76,8 +77,8 @@ export const SECTIONS = [
     { rows: [{ kind: 'choice', id: 'language', name: word('language'), options: ['en', 'es'], says: (_, to) => (to === 'en' ? 'English' : 'Español'), value: ({ now }) => now.language, set: ({ page }, to) => page.speak(to), shown: ({ now }) => now.speaks !== false }] },
     { rows: [
       { kind: 'action', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), act: ({ page }) => page.act.unopened(), shown: ({ now }) => Boolean(now.unopened) },
-      { kind: 'action', id: 'folders', name: (at) => (has('music')(at) ? at.words.menu_folders : at.words.add_music), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders },
-      { kind: 'action', id: 'comicFolders', name: (at) => (has('comics', 'books')(at) ? at.words.menu_comic_folders : at.words.add_comics), act: ({ page }) => page.act.comicFolders(), shown: ({ now }) => Boolean(now.comics) }
+      { kind: 'held', id: 'folders', name: (at) => (has('music')(at) ? at.words.menu_folders : at.words.add_music), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders },
+      { kind: 'held', id: 'comicFolders', name: (at) => (has('comics', 'books')(at) ? at.words.menu_comic_folders : at.words.add_comics), act: ({ page }) => page.act.comicFolders(), shown: ({ now }) => Boolean(now.comics) }
     ] }
   ] },
   { id: 'appearance', icon: 'look', groups: [

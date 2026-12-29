@@ -43,7 +43,7 @@ function make(tag, props = {}, ...inside) {
 
 /** One panel for as long as the page is there. @type {ReturnType<typeof createPanel> | null} */
 let panel = null
-/** @param {Words} words @param {{ told: (told: Told) => void, shown: () => void, beside?: () => Promise<void> }} how `told`: what the server said, each time; `shown`: the person asked to see them, and there are some; `beside`: saves what was chosen under this panel, before it is left behind */
+/** @param {Words} words @param {{ told: (told: Told) => void, shown: () => void, beside?: () => Promise<void>, put?: (dialog: HTMLDialogElement) => void }} how `told`: what the server said, each time; `shown`: the person asked to see them, and there are some; `beside`: saves what was chosen under this panel, before it is left behind; `put`: opens it as a page of Settings */
 export function openComicFolders(words, how) {
   panel ??= createPanel()
   void panel.open(words, how)
@@ -253,7 +253,8 @@ function createPanel() {
       says.textContent = ''
       lines = []
       draw()
-      dialog.showModal()
+      if (how.put) how.put(dialog)
+      else dialog.showModal()
       const told = await comicsNow().catch(() => null)
       if (mine !== turn) return
       busy = false

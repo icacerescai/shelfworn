@@ -4088,6 +4088,7 @@ function tidyComics(told) {
   void readerKeep.sweep(comicsShelf).catch(() => {})
 }
 const comicFolders = () => openComicFolders(words, {
+  put: (panel) => settings.hold('comicFolders', panel),
   told: (told) => { if (told.version !== comicsVersion) void comicsNow(comicsVersion).then(takeComics).catch(() => {}) },
   async shown() {
     settings.close() // they are seen where they are
@@ -4203,7 +4204,7 @@ tally() // the page can start with the music on
 $('fresh').addEventListener('click', () => location.reload())
 $('to-music').addEventListener('click', () => {
   help.close()
-  void openMusic(words, atFirst?.version ?? 0)
+  void openMusic(words, atFirst?.version ?? 0, { put: (panel) => settings.hold('folders', panel), shown: () => settings.close() })
 })
 
 /** Stamps per-case wear onto `placed` before `stage.draw`: O(1) no-op when wear is off. @param {(Placed & { album: string })[]} list */

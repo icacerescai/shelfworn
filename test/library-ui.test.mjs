@@ -82,7 +82,7 @@ function installDom() {
     ['music-says', 'p'], ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'],
     ['again', 'button'], ['done', 'button'], ['look', 'button'], ['reading', 'progress'],
     ['asking', 'small'], ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'],
-    ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['music-close', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
+    ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['stuck', 'dialog'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'],
     ['music-title', 'h1'], ['only-reads', 'p'], ['comics-part', 'section']
   ]) makeEl(tag, id)
@@ -338,17 +338,18 @@ test('a folder of books added later among those of music is searched for books, 
   byId.get('music').close()
 })
 
-test('the program is left from the first panel only: later the panel is closed', async () => {
+test('the program is left from the first panel only: later it is a page of Settings', async () => {
   byId.get('music').close()
   globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify({ phase: 'ready', folders: [{ path: 'D:\\Music' }], discs: 0, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 })))
   const { openMusic } = await import('../src/library.js')
-  const ways = () => ({ quit: !byId.get('quit').hidden, back: !byId.get('music-close').hidden })
   await openMusic(WORDS.en, null)
-  assert.deepEqual(ways(), { quit: true, back: false }, 'the first time there is nothing behind it')
+  assert.equal(byId.get('quit').hidden, false, 'the first time there is nothing behind it')
   byId.get('music').close()
-  await openMusic(WORDS.en, 1)
-  assert.deepEqual(ways(), { quit: false, back: true })
-  byId.get('music-close').click()
+  /** @type {any[]} */
+  const put = []
+  await openMusic(WORDS.en, 1, { put: (dialog) => put.push(dialog), shown() {} })
+  assert.equal(byId.get('quit').hidden, true)
+  assert.deepEqual(put, [byId.get('music')], 'who asked for it says where it goes')
   assert.equal(byId.get('music').open, false)
 })
 
