@@ -2,6 +2,7 @@
 // how the reading goes, and what is wrong with any of them.
 
 import { createDirectionRepeater, watchControllers } from './controller-input.js'
+import { controllerLabels } from './parts.js'
 import { folderSays } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
 import { LANGUAGES, WORDS } from './words.js'
@@ -130,8 +131,8 @@ function firstController(time) {
   if (pad && document.activeElement === $('choose')) $('browse').focus()
   firstHint.hidden = !pad || !words
   if (pad && words) {
-    const sony = /054c/i.test(pad.id), xbox = /045e/i.test(pad.id)
-    firstHint.textContent = words.menu_pad_hint.replace('{accept}', sony ? '✕' : xbox ? 'A' : '1').replace('{back}', sony ? '○' : xbox ? 'B' : '2')
+    const { accept, back } = controllerLabels(pad.id)
+    firstHint.textContent = words.menu_pad_hint.replace('{accept}', accept).replace('{back}', back)
   }
   const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
   const directions = firstDirections.read(pressed, pad?.axes ?? [], time)

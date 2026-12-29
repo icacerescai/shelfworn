@@ -3489,10 +3489,11 @@ const panels = {
     if (item) comics?.setCovers(item.volume.series, cover)
   },
   paper: (cream) => comics?.setCream(cream),
+  side: (to) => void comics?.setSide(to),
   gamepad(action) {
     const turns = inHand() ? TURNS[action] : undefined
     if (turns) return comics?.push(...turns)
-    if (comics?.holds() && action !== 'back' && !(inHand() && action === 'choose') && !['play', 'previous', 'next'].includes(action)) return
+    if (comics?.holds() && action !== 'back' && !(inHand() && action === 'choose') && action !== 'play') return
     keyboard.used = true
     if (action === 'choose') enter()
     else if (action === 'back') {
@@ -3502,32 +3503,22 @@ const panels = {
     else if (action === 'up' || action === 'down') {
       if (readOn(action === 'up' ? -1 : 1)) { /* the words take the direction */ }
       else if (state.chosen?.opening) nextTrack(action === 'up' ? -1 : 1)
-      else if (!walk(action === 'up' ? -1 : 1)) setVolume(sound.level + (action === 'up' ? 0.05 : -0.05))
+      // Where there are no rows to go over, they go into the lines of the lyrics that follow the song, if they are there.
+      else if (!walk(action === 'up' ? -1 : 1)) verses.focus(0)
     } else if (action === 'play') playOrPause()
-    else if (action === 'lyrics') toggleLyrics()
-    else if (action === 'previous' || action === 'next') {
-      const c = state.chosen
-      const discs = c?.opening && c.list ? discsOf(c.list.tracks) : []
-      if (c?.list && discs.length === 2 && player.shuffle() === 'off') {
-        const current = now.albumId === c.album.id ? playingDisc() : 0
-        const next = Math.max(0, Math.min(1, current + (action === 'previous' ? -1 : 1)))
-        if (next !== current) {
-          const row = discs[next].from
-          reachFor(row)
-          playTrack(c.album.id, c.list.tracks[row].id)
-        }
-      } else skip(action === 'previous' ? -1 : 1)
-    }
     wake()
   },
-  camera(x, y, dt) {
-    if (inHand()) return comics?.nudge(x * dt * 2.2, y * dt * 1.6)
-    // A picture that is close has no case to turn: the stick moves it, as Ctrl and the arrows do.
-    if (!state.chosen) return void (zoom.toZ > 1 && moveZoom(-x * dt * 1.4, y * dt * 1.4, true))
+  camera(x, dt) {
+    if (inHand()) return comics?.nudge(x * dt * 2.2, 0)
+    if (!state.chosen) return
     pinHere()
     state.chosen.yaw += x * dt * 2.2
-    state.chosen.pitch = Math.max(-1.35, Math.min(1.35, state.chosen.pitch + y * dt * 1.6))
     wake()
+  },
+  volumeBy: (by) => setVolume(sound.level + by * 0.05),
+  changeMedium(by) {
+    const there = mediaNow()
+    if (there.length > 1) showCollection(there[(there.indexOf(going ?? collection) + by + there.length) % there.length])
   },
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: () => goToSounding(), mute: KEY.m.act,
@@ -3607,7 +3598,7 @@ const panels = {
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull?.on ?? Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull?.on ?? Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, side: comics?.side() ?? 'auto', unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -3688,10 +3679,7 @@ function drawTutorial() {
   if (count) count.textContent = `${step + 1} / ${TUTORIAL_STEPS.length}`
   const skipBtn = tutorialEl.querySelector('.tut-skip')
   if (skipBtn) skipBtn.textContent = step === TUTORIAL_STEPS.length - 1 ? words.tutorial_done : words.tutorial_skip
-  if (pad) {
-    const [play] = pad.extra.split(' ')
-    text = text.replaceAll('{accept}', pad.accept).replace('{play}', play).replace('{menu}', pad.menu)
-  }
+  if (pad) text = text.replace(/\{(\w+)\}/g, (all, key) => /** @type {Record<string, string>} */ (pad)[key] ?? all)
   const msg = tutorialEl.querySelector('.tut-msg')
   if (msg) msg.textContent = text
 }

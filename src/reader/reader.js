@@ -1,5 +1,5 @@
 // The open book: puts the pages, the hand, the sound and the bar together. It draws only while something moves.
-import { createDirectionRepeater, watchControllers } from '../controller-input.js'
+import { createDirectionRepeater, createPresses, spendPress, watchControllers } from '../controller-input.js'
 import { metricsOf } from '../volume/metrics.js'
 import { firstOf, lastOf, openingsOf, openingWith, placeOf, sidesOf, startOf, wanted } from './book.js'
 import { createCloser } from './closer.js'
@@ -413,6 +413,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   }
   function shut() {
     if (ended) return
+    spendPress() // the one that closes it is not for the shelf under it too
     keep()
     if (!lent) paper.close()
     // The last picture, whole and still, is for whoever puts the book back: it is taken before the screen is let go.
@@ -504,6 +505,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const bar = createBar({
     words, language, pages: volume.pages, rtl: volume.rtl, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
     go: goTo, close: shut, reads: readTo,
+    zoom() {
+      bar.go()
+      nearer()
+    },
     tasted(which) {
       tasted({ ...mode })
       lights()
@@ -604,21 +609,23 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     act()
   }, { capture: true })
 
-  const repeater = createDirectionRepeater()
-  /** @type {boolean[]} */
-  let pressed = []
+  const openingPad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
+  const repeater = createDirectionRepeater(openingPad)
+  const presses = createPresses(openingPad)
   let read = 0
   const unwatch = watchControllers((time) => {
     const pad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
-    if (!pad || ended) return ended ? false : undefined
-    const buttons = pad.buttons.map((b) => b.pressed)
-    const was = pressed
-    pressed = buttons
+    if (ended) return false
+    // One pulled out with its trigger down leaves no thumb on the edge.
+    if (!pad) {
+      if (thumb) { thumb = false; stack.leaveEdge(); wake() }
+      return
+    }
+    const { down: buttons, hit } = presses.read(pad)
     // All of the time that went by, also when pictures take long: a slow device would go by slower than it is told to. Only
     // so much, for one that was not looked at meanwhile.
     const dt = Math.min(0.5, (time - read) / 1000)
     read = time
-    const hit = (/** @type {number} */ i) => buttons[i] && !was[i]
     if (first) return hit(1) ? back() : undefined
     for (const i of repeater.read(buttons, pad.axes, time)) {
       const where = /** @type {const} */ (['up', 'down', 'left', 'right'])[i - 12]
@@ -626,16 +633,16 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       else if (bar.shown()) bar.key(`Arrow${where[0].toUpperCase()}${where.slice(1)}`)
       else arrow(where)
     }
+    // The buttons mean what they mean on the shelf: Cross only chooses, among what there is to choose, and Options is the bar.
     if (hit(0) && asks) /** @type {HTMLElement | null} */ (asks.querySelector('button:focus') ?? asks.querySelector('button:last-of-type'))?.click()
-    else if (hit(0)) bar.shown() ? bar.key('Enter') : bar.toggle(true)
+    else if (hit(0) && bar.shown()) bar.key('Enter')
     if (hit(1)) back()
-    if (hit(2) || hit(11)) nearer()
-    if (hit(3)) music?.toggle()
+    if (hit(2)) music?.toggle()
     if (hit(4)) turn(-way)
     if (hit(5)) turn(way)
     if (hit(9)) bar.toggle(true)
-    // The triggers are the thumb on the fore-edge: the harder, the faster.
-    const push = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0)
+    // The triggers are the thumb on the fore-edge: the harder, the faster. Each goes to the side it is on, as L1 and R1.
+    const push = way * ((pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0))
     if (Math.abs(push) > 0.08) {
       // Of the picture in which it is first seen down, who knows how long it was.
       const pushed = thumb ? dt : Math.min(0.05, dt)
@@ -648,11 +655,6 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     } else if (thumb) {
       thumb = false
       stack.leaveEdge()
-      wake()
-    }
-    const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0]
-    if (closer.closer() && Math.hypot(x, y) > 0.18) {
-      closer.move(-x * canvas.width * dt * 1.3, -y * canvas.height * dt * 1.3)
       wake()
     }
   })
@@ -711,11 +713,11 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
 /**
  * The small bar: the page, the music, the light and the sound, and the way out.
- * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, tasted: (which: keyof Tastes) => void }} how
+ * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, zoom: () => void, tasted: (which: keyof Tastes) => void }} how `zoom`: for a controller, which has no button of its own for it
  */
-function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, tasted }) {
+function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, tasted }) {
   const ICONS = {
-    close: 'M6 6l12 12M18 6L6 18', ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13', look: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4'
+    close: 'M6 6l12 12M18 6L6 18', zoom: 'M10.5 5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM14.6 14.6L20 20M8 10.5h5M10.5 8v5', ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13', look: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4'
   }
   const draw = (/** @type {keyof typeof ICONS} */ name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`
   /** @param {keyof typeof ICONS} icon @param {string} label @param {() => void} act */
@@ -788,9 +790,12 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     look.ariaExpanded = String(!tastes.hidden)
   })
   look.ariaExpanded = 'false'
+  // A finger pinches and a mouse has its wheel: only a controller needs it here.
+  const nearer = button('zoom', words.zoom, zoom)
+  nearer.hidden = true
   const line = document.createElement('div')
   line.className = 'reader-line'
-  line.append(button('close', words.close, close), place, direction, ...(playing ? [playing] : []), look)
+  line.append(button('close', words.close, close), place, direction, ...(playing ? [playing] : []), look, nearer)
   const head = document.createElement('p')
   head.append(Object.assign(document.createElement('span'), { textContent: title }), said)
   root.append(head, tastes, line)
@@ -813,6 +818,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     root.inert = !to
     root.classList.toggle('shown', to)
     if (to) {
+      nearer.hidden = !document.body.classList.contains('controller-connected')
       show()
       return sing()
     }

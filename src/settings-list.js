@@ -8,6 +8,7 @@ import { CREDIT, GITHUB, PRIVACY, SUPPORT } from './links.js'
 import { TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './reader/text-tastes.js'
 import { WORDS as READS } from './reader/words.js'
 import { pct } from './parts.js'
+import { sideFrom, SIDES } from './reading-side.js'
 
 /**
  * What a row is drawn and asked with. `pad`: how a controller is used, or nothing without one; `updates`: somebody brings new versions;
@@ -111,6 +112,9 @@ export const SECTIONS = [
     { kind: 'slider', id: 'touchLevel', step: 0.01, name: word('menu_touch_volume'), value: ({ now }) => now.touchLevel, set: ({ page }, level) => page.touchVolume(level), says: ({ now }) => pct(now.touchLevel, now.language), off: ({ now }) => !now.touches }
   ] }] },
   { id: 'reading', icon: 'book', groups: [
+    { rows: [
+      { kind: 'choice', id: 'side', name: word('set_side'), hint: word('set_side_hint'), options: SIDES, says: (at, to) => word(`side_${to}`)(at), value: ({ now }) => now.side ?? 'auto', set: ({ page }, to) => page.side?.(sideFrom(to)), shown: has('comics', 'books') }
+    ] },
     { rows: [
       ...tastes.map((r) => ({ ...r, shown: has('comics', 'books') })),
       { kind: 'switch', id: 'cream', name: word('menu_cream'), value: ({ now }) => Boolean(now.cream), set: ({ page }, on) => page.paper?.(on), shown: has('comics', 'books') }
