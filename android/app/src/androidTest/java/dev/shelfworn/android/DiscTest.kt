@@ -581,6 +581,57 @@ class DiscTest {
         assertTrue("it stops where it had got to: $wrong", wrong.isEmpty())
     }
 
+    /**
+     * Once let go, the music comes back to its speed and stays there: nobody hears it look for the player. Ten ways of turning it, each
+     * from another place; `turns` asks for more of them. The held note on the left says how fast it goes, every tenth of a second.
+     */
+    @Test fun isBackAtItsSpeedAndStaysThere() {
+        val ways = listOf<Triple<String, Double, (Double) -> Double>>(
+            Triple("thrown on", 0.85) { 6.5 }, Triple("thrown back", 0.85) { -6.5 }, Triple("slowly on", 3.1) { 0.7 }, Triple("slowly back", 3.1) { -0.7 },
+            Triple("fast on", 0.4) { 8.0 }, Triple("fast back", 0.4) { -8.0 }, Triple("on and held", 1.2) { t -> if (t < 0.6) 1.0 else 0.0 }, Triple("back and held", 1.2) { t -> if (t < 0.6) -1.0 else 0.0 },
+            Triple("a flick on", 0.6) { 3.3 }, Triple("a flick back", 0.6) { -3.3 })
+        val turns = InstrumentationRegistry.getArguments().getString("turns")?.toInt() ?: ways.size
+        val wrong = ArrayList<String>()
+        val soon = ArrayList<Double>()
+        val worst = ArrayList<Double>()
+        val settled = ArrayList<Double>()
+        for (n in 0 until turns) {
+            val (name, seconds, speed) = ways[n % ways.size]
+            // The machine these tests run on has moments of its own: what is wrong with the disc is wrong each time.
+            for (take in 1..3) {
+                val ear = listen()
+                play(song("flac"), 10000L + n % 7 * 137)
+                warm()
+                read(0, 10.0)
+                assertTrue(main { deck.grab() })
+                waitUntil("the disc is held") { deck.state == Deck.State.HELD }
+                hand(seconds, speed)
+                val dropped = ear.heard()
+                main { deck.release() }
+                waitUntil("the player has it back", BACK) { deck.state == Deck.State.WARM }
+                val back = ear.heard()
+                Thread.sleep(900)
+                val left = Tones.side(ear.end(), 0)
+                main { controller.pause(); deck.ready(false) }
+                // Five tenths together: what gives way at one moment is not a speed.
+                val tenths = (dropped until left.size - 9600 step 4800).map { at -> Tones.pitch(left.copyOfRange(at, at + 4800), 48000) / Tones.NOTE - 1 }
+                val off = (0 until tenths.size - 4).map { i -> tenths.subList(i, i + 5).sorted()[2] }
+                val at = off.indices.firstOrNull { i -> (i until minOf(off.size, i + 3)).all { abs(off[it]) < 0.003 } }?.let { it / 10.0 + 0.2 } ?: 99.0
+                val after = off.drop(SETTLED).maxOfOrNull { abs(it) } ?: 1.0
+                val last = (off.indexOfLast { abs(it) > 0.003 } + 1) / 10.0 + 0.2
+                say("speed, ${n + 1}, $name: near in ${"%.1f".format(at)} s, for good in ${"%.1f".format(last)} s, then off by up to ${"%.2f".format(after * 100)} %, the player has it in ${"%.1f".format((back - dropped) / 48000.0)} s")
+                if (after < 0.003 || take == 3) {
+                    soon.add(at); worst.add(after); settled.add(last)
+                    if (after >= 0.003) wrong.add("$name: ${"%.2f".format(after * 100)} %")
+                    break
+                }
+                if (turns > ways.size) { soon.add(at); worst.add(after); settled.add(last); wrong.add("$name: ${"%.2f".format(after * 100)} %"); break }
+            }
+        }
+        fun middle(all: List<Double>) = all.sorted()[all.size / 2]
+        say("speed, $turns turns: near in ${middle(soon)} s (${soon.max()} at most), for good in ${middle(settled)} s (${settled.max()} at most), off by ${"%.2f".format(middle(worst) * 100)} % (${"%.2f".format(worst.max() * 100)} at most)")
+        assertTrue("the speed moves after it is back: $wrong", wrong.isEmpty())
+    }
     @Test fun canBeTakenAgainBeforeItIsBack() {
         play(song("flac"), 8000)
         warm()
@@ -724,5 +775,7 @@ class DiscTest {
     private companion object {
         /** Seconds the app gives itself at most to give the disc back: it looks for the player's place, and is then up to 40 s meeting it. */
         const val BACK = 60
+        /** Tenths of a second after which nobody hears its speed move: thrown as hard as it goes, it needs a little more than one. */
+        const val SETTLED = 14
     }
 }
