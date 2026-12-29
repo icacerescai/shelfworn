@@ -21,7 +21,7 @@ import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.m
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
 const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
-const PORTABLE = portableAt(process.execPath, process.env)
+const PORTABLE = process.platform === 'linux' ? null : portableAt(process.execPath, process.env)
 /** @type {string | null} */
 let BUILD = null
 /** Where it looks for a newer one, and whose signature it believes. One without it does not look. @type {import('./updater.mjs').Source | null} */
@@ -31,7 +31,7 @@ try {
   BUILD = buildIdentity(about.shelfwornBuild)
   UPDATES = about.shelfwornUpdates ?? null
 } catch { /* ordinary builds have no test id */ }
-const DATA = PORTABLE && !process.env.SHELFWORN_DATA ? PORTABLE.data : BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
+const DATA = PORTABLE && !process.env.SHELFWORN_DATA ? PORTABLE.data : BUILD && !process.env.SHELFWORN_DATA ? join(dirname(dataFolder()), testDataName(process.env, BUILD)) : dataFolder()
 /** For the tools: nothing is heard, and the window is beyond every screen. One that is not shown at all draws once a second. */
 const HIDDEN = Boolean(process.env.SHELFWORN_HIDDEN)
 
@@ -104,7 +104,7 @@ async function listen(server) {
   throw new Error('No port is free')
 }
 
-/** Windows' own window to choose a folder. @param {string} title */
+/** The system's own window to choose a folder. @param {string} title */
 async function choose(title) {
   const { canceled, filePaths } = await dialog.showOpenDialog(/** @type {BrowserWindow} */ (window), { title, properties: ['openDirectory'] })
   return canceled ? null : filePaths[0]
@@ -121,7 +121,7 @@ async function start() {
     }))
   }
   // Somebody who had B-Side already said where the music is.
-  const library = await openLibrary({ data: DATA, before: BUILD || PORTABLE ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
+  const library = await openLibrary({ data: DATA, before: BUILD || PORTABLE || !process.env.LOCALAPPDATA ? undefined : join(process.env.LOCALAPPDATA, 'B-Side', 'cache', 'library.json') })
   settle = () => library.settle()
   const comics = await openComics({ data: DATA })
   settle = () => Promise.all([library.settle(), comics.close()])
@@ -143,7 +143,7 @@ async function start() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
   window = new BrowserWindow({
     width: Math.round(Math.min(width * 0.9, 1600)), height: Math.round(Math.min(height * 0.9, 1000)), minWidth: 480, minHeight: 360,
-    title: 'Shelfworn', backgroundColor: '#000000', show: false, autoHideMenuBar: true, ...(HIDDEN ? { x: -30000, y: -30000, skipTaskbar: true, focusable: false } : {}),
+    title: 'Shelfworn', backgroundColor: '#000000', show: false, autoHideMenuBar: true, ...(process.platform === 'linux' ? { icon: join(app.getAppPath(), 'desktop', 'icons', '256x256.png') } : {}), ...(HIDDEN ? { x: -30000, y: -30000, skipTaskbar: true, focusable: false } : {}),
     webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', ...(SLOW ? { v8CacheOptions: 'none' } : {}) }
   })
   if (HIDDEN) {

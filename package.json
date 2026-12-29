@@ -6,6 +6,7 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "desktop/main.mjs",
+  "desktopName": "shelfworn.desktop",
   "scripts": {
     "start": "node server/index.mjs --open",
     "serve": "node server/index.mjs",
@@ -26,6 +27,7 @@
     "settings": "node tools/settings.mjs",
     "app": "electron .",
     "installer": "electron-builder --win --publish never",
+    "linux": "electron-builder --linux --publish never",
     "portable": "electron-builder --win --prepackaged dist/win-unpacked --publish never --config desktop/portable.yml"
   },
   "dependencies": {
