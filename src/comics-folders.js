@@ -1,6 +1,8 @@
 // Where the comics and manga are: a panel with their folders, how the reading of them goes, and what was skipped and why.
 // It is like the music's, and apart from it: neither has to be there for the other.
 import { againFor, fill } from './library.js'
+import { firstWall } from './meanwhile.js'
+import { AFTER } from './waits.js'
 
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 /** @typedef {import('../server/library/comics/shelf.mjs').Status} Status */
@@ -143,6 +145,8 @@ function createPanel() {
         return
       }
       how.told(told)
+      // With a panel under this one there is no shelf behind them yet.
+      if (how.beside) for (const v of told.shelf ?? []) firstWall().cover(v.id, `/api/comic/${v.id}/0`)
       says.textContent = told.phase === 'reading' ? fill(words.comics_reading, { read: told.read, total: told.total }) : words.comics_looking
       await new Promise((resolve) => setTimeout(resolve, 300))
     }
@@ -254,7 +258,9 @@ function createPanel() {
       draw()
       if (how.put) how.put(dialog)
       else dialog.showModal()
+      const late = setTimeout(() => { if (mine === turn) says.textContent = words.comics_opening }, AFTER)
       const told = await comicsNow().catch(() => null)
+      clearTimeout(late)
       if (mine !== turn) return
       busy = false
       if (!told) {

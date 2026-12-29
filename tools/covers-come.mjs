@@ -1,0 +1,229 @@
+// While the shelf is on its way and nothing else is there to see, the covers of what comes are hung on the screen as they are
+// read and a word says that it opens: after a press that ended the signature, once the signature has played whole, on a page
+// that starts without it, and behind the panel while the folders are read for the first time. Never over the signature. With
+// less movement asked for they are there too, and only do not move. Once the shelf is there, nothing of it is left.
+// The word is also said where a panel or a list takes long, and never where it does not.
+// All made up; what takes long is kept back until this lets it go. The pictures are left in shots/covers-come/.
+//
+//   node tools/covers-come.mjs [--only pc|phone|word]
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { openPage } from './browser.mjs'
+import { openPhone } from './made-phone.mjs'
+import { comicsCome, openApp } from './comics/app.mjs'
+import { pretendCollection } from './pretend.mjs'
+
+/** @typedef {import('puppeteer-core').Page} Page */
+const only = process.argv[2] === '--only' ? process.argv[3] : null
+const shots = 'shots/covers-come'
+await mkdir(shots, { recursive: true })
+const ok = (/** @type {string} */ text) => console.log(`ok: ${text}`)
+const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Runs in the page: what the shelf is built of waits for `letGo`, while its list and its covers come. */
+function world() {
+  // The made-up telephone says of every page that the signature was seen already.
+  if (sessionStorage.getItem('signs')) sessionStorage.removeItem('signed')
+  const it = /** @type {any} */ (window)
+  const ask = window.fetch
+  const kept = new Promise((resolve) => { it.letGo = () => resolve(null) })
+  window.fetch = async (what, how) => {
+    if ((what instanceof Request ? what.url : String(what)).includes('/models/')) {
+      it.listed = true // the stage is asked for once the list is there
+      await kept
+    }
+    return ask(what, how)
+  }
+}
+
+/** @param {Page} page */
+const there = (page) => page.evaluate(() => {
+  const waits = document.querySelector('#waits.on')
+  return {
+    covers: document.querySelectorAll('.wall canvas').length,
+    moving: document.getAnimations().filter((a) => /** @type {KeyframeEffect} */ (a.effect).target?.closest('.wall')).length,
+    says: waits?.textContent ?? '',
+    signature: Boolean(document.getElementById('signature')),
+    shelf: Boolean(/** @type {any} */ (window).cds?.begun)
+  }
+})
+/** Waits for the covers and the word, with no shelf yet. @param {Page} page @param {string} name @param {boolean} [still] */
+async function come(page, name, still = false) {
+  const from = performance.now()
+  await page.waitForFunction(() => document.querySelectorAll('.wall canvas').length >= 8 && document.querySelector('#waits.on'), { polling: 50, timeout: 20000 })
+    .catch(async () => assert.fail(`${name}: nothing to see while the shelf comes: ${JSON.stringify(await there(page))}`))
+  const took = performance.now() - from
+  if (still) assert.equal((await there(page)).moving, 0, `${name}: covers move for somebody who asks for less of it`)
+  await wait(600)
+  const got = await there(page)
+  assert.equal(got.shelf, false, `${name}: the shelf was not kept back, so this proves nothing`)
+  assert.match(got.says, /^Opening/, `${name}: it does not say that it opens`)
+  await page.screenshot({ path: `${shots}/${name.replaceAll(' ', '-')}.png` })
+  await page.evaluate(() => /** @type {any} */ (window).letGo())
+  await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && !document.getElementById('signature') && !document.querySelector('.wall') && !document.querySelector('#waits.on'), { polling: 50, timeout: 60000 })
+    .catch(async () => assert.fail(`${name}: something of it stays with the shelf there: ${JSON.stringify(await there(page))}`))
+  ok(`${name}: ${got.covers} covers and “${got.says}” (${Math.round(took)} ms to see them), and none once the shelf is there`)
+}
+const movement = (/** @type {Page} */ page, /** @type {'reduce' | 'no-preference'} */ value) => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value }])
+/** Opens the page as another day would, or as the same window again. @param {Page} page @param {boolean} signs */
+async function again(page, signs) {
+  await page.evaluate((signs) => {
+    sessionStorage.setItem('signed', '1')
+    sessionStorage.setItem('signs', signs ? 'yes' : '')
+  }, signs)
+  await page.reload()
+}
+
+async function pc() {
+  const { page, close } = await openPage({ width: 1280, height: 720, gpu: false, query: 'light&sharp=0.6', collection: pretendCollection(60), first: true, signature: true })
+  try {
+    await page.evaluateOnNewDocument(world)
+    await movement(page, 'no-preference')
+    await again(page, true)
+    await page.waitForFunction(() => performance.getEntriesByName('signature begins').length && /** @type {any} */ (window).listed, { polling: 20, timeout: 60000 })
+    await wait(1000)
+    const under = await there(page)
+    assert.deepEqual([under.signature, under.covers, under.says], [true, 0, ''], 'something is shown over the signature while it plays')
+    ok('while the signature plays there is nothing but it')
+    await page.mouse.click(640, 360)
+    await come(page, 'the signature ended with a click')
+
+    await again(page, true)
+    await come(page, 'the signature played whole')
+
+    await again(page, false)
+    await come(page, 'a page without the signature')
+
+    await movement(page, 'reduce')
+    await page.evaluate(() => localStorage.setItem('theme', 'light'))
+    await again(page, true)
+    await page.waitForSelector('#signature')
+    await page.mouse.click(640, 360)
+    await come(page, 'on the light page', true)
+    await again(page, false)
+    await come(page, 'less movement', true)
+  } finally {
+    await close()
+  }
+}
+
+async function phone() {
+  const { page, port, wrong, close } = await openPhone({ discs: 26, reading: 60 })
+  try {
+    await page.evaluateOnNewDocument(world)
+    await movement(page, 'no-preference')
+    await page.goto(`http://127.0.0.1:${port}/`)
+    await page.waitForSelector('#music[open]', { timeout: 60000 })
+    await page.tap('#choose')
+    await page.waitForSelector('#done:enabled')
+    await page.tap('#done')
+    await page.waitForFunction(() => {
+      const covers = document.querySelectorAll('.wall canvas').length
+      return document.querySelector('#music[open]') && covers >= 4
+    }, { polling: 20, timeout: 60000 }).catch(() => assert.fail('the first reading: no covers behind the panel'))
+    const n = (await there(page)).covers
+    await page.screenshot({ path: `${shots}/the-first-reading.png` })
+    ok(`the first reading: ${n} covers behind the panel before the shelf`)
+    await page.waitForFunction(() => !document.querySelector('#music[open]') && /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
+    await come(page, 'the telephone after its first reading')
+    await again(page, true)
+    await page.waitForFunction(() => performance.getEntriesByName('signature begins').length, { polling: 20, timeout: 60000 })
+    await page.touchscreen.tap(196, 420)
+    await come(page, 'the telephone after a touch')
+    assert.deepEqual(wrong, [], 'the page complained')
+  } finally {
+    await close()
+  }
+}
+
+/** Runs in the page: while `held` is set, what is asked for with that in its address waits. */
+function holds() {
+  const it = /** @type {any} */ (window)
+  const ask = window.fetch
+  it.held = null
+  window.fetch = async (what, how) => {
+    while (it.held && String(what).includes(it.held)) await new Promise((resolve) => setTimeout(resolve, 20))
+    return ask(what, how)
+  }
+}
+/** Where a panel or a list takes long. */
+async function word() {
+  const { page, wrong, close } = await openApp({ discs: 6, before: (page) => page.evaluateOnNewDocument(holds) })
+  const until = (/** @type {string} */ what, /** @type {string} */ name) => page.waitForFunction(what, { polling: 20, timeout: 15000 }).catch(() => assert.fail(name))
+  const hold = (/** @type {string | null} */ what) => page.evaluate((what) => { /** @type {any} */ (window).held = what }, what)
+  const said = "document.querySelector('#waits.on')?.textContent.startsWith('Opening')"
+  const gone = "!document.querySelector('#waits.on')"
+  const press = (/** @type {string} */ what) => page.evaluate((what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), what)
+  try {
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 60000 })
+    await comicsCome(page, 'PC', 1)
+    await until(gone, 'the word stays with the shelf there')
+
+    await hold('/api/tracks')
+    await page.evaluate(() => {
+      const { cds } = /** @type {any} */ (window)
+      cds.choose(Math.round(cds.state.goal))
+      cds.toggleLid()
+    })
+    await until(said, 'a lid that waits for its list says nothing')
+    await wait(300) // it is whole by now
+    await page.screenshot({ path: `${shots}/a-lid.png` })
+    const apart = await page.evaluate(() => {
+      const [word, buttons] = ['waits', 'close-up'].map((id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect())
+      return Math.round(buttons.top - word.bottom)
+    })
+    assert.ok(apart >= 4, `the word is on the buttons of the case: ${apart} px over them`)
+    await hold(null)
+    await until(`${gone} && window.cds.state.chosen.list`, 'the word stays with the list there')
+    await page.evaluate(() => /** @type {any} */ (window).cds.leave())
+    ok('a lid that waits for its list says that it opens')
+
+    await hold('/api/library')
+    await press('#to-music')
+    await until(`${said} && !document.querySelector('#music[open]')`, 'the panel of the music takes long and nothing says so')
+    await hold(null)
+    await until(`${gone} && document.querySelector('#music[open]')`, 'the word stays over the panel of the music')
+    await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).close())
+    ok('so does the panel of the music before it is there')
+
+    await hold('/api/comics')
+    await press('[data-set=comicFolders]')
+    await until("document.querySelector('#comics[open] .says')?.textContent.startsWith('Opening')", 'the panel of the comics takes long and says nothing')
+    await hold(null)
+    await until("document.querySelector('#comics[open] > .row .main:enabled')", 'the panel of the comics does not come to itself')
+    assert.doesNotMatch(await page.$eval('#comics .says', (e) => e.textContent ?? ''), /^Opening/)
+    ok('and the panel of the comics until it knows its folders')
+
+    // From the moment it shuts, what it shows takes long.
+    await page.evaluate(() => {
+      const panel = /** @type {HTMLDialogElement} */ (document.getElementById('comics'))
+      panel.close = () => {
+        /** @type {any} */ (window).held = '/api/comics'
+        HTMLDialogElement.prototype.close.call(panel)
+      }
+    })
+    await press('#comics > .row .main')
+    await until(`${said} && !document.querySelector('#comics[open]')`, 'the comics take long to come to the shelf and nothing says so')
+    await hold(null)
+    await until(`${gone} && window.cds.collection !== 'music'`, 'the word stays with the comics on the shelf')
+    ok('and the comics on their way to the shelf')
+
+    // What is quick is never said to take long.
+    await page.evaluate(() => {
+      const it = /** @type {any} */ (window)
+      it.flashes = 0
+      new MutationObserver(() => { it.flashes += Number(document.querySelector('#waits.on') !== null) }).observe(/** @type {HTMLElement} */ (document.getElementById('waits')), { attributes: true })
+    })
+    await press('#to-music')
+    await until("document.querySelector('#music[open]')", 'the panel of the music does not open')
+    await wait(700)
+    assert.equal(await page.evaluate(() => /** @type {any} */ (window).flashes), 0, 'a panel that came at once flashed the word')
+    ok('a panel that comes at once does not')
+    assert.deepEqual(wrong, [], 'the page complained')
+  } finally {
+    await close()
+  }
+}
+
+for (const [name, look] of Object.entries({ pc, phone, word })) if (!only || only === name) await look()
+process.exit()
