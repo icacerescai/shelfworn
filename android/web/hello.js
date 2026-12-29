@@ -91,7 +91,7 @@ keepClear(hello.insets)
 listen((told) => told.event === 'insets' && keepClear(told))
 systemSays(hello.night)
 listen((told) => told.event === 'night' && systemSays(told.on))
-Object.assign(globalThis, { shelfworn: { ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}) } })
+Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}) } })
 // Said as a browser says it: without its own permission to look, a WebView never knows.
 listen((told) => told.event === 'connected' && window.dispatchEvent(new Event('online')))
 // Before the page asks for its discs: the first time, it is to find a folder and not ask for one again.
