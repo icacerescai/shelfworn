@@ -39,9 +39,12 @@ try {
       const { cds } = /** @type {any} */ (window)
       cds.stage.resize({ sharp: level, samples: 2, clear: true })
       cds.wake()
+      // Without a card the canvas takes the new size, which wipes it until the next picture: that one is waited for, however late.
+      const picture = () => new Promise((then) => requestAnimationFrame(then))
+      await picture()
       for (let n = 0; n < more; n++) {
-        await new Promise((then) => requestAnimationFrame(then))
         cds.wake()
+        await picture()
       }
       await new Promise((then) => setTimeout(then, ms))
     }, LEVELS[(i * 2 + 1) % LEVELS.length], (i % 2) * 6, (i * 37) % 120)
