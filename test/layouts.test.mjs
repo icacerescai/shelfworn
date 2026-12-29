@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { albumAt, CLOSE_UP, lensAt, lensFor, only, plasticTrip, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, viewOf, windowOn } from '../src/layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensFor, only, plasticTrip, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, restTurn, viewOf, windowOn } from '../src/layouts.js'
 import { VIEWS as ALL } from '../src/views/index.js'
 import { along } from '../src/views/pose.js'
 
@@ -202,4 +202,57 @@ test('on a phone on its side the case takes most of the height, clear of the men
     assert.ok(13.4 / (high * aspect * -REST.open.z) < 0.88, `open it goes under the button at ${aspect}`)
   }
   for (const aspect of [0.5, 1, 16 / 9, 21 / 9]) assert.equal(restIn(aspect).lens, CLOSE_UP)
+})
+
+/** Where the open pair is in the window, in shares of it. @param {number} aspect @param {boolean} phone @param {import('../src/views/pose.js').Free} [free] */
+function pairIn(aspect, phone, free) {
+  const { lens, wide, roll, y } = restIn(aspect, phone, free)
+  const half = Math.tan((lensFor(lens, aspect, wide) * Math.PI) / 360)
+  const seen = [-19.8, 7.1].flatMap((a) => [-6.25, 6.25].flatMap((b) => [-0.63, 0.63].map((c) => new Vector3(a + REST.open.x, b, c).applyQuaternion(restTurn(1, roll)).add(new Vector3(REST.shut.x, y, REST.open.z)))))
+  const [xs, ys] = [seen.map((p) => (1 + p.x / -p.z / half / aspect) / 2), seen.map((p) => (1 - p.y / -p.z / half) / 2)]
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
+}
+
+test('an open case is as large as the buttons let it on a phone held upright, and larger when some of them leave', () => {
+  const free = (/** @type {number} */ height, /** @type {number} */ top) => ({ top: top / height, bottom: (height - 78) / height, across: 0.9, air: 8 / height })
+  for (const [width, height] of [[360, 640], [360, 800], [393, 873], [412, 915], [360, 880], [800, 1280]]) {
+    const [now, less, was] = [pairIn(width / height, true, free(height, 84)), pairIn(width / height, true, free(height, 32)), pairIn(width / height, true)]
+    for (const [at, top] of /** @type {const} */ ([[now, 84], [less, 32]])) {
+      assert.ok(at.top * height > top + 7.5 && at.bottom * height < height - 85.5, `${width}x${height}: from ${at.top * height} to ${at.bottom * height}`)
+      assert.ok(at.right - at.left <= 0.9 + 1e-6 && at.left > 0.04 && at.right < 0.96, 'with air at its sides')
+    }
+    assert.ok(now.right - now.left > was.right - was.left && less.right - less.left >= now.right - now.left - 1e-9, `${width}x${height}: it grows`)
+  }
+  const wide = (/** @type {number} */ top) => { const at = pairIn(393 / 873, true, free(873, top)); return (at.right - at.left) * 900 }
+  assert.ok(Math.abs(wide(84) - 735) < 12, `of 900 pixels it takes ${wide(84)}`)
+  assert.ok(Math.abs(wide(32) - 788) < 12, `and ${wide(32)} without help and menu`)
+})
+
+test('with little room an open case is never smaller than it was, and in a wide window it keeps a table round it', () => {
+  for (const aspect of [16 / 9, 20 / 9]) assert.deepEqual(restIn(aspect, true, { top: 0.21, bottom: 0.8, across: 0.9, air: 0.02 }), restIn(aspect, true))
+  // Nor larger than a low telephone's buttons, which do not get smaller with it, let it be.
+  const low = restIn(20 / 9, true, { top: 0.26, bottom: 0.76, across: 0.9, air: 0.025 }, false, 320)
+  assert.deepEqual(low, restIn(20 / 9, true, undefined, false, 320))
+  assert.ok(low.lens > restIn(20 / 9, true).lens)
+  for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
+    const [at, was] = [pairIn(aspect, false, { top: 0.1, bottom: 0.9, across: 0.72, air: 0.04 }), pairIn(aspect, false)]
+    assert.ok(at.right - at.left > was.right - was.left && at.right - at.left <= 0.7201 && at.top > 0.139 && at.bottom < 0.861, JSON.stringify(at))
+    // The lid opens without the case in the hand having changed.
+    const [a, b] = [restIn(aspect, false, { top: 0.1, bottom: 0.9, across: 0.72, air: 0.04 }), restIn(aspect)]
+    near(lensFor(a.lens, aspect, a.shut), lensFor(b.lens, aspect, b.shut), 1e-9, 'shut it is as large as it was')
+  }
+})
+
+test('the disc on the tray that swings out of a case of two is whole on a phone, whatever is free', () => {
+  for (const [width, height] of [[360, 800], [393, 873], [412, 915]]) {
+    for (const top of [84, 32]) {
+      const { lens, wide, roll, y } = restIn(width / height, true, { top: top / height, bottom: (height - 78) / height, across: 0.9, air: 8 / height }, true)
+      const half = Math.tan((lensFor(lens, width / height, wide) * Math.PI) / 360) * (width / height)
+      for (const swing of [0.33, 0.5]) for (let a = 0; a < 6.28; a += 0.1) {
+        const away = 7.08 + 5.65 * Math.cos(a)
+        const p = new Vector3(-6.35 + away * Math.cos(swing * Math.PI) + REST.open.x, 5.65 * Math.sin(a), away * Math.sin(swing * Math.PI)).applyQuaternion(restTurn(1, roll)).add(new Vector3(REST.shut.x, y, REST.open.z))
+        assert.ok(Math.abs(p.x / p.z / half) < 0.91, `${width}x${height}: at ${p.x / -p.z / half}`)
+      }
+    }
+  }
 })

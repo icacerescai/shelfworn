@@ -42,7 +42,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 #views, #media, #close-up, #fresh, #more, #help-button, #surprise { transition: opacity var(--comes), display var(--goes) allow-discrete; }
 .quiet :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise) { opacity: 0; }
 :is(.quiet, .coming) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise) { pointer-events: none; }
-/* What is out, made bigger on a telephone, has reached them: src/main.js, makeRoom. */
+/* What is out, made bigger on a telephone, has reached them: src/main.js, uncover. */
 :is(#more, #help-button, #fresh, #close-up button).aside { opacity: 0 !important; visibility: hidden; pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { #views, #media, #close-up, #fresh, #more, #help-button, #surprise { transition: none !important; } }
 .quiet #stage { cursor: none; }

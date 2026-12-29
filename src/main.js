@@ -6,7 +6,7 @@ import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
-import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
+import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
@@ -288,6 +288,7 @@ let [LIST_PRINT, CLOSE_PRINT] = printsFor(light)
 let values = valuesOf(video, stage.card, weak)
 /** The levels of quality it moves along. Away from the PC the page has its own. @type {import('./quality.js').Level[]} */
 let levels = away ? handheld ? PHONE : LIGHT : ladder(values).map((level) => video.preset === 'auto' ? level : { ...level, fullSize: true })
+if (query.has('plastic')) stage.sample(Number(query.get('plastic'))) // SAMPLE
 /** For the tools: `?sharp=1.25` draws always the same. */
 const fixed = query.has('sharp') ? { ...levels[0], sharp: Number(query.get('sharp')) } : null
 /** Quality stepping and starting level for the current video settings. */
@@ -386,8 +387,11 @@ let making = 0
 
 /** @type {(album: Album, how: { least: number, most: number, label: number, skin: import('./skin.js').Skin, keeps?: boolean, sum?: number, unseen?: boolean, of?: string }, glimpsed?: (glimpse: import('./glimpses.js').Glimpse | null) => void) => Promise<import('./kept.js').Prints & { blind: boolean, same?: boolean, took: Record<string, number> }>} */
 const paint = painters.order
-/** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number] }>} */
-const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld })
+/** SAMPLE: see src/samples-list.js. */
+const SAMPLE = { how: Number(query.get('list') ?? 0), from: Number(query.get('from') ?? 0) }
+const isSplitList = (/** @type {List['tracks']} */ tracks) => discsOf(tracks).length > 1
+/** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], vivid: [number, number, number], layout?: any }>} */
+const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld, sample: SAMPLE.how && !isSplitList(tracks) ? SAMPLE : null })
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
 
@@ -688,7 +692,7 @@ const giveChances = () => things().forEach(({ id }) => {
 giveChances()
 /**
  * The track list inside the lid. `lit`: the line that sounds, the one that did, the one under the hand.
- * @typedef {{ tracks: import('./players/direct.js').Track[], layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
+ * @typedef {{ tracks: import('./players/direct.js').Track[], whole?: boolean, layout: import('./tracklist.js').Layout, lengths: number[], ink: import('three').Texture,
  *   wide: number, vivid: [number, number, number], mark: number, lit: { row: number, rect: import('./tracklist.js').Row | null, amount: number }[], over: number }} List `over`: the line under the hand, or the keyboard
  * @typedef {{ album: Album, slot: number | null, out: number, outSpeed: number, asked: boolean, finer: Partial<Skin> | null, kept?: { yaw: number, pitch: number, low: number } | null, list: List | null, listing?: boolean, yaw: number, pitch: number, dyaw: number, dpitch: number,
  *   open: number, openSpeed: number, opening: boolean, reading: number, words: number, gone: number }} Chosen `gone`: how much less it is seen, as another comes through where it is; `slot`: its place on the shelf, null when it has none there; `out`: how far it is from there, 0, to the hand, 1; `asked`: its finer print and its list are on their way, or there; `reading`: how far it has gone to leave room for the lyrics; `words`: how much of them there is
@@ -1337,6 +1341,7 @@ function step(/** @type {number} */ dt) {
     if (zoom.toZ <= 1) zoomRest()
   }
   const goal = c.opening ? 1 : 0
+  if (makeRoom(dt)) moving = true
   moving ||= c.open !== goal
   ;[c.open, c.openSpeed] = restful.matches ? [goal, 0] : come(c.open, c.openSpeed, goal, dt, PACE.lid)
   if (!restful.matches && !hand.down && Math.abs(c.dyaw) + Math.abs(c.dpitch) > 0.002) {
@@ -1406,6 +1411,44 @@ function controlsTop() {
   const tops = [...$('close-up').querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect().top)
   return tops.length ? Math.min(...tops) : Infinity
 }
+/**
+ * What the buttons leave of the window for a case that is open: between those over it and those under it. Of a PC's large window
+ * it does not take all, or there would be no table round it. @returns {import('./views/pose.js').Free}
+ */
+function freeNow() {
+  const high = canvas.clientHeight || 1
+  const bar = parseFloat(document.documentElement.style.getPropertyValue('--android-inset-top')) || 0
+  const over = Math.max(bar, ...['more', 'help-button'].map((id) => $(id)?.getBoundingClientRect()).filter((r) => r?.height).map((r) => r.bottom))
+  const under = Math.min(high, controlsTop())
+  return { top: over / high, bottom: under / high, ...(touched ? { across: 0.9, air: 8 / high } : { across: 0.72, air: 0.04 }) }
+}
+/** As it was last seen, for asking the page at each picture would have it laid out each time; and where the case has got to on its way there. @type {import('./views/pose.js').Free | undefined} */
+let spared
+/** @type {import('./views/pose.js').Free | undefined} */
+let free
+/** How a case that is out is shown in the window as it is now. @param {Album} [album] */
+const restNow = (album) => restIn(aspect(), handheld, free, Boolean(album && isDouble(album)), canvas.clientHeight || undefined)
+/** A button that comes or goes gives the case less room or more, and it goes there softly. */
+function seeRoom() {
+  if (spared) return
+  free = spared = freeNow()
+  const again = () => {
+    spared = freeNow()
+    wake()
+  }
+  const rooms = new ResizeObserver(again)
+  // The bars of the telephone and of the browser move them and leave them as large as they were.
+  new MutationObserver(again).observe(document.documentElement, { attributeFilter: ['style'] })
+  for (const id of ['more', 'help-button', 'back', 'play']) if ($(id)) rooms.observe($(id))
+}
+/** @param {number} dt @returns {boolean} whether it still goes */
+function makeRoom(dt) {
+  if (!free || !spared || free === spared) return false
+  const [top, bottom] = /** @type {const} */ ([[free.top, spared.top], [free.bottom, spared.bottom]]).map(([a, b]) => a + (b - a) * (1 - Math.exp(-dt * 9)))
+  const there = restful.matches || !state.chosen?.open || Math.abs(top - spared.top) + Math.abs(bottom - spared.bottom) < 0.0005
+  free = there ? spared : { ...spared, top, bottom }
+  return !there
+}
 let clearing = false
 /**
  * A case turned by hand goes no lower behind the buttons than it was: what is not allowed is given up, first for one of its two
@@ -1467,10 +1510,10 @@ const eased = (t) => t * t * (3 - 2 * t)
 function placeOut(c, fov) {
   const skin = skinOf(c.album) ?? meanwhile(c.album)
   const { open: o, out: k } = c
-  const { tall, roll, y, up, lens } = restIn(aspect(), handheld, canvas.clientHeight || undefined)
+  const { tall, roll, y, up, lens } = restNow(c.album)
   const place = withWords({
     position: new Vector3(REST.shut.x, mixed(up, y, o), REST.shut.z + (REST.open.z - REST.shut.z) * o),
-    quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
+    quaternion: restTurn(o, roll, c.pitch, c.yaw),
     skin: near.get(c.album.id)?.skin ?? { ...skin, ...c.finer, ...(c.finer ? { front: c.finer.front, print2: c.finer.print2 } : {}) },
     open: o,
     ...discsFor(c.album, discOf(c.album.id).spin + roll * o, o), // what is on the disc stays upright
@@ -1575,7 +1618,7 @@ function arrange() {
     // As far back as it has to be for none to stand in front of it.
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
     const behind = (/** @type {number} */ depth) => Math.max(20, nearest - depth + 14)
-    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restIn(aspect(), handheld, canvas.clientHeight || undefined).lens) - standBack(fov)) : 0)
+    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restNow(c?.album).lens) - standBack(fov)) : 0)
   }
   /** @param {(typeof inReach)[number]} each @param {number} [since] */
   function poseOf(each, since) {
@@ -1624,7 +1667,7 @@ function seenNow() {
   const shelf = shelfView()
   const c = state.chosen ?? state.back[0]
   if (!c || !state.near) return shelf
-  const rest = restIn(aspect(), handheld, canvas.clientHeight || undefined)
+  const rest = restNow(c.album)
   const { z, x, y } = state.chosen ? zoom : other
   const [k, lens] = [state.near > DARK ? 1 : state.near, mixed(rest.lens, CLOSE_UP, c.reading)]
   // By how much more the narrow window sees, which is what the eye sees change.
@@ -1658,7 +1701,7 @@ const REACHES = -3
 const CLEARS = 6
 /** Pixels from one point looked at to the next: a case has no corner so thin that it fits between two. */
 const APART = 14
-function makeRoom() {
+function uncover() {
   if (!handheld) return
   const closer = state.chosen ? zoom.z : inHand() ? comics?.closeness() ?? 1 : 1
   const out = closer > 1.001 ? placed[state.chosen ? 0 : slots.findIndex((slot) => comics?.isOut(slot))] : undefined
@@ -1693,7 +1736,7 @@ function render(onlyDiscs = false) {
     const view = seenNow()
     stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
-  if (!onlyDiscs) makeRoom()
+  if (!onlyDiscs) uncover()
   glass.draw(state.scroll - state.goal)
   if (placed.length && !covered) dress()
   if (onlyDiscs) return
@@ -1999,6 +2042,7 @@ function controls() {
   $('play').hidden = !c?.opening
   $('read').hidden = !volume
   $('disc-pad-hint').hidden = !(c?.opening && isDouble(c.album))
+  if (c) seeRoom()
   for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view))
   drawMedia()
   const picks = words[`surprise_${collection}`]
@@ -2167,7 +2211,7 @@ async function printList(c) {
     if (state.chosen === c && c.opening) notices.wrong('list', () => words.list_failed)
     return
   }
-  const { ink, lengths, vivid } = await paintList(c.album, tracks)
+  const { ink, lengths, vivid, layout } = await paintList(c.album, tracks)
   const sheet = maskTexture(ink, stage.anisotropy)
   // On a phone after the case has come: under its lid nobody misses it, and its texture is the largest.
   if (handheld && !c.opening) await new Promise((resolve) => setTimeout(resolve, 900))
@@ -2177,7 +2221,7 @@ async function printList(c) {
     return sheet.dispose()
   }
   const none = () => ({ row: -1, rect: null, amount: 0 })
-  c.list = { tracks, layout: listLayout(tracks.length, discsOf(tracks).map((d) => d.count), handheld), lengths, ink: sheet, wide: 1408, vivid, mark: 0, lit: [none(), none(), none()], over: -1 }
+  c.list = { tracks, whole: SAMPLE.how === 3 && Boolean(layout), layout: layout ?? listLayout(tracks.length, discsOf(tracks).map((d) => d.count), handheld), lengths, ink: sheet, wide: 1408, vivid, mark: 0, lit: [none(), none(), none()], over: -1 }
   tellQuiet(c)
   wake()
 }
@@ -3596,6 +3640,7 @@ $('play').addEventListener('click', playOrPause)
 let still = 0
 /** The window changed its size, or its screen. Its shape is followed at once; the buffers wait until it is still. */
 function reshape() {
+  if (spared) free = spared = freeNow()
   stage.reshape()
   // A window of another shape may go farther, or not as far.
   if (zoom.toZ <= 1 && restingSize() !== zoom.toZ) zoomRest(true)

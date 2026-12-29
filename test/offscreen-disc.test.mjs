@@ -71,7 +71,7 @@ function installPage() {
       this.id = id
       this.attrs = new Map()
       this.dataset = {}
-      this.style = { setProperty() {}, removeProperty() {}, transform: '' }
+      this.style = { setProperty() {}, getPropertyValue: () => '', removeProperty() {}, transform: '' }
       this.children = /** @type {any[]} */ ([])
       /** @type {any} */
       this.parentElement = null

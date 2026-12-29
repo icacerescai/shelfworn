@@ -1,7 +1,8 @@
 // With something out of the shelf, what is over it is only what it is used with. The die, which is for choosing from the
 // shelf, fades out as a disc, a comic or a book is taken out and comes back as it is put back, also when it is read; and on
 // the screens of telephones no button lies over the case, shut or open, as it comes or made bigger with the fingers. The buttons
-// it reaches then go away, and a touch of the bottom edge puts it back to its size with the menu in sight.
+// it reaches then go away, and a touch of the bottom edge puts it back to its size with the menu in sight. As the telephone's
+// own bars go, for the whole screen, an open case takes the room they leave.
 //
 //   node tools/over-case.mjs [--gpu] [--shots folder]
 import assert from 'node:assert/strict'
@@ -110,6 +111,22 @@ function eyes(page) {
       })
       if (!back.found || !back.out || (away && Math.abs(back.size - 1) > 0.001)) bad.push(`${when}: a touch of the bottom edge does not bring the menu: ${JSON.stringify(back)}`)
     },
+    /**
+     * The bars of the telephone come and go with the whole screen: they move the buttons, and the window is as large as it was. An open
+     * case, held upright, gives way to them and takes the room again. @param {string} what
+     */
+    async bars(what) {
+      /** @type {number[]} */
+      const tall = []
+      for (const bar of [0, 60, 0]) {
+        await page.evaluate((bar) => document.documentElement.style.setProperty('--android-inset-top', `${bar}px`), bar)
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await rests()
+        tall.push(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); const [, low, , high] = cds.stage.extent(cds.placed().slice(0, 1)); return Math.round(((high - low) / 2) * innerHeight) }))
+        await at.over(`${what}, open, with a bar of ${bar}`, true)
+      }
+      if (!(tall[1] < tall[0] - 10 && Math.abs(tall[2] - tall[0]) < 3)) bad.push(`${what}, open: the bars come and go and it is ${tall.join(', ')} high`)
+    },
     /** @param {number} width @param {number} height */
     async size(width, height) {
       await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
@@ -162,6 +179,7 @@ function eyes(page) {
         }
         await at.size(WIDTH, HEIGHT)
       }
+      await at.bars(what)
       await at.die(`${what} open`, false)
       await page.evaluate(() => { const w = /** @type {any} */ (window); w.ran.splice(0); w.cds.leave() })
       await at.until('!cds.state.chosen && cds.state.near < 0.01')
@@ -216,5 +234,6 @@ assert.deepEqual(bad, [])
 assert.ok(menusAway, 'made bigger, no case came near the menu')
 step('the die goes as a disc or a comic is taken out, is not over an open one, and comes back as it is put back')
 step(`no button lies over a case on ${SIZES.length} screens of telephones, shut or open, with one disc and with two`)
+step('an open case gives way to the bars of the telephone, and takes the room as they go')
 step('nor over one made bigger, and a touch of the bottom edge brings the menu back')
 process.exit()
