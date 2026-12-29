@@ -131,7 +131,7 @@ export function write(language, support, artists, thanks = latestThanks) {
   const give = primarySupportUrl
     ? extSupport(primarySupportUrl, fourthwallUrl ? says.support_card_paypal : says.donate, 'main')
     : main(null, says.donate, says.soon)
-  // Everything goes to the one place that asks for no account; the other is there for who already has one.
+  // Everything goes to Fourthwall; GitHub Sponsors is there for who prefers it.
   const alsoGithub = fourthwallUrl && sponsorsUrl ? extSupport(sponsorsUrl, says.support_github, 'act') : null
   const repo = support.links.source ? make('a', { href: support.links.source, class: 'main side', target: '_blank', rel: 'noopener' }, says.github) : null
   const issuesUrl = support.links.issues ?? (support.links.source ? `${support.links.source}/issues/new` : null)

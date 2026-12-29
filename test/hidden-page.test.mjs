@@ -282,7 +282,7 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
                   renderer: { getContext: () => ({}), domElement: globalThis.__A3_HOOKS.stageEl, resetState() {} },
                   card: 'Test', modest: true,
                   compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
-                  resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
+                  resize: () => true, reshape() {}, canRest: () => false, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,
                   draw(cases, _view, turned) { globalThis.__A3_HOOKS.onStageDraw(cases, turned) }

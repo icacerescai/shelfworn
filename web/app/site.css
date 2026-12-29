@@ -1,4 +1,5 @@
 @import '../../public/style.css';
+@import './beat.css';
 
 @font-face { font-family: 'Schibsted Grotesk'; src: url('/static/font/schibsted-grotesk.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 :root {
@@ -35,8 +36,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #enter:focus-visible { outline: none; }
 #enter:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
 /* The brand's own pink piece: lying 7 degrees up, tactile 3D lower lip, calm alive beat, answering like a key anywhere on the page. */
-.box { position: relative; display: grid; place-items: center; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(0 0 0 / 0.55); transform: rotate(-7deg); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
-#enter .box { animation: door-beat 3.2s ease-in-out infinite; }
+.box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(0 0 0 / 0.55); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
 #enter .box-word { color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; transition: opacity 0.09s; }
 #enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(0 0 0 / 0.55); }
 #enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(0 0 0 / 0.5); }
@@ -49,7 +49,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #own-shelf { position: fixed; z-index: 2; left: 50%; bottom: calc(1.5rem + var(--bottom)); translate: -50% 0; display: grid; place-items: center; min-height: 2.75rem; padding: 0.5rem 1rem; color: var(--cream); font-size: clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem); text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; transition: opacity 0.14s; }
 #door.gone #own-shelf { opacity: 0; pointer-events: none; }
 .arriving #own-shelf { visibility: hidden; }
-@keyframes door-beat { 0%, 100% { transform: rotate(-7deg) scale(1); } 45% { transform: rotate(-7deg) scale(1.038); } }
 
 /* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */
 #door-sound { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); right: calc(var(--side) - 0.7rem); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--ash); cursor: pointer; transition: color 0.2s, opacity 0.14s; }
@@ -269,4 +268,4 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px #6a6072; }
 .reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 
-@media (prefers-reduced-motion: reduce) { #enter .box { animation: none; } #enter-what { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #enter-what { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }

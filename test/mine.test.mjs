@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { test } from 'node:test'
 import { WORDS } from '../src/words.js'
+import { oneSource } from '../web/mine/build.mjs'
 import { MINE } from '../web/mine/says.js'
 import { HEADERS, policyFor } from '../web/tools/serve.mjs'
 
@@ -29,4 +30,11 @@ test('only the page of a person\'s own shelf has a policy of its own, and none l
 test('the rules for Caddy are the ones it was tried with', async () => {
   const notes = await readFile(new URL('../web/README.md', import.meta.url), 'utf8')
   for (const path of ['/mine/', '/mine/ABCD1234/app.html', '/mine/ABCD1234/library.js']) assert.ok(notes.includes(`Content-Security-Policy "${policyFor(path)}"`), path)
+})
+
+test('the shelf of the web is made of the app as it is, and of no copy', async () => {
+  const { size } = await stat(new URL('../src/main.js', import.meta.url))
+  await oneSource({ 'src/main.js': { bytes: size }, 'web/mine/app.js': { bytes: 1 }, 'node_modules/three/build/three.module.js': { bytes: 1 } })
+  await assert.rejects(oneSource({ 'src/main.js': { bytes: size + 1 } }), /changes src\/main\.js/)
+  for (const path of ['web/mine/main.js', 'web/app/engine/stage.js', 'dist/src/main.js', '../old/src/main.js']) await assert.rejects(oneSource({ [path]: { bytes: 1 } }), /is not the app's/, path)
 })

@@ -21,8 +21,8 @@ test('the support line and address in every language', () => {
   assert.equal(SUPPORT, 'https://shelfworn-shop.fourthwall.com/')
   assert.deepEqual(Object.keys(WORDS).sort(), ['en', 'es'])
   for (const [language, says, link] of /** @type {[import('../src/words.js').Language, string, string][]} */ ([
-    ['en', 'Shelfworn is free. If it keeps you company, you can support it.', 'Support Shelfworn'],
-    ['es', 'Shelfworn es gratis. Si te acompaña, podés apoyarla.', 'Apoyar Shelfworn']
+    ['en', 'If it keeps you company, you can support it.', 'Support Shelfworn'],
+    ['es', 'Si te acompaña, podés apoyarla.', 'Apoyar Shelfworn']
   ])) {
     assert.equal(WORDS[language].set_support_says, says)
     assert.equal(WORDS[language].menu_support_row, link)

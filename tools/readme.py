@@ -502,7 +502,7 @@ def hero(theme):
 
 
 # ---------------------------------------------------------------- the views, as in src/views/
-NAMES = {'en': ['Cascade', 'Wave', 'Shelf', 'Arc', 'Crate', 'Floor'], 'es': ['Cascada', 'Ola', 'Estante', 'Arco', 'Batea', 'Piso']}
+NAMES = {'en': ['Cascade', 'Wave', 'Shelf', 'Arc', 'Crate', 'Floor'], 'es': ['Cascada', 'Ola', 'Estante', 'Arco', 'Cajón', 'Sueltos']}
 WAVE = ([-20.5, -11.4, -6.6, -2.5, 1.6, 3.9, 7.4, 10.4, 13.2], [20.5, 13.6, 8.7, 5.2, 1.9, -4.4, -6.9, -10.2, -13.6], [-41, -42, -42.2, -42.9, -45.3, -49, -54, -58, -62],
         [-40, -39, -38, -36, -39, -44, -42, -40, -40], [-36, -36, -36, -36, -40, -42, -40, -38, -38], [-44, -28, -11, 5, 26, 46, 62, 76, 90])
 ARC = ([-53, -34.6, -17.5, -.25, 16.2, 31], [-15, -9.4, -4.9, .4, 5.2, 11], [-64, -57, -47.8, -33, -32.5, -38], [-20, -24, -28, -37, -29, -24], [22, 9, -7, -30, -53, -72], [2, 2, 1, -3, 0, 2])
@@ -735,7 +735,7 @@ MIXED_VIEWS = [
 def views(theme, lang):
     each = 2.8
     p = Picture(760, 430, round(each * 6, 1), each * 3 + 1, {'en': 'CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor.',
-                                                           'es': 'CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Arco, Batea y Piso.'}[lang], theme, True)
+                                                           'es': 'CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Arco, Cajón y Sueltos.'}[lang], theme, True)
     p.near = .9
     for o in range(5, -6, -1):  # the farthest first
         media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]
