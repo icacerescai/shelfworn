@@ -88,6 +88,7 @@ export const PARTS = {
     'node tools/comics/apart.mjs',
     // What a cover shows is what was printed on it.
     'node tools/comics/print.mjs',
+    'node tools/comics/soft.mjs light soft --only comic,novel',
     'node tools/bare-prints.mjs'
   ],
   // The shelf is there though the telephone was asleep while it was made.

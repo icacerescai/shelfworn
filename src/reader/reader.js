@@ -26,6 +26,7 @@ const OPEN_ONE = 0.22 // and beside a single page on a narrow screen
 const AIR = 0.975 // of the screen's height that two pages take: a page that is lifted needs somewhere to go
 const BAR = 3500 // milliseconds that the bar stays
 const LIMP = -0.26 // how much later the corner of soft paper goes that is not held
+const BESIDE = 120 // milliseconds that the first page waits for the one beside it
 const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
 /** What this device can do is known once, and holds for the next volume. */
 const pace = createPace()
@@ -87,6 +88,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   let lasted = 0.016
   /** `first`: there is no page to read yet. The reader is not seen, and nothing is done with it but to go back. */
   let [first, ended] = [true, false]
+  /** `alone`: it comes without the page beside it, which was waited for long enough. */
+  let [waits, alone] = [0, false]
   /** The question of which way it is read, while it is on the screen. @type {HTMLElement | null} */
   let asks = null
 
@@ -254,10 +257,17 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     keep()
     if (!stack.fanning()) number.hidden = true
     // A page that cannot be opened is said, and not waited for.
-    if (first && (pages.print(seenNow()[0]) || pages.failed(seenNow()[0]))) {
-      first = false
-      root.classList.add('open')
+    const there = (/** @type {number} */ n) => pages.print(n) || pages.failed(n)
+    if (!first || !there(seenNow()[0])) return
+    // Over the volume, which has both, the one beside it would be a dark gap until it came. It is waited for a little, and
+    // no more: in a large PDF it can be long.
+    if (!seenNow().every(there) && !alone) {
+      waits ||= window.setTimeout(() => { alone = true; wake() }, BESIDE)
+      return
     }
+    clearTimeout(waits)
+    first = false
+    root.classList.add('open')
   }
   let kept = -1
   function keep() {
