@@ -46,6 +46,11 @@ try {
         await page.evaluate(() => /** @type {HTMLElement | null} */ (document.querySelector('.comic-ask .ways button:last-child'))?.click())
         await until('cds.comics.holds() === "reading" && cds.comics.reader()?.state().ready')
         await wait(600)
+        // Past the cover, for its paper to be seen.
+        for (let n = 0; n < 2; n++) {
+          await page.keyboard.press('ArrowRight')
+          await wait(1500)
+        }
       }
       await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(20000))
       await wait(900)
