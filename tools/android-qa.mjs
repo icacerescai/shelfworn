@@ -515,7 +515,9 @@ try {
     }
     /** What Android does with it: the switch, a swipe, going back, the keyboard, another window and the next start. */
     async function fullScreen() {
-      await shell('cmd overlay disable com.android.internal.systemui.navbar.threebutton; cmd overlay enable com.android.internal.systemui.navbar.gestural; cmd overlay enable com.android.internal.display.cutout.emulation.hole; settings put secure show_ime_with_hard_keyboard 1; settings put secure immersive_mode_confirmations confirmed')
+      // A notch in the middle of the edge: what is over it is what comes nearest to a case. `hole` has it in a corner.
+      const way = 'tall'
+      await shell(`cmd overlay disable com.android.internal.systemui.navbar.threebutton; cmd overlay enable com.android.internal.systemui.navbar.gestural; cmd overlay enable com.android.internal.display.cutout.emulation.${way}; settings put secure show_ime_with_hard_keyboard 1; settings put secure immersive_mode_confirmations confirmed`)
       await wait(5000)
       await again()
       await page(() => /** @type {any} */ (window).cds.tutorial?.skip())
@@ -537,7 +539,7 @@ try {
         await shell('input text shelf')
         await wait(800)
         const got = await page(() => ({ left: Math.round(visualViewport?.height ?? 0), of: innerHeight, value: /** @type {HTMLInputElement} */ (document.getElementById('qa-box')).value }))
-        await shot(`full-keyboard-${await bars() ? 'bars' : 'whole'}`)
+        await shot(`full-keyboard-${await page('shelfworn.full.on') ? 'whole' : 'bars'}`)
         await shell('input keyevent 4')
         await until(async () => !/mInputShown=true/.test(await shell('dumpsys input_method')), 'the keyboard, gone', 10000).catch(() => {})
         await page(() => document.getElementById('qa-box')?.remove())
@@ -551,7 +553,7 @@ try {
       const inset = () => page("['top', 'right', 'bottom', 'left'].map((side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--android-inset-${side}`)))")
       const clear = await inset()
       holds(clear[0] * (await page('devicePixelRatio')) >= hole[3] - 1 && clear[2] === 0, `the page knows of the camera, and of no bar: ${clear}`)
-      await shell('input swipe 360 2 360 500 200')
+      await shell('input swipe 360 2 360 140 150')
       const came = await until(bars, 'the bars', 2500).catch(() => false)
       await shot('full-swipe')
       const moved = await inset()
@@ -665,8 +667,8 @@ try {
         await shot(`${file}-lyrics`)
         if (whole) {
           await page(() => { const { cds } = /** @type {any} */ (window); if (localStorage.getItem('lyrics') === 'on') cds.toggleLyrics() })
-          for (const open of [true, false]) {
-            if (!open) await page(() => /** @type {any} */ (window).cds.toggleLid())
+          for (const open of [false, true]) {
+            if (open) await page(() => /** @type {any} */ (window).cds.toggleLid())
             await wait(4000)
             const on = await page((/** @type {number[]} */ [a, b, c, d]) => {
               const { cds } = /** @type {any} */ (window)
