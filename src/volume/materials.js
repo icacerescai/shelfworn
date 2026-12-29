@@ -5,6 +5,7 @@
 // bend the light. Without it, for a telephone's shelf, the same lights are read once and there is nothing smaller than a pixel.
 import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2 } from 'three'
 import { seeded } from '../art.js'
+import { BOW } from './soft.js'
 
 const VERTEX = /* glsl */ `
 attribute float aBend;   // from the spine, 0, to the free edge, 1; from 2 on, the card's cut edge, and from 4 on, its inner side
@@ -26,6 +27,9 @@ varying vec3 vWorld;
 varying vec2 vUv;
 varying vec3 vLocal;
 varying float vBend;
+#ifdef SOFT
+${BOW}
+#endif
 void main() {
   vUv = uv;
   vBend = aBend;
@@ -38,6 +42,9 @@ void main() {
     nor = normalize(nor + vec3(uOpenSign * cos(bend * 3.14159265) * 3.14159265 * uFlex * 0.085, 0.0, 0.0));
   }
   vLocal = pos;
+#ifdef SOFT
+  if (abs(uBow.x) > 0.0005) bow(pos, nor, -uOpenSign);
+#endif
   // When MSAA is off, expand boundary edges outward by ~0.85 px in local space and shift vUv at the
   // exact same slope so fwidth(vUv) yields exact signed pixel distance to the true geometric edge.
   if (uSoftPad > 0.001 && dot(aPad, aPad) > 0.001) {
@@ -333,6 +340,10 @@ uniform float uGutterSide;
 uniform float uFlatness;
 uniform vec3 uBlock;
 uniform float uSoftPad;
+#ifdef SOFT
+uniform sampler2D uGrain;
+uniform vec4 uStock;     // the tone of the paper, and how much of it stays on a page that lies flat
+#endif
 void main() {
   vec2 uvTex = clamp(vUv, 0.0, 1.0);
   vec3 n = normalize(vNormalWorld);
@@ -350,6 +361,9 @@ void main() {
   float sheet = (col.g - 0.72) * 1.45;
   n = normalize(n + vec3(0.0, 0.0, 1.0) * sheet);
 #endif
+#ifdef SOFT
+  col *= uStock.rgb;
+#endif
   col *= 0.80 * lit * (falls(n) * 0.92 + 0.12);
   if (uSoftPad > 0.001) {
     vec2 px = max(fwidth(vUv), vec2(1e-5));
@@ -363,6 +377,12 @@ void main() {
 #else
   float gutter = 1.0;
   if (abs(uGutterSide) > 0.5) gutter = 1.0 - 0.34 * exp(-(uGutterSide < 0.0 ? uvTex.x : 1.0 - uvTex.x) * 16.0) * (1.0 - 0.6 * uFlatness);
+#ifdef SOFT
+  // The paper has its tone where it is bare or has black on it, and not under colours. It goes as the page comes to lie flat, where the reader has it.
+  float goes = 1.0 - uFlatness, bare = 1.0 - smoothstep(0.05, 0.3, max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b)));
+  col *= mix(vec3(1.0), uStock.rgb, bare * max(goes, uStock.a)) * (1.0 + goes * (texture2D(uGrain, vLocal.xy * 0.42).b - 0.5) * 0.3);
+  gutter *= 1.0 - 0.3 * goes * exp(-(uGutterSide < 0.0 ? uvTex.x : 1.0 - uvTex.x) * 7.0);
+#endif
   col *= mix(falls(n) * 0.88 + 0.12, 1.0, uFlatness * 0.75) * gutter;
 #endif
   gl_FragColor = vec4(col, alpha);

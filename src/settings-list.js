@@ -102,7 +102,10 @@ export const SECTIONS = [
     { kind: 'slider', id: 'touchLevel', step: 0.01, name: word('menu_touch_volume'), value: ({ now }) => now.touchLevel, set: ({ page }, level) => page.touchVolume(level), says: ({ now }) => pct(now.touchLevel, now.language), off: ({ now }) => !now.touches }
   ] }] },
   { id: 'reading', icon: 'book', groups: [
-    { rows: tastes.map((r) => ({ ...r, shown: has('comics', 'books') })) },
+    { rows: [
+      ...tastes.map((r) => ({ ...r, shown: has('comics', 'books') })),
+      { kind: 'switch', id: 'cream', name: word('menu_cream'), value: ({ now }) => Boolean(now.cream), set: ({ page }, on) => page.paper?.(on), shown: has('comics', 'books') }
+    ] },
     { title: word('show_books'), rows: [
       {
         kind: 'steps', id: 'textSize', name: (at) => TEXT_WORDS[tongue(at)].size, says: (at) => `${text(at).size} px`, shown: has('books'),

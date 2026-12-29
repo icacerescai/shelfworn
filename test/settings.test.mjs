@@ -5,12 +5,12 @@ import { SECTIONS, rowsOf, settingsShown } from '../src/settings-list.js'
 import { WORDS } from '../src/words.js'
 import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 
-/** Everything the menu of 0.5.1 let somebody change or read, and where Settings has it. */
-const OF_051 = {
+/** Everything the menu of 0.5.1 let somebody change or read, and where Settings has it; and what came since. */
+const THERE = {
   general: ['language', 'unopened', 'folders', 'comicFolders'],
   appearance: ['skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'touchLevel'],
-  reading: ['light', 'sound', 'textSize', 'font', 'margin', 'theme'],
+  reading: ['light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'views', 'gestures', 'keys'],
   updates: ['updates'],
   support: ['supportSays', 'support'],
@@ -31,7 +31,7 @@ function pretend(state = now()) {
   const asked = []
   const note = (/** @type {string} */ name) => (/** @type {any[]} */ ...with_) => void asked.push([name, ...with_])
   const act = new Proxy({}, { get: (_, name) => note(`act.${String(name)}`) })
-  const page = /** @type {any} */ ({ act, now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), touchVolume: note('touchVolume'), speak: note('speak') })
+  const page = /** @type {any} */ ({ act, now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), speak: note('speak') })
   return { page, asked, at: (/** @type {'en' | 'es'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: 'pad', updates: true, fingers: true, keyboard: true }) }
 }
 const row = (/** @type {string} */ id) => {
@@ -40,14 +40,14 @@ const row = (/** @type {string} */ id) => {
   return /** @type {any} */ (found)
 }
 
-test('every setting of 0.5.1 is in Settings once, in its section', () => {
-  assert.deepEqual(Object.fromEntries(SECTIONS.map((s) => [s.id, rowsOf(s).map((r) => r.id)])), OF_051)
+test('every setting of 0.5.1, and what came since, is in Settings once, in its section', () => {
+  assert.deepEqual(Object.fromEntries(SECTIONS.map((s) => [s.id, rowsOf(s).map((r) => r.id)])), THERE)
 })
 
 test('with everything there, every row is seen, and has its words in both languages', () => {
   for (const language of /** @type {const} */ (['en', 'es'])) {
     const at = pretend().at(language)
-    assert.deepEqual(settingsShown(at).map((s) => s.id), Object.keys(OF_051))
+    assert.deepEqual(settingsShown(at).map((s) => s.id), Object.keys(THERE))
     for (const section of SECTIONS) {
       assert.ok(at.words[/** @type {'set_general'} */ (`set_${section.id}`)]?.trim(), section.id)
       for (const r of /** @type {any[]} */ (rowsOf(section))) {
@@ -97,6 +97,7 @@ test('each row says how it is, and asks the page for the change', () => {
     ['touchLevel', 0.2, 0.7, ['touchVolume', 0.2]],
     ['light', 0.1, 0.35, ['taste', 'light', 0.1]],
     ['sound', 0, 0.6, ['taste', 'sound', 0]],
+    ['cream', true, false, ['paper', true]],
     ['font', 'sans', 'serif', ['text', { font: 'sans' }]],
     ['margin', 'wide', 'medium', ['text', { margin: 'wide' }]],
     ['theme', 'dark', 'warm', ['text', { theme: 'dark' }]]

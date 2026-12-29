@@ -9,7 +9,7 @@ import { seeded } from '../art.js'
 /**
  * Shared contract across library, reader, and 3D volume.
  * `pages`: total page count (may be 0 / omitted when not known yet); `rtl`: right-to-left reading order (spine on the right); `at`: current page index from 0.
- * Optional `kind` says how it is sized and finished; `shape`, its cover's height by its width, how wide it is.
+ * Optional `hard` says that its cover is of boards; `kind`, how it is sized and finished; `shape`, its cover's height by its width, how wide it is.
  * @typedef {{
  *   id: string,
  *   series: string,
@@ -20,7 +20,8 @@ import { seeded } from '../art.js'
  *   at: number,
  *   author?: string,
  *   kind?: Kind,
- *   shape?: number
+ *   shape?: number,
+ *   hard?: boolean
  * }} Volume
  */
 
@@ -93,6 +94,9 @@ export const PAPER = /** @type {const} */ ({
   coated: { sheet: 0.0075, covers: 0.045 } // ~0.075 mm coated comic paper per sheet + 0.45 mm two covers
 })
 
+/** How much thicker the two covers are when they are of boards, in centimetres. */
+export const BOARDS = 0.2
+
 /** How much narrower or wider than usual a volume is, at most, for the shape of its cover. */
 const [NARROW, WIDE] = [0.8, 1.25]
 
@@ -124,26 +128,26 @@ export function kindOf(volume) {
 }
 
 /**
- * Binding style from page count: stapled fold for thin leaflets (< 60 pages), square glued spine from 60 pages onward.
- * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string }} volume
+ * Binding style from page count: stapled fold for thin leaflets (< 60 pages), square glued spine from 60 pages onward. Boards are never stapled.
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string, hard?: boolean }} volume
  * @returns {Binding}
  */
 export function bindingOf(volume) {
-  return bulkOf(volume) >= GLUED_PAGES ? 'glued' : 'stapled'
+  return volume.hard || bulkOf(volume) >= GLUED_PAGES ? 'glued' : 'stapled'
 }
 
 /**
  * Computes physical thickness in centimetres from the volume's paper stock and real leaf count (2 pages per sheet) plus two covers.
  * - Manga (uncoated ~0.115 mm/sheet + 0.5 mm covers): 4p -> 0.073 cm, 24p -> 0.188 cm, 60p -> 0.395 cm, 200p -> 1.200 cm, 450p -> 2.638 cm.
  * - Comic/Book (coated ~0.075 mm/sheet + 0.45 mm covers): 4p -> 0.060 cm, 24p -> 0.135 cm, 60p -> 0.270 cm, 200p -> 0.795 cm, 450p -> 1.733 cm.
- * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string }} volume
+ * @param {{ kind?: Kind, rtl?: boolean | null, pages?: number | null, mode?: string, hard?: boolean }} volume
  * @returns {number}
  */
 export function thicknessOf(volume) {
   const kind = kindOf(volume)
   const sheets = Math.max(1, Math.ceil(bulkOf(volume) / 2))
   const stock = kind === 'manga' ? PAPER.manga : PAPER.coated
-  return Number(clamp(stock.covers + sheets * stock.sheet, 0.05, 6.0).toFixed(4))
+  return Number(clamp(stock.covers + (volume.hard ? BOARDS : 0) + sheets * stock.sheet, 0.05, 6.0).toFixed(4))
 }
 
 /** Whether a volume's spine is wide enough for a readable name on it. @param {Pick<VolumeMetrics, 'binding' | 'thickness'>} m */
@@ -160,7 +164,7 @@ export function pageHalfDepthOf(m) {
  * For LTR (`rtl: false`), spine is on `-x` (left) and the front cover swings open towards `-x` (`openSign = -1`).
  * For RTL (`rtl: true`), spine is on `+x` (right) and the front cover swings open towards `+x` (`openSign = +1`).
  * As wide as its own cover is, within what books are: nothing of it is cut off nor stretched.
- * @param {Pick<Volume, 'id' | 'kind' | 'rtl' | 'pages' | 'shape'>} volume
+ * @param {Pick<Volume, 'id' | 'kind' | 'rtl' | 'pages' | 'shape' | 'hard'>} volume
  * @returns {VolumeMetrics}
  */
 export function metricsOf(volume) {

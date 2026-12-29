@@ -459,6 +459,7 @@ test('what is under the medium follows it: its controls and its orders', () => {
     })
     const { menu, speak } = h.both({
       act: { play: () => void called.push('play') }, video: {}, order: (/** @type {string} */ by) => void called.push(`order:${by}`),
+      bind: (/** @type {string} */ cover) => void called.push(`bind:${cover}`),
       show: (/** @type {string} */ what) => void called.push(`show:${what}`), view: (/** @type {string} */ id) => void called.push(`view:${id}`),
       now: () => state
     })
@@ -481,6 +482,17 @@ test('what is under the medium follows it: its controls and its orders', () => {
     menu.draw()
     assert.deepEqual(out('play-block', 'mini-block'), [true, false])
     assert.deepEqual(offered(), ['Series', 'Author', 'Year', 'Last read'])
+    // What a series is bound in is asked only of the volume in the hand, and paper is as it was drawn until it is asked for.
+    assert.equal(one('covers-block').hidden, true)
+    Object.assign(state, { covers: 'auto' })
+    menu.draw()
+    assert.equal(one('covers-block').hidden, false)
+    const bound = one('cover-choice').children
+    assert.deepEqual(bound.map((/** @type {any} */ e) => [e.firstElementChild.textContent, e.getAttribute('aria-pressed')]), [['Soft cover', 'false'], ['Hard cover', 'false'], ['Automatic', 'true']])
+    bound[1].click()
+    assert.equal(called.at(-1), 'bind:hard')
+    state.covers = null
+    menu.draw()
     // What sounds is one line, which stays to take it up again once it has been paused from it.
     one('mini-row').children[1].click()
     state.playing = false

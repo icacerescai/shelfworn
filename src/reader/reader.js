@@ -25,6 +25,7 @@ const OPEN_TWO = 0.38 // foreshortened stack width per unit of thickness/width i
 const OPEN_ONE = 0.22 // and beside a single page on a narrow screen
 const AIR = 0.975 // of the screen's height that two pages take: a page that is lifted needs somewhere to go
 const BAR = 3500 // milliseconds that the bar stays
+const LIMP = -0.26 // how much later the corner of soft paper goes that is not held
 const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
 /** What this device can do is known once, and holds for the next volume. */
 const pace = createPace()
@@ -36,12 +37,12 @@ export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
- *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean
- * }} how `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
+ *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, stock?: import('../volume/soft.js').Stock | null
+ * }} how `stock`: the paper it is printed on, which turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
  */
-export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, language = 'en', paper: lent = null, sounds, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
+export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, language = 'en', paper: lent = null, sounds, stock = null, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const words = WORDS[language]
   /** Which way the next page is: 1 at the right, -1 at the left. Everything that has a side asks this and nothing else. */
   let way = volume.rtl ? -1 : 1
@@ -103,7 +104,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const now = () => openings[stack.place()]
   const seenNow = () => [now().before, now().after].filter((n) => n !== null)
   /** Physical volume metrics matching the shelf and hand, so the open book's stacks follow the real page thickness. */
-  const bookMetrics = () => metricsOf({ id: volume.id, pages: volume.pages, rtl: way < 0, ...(volume.kind ? { kind: volume.kind } : {}) })
+  const bookMetrics = () => metricsOf({ id: volume.id, pages: volume.pages, rtl: way < 0, ...(volume.kind ? { kind: volume.kind } : {}), hard: volume.hard })
   /** Total open-book page stack width as a fraction of one page's width. */
   const stackRatio = () => {
     const m = bookMetrics()
@@ -199,7 +200,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       if (!two && sheet.edge <= -1) return
       const front = sideOf(sides[i].front, false, at)
       const back = two ? sideOf(sides[i].back, true, at) : null
-      leaves.push({ ...sheet, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
+      // Soft paper that goes over by itself does not go all at once: one corner is first. Lying down it is straight.
+      const tilt = stock ? sheet.tilt + LIMP * Math.max(0, sheet.along - 0.42) * (1 - sheet.edge * sheet.edge) : sheet.tilt
+      leaves.push({ ...sheet, tilt, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
     })
     const { extras, part } = pace.now()
     // On both sides together the stacks follow the volume's real physical thickness, transferring from unread to read as pages turn.
@@ -211,7 +214,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const leftCount = openings.length - 1 - place
     const gutter = m.binding === 'stapled' ? 0.28 + Math.min(0.24, m.thickness * 1.1) : Math.min(1.2, 0.65 + m.thickness * 0.28)
     painter.draw({
-      leaves, ...at, way, two, thick: [thick(readCount), thick(leftCount)], sheets: [Math.ceil(readCount), Math.ceil(leftCount)], gutter, closer: closer.now, light: mode.light, dots, extras: extras || !moves, part: moves ? part : 1,
+      leaves, ...at, way, two, thick: [thick(readCount), thick(leftCount)], sheets: [Math.ceil(readCount), Math.ceil(leftCount)], gutter, closer: closer.now, light: mode.light, stock, dots, extras: extras || !moves, part: moves ? part : 1,
       clip: two ? null : way > 0 ? [at.spine, canvas.width] : [0, at.spine]
     })
     drawn++
