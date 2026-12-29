@@ -1,7 +1,7 @@
 // node tools/comics/slow-book.mjs [--only pc|phone]: a book whose file takes long says that it is on its way, in the person's
 // language, and one that does not never flashes it. Until there is a page to read, no finger, key, wheel or controller turns
 // one, sounds or moves the place that is kept, and one step back always leaves. And its file is opened once, for its cover,
-// for the page it opens at and for its reader. The files are held back here, and not slow. One hidden Chrome after the other.
+// for the page it opens at and for its reader, with its photographs away from the graphics card. The files are held back here, and not slow. One hidden Chrome after the other.
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -124,6 +124,14 @@ async function look(phone) {
         if (!this.loop) w.turned++
         return start.call(this, when, from)
       }
+      // What the photographs of its pages are drawn from.
+      w.photos = { frames: 0, pictures: 0 }
+      const { drawImage } = OffscreenCanvasRenderingContext2D.prototype
+      OffscreenCanvasRenderingContext2D.prototype.drawImage = function (/** @type {any[]} */ ...how) {
+        if (how[0] instanceof VideoFrame) w.photos.frames++
+        else if (how[0] instanceof ImageBitmap) w.photos.pictures++
+        return drawImage.apply(this, /** @type {any} */ (how))
+      }
       // How long nothing was seen to happen, and whether that was said.
       const look = () => {
         const { out, holds } = w.cds.comics.state()
@@ -173,6 +181,8 @@ async function look(phone) {
     const fast = await page.evaluate(() => { const { longest, flashed } = /** @type {any} */ (window); return { longest: Math.round(longest), flashed: Boolean(flashed) } })
     // On a machine where even this one takes long, it is right to say so.
     is(!fast.flashed || fast.longest >= 400, 'a book that opens fast does not flash that it is opening', fast)
+    const photos = await page.evaluate(() => /** @type {any} */ (window).photos)
+    is(photos.pictures > 0 && !photos.frames, 'none of its photographs is drawn from a video frame, of which the card keeps a copy', photos)
     await act('back')
     await until("s.holds === 'hand' && s.out?.phase === 'held'")
     await toShelf()

@@ -7,7 +7,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { createPdfSession, renderSinglePdfPage } from '../src/reader/pdf-pages.js'
 
 registerHooks({
-  resolve: (what, context, next) => next(what.startsWith('/vendor/pdfjs/') ? what.replace('/vendor/pdfjs/', 'pdfjs-dist/legacy/') : what, context)
+  resolve: (what, context, next) => next(what.startsWith('/src/') ? new URL(`..${what}`, import.meta.url).href : what.replace(/^\/vendor\/pdfjs\//, 'pdfjs-dist/legacy/'), context)
 })
 
 const PAGES = 300

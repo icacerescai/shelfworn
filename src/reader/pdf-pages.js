@@ -12,7 +12,7 @@ async function loadPdfJs() {
     // Dynamic URL keeps esbuild from bundling pdfjs-dist into src/main.js on Android or desktop.
     const url = '/vendor/pdfjs/build/pdf.min.mjs'
     pdfjsPromise = import(/* @vite-ignore */ url).then((mod) => {
-      mod.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/build/pdf.worker.min.mjs'
+      mod.GlobalWorkerOptions.workerSrc = '/src/reader/pdf-worker.js'
       return mod
     }).catch((error) => {
       pdfjsPromise = null
@@ -164,7 +164,7 @@ async function renderPageBlob(doc, pageNumber1Based, maxSide) {
     const height = Math.max(1, Math.round(vp.height))
     if (typeof OffscreenCanvas !== 'undefined') {
       const canvas = new OffscreenCanvas(width, height)
-      const ctx = canvas.getContext('2d')
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
       if (!ctx) throw new Error('no 2d context')
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, width, height)
@@ -173,7 +173,7 @@ async function renderPageBlob(doc, pageNumber1Based, maxSide) {
       return { data: blob, width, height }
     }
     const canvas = Object.assign(document.createElement('canvas'), { width, height })
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) throw new Error('no 2d context')
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, width, height)
