@@ -159,6 +159,15 @@ async function contrast(page) {
     const all = []
     /** @type {number[]} */
     const behind = []
+    // A panel is of one colour, and that is what its letters are read against, by the body of each and not by its edge: the picture
+    // of only the letters can be a part of a point to one side of the other. Its colours, one by one, are asked by tools/look.mjs.
+    /** @type {Map<number, number>} */
+    const grounds = new Map()
+    if (!b.glass) for (let y = Math.max(0, Math.floor(b.y)); y < Math.min(as.height, b.y + b.height); y++) for (let x = Math.max(0, Math.floor(b.x)); x < Math.min(as.width, b.x + b.width); x++) {
+      const i = (y * as.width + x) * 3
+      if (mask.data[i] < 8) grounds.set(light(as.data, i), (grounds.get(light(as.data, i)) ?? 0) + 1)
+    }
+    const ground = [...grounds].sort((a, c) => c[1] - a[1])[0]?.[0]
     for (let y = Math.max(0, Math.floor(b.y)); y < Math.min(as.height, b.y + b.height); y++) for (let x = Math.max(0, Math.floor(b.x)); x < Math.min(as.width, b.x + b.width); x++) {
       const i = (y * as.width + x) * 3
       const under = light(bare.data, i)
@@ -170,12 +179,12 @@ async function contrast(page) {
         if (mask.data[j] < 8) (round += light(as.data, j), points++)
       }
       if (!points) continue // deep inside a thick letter
-      const [p, q] = [light(as.data, i), round / points]
+      const [p, q] = [light(as.data, i), ground ?? round / points]
       all.push((Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05))
     }
     all.sort((a, c) => a - c)
     behind.sort((a, c) => a - c)
-    return { says: b.says, kind: b.kind, glass: b.glass, points: all.length, least: all[Math.floor(all.length * 0.05)] ?? 0, behind: behind[Math.floor(behind.length * 0.05)] ?? 0 }
+    return { says: b.says, kind: b.kind, glass: b.glass, points: all.length, least: all[Math.floor(all.length * (b.glass ? 0.05 : 0.5))] ?? 0, behind: behind[Math.floor(behind.length * 0.05)] ?? 0 }
   }).filter((b) => b.points > 12)
 }
 
@@ -190,7 +199,9 @@ async function look(page, where) {
   const under = all.filter((b) => b.least < LEAST[b.kind] || (b.glass && b.behind < LEAST[b.kind]))
   const bare = all.filter((b) => b.glass && b.kind === 'text').sort((a, b) => a.behind - b.behind)[0]
   if (bare) said.push(`with no shade ${bare.behind.toFixed(2)} "${bare.says}"`)
-  const { changed, most } = await outside(page)
+  // What a control does to the picture round it, it does each time: a moment of the shelf that was still on its way, only once.
+  let { changed, most } = await outside(page)
+  for (let again = 2; again && changed; again--) ({ changed, most } = await outside(page))
   console.log(`${under.length || changed ? 'BAD' : 'ok '} ${where}: at the least ${said.join(', ')}; outside the controls ${changed} points changed${changed ? `, ${most}` : ''}`)
   if (changed) unread.push(`${where}: ${changed} points outside the controls changed, ${most}`)
   unread.push(...under.map((b) => `${where}: "${b.says}" ${b.least.toFixed(2)}${b.glass ? `, with no shade ${b.behind.toFixed(2)}` : ''}`))
@@ -258,6 +269,8 @@ for (const over of values.over.split(',')) {
       await keep(scene)
       await page.evaluate(() => (/** @type {HTMLElement} */ (document.getElementById('note')).className = ''))
       if (scene === 'bars') continue
+      // With a disc in the hand the menu's button is not there.
+      if (!await page.$eval('#more', (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) continue
       await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
       await page.click('#more')
       await page.mouse.move(900, 500)

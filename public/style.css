@@ -24,7 +24,7 @@
   --halo: 242 232 203; --shade: 92 62 20; --deep: 0.55;
 }
 /* end of theme */
-:root { --ui: clamp(0.8rem, 1.39vh, 1.15rem); --text: clamp(0.92rem, 1.82vh, 1.45rem); --letters: "Schibsted Grotesk", system-ui, sans-serif; }
+:root { --ui: clamp(0.8rem, 1.39vh, 1.15rem); --text: clamp(0.93rem, 1.82vh, 1.45rem); --letters: "Schibsted Grotesk", system-ui, sans-serif; }
 /* The shapes, and there are no more: docs/look.md. What is pressed is a pill, a panel is a sheet, what goes together in one is a card, and a key
    or a tick has the corner of its letters. `--hit`: the least a finger is given. */
 :root { --pill: 99px; --sheet: 28px; --card: 20px; --key: 0.35em; --wash: rgb(var(--ink) / 0.055); --line: rgb(var(--ink) / 0.16); --hit: 0px; }
@@ -339,14 +339,14 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 /* The foot of the menu, always in sight: the way to all the rest, and the way out. */
 #menu .sheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5em; margin-top: 0.5em; }
 #menu .settings-row { flex: 1 1 9em; width: auto; min-width: 0; }
-#menu .sheet-foot :is(.settings-row, .quit-btn) { min-height: max(3em, var(--hit)); padding: 0.5em 1em; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); }
+#menu .sheet-foot :is(.settings-row, .quit-btn) { min-height: max(3em, var(--hit)); padding: 0.5em 0.75em; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); }
 #menu .sheet-foot .quit-btn { flex: 0 0 auto; width: auto; }
 #menu .refresh-btn { justify-content: center; font-weight: 640; background: rgb(var(--ink) / 0.12); }
 
 /* --- Settings: one flat surface over the shelf at rest, or the whole of a small screen (`narrow`) --- */
 #settings {
   width: min(58em, 94vw);
-  height: min(39em, 90vh);
+  height: min(41em, 90vh);
   max-width: none;
   max-height: none;
   padding: 0;
@@ -378,7 +378,7 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings .set-head { flex: none; display: flex; align-items: center; gap: 0.5em; padding: 1.5em 4em 0.75em 1.5em; }
 #settings h2 { font-size: 1.25em; font-weight: 640; }
 #settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin: -0.5em 0 -0.5em -0.5em; padding: 0.5em 0.75em 0.5em 0.25em; }
-#settings .set-close, .way-back { position: absolute; top: 0.85em; right: 0.95em; display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; }
+#settings .set-close, .way-back { position: absolute; top: 1.1em; right: 0.875em; display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; }
 #settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.5em 1.5em 0.5em; scroll-padding-block: 1em; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.3) transparent; }
 #settings section { margin-bottom: 0.5em; }
 #settings .set-title { margin: 1em 0 0.5em calc(1em / 0.875); font-size: 0.875em; font-weight: 540; color: var(--ash); }
@@ -437,7 +437,7 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings.narrow .set-item .row-title { flex: 1 0 auto; max-width: 100%; }
 #settings.narrow .set-item .row-sub:not(.count) { display: block; flex: 0 1 auto; min-width: 0; text-align: right; }
 #settings.narrow .set-item svg:last-child { display: block; width: 1em; height: 1em; color: var(--ash); }
-#settings.narrow .set-close { top: calc(var(--safe-top) + 6px); right: calc(var(--safe-right) + 14px); width: 48px; height: 48px; }
+#settings.narrow .set-close { top: calc(var(--safe-top) + 8px); right: calc(var(--safe-right) + 16px); width: 48px; height: 48px; }
 #settings.narrow .set-head { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 0; padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 16px) 12px calc(var(--safe-left) + 16px); }
 #settings.narrow .set-back { justify-content: center; width: 48px; height: 48px; margin: 0; padding: 0; }
 #settings.narrow .set-back span { display: none; }
@@ -447,8 +447,8 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings.narrow .set-pages { padding: 0 calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 16px); }
 /* What is brought into view stops over Android's own buttons. */
 #settings.narrow :is(.set-list, .set-pages) { scroll-padding-bottom: calc(var(--safe-bottom) + 1em); }
-#settings.narrow .has-choice { gap: 8px; padding: 12px; }
-#settings.narrow .has-choice .row-text { padding-left: 4px; }
+#settings.narrow .has-choice { gap: 0.5em; padding: 0.75em; }
+#settings.narrow .has-choice .row-text { padding-left: 0.25em; }
 #settings.narrow .has-choice .choice { flex: 1 1 100%; }
 /* Six do not go in one line: two of three, and not five and one. */
 #settings.narrow .choice:has(> :nth-child(5)) { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
@@ -584,8 +584,8 @@ body:has(#comics:modal) #music { opacity: 0; }
 
   #tutorial {
     top: calc(var(--from-top) + 56px);
-    left: var(--pad-left);
-    right: var(--pad-right);
+    left: calc(var(--pad-left) + 4px);
+    right: calc(var(--pad-right) + 4px);
     width: auto;
     padding: 12px 16px;
     font-size: 16px;

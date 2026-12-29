@@ -460,6 +460,9 @@
   gap: 4px 8px;
   min-height: max(44px, var(--hit, 0px));
 }
+.text-reader-opt + .text-reader-opt {
+  margin-top: 4px;
+}
 .text-reader-opt > input {
   width: 46%;
 }

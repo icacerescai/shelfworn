@@ -10,6 +10,7 @@ import { openComics } from '../server/library/comics/shelf.mjs'
 import { openLibrary } from '../server/library/library.mjs'
 import { openPage } from './browser.mjs'
 import { openApp, settled, wait } from './comics/app.mjs'
+import { SHOW_CHOSEN } from './made-phone.mjs'
 import { broken, enlarge, unringed } from './look-rule.mjs'
 import { makeShelves } from './made-shelves.mjs'
 
@@ -39,8 +40,16 @@ function eyes(page, way, finger) {
       if (values.letters) await page.evaluate(enlarge, Number(values.letters))
       await ready()
       // What moves in or changes colour has got there.
-      await page.evaluate(() => { for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish() })
-      await wait(80)
+      await page.evaluate(async () => {
+        const on = () => document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        // On a slow PC what was asked is drawn later, and only then begins to change: twice in a row with nothing on its way.
+        for (let still = 0, left = 40; still < 2 && left; left--) {
+          const all = on()
+          for (const a of all) a.finish()
+          still = all.length ? 0 : still + 1
+          await new Promise((then) => requestAnimationFrame(() => setTimeout(then, 40)))
+        }
+      })
       for (const { rule, what: which, is } of await page.evaluate(broken, { finger })) {
         const line = `${rule.padEnd(8)} ${which}: ${is}`
         wrong.set(line, (wrong.get(line) ?? new Set()).add(`${way} ${what} ${theme}`))
@@ -310,16 +319,6 @@ async function android() {
     await look('menu')
     await cds('cds.menu.close()')
     await wait(300)
-    // A series that does not say which way it is read.
-    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.some((/** @type {any} */ i) => i.title.includes('Paper Boats')), { timeout: 60000 })
-    await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items.find((/** @type {any} */ i) => i.title.includes('Paper Boats')), 0) })
-    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
-    await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
-    await page.waitForSelector('.comic-ask[open]', { timeout: 20000 })
-    await look('way')
-    await page.$eval('.comic-ask', (e) => /** @type {HTMLDialogElement} */ (e).close())
-    await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
-    await wait(1500)
     await cds("cds.settings.open('about')")
     await wait(300)
     await look('settings-about')
@@ -337,9 +336,26 @@ async function android() {
       await page.waitForSelector(row === 'folders' ? '#music[open]' : '#comics[open]', { timeout: 10000 })
       await wait(400)
       await look(`settings-${row}`)
+      if (row === 'comicFolders') {
+        await page.waitForSelector('#comics .choose:enabled')
+        await page.click('#comics .choose')
+        await page.waitForSelector(SHOW_CHOSEN)
+        await page.click(SHOW_CHOSEN)
+        break
+      }
       await page.$eval('#settings .set-back', (e) => /** @type {HTMLElement} */ (e).click())
       await wait(300)
     }
+    // A series that does not say which way it is read.
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.some((/** @type {any} */ i) => i.volume.series === 'Paper Boats'), { timeout: 60000 })
+    await cds('cds.settings.close()')
+    await wait(500)
+    await cds("cds.showCollection('all')")
+    await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items.find((/** @type {any} */ i) => i.volume.series === 'Paper Boats'), 0) })
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
+    await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
+    await page.waitForSelector('.comic-ask[open]', { timeout: 20000 })
+    await look('way')
   } finally {
     await app.close()
   }
