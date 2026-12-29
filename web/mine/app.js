@@ -32,4 +32,4 @@ function write() {
 write()
 new MutationObserver(write).observe(document.documentElement, { attributeFilter: ['lang'] })
 document.querySelector('#menu .sheet-foot')?.append(made)
-document.getElementById('about')?.after(part)
+document.getElementById('help')?.append(part)

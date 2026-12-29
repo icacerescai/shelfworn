@@ -173,6 +173,8 @@ if (does('desk')) {
     await app.waitForSelector('#menu a[target="_top"]', { visible: true, timeout: SLOW })
     assert.equal(await app.$eval('#menu a[target="_top"]', (e) => e.getAttribute('href')), '/')
     await v.wait(600)
+    const [foot, ...rows] = await app.$$eval('#menu .sheet-foot, #menu .sheet-foot > .row-action:not([hidden])', (all) => all.map((e) => e.getBoundingClientRect().width))
+    assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.8), `the rows at the foot of the menu are squeezed: ${rows} of ${foot}`)
     await page.screenshot({ path: join(SHOTS, 'desk-menu.png') })
     await page.keyboard.press('Escape')
     await app.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('help')).showModal())
