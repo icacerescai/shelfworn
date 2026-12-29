@@ -1,6 +1,6 @@
 // What is seen together when a book is open, and what is printed on each side of a sheet. Pure: node --test checks it.
 
-/** The volume, as the three parts of the app pass it on. @typedef {{ id: string, series: string, number: number | string | null, title: string, pages: number, rtl: boolean, at: number, kind?: import('../volume/metrics.js').Kind }} Volume */
+/** The volume, as the three parts of the app pass it on. @typedef {{ id: string, series: string, number: number | string | null, title: string, pages: number, rtl: boolean, at: number, kind?: import('../volume/metrics.js').Kind, hard?: boolean }} Volume */
 /** From so many single pages on, a volume is big. */
 const BIG = 400
 /** Which set of sounds is a volume's (takes.js): a big one's pages are soft, and any other comic or manga, or one of unknown size, is small and crisp. A book of text is big. @param {{ pages?: number | null, text?: boolean }} volume @returns {keyof typeof import('./takes.js').TAKES} */

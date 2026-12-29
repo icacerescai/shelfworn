@@ -2,7 +2,7 @@
 // Warm paper texture, center fold, stacked page edges, lamp falloff, night paper mode, language-aware hyphenation,
 // sharp selectable text, footnote/link navigation with return stack, and reading place preserved across reflows.
 import { paintText } from './text-picture.js'
-import { paperIn, TASTES } from './light.js'
+import { paperIn as plainIn, TASTES } from './light.js'
 import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
@@ -142,11 +142,13 @@ export function textPageMetrics(viewportWidth, contentWidth, gap) {
  */
 export function openTextReader({
   into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {},
-  language = 'en', paper: lent = null, keep, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  language = 'en', paper: lent = null, keep, stock = null, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
   void styles().catch(() => {})
   const w = READER_WORDS[language] ?? READER_WORDS.en
   const says = TEXT_WORDS[language] ?? TEXT_WORDS.en
+  const tone = stock?.rests ? stock.tone : [1, 1, 1]
+  const paperIn = (/** @type {number} */ light) => plainIn(light).map((v, i) => v * tone[i])
   const mode = { sound: tastes.sound, light: tastes.light }
   /** @type {TextTastes} */
   const textTastes = { ...DEFAULT_TEXT }

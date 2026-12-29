@@ -33,6 +33,27 @@ The direction decides the side of the spine, so in Shelf a manga stands turned r
 - `server/library/comics/shelf.mjs`: the folders and the volumes. `volume.mjs`, `pages.mjs`: one file ([comics-files.md](comics-files.md)).
 - `src/comics.js`: the volumes in the row, and taking out and putting back. `src/comics-folders.js`: the panel. `src/volume/`: how one is made in 3D. `src/reader/`: the open book.
 
+## Soft and hard covers, and paper
+
+A cover of card bends as it opens, and so does the volume as it is taken and turned; one of boards stays stiff, and is thicker (`src/volume/soft.js`). The first of these that says so:
+
+1. What the person said for the whole series, in the menu, with one of its volumes in the hand: soft, hard or automatic. It is kept beside the directions, under `binding:` and the series; a version that does not know it goes on as before.
+2. The pages. A comic of 600 or more is of boards, any other of card. Manga and novels are of card however thick they are.
+
+One of fewer than 60 pages is stapled and soft. Said to be hard, it is bound as a book: boards are never stapled.
+
+A file does not say how it is bound, and the number of pages says little. Of public editions in Open Library (December 2026), how often each rule is wrong:
+
+| | Editions, works | Always soft | By pages, with the best number, on works that did not choose it | From 200 pages |
+|---|---|---|---|---|
+| Comics | 672, 234 | 40% | 42% (600) | 46% |
+| Manga | 476, 188 | 10% | 10% (790) | 44% |
+| Novels | 1416, 218 | 25% | 25% (none helps) | 67% |
+
+That catalogue has hardly any single stapled issues, and the margin for comics is some 8 points either way. Of the comics of 600 pages or more, 8 of 10 are of boards. A rule by the shape of the cover did no better on editions that had not chosen it.
+
+Paper is as it was drawn. With cream paper, an option in Settings, under Reading, that is off at first, what is bare or black in manga and novels has a cream tone, in the hand and in the reader; colours are left alone, and comics never have it. With less movement asked for nothing bends. `?covers=stiff` leaves every cover as it was before, to compare.
+
 ## Checked
 
 ```
@@ -45,6 +66,8 @@ node tools/comics/rest.mjs [pc|phone]                     # covers that come aft
 node tools/comics/apart.mjs [pc|phone]                    # what would hold back the picture: volumes drawn by the page and not away from it, and programs made as one is taken out
 node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
 node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
+node tools/comics/soft.mjs <stills|film|cost|same> [today|soft|cream|hard]  # covers that bend beside those that do not, on a clock of its own
+node tools/comics/bound.mjs                             # the covers of a series said in the menu, at once and after the page is loaded again, and cream paper
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
 node tools/comics/weight.mjs                            # 25 of 630 MB with real pages, and some that go wrong: what comes first, going on after being closed, and the memory. 1.4 GB of the disk while it runs
 node tools/comics/kept.mjs [pc|phone]                   # 90 volumes gone over and one read: how many stay on the card, with a ceiling, and whether any is seen without its cover
