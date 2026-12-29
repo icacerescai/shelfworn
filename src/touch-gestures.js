@@ -32,6 +32,10 @@ export const EDGE_COMMIT_MS = 120
  *   pick: (x: number, y: number) => number,
  *   onList: (x: number, y: number) => boolean,
  *   trackAt: (x: number, y: number) => number,
+ *   slides?: (x: number, y: number) => boolean, // whether what is there is a list that is longer than its lid
+ *   slideStart?: (x: number, y: number) => void,
+ *   slideMove?: (x: number, y: number) => void,
+ *   slideEnd?: (down: number) => void, // pixels a second it had as the finger left it
  *   onDisc: (x: number, y: number) => number,
  *   onRing: (x: number, y: number) => boolean,
  *   snapshot: () => unknown,
@@ -85,6 +89,8 @@ export function createTouchGestures(hooks) {
   let edgeDeferred = false
   let ringArmed = false
   let rings = false
+  let slideArmed = false
+  let slides = false
   let afterPinch = false
   let snap = /** @type {unknown} */ (null)
   let missedAt = -Infinity
@@ -111,6 +117,8 @@ export function createTouchGestures(hooks) {
     edgeDeferred = false
     ringArmed = false
     rings = false
+    slideArmed = false
+    slides = false
     snap = null
     trail = []
   }
@@ -129,7 +137,8 @@ export function createTouchGestures(hooks) {
       snap = hooks.snapshot()
       trail = [{ x, y, time }]
       hooks.stopInertia()
-      ringArmed = Boolean(v.chosen && v.opening && v.open > 0.9 && hooks.onRing(x, y))
+      slideArmed = Boolean(v.chosen && v.opening && v.open > 0.9 && hooks.slides?.(x, y))
+      ringArmed = Boolean(!slideArmed && v.chosen && v.opening && v.open > 0.9 && hooks.onRing(x, y))
       return
     }
     // Second (or later) finger enters pinch/pan: roll back tiny tentative 1-finger move.
@@ -143,6 +152,11 @@ export function createTouchGestures(hooks) {
         rings = false
         hooks.ringEnd(false)
       }
+      if (slides) {
+        slides = false
+        hooks.slideEnd?.(0)
+      }
+      slideArmed = false
       ringArmed = false
       edgeDeferred = false
       const p = pair()
@@ -203,7 +217,22 @@ export function createTouchGestures(hooks) {
       hooks.ringMove(x, y)
       return
     }
+    if (slides) {
+      hooks.slideMove?.(x, y)
+      return
+    }
     if (far < TAP_SLOP) return
+
+    // Up or down a list that is longer than its lid, the finger takes the list, for as long as it is down. Sideways it turns the case.
+    if (slideArmed) {
+      slideArmed = false
+      if (Math.abs(y - ptr.startY) >= Math.abs(x - ptr.startX) * 0.8) {
+        slides = moved = true
+        hooks.slideStart?.(x, y)
+        hooks.dragging(true)
+        return
+      }
+    }
 
     // Lock into first-touch ring seek once the finger moves past tap slop from the ring band.
     if (ringArmed) {
@@ -267,6 +296,13 @@ export function createTouchGestures(hooks) {
       return
     }
 
+    if (slides) {
+      const { vy } = hooks.still?.() ? { vy: 0 } : speedOf(trail, time)
+      resetSingle()
+      hooks.slideEnd?.(vy * 1000)
+      return
+    }
+
     if (moved) {
       if (v.chosen) {
         if (rested) hooks.stopInertia()
@@ -320,6 +356,7 @@ export function createTouchGestures(hooks) {
     const had = pointers.delete(id)
     if (!had && id !== activeId) return
     if (rings) hooks.ringEnd(false)
+    if (slides) hooks.slideEnd?.(0)
     // Revert any edge-started or short cancelled move so OS Back swipe never nudges the shelf or spins a case.
     hooks.stopInertia()
     if ((edge || !moved) && snap !== null) hooks.restore(snap)

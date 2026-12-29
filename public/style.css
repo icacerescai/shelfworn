@@ -51,8 +51,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 #views { padding: 0.15em 0.35em; border-radius: 0.9em; }
 #close-up { gap: 0.6em; }
 /* One goes as the other comes, in the same place. */
-:is(#views, #close-up, #fresh, #surprise)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
-@starting-style { :is(#views, #media, #close-up, #fresh, #surprise) { opacity: 0; } }
+:is(#views, #close-up, #fresh, #surprise, #more, #help-button)[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
+@starting-style { :is(#views, #media, #close-up, #fresh, #surprise, #more, #help-button) { opacity: 0; } }
 /* Which medium is on the shelf, small, over the views: it is there while they are. */
 #media { position: fixed; left: 50%; bottom: calc(var(--low) + min(var(--big), 3.2vw) * 3.2 + 8px); translate: -50% 0; display: flex; gap: 0.15em; padding: 0.2em; border-radius: 99px; font: 400 calc(min(var(--big), 3.2vw) * 0.82) / 1 var(--letters); white-space: nowrap; }
 #media[hidden], #views[hidden] ~ #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }

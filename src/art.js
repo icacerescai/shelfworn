@@ -1,10 +1,9 @@
 // What a cover does not bring is made from it: the disc's print and the worn paper of the spine.
 // Everything is drawn in memory and sent to the graphics card. Those seen as the app opens are kept: src/kept.js.
-import { sampleList } from './samples-list.js'
 import { drawing } from './frame.js'
 import { FACES } from './lettering.js'
 import { DOUBLE_SPINE, SPINE_TALL } from './case-display.js'
-import { listLayout, numbersOn, PRINT } from './tracklist.js'
+import { broken, foldsOf, isLong, listLayout, numbersOn, PRINT, ROLL, rollLayout, rollLines, rollSize } from './tracklist.js'
 
 /** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
 /** @typedef {[number, number, number]} Rgb */
@@ -473,29 +472,47 @@ export function fitted(title, fits) {
  * The track list, as ink on the inside of the lid, in the spine's own lettering. Not a picture but
  * three masks: the ink as new in red, the ink that is left in green, the numbers in blue.
  * @param {CanvasImageSource} cover @param {Album} album @param {string[]} titles @param {number} [w] @param {number[]} [quiet] the ones that cannot sound: paler, and struck out
- * @param {number[]} [discs] how many tracks each CD of a double case has: each gets its own columns, under its name, and its tracks are numbered from 1 @param {boolean} [touch] spread for a finger
- * @param {{ how: number, from: number } | null} [sample] SAMPLE
- * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb, layout?: any }} how far each line reaches, and the ink of the one that sounds
+ * @param {number[]} [discs] how many tracks each CD of a double case has: each goes under its name, and its tracks are numbered from 1 @param {boolean} [touch] spread for a finger
+ * @returns {{ list: OffscreenCanvas, lengths: number[], vivid: Rgb, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds }} how far each line reaches, and the ink of the one that sounds
  */
-export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false, sample = null) {
-  if (sample) { // SAMPLE
-    const { list, rows, size, shown, more } = sampleList(titles, chances(album.id).faces.small, sample.how, sample.from, w)
-    return { list, lengths: rows.map((r) => r.width), vivid: [255, 226, 178], layout: { rows, size, heads: [], shown, more } }
-  }
-  const { rows, size, heads } = listLayout(titles.length, discs, touch)
+export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false) {
+  const long = isLong(titles.length, discs, touch)
   const numbers = numbersOn(titles.length, discs)
-  const cm = w / PRINT.width
-  const { c, g } = canvas(w, Math.round(PRINT.height * cm))
+  const { random, faces: { small: face } } = chances(album.id)
+  const { c, g } = canvas(1, 1)
+  let cm = w / PRINT.width
+  const fontAt = (/** @type {number} */ cmHigh) => (g.font = face.replace('{s}', (cmHigh * cm).toFixed(1)))
+  const wide = (/** @type {string} */ t) => g.measureText(t).width
+  /** Between a song's left and its title. @param {number} size */
+  const marginOf = (size) => {
+    if (titles.length < 2) return 0
+    fontAt(size * 0.8)
+    return wide('0'.repeat(String(Math.max(...numbers, 1)).length)) + size * 0.62 * cm
+  }
+  /** Each title's lines, when they are more than one. @type {string[][] | null} */
+  let whole = null
+  if (long) {
+    const size = rollSize(touch)
+    const room = (PRINT.width - ROLL.left - ROLL.right) * cm - marginOf(size)
+    fontAt(size)
+    whole = titles.map((title) => broken(title, (t) => wide(t) <= room))
+  }
+  const layout = whole ? rollLayout(whole.map((lines) => lines.length), discs, touch) : listLayout(titles.length, discs, touch)
+  const { rows, size, heads } = layout
+  const folds = foldsOf(layout.high, w, touch)
+  cm = folds.width / PRINT.width
+  Object.assign(c, { width: folds.width * folds.n, height: folds.height })
   g.fillStyle = '#000'
   g.fillRect(0, 0, c.width, c.height)
   g.textBaseline = 'middle'
-  const { random, faces: { small: face } } = chances(album.id)
-  const fontAt = (/** @type {number} */ cmHigh) => (g.font = face.replace('{s}', (cmHigh * cm).toFixed(1)))
-  const digits = String(Math.max(...numbers, 1)).length
-  const lengths = rows.map((row, i) => {
-    const y = (row.y + row.height * 0.5) * cm
+  const { first, more } = long ? rollLines(size) : { first: rows[0]?.height ?? 0, more: 0 }
+  const margin = marginOf(size)
+  const lengths = rows.map(() => 0)
+  /** @param {number} i a song */
+  const write = (i) => {
+    const row = rows[i]
+    const y = (row.y + first / 2) * cm
     fontAt(size * 0.8)
-    const margin = rows.length > 1 ? g.measureText('0'.repeat(digits)).width + size * 0.62 * cm : 0
     g.fillStyle = '#f0f'
     g.textAlign = 'right'
     if (margin) g.fillText(String(numbers[i] ?? i + 1), row.x * cm + margin - size * 0.62 * cm, y)
@@ -503,42 +520,55 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
     g.fillStyle = quiet.includes(i) ? '#800' : '#f00'
     const room = row.width * cm - margin
     fontAt(size)
-    const wide = (/** @type {string} */ t) => g.measureText(t).width
-    // Narrower letters before losing any.
-    const squeeze = Math.min(1, Math.max(0.8, room / wide(titles[i])))
-    const text = fitted(titles[i], (t) => wide(t) * squeeze <= room)
+    // Narrower letters before losing any. Those of a list that slides have lines enough.
+    const squeeze = whole ? 1 : Math.min(1, Math.max(0.8, room / wide(titles[i])))
+    const lines = whole?.[i] ?? [fitted(titles[i], (t) => wide(t) * squeeze <= room)]
+    lines.forEach((text, n) => {
+      g.save()
+      g.translate(row.x * cm + margin, y + n * more * cm)
+      g.scale(squeeze, 1)
+      g.fillText(text, 0, 0)
+      if (size < 0.42) {
+        // Small letters lose their thin strokes on the way to the screen.
+        g.strokeStyle = '#f00'
+        g.lineWidth = size * cm * 0.035
+        if (!quiet.includes(i)) g.strokeText(text, 0, 0)
+      }
+      if (quiet.includes(i)) g.fillRect(0, -size * cm * 0.02, wide(text), Math.max(1.5, size * cm * 0.05))
+      g.restore()
+    })
+    lengths[i] = (margin + Math.max(...lines.map(wide)) * squeeze) / cm
+  }
+  for (let fold = 0; fold < folds.n; fold++) {
+    const [from, to] = [fold * folds.tall - folds.pad, (fold + 1) * folds.tall + folds.pad]
+    const isIn = (/** @type {import('./tracklist.js').Row} */ r) => folds.n === 1 || (r.y < to && r.y + r.height > from)
     g.save()
-    g.translate(row.x * cm + margin, y)
-    g.scale(squeeze, 1)
-    g.fillText(text, 0, 0)
-    if (size < 0.42) {
-      // Small letters lose their thin strokes on the way to the screen.
-      g.strokeStyle = '#f00'
-      g.lineWidth = size * cm * 0.035
-      if (!quiet.includes(i)) g.strokeText(text, 0, 0)
-    }
-    if (quiet.includes(i)) g.fillRect(0, -size * cm * 0.02, wide(text), Math.max(1.5, size * cm * 0.05))
+    g.beginPath()
+    g.rect(fold * folds.width, 0, folds.width, folds.height)
+    g.clip()
+    g.translate(fold * folds.width, -from * cm)
+    rows.forEach((row, i) => void (isIn(row) && write(i)))
+    // The name of each CD over its songs, in the ink of the numbers.
+    g.fillStyle = '#f0f'
+    g.textAlign = 'left'
+    fontAt(size * 1.05)
+    heads.forEach((head, d) => void (isIn(head) && g.fillText(`CD ${d + 1}`, head.x * cm, (head.y + head.height * 0.55) * cm)))
     g.restore()
-    return (margin + wide(text) * squeeze) / cm
-  })
-
-  // The name of each CD over its columns, in the ink of the numbers.
-  g.fillStyle = '#f0f'
-  g.textAlign = 'left'
-  fontAt(size * 1.05)
-  heads.forEach((head, d) => g.fillText(`CD ${d + 1}`, head.x * cm, (head.y + head.height * 0.55) * cm))
+  }
 
   const cloud = clouds(random)
   const wear = size < 0.42 ? 0.5 : 1 // small letters have little to lose
   const img = g.getImageData(0, 0, c.width, c.height)
   const d = img.data
   for (let y = 0; y < c.height; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4
+    for (let x = 0; x < c.width; x++) {
+      const i = (y * c.width + x) * 4
       // Letters have no green yet. A symbol brings colours of its own, and its ink is the strongest of them.
       if (d[i + 1]) [d[i], d[i + 2]] = [Math.max(d[i], d[i + 1], d[i + 2]), 0]
       if (!d[i]) continue
-      const [u, v] = [(x * 1408) / w, (y * 1408) / w]
+      // By its place in the list: a strip ends as the next one begins.
+      const fold = Math.floor(x / folds.width)
+      const [u, v] = [((x - fold * folds.width) * 1408) / folds.width, (Math.max(0, y + (fold * folds.tall - folds.pad) * cm) * 1408) / folds.width]
       const blot = cloud(u / 7, v / 7) * 0.5 + cloud(u / 2.6 + 5, v / 2.6) * 0.5
       const flake = Math.max(0, blot - 0.62) * 4.2 * wear
       const thin = 1 - 0.32 * wear * cloud(u / 80 + 3, v / 55 + 9)
@@ -553,7 +583,7 @@ export function trackList(cover, album, titles, w = 1408, quiet = [], discs = [t
   // On black plastic, so light enough to read whatever the cover is.
   let vivid = /** @type {Rgb} */ (colourful ? ink : [255, 226, 178])
   while (luma(vivid) < 0.76) vivid = mix(vivid, [255, 255, 255], 0.08)
-  return { list: c, lengths, vivid }
+  return { list: c, lengths, vivid, layout, folds }
 }
 
 /** Fine hairlines for the plastic: direction in red and green, depth in blue. */

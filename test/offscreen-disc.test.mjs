@@ -200,7 +200,7 @@ function installPage() {
         // Nothing is kept from another day: that is answered at once, without the made-up clock, as the page starts with it.
         if (!data.album) return void queueMicrotask(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job } })))
         const px = { data: new Uint8ClampedArray(4), width: 1, height: 1 }
-        setTimer(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job, print: px, print2: null, front: px, spine: px, native: 1, blind: false } })), 0)
+        setTimer(() => this.dispatchEvent(Object.assign(new Event('message'), { data: { job: data.job, print: px, print2: null, front: px, spine: px, native: 1, blind: false, ink: px, lengths: [], vivid: [255, 255, 255], layout: { rows: [], heads: [], size: 0.5, high: 12.1 }, folds: { n: 1, tall: 12.1, pad: 0, width: 1, height: 1 } } })), 0)
       }
     },
     location: win.location, screen: win.screen,
@@ -327,6 +327,7 @@ test('an off-screen playing disc does not keep drawing, while an on-screen playi
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   extent: () => ({ left: 100, right: 1180, top: 80, bottom: 640 }),
                   planeOf: () => null, roundDisc: () => ({ turn: 0.25, radius: 0.6, near: false }),
+                  printsLast: () => false,
                   draw(cases) { globalThis.__A2_HOOKS.onStageDraw(cases) }
                 }
               }

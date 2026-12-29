@@ -1524,7 +1524,6 @@ import {
 } from 'three'
 import { createStage, maskTexture, skinTexture } from '/src/stage.js'
 import { discPrint, spineLabel, trackList } from '/src/art.js'
-import { listLayout } from '/src/tracklist.js'
 import { loadFaces } from '/src/lettering.js'
 import { volumeWear, wearSeed } from '/src/worn.js'
 import { createVolumeObject } from '/src/volume/volume.js'
@@ -1676,9 +1675,12 @@ async function getCdSkin(disc, dim = 1, tracks = null, playingTrack = -1) {
   let list = null
   if (tracks && tracks.length) {
     const made = trackList(bmp, disc, tracks, 1408)
-    const { rows } = listLayout(tracks.length)
+    const { rows } = made.layout
     list = {
       ink: maskTexture(pixelsOf(made.list, 1), stage.anisotropy),
+      layout: made.layout,
+      folds: made.folds,
+      slide: { at: 0 },
       vivid: [224, 86, 143],
       lit: [
         { rect: playingTrack >= 0 ? rows[playingTrack] ?? null : null, amount: 1 },

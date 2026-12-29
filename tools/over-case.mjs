@@ -83,7 +83,8 @@ function eyes(page) {
       if (hits.length) bad.push(`${when}: ${hits.join(', ')} over the case`)
     },
     /**
-     * The same with it bigger, to the middle and to each side; and from there, to the menu by the bottom edge.
+     * The same with it bigger, to the middle and to each side; and from there, to the buttons by the bottom edge: the menu's, or with a case
+     * out, which has none, the way back.
      * @param {string} when @param {boolean} [open]
      */
     async bigger(when, open = false) {
@@ -99,17 +100,18 @@ function eyes(page) {
         if (values.shots) await page.screenshot({ path: join(values.shots, `${when}-${times}-${x}.png`.replaceAll(/[^a-z0-9.-]+/g, '-')) })
         await at.over(`${when}, ${times} times${x ? ` at ${x}` : ''}`, open)
       }
-      const away = await page.evaluate(() => !document.getElementById('more')?.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      const button = await page.evaluate(() => (document.getElementById('more')?.hidden ? 'back' : 'more'))
+      const away = await page.evaluate((button) => !document.getElementById(button)?.checkVisibility({ opacityProperty: true, visibilityProperty: true }), button)
       if (away) menusAway++
       await page.touchscreen.tap(innerWidthOf(page) / 2, innerHeightOf(page) - 12)
       await rests()
-      const back = await page.evaluate(() => {
+      const back = await page.evaluate((button) => {
         const { cds } = /** @type {any} */ (window)
-        const more = /** @type {HTMLElement} */ (document.getElementById('more'))
+        const more = /** @type {HTMLElement} */ (document.getElementById(button))
         const { left, top, width, height } = more.getBoundingClientRect()
-        return { size: cds.comics?.inHand() ? cds.comics.closeness() : cds.zoom.toZ, out: Boolean(cds.state.chosen || cds.comics?.inHand()), found: more.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && document.elementFromPoint(left + width / 2, top + height / 2)?.closest('#more') === more }
-      })
-      if (!back.found || !back.out || (away && Math.abs(back.size - 1) > 0.001)) bad.push(`${when}: a touch of the bottom edge does not bring the menu: ${JSON.stringify(back)}`)
+        return { size: cds.comics?.inHand() ? cds.comics.closeness() : cds.zoom.toZ, out: Boolean(cds.state.chosen || cds.comics?.inHand()), found: more.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') === more }
+      }, button)
+      if (!back.found || !back.out || (away && Math.abs(back.size - 1) > 0.001)) bad.push(`${when}: a touch of the bottom edge does not bring '${button}': ${JSON.stringify(back)}`)
     },
     /**
      * The bars of the telephone come and go with the whole screen: they move the buttons, and the window is as large as it was. An open

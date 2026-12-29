@@ -1,0 +1,336 @@
+// A case in the hand, as a person uses it: with more songs than its lid has room for, the list slides with a finger, the wheel, the
+// keys and a controller, without turning the case nor playing a song; a tap plays; the song that sounds is in view as the lid
+// opens; and the help and the menu leave while it is out, with the keys and the controller still opening them. Made-up discs.
+//
+//   node tools/long-list.mjs [--only finger,small,large,side,tablet,still,pc,guide] [--shots <folder>] [--card integrated | --gpu]
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import process from 'node:process'
+import { parseArgs } from 'node:util'
+import sharp from 'sharp'
+import { openLibrary } from '../server/library/library.mjs'
+import { openPage } from './browser.mjs'
+import { flacFile } from './made.mjs'
+import { openPhone } from './made-phone.mjs'
+import { plugPad, pulsePad } from './pad.mjs'
+
+const { values } = parseArgs({ options: { only: { type: 'string' }, shots: { type: 'string' }, card: { type: 'string' }, gpu: { type: 'boolean' }, theme: { type: 'string', default: 'dark' } } })
+const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
+const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const shots = values.shots ? resolve(values.shots) : null
+if (shots) await mkdir(shots, { recursive: true })
+
+const SONGS = [
+  'Turn On The Lights Before You Leave Tonight', 'Harbour', 'Nobody Told The Weather (Slow Version)', 'Seven Stairs', 'I Was Only Going Out For Bread', 'Paper Boats', 'What The Neighbours Heard Through The Wall',
+  'Low Tide', 'Kilometre Nine', 'A Letter I Never Meant To Send You', 'Tin Roof', 'Everything Is Closed On Sundays (feat. Bea Marlow)', 'Marigold', 'The Last Bus Goes At Twenty Past Eleven', 'Slow Down', 'Orange Peel', 'Half Of The Moon Is Mine', 'Static'
+]
+/** By artist, which is their order on the shelf. */
+const DISCS = [
+  { artist: 'Ana Quill', title: 'The Long Bridge', songs: 45, colour: '#2b6a86', discs: 1 },
+  { artist: 'Bea Marlow', title: 'Two Winters', songs: 24, colour: '#8a3b2a', discs: 2 },
+  { artist: 'Cleo Reed', title: 'Short Story', songs: 9, colour: '#4d6b3a', discs: 1 }
+]
+const [LONG, TWIN, SHORT] = [0, 1, 2]
+const root = await mkdtemp(join(tmpdir(), 'shelfworn-long-'))
+const music = join(root, 'Music')
+for (const { artist, title, songs, colour, discs } of DISCS) {
+  const dir = join(music, artist, title)
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'cover.png'), await sharp({ create: { width: 600, height: 600, channels: 3, background: colour } }).png().toBuffer())
+  const each = songs / discs
+  for (let n = 0; n < songs; n++) await writeFile(join(dir, `${String(n + 1).padStart(2, '0')}.flac`), flacFile({ artist, album: title, title: SONGS[n % SONGS.length], number: (n % each) + 1, year: 1990, ...(discs > 1 ? { disc: Math.floor(n / each) + 1 } : {}) }, { seconds: 180 }))
+}
+
+/** @param {{ phone?: boolean, width: number, height: number, scale?: number, mobile?: boolean, still?: boolean, guide?: boolean }} how */
+async function open({ phone = false, width, height, scale = 1, mobile = false, still = false, guide = false }) {
+  const app = phone
+    ? await openPhone({ gpu, scale, songs: music })
+    : await (async () => {
+      const library = await openLibrary({ data: await mkdtemp(join(root, 'data')), before: '' })
+      await library.setFolders([music])
+      await library.refresh()
+      return openPage({ width, height, scale, gpu, mobile, library, first: true, query: gpu ? '' : 'light' })
+    })()
+  const { page } = app
+  if (still) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  if (phone) {
+    await page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: true, hasTouch: true })
+    await page.goto(`http://127.0.0.1:${/** @type {any} */ (app).port}/`)
+    await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 15000 })
+    await page.evaluate(async () => {
+      const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
+      for (const id of ['choose', 'done']) {
+        while (get(id).disabled) await new Promise((then) => setTimeout(then, 50))
+        get(id).click()
+      }
+    })
+  }
+  await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds?.begun && cds.shown() }, { timeout: 90000 })
+  await page.evaluate((guide, theme) => {
+    const { cds } = /** @type {any} */ (window)
+    cds.freeze(false)
+    cds.theme.set(theme)
+    if (!guide) cds.tutorial.skip()
+  }, guide, values.theme)
+  const ev = /** @type {typeof page.evaluate} */ (page.evaluate.bind(page))
+  const now = () => ev(() => {
+    const { cds } = /** @type {any} */ (window)
+    const c = cds.state.chosen
+    const seen = (/** @type {string} */ id) => document.getElementById(id)?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ?? false
+    const [p] = c ? cds.placed() : []
+    const [x0, y0, x1, y1] = p ? cds.stage.extent([p]) : [0, 0, 0, 0]
+    return {
+      out: Boolean(c), opening: Boolean(c?.opening), yaw: c?.yaw ?? 0, pitch: c?.pitch ?? 0, at: c?.list?.slide.at ?? 0, goal: c?.list?.slide.goal ?? 0, most: c?.list?.slide.most ?? 0, over: c?.list?.over ?? -1, rows: c?.list?.layout.rows ?? [], heads: c?.list?.layout.heads.length ?? 0,
+      sounds: cds.now.albumId === c?.album.id ? c?.list?.tracks.findIndex((/** @type {any} */ t) => t.id === cds.now.trackId) ?? -1 : -1, playing: cds.now.playing, volume: cds.sound.level,
+      more: seen('more'), help: seen('help-button'), guide: seen('tutorial'), dialog: document.querySelector('dialog[open]')?.id ?? '',
+      wide: ((x1 - x0) / 2) * innerWidth, high: ((y1 - y0) / 2) * innerHeight, top: ((1 - y1) / 2) * innerHeight, left: ((x0 + 1) / 2) * innerWidth
+    }
+  })
+  /** @param {(s: Awaited<ReturnType<typeof now>>) => unknown} is @param {string} what */
+  async function until(is, what, ms = 20000) {
+    const from = performance.now()
+    for (;;) {
+      const s = await now()
+      if (is(s)) return s
+      if (performance.now() - from > ms) assert.fail(`${what}: ${JSON.stringify({ ...s, rows: s.rows.length })}`)
+      await wait(60)
+    }
+  }
+  /** Where a point of the lid is on the page. @param {number} x @param {number} y in centimetres of the lid */
+  const onPage = (x, y) => ev((x, y) => {
+    const { cds } = /** @type {any} */ (window)
+    const [p] = cds.placed()
+    /** @type {{ d: number, x: number, y: number }} */
+    let best = { d: Infinity, x: 0, y: 0 }
+    for (const step of [12, 2]) {
+      const [cx, cy, reach] = step === 12 ? [innerWidth / 2, innerHeight / 2, Math.max(innerWidth, innerHeight) / 2] : [best.x, best.y, 14]
+      for (let a = cx - reach; a <= cx + reach; a += step) for (let b = cy - reach; b <= cy + reach; b += step) {
+        const at = cds.stage.onList(p, a, b)
+        const d = at ? Math.hypot(at.x - x, at.y - y) : Infinity
+        if (d < best.d) best = { d, x: a, y: b }
+      }
+    }
+    return best
+  }, x, y)
+  /** One album out and open, once it is still. @param {number} which */
+  async function take(which) {
+    await ev((which) => /** @type {any} */ (window).cds.choose(which), which)
+    await page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return state.chosen && state.near === 1 }, { timeout: 60000 })
+    await ev(() => /** @type {any} */ (window).cds.toggleLid())
+    await page.waitForFunction(() => { const { chosen } = /** @type {any} */ (window).cds.state; return chosen?.open === 1 && chosen.list }, { timeout: 60000 })
+    await wait(300)
+  }
+  async function back() {
+    await ev(() => /** @type {any} */ (window).cds.leave())
+    await page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return !state.chosen && state.near === 0 }, { timeout: 60000 })
+  }
+  const shoot = async (/** @type {string} */ name) => { if (shots) await writeFile(join(shots, `${name}.png`), await page.screenshot({ type: 'png' })) }
+  return { app, page, ev, now, until, onPage, take, back, shoot, close: () => app.close() }
+}
+/** @typedef {Awaited<ReturnType<typeof open>>} At */
+const rowIn = (/** @type {Awaited<ReturnType<At['now']>>} */ s, /** @type {number} */ row) => s.rows[row].y >= s.goal - 0.02 && s.rows[row].y + s.rows[row].height <= s.goal + 12.12
+
+/** A finger from one point to another, and the touch screen. @param {At} at */
+async function touching({ page }) {
+  const cdp = await page.createCDPSession()
+  const send = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number} */ x = 0, /** @type {number} */ y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  return {
+    /** @param {{ x: number, y: number }} from @param {number} dx @param {number} dy @param {{ rests?: boolean, seen?: () => Promise<unknown> }} [how] `rests`: it stops before it leaves */
+    async drag(from, dx, dy, { rests = false, seen } = {}) {
+      await send('touchStart', from.x, from.y)
+      for (let n = 1; n <= 12; n++) {
+        await send('touchMove', from.x + (dx * n) / 12, from.y + (dy * n) / 12)
+        if (seen) await seen()
+        else await wait(14)
+      }
+      if (rests) await wait(180)
+      await send('touchEnd')
+    },
+    tap: (/** @type {{ x: number, y: number }} */ { x, y }) => page.touchscreen.tap(x, y)
+  }
+}
+
+/** The list with a finger, on any screen that has one. @param {At} at @param {string} name */
+async function withFinger(at, name) {
+  const { now, until, onPage, take, back, shoot, ev } = at
+  const finger = await touching(at)
+  await take(LONG)
+  let s = await now()
+  assert.ok(s.most > 20, `${name}: 45 songs slide`)
+  assert.ok(s.rows.length === 45 && s.rows.some((/** @type {any} */ r) => r.height > s.rows[1].height + 0.1), `${name}: a long title takes more lines`)
+  assert.ok(!s.more && !s.help, `${name}: the help and the menu leave with the case in the hand`)
+  await shoot(`${name}-top`)
+  const middle = await onPage(5, 8)
+  assert.ok(middle.d < 0.5, `${name}: the list is not where a finger can be: ${JSON.stringify(middle)}`)
+  // It goes with the finger, to the pixel, and stays where the finger rests.
+  const up = await onPage(5, 3)
+  await finger.drag(middle, 6, up.y - middle.y, { rests: true })
+  s = await until((s) => s.at === s.goal, `${name}: it rests`)
+  assert.ok(Math.abs(s.at - 5) < 1.2, `${name}: the finger went 5 cm of the list and the list ${s.at.toFixed(2)}`)
+  assert.deepEqual([s.yaw, s.pitch, s.opening, s.playing], [0, 0, true, false], `${name}: sliding turned the case, shut it or played`)
+  // Thrown, it goes on by itself; a touch stops it, and plays nothing.
+  const before = s.at
+  await finger.drag(middle, 0, up.y - middle.y)
+  await until((s) => s.at > before + 5.5, `${name}: thrown, it goes on`)
+  s = await until((s) => s.at === s.goal, `${name}: and comes to rest`)
+  assert.ok(s.at > before + 6 && !s.playing && s.yaw === 0, `${name}: a throw is longer than the finger's way`)
+  await shoot(`${name}-middle`)
+  // Sideways on it, the case turns.
+  await finger.drag(middle, 60, 4, { rests: true })
+  const turned = await now()
+  assert.ok(Math.abs(turned.yaw) + Math.abs(turned.pitch) > 0.1 && turned.at === s.at, `${name}: sideways the case turns and the list stays`)
+  await ev(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0, dyaw: 0, dpitch: 0 }); cds.wake() })
+  await wait(200)
+  // A tap plays the song under it.
+  s = await now()
+  const row = s.rows.findIndex((/** @type {any} */ r) => r.y > s.at + 5)
+  await finger.tap(await onPage(4, s.rows[row].y + s.rows[row].height / 2 - s.at))
+  s = await until((s) => s.sounds >= 0, `${name}: a tap plays`)
+  assert.equal(s.sounds, row, `${name}: and it is the song under the finger`)
+  await shoot(`${name}-sounds`)
+  // Shut, put away and opened again, the song that sounds is in view.
+  await back()
+  s = await until((s) => s.help && s.more, `${name}: the help and the menu come back`)
+  await take(LONG)
+  s = await now()
+  assert.ok(s.goal > 0 && rowIn(s, row), `${name}: the song that sounds is in view as it opens`)
+  await back()
+  await take(TWIN)
+  s = await now()
+  assert.ok(s.most > 5 && s.heads === 2, `${name}: two discs slide, each under its name`)
+  await shoot(`${name}-twin`)
+  const [low, high] = [await onPage(5, 8), await onPage(5, 3)]
+  await finger.drag(low, 0, high.y - low.y, { rests: true })
+  s = await now()
+  assert.ok(s.goal > 3 && s.yaw === 0, `${name}: and with a finger`)
+  await back()
+  await take(SHORT)
+  s = await now()
+  assert.equal(s.most, 0, `${name}: nine songs stay as they were`)
+  await back()
+}
+
+/** @type {Record<string, () => Promise<void>>} */
+const CHECKS = {
+  async finger() {
+    const at = await open({ phone: true, width: 393, height: 873, scale: 2.29 })
+    try { await withFinger(at, 'phone') } finally { await at.close() }
+  },
+  async small() {
+    const at = await open({ phone: true, width: 320, height: 568, scale: 2 })
+    try { await withFinger(at, 'small') } finally { await at.close() }
+  },
+  async large() {
+    const at = await open({ phone: true, width: 430, height: 932, scale: 2 })
+    try { await withFinger(at, 'large') } finally { await at.close() }
+  },
+  async side() {
+    const at = await open({ phone: true, width: 851, height: 393, scale: 2 })
+    try { await withFinger(at, 'side') } finally { await at.close() }
+  },
+  async tablet() {
+    const at = await open({ phone: true, width: 800, height: 1280, scale: 1.5 })
+    try { await withFinger(at, 'tablet') } finally { await at.close() }
+  },
+  /** With less motion nothing goes by itself. */
+  async still() {
+    const at = await open({ phone: true, width: 393, height: 873, still: true })
+    try {
+      await at.take(LONG)
+      const finger = await touching(at)
+      const [low, high] = [await at.onPage(5, 8), await at.onPage(5, 3)]
+      await finger.drag(low, 0, high.y - low.y)
+      const s = await at.now()
+      await wait(400)
+      assert.equal((await at.now()).at, s.at, 'it goes on after the finger')
+      assert.ok(s.at > 3 && s.at < 6.5, `the finger went 5 cm and the list ${s.at}`)
+    } finally { await at.close() }
+  },
+  async pc() {
+    const at = await open({ width: 1440, height: 810 })
+    const { page, now, until, onPage, take, back, shoot } = at
+    try {
+      await take(LONG)
+      let s = await now()
+      assert.ok(s.most > 10 && !s.more && !s.help, 'with 45 songs it slides, and the buttons are away')
+      await shoot('pc-top')
+      const over = await onPage(5, 6)
+      await page.mouse.move(over.x, over.y)
+      const { volume } = s
+      await page.mouse.wheel({ deltaY: 200 })
+      s = await until((s) => s.goal > 2 && s.at === s.goal, 'the wheel slides it')
+      assert.equal(s.volume, volume, 'over the list the wheel is not the volume')
+      assert.ok(s.over >= 0 && s.rows[s.over].y <= s.at + 6.2 && s.rows[s.over].y + s.rows[s.over].height >= s.at + 5.8, 'the line under the mouse is the one that is lit')
+      const table = await page.evaluate(() => ({ x: 20, y: innerHeight / 2 }))
+      await page.mouse.move(table.x, table.y)
+      await page.mouse.wheel({ deltaY: 200 })
+      s = await until((s) => s.volume !== volume, 'beside it the wheel is the volume')
+      await page.keyboard.press('End')
+      s = await until((s) => s.at === s.most, 'End')
+      await page.keyboard.press('Home')
+      s = await until((s) => s.at === 0, 'Home')
+      await page.keyboard.press('PageDown')
+      s = await until((s) => s.at > 8 && s.at === s.goal, 'a page down')
+      await page.keyboard.press('Home')
+      await until((s) => s.at === 0, 'and to the top')
+      for (let n = 0; n < 20; n++) await page.keyboard.press('Tab')
+      s = await until((s) => s.at > 0 && s.at === s.goal, 'the list follows the line of the keys')
+      assert.ok(s.over >= 18 && rowIn(s, s.over), `the line of the keys, ${s.over}, is in view`)
+      const { over: row } = s
+      await page.keyboard.press('Enter')
+      s = await until((s) => s.sounds >= 0, 'Enter plays it')
+      assert.equal(s.sounds, row)
+      await shoot('pc-keys')
+      // The help and the menu, by their keys, though their buttons are away.
+      await page.keyboard.press('o')
+      await until((s) => s.dialog === 'menu', 'O opens the menu')
+      await page.keyboard.press('Escape')
+      await until((s) => s.dialog === '' && s.out, 'and Escape shuts it and not the case')
+      await page.keyboard.type('?')
+      await until((s) => s.dialog === 'help' || s.dialog === 'settings', '? opens the help')
+      await page.keyboard.press('Escape')
+      await until((s) => s.dialog === '' && s.out, 'and Escape shuts it')
+      // A controller: down goes along the songs, and its own button opens the menu.
+      await plugPad(page, 'Vendor: 054c')
+      const from = (await now()).over
+      for (let n = 0; n < 8; n++) await pulsePad(page, 'button', 13)
+      s = await until((s) => s.over !== from && s.at === s.goal, 'the controller goes along the songs')
+      assert.ok(rowIn(s, s.over), 'and the list follows')
+      await pulsePad(page, 'button', 9)
+      await until((s) => s.dialog === 'menu', 'and opens the menu')
+      await pulsePad(page, 'button', 1)
+      await until((s) => s.dialog === '', 'and shuts it')
+      await back()
+      await until((s) => s.more && s.help, 'the buttons come back')
+    } finally { await at.close() }
+  },
+  /** The first-time guide ends with where the menu is. */
+  async guide() {
+    const at = await open({ phone: true, width: 393, height: 873, guide: true })
+    const { ev, until, take, back } = at
+    try {
+      await ev(() => /** @type {any} */ (window).cds.tutorial.start({ manual: true, hasDiscs: true, blocked: false }))
+      await ev(() => { const { tutorial } = /** @type {any} */ (window).cds; tutorial.done('browse') })
+      await take(LONG)
+      await until((s) => s.guide, 'it says how to play')
+      await ev(() => /** @type {any} */ (window).cds.tutorial.done('play'))
+      await until((s) => !s.guide && !s.more, 'it does not say where the menu is while the menu is away')
+      await back()
+      await until((s) => s.guide && s.more, 'and says it once the case is put away')
+    } finally { await at.close() }
+  }
+}
+
+try {
+  for (const name of values.only?.split(',') ?? Object.keys(CHECKS)) {
+    if (!CHECKS[name]) throw new Error(`there is no '${name}': there are ${Object.keys(CHECKS).join(', ')}`)
+    const from = performance.now()
+    await CHECKS[name]()
+    console.log(`ok: ${name}, ${((performance.now() - from) / 1000).toFixed(0)} s`)
+  }
+} finally {
+  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+}
+process.exit()
