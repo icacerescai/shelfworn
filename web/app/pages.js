@@ -7,7 +7,7 @@ import { SAYS } from './words.js'
 
 /** What works today, what comes next and what is further on, by name: moving one is moving its name. @typedef {Record<'today' | 'next' | 'further', string[]>} Goals */
 /** @typedef {{ provider?: string, needsAccount?: boolean, amounts?: number[] }} Give */
-/** @typedef {{ sponsors: string | null, give?: Give, goals: Goals, links: Record<'windows' | 'releases' | 'android' | 'source', string | null> & { issues?: string | null, sponsors?: string | null, fourthwall?: string | null } }} Support */
+/** @typedef {{ sponsors: string | null, give?: Give, goals: Goals, links: Record<'windows' | 'portable' | 'releases' | 'android' | 'source', string | null> & { issues?: string | null, sponsors?: string | null, fourthwall?: string | null } }} Support */
 /** @typedef {import('./words.js').Language} Language */
 /** @typedef {import('./thanks.js').ThanksEntry} ThanksEntry */
 
@@ -188,14 +188,15 @@ export function write(language, support, artists, thanks = latestThanks) {
     make('p', {}, givingNote, ...(alsoGithub ? [' ', alsoGithub, '.'] : [])),
     freeWays
   )
-  const { windows, android, releases, source } = support.links
+  const { windows, portable, android, releases, source } = support.links
   const policy = make('p', {}, says.signing, ' ', link('https://github.com/icacerescai/shelfworn/blob/main/docs/code-signing-policy.md', 'Code signing policy'))
-  /** Both, whoever comes: their own first. */
+  /** All of them, whoever comes: their own system first, and the installer before the portable. */
   const systems = [
     { to: windows, text: says.get_windows, tag: '', notes: [make('p', {}, says.unsigned_note), policy] },
+    { to: portable, text: says.get_portable, tag: '', notes: [make('p', {}, says.portable_note), make('p', {}, says.portable_slow)] },
     { to: android, text: says.get_android, tag: says.fresh, notes: [make('p', {}, says.android_note)] }
   ]
-  if (onAndroid()) systems.reverse()
+  if (onAndroid()) systems.unshift(...systems.splice(-1))
 
   const dismissCard = () => {
     downloadDismissed = true
