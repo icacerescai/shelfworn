@@ -606,9 +606,11 @@ async function focusMark() {
         console.log(`  ${what}: ${seen} pixels stand out`)
         assert.ok(seen > 4000, `${what}: its light is not seen, ${seen} pixels`)
       }
-      await page.keyboard.press('Escape')
-      await wait(600)
-      await page.keyboard.press('Escape')
+      // Each one is a step back: the notice of a song without its file, when it is in sight, then the lid, then to the shelf.
+      for (let i = 0; i < 3 && await page.evaluate(() => Boolean(/** @type {any} */ (window).cds.state.chosen)); i++) {
+        await page.keyboard.press('Escape')
+        await wait(600)
+      }
       await page.waitForFunction(() => !(/** @type {any} */ (window).cds.state.chosen), { timeout: SOON })
       await wait(800)
     }
