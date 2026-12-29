@@ -33,13 +33,15 @@ export const PARTS = {
   hand: [
     'node tools/scratch.mjs',
     'node tools/swipe.mjs',
-    // More songs than the lid has room for, with a finger, the wheel, the keys and a controller.
-    'node tools/long-list.mjs',
     'node tools/opening.mjs',
     'node tools/signature-skip.mjs',
     'node tools/android.mjs --shots',
     'node tools/android-remote.mjs'
   ],
+  // More songs than the lid has room for, with a finger, the wheel, the keys and a controller.
+  list: ['node tools/long-list.mjs --only finger,small,large,side,tablet,still'],
+  // And how the list reads, on the records of every colour.
+  ink: ['node tools/long-list.mjs --only reads,colours,bars,pc,guide'],
   zoom: [
     'node tools/zoom.mjs',
     'node tools/letters.mjs --times 20',
