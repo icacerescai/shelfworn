@@ -880,8 +880,8 @@ def underside(p, spin=''):
 
 def double(theme, lang):
     s = SAYS[lang]
-    p = Picture(760, 410, 18, 8.4, {'en': 'A case of two discs. It opens like any other, with one list of tracks for each disc. The first tray swings out, and both discs are seen at once. A click on the second disc plays it, and the L2 key of the pad changes to the first.',
-                                    'es': 'Una caja de dos discos. Se abre como cualquier otra, con una lista de temas por disco. La primera bandeja se despliega, y se ven los dos discos a la vez. Un clic en el segundo disco lo reproduce, y la tecla L2 del control pasa al primero.'}[lang], theme, True)
+    p = Picture(760, 410, 18, 8.4, {'en': 'A case of two discs. It opens like any other, with one list of tracks for each disc. The first tray swings out, and both discs are seen at once. A click on the second disc plays it, and the D-pad of a gamepad goes up the list to the first.',
+                                    'es': 'Una caja de dos discos. Se abre como cualquier otra, con una lista de temas por disco. La primera bandeja se despliega, y se ven los dos discos a la vez. Un clic en el segundo disco lo reproduce, y la cruceta del control sube por la lista hasta el primero.'}[lang], theme, True)
     open_, out_, click, change, back_ = 1.0, 3.0, 6.4, 11.4, 15.0
     swing = 101 / 180  # how far the first tray goes, as a part of a turn that ends flat on the list
 
@@ -938,32 +938,32 @@ def double(theme, lang):
     label = 'CD 1 / CD 2'
     total = 2 * 38 + 38 + 10 + width(label, 24)
     x0 = x - total / 2
-    chip, w1 = key('L2', x0, y - 36, 22)
-    chip2, w2 = key('R2', x0 + w1 + 8, y - 36, 22)
-    p.add(chip, chip2, f'<g{p.move("opacity", lambda t: (clamp((t - change) * 8) * (1 - clamp((t - change - .6) * 8)),))}><rect x="{x0:.1f}" y="{y - 36}" width="{w1:.1f}" height="33" rx="6.6" fill="{PINK}" fill-opacity=".85"/>{text("L2", x0 + w1 / 2, y - 12, 22, 600, "#fff", "middle")}</g>',
+    chip, w1 = key('↑', x0, y - 36, 22)
+    chip2, w2 = key('↓', x0 + w1 + 8, y - 36, 22)
+    p.add(chip, chip2, f'<g{p.move("opacity", lambda t: (clamp((t - change) * 8) * (1 - clamp((t - change - .6) * 8)),))}><rect x="{x0:.1f}" y="{y - 36}" width="{w1:.1f}" height="33" rx="6.6" fill="{PINK}" fill-opacity=".85"/>{text("↑", x0 + w1 / 2, y - 12, 22, 600, "#fff", "middle")}</g>',
           text(label, x0 + w1 + w2 + 26, y - 11, 24, 600, CREAM))
     p.add(f'<g{p.move("matrix", lambda t: (1, 0, 0, 1, *hand(t)))}><path d="M0 0L0 25L6 19.5L10 29L15 27L11 17.5L19 17z" fill="#fff" stroke="#15111A" stroke-width="1.6" stroke-linejoin="round"/></g>')
     p.save(f'9-double-{lang}-{theme}')
 
 
 # ---------------------------------------------------------------- the gamepad: what each button does
-PAD = {'en': {'options': ('Options', ['Open the menu']), 'create': ('Create', ['Pick a lyric line']),
-              'l2': ('L2', ['Previous track', 'or CD 1']), 'r2': ('R2', ['Next track', 'or CD 2']),
+PAD = {'en': {'options': ('Options', ['Open the menu']),
+              'l2': ('L2', ['Before: music,', 'comics, books']), 'r2': ('R2', ['Next: music,', 'comics, books']),
               'l1': ('L1', ['Previous view', 'or section']), 'r1': ('R1', ['Next view', 'or section']),
-              'dpad': ('D-pad', ['Browse, tracks,', 'lyrics']), 'l3': ('L3', ['Zoom out']),
-              'rs': ('Right stick', ['Turn the case', 'R3: zoom in']), 'cross': 'Choose', 'circle': 'Back', 'square': 'Play or pause', 'triangle': 'Lyrics'},
-       'es': {'options': ('Options', ['Abrir el menú']), 'create': ('Create', ['Elegir un verso']),
-              'l2': ('L2', ['Tema anterior', 'o CD 1']), 'r2': ('R2', ['Tema siguiente', 'o CD 2']),
+              'dpad': ('D-pad', ['Move: discs,', 'tracks, lyrics']), 'ls': ('Left stick', ['Move']),
+              'rs': ('Right stick', ['↑↓ volume', '←→ turn the case']), 'cross': 'Choose', 'circle': 'Back', 'square': 'Play or pause'},
+       'es': {'options': ('Options', ['Abrir el menú']),
+              'l2': ('L2', ['Antes: música,', 'cómics, libros']), 'r2': ('R2', ['Luego: música,', 'cómics, libros']),
               'l1': ('L1', ['Vista anterior', 'o sección']), 'r1': ('R1', ['Vista siguiente', 'o sección']),
-              'dpad': ('Cruceta', ['Discos,', 'temas y letra']), 'l3': ('L3', ['Alejar']),
-              'rs': ('Palanca der.', ['Girar la caja', 'R3: acercar']), 'cross': 'Elegir', 'circle': 'Volver', 'square': 'Reproducir/pausar', 'triangle': 'Letra'}}
+              'dpad': ('Cruceta', ['Moverse: discos,', 'temas y letra']), 'ls': ('Palanca izq.', ['Moverse']),
+              'rs': ('Palanca der.', ['↑↓ volumen', '←→ girar la caja']), 'cross': 'Elegir', 'circle': 'Volver', 'square': 'Reproducir/pausar'}}
 PS = {'cross': 'M-5.5-5.5L5.5 5.5M5.5-5.5L-5.5 5.5', 'circle': 'M-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0', 'square': 'M-5.5-5.5h11v11h-11z', 'triangle': 'M0-6.6L6.6 5H-6.6z'}
 
 
 def pad(theme, lang):
     s = PAD[lang]
-    p = Picture(760, 450, 16, .3, {'en': 'A gamepad and what its buttons do: Options opens the menu, L1 and R1 change the view or the section, L2 and R2 change the track or the CD, the D-pad browses, the face buttons choose, go back, play or pause, and show the lyrics, and the sticks turn the case and zoom.',
-                                   'es': 'Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian el tema o el CD, la cruceta recorre, los botones de la derecha eligen, vuelven, reproducen o pausan y muestran la letra, y las palancas giran la caja y hacen zoom.'}[lang], theme)
+    p = Picture(760, 450, 16, .3, {'en': 'A gamepad and what its buttons do: Options opens the menu, L1 and R1 change the view or the section, L2 and R2 change between all, music, comics and books, the D-pad and the left stick move, the face buttons choose, go back, and play or pause, and the right stick is the volume, or sideways turns the case.',
+                                   'es': 'Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian entre todo, música, cómics y libros, la cruceta y la palanca izquierda mueven, los botones de la derecha eligen, vuelven y reproducen o pausan, y la palanca derecha es el volumen, o a los lados gira la caja.'}[lang], theme)
     ink, soft, pink, line, paper = (p.c[k] for k in ('ink', 'soft', 'pink', 'line', 'paper'))
     sc, ox, oy = .85, 380, 226
 
@@ -975,11 +975,11 @@ def pad(theme, lang):
         'l1': lambda c: f'<rect x="-156" y="-96" width="68" height="14" rx="7" fill="{c}"/>', 'r1': lambda c: f'<rect x="88" y="-96" width="68" height="14" rx="7" fill="{c}"/>',
         'dpad': lambda c: f'<path d="M-122-46h20v18h18v20h-18v18h-20v-18h-18v-20h18z" fill="{c}"/>',
         'create': lambda c: f'<rect x="-52" y="-62" width="22" height="9" rx="4.5" fill="{c}"/>', 'options': lambda c: f'<rect x="30" y="-62" width="22" height="9" rx="4.5" fill="{c}"/>',
-        'l3': lambda c: f'<circle cx="-62" cy="30" r="21" fill="{c}"/>', 'rs': lambda c: f'<circle cx="62" cy="30" r="21" fill="{c}"/>',
+        'ls': lambda c: f'<circle cx="-62" cy="30" r="21" fill="{c}"/>', 'rs': lambda c: f'<circle cx="62" cy="30" r="21" fill="{c}"/>',
         'triangle': lambda c: f'<circle cx="112" cy="-48" r="12" fill="{c}"/>', 'circle': lambda c: f'<circle cx="136" cy="-24" r="12" fill="{c}"/>',
         'cross': lambda c: f'<circle cx="112" cy="0" r="12" fill="{c}"/>', 'square': lambda c: f'<circle cx="88" cy="-24" r="12" fill="{c}"/>',
     }
-    where = {'l2': (-125, -110), 'r2': (125, -110), 'l1': (-122, -89), 'r1': (122, -89), 'dpad': (-112, -18), 'create': (-41, -57), 'options': (41, -57), 'l3': (-62, 30), 'rs': (62, 30),
+    where = {'l2': (-125, -110), 'r2': (125, -110), 'l1': (-122, -89), 'r1': (122, -89), 'dpad': (-112, -18), 'create': (-41, -57), 'options': (41, -57), 'ls': (-62, 30), 'rs': (62, 30),
              'triangle': (112, -48), 'circle': (136, -24), 'cross': (112, 0), 'square': (88, -24)}
     body = ('M-90-70C-130-78-165-66-178-20C-192 34-196 84-176 108C-160 124-136 116-122 94L-104 66C-96 56-84 52-70 52H70C84 52 96 56 104 66L122 94C136 116 160 124 176 108C196 84 192 34 178-20C165-66 130-78 90-70C50-76-50-76-90-70Z')
     p.add(f'<g transform="translate({ox} {oy}) scale({sc})"><path d="{body}" fill="{paper}" stroke="{soft}" stroke-width="3.2" stroke-linejoin="round"/>')
@@ -987,7 +987,7 @@ def pad(theme, lang):
         p.add(parts[name](paper).replace('/>', f' stroke="{soft}" stroke-width="3"/>'))
     # the sticks, the d-pad and the small buttons, and on the four round ones their signs
     p.add(parts['dpad'](line).replace('/>', f' stroke="{soft}" stroke-width="2.4" stroke-linejoin="round"/>'))
-    for name in ('l3', 'rs'):
+    for name in ('ls', 'rs'):
         cx = where[name][0]
         p.add(f'<circle cx="{cx}" cy="30" r="21" fill="{line}" stroke="{soft}" stroke-width="2.4"/><circle cx="{cx}" cy="30" r="12" fill="{paper}" stroke="{soft}" stroke-width="2.4"/>')
     for name in ('create', 'options'):
@@ -1017,24 +1017,21 @@ def pad(theme, lang):
         (x0, y0), (x1, y1) = frm, at(*where[name])
         return f'<path d="M{x0:.1f} {y0:.1f}L{x1:.1f} {y1:.1f}" stroke="{soft}" stroke-width="1.8" stroke-linecap="round"/><circle cx="{x1:.1f}" cy="{y1:.1f}" r="3.4" fill="{soft}"/>'
     LX, RX = 222, 538
-    places = {'l2': (LX, 96, True, (LX + 8, 90)), 'l1': (LX, 168, True, (LX + 8, 162)), 'dpad': (LX, 240, True, (LX + 8, 234)), 'l3': (LX, 328, True, (LX + 8, 322)),
+    places = {'l2': (LX, 96, True, (LX + 8, 90)), 'l1': (LX, 168, True, (LX + 8, 162)), 'dpad': (LX, 240, True, (LX + 8, 234)), 'ls': (LX, 328, True, (LX + 8, 322)),
               'r2': (RX, 96, False, (RX - 8, 90)), 'r1': (RX, 168, False, (RX - 8, 162)), 'rs': (RX, 372, False, (RX - 8, 366))}
     for name, (x, y, right, frm) in places.items():
         p.add(lead(frm, None, name), callout(name, x, y, right))
-    # the four round ones are one list, in the order they lie
-    for i, name in enumerate(('cross', 'circle', 'square', 'triangle')):
+    # the round ones that do something are one list, in the order they lie
+    for i, name in enumerate(('cross', 'circle', 'square')):
         y = 236 + i * 31
         p.add(f'<path transform="translate({RX + 9} {y - 7}) scale(1.2)" d="{PS[name]}" fill="none" stroke="{pink}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>',
               text(s[name], RX + 24, y, 22, 600, ink))
-    # the two at the top, over the middle
-    cx, ox2 = at(-41, -57)[0], at(41, -57)[0]
-    p.add(lead((cx, 58), None, 'create'), lead((ox2, 58), None, 'options'))
-    name, words = s['create'][0], s['create'][1][0] + (' ' + s['create'][1][1] if len(s['create'][1]) > 1 else '')
-    x0 = cx + 6 - width(name, 22, 700) - 10 - width(words, 22)
-    p.add(text(name, x0, 44, 22, 700, pink), text(words, x0 + width(name, 22, 700) + 10, 44, 22, 600, ink))
+    # the one at the top, over the middle
+    ox2 = at(41, -57)[0]
+    p.add(lead((ox2, 58), None, 'options'))
     p.add(text(s['options'][0], ox2 + 8, 44, 22, 700, pink), text(s['options'][1][0], ox2 + 8 + width(s['options'][0], 22, 700) + 10, 44, 22, 600, ink))
     # somebody presses each in turn, Options first
-    order = ['options', 'l1', 'r1', 'dpad', 'cross', 'circle', 'square', 'triangle', 'l2', 'r2', 'create', 'rs', 'l3']
+    order = ['options', 'l1', 'r1', 'l2', 'r2', 'dpad', 'ls', 'cross', 'circle', 'square', 'rs']
     slot = 15 / len(order)
     for n, name in enumerate(order):
         a = n * slot
