@@ -1,6 +1,7 @@
-// node tools/look.mjs [--only pc,phone,side,tv,android] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--all]: what docs/look.md
+// node tools/look.mjs [--only pc,phone,side,tv,android] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--fine] [--all]: what docs/look.md
 // says, asked of every screen there is, in light and dark: the colours, the pill, the solid panels and the block; and that all
-// of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing.
+// of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing;
+// `--fine` draws on the card and twice as large, for pictures that are to be looked at.
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,7 +15,8 @@ import { SHOW_CHOSEN } from './made-phone.mjs'
 import { broken, enlarge, unringed } from './look-rule.mjs'
 import { makeShelves } from './made-shelves.mjs'
 
-const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' }, fine: { type: 'boolean' } } })
+const drawn = values.fine ? { gpu: /** @type {const} */ ('integrated'), scale: 2 } : { gpu: false, scale: 1 }
 if (values.shots) await mkdir(values.shots, { recursive: true })
 const SIZES = { pc: [1440, 810], phone: [393, 851], side: [851, 393], tv: [960, 540] } // what a television with Android gives to a page
 const ways = values.only?.split(',') ?? ['pc', 'phone', 'side', 'android']
@@ -78,7 +80,7 @@ const behind = (page) => page.evaluateOnNewDocument((found) => {
 async function around(way) {
   const [width, height] = SIZES[way]
   const finger = way !== 'pc' && way !== 'tv'
-  const app = await openApp({ width, height, mobile: finger, discs: 14, folders: [await makeShelves()], before: behind })
+  const app = await openApp({ ...drawn, width, height, mobile: finger, discs: 14, folders: [await makeShelves()], before: behind })
   const { page } = app
   const look = eyes(page, way, finger)
   const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
@@ -307,7 +309,7 @@ async function first(way) {
   const data = await mkdtemp(join(tmpdir(), 'shelfworn-look-'))
   const library = await openLibrary({ data, before: '', find: async () => [{ path: 'D:\\Music', discs: 214, more: false }] })
   const comics = await openComics({ data })
-  const app = await openPage({ width, height, gpu: false, mobile: finger, library, comics, query: '&light', first: true, before: (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] }) })
+  const app = await openPage({ ...drawn, width, height, mobile: finger, library, comics, query: '&light', first: true, before: (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] }) })
   const { page } = app
   try {
     await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && document.querySelector('#folders label'), { timeout: 30000 })
@@ -339,7 +341,7 @@ async function first(way) {
 
 /** The page of the Android app, where it is not that of the PC: its own styles, its folders and its licences. */
 async function android() {
-  const app = await openApp({ phone: true, discs: 6 })
+  const app = await openApp({ ...drawn, phone: true, discs: 6 })
   const { page } = app
   try {
     await settled(app)
