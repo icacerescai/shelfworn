@@ -1,6 +1,7 @@
 // node tools/comics/finish.mjs <stills|film|cost|letter> [today,matte,cloth,spot] [--phone] [--only flat,photo,dark,white,comic,manga]: the study of what
 // covers are finished with, in the real app with six made-up volumes (the photograph is of 1910 and in the public domain). SHELFWORN_CARD=integrated
 // leaves the fast card alone. The pictures go to dist/finish.
+// The photograph is Prokudin-Gorskii-25.jpg of Wikimedia Commons, and goes in dist/finish/src before it is run.
 //   stills  each on the shelf and in the hand, and its colour on the screen against its file     film  one turned slowly in the hand
 //   cost    how long each picture takes until the card has done it     letter  where the guide's letter stands on a volume
 import { Buffer } from 'node:buffer'
@@ -64,7 +65,7 @@ async function makeShelf() {
 }
 
 /** @param {string} folder @param {string} finish @param {string} [more] */
-async function open(folder, finish, more = 'sharp=1') {
+async function open(folder, finish, more = `sharp=${process.env.SHARP ?? 1}`) {
   while (freemem() < 1.5e9) await (console.log('waiting: less than 1.5 GB free'), wait(5000))
   const gpu = process.env.SHELFWORN_CARD === 'integrated' ? 'integrated' : true
   const size = phone ? { width: 393, height: 851, scale: 2 } : { width: 1440, height: 900 }
@@ -252,4 +253,19 @@ if (what === 'cost') {
     }
   }
   for (const [where, by] of Object.entries(all)) console.log(phone ? 'phone' : 'pc', only[0], where, Object.entries(by).map(([finish, ms]) => `${finish} ${ms.map((m) => m.toFixed(2)).join(' / ')}`).join('   '))
+}
+if (what === 'letter') {
+  const it = await open(folder, which.split(',')[0])
+  try {
+    await it.ev(() => { const { cds } = /** @type {any} */ (window); cds.guides.on = true; cds.wake() })
+    await mkdir(join(OUT, 'letter'), { recursive: true })
+    for (const name of only) {
+      await it.show(name)
+      await wait(1500)
+      console.log(name, JSON.stringify(await it.ev(() => [...document.querySelectorAll('#guides span')].map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [e.textContent, e.className, ...[x, y, width, height].map(Math.round)] }))), 'the cover', JSON.stringify((await it.corners()).map((p) => p.map(Math.round))))
+      await it.page.screenshot({ path: /** @type {`${string}.png`} */ (join(OUT, 'letter', `${phone ? 'phone' : 'pc'}-${name}.png`)) })
+    }
+  } finally {
+    await it.app.close()
+  }
 }
