@@ -603,7 +603,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let quick = light ? null : createCanvas(true)
   /** Whether recreating `quick` failed at the current size and light mode: never retried until either changes. */
   let quickFailed = false
-  /** For a single held volume at rest: full resolution with smoothing even when the shelf runs at a low level. @type {ReturnType<typeof createCanvas> | null} */
+  /** For what stands still, a held volume or a shelf at rest: full resolution with smoothing even when the shelf runs at a low level. @type {ReturnType<typeof createCanvas> | null} */
   let solo = null
   let soloFailed = false
   let soloDrawn = false
@@ -685,6 +685,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     solo = null
     soloDrawn = false
   }
+  /** Whether a shelf at rest would be drawn finer than it moves. A telephone's memory is small, and without a card one such picture takes seconds. */
+  const canRest = () => !phone && soloNeeded && !soloFailed && !isSoftware(name)
   function setCanvasScale(/** @type {number} */ shows) {
     const pw = Math.floor(baseW * shows)
     const ph = Math.floor(baseH * shows)
@@ -1096,7 +1098,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
 
   /**
    * @param {Placed[]} cases
-   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean, trip?: boolean, dusk?: number }} view `trip`: cases travel into a dense view; `dusk`: how dark it is behind the volume or the case that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
+   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean, trip?: boolean, dusk?: number, rests?: boolean }} view `rests`: the shelf has stood still for a while; `trip`: cases travel into a dense view; `dusk`: how dark it is behind the volume or the case that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
    * @param {Placed[]} [turned] when nothing but these discs moved since the last picture, only they are drawn again
    */
   function draw(cases, view, turned) {
@@ -1116,8 +1118,12 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     const alone = dusk > 0.996 && cases.some((c) => Boolean(c.book?.out))
     const haze = !view.close && !alone && looked.haze
     const still = !view.live || far < 0.01
+    // The level is what the card can do while things move. Still, there is time for a whole picture, and it is looked at.
+    // Not with letters on a canvas that the page stretches: they need all of the screen's pixels.
+    const rests = Boolean(view.rests) && canRest() && !(view.close && light)
+    const wasSolo = soloDrawn
     let soloNow = false
-    if (alone && still && soloNeeded && !soloFailed) {
+    if ((alone || rests) && still && soloNeeded && !soloFailed) {
       if (!solo) {
         const candidate = createCanvas(light)
         let ok = false
@@ -1135,7 +1141,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       }
       soloNow = Boolean(solo)
     }
-    if (!alone && dusk < 0.004) dropSolo()
+    if (!alone && !rests && dusk < 0.004) dropSolo()
     if (soloNow && !holds && isSoftware(name)) holdCanvas()
     // Letters are drawn on the canvas itself: it has the screen's pixels while there are any. Without a card it would never give them back.
     letters = view.close === 1 && cases.some((c) => c.list && c.open > 0.98) && !isSoftware(name)
@@ -1145,12 +1151,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     soloDrawn = soloNow
     const hurries = (haste.next(far) || Boolean(view.trip)) && moving < 1 && Boolean(view.live) && !view.close && !haze && !alone
     // What was drawn with fewer pixels is not there to be drawn over.
-    if (hurries || hasty || soloNow) turned = undefined
+    if (hurries || hasty || soloNow !== wasSolo || (soloNow && alone)) turned = undefined
     hasty = hurries
     size.copy(soloNow ? soloSize : whole)
     // Dense view changes cover more of the picture with plastic than a drag does.
     if (hasty) size.multiplyScalar(moving * (view.trip ? 0.64 : 1)).round()
     const ref = soloNow ? soloSize : whole
+    before.uniforms.uSize.value = ref
     finish.uniforms.uPart.value.copy(size).divide(ref)
     finish.uniforms.uLast.value.copy(size).subScalar(0.5).divide(ref)
     finish.uniforms.uTexel.value.copy(soloNow ? zero : baseTexel)
@@ -1293,7 +1300,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     finish.uniforms.uMist.value = haze ? 1 - dusk : 0 // around one that is out there is none
     finish.uniforms.uFade.value = stays ? 1 : view.fade
     show(soloNow)
-    soloPending = alone && soloNeeded && !soloFailed && !soloNow
+    soloPending = (alone || rests) && soloNeeded && !soloFailed && !soloNow
     size.copy(whole)
     pictures++
     if (lightness) watch(lightness)
@@ -1645,5 +1652,5 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     for (const scene of wornGroups) await compiled(scene, camera, on.target)
   })())
 
-  return { sample: (/** @type {number} */ n) => void (shared.uPlastic.value = n), room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { sample: (/** @type {number} */ n) => void (shared.uPlastic.value = n), room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, canRest, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }

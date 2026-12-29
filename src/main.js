@@ -22,7 +22,7 @@ import { createPlayer } from './players/player.js'
 import { shuffledPlayer } from './players/shuffled.js'
 import { createBag, MODES, modeFrom, runTo } from './shuffle.js'
 import { inMedium, media, mediumFor, shelfOf } from './media.js'
-import { createQuality, finest, isModest, LIGHT, needs, PHONE, volumesKept } from './quality.js'
+import { canRest, createQuality, finest, isModest, LIGHT, needs, PHONE, STILL, volumesKept } from './quality.js'
 import { bindScratch } from './scratch.js'
 import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
@@ -1738,7 +1738,7 @@ function render(onlyDiscs = false) {
     const alone = state.near > DARK
     const open = (state.chosen ?? state.back[0])?.open ?? 0
     const view = seenNow()
-    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   if (!onlyDiscs) uncover()
   glass.draw(state.scroll - state.goal)
@@ -1863,6 +1863,15 @@ let paceTurn = 0
 let roomTimer = 0
 let lastRoom = 0
 let shedTimer = 0
+/** Since when all stands still, but for the discs that turn; 0 while anything moves. */
+let stillSince = 0
+/** Milliseconds of that before the shelf is drawn finer than it moves: between two turns of a wheel it is not. */
+const SETTLES = 350
+let settling = 0
+/** Whether the shelf is drawn as what stands still. */
+let standing = false
+/** The person's own quality is kept to, and `?sharp=` always draws the same. */
+const mayRest = () => !fixed && video.preset === 'auto' && stage.canRest() && canRest(needs(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, [STILL])[0], roomLeft)
 /** When the last whole picture was drawn, if it was the one before. */
 let lastWhole = 0
 /** Milliseconds the page itself took for the last picture, and from how many on it may be the one that is late, and not the card. */
@@ -1893,13 +1902,17 @@ function frame(/** @type {number} */ t) {
   if (!moving && document.title !== caption) document.title = caption
   const turnsBehind = lookBehind(dt)
   calm = moving || turnsBehind || discs === 'changing' ? 0 : calm + 1
+  stillSince = calm ? stillSince || t : 0
+  // While a disc turns that picture goes on being drawn, in part: the processor's own graphics are late with it.
+  standing = calm > 0 && t - stillSince >= SETTLES && (discs === 'still' || !isModest(stage.card)) && mayRest()
   syncRoom()
   const from = performance.now()
   render(calm > 2)
   stage.feed(MOVING)
   // Only whole pictures say what the card can do, and not the first after a rest.
   const was = quality.level()
-  if (!owed && lastWhole && calm <= 2 && !(handheld && worked > WORKS && t - lastWhole < worked * 2.2) && quality.frame(t - lastWhole, t)) {
+  // What it takes to draw what stands still says nothing of how it moves.
+  if (!owed && !standing && lastWhole && calm <= 2 && !(handheld && worked > WORKS && t - lastWhole < worked * 2.2) && quality.frame(t - lastWhole, t)) {
     owed = quality.level() < was ? t + finerWaits : t
     // The next one up is tried now and then, and holds for as long as nothing hard is asked: it is no proof.
     const above = levels.length - 1 - quality.level()
@@ -1915,14 +1928,17 @@ function frame(/** @type {number} */ t) {
     fit()
     emptied = true // new buffers have no picture: one more, though all is still
   }
-  lastWhole = calm <= 2 ? t : 0
+  lastWhole = calm <= 2 && !standing ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
   slowly = turnsBehind && !emptied && !moving && !turning && !stage.light() && !glass.changing()
   if (slowly) lastWhole = 0 // it waits on purpose: it says nothing of the card
   const more = (emptied || moving || turnsBehind || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
   if (covered) behind(more)
   else if (more) next = requestAnimationFrame(frame)
-  else rest()
+  else {
+    rest()
+    if (!standing && mayRest()) settling = window.setTimeout(again, SETTLES + 20) // a picture's own clock is a little behind this one
+  }
 }
 /** Whether the card is still at the last picture under the signature, and whether another was asked for meanwhile. */
 let [behindAt, behindMore] = [false, false]
@@ -1954,6 +1970,7 @@ function wake() {
 function again() {
   if (!warmed || running || frozen || underReader || underSettings === 'all' || document.hidden) return
   if (behindAt) return void (behindMore = true)
+  clearTimeout(settling)
   running = true
   stopPace()
   syncRoom()
