@@ -529,7 +529,14 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   function createCanvas(lighter = light) {
     const how = { ...picture(), ...(lighter ? LIGHTER : {}), depthBuffer: false }
     const [target, copy, shown] = [0, 1, 2].map(() => new WebGLRenderTarget(1, 1, how))
-    const own = () => ({ many: gl.createFramebuffer(), colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() })
+    const own = () => {
+      const many = gl.createFramebuffer()
+      // From the start, and not once it has a size: three makes its own for one that has none, and then takes for its own, and
+      // deletes, the one that is there when the size changes. A page that starts out of sight has no size until it is seen.
+      // Missing from three's types; made for headsets, which bring their own framebuffer too.
+      ;/** @type {any} */ (renderer).setRenderTargetFramebuffer(target, many)
+      return { many, colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() }
+    }
     const made = {
       target, copy, shown, samples: 0, ...own(),
       /** After the card was taken away. */
@@ -544,8 +551,6 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       /** @param {number} w @param {number} h @param {number} samples @param {boolean} asks whether the card has to say if there was room @returns {boolean} false when it says there was not */
       resize(w, h, samples, asks) {
         for (const t of [target, copy, shown]) t.setSize(w, h)
-        // Missing from three's types; made for headsets, which bring their own framebuffer too. A new size forgets it.
-        ;/** @type {any} */ (renderer).setRenderTargetFramebuffer(target, made.many)
         renderer.state.bindFramebuffer(gl.FRAMEBUFFER, made.many)
         for (const [buffer, format, at] of /** @type {const} */ ([[made.colour, lighter ? LIGHTEST : gl.RGBA16F, gl.COLOR_ATTACHMENT0], [made.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]])) {
           gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
@@ -680,6 +685,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   function setLight(next) {
     if (next === light) return false
     light = next
+    renew()
+    return true
+  }
+  /** All that is drawn on is made again, at the next `resize`. */
+  function renew() {
     dropSolo()
     soloFailed = false
     for (const c of quick ? [fine, quick] : [fine]) c.dispose()
@@ -696,7 +706,16 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     made = ''
     room = 0
     quickFailed = false
-    return true
+  }
+  /** Pictures drawn. */
+  let pictures = 0
+  /** Whether the card refuses the picture, though it is not away. It is only asked now and then: the answer waits for the card. @param {() => void} picture draws one */
+  function refuses(picture) {
+    if (lost) return false
+    while (gl.getError() !== gl.NO_ERROR); // of before
+    const before = pictures
+    picture()
+    return pictures === before || gl.getError() !== gl.NO_ERROR
   }
 
   /** The shape of the window, at once. The buffers stay: while a window is being stretched the page stretches the picture, drawn for its new shape. */
@@ -1235,6 +1254,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     show(soloNow)
     soloPending = alone && soloNeeded && !soloFailed && !soloNow
     size.copy(whole)
+    pictures++
     if (lightness) watch(lightness)
   }
 
@@ -1556,5 +1576,5 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     for (const scene of wornGroups) await compiled(scene, camera, on.target)
   })())
 
-  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }
