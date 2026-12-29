@@ -1557,7 +1557,6 @@ function ensureMenu() {
     act: {
       before: noop, play: noop, after: noop, locate: noop, mute: noop,
       closer: noop, farther: noop, normal: noop, full: noop,
-      first: noop, groupBefore: noop, groupAfter: noop, last: noop,
       guides: noop, folders: noop, comicFolders: noop, touches: noop,
       lyrics: noop, report: noop, quit: noop, tutorial: noop
     },

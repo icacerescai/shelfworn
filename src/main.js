@@ -7,7 +7,7 @@ import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
 import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasticTrip, poseAmong, poseBetween, readIn, REST, reachOf, restIn, restTurn, share, spotOf, standBack, pullOf, strideOf, viewOf, windowOn } from './layouts.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
-import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
+import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
@@ -197,7 +197,7 @@ const discsShown = () => collection === 'music' || collection === 'all'
 const orderKept = (of) => (of === 'comics' || of === 'books' ? `${of}-order` : 'order')
 /** @param {Collection} of */
 const orderNow = (of) => orderFor(remember(orderKept(of)), ordersFor(of))
-const rowsNow = () => createRows(things(), orderNow(collection), collection !== 'music', uses.at)
+const rowsNow = () => createRows(things(), orderNow(collection), collection !== 'music', (id, by) => (by === 'most' ? uses.much(id) : uses.at(id)))
 let rows = rowsNow()
 /** @param {Thing} thing @returns {import('./comics.js').Item | null} */
 const volumeOf = (thing) => (thing?.volume ? /** @type {import('./comics.js').Item} */ (thing) : null)
@@ -2126,7 +2126,7 @@ const nextOrder = () => {
 /** @param {import('./order.js').Order} by */
 function orderBy(by) {
   // By use, choosing it again puts them in order again.
-  if (state.then || comics?.holds() || !ordersFor(collection).includes(by) || (by === rows.by() && by !== 'recent')) return
+  if (state.then || comics?.holds() || !ordersFor(collection).includes(by) || (by === rows.by() && !byUse(by))) return
   touches.did('order', rows.album(Math.round(state.goal)))
   const sounding = state.chosen ? -1 : placed.findIndex((p) => p.seen && p.album === now.albumId)
   const moved = rows.change(by, slots[sounding] ?? Math.round(state.goal))
@@ -2137,8 +2137,8 @@ function orderBy(by) {
   for (const o of outNow()) if (o.slot !== null) o.slot += moved
   remember(orderKept(collection), by)
   say(() => words[/** @type {'artist'} */ (orderSays(by, collection))], 1000)
-  // What was used last is what is looked for: it comes to the front.
-  if (by === 'recent' && !state.chosen) goTo(0)
+  // What was used last, or most, is what is looked for: it comes to the front.
+  if (byUse(by) && !state.chosen) goTo(0)
   wake()
 }
 
@@ -3534,7 +3534,7 @@ const panels = {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: () => goToSounding(), mute: KEY.m.act,
     closer: KEY['+'].act, farther: KEY['-'].act, normal: zoomNormal, full: KEY.f.act,
     quit: () => /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit?.(),
-    first: KEY.Home.act, last: KEY.End.act, groupBefore: () => goToGroup(-1), groupAfter: () => goToGroup(1), guides: KEY.h.act,
+    guides: KEY.h.act,
     lyrics() {
       toggleLyrics()
       // The sheet of a window held upright lies over them.
@@ -4345,11 +4345,11 @@ function tally(leaving = false) {
 }
 /** By use, the row is put in order again as the person comes back to it, and never while a hand is on it. */
 function reorder() {
-  if (rows.by() !== 'recent') { comicsDirty = false; return }
+  if (!byUse(rows.by())) { comicsDirty = false; return }
   if (state.near || state.then || comics?.holds() || comics?.state().going || hand.down) return
   comicsDirty = false
   if (!rows.outdated()) return
-  const moved = rows.change('recent', Math.round(state.goal))
+  const moved = rows.change(rows.by(), Math.round(state.goal))
   state.scroll += moved
   state.goal += moved
   glimpses?.again()

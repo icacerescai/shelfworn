@@ -144,7 +144,7 @@ try {
   /** The icon of a button that is only an icon stands in its middle. @param {string} where @param {number} count how many such buttons are in sight */
   const centred = async (where, count) => {
     await page.waitForFunction(() => /** @type {Element} */ (document.querySelector('dialog[open]')).getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), { timeout: 10000 })
-    const off = await page.$$eval('dialog[open] :is(.tbtn, .round, .jump-btn, .step)', (all) => all.filter((e) => e.getClientRects().length).map((e) => {
+    const off = await page.$$eval('dialog[open] :is(.tbtn, .round, .step)', (all) => all.filter((e) => e.getClientRects().length).map((e) => {
       const [button, icon] = [e, /** @type {Element} */ (e.querySelector('svg'))].map((part) => part.getBoundingClientRect())
       return { act: /** @type {HTMLElement} */ (e).dataset.act, x: icon.x + icon.width / 2 - button.x - button.width / 2, y: icon.y + icon.height / 2 - button.y - button.height / 2 }
     }))
@@ -156,13 +156,7 @@ try {
 
   await pad(13)
   assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu')), 'D-pad down goes into the menu')
-  await centred('desktop Music', 8)
-  for (const jump of ['first', 'groupBefore', 'groupAfter', 'last']) {
-    const label = await page.$eval(`#menu [data-act=${jump}]`, (e) => e.getAttribute('aria-label'))
-    assert.ok(label?.trim(), `${jump} has accessible label`)
-    await page.$eval(`#menu [data-act=${jump}]`, (e) => /** @type {HTMLElement} */ (e).click())
-    assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true, `${jump} keeps menu open`)
-  }
+  await centred('desktop Music', 4)
 
   // Settings by controller: in from the foot of the menu, the shoulders for the sections, and Circle one step back each time.
   await page.$eval('#menu .settings-row', (e) => /** @type {HTMLElement} */ (e).focus())
@@ -255,10 +249,7 @@ try {
     const fit = await page.$eval('#menu', (e) => ({ ov: e.scrollWidth - e.clientWidth, blur: getComputedStyle(e).backdropFilter }))
     assert.ok(fit.ov <= 1, `phone 360px overflow in ${lang}`)
     assert.equal(fit.blur, 'none', 'phone menu uses flat smoked glass with no blur')
-    const jumpBoxes = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { act: /** @type {HTMLElement} */ (e).dataset.act, w: r.width, h: r.height } }))
-    assert.equal(jumpBoxes.length, 4, 'four shelf jump buttons')
-    assert.ok(jumpBoxes.every((b) => b.w >= 48 && b.h >= 48), `jump targets >= 48px on phone (${JSON.stringify(jumpBoxes)})`)
-    await centred(`phone menu ${lang}`, 8)
+    await centred(`phone menu ${lang}`, 4)
     if (shots) {
       await page.evaluate(() => /** @type {any} */ (window).cds.render())
       await page.screenshot({ path: `shots/menu/phone-${lang}-360x800.png` })
@@ -279,8 +270,6 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 150))
       await page.tap('#more')
       await sheetThere()
-      const narrowJumps = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height } }))
-      assert.ok(narrowJumps.every((b) => b.w >= 48 && b.h >= 48), `320px jump targets >= 48px (${lang}: ${JSON.stringify(narrowJumps)})`)
       await page.evaluate(() => /** @type {any} */ (window).cds.render())
       await page.screenshot({ path: `shots/menu/phone-${lang}-320x640-music.png` })
       await page.setViewport({ width: 800, height: 360, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
