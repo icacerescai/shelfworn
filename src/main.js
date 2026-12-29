@@ -2063,7 +2063,7 @@ function dropReady() {
   ready = null
 }
 function makeReady() {
-  if (hand.down || state.near || Math.abs(state.scroll - state.goal) > 0.1) return
+  if (!discsShown() || hand.down || state.near || Math.abs(state.scroll - state.goal) > 0.1) return
   const album = rows.album(Math.round(state.goal))
   const style = getSkin()
   if (serpent.here() || !skins.get(album.id)?.skin || (ready?.album === album && ready.style === style)) return
@@ -3826,6 +3826,10 @@ function showCollection(to, albumId = null, close = false) {
     if (front) lefts.set(collection, front)
     collection = to
     if (to === 'music') comics?.leave()
+    if (!discsShown()) {
+      dropReady()
+      dropNear(() => false)
+    }
     fillRow()
     settleView()
     const back = albumId ?? lefts.get(to)
@@ -4046,6 +4050,8 @@ let begun = false
 Object.assign(window, {
   cds: {
     state, albums, frames, stage, glass, report, skins, show, choose, leave, toggleLid, wake, bringClose,
+    /** Whether a close-up disc print is kept for the next case. */
+    closeReady: () => Boolean(ready),
     showCollection, surprise, setShuffle, get picking() { return taking?.thing.id ?? null },
     /** Brings made-up volumes onto the shelf alongside the discs only while idle, never jumping under a hand. @param {import('./comics.js').Item['volume'][]} shelf @param {() => boolean} [quiet] @returns {Promise<boolean>} */
     async joinComics(shelf, quiet = () => true) {

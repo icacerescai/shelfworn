@@ -2,9 +2,10 @@
 // end and back, and with one of them read over the shelf. Each has a ceiling, and going a little on and back every volume has its
 // cover. The card is counted from what the page asks of it: no card is needed, and without one the ceilings are checked.
 //
-//   node tools/comics/kept.mjs [pc|phone ...] [--volumes 90] [--every 110] [--view shelf] [--card] [--views]
+//   node tools/comics/kept.mjs [pc|phone ...] [--volumes 90] [--every 110] [--view shelf] [--card] [--views] [--detail]
 //
 // `--card`: drawn by this PC's own, at the pace of a screen: how many wait for their covers is only told so. `--views`: what each view has in reach.
+// `--detail`: the dimensions and total of each kind of live texture, and which stand-in variants exist.
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { link, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -16,7 +17,7 @@ import { countCard } from '../processes.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '90' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' } } })
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '90' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' }, detail: { type: 'boolean' } } })
 const VOLUMES = Number(values.volumes)
 /** Milliseconds from one volume to the next, as a finger goes that does not stop. */
 const EVERY = Number(values.every)
@@ -86,10 +87,17 @@ try {
       await until(`cds.comics?.items.length === ${VOLUMES}`)
       await cds('cds.tutorial?.skip()')
       const ready = "cds.collection === 'comics' && cds.shown() && cds.comics.state().ready && !cds.comics.state().coming"
+      // The fine disc print is useful on the music shelf but has no use on a shelf of volumes only.
+      if (phone) {
+        await until('!cds.state.then')
+        await cds("cds.showCollection('music')")
+        await until("cds.collection === 'music' && cds.shown() && cds.closeReady()")
+      }
       await cds("cds.showCollection('comics')")
       await until(ready)
+      if (phone) assert.equal(await cds('cds.closeReady()'), false, 'a shelf of volumes keeps no close-up disc print')
       // Each picture that is drawn says how many of those in it have something else in their place.
-      await page.evaluate(() => {
+      const watchBare = () => {
         const w = /** @type {any} */ (window)
         const { stage, comics } = w.cds
         const { draw } = stage
@@ -102,18 +110,20 @@ try {
           if (n) w.bare.some++
           w.bare.volumes += n
         }
-      })
-      const bare = () => page.evaluate(() => { const w = /** @type {any} */ (window); const was = w.bare; w.bare = { pictures: 0, some: 0, volumes: 0 }; return was })
+      }
+      await page.evaluate(watchBare)
+      const bare = () => page.evaluate(() => { const w = /** @type {any} */ (window); const was = w.bare ?? { pictures: 0, some: 0, volumes: 0 }; w.bare = { pictures: 0, some: 0, volumes: 0 }; return was })
       /** Megabytes of the discs' prints: as many are painted as the computer had time for before the comics came, and it is not of the volumes. */
       const ofDiscs = () => page.evaluate(() => {
         let mb = 0
         for (const { skin } of /** @type {any} */ (window).cds.skins.values()) for (const t of [skin?.print, skin?.print2, skin?.front, skin?.label]) if (t) mb += (t.image.width * t.image.height * 4 * 4) / 3 / 1e6
         return Math.round(mb)
       })
-      const say = async (/** @type {string} */ name) => {
+      const say = async (/** @type {string} */ name, transient = false) => {
         const [all, discs, s, b] = [await card(), await ofDiscs(), /** @type {any} */ (await cds('cds.comics.state()')), await bare()]
         const c = { ...all, textures: all.textures - discs }
-        console.log(`${where.padEnd(6)}${name.padEnd(30)} textures ${String(c.textures).padStart(4)} MB and ${String(discs).padStart(2)} of the discs, targets ${String(c.targets).padStart(3)}, shapes ${c.shapes}, volumes made ${String(s.objects).padStart(3)}; without their cover ${b.volumes} in ${b.some} of ${b.pictures} pictures`)
+        if (!phone || !transient || values.detail) console.log(`${where.padEnd(6)}${name.padEnd(30)} textures ${String(c.textures).padStart(4)} MB and ${String(discs).padStart(2)} of the discs, targets ${String(c.targets).padStart(3)}, shapes ${c.shapes}, volumes made ${String(s.objects).padStart(3)}; without their cover ${b.volumes} in ${b.some} of ${b.pictures} pictures`)
+        if (values.detail) console.log(`detail ${where} ${name}: ${JSON.stringify(await page.evaluate(() => ({ textures: /** @type {any} */ (window).cardDetails(), standIns: /** @type {any} */ (window).cds.comics.standIns() })))}`)
         return { ...c, ...s, bare: b }
       }
       /** From one place to another, a volume each so often, as a finger that goes on. @param {number} from @param {number} to @param {number} every */
@@ -152,9 +162,9 @@ try {
       }
       await bare()
       await along(0, VOLUMES - 1, EVERY)
-      const first = await say('gone over, first time')
+      const first = await say('gone over, first time', true)
       await along(VOLUMES - 1, 0, EVERY)
-      const back = await say('and back')
+      const back = await say('and back', true)
       // A slow machine goes by faster than covers are made, and one that was never made does not come back: each is made once first.
       await page.waitForFunction((/** @type {number} */ all) => new Promise((done, failed) => {
         const asked = indexedDB.open('shelfworn-reader', 1)
@@ -181,7 +191,7 @@ try {
       await page.evaluate(() => /** @type {any} */ (window).drawAgain())
       await wait(600)
       const again = /** @type {number} */ (await cds('cds.comics.state().made')) - Number(made)
-      const little = await say('a little on and back')
+      const little = await say('a little on and back', true)
       // What draws the book is made in the hand, once, and serves the next reading: without a card Chrome does not give all of it back.
       await page.evaluate(() => {
         const w = /** @type {any} */ (window)
@@ -213,10 +223,28 @@ try {
       await until(`!cds.comics.state().holds && !cds.comics.state().going && ${ready}`)
       await wait(600)
       await say('back on the shelf')
+      // The first pass above still checks the real transient peak. For a number that can be compared across machines,
+      // start again after the collection and its small covers are known, fill the disc-glimpse cache, and take the same
+      // short journey from the same place. The old peak checks stay: this must not hide a high transient allocation.
+      let settled = null
+      if (phone && !values.card) {
+        await cds("cds.showCollection('music')")
+        await until("cds.collection === 'music' && cds.shown()")
+        await page.reload()
+        await until(`cds?.begun && cds.collection === 'music' && cds.shown() && cds.comics?.items.length === ${VOLUMES}`)
+        await page.evaluate(watchBare)
+        await until(`cds.comics.items.every((item) => item.volume.pages === 180)`)
+        await until('cds.glimpses()?.onCard === 30 && cds.glimpses().done', 120000)
+        await cds("cds.showCollection('comics')")
+        await until(ready)
+        await along(0, 25, EVERY)
+        await along(25, 0, EVERY)
+        settled = await say('gone over, settled')
+      }
       if (!values.card) {
         const most = CEILINGS[phone ? 'phone' : 'pc']
         const check = (/** @type {boolean} */ is, /** @type {string} */ what) => void (is || bad.push(`${where}: ${what}`))
-        for (const it of [first, back, little]) {
+        for (const it of [first, back, little, ...(settled ? [settled] : [])]) {
           check(it.textures <= most.over, `${it.textures} MB of textures once gone over`)
           check(it.objects <= most.made, `${it.objects} volumes stay made`)
         }
