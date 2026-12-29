@@ -47,6 +47,7 @@ function eyes(page, way, finger) {
 /** A program behind the page that finds a newer version, and somebody who has been here before. @param {import('puppeteer-core').Page} page */
 const behind = (page) => page.evaluateOnNewDocument((found) => {
   const w = /** @type {any} */ (window)
+  navigator.getGamepads = () => [] // one that is plugged in here would move the shelf
   for (const name of ['tutorial', 'seen']) localStorage.setItem(name, name === 'seen' ? '1' : 'existing')
   sessionStorage.setItem('signed', '1')
   w.shelfworn = { version: '0.0.1', build: null, quit() {}, updates: { listen(/** @type {any} */ hear) { w.hearUpdate = hear }, ask: async (/** @type {string} */ what) => (what === 'skip' ? { ...found, ask: false } : { at: 'idle', daily: true }) } }
