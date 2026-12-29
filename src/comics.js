@@ -1181,7 +1181,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, liveMetrics, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT, reads: own })
       const k = Math.min(1, Math.max(0, o.state.turn))
       const scale = new Vector3(w + (1 + (wide - 1) * o.state.near - w) * k, h + (1 - h) * k, (d + (1 - d) * k) * zFit)
-      return { position: at.position, quaternion: at.quaternion, scale, focus: 0, fade: 1 - o.gone, book: bookOf(it, () => { object.setOpen(at.coverAngle, softness ? 0 : at.coverFlex, at.flatness); object.setBend(bends.get(o) ?? null) }, o) }
+      return { position: at.position, quaternion: at.quaternion, scale, focus, fade: 1 - o.gone, book: bookOf(it, () => { object.setOpen(at.coverAngle, softness ? 0 : at.coverFlex, at.flatness); object.setBend(bends.get(o) ?? null) }, o) }
     },
     depth: () => depth,
     /** Where in the row the ones that are out go back to. */

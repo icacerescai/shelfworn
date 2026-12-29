@@ -70,7 +70,7 @@ export function lookupsSay(words, { online, phase, discs: all, asking, left, loo
   if (!online || phase !== 'ready' || !all) return ''
   if (!asking) return words.asked_all
   const what = /** @type {const} */ (['names', 'art', 'lyrics']).flatMap((kind) => (left[kind] ? [fill(words[`asking_${kind}`], { discs: discs(words, left[kind]) })] : [])).join(', ')
-  return fill({ going: words.asking, waiting: words.asking_waiting, later: words.asking_later }[lookups], { what })
+  return fill({ going: words.asking, waiting: words.asking_waiting, busy: words.asking_busy, later: words.asking_later }[lookups], { what })
 }
 
 /** @typedef {import('./places.js').Place} Place */

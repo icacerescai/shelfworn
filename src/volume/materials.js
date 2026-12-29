@@ -216,7 +216,7 @@ void main() {
     vec3 core = uBoard > 0.5 && !within ? ink : mix(ink, mix(vec3(0.66, 0.60, 0.49), vec3(0.93, 0.91, 0.86), within ? 1.0 : smoothstep(0.3, 1.2, pixels)), 0.92);
     // There the pages are in the shade of the card: as light as elsewhere, it would be a dotted line between both.
     if (uSoftPad > 0.001 && !within) core *= mix(0.45, 1.0, smoothstep(1.0, 2.0, pixels));
-    gl_FragColor = vec4(core * (within ? 0.46 : 0.94) * falls(n) * (1.0 + 0.4 * uFocus), 1.0);
+    gl_FragColor = vec4(core * (within ? 0.46 : 0.94) * falls(n), 1.0);
     return;
   }
   float bend = clamp(vBend, 0.0, 1.0);
@@ -285,7 +285,22 @@ void main() {
     shown = mix(shown, mix(mix(ink, vec3(0.93, 0.91, 0.86), 0.16), ink, uBoard) * falls(normalize(n * 0.5 + outward)), rim * mix(0.5, 0.75, uBoard));
   }
 #endif
-  gl_FragColor = vec4(kept(shown * (1.0 + 0.4 * uFocus)), alpha);
+  shown = kept(shown);
+  if (uFocus > 0.0) {
+    // The keys are on it: a line of light along its edge, as on a case's plastic, and a hair of shade that parts it from a white cover.
+    vec2 px = max(fwidth(vUv), vec2(1e-5));
+    vec2 ends = min(uvTex, 1.0 - uvTex) / px;
+#ifdef ROUNDED
+    float inside = ends.y;
+#else
+    float inside = min(ends.x, ends.y);
+#endif
+    float wide = max(1.5, 0.09 / min(px.x * uSize.x, px.y * uSize.y));
+    float much = min(uFocus, 1.0) * still;
+    shown *= 1.0 - 0.75 * much * (1.0 - smoothstep(wide * 2.0 - 0.5, wide * 2.0 + 0.5, inside));
+    shown = mix(shown, vec3(0.98, 1.0, 1.0) * 0.42, much * (1.0 - smoothstep(wide - 0.5, wide + 0.5, inside)));
+  }
+  gl_FragColor = vec4(shown, alpha);
 }`,
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {

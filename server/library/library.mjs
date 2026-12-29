@@ -22,11 +22,16 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
  *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
  * @typedef {'cloud_only' | 'away' | 'closed' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
+<<<<<<< HEAD
  * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[], discs: number, reading?: { read: number, total: number } }[] }} Status
+=======
+ * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'busy' | 'later', songs: number,
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[] }[] }} Status
+>>>>>>> origin/icacerescai/shelfworn-053
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
  *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about, for anything;
- *   `lookups`: whether that goes on, waits for a connection, or failed and is left for a while; `songs`: changes when words come for the song that sounds, which had none
+ *   `lookups`: whether that goes on, waits for a connection, is refused by MusicBrainz, or failed and is left for a while; `songs`: changes when words come for the song that sounds, which had none
  * @typedef {{ names: number, art: number, lyrics: number }} Left how many discs still lack each: `names`, with their covers
  * @typedef {{ asked: number, about: string, found: import('./identify.mjs').Found | null, cover: boolean, coverOwed?: boolean, coverAsked?: number, mediumChecked?: boolean, mediumVersion?: number, medium?: boolean, mediumAsked?: number }} Answer about one disc
  *   `coverOwed`: its cover is still to be asked for; `coverAsked`, `mediumAsked`: when each was, if not with the names
@@ -48,6 +53,7 @@ const LONGEST = 30 * 60000
 const SHOWN = 3000 // milliseconds between two times that what was found is saved and shown, at least
 const PARTING = 5000 // the longest that closing the app waits for the last of it
 const SHARE = 20 // and never more than one part in so many of the time goes to that
+const ANSWERED = 16 // discs whose answers from MusicBrainz are kept while something of theirs fails: some have a hundred editions
 const BREATH = 150 // milliseconds between two songs whose own files are looked in
 
 export const dataFolder = (env = process.env) => env.SHELFWORN_DATA || join(env.LOCALAPPDATA || env.HOME || '.', 'Shelfworn')
@@ -752,7 +758,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       async names(disc, signal) {
         const was = answers.get(disc.id)
         // A new search can fail even though an earlier version saved a good answer.
-        const found = await identify(disc, asker(signal)) ?? was?.found ?? null
+        const found = await identify(disc, asker(disc.id, signal)) ?? was?.found ?? null
         halt(signal)
         const cover = Boolean(was?.cover && found && found.group === was.found?.group)
         learn(disc, { asked: Date.now(), about: aboutOf(disc), found, cover, coverOwed: Boolean(found && !cover && lacks(disc).cover) })
@@ -769,7 +775,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         news ||= Boolean(bytes)
       },
       async art(disc, signal) {
-        const ask = asker(signal)
+        const ask = asker(disc.id, signal)
         const was = answers.get(disc.id)
         const ids = [...new Set(disc.tracks.flatMap((t) => {
           const id = t.file.tags?.releaseId
@@ -846,9 +852,18 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     const halt = (/** @type {AbortSignal} */ signal) => {
       if (!on || !online || signal.aborted) throw new Away('cancelled')
     }
-    const asker = (/** @type {AbortSignal} */ signal) => (/** @type {string} */ path) => {
+    /** What MusicBrainz answered of the discs that are not done yet, so that one that fails half way goes on from there. @type {Map<string, Map<string, any>>} */
+    const answered = new Map()
+    /** @param {string} id the disc's @param {AbortSignal} signal */
+    const asker = (id, signal) => async (/** @type {string} */ path) => {
       halt(signal)
-      return out.ask(path, signal)
+      const kept = answered.get(id) ?? new Map()
+      if (kept.has(path)) return kept.get(path)
+      const answer = await out.ask(path, signal, () => turns.refused('musicbrainz'))
+      answered.delete(id)
+      answered.set(id, kept.set(path, answer))
+      if (answered.size > ANSWERED) answered.delete([...answered.keys()][0])
+      return answer
     }
 
     /** What goes on now, in each of the places there are. @type {(import('./turns.mjs').Job | null)[]} */
@@ -862,6 +877,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         if (!disc) return
         await does[job.kind](disc, signal)
         turns.came(job)
+        if (job.kind !== 'lyrics') answered.delete(job.id)
         unsaved = true
       } catch (error) {
         if (!on || !online || signal.aborted) return
