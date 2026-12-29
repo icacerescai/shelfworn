@@ -303,7 +303,7 @@ class SoundTest {
             androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 fun web(): android.webkit.WebView { var web: android.webkit.WebView? = null; scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as android.webkit.WebView }; return web!! }
                 fun js(script: String): String { val latch = java.util.concurrent.CountDownLatch(1); var result = ""; val w = web(); main { w.evaluateJavascript(script) { result = it; latch.countDown() } }; latch.await(5, TimeUnit.SECONDS); return result }
-                need("the page is there", 60.0) { js("Boolean(window.cds && cds.player && cds.now.playing)") == "true" }
+                need("the page is there", 60.0) { js("document.querySelector('#lookup-no')?.checkVisibility() && document.querySelector('#lookup-no').click(); Boolean(window.cds && cds.player && cds.now.playing)") == "true" }
                 js("cds.player.ready(true); true")
                 need("the disc is ready") { deck.output?.let { it.frames() > it.rate / 2 } == true }
                 js("cds.player.grab()")

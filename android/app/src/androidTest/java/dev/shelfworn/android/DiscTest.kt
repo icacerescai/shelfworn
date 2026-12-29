@@ -723,7 +723,13 @@ class DiscTest {
 
     /** The page may hear late that the disc is back, when a hand has it again already: it is not to forget that hand, or nobody would let go. */
     @Test fun aHandThatTakesItAgainBeforeThePageHearsCanLetGo() {
+        val ear = listen()
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         play(song("flac"), 2000)
+        main { audio.setStreamVolume(AudioManager.STREAM_MUSIC, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0) }
+        fun loud(): Double { Thread.sleep(1500); val left = Tones.side(ear.soFar(), 0); return Tones.loudness(left, left.size - 48000, left.size) }
+        val before = loud()
+        assertTrue("nothing was recorded: $before", before > 0.01)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             var web: WebView? = null
             scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView }
@@ -732,21 +738,26 @@ class DiscTest {
                 main { web!!.evaluateJavascript(script) { result = it; latch.countDown() } }
                 assertTrue(latch.await(10, TimeUnit.SECONDS)); return result
             }
-            waitUntil("the page is there", 60) { js("Boolean(window.cds && cds.player && cds.now.playing)") == "true" }
+            // The first time it asks whether it may look for covers, and goes no further until it is told.
+            waitUntil("the page is there", 60) { js("document.querySelector('#lookup-no')?.checkVisibility() && document.querySelector('#lookup-no').click(); Boolean(window.cds && cds.player && cds.now.playing)") == "true" }
             fun back(what: String) {
                 waitUntil("$what: the hand has it", 10) { js("window.__took") == "true" }
                 Thread.sleep(1500)
                 val held = deck.state
                 val end = SystemClock.elapsedRealtime() + BACK * 1000
                 while (deck.sounds && deck.state != Deck.State.HELD && SystemClock.elapsedRealtime() < end) Thread.sleep(20)
-                say("$what: a second after it was let go $held, and in the end ${deck.state}")
+                val after = loud()
+                say("$what: a second after it was let go $held, and in the end ${deck.state}; as loud as ${"%.2f".format(after / before)} of before, and the player says ${if (main { controller.isPlaying }) "that it plays" else "that it does not play"}")
+                assertTrue("$what: silence, ${after / before} of before", after > before / 2)
                 assertFalse("$what: nobody touches the disc and it is held still, in silence", deck.sounds || deck.state == Deck.State.WAITING)
             }
             js("cds.player.ready(true); true")
             waitUntil("the disc is ready") { deck.output?.let { it.frames() > it.rate / 2 } == true }
             js("(() => { const p = cds.player; p.grab(); p.release(); window.__took = p.grab(); setTimeout(() => p.release(), 400) })(); true")
             back("two short touches")
-            main { controller.seekTo(2000) }
+            main { controller.pause() }
+            Thread.sleep(300)
+            main { controller.seekTo(2000); controller.play() }
             Thread.sleep(1000)
             js("window.__took = false; cds.player.grab()")
             waitUntil("the disc is held") { deck.state == Deck.State.HELD }
