@@ -4,11 +4,13 @@
 import { createHash } from 'node:crypto'
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { xdg } from '../../linux.mjs'
 import { fail, isInfo, LIMITS, ordered, PICTURE, range } from './common.mjs'
 import { extractStreamEntry, listStream, unpackStream } from './wasm-archive.mjs'
 
 const CACHE_DIR_NAME = 'shelfworn-volume-cache'
-const CACHE_ROOT = join(process.env.TEMP || process.env.TMP || process.env.LOCALAPPDATA || '/tmp', CACHE_DIR_NAME)
+/** Not in /tmp on Linux: it is often memory, and everybody's. */
+const CACHE_ROOT = join(process.env.TEMP || process.env.TMP || process.env.LOCALAPPDATA || (process.platform === 'linux' ? join(xdg('cache'), 'shelfworn') : '/tmp'), CACHE_DIR_NAME)
 /** Of this process alone: another Shelfworn may be open, and what it has unpacked is its own. */
 const OURS = join(CACHE_ROOT, `p${process.pid}`)
 const MAX_VOLUMES = 2

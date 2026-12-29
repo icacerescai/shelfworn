@@ -3,7 +3,7 @@
 // ids, come from B-Side (MIT, see LICENSE in this folder), so a disc keeps its wear and its chances.
 // Pure: node --test checks it.
 import { createHash } from 'node:crypto'
-import { win32 } from 'node:path'
+import { posix, win32 } from 'node:path'
 import { joined, onceEach } from './same.mjs'
 import { codecOf } from './tags.mjs'
 
@@ -23,10 +23,19 @@ const LIGATURES = /** @type {Record<string, string>} */ ({ ø: 'o', æ: 'ae', œ
 export const keyOf = (s) =>
   s.normalize('NFKD').replace(/([\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+/gu, '$1').normalize('NFC').toLowerCase()
     .replace(/[øæœłđßþı]/g, (c) => LIGATURES[c]).split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean).join(' ')
-/** A path to compare: Windows does not tell capitals apart. @param {string} p */
-export const pathKey = (p) => win32.normalize(p).normalize('NFC').toLowerCase()
+/**
+ * Whose rules a path follows. Linux tells capitals apart, and "\" can be part of a name there. Everywhere else they are those of
+ * Windows, on Android too: the ids people already have, and with them covers, wear and reading places, are made of such paths.
+ * @param {string} p
+ */
+export const rulesOf = (p) => (process.platform === 'linux' && p.startsWith('/') ? posix : win32)
+/** A path to compare: Windows does not tell capitals apart, and on Linux two names are two files. @param {string} p */
+export const pathKey = (p) => (rulesOf(p) === posix ? posix.normalize(p) : win32.normalize(p).normalize('NFC').toLowerCase())
 /** Whether a path is a folder's or of something inside it; both as `pathKey` gives them. @param {string} key @param {string} folder */
-export const isIn = (key, folder) => key === folder || key.startsWith(folder.endsWith('\\') ? folder : `${folder}\\`)
+export function isIn(key, folder) {
+  const bar = folder.startsWith('/') ? '/' : '\\' // no key of Windows begins so
+  return key === folder || key.startsWith(folder.endsWith(bar) ? folder : folder + bar)
+}
 /** What a place is called in an id, by its `pathKey` without a bar at its end; the deepest first. @typedef {[place: string, name: string][]} Names */
 /** A path as an id is made of it. @param {string} p @param {Names} names */
 export function namedPath(p, names) {
@@ -139,15 +148,17 @@ const NAMES = ['cover', 'folder', 'front', 'album']
 const KINDS = ['jpg', 'jpeg', 'png', 'webp']
 /** How good a picture's name is for a cover: the lowest is the best. @param {string} path */
 function rank(path) {
-  const [, stem, kind] = /^(.*)\.(\w+)$/.exec(win32.basename(path).toLowerCase()) ?? ['', '', '']
+  const [, stem, kind] = /^(.*)\.(\w+)$/.exec(rulesOf(path).basename(path).toLowerCase()) ?? ['', '', '']
   const own = NAMES.indexOf(stem)
   return (own >= 0 ? own : /\b(front|cover|folder)\b|^albumart.*large/.test(stem) ? 4 : 5) * 10 + KINDS.indexOf(kind)
 }
 const SCANS = ['Artwork', 'Covers', 'Cover', 'Scans', 'Art'] // where the pictures of a disc are put, inside its folder
+/** Those folders of a disc. Where capitals are told apart, each as it is usually written. @param {string} dir */
+const scansOf = (dir) => (rulesOf(dir) === posix ? SCANS.flatMap((sub) => [sub, sub.toLowerCase(), sub.toUpperCase()]) : SCANS).map((sub) => rulesOf(dir).join(dir, sub))
 const OWN = 40 // below it, the name says it is the cover
 /** A deliberately named disc face, and its optional number. @param {string} path */
 function discName(path) {
-  const stem = win32.basename(path, win32.extname(path)).toLowerCase()
+  const stem = rulesOf(path).basename(path, rulesOf(path).extname(path)).toLowerCase()
   const m = /^(?:disc|disk|cd|cdart|media|label)[\s._-]*(\d{1,2})?$/.exec(stem)
   return m ? (m[1] ? Number(m[1]) : 0) : null
 }
@@ -170,19 +181,20 @@ export function discsOf(tracks) {
 /** @param {FileRecord} file @param {import('./cue.mjs').Sheet | undefined} sheet what the cue next to it says @returns {Loose[]} */
 function loose(file, sheet) {
   const t = file.tags ?? {}
-  const name = win32.basename(file.path)
-  let dir = win32.dirname(file.path)
+  const at = rulesOf(file.path)
+  const name = at.basename(file.path)
+  let dir = at.dirname(file.path)
   /** @type {number | null} */
   let disc = null
   const top = pathKey(file.root)
-  const own = DISC_FOLDER.exec(win32.basename(dir))
-  const end = DISC_AT_END.exec(win32.basename(dir))
-  if (own && pathKey(dir) !== top) [disc, dir] = [Number(own[1]), win32.dirname(dir)]
-  else if (end && pathKey(dir) !== top) [disc, dir] = [Number(end[2]), win32.join(win32.dirname(dir), end[1])]
-  const rel = win32.relative(file.root, dir)
-  const steps = rel && !rel.startsWith('..') ? rel.split('\\') : []
+  const own = DISC_FOLDER.exec(at.basename(dir))
+  const end = DISC_AT_END.exec(at.basename(dir))
+  if (own && pathKey(dir) !== top) [disc, dir] = [Number(own[1]), at.dirname(dir)]
+  else if (end && pathKey(dir) !== top) [disc, dir] = [Number(end[2]), at.join(at.dirname(dir), end[1])]
+  const rel = at.relative(file.root, dir)
+  const steps = rel && !rel.startsWith('..') ? rel.split(at.sep) : []
   const above = steps.at(-2) ?? ''
-  const folder = fromFolder(steps.at(-1) ?? (disc && pathKey(dir) === top ? win32.basename(dir) : ''), above)
+  const folder = fromFolder(steps.at(-1) ?? (disc && pathKey(dir) === top ? at.basename(dir) : ''), above)
   const said = fromFileName(name)
   const album = disc ? known(t.album).replace(/(?<=\S)[\s,_-]*[\s([](?:cd|dis[ck]|disco|part)[\s._-]*\d{1,2}[)\]]?$/i, '') : known(t.album)
   const codec = t.codec || codecOf(file.path)
@@ -229,16 +241,19 @@ function artistOf(list) {
 function wholeDiscs(files) {
   /** @type {Map<string, import('./cue.mjs').Sheet>} */
   const sheets = new Map()
-  const stem = (/** @type {string} */ path) => pathKey(path).replace(/\.[^.\\]+$/, '')
+  const stem = (/** @type {string} */ path) => pathKey(path).replace(/\.[^.\\/]+$/, '')
   /** @type {Map<string, FileRecord[]>} */
   const byStem = new Map()
   for (const f of files) if (f.kind === 'audio') byStem.set(stem(f.path), [...(byStem.get(stem(f.path)) ?? []), f])
+  /** Who made the sheet may have had Windows, and written the name with other capitals. */
+  const anyCase = new Map([...byStem].map(([key, list]) => [key.toLowerCase(), list]))
+  const named = (/** @type {string} */ path) => byStem.get(stem(path)) ?? anyCase.get(stem(path).toLowerCase())
   const fits = (/** @type {import('./cue.mjs').CueTrack[]} */ tracks, /** @type {FileRecord} */ file) =>
     tracks.length > 1 && (!file.tags?.durationMs || tracks[tracks.length - 1].start * 1000 < file.tags.durationMs)
   for (const f of files) {
     for (const one of f.sheet?.files ?? []) {
       // It often names the .wav that was later made a .flac, or keeps the name of before.
-      const found = f.kind === 'audio' ? [f] : byStem.get(stem(win32.join(win32.dirname(f.path), win32.basename(one.name)))) ?? byStem.get(stem(f.path)) ?? []
+      const found = f.kind === 'audio' ? [f] : named(rulesOf(f.path).join(rulesOf(f.path).dirname(f.path), win32.basename(one.name))) ?? named(f.path) ?? []
       for (const file of found) if (f.sheet && fits(one.tracks, file)) sheets.set(file.path, { ...f.sheet, files: [one] })
     }
   }
@@ -246,7 +261,7 @@ function wholeDiscs(files) {
 }
 
 /** Every folder that has to do with a disc, as `pathKey` gives them: from the files in these alone, it comes out as it does from all of them. @param {Disc} disc */
-export const foldersOf = ({ dirs = [] }) => [...new Set(dirs.flatMap((dir) => [dir, ...SCANS.map((sub) => win32.join(dir, sub))]).map(pathKey))]
+export const foldersOf = ({ dirs = [] }) => [...new Set(dirs.flatMap((dir) => [dir, ...scansOf(dir)]).map(pathKey))]
 
 /** @param {FileRecord[]} files @returns {Disc[]} by artist, then year */
 export function buildModel(files) {
@@ -254,7 +269,7 @@ export function buildModel(files) {
   const pictures = new Map()
   for (const f of files) {
     if (f.kind !== 'image' || f.cloud) continue
-    const dir = pathKey(win32.dirname(f.path))
+    const dir = pathKey(rulesOf(f.path).dirname(f.path))
     pictures.set(dir, [...(pictures.get(dir) ?? []), f])
   }
   const picturesIn = (/** @type {string} */ dir) => (pictures.get(pathKey(dir)) ?? []).map((file) => ({ file, rank: rank(file.path) })).sort((a, b) => a.rank - b.rank || compare(a.file.path, b.file.path))
@@ -276,20 +291,21 @@ export function buildModel(files) {
     const list = onceEach(all.sort((a, b) => a.disc - b.disc || (a.number ?? 1e9) - (b.number ?? 1e9) || compare(a.name, b.name)))
     const [{ album, dir }] = list
     const { name: artist, tagged: taggedArtist } = artistOf(list)
-    const dirs = [...new Set([dir, ...list.map((t) => win32.dirname(t.track.file.path))])]
+    const dirs = [...new Set([dir, ...list.map((t) => rulesOf(t.track.file.path).dirname(t.track.file.path))])]
     const around = dirs.flatMap(picturesIn)
     const inside = list.find((t) => t.track.file.tags?.picture && !t.track.file.cloud)?.track.file
     const named = around.find((p) => p.rank < OWN)
-    const scans = () => dirs.flatMap((base) => SCANS.flatMap((sub) => picturesIn(win32.join(base, sub))))
+    const scans = () => dirs.flatMap((base) => scansOf(base).flatMap(picturesIn))
     const candidates = [...around, ...scans()]
     const discPictures = [1, 2].map((n) => {
       const explicit = candidates.find(({ file }) => discName(file.path) === n)
       if (explicit) return { file: explicit.file, picture: null }
       const inDisc = candidates.find(({ file }) => {
         if (discName(file.path) !== 0) return false
-        const parent = win32.dirname(file.path)
-        const folder = /^(?:artwork|covers?|scans|art)$/i.test(win32.basename(parent)) ? win32.dirname(parent) : parent
-        return Number(DISC_FOLDER.exec(win32.basename(folder))?.[1]) === n
+        const at = rulesOf(file.path)
+        const parent = at.dirname(file.path)
+        const folder = /^(?:artwork|covers?|scans|art)$/i.test(at.basename(parent)) ? at.dirname(parent) : parent
+        return Number(DISC_FOLDER.exec(at.basename(folder))?.[1]) === n
       })
       if (inDisc) return { file: inDisc.file, picture: null }
       const plain = n === 1 && new Set(list.map((t) => t.disc)).size === 1 ? candidates.find(({ file }) => discName(file.path) === 0) : null
@@ -299,7 +315,7 @@ export function buildModel(files) {
     })
     const cover = named ? { file: named.file, picture: null }
       : inside?.tags?.picture ? { file: inside, picture: inside.tags.picture }
-        : [...around.sort((a, b) => a.rank - b.rank), ...scans()].filter(({ file }) => discName(file.path) === null && !/\b(?:vinyl|cassette|tape)\b/i.test(win32.basename(file.path))).map(({ file }) => ({ file, picture: null }))[0] ?? null
+        : [...around.sort((a, b) => a.rank - b.rank), ...scans()].filter(({ file }) => discName(file.path) === null && !/\b(?:vinyl|cassette|tape)\b/i.test(rulesOf(file.path).basename(file.path))).map(({ file }) => ({ file, picture: null }))[0] ?? null
     const years = list.flatMap((t) => t.year ?? [])
     const disc = {
       id: shortId('l', `${written(artist)}|${written(album)}|${pathId(dir)}`),

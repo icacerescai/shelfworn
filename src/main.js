@@ -80,7 +80,7 @@ async function uncovered() {
   const intro = document.getElementById('signature')
   if (intro) await Promise.all(intro.getAnimations().map((animation) => animation.finished.catch(() => {})))
 }
-/** `returned`: in the app of a phone, whether the page is back because the system ended it, and not the person. @typedef {{ output: string, away: boolean, library: boolean, comics?: boolean, lyrics?: boolean, returned?: boolean, about?: { version: string, windows?: string, android?: string } }} Config */
+/** `returned`: in the app of a phone, whether the page is back because the system ended it, and not the person. @typedef {{ output: string, away: boolean, library: boolean, comics?: boolean, lyrics?: boolean, returned?: boolean, about?: { version: string, windows?: string, linux?: string, android?: string } }} Config */
 /** The discs, how this is, and how the collection is: null away from the PC, where its folders cannot be touched. */
 const [albums, config, atFirst] = /** @type {[Album[], Config, import('./library.js').Status | null]} */ (await askUntil(async (signal) => {
   const config = /** @type {Promise<Config>} */ (answer('/api/config', signal))

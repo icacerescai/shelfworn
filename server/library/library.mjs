@@ -4,12 +4,13 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, normalize } from 'node:path'
+import { xdg } from '../linux.mjs'
 import { imageDimensions, imageType } from '../images.mjs'
 import { parseCue, textOf } from './cue.mjs'
 import { completed, findDiscArt, identify, lacks, wants } from './identify.mjs'
 import { askable } from './lrclib.mjs'
 import { bestOf, lyricsIn, MOST } from './lyrics.mjs'
-import { buildModel, discsOf, foldersOf, isIn, pathKey } from './model.mjs'
+import { buildModel, discsOf, foldersOf, isIn, pathKey, rulesOf } from './model.mjs'
 import { Away } from './online.mjs'
 import { PLAYS } from './same.mjs'
 import { findFolders, isShut, isStray, scanFolder, whyNot } from './scan.mjs'
@@ -50,7 +51,7 @@ const PARTING = 5000 // the longest that closing the app waits for the last of i
 const SHARE = 20 // and never more than one part in so many of the time goes to that
 const BREATH = 150 // milliseconds between two songs whose own files are looked in
 
-export const dataFolder = (env = process.env) => env.SHELFWORN_DATA || join(env.LOCALAPPDATA || env.HOME || '.', 'Shelfworn')
+export const dataFolder = (env = process.env) => env.SHELFWORN_DATA || (process.platform === 'linux' ? join(xdg('data', env), 'shelfworn') : join(env.LOCALAPPDATA || env.HOME || '.', 'Shelfworn'))
 
 /** @type {Map<string, Promise<void>>} */
 const saving = new Map()
@@ -154,6 +155,7 @@ async function state(/** @type {string} */ path, /** @type {(path: string) => Pr
 export function cleanFolders(said) {
   const paths = (Array.isArray(said) ? said : []).filter((p) => typeof p === 'string' && p.length < 1000 && isAbsolute(p.trim())).map((p) => {
     const path = normalize(p.trim())
+    if (rulesOf(path).sep === '/') return path.replace(/(?<=.)\/+$/, '')
     return path.length > 3 ? path.replace(/[\\/]+$/, '') : path
   })
   const each = [...new Map(paths.map((p) => [pathKey(p), p])).entries()]

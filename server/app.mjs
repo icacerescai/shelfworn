@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { freeOnCard } from './card.mjs'
 import { askDj, djCall } from './dj.mjs'
 import { createKeep, createTurns } from './limits.mjs'
+import { distribution } from './linux.mjs'
 import { browseAllowed, browseFolders, farEnd } from './library/scan.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -20,7 +21,7 @@ const MOUNTS = { '/src/': 'src', '/vendor/three/': 'node_modules/three', '/vendo
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' }
 
 /** What a report of a problem says of this PC: no name of it, nor of anybody. */
-const ABOUT = { version: JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version, windows: `${system()} ${release()}` }
+const ABOUT = { version: JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')).version, ...(process.platform === 'linux' ? { linux: `${await distribution()} ${release()} ${process.env.XDG_SESSION_TYPE ?? ''}` } : { windows: `${system()} ${release()}` }) }
 /** All there is for the page outside, besides its own files: orders to AIMP, the music's folders, this PC's card and whatever comes later are not. */
 const OUTSIDE = /^\/api\/(albums$|config$|(cover|disc-art|tracks|lyrics|audio)\/)/
 /** The one script written in the page itself says where three.js is: it is let in by what it says. */

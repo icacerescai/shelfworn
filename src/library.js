@@ -3,6 +3,7 @@
 
 import { createDirectionRepeater, watchControllers } from './controller-input.js'
 import { folderSays } from './comics-folders.js'
+import { placeKey, wholePlace } from './places.js'
 import { askUntil, stuckPanel } from './start.js'
 import { LANGUAGES, WORDS } from './words.js'
 
@@ -201,9 +202,9 @@ export function offerComics(/** @type {(() => void) | null} */ show) {
 /** The first time, by whichever button the person goes on: what is ticked is saved, and what no longer is, is not. */
 export async function keepTicked() {
   const chosen = lines.filter((l) => l.on).map((l) => l.path)
-  if (chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])) return
+  if (chosen.length === savedFolders.length && chosen.every((p, i) => placeKey(p) === savedFolders[i])) return
   await ask('/folders', { folders: chosen, recovered: true })
-  savedFolders = chosen.map((p) => p.toLowerCase())
+  savedFolders = chosen.map((p) => placeKey(p))
 }
 /** What `#music-retry` does, while what is said is that something failed. @type {(() => void) | null} */
 let redo = null
@@ -228,7 +229,7 @@ $('music-retry').addEventListener('click', () => {
 
 /** @param {string} folder @param {boolean} [on] */
 function add(folder, on = true) {
-  const was = lines.find((l) => l.path.toLowerCase() === folder.toLowerCase())
+  const was = lines.find((l) => placeKey(l.path) === placeKey(folder))
   if (was) was.on = on
   else lines.push({ path: folder, on, says: '', wrong: false })
   draw()
@@ -305,7 +306,7 @@ async function follow(mine, version, closeIfSame = false) {
     bar.hidden = s.phase === 'ready'
     if (s.phase === 'ready') {
       busy = false
-      savedFolders = s.folders.map((f) => f.path.toLowerCase())
+      savedFolders = s.folders.map((f) => placeKey(f.path))
       lines = s.folders.map(lineOf)
       draw()
       void sayVolumes(mine)
@@ -361,7 +362,7 @@ export async function openMusic(to, version) {
   if (version === null && status.phase === 'ready' && status.discs) return location.reload()
   online.checked = status.online
   $('asking').textContent = lookupsSay(words, status)
-  savedFolders = status.folders.map((f) => f.path.toLowerCase())
+  savedFolders = status.folders.map((f) => placeKey(f.path))
   lines = status.folders.map(lineOf)
   say(version === null ? words.find_first : '')
   draw()
@@ -445,10 +446,11 @@ $('choose').addEventListener('click', async () => {
 })
 /** What was written there joins the others. */
 function written() {
-  const folder = path.value.trim().replace(/^"(.*)"$/, '$1')
+  const said = path.value.trim()
+  const folder = wholePlace(said)
   path.value = ''
-  if (/^([a-z]:|\\\\[^\\/]+[\\/][^\\/]+)/i.test(folder)) add(/^[a-z]:$/i.test(folder) ? `${folder}\\` : folder)
-  else if (folder) say(words.whole_path)
+  if (folder) add(folder)
+  else if (said) say(words.whole_path)
 }
 path.addEventListener('change', written)
 $('add').addEventListener('submit', (e) => {
@@ -464,7 +466,7 @@ $('done').addEventListener('click', async () => {
   }
   const mine = ++turn
   const chosen = lines.filter((l) => l.on).map((l) => l.path)
-  const sameFolders = onScreen !== null && chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])
+  const sameFolders = onScreen !== null && chosen.length === savedFolders.length && chosen.every((p, i) => placeKey(p) === savedFolders[i])
   retrying()
   busy = true
   draw()
@@ -485,7 +487,7 @@ $('done').addEventListener('click', async () => {
     }
   }
   try {
-    const added = chosen.filter((p) => !savedFolders.includes(p.toLowerCase()))
+    const added = chosen.filter((p) => !savedFolders.includes(placeKey(p)))
     await ask('/folders', { folders: chosen, recovered: true })
     await shareWithComics(added, chosen)
   } catch {

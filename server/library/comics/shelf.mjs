@@ -2,9 +2,9 @@
 // own folder keeps the folders chosen and what was read of each file, so that the next time only what changed is opened.
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open as openFile, readFile } from 'node:fs/promises'
-import { basename, dirname, extname, join, win32 } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { cleanFolders, dataFolder, saveBytes } from '../library.mjs'
-import { isIn, pathId, pathKey } from '../model.mjs'
+import { isIn, pathId, pathKey, rulesOf } from '../model.mjs'
 import { isStray, scanFolder } from '../scan.mjs'
 import { isAudio } from '../tags.mjs'
 import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
@@ -103,7 +103,7 @@ function imageFoldersFrom(loose, archives, root) {
   // If a parent folder has ComicInfo.xml and child image folders (no archives), group them into the parent volume.
   const parents = (/** @type {string} */ key) => {
     const out = []
-    for (let at = win32.dirname(key); at !== key; at = win32.dirname(at)) {
+    for (let at = rulesOf(key).dirname(key); at !== key; at = rulesOf(at).dirname(at)) {
       out.push(at)
       key = at
     }
@@ -134,7 +134,7 @@ function imageFoldersFrom(loose, archives, root) {
   return folders
 }
 /** @param {string} root @param {string} path @param {Left['why']} why @returns {Left} */
-const leftOut = (root, path, why) => ({ name: path.slice(root.length).replaceAll('\\', '/').replace(/^\/+/, ''), why })
+const leftOut = (root, path, why) => ({ name: path.slice(root.length).replaceAll(rulesOf(root).sep, '/').replace(/^\/+/, ''), why })
 const idOf = (/** @type {string} */ path) => createHash('sha1').update(pathId(path)).digest('hex').slice(0, 16)
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
