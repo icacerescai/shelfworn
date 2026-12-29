@@ -2096,7 +2096,7 @@ function controls() {
   die?.setAttribute('title', picks)
   // It chooses from the shelf: with something out of it there is nothing to choose.
   die?.toggleAttribute('hidden', !things().length || Boolean(c || comics?.holds()))
-  const mine = now.playing && now.albumId === c?.album.id
+  const mine = c !== null && plays(c.album.id)
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
   caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? 'Shelfworn'
@@ -2473,6 +2473,12 @@ async function report() {
   return address
 }
 
+const songWaits = createWaits(() => words.comics_opening)
+/** Whether a press on the button is to stop: that disc sounds, or was asked for and is on its way. Without one, whatever does. */
+function plays(albumId = player.coming?.()?.albumId ?? now.albumId) {
+  const coming = player.coming?.()
+  return coming?.albumId === albumId ? !coming?.held : now.playing && now.albumId === albumId
+}
 const player = shuffledPlayer((listener) => createPlayer(output, listener, { far: away }), {
   trouble(what, about, codec = '') {
     if (codec) lastTrouble = { reason: what, codec }
@@ -2481,6 +2487,12 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     const text = () => words[/** @type {keyof typeof words} */ (known)].replace('{format}', codec)
     const shut = known === 'closed' ? [...folders.away].find(([, why]) => why === 'closed')?.[0] : undefined
     notices.wrong(`player ${known}`, () => (about ? `${about}: ${text()}` : text()), { remedy: shut ? remedyFor(shut) : null })
+  },
+  waits() {
+    const coming = player.coming?.()
+    songWaits.wait(Boolean(coming && !coming.held))
+    controls()
+    menu.draw()
   },
   heard(level) {
     if (level) sound.level = level
@@ -2680,7 +2692,7 @@ function playOrPause() {
   const albumId = state.chosen?.album.id ?? coming?.albumId ?? now.albumId ?? (volumeOf(front) ? null : front.id)
   if (!albumId) return // nothing sounded yet, and a volume does not
   const asked = coming?.albumId === albumId ? coming : null
-  const pauses = asked ? !asked.held : now.playing && albumId === now.albumId
+  const pauses = plays(albumId)
   if (!pauses) touches.did('play')
   if (!asked && albumId !== now.albumId) void player.play(albumId)
   else void (pauses ? player.pause() : player.resume())
@@ -3623,7 +3635,7 @@ const panels = {
     const album = albums.find((a) => a.id === now.albumId)
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
-      playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
+      playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
       zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
@@ -4100,7 +4112,7 @@ async function bringComics(shelf) {
       stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
       music() {
         const album = albums.find((a) => a.id === now.albumId)
-        return album ? { playing: () => now.playing, title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null
+        return album ? { playing: () => plays(), title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null
       },
       moved() {
         controls()
