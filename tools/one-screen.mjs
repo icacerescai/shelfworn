@@ -70,6 +70,8 @@ async function open(where, { old = false, language = 'en', theme = 'dark', scale
       await it.page.waitForSelector('#music[open] #choose:enabled')
       await askLibrary(it.page, '/api/library/folders', { folders: [names.mixed] })
       await askLibrary(it.page, '/api/comics/folders', { folders: [names.comics] })
+      for (const of of ['library', 'comics']) while ((await askLibrary(it.page, `/api/${of}`)).phase !== 'ready') await wait(100)
+      await wait(1500) // what was read is written down
       await it.page.reload()
     }
     return { page: it.page, at, names, wrong: it.wrong, pick: (/** @type {Name | string} */ name) => void (it.phone.picks = names[/** @type {Name} */ (name)]), close: () => it.close().then(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })) }

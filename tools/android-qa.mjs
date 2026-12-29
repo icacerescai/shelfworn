@@ -311,8 +311,18 @@ try {
     await push(join(root, 'More'), 'More')
     await first()
     const panel = async () => {
-      await page(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
-      await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
+      const pressed = await page(() => {
+        const w = /** @type {any} */ (window)
+        w.failures = []
+        for (const type of ['error', 'unhandledrejection']) addEventListener(type, (e) => w.failures.push(String(/** @type {any} */ (e).reason?.stack ?? /** @type {any} */ (e).message)))
+        ;/** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()
+        return { page: performance.timeOrigin, begun: w.cds.begun }
+      })
+      await until(async () => (await state()).dialog === 'music', 'the panel of the folders').catch(async (error) => {
+        say(`pressed in ${JSON.stringify(pressed)}, and now ${JSON.stringify(await page(() => ({ page: performance.timeOrigin, begun: /** @type {any} */ (window).cds?.begun, failures: /** @type {any} */ (window).failures, open: [...document.querySelectorAll('dialog[open]')].map((e) => e.id) })))}, ${JSON.stringify(await state())}`)
+        for (const url of ['/api/library', '/api/comics']) say(`${url}: ${JSON.stringify(await Promise.race([library(url), wait(5000).then(() => 'no answer')])).slice(0, 600)}`)
+        throw error
+      })
       await wait(1200)
     }
     const lines = () => page(() => [...document.querySelectorAll('#folders li')].map((e) => e.textContent))

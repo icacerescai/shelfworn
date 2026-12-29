@@ -487,7 +487,8 @@ try {
     /** The same folder is chosen again, as somebody would in the panel. */
     const chosenAgain = async (/** @type {string} */ when) => {
       await until(async () => (await state()).shown, `the shelf, ${when}`, 90000)
-      await page(() => /** @type {HTMLElement | null} */ (document.querySelector('#settings [data-set=folders]'))?.click())
+      // The published versions before 0.5.3 have it as a button of their menu.
+      await page(() => (/** @type {HTMLElement | null | undefined} */ (document.querySelector('#settings [data-set=folders]') ?? [...document.querySelectorAll('#settings button')].find((e) => /music folders|carpetas de música/i.test(e.textContent ?? ''))))?.click())
       await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
       await wait(1500)
       await shot('25-panel')

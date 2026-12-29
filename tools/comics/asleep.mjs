@@ -63,7 +63,7 @@ const it = await openPhone({ discs: 30, comics: folder, given: values.page })
 const { page } = it
 const stuck = await watchStuck(page, { pid: it.pid, name: 'asleep', debug: !values['no-debugger'], state: () => {
   const { cds } = /** @type {any} */ (window)
-  return { comics: cds?.comics?.state(), collection: cds?.collection, shown: cds?.shown(), goal: cds?.state.goal, scroll: cds?.state.scroll, hidden: document.hidden, folders: [...document.querySelectorAll('#comics[open] :is(.folders li, .says, .row .main)')].map((e) => e.textContent), lost: cds?.stage.renderer.getContext().isContextLost() }
+  return { comics: cds?.comics?.state(), collection: cds?.collection, shown: cds?.shown(), goal: cds?.state.goal, scroll: cds?.state.scroll, hidden: document.hidden, folders: [...document.querySelectorAll('#music[open] :is(#folders li, #music-says, .row .main)')].map((e) => e.textContent), lost: cds?.stage.renderer.getContext().isContextLost() }
 } })
 // The screen: while it is off the page gets no pictures, and is told so or not. Its 2D canvases can be emptied while hidden, as Android may do.
 await page.evaluateOnNewDocument(() => {
@@ -219,7 +219,7 @@ try {
   it.phone.choosing = 1000
   await addFolder(page)
   // A transition can begin between two browser calls: only ask in the same turn that found it idle.
-  await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('comics'), ${BEFORE})`, { timeout: 60000 })
+  await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('music'), ${BEFORE})`, { timeout: 60000 })
   await calm(BEFORE)
   await wait(1500)
   const whole = await filled()
