@@ -721,6 +721,43 @@ class DiscTest {
         }
     }
 
+    /** The page may hear late that the disc is back, when a hand has it again already: it is not to forget that hand, or nobody would let go. */
+    @Test fun aHandThatTakesItAgainBeforeThePageHearsCanLetGo() {
+        play(song("flac"), 2000)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var web: WebView? = null
+            scenario.onActivity { web = it.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as WebView }
+            fun js(script: String): String {
+                val latch = CountDownLatch(1); var result = ""
+                main { web!!.evaluateJavascript(script) { result = it; latch.countDown() } }
+                assertTrue(latch.await(10, TimeUnit.SECONDS)); return result
+            }
+            waitUntil("the page is there", 60) { js("Boolean(window.cds && cds.player && cds.now.playing)") == "true" }
+            fun back(what: String) {
+                waitUntil("$what: the hand has it", 10) { js("window.__took") == "true" }
+                Thread.sleep(1500)
+                val held = deck.state
+                val end = SystemClock.elapsedRealtime() + BACK * 1000
+                while (deck.sounds && deck.state != Deck.State.HELD && SystemClock.elapsedRealtime() < end) Thread.sleep(20)
+                say("$what: a second after it was let go $held, and in the end ${deck.state}")
+                assertFalse("$what: nobody touches the disc and it is held still, in silence", deck.sounds || deck.state == Deck.State.WAITING)
+            }
+            js("cds.player.ready(true); true")
+            waitUntil("the disc is ready") { deck.output?.let { it.frames() > it.rate / 2 } == true }
+            js("(() => { const p = cds.player; p.grab(); p.release(); window.__took = p.grab(); setTimeout(() => p.release(), 400) })(); true")
+            back("two short touches")
+            main { controller.seekTo(2000) }
+            Thread.sleep(1000)
+            js("window.__took = false; cds.player.grab()")
+            waitUntil("the disc is held") { deck.state == Deck.State.HELD }
+            // The page is busy from the moment the hand lifts until after the player has the music back.
+            js("setTimeout(() => { const p = cds.player; p.release(); for (const end = performance.now() + 14000; performance.now() < end;); window.__took = p.grab(); setTimeout(() => p.release(), 400) }); true")
+            waitUntil("the player has it back", 14) { deck.state == Deck.State.WARM }
+            Thread.sleep(14000)
+            back("a page that is busy meanwhile")
+        }
+    }
+
     private companion object {
         /** Seconds the app gives itself at most to give the disc back: it looks for the player's place, and is then up to 40 s meeting it. */
         const val BACK = 60
