@@ -2314,7 +2314,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
 /** Windows' own keys for music stay with whoever has them. The desktops of Linux keep theirs, and give them only to who says what it plays. */
 const buttons = away || LINUX ? headset(player, (id) => {
   const album = albums.find((a) => a.id === id)
-  return album && { ...album, cover: album.hasCover ? `/api/cover/${id}?size=512` : null }
+  return album && { ...album, cover: album.hasCover ? `/api/cover/${id}${away ? '?size=512' : ''}` : null }
 }) : null
 
 if (!player.ownsVolume) player.volume(sound.level)

@@ -12,6 +12,7 @@ import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
+import sharp from 'sharp'
 import { openProgram } from './app.mjs'
 import { photoPdf } from './comics/pdf.mjs'
 import { JPEG, soundingFlac, wavFile } from './made.mjs'
@@ -46,6 +47,7 @@ for (const [folder, title] of Object.entries(DISCS)) {
 const LONG = 'Ángela Ñandú/Largo'
 await mkdir(join(music, LONG))
 for (const n of [1, 2]) await writeFile(join(music, LONG, `0${n} Largo ${n}.wav`), wavFile(120))
+await sharp({ create: { width: 600, height: 600, channels: 3, background: '#3a6ea5' } }).jpeg().toFile(join(music, LONG, 'cover.jpg'))
 await writeReading(join(papers, 'Comics'))
 await copyFile(new URL('../test/fixtures/archives/rar5-solid.cbr', import.meta.url), join(papers, 'Comics/Packed 01.cbr'))
 await writeFile(join(papers, 'Drawn.pdf'), await photoPdf({ pages: 4, width: 300, height: 200 }))
@@ -126,6 +128,7 @@ try {
   await cds((/** @type {string} */ id) => void /** @type {any} */ (window).cds.player.play(id), discs.find((/** @type {any} */ d) => d.title === 'Largo').id)
   const shown = () => playerctl('metadata', '--format', '{{artist}} / {{album}} / {{title}} / {{status}}')
   await until('what plays, in the desktop', shown, (says) => says === 'Ángela Ñandú / Largo / Largo 1 / Playing')
+  await until('its cover, in the desktop', () => playerctl('metadata', 'mpris:artUrl'), (says) => /^file:/.test(says))
   await playerctl('pause')
   await until('it stopped', shown, (says) => says === 'Ángela Ñandú / Largo / Largo 1 / Paused')
   assert.deepEqual(await cds(() => { const { now } = /** @type {any} */ (window).cds; return [now.playing, Boolean(now.trackId)] }), [false, true])
@@ -152,7 +155,7 @@ try {
   assert.equal(told.volumes, 4, JSON.stringify(told))
   await page.reload()
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
-  for (const [shelf, name, what] of /** @type {const} */ ([['comics', 'Made Up', 'CBZ'], ['comics', 'Packed', 'CBR'], ['books', 'Written', 'EPUB'], ['books', 'Drawn', 'PDF']])) {
+  for (const [shelf, name, what] of /** @type {const} */ ([['comics', 'Made Up', 'CBZ'], ['comics', 'Fixture', 'CBR'], ['books', 'Written', 'EPUB'], ['books', 'Drawn', 'PDF']])) {
     await openReading(cds, shelf, name)
     await page.screenshot({ path: join(shots, `linux-${what.toLowerCase()}.png`) })
     await shutReading(cds)
