@@ -1,6 +1,8 @@
 // The light each disc of Serpent stands on, the mark that holds the highest it was, and the floor they are
 // seen in. It is drawn on the finished picture, and the discs are not touched: no light falls on them.
 
+import { INK, isLight, parts } from './theme.js'
+
 const MOST = 32
 const SIDE = 2 // pixels of the picture that one of the floor's copy has, each way
 
@@ -22,7 +24,8 @@ void main() {
   at = vec2(disc.x + (k.x * 2.0 - 1.0) * uRoom.y, mix(uRoom.z, max(disc.y, colour.a) + uRoom.x * 1.6, k.y));
   gl_Position = vec4(at * uRoom.w * 2.0 / uSize, 0, 1);
 }`
-const LIGHT = `${SHARED}
+/** @param {boolean} byDay */
+const LIGHT = (byDay) => `${SHARED}
 in vec2 at;
 flat in vec4 disc;
 flat in vec4 colour;
@@ -52,11 +55,18 @@ void main() {
   c += mix(colour.rgb, vec3(1.0, 0.95, 0.87), 0.75) * cap * 0.9 * disc.w * disc.w * disc.w;
   // Between two columns nothing of one is cut by the other.
   c *= 1.0 - smoothstep(0.86 * uRoom.y, uRoom.y, abs(p.x));
+${byDay ? `
+  // On a light page there is no more light to give: it is a wash of the disc's colour, as of ink in water, and the mark is ink.
+  vec3 pure = colour.rgb / max(max(colour.r, colour.g), max(colour.b, 1e-3));
+  float wash = min(0.8, 1.0 - exp(-(beam * 2.6 + rim * 1.6 + foot * 1.5) * disc.z)) * out_;
+  wash *= 1.0 - smoothstep(0.86 * uRoom.y, uRoom.y, abs(p.x));
+  c = mix((vec3(1.0) - pure * 0.92) * wash, vec3(${parts(INK).map((v) => (1 - v).toFixed(3)).join(', ')}), cap * 0.7 * disc.w * disc.w);` : ''}
   light = vec4(c * disc.w, 0);
 }`
 const WHOLE = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1), 0, 1); }`
-const FLOOR = `${SHARED}
+/** @param {boolean} byDay */
+const FLOOR = (byDay) => `${SHARED}
 uniform sampler2D uUp;
 uniform float uThere;
 out vec4 light;
@@ -68,9 +78,9 @@ void main() {
   // The further from the floor, the softer it is seen in it.
   vec3 c = vec3(0);
   float soft = 1.0 + far * 0.035 * uRoom.w;
-  for (int i = -2; i <= 2; i++) for (int j = -1; j <= 1; j++) c += texture(uUp, (up + vec2(i, j) * soft) / uSize).rgb;
+  for (int i = -2; i <= 2; i++) for (int j = -1; j <= 1; j++) c += texture(uUp, ${byDay ? 'vec2(up.x + float(i) * soft, max(up.y + float(j) * soft, floor_ + 3.0))' : '(up + vec2(i, j) * soft)'} / uSize).rgb;
   c /= 15.0;
-  light = vec4(c * mix(c, vec3(1), 0.35) * 0.7 * exp(-far / 0.16) * uThere, 0);
+  ${byDay ? 'c = max(vec3(0), vec3(0.902, 0.839, 0.671) - c); light = vec4(c * 0.42 * exp(-far / 0.16) * uThere, 0);' : 'light = vec4(c * mix(c, vec3(1), 0.35) * 0.7 * exp(-far / 0.16) * uThere, 0);'}
 }`
 
 /** @param {import('three').WebGLRenderer} renderer whose picture it is drawn on, once it is finished */
@@ -95,7 +105,8 @@ export function createBeams(renderer) {
     }
     return { p, at }
   }
-  const make = () => ({ light: program(COLUMN, LIGHT), floor: program(WHOLE, FLOOR), none: gl.createVertexArray(), texture: gl.createTexture(), frame: gl.createFramebuffer(), width: 0, height: 0 })
+  const drawn = (/** @type {boolean} */ byDay) => ({ byDay, light: program(COLUMN, LIGHT(byDay)), floor: program(WHOLE, FLOOR(byDay)) })
+  const make = () => ({ ...drawn(isLight()), none: gl.createVertexArray(), texture: gl.createTexture(), frame: gl.createFramebuffer(), width: 0, height: 0 })
   /** @type {ReturnType<typeof make> | null} */
   let made = null
   // The card was taken away: with it, all that was made.
@@ -106,6 +117,10 @@ export function createBeams(renderer) {
     const most = Math.max(0, ...discs.map((d) => d.there))
     if (gl.isContextLost() || most < 0.004) return
     made ??= make()
+    if (made.byDay !== isLight()) {
+      for (const { p } of [made.light, made.floor]) gl.deleteProgram(p)
+      Object.assign(made, drawn(isLight()))
+    }
     const [width, height] = [gl.drawingBufferWidth, gl.drawingBufferHeight]
     const { light, floor: below, none, texture, frame } = made
     const base = floor - room.disc * 0.56
@@ -120,7 +135,9 @@ export function createBeams(renderer) {
     gl.bindVertexArray(none)
     gl.enable(gl.BLEND)
     gl.blendEquation(gl.FUNC_ADD)
-    gl.blendFunc(gl.ONE, gl.ONE)
+    // On a light page it takes instead of giving.
+    if (made.byDay) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR)
+    else gl.blendFunc(gl.ONE, gl.ONE)
     gl.colorMask(true, true, true, false)
     set(light)
     gl.uniform4fv(light.at('uDiscs'), discs.flatMap((d) => [d.x, d.y, d.glow, d.there]))

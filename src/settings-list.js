@@ -2,6 +2,8 @@
 // src/settings.js draws whatever is here. A new setting is one more row, and a section is seen when one of its rows is.
 import { CHOICES, KEYS, NAMES } from './video.js'
 import { SKINS, getSkin } from './skin.js'
+import { THEMES } from './theme.js'
+import { BACKGROUNDS } from './backdrop.js'
 import { CREDIT, GITHUB, PRIVACY, SUPPORT } from './links.js'
 import { TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './reader/text-tastes.js'
 import { WORDS as READS } from './reader/words.js'
@@ -62,6 +64,12 @@ const letters = /** @type {const} */ (['font', 'margin', 'theme']).map(/** @retu
   value: (at) => text(at)[key], set: ({ page }, option) => page.text?.({ [key]: option }), shown: has('books')
 }))
 
+// Each theme goes with each background: they are two choices. The website has one look, and offers none.
+const looks = /** @type {const} */ ([['look_theme', THEMES], ['look_background', BACKGROUNDS.map(({ id }) => id)]]).map(/** @returns {Choice} */ ([id, options]) => ({
+  kind: 'choice', id, name: word(id), options, says: (at, option) => word(`${id}_${option}`)(at),
+  value: ({ page }) => page.looks?.[id].now() ?? '', set: ({ page }, option) => page.looks?.[id].set(option), shown: ({ page }) => Boolean(page.looks)
+}))
+
 /** @type {Section[]} */
 export const SECTIONS = [
   { id: 'general', icon: 'sliders', groups: [
@@ -73,6 +81,7 @@ export const SECTIONS = [
     ] }
   ] },
   { id: 'appearance', icon: 'look', groups: [
+    { rows: looks },
     { rows: [
       { kind: 'choice', id: 'skin', name: word('menu_case_style'), options: SKINS, says: ({ words }, skin) => /** @type {Record<string, string>} */ (words)[`skin_${skin}`], value: getSkin, set: ({ page }, skin) => page.skin?.(skin), shown: has('music') },
       { kind: 'switch', id: 'worn', name: word('set_worn'), hint: word('set_worn_hint'), value: (at) => worn(at).on, set: (at, on) => at.page.wear?.({ ...worn(at), on }) },

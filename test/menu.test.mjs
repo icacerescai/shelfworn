@@ -18,7 +18,8 @@ test('one mark of the brand at a time, none under the white border, and no live 
   assert.match(css, /#settings \.set-item\[aria-current="page"\]:focus-visible \.row-title::before, body\.controller-connected #settings \.set-item:focus \.row-title::before \{ visibility: hidden/)
   assert.match(css, /body:has\(#menu\[open\]\) #views button\[aria-pressed="true"\]::before\s*\{\s*visibility:\s*hidden/)
   assert.match(css, /body\.simple-glass #menu[^}]*backdrop-filter:\s*none/)
-  assert.match(css, /\n#settings \{[^}]*background: #\w{6};/, 'Settings is one flat surface')
+  assert.match(css, /\n#settings \{[^}]*background: var\(--flat\);/, 'Settings is one flat surface')
+  assert.equal(css.match(/--flat: #\w{6};/g)?.length, 2, 'by night and by day')
 })
 
 /** Minimal DOM harness for menu unit tests. */

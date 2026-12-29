@@ -5,6 +5,7 @@ import { paintText } from './text-picture.js'
 import { paperIn, TASTES } from './light.js'
 import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
 import { roomOf } from './paint.js'
+import { onTheme } from '../theme.js'
 import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
 
@@ -713,6 +714,7 @@ export function openTextReader({
     cancelAnimationFrame(roomFrame)
     dropPictures()
     quit.abort()
+    untold()
     ro.disconnect()
     root.remove()
   }
@@ -810,6 +812,7 @@ export function openTextReader({
 
   // --- Initialize ------------------------------------------------------------------------------------------
   applyTheme()
+  const untold = onTheme(applyTheme)
   void (async () => {
     const savedTastes = await keep.get('text-tastes').catch(() => null)
     if (savedTastes && typeof savedTastes === 'object') Object.assign(textTastes, savedTastes)

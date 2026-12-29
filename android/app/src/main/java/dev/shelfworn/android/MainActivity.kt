@@ -98,12 +98,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(if (light()) R.style.AppTheme_Light else R.style.AppTheme)
         super.onCreate(savedInstanceState)
         returned = savedInstanceState != null
         files = MusicFiles(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         web = WebView(this)
         setContentView(web)
+        dress()
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         val webVersion = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
@@ -139,6 +141,29 @@ class MainActivity : ComponentActivity() {
         }, MoreExecutors.directExecutor())
     }
 
+    private val looks by lazy { getSharedPreferences("look", MODE_PRIVATE) }
+    private fun night() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    private fun light() = isLight(looks.getString("theme", null), night())
+    /** What is around the page and behind it, in the theme that was chosen there: a page that is not drawn yet is a hole. */
+    @Suppress("DEPRECATION") // From Android 15 the bars have no colour of their own, and the page is seen through them.
+    private fun dress() {
+        val light = light()
+        val ground = getColor(if (light) R.color.ground_light else R.color.ground)
+        setTheme(if (light) R.style.AppTheme_Light else R.style.AppTheme) // the WebView tells the page which one it is by this
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(ground))
+        web.setBackgroundColor(ground)
+        window.statusBarColor = ground
+        window.navigationBarColor = ground
+        WindowCompat.getInsetsController(window, web).apply { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+    }
+    private fun choose(theme: String) {
+        require(theme in THEMES)
+        looks.edit().putString("theme", theme).apply()
+        dress()
+        // Android keeps it for the next start. Before 12 that picture is the manifest's, which is dark.
+        if (android.os.Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(when (theme) { "light" -> R.style.AppTheme_Light; "system" -> R.style.AppTheme_System; else -> R.style.AppTheme })
+    }
+
     private fun setupWebView() {
         if (BuildConfig.WEB_DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         web.settings.javaScriptEnabled = true
@@ -159,6 +184,7 @@ class MainActivity : ComponentActivity() {
                 if (isFinishing || isDestroyed) return true
                 web = WebView(this@MainActivity)
                 setContentView(web)
+                dress()
                 // One that dies each time it opens would go on for ever, and take the battery with it.
                 val now = SystemClock.elapsedRealtime()
                 falls = falls.filter { now - it < 5 * 60_000 } + now
@@ -203,7 +229,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); emitNow() }
     override fun onStart() { super.onStart(); deck()?.away(false) }
     override fun onStop() { deck()?.away(true); super.onStop() }
-    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); ViewCompat.requestApplyInsets(web) }
+    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); dress(); emit(JSONObject().put("event", "night").put("on", night())); ViewCompat.requestApplyInsets(web) }
     override fun onDestroy() { letGo(); deck()?.apply { if (listener === onDisc) listener = null }; contentResolver.unregisterContentObserver(volumeObserver); getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); controller?.release(); worker.shutdown(); web.destroy(); super.onDestroy() }
 
     private fun isOrigin(uri: Uri) = uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && (uri.port == -1 || uri.port == 443) && uri.userInfo == null
@@ -309,7 +335,7 @@ class MainActivity : ComponentActivity() {
                 "hello" -> { page = proxy; letGo(); deck()?.listener = onDisc; reply(proxy, id, JSONObject().put("version", BuildConfig.VERSION_NAME)
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
-                    .put("now", now()).put("volume", volume()).put("insets", inset).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
+                    .put("now", now()).put("volume", volume()).put("insets", inset).put("night", night()).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
                 "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else null)
                 "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
@@ -328,6 +354,7 @@ class MainActivity : ComponentActivity() {
                 "release" -> { deck()?.release(data.optBoolean("still")); latency?.release(); reply(proxy, id, JSONObject()) }
                 "volume" -> { val level = data.getDouble("level"); require(level in 0.0..1.0); val audio = getSystemService(AUDIO_SERVICE) as AudioManager; audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0); reply(proxy, id, JSONObject()); emit(JSONObject().put("event", "volume").put("level", volume())) }
                 "open" -> { val url = data.getString("url"); require(opensOutside(url)); startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); reply(proxy, id, JSONObject()) }
+                "theme" -> { choose(data.getString("theme")); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }
                 "update" -> { val u = updates; if (u == null) fail(proxy, id, "bad") else u.ask(data.getString("what")) { reply(proxy, id, it) } }
                 else -> fail(proxy, id, "bad")

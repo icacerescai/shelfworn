@@ -37,6 +37,8 @@ export type Hello = {
   /** Of the phone's own music volume, from 0 to 1 */
   volume: number
   insets: Insets
+  /** Whether the phone is dark now */
+  night: boolean
   /** A folder chosen while Android had ended the app behind the picker: nobody was there to hear it */
   chosen: string | null
   /** Whether Android ended the page before this one, or the app with it, and not the person */
@@ -72,6 +74,8 @@ export type Orders = {
   release: [{ still: boolean }, {}]
   volume: [{ level: number }, {}]
   open: [{ url: string }, {}]
+  /** The theme that was chosen: for the bars, and for the picture of the next start */
+  theme: [{ theme: import('../../src/theme.js').Theme }, {}]
   leave: [{}, {}]
   /** One step of an update, by its name in src/updates.js. `bad` where the app has none */
   update: [{ what: import('../../src/updates.js').Step }, import('../../src/updates.js').State]
@@ -88,6 +92,8 @@ export type Told =
   | { event: 'scratch', trackId: string, at: number, tape: number | null, rate: number, held: boolean, on: boolean }
   | ({ event: 'insets' } & Insets)
   | { event: 'back' }
+  /** The phone went dark, or light */
+  | { event: 'night', on: boolean }
   /** As `chosen` of Hello, when the page came before it */
   | { event: 'chosen', path: string }
   /** A remote's menu key, or its OK held down */

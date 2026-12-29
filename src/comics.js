@@ -1217,6 +1217,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       ready: warm && near.every(({ id }) => objects.has(id) || blind.has(id)), out: out && { id: out.item.id, at: out.at, ...out.state, wears: out.near === 'yes' }
     }),
     reader: () => reader,
+    /** The small cover it wears on the shelf, whatever its file is; who asks for it closes it. */
+    coverOf,
     /** For the checks: whether it wears its own cover, and nothing stands in its place. @param {string} id */
     wears: (id) => objects.has(id)
   }

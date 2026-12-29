@@ -3,7 +3,7 @@
 // It fails under 4.5 to 1, or 3 to 1 for a drawing; and if the controls change anything of the picture outside
 // their own shape, as the light of a disc. The covers are invented.
 //
-//   node tools/legible.mjs [--over black,pale,colour,halves] [--moving] [--out folder] [--query light] [--view floor] [--scenes view,case] [--gpu fast|integrated|none]
+//   node tools/legible.mjs [--over black,pale,colour,halves] [--moving] [--out folder] [--query light] [--theme light] [--background room] [--view floor] [--scenes view,case] [--gpu fast|integrated|none]
 //
 // --moving looks also while the discs go by; --out keeps the pictures. `none` draws with the processor, and takes minutes.
 import assert from 'node:assert/strict'
@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openPage } from './browser.mjs'
 
-const { values } = parseArgs({ options: { over: { type: 'string', default: 'black,pale,colour,halves' }, moving: { type: 'boolean' }, out: { type: 'string' }, query: { type: 'string', default: '' }, view: { type: 'string', default: 'floor' }, size: { type: 'string', default: '1920x1080' }, scenes: { type: 'string', default: 'view,case' }, gpu: { type: 'string', default: 'fast' } } })
+const { values } = parseArgs({ options: { over: { type: 'string', default: 'black,pale,colour,halves' }, moving: { type: 'boolean' }, out: { type: 'string' }, query: { type: 'string', default: '' }, theme: { type: 'string', default: 'dark' }, background: { type: 'string', default: 'plain' }, view: { type: 'string', default: 'floor' }, size: { type: 'string', default: '1920x1080' }, scenes: { type: 'string', default: 'view,case' }, gpu: { type: 'string', default: 'fast' } } })
 const [WIDTH, HEIGHT] = values.size.split('x').map(Number)
 const LEAST = { text: 4.5, icon: 3 }
 const ROUND = 3 // points round a letter that the eye tells it from
@@ -58,11 +58,14 @@ const linear = Float64Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 
 
 const STILL = '*, *::before, *::after { transition: none !important; animation: none !important }'
 const READ = '#views button, #more, #close-up button, #note, #menu, #help'
-const CONTROLS = '#views, #close-up button, #fresh, #more, #note, dialog'
+const CONTROLS = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, dialog'
 /** Only the picture and the glass on it, and only the picture. */
 const GLASS_ONLY = `${STILL} #guides, :is(${CONTROLS}) * { opacity: 0 !important } :is(${CONTROLS}) { outline: none !important; box-shadow: none !important; -webkit-text-fill-color: transparent !important }`
 const PICTURE = `${STILL} body > :not(#stage), dialog { opacity: 0 !important }`
-const ALONE = `${STILL} #stage { opacity: 0 } body * { background-color: transparent !important; box-shadow: none !important; text-shadow: none !important; filter: none !important } :is(${READ}), :is(#menu, #help) * { -webkit-text-fill-color: #fff !important; color: #fff !important } #menu input { --cream: #fff } [aria-pressed]::before, [aria-pressed] span::before { display: none !important }`
+const ALONE = `${STILL} html, body, dialog::backdrop { background: #000 !important } #stage { opacity: 0 } body * { background-color: transparent !important; box-shadow: none !important; text-shadow: none !important; filter: none !important } :is(${READ}), :is(#menu, #help) * { -webkit-text-fill-color: #fff !important; color: #fff !important } #menu input { --cream: #fff } [aria-pressed]::before, [aria-pressed] span::before { display: none !important }`
+/** On a light page the letters are dark, and dark ones are drawn thinner: alone they are dark on white too, and seen the other way round. */
+const DARK = values.theme === 'light'
+const LETTERS = DARK ? ALONE.replaceAll('#000', '#t').replaceAll('#fff', '#000').replaceAll('#t', '#fff') : ALONE
 /** @param {import('puppeteer-core').Page} page */
 const shot = async (page) => {
   const { data, info } = await sharp(/** @type {Buffer} */ (await page.screenshot())).removeAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -138,8 +141,9 @@ async function contrast(page) {
     return all
   }))
   const as = await shot(page)
-  await set(page, ALONE)
+  await set(page, LETTERS)
   const mask = await shot(page)
+  if (DARK) mask.data.forEach((v, i) => (mask.data[i] = 255 - v))
   await set(page, '')
   const light = (/** @type {Uint8Array} */ d, /** @type {number} */ i) => 0.2126 * linear[d[i]] + 0.7152 * linear[d[i + 1]] + 0.0722 * linear[d[i + 2]]
   return boxes.map((b) => {
@@ -179,6 +183,15 @@ async function look(page, where) {
 const settle = (page) => page.evaluate(async (times) => {
   const { cds } = /** @type {any} */ (window)
   cds.freeze(true)
+  // The room takes a while to have its colour, and it is no control's doing.
+  const from = performance.now()
+  if (cds.backdrop.get() !== 'plain') {
+    cds.freeze(false)
+    cds.wake()
+    while (!cds.backdrop.settled() && performance.now() - from < 6000) await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((resolve) => setTimeout(resolve, 600)) // and it comes back to its place, after the shelf
+    cds.freeze(true)
+  }
   while (!cds.ready()) { // the covers on their way are part of the picture
     cds.render()
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -190,7 +203,7 @@ const settle = (page) => page.evaluate(async (times) => {
 }, values.gpu === 'none' ? 12 : 40) // drawn by the processor each is long, and they count by time
 
 for (const over of values.over.split(',')) {
-  const { page, close } = await openPage({ query: `sharp=1&${values.query}`, width: WIDTH, height: HEIGHT, gpu: values.gpu === 'fast' ? true : values.gpu === 'none' ? false : 'integrated', collection: await collection(over) })
+  const { page, close } = await openPage({ query: `sharp=1&${values.query}`, width: WIDTH, height: HEIGHT, gpu: values.gpu === 'fast' ? true : values.gpu === 'none' ? false : 'integrated', collection: await collection(over), open: true })
   try {
     /** @param {string} scene */
     const keep = async (scene) => {
@@ -198,13 +211,16 @@ for (const over of values.over.split(',')) {
       if (values.out) await page.screenshot({ path: join(values.out, `${over}-${scene}.png`) })
       await look(page, `${over}, ${scene}`)
     }
-    await page.evaluate((view) => {
+    await page.evaluate((view, theme, background) => {
       const { cds } = /** @type {any} */ (window)
+      cds.theme.set(theme)
+      cds.backdrop.set(background)
       cds.player.position = () => ({ at: 61, of: 200 })
       Object.assign(cds.now, { albumId: cds.albums[12].id, playing: true })
+      cds.tutorial.skip()
       cds.hud.come(6e6)
       cds.show(view)
-    }, values.view)
+    }, values.view, values.theme, values.background)
     for (const scene of values.scenes.split(',')) {
       await page.evaluate((scene) => {
         const { cds } = /** @type {any} */ (window)
