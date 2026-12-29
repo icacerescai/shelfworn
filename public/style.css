@@ -86,6 +86,8 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #signature-waiting { transition: opacity 0.25s; }
 #signature:has(~ #waits.on) > #signature-waiting { opacity: 0; }
 #signature ~ #waits { z-index: 101; }
+/* With something out of the shelf its buttons are at the foot: over them. */
+body:has(#close-up:not([hidden])) #waits { bottom: calc(max(var(--low), var(--pad-bottom, 0px) + 6px) + max(48px, 3.2em) + 14px); }
 @media (prefers-reduced-motion: reduce) { .wall { transition: none; } .wall > * { animation: none; } }
 #waits.on { opacity: 1; visibility: visible; transition: opacity 0.25s; }
 #waits::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.6em; border-radius: 50%; vertical-align: 0.1em; background: var(--waits); }

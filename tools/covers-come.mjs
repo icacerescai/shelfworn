@@ -166,7 +166,13 @@ async function word() {
       cds.toggleLid()
     })
     await until(said, 'a lid that waits for its list says nothing')
+    await wait(300) // it is whole by now
     await page.screenshot({ path: `${shots}/a-lid.png` })
+    const apart = await page.evaluate(() => {
+      const [word, buttons] = ['waits', 'close-up'].map((id) => /** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect())
+      return Math.round(buttons.top - word.bottom)
+    })
+    assert.ok(apart >= 4, `the word is on the buttons of the case: ${apart} px over them`)
     await hold(null)
     await until(`${gone} && window.cds.state.chosen.list`, 'the word stays with the list there')
     await page.evaluate(() => /** @type {any} */ (window).cds.leave())
