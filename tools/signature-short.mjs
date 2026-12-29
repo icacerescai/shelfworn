@@ -127,7 +127,7 @@ async function plays(name, { ready, busy, tap, calm = false, itself = false, vol
   const raw = Buffer.from(got.sound ?? '', 'base64')
   const sound = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
   assert.ok(got.gone, `${name}: it is still there`)
-  console.log(`${name}: ready at ${got.readied?.toFixed(2)} s, ${got.tapped === null ? '' : `tapped at ${got.tapped.toFixed(2)} s, `}it leaves at ${got.left.toFixed(2)} s${got.went ? `, ${got.went.pictures} pictures, the longest wait ${got.went.worst} ms` : ''}`)
+  console.log(`${name}: ready at ${got.readied?.toFixed(2)} s, ${got.tapped === null ? '' : `tapped at ${got.tapped.toFixed(2)} s, `}it leaves at ${got.left.toFixed(2)} s${got.went?.pictures ? `, ${got.went.pictures} pictures, the longest wait ${got.went.worst} ms` : ''}`)
   return { ...got, sound, name }
 }
 /** @param {{ left: number, name: string }} it @param {number} at */
@@ -233,6 +233,7 @@ try {
   const itself = await plays('drawn by the page, ready at once', { ready: 0.3, itself: true })
   leavesAt(itself, LANDED + ENDS)
   goesDown(itself, late.sound, LANDED)
+  assert.ok(itself.went?.pictures === null && Math.abs(itself.went.early - LANDED) < 0.1, `drawn by the page it was noted as ${JSON.stringify(itself.went)}`)
   leavesAt(await plays('drawn by the page, ready late', { ready: 4.9, itself: true }), WHOLE)
   console.log('ok: and all of it the same when the page draws it itself')
 

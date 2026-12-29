@@ -284,14 +284,21 @@ function open() {
         it.skip()
       }
       const late = setTimeout(stop, duration('stack') * 1000 + SPARE)
+      const began = now()
+      /** As the worker says it. @type {number | null} */
+      let early = null
+      performance.mark('signature begins', { detail: began - performance.timeOrigin })
       const plays = it.play()
       begins()
       void free.then(() => {
         const left = it.leave()
-        if (left !== null) hush(now() + left * 1000, FADES)
+        if (left === null) return
+        early = (now() - began) / 1000 + left
+        hush(now() + left * 1000, FADES)
       })
       await plays
       clearTimeout(late)
+      performance.mark('signature', { detail: { pictures: null, early } }) // it does not count them
     } catch (error) {
       console.warn('The signature did not play:', error)
     } finally {
