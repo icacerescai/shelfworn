@@ -97,11 +97,14 @@ try {
   const spoil = () => page.evaluate(async () => {
     const db = await new Promise((resolve) => { const asked = indexedDB.open('prints'); asked.onsuccess = () => resolve(asked.result) })
     const answer = (/** @type {IDBRequest} */ asked) => new Promise((resolve) => { asked.onsuccess = () => resolve(asked.result) })
-    const from = db.transaction('prints', 'readwrite').objectStore('prints')
+    const change = db.transaction('prints', 'readwrite')
+    const from = change.objectStore('prints')
     const id = (await answer(from.getAllKeys())).find((/** @type {string} */ id) => /** @type {any} */ (window).cds.placed().some((/** @type {any} */ p) => p.seen && p.album === id))
     const kept = await answer(from.get(id))
     kept.print.data.fill(0)
-    await answer(from.put({ ...kept, sum: 1 }, id))
+    from.put({ ...kept, sum: 1 }, id)
+    // Until it is kept, and not only taken: the page is left right after, and what was not kept yet is undone.
+    await new Promise((resolve, reject) => { change.oncomplete = resolve; change.onabort = () => reject(change.error) })
     db.close()
     return id
   })
