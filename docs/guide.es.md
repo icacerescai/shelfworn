@@ -79,6 +79,7 @@ Elegí *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambiás cualquiera 
 ## Controles
 
 Todo se puede hacer con el teclado, el mouse o un gamepad. La misma lista está en *Ajustes*, en *Controles*, y `?` la muestra.
+Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, Re Pág y Av Pág, o la cruceta o palanca derecha del gamepad.
 
 ### Teclado
 

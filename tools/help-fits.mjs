@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { plugPad, pulsePad, unplugPad } from './pad.mjs'
 
 const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection: /** @type {any} */ (pretendCollection(12)), query: 'auto', open: true })
 try {
@@ -13,7 +14,39 @@ try {
   await page.keyboard.type('?')
   await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('help')).open)
   await new Promise((resolve) => setTimeout(resolve, 400))
+  const initial = await page.$eval('#help', (e) => ({ top: e.getBoundingClientRect().top, scroll: e.scrollTop }))
+  assert.ok(initial.top >= 0 && initial.scroll === 0, `the top of the list is cut: ${JSON.stringify(initial)}`)
+  await page.keyboard.press('PageDown')
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('help')).scrollTop > 0, { timeout: 3000 }).catch(() => assert.fail('the keyboard cannot read below the window'))
+  await page.$eval('#help', (e) => { e.scrollTop = 0 })
+  await plugPad(page, 'Vendor: 054c')
+  await pulsePad(page, 'button', 13)
+  assert.ok(await page.$eval('#help', (e) => e.scrollTop) > 0, 'the controller can read below the window')
+  await unplugPad(page)
   const was = /** @type {import('puppeteer-core').Viewport} */ (page.viewport())
+  // At the smallest desktop window, the wheel reaches both ends in either language.
+  await page.setViewport({ ...was, width: 480, height: 360 })
+  for (const language of ['en', 'es']) {
+    await page.evaluate((lang) => {
+      /** @type {any} */ (window).cds.speak(lang)
+      const help = /** @type {HTMLElement} */ (document.getElementById('help'))
+      help.focus({ preventScroll: true })
+      help.scrollTop = 0
+    }, language)
+    const box = await page.$eval('#help', (e) => {
+      const r = e.getBoundingClientRect()
+      return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, top: r.top, bottom: r.bottom }
+    })
+    assert.ok(box.top >= 0 && box.bottom <= 360, `${language}: the panel is outside the smallest window`)
+    await page.mouse.move(box.x, box.y)
+    await page.mouse.wheel({ deltaY: 1000 })
+    await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('help')).scrollTop > 0, { timeout: 3000 })
+    const reachesEnd = await page.$eval('#help', (e) => {
+      e.scrollTop = e.scrollHeight
+      return Math.abs(e.scrollHeight - e.clientHeight - e.scrollTop) < 2
+    })
+    assert.ok(reachesEnd, `${language}: the bottom of the list cannot be reached`)
+  }
   const out = []
   for (const [width, height] of [[1366, 768], [1920, 1080], [2560, 1440], [1100, 700]]) {
     await page.setViewport({ ...was, width, height })
@@ -42,6 +75,7 @@ try {
     const cut = await page.evaluate((n) => {
       const help = /** @type {HTMLElement} */ (document.getElementById('help'))
       const e = /** @type {HTMLElement} */ (document.querySelectorAll('#languages button')[n])
+      help.focus({ preventScroll: true })
       help.scrollTo(0, 0)
       e.focus()
       const { outlineOffset, outlineWidth } = getComputedStyle(e)

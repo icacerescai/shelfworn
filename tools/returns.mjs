@@ -58,6 +58,8 @@ try {
   await until('document.querySelector("dialog.comic-ask[open]") || cds.comics.state().holds === "reading"')
   await run('document.querySelector(".comic-ask .ways button:last-child")?.click()')
   await reading()
+  // The print can arrive before the first picture: turns are ignored until it has been drawn.
+  await until('!cds.comics.reader().state().moves')
   await run('cds.comics.reader().turn(1)')
   await until('cds.comics.reader().state().page > 0 && !cds.comics.reader().state().moves')
   const [book, place] = [await which(), await at()]
