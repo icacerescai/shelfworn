@@ -23,7 +23,7 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
  * @typedef {'cloud_only' | 'away' | 'closed' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
  * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[] }[] }} Status
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[], discs: number, reading?: { read: number, total: number } }[] }} Status
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
  *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about, for anything;
  *   `lookups`: whether that goes on, waits for a connection, or failed and is left for a while; `songs`: changes when words come for the song that sounds, which had none
@@ -266,6 +266,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   /** @type {Status['phase']} */
   let phase = folders.length ? 'ready' : 'new'
   const count = { files: 0, read: 0, total: 0 }
+  /** By folder, how far its reading is, while there is something to read in it. @type {Map<string, { read: number, total: number }>} */
+  let far = new Map()
   let turn = 0
   let version = 0
   let art = 0
@@ -277,6 +279,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   let albums = []
   /** @type {Map<string, import('./model.mjs').Disc>} */
   let discs = new Map()
+  /** By folder, how many discs have songs in it. @type {Map<string, number>} */
+  let perFolder = new Map()
   /** @type {Map<string, import('./model.mjs').Track>} */
   let tracks = new Map()
   let seen = ''
@@ -290,6 +294,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     })
     discs = new Map(all.map((d) => [d.id, d]))
     for (const id of own.keys()) if (!discs.has(id)) own.delete(id)
+    perFolder = new Map()
+    for (const d of all) for (const root of new Set(d.tracks.map((t) => t.file.root))) perFolder.set(root, (perFolder.get(root) ?? 0) + 1)
     tracks = new Map(all.flatMap((d) => d.tracks.map((t) => /** @type {const} */ ([t.id, t]))))
     albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, ...discsOf(d.tracks), ...hasArt(d) }))
     const now = JSON.stringify(albums.map((a) => ({ ...a, hasCover: true, hasDiscArt: true }))) // a cover or disc art that arrives is shown without starting again
@@ -415,6 +421,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
     phase = 'looking'
     Object.assign(count, { files: 0, read: 0, total: 0 })
+    far = new Map()
     const old = new Map(files.map((f) => [f.path, f]))
     /** @type {FileRecord[]} */
     const found = []
@@ -448,18 +455,24 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     files = next
     if (toRead.length) phase = 'reading'
     count.total = toRead.length
+    for (const { root } of toRead) far.set(root, { read: 0, total: (far.get(root)?.total ?? 0) + 1 })
     let [shown, saved] = [performance.now() - 1500, performance.now()]
     for (let i = 0; i < toRead.length; i += AT_ONCE) {
       const some = toRead.slice(i, i + AT_ONCE)
       await Promise.all(some.map(readOne))
       if (stopped()) return
       count.read = i + some.length
+      for (const { root } of some) {
+        const its = far.get(root)
+        if (its && ++its.read === its.total) far.delete(root)
+      }
       // Somebody pulled the cable: the rest of that disk is left for when it is back.
       if (some.every((f) => f.unread)) {
         for (const root of new Set(some.map((f) => f.root))) {
           const why = await whyNot(root)
           if (!why) continue
           wrong.set(root, { trouble: why, closed: 0 })
+          far.delete(root)
           for (let k = toRead.length - 1; k >= i + AT_ONCE; k--) if (toRead[k].root === root) toRead.splice(k, 1)
           count.total = toRead.length
         }
@@ -480,6 +493,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
     if (!stopped()) {
       phase = 'ready'
+      far = new Map()
       turns.again()
       wakeComplete()
     }
@@ -1029,10 +1043,14 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       wakeComplete()
     },
     /** @returns {Status} */
-    status: () => ({ needsOnlineConsent, phase, ...count, discs: albums.length, version, art, online, ...howLookupsGo(), songs, ...(recovering ? { recovering } : {}), folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),
+    status: () => ({ needsOnlineConsent, phase, ...count, discs: albums.length, version, art, online, ...howLookupsGo(), songs, ...(recovering ? { recovering } : {}), folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path), discs: perFolder.get(path) ?? 0, ...(far.has(path) ? { reading: { .../** @type {{ read: number, total: number }} */ (far.get(path)) } } : {}) })) }),
     /** Where there may be music, to choose from. */
     find: () => find(),
     refresh,
+    /** The person asks for it again: what is being read is not begun twice. */
+    again() {
+      if (phase !== 'looking' && phase !== 'reading') void refresh()
+    },
     settle,
     look,
     complete,
@@ -1118,7 +1136,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       await keepSettings()
       const keeps = wanted()
       files = files.filter((f) => keeps.has(pathKey(f.root)))
-      troubles = new Map()
+      troubles = new Map([...troubles].filter(([root]) => keeps.has(pathKey(root))))
       build()
       await keep()
       void refresh()

@@ -43,8 +43,8 @@ export function namesOf({ home, era = 0, names = {} }) {
   return [...Object.entries(names).sort(([a], [b]) => b.length - a.length), ...(drive ? [/** @type {[string, string]} */ ([drive, `own${era || ''}:`])] : [])]
 }
 
-/** The folders, and what is known of what is in them. @type {[string, string][]} */
-const PAIRS = [['settings.json', 'library.json'], ['comics.json', 'comics-index.json']]
+/** The folders, what is known of what is in them, and what each was given to. @type {string[][]} */
+const PAIRS = [['settings.json', 'library.json'], ['comics.json', 'comics-index.json', 'comics-only.json']]
 /** What is kept in a file; null where there is none, or it is damaged. One that an antivirus holds is tried again, and is an error if it goes on. @param {string} path @param {(path: string) => Promise<string>} read @param {number} [most] tries after the first @returns {Promise<any>} */
 async function keptIn(path, read, most = 3) {
   for (let tries = 0; ; tries++) {
@@ -95,10 +95,11 @@ const along = (ways) => (path) => {
 }
 /** @param {any} kept @param {(path: any) => any} path */
 function moved(kept, path) {
-  const { folders, files } = kept
+  const { folders, files, only } = kept
   return {
     ...kept,
     ...(Array.isArray(folders) ? { folders: folders.map(path) } : {}),
+    ...(only && typeof only === 'object' ? { only: Object.fromEntries(Object.entries(only).map(([p, kind]) => [path(p), kind])) } : {}),
     ...(Array.isArray(files) ? { files: files.map((f) => f && typeof f === 'object' ? { ...f, path: path(f.path), root: path(f.root) } : f) }
       : files && typeof files === 'object' ? { files: Object.fromEntries(Object.entries(files).map(([p, f]) => [path(p), f])) } : {})
   }
@@ -143,7 +144,7 @@ export async function followHome(data, home, write, read = (path) => readFile(pa
     left[pair[0]] = from
     /** @type {any[]} */
     let kept
-    try { kept = [await keptIn(join(data, pair[0]), read), await keptIn(join(data, pair[1]), read)] } catch { continue }
+    try { kept = await Promise.all(pair.map((name) => keptIn(join(data, name), read))) } catch { continue }
     const files = kept[1]?.files
     const records = Array.isArray(files) ? files.filter((f) => f && typeof f === 'object') : []
     const roots = [...new Map(texts([...texts(kept[0]?.folders), ...records.map((f) => f.root)]).map((p) => [keyAt(p), p])).values()]
