@@ -497,9 +497,9 @@ function buildSeriesProposal() {
     const boardTex = makeBoardTex(active ? '#231428' : '#1c2f36')
     const topTex = makeBoardTex('#e6dcc8') // cream paper edges glimpsed at top of slipcase!
     const geo = new BoxGeometry(w, h, d)
-    const spineMat = createCoverMaterial({ room: stage.room, map: spineTex, gloss: 0.32, sheen: 1.0 })
-    const sideMat = createCoverMaterial({ room: stage.room, map: boardTex, gloss: 0.22, sheen: 0.8 })
-    const topMat = createCoverMaterial({ room: stage.room, map: topTex, gloss: 0.1, sheen: 0.5 })
+    const spineMat = createCoverMaterial({ map: spineTex })
+    const sideMat = createCoverMaterial({ map: boardTex })
+    const topMat = createCoverMaterial({ map: topTex })
     // BoxGeometry face order: +x, -x, +y, -y, +z (spine facing viewer), -z
     const mesh = new Mesh(geo, [sideMat, sideMat, topMat, sideMat, spineMat, sideMat])
     disposers.push(() => {

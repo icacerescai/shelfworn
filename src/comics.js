@@ -66,10 +66,10 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 /**
  * @param {{
  *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, send: (texture: import('three').DataTexture) => Promise<void>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
- *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, heard?: () => number, bends?: boolean, finish?: import('./volume/finish.js').Finish | null
+ *   music: () => import('./reader/reader.js').Music | null, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, heard?: () => number, bends?: boolean
  * }} page `bends`: covers of card do, or none does, to be compared; `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */
-export async function createComics({ stage, send, handheld, wake, words, language, still, music, moved, turned, covered, kept, failed, heard = () => 1, bends: softness = true, finish = null }) {
+export async function createComics({ stage, send, handheld, wake, words, language, still, music, moved, turned, covered, kept, failed, heard = () => 1, bends: softness = true }) {
   /** How those that are out bend now. @type {WeakMap<Out, import('./volume/soft.js').Bend>} */
   const bends = new WeakMap()
   const keep = createKeep()
@@ -256,7 +256,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const rtl = rtlOf(volume)
     // A text book is known by its title: that is what its spine says.
     const series = volume.mode === 'text' ? volume.title || volume.series : volume.series
-    return { ...volume, series, rtl: Boolean(rtl), at: 0, kind: kindOf(volume, rtl), shape: shapeOf(cover), hard: hardOf(volume), squares: Boolean(finish) && hardOf(volume), stock: paperFor(volume) }
+    return { ...volume, series, rtl: Boolean(rtl), at: 0, kind: kindOf(volume, rtl), shape: shapeOf(cover), hard: hardOf(volume), stock: paperFor(volume) }
   }
   /**
    * What it wears outside, drawn away from the page: a cover and a back as large as these hold back every picture they are drawn in.
@@ -292,7 +292,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       if (!stage().upload(tex)) sent.ok = false
       else if ('isDataTexture' in tex) letGo(/** @type {import('three').DataTexture} */ (tex))
     }
-    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, soft: softness ? { stock: it.stock, hard: it.hard } : null, finish, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
+    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, soft: softness ? { stock: it.stock, hard: it.hard } : null, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
       const alone = new Scene()
       alone.matrixWorldAutoUpdate = false

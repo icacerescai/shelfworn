@@ -9,7 +9,7 @@ import { seeded } from '../art.js'
 /**
  * Shared contract across library, reader, and 3D volume.
  * `pages`: total page count (may be 0 / omitted when not known yet); `rtl`: right-to-left reading order (spine on the right); `at`: current page index from 0.
- * Optional `hard` says that its cover is of boards; `kind`, how it is sized and finished; `shape`, its cover's height by its width, how wide it is; `squares`, that its boards stand out over the pages, as real ones do.
+ * Optional `hard` says that its cover is of boards; `kind`, how it is sized and finished; `shape`, its cover's height by its width, how wide it is.
  * @typedef {{
  *   id: string,
  *   series: string,
@@ -21,8 +21,7 @@ import { seeded } from '../art.js'
  *   author?: string,
  *   kind?: Kind,
  *   shape?: number,
- *   hard?: boolean,
- *   squares?: boolean
+ *   hard?: boolean
  * }} Volume
  */
 
@@ -165,7 +164,7 @@ export function pageHalfDepthOf(m) {
  * For LTR (`rtl: false`), spine is on `-x` (left) and the front cover swings open towards `-x` (`openSign = -1`).
  * For RTL (`rtl: true`), spine is on `+x` (right) and the front cover swings open towards `+x` (`openSign = +1`).
  * As wide as its own cover is, within what books are: nothing of it is cut off nor stretched.
- * @param {Pick<Volume, 'id' | 'kind' | 'rtl' | 'pages' | 'shape' | 'hard' | 'squares'>} volume
+ * @param {Pick<Volume, 'id' | 'kind' | 'rtl' | 'pages' | 'shape' | 'hard'>} volume
  * @returns {VolumeMetrics}
  */
 export function metricsOf(volume) {
@@ -217,8 +216,8 @@ export function metricsOf(volume) {
     openSign,
     jacketOverhang: kind === 'manga' ? 0.08 : 0.04,
     flapWidth: kind === 'manga' ? 3.6 : 0,
-    pageInsetX: volume.squares ? 0.34 : 0.14,
-    pageInsetY: volume.squares ? 0.28 : 0.02, // cut together with their cover, at the head and at the tail
+    pageInsetX: volume.hard ? 0.34 : 0.14, // boards stand out over the pages
+    pageInsetY: volume.hard ? 0.28 : 0.02, // cut together with their cover, at the head and at the tail
     cornerRadius: 0.12,
     spineRadius: Math.min(0.24, thickness * 0.2),
     curve: 0,

@@ -47,7 +47,6 @@ import { createPainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
 import { listLayout, rowAt, rowAtTouch } from './tracklist.js'
 import { VIEWS } from './views/index.js'
-import { finishFrom } from './volume/finish.js'
 import { ENTER, GUIDE } from './views/pose.js'
 import { decadeIn, KEYS, languageFor, LANGUAGES, WORDS } from './words.js'
 import { createWear } from './worn.js'
@@ -3643,7 +3642,7 @@ async function bringComics(shelf) {
   if (!comics) {
     const { createComics } = await import('./comics.js')
     comics ??= await createComics({
-      stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff', finish: finishFrom(query.get('finish')),
+      stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
       music() {
         const album = albums.find((a) => a.id === now.albumId)
         return album ? { playing: () => now.playing, title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null
