@@ -277,6 +277,17 @@ async function first(way) {
       document.querySelector('#music')?.scrollTo(0, 1e5)
     })
     await look('first-more')
+    // Where it stays when what was chosen has nothing to put on a shelf.
+    await page.evaluate(async () => {
+      const { WORDS } = await import(/** @type {string} */ ('/src/words.js'))
+      const words = WORDS[document.documentElement.lang]
+      const says = document.getElementById('music-says')
+      if (says) says.textContent = words.no_music
+      const line = document.querySelector('#folders small')
+      if (line) line.textContent = words.folder_empty
+      document.querySelector('#music')?.scrollTo(0, 0)
+    })
+    await look('first-nothing')
   } finally {
     await app.close()
     await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
@@ -299,6 +310,16 @@ async function android() {
     await look('menu')
     await cds('cds.menu.close()')
     await wait(300)
+    // A series that does not say which way it is read.
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.some((/** @type {any} */ i) => i.title.includes('Paper Boats')), { timeout: 60000 })
+    await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items.find((/** @type {any} */ i) => i.title.includes('Paper Boats')), 0) })
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
+    await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
+    await page.waitForSelector('.comic-ask[open]', { timeout: 20000 })
+    await look('way')
+    await page.$eval('.comic-ask', (e) => /** @type {HTMLDialogElement} */ (e).close())
+    await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
+    await wait(1500)
     await cds("cds.settings.open('about')")
     await wait(300)
     await look('settings-about')
