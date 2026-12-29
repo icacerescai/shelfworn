@@ -185,7 +185,7 @@ const sample = (from) => {
 
 /** With a disc out and the buttons gone, a finger at the bottom brings them. It is a real touch: `input tap` can reach the page as no kind of pointer. */
 async function buttonsCome() {
-  const buttons = () => page(() => ({ shown: /** @type {any} */ (window).cds.hud.shown(), opacity: Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('back'))).opacity), x: innerWidth / 2, y: innerHeight - 12 }))
+  const buttons = () => page(() => ({ shown: /** @type {any} */ (window).cds.hud.shown(), opacity: Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('close-up'))).opacity), x: innerWidth / 2, y: innerHeight - 12 }))
   const { x, y } = await until(async () => { const b = await buttons(); return !b.shown && b.opacity === 0 && b }, 'the buttons to leave')
   await page(() => addEventListener('pointerdown', (e) => { /** @type {any} */ (window).finger = e.pointerType }, { capture: true, once: true }))
   for (const type of ['touchStart', 'touchEnd']) line?.send(JSON.stringify({ id: ++last, method: 'Input.dispatchTouchEvent', params: { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] } }))

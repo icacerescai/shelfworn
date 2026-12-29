@@ -228,7 +228,9 @@ export function createTouchGestures(hooks) {
       slideArmed = false
       if (Math.abs(y - ptr.startY) >= Math.abs(x - ptr.startX) * 0.8) {
         slides = moved = true
-        hooks.slideStart?.(x, y)
+        // From where the finger came down: what it touched stays under it, however few of its moves a busy page is told of.
+        hooks.slideStart?.(ptr.startX, ptr.startY)
+        hooks.slideMove?.(x, y)
         hooks.dragging(true)
         return
       }

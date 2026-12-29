@@ -127,8 +127,8 @@ function eyes(page) {
         tall.push(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); const [, low, , high] = cds.stage.extent(cds.placed().slice(0, 1)); return Math.round(((high - low) / 2) * innerHeight) }))
         await at.over(`${what}, open, with a bar of ${bar}`, true)
       }
-      // One of two discs is held back by its width too, and gives less.
-      if (!(tall[1] < tall[0] - 4 && Math.abs(tall[2] - tall[0]) < 3)) bad.push(`${what}, open: the bars come and go and it is ${tall.join(', ')} high`)
+      // One of two discs is held back by its width alone: it only has to be clear of them, and to go back to where it was.
+      if (!((what === 'two discs' || tall[1] < tall[0] - 4) && Math.abs(tall[2] - tall[0]) < 3)) bad.push(`${what}, open: the bars come and go and it is ${tall.join(', ')} high`)
     },
     /** @param {number} width @param {number} height */
     async size(width, height) {

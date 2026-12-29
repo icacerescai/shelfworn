@@ -141,12 +141,11 @@ async function touching({ page }) {
     async drag(from, dx, dy, { rests = false } = {}) {
       // By its own clock: a page that takes long for each picture would be told of a finger that crawls.
       const start = Date.now() / 1000
-      await send('touchStart', start, from.x, from.y)
-      for (let n = 1; n <= 12; n++) {
-        await send('touchMove', start + n * 0.014, from.x + (dx * n) / 12, from.y + (dy * n) / 12)
-        await wait(14)
-      }
-      await send('touchEnd', start + 12 * 0.014 + (rests ? 0.2 : 0.002))
+      await Promise.all([
+        send('touchStart', start, from.x, from.y),
+        ...Array.from({ length: 12 }, (_, i) => send('touchMove', start + (i + 1) * 0.014, from.x + (dx * (i + 1)) / 12, from.y + (dy * (i + 1)) / 12)),
+        send('touchEnd', start + 12 * 0.014 + (rests ? 0.2 : 0.002))
+      ])
     },
     tap: (/** @type {{ x: number, y: number }} */ { x, y }) => page.touchscreen.tap(x, y)
   }
