@@ -1,4 +1,5 @@
-// Shelfworn's signature when it opens: the collection loads behind it, and it leaves when that can be seen. A press ends it.
+// Shelfworn's signature when it opens: the collection loads behind it. It ends early when that can be seen before its name
+// comes out, once its pile has landed, and otherwise plays whole. A press ends it.
 import { holdControllers } from './controller-input.js'
 
 import { isLight } from './theme.js'
@@ -9,6 +10,7 @@ const PASS = 280 // milliseconds from the signature to the collection
 const SOUND = 900 // milliseconds the signature waits for its sound: after that it goes without
 const PAINTER = 3000 // and for the worker that draws it: after that the page draws it itself
 const SOON = 100 // from saying when it begins to beginning, so that the picture and the sound both know in time
+const FADES = 0.12 // seconds in which its sound falls to a third when it ends early: it is gone before the picture is
 const SPARE = 1500 // how much longer than it lasts a busy PC may take to draw it, when the page draws it
 const [WIDE, TALL, ROUND] = [1400, 420, 90] // the stage of the drawing, in its own units, and the room over and under it
 
@@ -76,7 +78,7 @@ function wanted() {
 
 /**
  * Draws it in a worker, so that nothing the page does holds it back. @param {HTMLElement} cover @param {HTMLElement} place where the stage goes
- * @returns {Promise<{ play: (at: number) => Promise<import('./signature-painter.js').Went>, stop: () => void }>}
+ * @returns {Promise<{ play: (at: number) => Promise<import('./signature-painter.js').Went>, leave: (then: (at: number) => void) => void, stop: () => void }>}
  */
 async function drawnApart(cover, place) {
   const canvas = document.createElement('canvas')
@@ -119,39 +121,60 @@ async function drawnApart(cover, place) {
       worker.postMessage({ at })
       return over
     },
+    leave(then) {
+      worker.addEventListener('message', ({ data }) => data.leaves !== undefined && then(data.leaves))
+      worker.postMessage({ leave: true })
+    },
     stop: () => worker.postMessage({ stop: true })
   }
 }
 
-/** The sound of all of it, to begin when the picture does. A browser that lets nothing sound yet lets it join at the first press. @param {AudioContext} context @param {AudioBuffer} track @param {number} level @param {number} at */
+/** As the worker counts them too: milliseconds, as `Date` does. */
+const now = () => performance.timeOrigin + performance.now()
+
+/**
+ * The sound of all of it, to begin when the picture does. A browser that lets nothing sound yet lets it join at the first press.
+ * @param {AudioContext} context @param {AudioBuffer} track @param {number} level @param {number} at
+ * @returns {(from?: number, dies?: number) => void} ends it, from then on and in so many seconds: at once, unless it is told
+ */
 function soundFrom(context, track, level, at) {
   /** @type {[AudioBufferSourceNode, GainNode] | null} */
   let node = null
-  let ended = false
+  /** The first that it can fall, once it has come in. */
+  let whole = 0
+  /** When it is to end, and in how long. @type {[number, number] | null} */
+  let ends = null
   const wake = () => void context.resume()
   const on = ['pointerdown', 'pointerup', 'keydown']
   const deaf = () => on.forEach((what) => removeEventListener(what, wake, true))
   if (context.state !== 'running') on.forEach((what) => addEventListener(what, wake, true))
   void context.resume().then(() => {
     deaf()
-    if (ended) return
+    if (ends && ends[0] <= now()) return
     const [source, gain] = [context.createBufferSource(), context.createGain()]
-    const late = (performance.timeOrigin + performance.now() - at) / 1000
+    const late = (now() - at) / 1000
     source.buffer = track
     gain.gain.value = level
     if (late > 0) {
       gain.gain.setValueAtTime(0, context.currentTime) // no click when it joins half way
-      gain.gain.linearRampToValueAtTime(level, context.currentTime + 0.03)
+      whole = context.currentTime + 0.03
+      gain.gain.linearRampToValueAtTime(level, whole)
     }
     source.connect(gain).connect(context.destination)
     source.start(context.currentTime + Math.max(0, -late), Math.max(0, late))
     node = [source, gain]
+    end()
   }).catch(() => {})
-  return () => {
-    ended = true
-    deaf()
-    node?.[1].gain.setTargetAtTime(0, context.currentTime, 0.01)
-    node?.[0].stop(context.currentTime + 0.08)
+  function end() {
+    if (!node || !ends) return
+    const [from, dies] = [Math.max(whole, context.currentTime + Math.max(0, ends[0] - now()) / 1000), ends[1]]
+    node[1].gain.setTargetAtTime(0, from, dies)
+    node[0].stop(from + 8 * dies)
+  }
+  return (from = 0, dies = 0.01) => {
+    if (!from) deaf()
+    if (!ends || !from) ends = [from, dies]
+    end()
   }
 }
 
@@ -229,7 +252,8 @@ function open() {
       }).catch(() => null)
       const [apart, track] = await Promise.all([drawnApart(cover, place).catch((error) => void console.warn(String(error))), sounding])
       if (skipped) return apart?.stop() // drawn whole, under the sign that the shelf is coming
-      const at = performance.timeOrigin + performance.now() + SOON
+      const at = now() + SOON
+      /** @type {ReturnType<typeof soundFrom>} */
       const hush = context && track ? soundFrom(context, track, level, at) : () => {}
       if (apart) {
         stop = () => {
@@ -240,6 +264,7 @@ function open() {
         performance.mark('signature begins', { detail: at - performance.timeOrigin })
         const went = apart.play(at)
         begins()
+        void loaded.then(() => apart.leave((from) => hush(from, FADES)))
         performance.mark('signature', { detail: await went })
         return
       }
@@ -251,6 +276,10 @@ function open() {
       const late = setTimeout(stop, duration('stack') * 1000 + SPARE)
       const plays = it.play()
       begins()
+      void loaded.then(() => {
+        const left = it.leave()
+        if (left !== null) hush(now() + left * 1000, FADES)
+      })
       await plays
       clearTimeout(late)
     } catch (error) {

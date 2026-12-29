@@ -163,7 +163,7 @@ A telephone draws in tiles, and each copy made in the middle of a picture sends 
 
 - A case close up is drawn in one go: its plastic lets through what is behind instead of bending it by less than a pixel.
 - Only the covers seen through the window, or about to be, are loaded, and eighteen are kept.
-- The signature that covers the opening is drawn in a worker (`src/signature-painter.js`), so nothing the page does stops it. It plays whole each time; a press ends it once the shelf can be seen. Under it the shelf's programs and first pictures go to the card one after another, and none is asked for before the last is done. `node tools/signature.mjs` checks it.
+- The signature that covers the opening is drawn in a worker (`src/signature-painter.js`), so nothing the page does stops it. It ends early when the shelf is ready before its name comes out, but not before its pile has landed: 2.8 seconds at the least, and 6 when it plays whole. A press ends it once the shelf can be seen. Under it the shelf's programs and first pictures go to the card one after another, and none is asked for before the last is done. `node tools/signature.mjs` and `node tools/signature-short.mjs` check it.
 - A texture of one pixel is never asked for smaller sizes of itself: on an Adreno 610 that closes the app. `node tools/opening.mjs` looks for it, with discs and with comics.
 - What the library answers goes only to who asked (`android/web/calls.js`). When every worker heard it, each kept every picture.
 - The prints seen as the app opens are kept in the page's own storage (`src/kept.js`), and are on their cases before the signature leaves. The covers are read all the same, once it has gone, and a print that comes out different takes its place.
