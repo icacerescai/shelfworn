@@ -409,22 +409,26 @@ void main() {
 #endif
   // The one that sounds is told by more than its colour: three bars that move are where its number was, and its line is filled.
   // Paused, the sign of a pause is there, still, and the line is only drawn round.
+  // Only that line is worked out: it is one of many, and all the lid is drawn at each picture.
   const vec2 lid = vec2(${PRINT.width}, ${PRINT.height});
-  vec2 here_ = at * lid - uRows[0].xy * lid, long_ = uRows[0].zw * lid;
-  float px = fwidth(vUv.x) * lid.x * 0.75, big = max(uTold.z, 0.01);
-  cover *= 1.0 - sounds * step(0.001, uTold.x) * step(at.x * lid.x, uRows[0].x * lid.x + uTold.x + big * 0.5);
-  vec2 g = (here_ - uTold.xy) / big;
-  vec3 tall3 = 0.30 + 0.21 * (1.0 + sin(uBeat * vec3(5.2, 7.1, 6.1) + vec3(0.6, 2.4, 4.4)));
-  float bars = 0.0;
-  for (int i = 0; i < 3; i++) bars = max(bars, boxed(g - vec2(float(i - 1) * 0.27, 0.36 - tall3[i] * 0.5), vec2(0.09, tall3[i] * 0.5), 0.03, px / big));
-  float halt = boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, px / big);
-  float told = mix(halt, bars, uTold.w) * step(0.001, uTold.x) * uLit[0];
-  cover = max(cover, told);
-  vec2 side = vec2(long_.x * 0.5 + 0.17, min(long_.y * 0.5, long_.y * 0.5 - uTold.y + big * 0.95));
-  vec2 from_ = here_ - long_ * 0.5;
-  float filled = boxed(from_, side, 0.16, px), drawn = filled - boxed(from_, side - 0.035, 0.125, px);
-  float under = uLit[0] * max(filled * uTold.w * 0.17, drawn * mix(0.55, 0.30, uTold.w));
-  col = mix(col, vivid * light, max(told, 1.0 - step(0.001, cover)));
+  float under = 0.0, px = fwidth(vUv.x) * lid.x * 0.75;
+  cover *= 1.0 - sounds * step(0.001, uTold.x) * step(at.x * lid.x, uRows[0].x * lid.x + uTold.x + uTold.z * 0.5);
+  vec2 long_ = uRows[0].zw * lid, here_ = at * lid - uRows[0].xy * lid, from_ = here_ - long_ * 0.5;
+  if (uLit[0] > 0.0 && abs(from_.y) < long_.y * 0.5 + 0.1) {
+    float told = 0.0;
+    if (uTold.x > 0.0 && here_.x < uTold.x + uTold.z * 0.5) {
+      vec2 g = (here_ - uTold.xy) / uTold.z;
+      vec3 tall = 0.30 + 0.21 * (1.0 + sin(uBeat * vec3(5.2, 7.1, 6.1) + vec3(0.6, 2.4, 4.4)));
+      float bars = 0.0, soft = px / uTold.z;
+      for (int i = 0; i < 3; i++) bars = max(bars, boxed(g - vec2(float(i - 1) * 0.27, 0.36 - tall[i] * 0.5), vec2(0.09, tall[i] * 0.5), 0.03, soft));
+      told = mix(boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, soft), bars, uTold.w) * uLit[0];
+    }
+    vec2 side = vec2(long_.x * 0.5 + 0.17, min(long_.y * 0.5, long_.y * 0.5 - uTold.y + uTold.z * 0.95));
+    float filled = boxed(from_, side, 0.16, px), drawn = filled - boxed(from_, side - 0.035, 0.125, px);
+    under = uLit[0] * max(filled * uTold.w * 0.17, drawn * mix(0.55, 0.30, uTold.w));
+    col = mix(col, vivid * light, max(told, 1.0 - step(0.001, cover)));
+    cover = max(cover, told);
+  }
   vec2 p = (at - uRows[2].xy) / uRows[2].zw;
   float rule = uMark * step(0.0, p.x) * step(p.x, 1.0) * (1.0 - smoothstep(0.5, 1.5, abs(p.y - 0.93) / fwidth(p.y)));
   col = mix(col, vec3(0.60, 0.575, 0.52), rule * (1.0 - cover));
