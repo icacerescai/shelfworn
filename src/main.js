@@ -172,6 +172,8 @@ const weak = (card) => !away && isModest(card)
 const lightWith = (values) => away || query.has('light') || (!query.has('full') && values.glass === 'simple')
 /** The comics and manga: src/comics.js, once there are some. @type {import('./comics.js').Comics | null} */
 let comics = null
+/** The same, while it is being made. @type {ReturnType<typeof import('./comics.js').createComics> | null} */
+let comicsMade = null
 /** @typedef {Album & { volume?: import('./comics.js').Item['volume'] }} Thing what stands on the shelf: a disc, or a volume */
 /** @type {Collection} */
 let collection = toldComics?.volumes ? mediumFor(wished(), media(albums.length, toldComics.shelf ?? [])) : 'music'
@@ -3907,8 +3909,8 @@ const hasComics = () => Boolean(comics?.items.length)
 /** @param {import('./comics.js').Item['volume'][]} shelf */
 async function bringComics(shelf) {
   if (!comics) {
-    const { createComics } = await import('./comics.js')
-    comics ??= await createComics({
+    // The next part of the volumes can be told of meanwhile, and waits for this same one. With one each, the last to be ready stayed, with only its part.
+    comicsMade ??= import('./comics.js').then(({ createComics }) => createComics({
       stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
       music() {
         const album = albums.find((a) => a.id === now.albumId)
@@ -3938,7 +3940,11 @@ async function bringComics(shelf) {
       },
       heard: () => (touching() && !sound.muted ? touchLevel() : 0),
       failed: (text) => notices.wrong('comic', text)
+    })).catch((error) => {
+      comicsMade = null // the next that come try again
+      throw error
     })
+    comics = await comicsMade
   }
   comics.set(shelf)
   for (const item of comics.items) wear.use(item.id, uses.of(item.id))

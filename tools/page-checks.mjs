@@ -95,8 +95,8 @@ export const PARTS = {
     'node tools/comics/soft.mjs light soft --only comic,novel',
     'node tools/bare-prints.mjs'
   ],
-  // The shelf is there though the telephone was asleep while it was made.
-  asleep: ['node tools/comics/asleep.mjs']
+  // The shelf is there though the telephone was asleep while it was made, and whole though its volumes came in parts.
+  asleep: ['node tools/comics/asleep.mjs', 'node tools/comics/parts.mjs']
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
