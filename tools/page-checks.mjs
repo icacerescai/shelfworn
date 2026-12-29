@@ -40,6 +40,7 @@ export const PARTS = {
   ],
   zoom: [
     'node tools/zoom.mjs',
+    'node tools/letters.mjs --times 20',
     // Which colour format each card is given.
     'node tools/card-formats.mjs'
   ],
