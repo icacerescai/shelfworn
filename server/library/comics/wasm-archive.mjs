@@ -160,8 +160,61 @@ function openSyncHandle(path) {
   }
 }
 
+/** Milliseconds of unpacking in a row: whatever else the program does waits for them. */
+const AT_ONCE = 12
+let since = 0
+/** Lets everything else go on, when it has waited for long. */
+async function breathe() {
+  if (performance.now() - since < AT_ONCE) return
+  await new Promise((resolve) => (globalThis.setImmediate ?? setTimeout)(() => resolve(undefined)))
+  since = performance.now()
+}
+
+/**
+ * Counts what is unpacked of an archive, pages or not, and refuses one that holds a lot in very little, or more than a
+ * volume may take. Each entry of a tar goes by to reach the next; of a large 7z, only those that are asked for.
+ * @param {number} fileSize @param {boolean} tar
+ */
+function createBudget(fileSize, tar) {
+  let total = 0
+  return (/** @type {number} */ bytes) => {
+    total += bytes
+    if (total > (1 << 20) && total > fileSize * LIMITS.ratio) fail('zip_bomb')
+    if (total > LIMITS.unpacked && (tar || fileSize <= LIMITS.inline)) fail('archive_too_large')
+  }
+}
+
+/**
+ * Goes past an entry. To skip one of a compressed tar is to unpack it: a piece at a time, so that it can be stopped.
+ * @param {ArchiveModule} mod @param {number} ctx @param {boolean} tar @param {(bytes: number) => void} spend
+ */
+async function passEntry(mod, ctx, tar, spend) {
+  if (!tar) {
+    spend(Math.max(0, mod._sw_entry_size(ctx)))
+    if (mod._sw_skip_data(ctx) >= 0) return
+    checkArchiveError(mod, ctx)
+    fail('invalid_archive')
+  }
+  const outPtr = mod._malloc(READ_CHUNK)
+  if (!outPtr) fail('invalid_archive')
+  try {
+    for (;;) {
+      const n = mod._sw_read_data(ctx, outPtr, READ_CHUNK)
+      if (n === 0) return
+      if (n < 0) {
+        checkArchiveError(mod, ctx)
+        fail('invalid_archive')
+      }
+      spend(n)
+      await breathe()
+    }
+  } finally {
+    mod._free(outPtr)
+  }
+}
+
 /** Reads the current entry's bytes in 256 KiB chunks, enforcing `most` before allocating full output. @param {ArchiveModule} mod @param {number} ctx @param {number} most @param {number} declaredSize */
-function readCurrentEntry(mod, ctx, most, declaredSize) {
+async function readCurrentEntry(mod, ctx, most, declaredSize) {
   if (declaredSize > most) fail(most === LIMITS.xml ? 'metadata_too_large' : 'page_too_large')
   const outPtr = mod._malloc(READ_CHUNK)
   if (!outPtr) fail('invalid_archive')
@@ -179,6 +232,7 @@ function readCurrentEntry(mod, ctx, most, declaredSize) {
       total += n
       if (total > most) fail(most === LIMITS.xml ? 'metadata_too_large' : 'page_too_large')
       chunks.push(Buffer.from(mod.HEAPU8.subarray(outPtr, outPtr + n)))
+      await breathe()
     }
     const errAfter = mod.UTF8ToString(mod._sw_error_string(ctx)) || ''
     if (errAfter) checkArchiveError(mod, ctx)
@@ -227,7 +281,7 @@ export async function extractFromBuffer(bytes, targetName, most) {
         const declaredSize = mod._sw_entry_size(ctx)
         if (isRegularFile(ft) && (targetName === null || rawName === targetName)) {
           if (declaredSize > (1 << 20) && bytes.byteLength > 0 && declaredSize > bytes.byteLength * LIMITS.ratio) fail('zip_bomb')
-          return readCurrentEntry(mod, ctx, most, declaredSize)
+          return await readCurrentEntry(mod, ctx, most, declaredSize)
         }
         if (mod._sw_skip_data(ctx) < 0) {
           checkArchiveError(mod, ctx)
@@ -296,14 +350,15 @@ async function withStream(path, body) {
 
 /**
  * Streams an archive's headers to list safe page and ComicInfo.xml entries without loading the archive into RAM.
- * @param {string} path
+ * @param {string} path @param {boolean} [tar] a compressed one
  * @returns {Promise<{ size: number, entries: { name: string, size: number }[], strangers: number }>}
  */
-export async function listStream(path) {
+export async function listStream(path, tar = false) {
   return withStream(path, async (mod, ctx, fileSize) => {
     /** @type {{ name: string, size: number }[]} */
     const entries = []
     let strangers = 0, count = 0
+    const spend = createBudget(fileSize, tar)
     for (;;) {
       const step = mod._sw_next_entry(ctx)
       if (step === 0) break
@@ -326,10 +381,7 @@ export async function listStream(path) {
           strangers++
         }
       }
-      if (mod._sw_skip_data(ctx) < 0) {
-        checkArchiveError(mod, ctx)
-        fail('invalid_archive')
-      }
+      await passEntry(mod, ctx, tar, spend)
     }
     const hasEnc = mod._sw_has_encrypted(ctx)
     const msg = mod.UTF8ToString(mod._sw_error_string(ctx)) || ''
@@ -342,12 +394,13 @@ export async function listStream(path) {
 
 /**
  * Streams `path` and extracts only `targetName` (stopping as soon as it is read).
- * @param {string} path @param {string} targetName @param {number} most
+ * @param {string} path @param {string} targetName @param {number} most @param {boolean} [tar] a compressed one
  * @returns {Promise<Buffer>}
  */
-export async function extractStreamEntry(path, targetName, most) {
+export async function extractStreamEntry(path, targetName, most, tar = false) {
   return withStream(path, async (mod, ctx, fileSize) => {
     let seen = 0
+    const spend = createBudget(fileSize, tar)
     for (;;) {
       const step = mod._sw_next_entry(ctx)
       if (step === 0) break
@@ -365,10 +418,7 @@ export async function extractStreamEntry(path, targetName, most) {
         if (declaredSize > (1 << 20) && fileSize > 0 && declaredSize > fileSize * LIMITS.ratio) fail('zip_bomb')
         return readCurrentEntry(mod, ctx, most, declaredSize)
       }
-      if (mod._sw_skip_data(ctx) < 0) {
-        checkArchiveError(mod, ctx)
-        fail('invalid_archive')
-      }
+      await passEntry(mod, ctx, tar, spend)
     }
     checkArchiveError(mod, ctx)
     return fail('page_not_found')
@@ -378,12 +428,13 @@ export async function extractStreamEntry(path, targetName, most) {
 /**
  * Streams `path` once and hands every wanted entry's bytes to `onEntry`, enforcing per-entry and total unpacked limits.
  * @param {string} path
- * @param {{ wanted: Map<string, { slot: string, most: number }>, maxTotalBytes: number, onEntry: (slot: string, bytes: Buffer) => Promise<void>, onProgress?: (p: { done: number, total: number, bytes: number }) => void }} opts
+ * @param {{ tar?: boolean, wanted: Map<string, { slot: string, most: number }>, maxTotalBytes: number, onEntry: (slot: string, bytes: Buffer) => Promise<void>, onProgress?: (p: { done: number, total: number, bytes: number }) => void }} opts
  * @returns {Promise<number>} total unpacked bytes written
  */
-export async function unpackStream(path, { wanted, maxTotalBytes, onEntry, onProgress }) {
+export async function unpackStream(path, { tar = false, wanted, maxTotalBytes, onEntry, onProgress }) {
   return withStream(path, async (mod, ctx, fileSize) => {
     let seen = 0, totalWritten = 0, doneCount = 0
+    const spend = createBudget(fileSize, tar)
     const totalWanted = wanted.size
     for (;;) {
       const step = mod._sw_next_entry(ctx)
@@ -401,16 +452,14 @@ export async function unpackStream(path, { wanted, maxTotalBytes, onEntry, onPro
       const target = isRegularFile(ft) ? wanted.get(name) : undefined
       if (target) {
         if (declaredSize > (1 << 20) && fileSize > 0 && declaredSize > fileSize * LIMITS.ratio) fail('zip_bomb')
-        const data = readCurrentEntry(mod, ctx, target.most, declaredSize)
+        const data = await readCurrentEntry(mod, ctx, target.most, declaredSize)
         totalWritten += data.byteLength
+        spend(data.byteLength)
         if (totalWritten > maxTotalBytes) fail('archive_too_large')
         await onEntry(target.slot, data)
         doneCount++
         onProgress?.({ done: doneCount, total: totalWanted, bytes: totalWritten })
-      } else if (mod._sw_skip_data(ctx) < 0) {
-        checkArchiveError(mod, ctx)
-        fail('invalid_archive')
-      }
+      } else await passEntry(mod, ctx, tar, spend)
     }
     const hasEnc = mod._sw_has_encrypted(ctx)
     const msg = mod.UTF8ToString(mod._sw_error_string(ctx)) || ''

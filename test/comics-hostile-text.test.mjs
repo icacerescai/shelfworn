@@ -57,6 +57,22 @@ test('a chapter takes time by its size, whatever it is full of', async () => {
   for (const [what, piece] of Object.entries(CHAPTERS)) await bySize(what, 32 * K, (size) => { const text = full(piece, size); return () => sanitizeBookHtml(text) })
   await bySize('drawings with images', 32 * K, (size) => { const text = `<svg>${full('<image ', size)}</svg>`; return () => sanitizeBookHtml(text) })
 })
+test('nothing that is left of a text can be a tag that was not allowed', () => {
+  for (const [text, says] of /** @type {const} */ ([
+    ['<<x>img src=x onerror=alert(1)>', '&lt;img src=x onerror=alert(1)>'],
+    ['<<x>script>alert(1)<<x>/script>', '&lt;script>alert(1)&lt;/script>'],
+    ['<p>ok</p><img src=x onerror=alert(1)', '<p>ok</p>&lt;img src=x onerror=alert(1)'],
+    ['<<<x>x>img src=x onerror=alert(1)>', '&lt;&lt;x>img src=x onerror=alert(1)>'],
+    ['<scr<script></script>ipt>alert(1)</script>', 'alert(1)'],
+    ['<<!-- -->img src=x onerror=alert(1)>', ''],
+    ['<!-<!-- -->- <p>in</p>', 'in</p>'],
+    ['<<!DOCTYPE x>script>alert(1)', 'alert(1)'],
+    // What books do have.
+    ['<p>1 < 2, <font color="red">red</font> and <o:p>Word</o:p></p>', '<p>1 &lt; 2, red and <p>Word</p></p>'],
+    ['<p title="a<b">x<br/>y &lt;b&gt;</p>', '<p>x<br />y &lt;b&gt;</p>'],
+    ['<p>a<![CDATA[b]]>c</p>', '<p>ac</p>']
+  ])) assert.equal(sanitizeBookHtml(text), says, text)
+})
 test('what a tag says takes time by its size', async () => {
   for (const [what, piece] of Object.entries({ 'one long name': 'a', spaces: ' ', 'names with no value': 'a ', 'no value after it': 'a= ', 'no end of a value': 'a="', 'two marks': `a="'`, equals: '=' })) {
     await bySize(what, 16 * K, (size) => { const text = `a${full(piece, size)}`; return () => parseAttrs(text) })

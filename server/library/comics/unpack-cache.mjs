@@ -12,9 +12,9 @@ const CACHE_ROOT = join(process.env.TEMP || process.env.TMP || process.env.LOCAL
 /** Of this process alone: another Shelfworn may be open, and what it has unpacked is its own. */
 const OURS = join(CACHE_ROOT, `p${process.pid}`)
 const MAX_VOLUMES = 2
-const MAX_CACHE_BYTES = 512 << 20 // 512 MiB total unpacked budget across cached volumes
+const MAX_CACHE_BYTES = LIMITS.unpacked // across cached volumes
 /** Archives or solid spans larger than this unpack once into the bounded temp cache so every page reads in <1 ms. */
-export const SOLID_INLINE_LIMIT = 16 << 20
+export const SOLID_INLINE_LIMIT = LIMITS.inline
 
 /**
  * @typedef {{
@@ -281,10 +281,10 @@ export async function hasCachedArchive(path, size, mtime) {
   return store ? store.hasReady(cacheKey(path, size, mtime)) : false
 }
 
-/** @typedef {{ path: string, size: number, mtime: number, wanted: Map<string, { slot: string, most: number }>, total: number }} Unpackable a volume to unpack whole; `total`: the bytes its pages say they take */
+/** @typedef {{ path: string, size: number, mtime: number, wanted: Map<string, { slot: string, most: number }>, total: number, tar?: boolean }} Unpackable a volume to unpack whole; `total`: the bytes its pages say they take */
 
 /** Streams a volume once through WASM into the cache, unless it is there. @param {Unpackable} volume @param {string} key @param {CacheBackend} store */
-async function unpack({ path, wanted }, key, store) {
+async function unpack({ path, wanted, tar }, key, store) {
   if (await store.hasReady(key)) return store.touchReady(key)
   activeProgress.set(path, { done: 0, total: wanted.size, fraction: 0 })
   try {
@@ -293,6 +293,7 @@ async function unpack({ path, wanted }, key, store) {
     try {
       const written = await unpackStream(path, {
         wanted,
+        tar,
         maxTotalBytes: MAX_CACHE_BYTES,
         onEntry: async (slot, bytes) => (closing ? fail('closed') : staged.write(slot, bytes)),
         onProgress: ({ done, total }) => {
@@ -349,7 +350,8 @@ export async function readUnpacked(volume, slot, most) {
  */
 export async function openWasmArchive(path, format) {
   const infoStat = await stat(path)
-  const { size, entries: found, strangers } = await listStream(path)
+  const tar = format === 'cbt'
+  const { size, entries: found, strangers } = await listStream(path, tar)
   const rawOrder = new Map(found.map((e, i) => [e.name, i]))
   const entries = [...found].sort(ordered)
   const pages = entries.filter((e) => PICTURE.test(e.name))
@@ -361,15 +363,15 @@ export async function openWasmArchive(path, format) {
   pages.forEach((p, idx) => wanted.set(p.name, { slot: `p${idx}`, most: LIMITS.page }))
   if (info) wanted.set(info.name, { slot: 'meta', most: LIMITS.xml })
   /** @type {Unpackable} */
-  const volume = { path, size: infoStat.size, mtime: infoStat.mtimeMs, wanted, total: pages.reduce((s, p) => s + p.size, 0) + (info?.size ?? 0) }
+  const volume = { path, size: infoStat.size, mtime: infoStat.mtimeMs, wanted, tar, total: pages.reduce((s, p) => s + p.size, 0) + (info?.size ?? 0) }
   if (size > SOLID_INLINE_LIMIT) assertFits(volume)
 
   /** @param {string} name @param {string} slot @param {number} most @param {boolean} allowDirect */
   async function readEntry(name, slot, most, allowDirect) {
-    if (size <= SOLID_INLINE_LIMIT) return extractStreamEntry(path, name, most)
+    if (size <= SOLID_INLINE_LIMIT) return extractStreamEntry(path, name, most, tar)
     const isNearStart = (rawOrder.get(name) ?? Infinity) <= 3
     if (allowDirect && isNearStart && !(await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs))) {
-      return extractStreamEntry(path, name, most)
+      return extractStreamEntry(path, name, most, tar)
     }
     return readUnpacked(volume, slot, most)
   }
