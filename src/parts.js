@@ -39,7 +39,6 @@ const ICONS = {
   outside: 'M8 16L17 7M9.5 7H17v7.5',
   sliders: 'M4 7h10M18 7h2M14 5v4M4 12h4M12 12h8M8 10v4M4 17h12M20 17h0M16 15v4',
   update: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14',
-  daily: 'M5 6.5h14V20H5zM5 10.5h14M8.5 4v4M15.5 4v4M9 15l2 2 4-4',
   support: 'M12 20s-7-4.4-7-9.4a4.2 4.2 0 0 1 7-3.1 4.2 4.2 0 0 1 7 3.1c0 5-7 9.4-7 9.4z',
   chevR: 'M9 6l6 6-6 6',
   chevL: 'M15 6l-6 6 6 6',

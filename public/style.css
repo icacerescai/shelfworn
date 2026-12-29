@@ -406,9 +406,9 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings .step svg { width: 1em; height: 1em; }
 #settings .step-value { min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
 #settings .switch { flex: none; position: relative; width: 2.75em; height: 1.5em; border-radius: var(--pill); background: rgb(var(--ink) / 0.24); transition: background-color var(--press); }
-#settings .switch::after { content: ""; position: absolute; top: 0.2em; left: 0.2em; width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--cream); transition: translate 0.18s var(--quick), background-color var(--press); }
+#settings .switch::after { content: ""; position: absolute; top: 0.25em; left: 0.25em; width: 1em; height: 1em; border-radius: 50%; background: var(--cream); transition: translate 0.18s var(--quick), background-color var(--press); }
 #settings [aria-checked="true"] .switch { background: var(--cream); }
-#settings [aria-checked="true"] .switch::after { translate: 1.1em 0; background: var(--night); }
+#settings [aria-checked="true"] .switch::after { translate: 1.25em 0; background: var(--night); }
 
 /* What draws itself: the keys, and new versions. */
 #settings :is(.set-own.gestures, .set-own.pad, .set-own.keys) { padding: 1em; }
@@ -424,7 +424,6 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings .keys kbd + kbd { margin-left: 0.25em; }
 #settings .row-action { width: 100%; display: flex; align-items: center; gap: 0.75em; min-height: max(3em, var(--hit)); padding: 0.5em 1em; border-radius: var(--card); text-align: left; }
 #settings .row-action > span:nth-of-type(1) { flex: 1; min-width: 0; }
-#settings .row-state { color: var(--ash); }
 #settings .menu-prompts { grid-column: 1 / -1; margin: 0; padding: 0.5em 1em; border-top: 1px solid var(--line); font-size: 0.875em; }
 
 #settings.narrow { inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 0; box-shadow: none; font-size: 16px; }
@@ -449,7 +448,7 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 /* What is brought into view stops over Android's own buttons. */
 #settings.narrow :is(.set-list, .set-pages) { scroll-padding-bottom: calc(var(--safe-bottom) + 1em); }
 #settings.narrow .has-choice { gap: 8px; padding: 12px; }
-#settings.narrow .has-choice .row-text { padding-left: 8px; }
+#settings.narrow .has-choice .row-text { padding-left: 4px; }
 #settings.narrow .has-choice .choice { flex: 1 1 100%; }
 /* Six do not go in one line: two of three, and not five and one. */
 #settings.narrow .choice:has(> :nth-child(5)) { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
@@ -624,7 +623,6 @@ body:has(#comics:modal) #music { opacity: 0; }
   #menu .tbtn, #menu .round, #menu .jump-btn { min-width: 48px; min-height: 48px; }
   #menu .jump-btn { height: 48px; }
   #menu .chip, #menu .row-action, #menu .now-row { min-height: 48px; }
-  :is(#menu, #settings) input[type="range"] { padding-inline: 8px; }
 
   /* No label under 12 px on phone. */
   #menu :is(.time, .row-sub, .now-jump, .menu-prompts) { font-size: 12px; }

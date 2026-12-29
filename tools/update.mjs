@@ -193,7 +193,7 @@ try {
   step('"Not now" is a no for that version: it is in Settings, and nobody is asked')
 
   await press('.update-daily')
-  await until(() => /** @type {Promise<string>} */ (eval_("document.querySelector('.update-daily .row-state').textContent")), /Off/)
+  await until(() => /** @type {Promise<string>} */ (eval_("document.querySelector('.update-daily').getAttribute('aria-checked')")), /false/)
   await again()
   await quiet('turned off, it asked')
   assert.equal(asked.length, 0, 'turned off, it looked')

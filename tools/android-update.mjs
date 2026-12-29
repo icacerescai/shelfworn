@@ -268,7 +268,7 @@ try {
   assert.equal(asked.length, 1)
   assert.match(await row(), /Update to Shelfworn 9\.9\.9/)
   await press('.update-daily')
-  await until(() => page("/Off/.test(document.querySelector('.update-daily').textContent)"), 'the switch off')
+  await until(() => page("document.querySelector('.update-daily').getAttribute('aria-checked') === 'false'"), 'the switch off')
   await again()
   await quiet('turned off, it asked')
   assert.deepEqual(asked, [], 'turned off, it looked')
