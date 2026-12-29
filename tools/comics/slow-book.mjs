@@ -128,10 +128,16 @@ async function look(phone) {
       }
       // What is opened away from the page takes so many milliseconds more to be asked for.
       w.lag = 0
+      // And of its pages only so many are opened, however fast the machine, until all of them are let go.
+      w.few = Infinity
+      /** @type {(() => void)[]} */
+      const stay = []
+      w.all = () => { w.few = Infinity; for (const send of stay.splice(0)) send() }
       const { postMessage } = Worker.prototype
       Worker.prototype.postMessage = function (/** @type {any[]} */ ...what) {
         const send = () => postMessage.apply(this, /** @type {any} */ (what))
-        if (w.lag) clock(send, w.lag)
+        if (what[0]?.job && what[0].data && w.few-- <= 0) stay.push(send)
+        else if (w.lag) clock(send, w.lag)
         else send()
       }
       // What the photographs of its pages are drawn from.
@@ -183,7 +189,7 @@ async function look(phone) {
     // --- One that opens fast ---------------------------------------------------------------------------------
     await take()
     await wait(1500)
-    await page.evaluate(() => Object.assign(window, { longest: 0, flashed: false }))
+    await page.evaluate(() => Object.assign(window, { longest: 0, flashed: false, few: 8 }))
     await act('open')
     await until("document.querySelector('.reader.open')")
     await wait(300)
@@ -192,8 +198,7 @@ async function look(phone) {
     is(!fast.flashed || fast.longest >= 400, 'a book that opens fast does not flash that it is opening', fast)
     const photos = await page.evaluate(() => /** @type {any} */ (window).photos)
     is(photos.pictures > 0 && !photos.frames, 'none of its photographs is drawn from a video frame, of which the card keeps a copy', photos)
-    // Leafing past those there is something of. What is asked for from here on takes longer to be opened than the leafing and the look.
-    await page.evaluate(() => { /** @type {any} */ (window).lag = 8000 })
+    // Leafing past those there is something of.
     const { blank } = await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().state())
     for (let i = 0; i < 14; i++) {
       await page.keyboard.press('ArrowRight')
@@ -207,7 +212,7 @@ async function look(phone) {
     const at70 = await sharp(await sharp(await page.screenshot()).extract(middle).toBuffer()).stats()
     const light = Math.round(at70.channels[0].mean)
     is(!bare.ready && bare.blank > blank && light > 110, 'a page that is not there yet is paper, and not a hole in the book', { ...bare, light })
-    await page.evaluate(() => { /** @type {any} */ (window).lag = 0 })
+    await page.evaluate(() => /** @type {any} */ (window).all())
     await until('s.reader.ready')
     await page.keyboard.press('Home')
     await until('s.reader.page === 0 && !s.reader.moves')
