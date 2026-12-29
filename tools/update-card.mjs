@@ -21,6 +21,11 @@ const behind = (page) => page.evaluateOnNewDocument((found) => {
   const w = /** @type {any} */ (window)
   let state = { at: 'idle', daily: true }
   w.answers = []
+  // When it came is the page's to say: this process can be stopped for a second before it hears of it.
+  new MutationObserver(() => {
+    const { open = false } = /** @type {HTMLDialogElement | null} */ (document.querySelector('.update-card')) ?? {}
+    w.came = open ? w.came ?? performance.now() : null
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] })
   w.tellUpdate = (/** @type {any} */ next) => { state = next; w.hearUpdate({ ...state }) }
   localStorage.setItem('tutorial', 'existing')
   localStorage.setItem('seen', '1')
@@ -43,6 +48,7 @@ function over(page) {
     answers: /** @type {string[]} */ (/** @type {any} */ (window).answers),
     goal: /** @type {number} */ (/** @type {any} */ (window).cds.state.goal)
   }))
+  const now = () => page.evaluate(() => performance.now())
   /** There is a newer one, and nothing has been answered. */
   const found = () => page.evaluate((state) => {
     const w = /** @type {any} */ (window)
@@ -55,9 +61,9 @@ function over(page) {
   async function inFlight(what, press) {
     for (let tries = 1; ; tries++) {
       await comes()
-      const from = Date.now()
+      const from = await page.evaluate(() => /** @type {number} */ (/** @type {any} */ (window).came))
       await press()
-      const took = Date.now() - from
+      const took = Math.round(await now() - from)
       const { open, answers } = await look()
       // Slower than what is let go by, it says nothing of it. An answer in time is wrong however long it took.
       if (took < 900 || tries === 4) return see(took < 900 && open && !answers.length, `${what}, just as it comes, answers nothing`, { open, answers, took })

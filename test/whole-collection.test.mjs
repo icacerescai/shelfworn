@@ -155,6 +155,55 @@ test('what fails goes after the rest, with a wait of its own that grows; what is
   assert.equal(next(), 'art c')
 })
 
+test('what somebody is looking at goes before the others once its wait is over, also when it failed', () => {
+  let at = 0
+  const turns = createTurns(() => at)
+  /** @type {import('../server/library/turns.mjs').Owed[]} */
+  const owed = [{ id: 'a', kinds: ['art'] }, { id: 'b', kinds: ['art'] }, { id: 'c', kinds: ['art'] }]
+  const next = () => turns.next(owed, ['art'], () => false)?.id
+  turns.lost({ id: 'c', kind: 'art' })
+  turns.look(['c'])
+  assert.equal(next(), 'a', 'while it waits the others go on')
+  at += turns.soonest([owed[2]], () => false)
+  assert.equal(next(), 'c')
+  turns.look([])
+  assert.equal(next(), 'a', 'with nobody looking at it, it goes after the rest')
+})
+
+test('what MusicBrainz answered is not asked again when the picture fails, or when it refuses half way', async (t) => {
+  for (const [what, breaks] of /** @type {const} */ ([['the picture', { stuck: /1-1200/ }], ['the next question', { refused: /release\/\?query/ }]])) {
+    const { library, services, stop } = await started(t, [COLLECTION[1]], { prepare: (s) => void Object.assign(s.now, breaks) })
+    const failing = Object.values(breaks)[0]
+    assert.ok(await until(() => services.asked.filter((url) => failing.test(url)).length > 7 || (what === 'the picture' && services.asked.some((url) => failing.test(url)))), what)
+    Object.assign(services.now, { stuck: null, refused: null })
+    assert.ok(await finished(library), JSON.stringify(library.status()))
+    await stop()
+    const answered = services.of('musicbrainz.org').filter((url) => !('refused' in breaks) || !failing.test(url))
+    assert.equal(new Set(answered).size, answered.length, `${what}: ${answered.join('\n')}`)
+  }
+})
+
+test('while MusicBrainz refuses it says so, and no longer once it answers', async (t) => {
+  const { library, services } = await started(t, COLLECTION.slice(0, 2), { prepare: (s) => { s.now.refused = /musicbrainz/ } })
+  assert.ok(await until(() => library.status().lookups === 'busy', 10000), JSON.stringify(library.status()))
+  services.now.refused = null
+  assert.ok(await finished(library), JSON.stringify(library.status()))
+  assert.equal(library.status().lookups, 'going')
+
+  let at = 0
+  const turns = createTurns(() => at)
+  /** @type {import('../server/library/turns.mjs').Owed[][]} */
+  const [art, lyrics] = [[{ id: 'a', kinds: ['art'] }], [{ id: 'a', kinds: ['lyrics'] }]]
+  turns.refused('musicbrainz')
+  assert.deepEqual([turns.state(art), turns.state(lyrics)], ['busy', 'going'], 'a single no is enough, and only for what it is asked for')
+  at += 30000
+  assert.equal(turns.state(art), 'going', 'and it is forgotten when there is no other')
+  turns.lost({ id: 'a', kind: 'art' }, { service: 'musicbrainz', why: 'busy' })
+  turns.lost({ id: 'a', kind: 'art' }, { service: 'musicbrainz', why: 'busy' })
+  at += 45000
+  assert.equal(turns.state(art), 'busy', 'for as long as it is left alone')
+})
+
 test('closed half way, it goes on where it was', async (t) => {
   const { library, stop, services, open } = await started(t, COLLECTION, { prepare: (s) => { s.now.stuck = /lrclib/ } })
   assert.ok(await until(() => library.albums.every((a) => a.hasDiscArt)))

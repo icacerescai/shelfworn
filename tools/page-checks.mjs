@@ -115,6 +115,8 @@ export const PARTS = {
     'node tools/comics/apart.mjs',
     // What a cover shows is what was printed on it.
     'node tools/comics/print.mjs',
+    // The one the keys are on is lit along its edge, and with the mouse it is as it was.
+    'node tools/comics/lit.mjs',
     'node tools/comics/soft.mjs light soft --only comic,novel',
     'node tools/bare-prints.mjs'
   ],

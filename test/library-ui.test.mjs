@@ -393,6 +393,9 @@ test('the panel says what is left, that it waits for a connection, and when all 
   assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'waiting' }), /^No connection/)
   assert.match(lookupsSay(WORDS.es, { ...status, lookups: 'waiting' }), /^Sin conexión/)
   assert.match(lookupsSay(WORDS.en, { ...status, lookups: 'later' }), /tried again/)
+  const art = { ...status, left: { names: 0, art: 44, lyrics: 0 }, lookups: 'busy' }
+  assert.equal(lookupsSay(WORDS.en, art), 'MusicBrainz is busy. Still to look up: disc art (44 discs).')
+  assert.equal(lookupsSay(WORDS.es, art), 'MusicBrainz está ocupado. Falta buscar: arte de los discos (44 discos).')
   assert.equal(lookupsSay(WORDS.en, { ...status, asking: 0 }), WORDS.en.asked_all)
   assert.equal(lookupsSay(WORDS.en, { ...status, online: false }), '')
   for (const words of [WORDS.en, WORDS.es]) for (const text of [words.look_up_discs, words.consent_detail]) assert.match(text, /disc art|arte de los discos/)
