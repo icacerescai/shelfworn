@@ -11,7 +11,7 @@ import { hairlines } from './art.js'
 import { wearMap } from './worn.js'
 import { around, inLayers, touch } from './layers.js'
 import { depthsFor, lensFor } from './layouts.js'
-import { fineness, isSoftware, shownOf } from './quality.js'
+import { fineness, isSoftware, mixesBadly, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SHADE, SOLID, STRETCH } from './shaders.js'
 import { CREAM, isLight, lit, onTheme, themed } from './theme.js'
@@ -499,7 +499,27 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   const gaugeLow = group([[gaugeLower, gaugeInk]], caseMatrix)
 
   /** Half the weight, for light drawing: its dark tones are coarser, and the last pass's noise hides it. */
-  const LIGHTER = { type: UnsignedInt101111Type, format: RGBFormat }
+  const wide = mixesBadly(name) && drawsWide()
+  const LIGHTER = wide ? { type: HalfFloatType } : { type: UnsignedInt101111Type, format: RGBFormat }
+  /** The same, for the buffers of many samples. */
+  const LIGHTEST = wide ? gl.RGBA16F : gl.R11F_G11F_B10F
+  /** Whether the card can draw into RGBA16F, with samples and without: asked with a picture of one pixel. */
+  function drawsWide() {
+    if (!(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] >= 2)) return false
+    const [framebuffer, colour] = [gl.createFramebuffer(), gl.createRenderbuffer()]
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.bindRenderbuffer(gl.RENDERBUFFER, colour)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colour)
+    const can = [0, 2].every((samples) => {
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA16F, 1, 1)
+      return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    })
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null)
+    renderer.setRenderTarget(null)
+    gl.deleteFramebuffer(framebuffer)
+    gl.deleteRenderbuffer(colour)
+    return can
+  }
   const picture = () => ({ ...(light ? LIGHTER : { type: HalfFloatType }), minFilter: LinearFilter, magFilter: LinearFilter })
   /**
    * Where the cases are drawn, with several samples a pixel: their bevels are thinner than one. `copy` is
@@ -527,7 +547,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         // Missing from three's types; made for headsets, which bring their own framebuffer too. A new size forgets it.
         ;/** @type {any} */ (renderer).setRenderTargetFramebuffer(target, made.many)
         renderer.state.bindFramebuffer(gl.FRAMEBUFFER, made.many)
-        for (const [buffer, format, at] of /** @type {const} */ ([[made.colour, lighter ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.COLOR_ATTACHMENT0], [made.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]])) {
+        for (const [buffer, format, at] of /** @type {const} */ ([[made.colour, lighter ? LIGHTEST : gl.RGBA16F, gl.COLOR_ATTACHMENT0], [made.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]])) {
           gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
           gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h)
           if (at === gl.COLOR_ATTACHMENT0) made.samples = gl.getRenderbufferParameter(gl.RENDERBUFFER, gl.RENDERBUFFER_SAMPLES)
@@ -586,7 +606,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   const camera = new PerspectiveCamera(42.7, 1, 1, 400)
 
   /** The most samples a pixel can have on this card. */
-  const mostOf = () => /** @type {Int32Array | null} */ (gl.getInternalformatParameter(gl.RENDERBUFFER, light ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.SAMPLES))?.[0] ?? 0 // a card that is away says nothing
+  const mostOf = () => /** @type {Int32Array | null} */ (gl.getInternalformatParameter(gl.RENDERBUFFER, light ? LIGHTEST : gl.RGBA16F, gl.SAMPLES))?.[0] ?? 0 // a card that is away says nothing
   let most = mostOf()
   /** What the buffers were made for. */
   let made = ''

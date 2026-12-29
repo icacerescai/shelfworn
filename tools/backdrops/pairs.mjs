@@ -1,4 +1,4 @@
-// node tools/backdrops/pairs.mjs [phone] [--card fast|integrated] [--to folder]: each theme with each background, chosen in the menu with the keys while the
+// node tools/backdrops/pairs.mjs [phone] [--card fast|integrated] [--to folder]: each theme with each background, chosen in Settings with the keys while the
 // app is open. It looks at every picture on the way for one that goes dark or light at once and comes back, a flash; counts what is drawn once all is still, which has
 // to be nothing; and sees that nothing loads again, that who follows the system goes with it, over a book that is being read too, and that all is kept.
 import assert from 'node:assert/strict'
@@ -67,7 +67,6 @@ function noFlash(what, light) {
   console.log(`${what.padEnd(36)} ${light.length} pictures, from ${first.toFixed(0)} to ${last.toFixed(0)} of 255, ${out.toFixed(1)} there and back`)
   if (out > 6 && out > Math.max(up, down) / 5) bad.push(`${what}: a flash of ${out.toFixed(0)} levels: ${light.map((v) => v.toFixed(0)).join(' ')}`)
 }
-const row = { theme: 'look_theme', background: 'look_background' }
 /** A press of a controller's button. @param {number} button */
 async function pad(button) {
   // Until it is heard and no longer: one that is held goes on along the row.
@@ -88,7 +87,7 @@ const RIGHT = 15, DOWN = 13, ACCEPT = 0
 const at = () => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key)
 /** With the keys, to the row, along it, and Enter; or with a controller. @param {'theme' | 'background'} which @param {string} key @param {boolean} [byPad] */
 async function choose(which, key, byPad = false) {
-  await page.evaluate((row) => /** @type {HTMLElement} */ (document.querySelector(`#menu [data-setting="${row}"] button`)).focus(), row[which])
+  await page.evaluate((which) => /** @type {HTMLElement} */ (document.querySelector(`#settings [data-set="look_${which}"] button`)).focus(), which)
   for (let i = 0; i < 4 && (await at()) !== key; i++) await (byPad ? pad(RIGHT) : page.keyboard.press('Tab'))
   assert.equal(await at(), key, `the ${byPad ? 'controller does' : 'keys do'} not go along the row`)
   await (byPad ? pad(ACCEPT) : page.keyboard.press('Enter'))
@@ -96,7 +95,9 @@ async function choose(which, key, byPad = false) {
 async function openLook() {
   await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('more')).click())
   await wait(400)
-  await page.evaluate(() => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#menu .section-tab')])[1].click())
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu .settings-row')).click())
+  await wait(300)
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-section="appearance"]')).click())
   await wait(300)
 }
 const PAGE = { dark: { attribute: 'dark', bar: '#000000', page: 'rgb(0, 0, 0)' }, light: { attribute: 'light', bar: '#e6d6ab', page: 'rgb(230, 214, 171)' } }
@@ -151,7 +152,7 @@ try {
     navigator.getGamepads = () => []
     window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: { index: 0 } }))
   })
-  // The system's, with the menu closed and with a book open.
+  // The system's, with Settings closed and with a book open.
   noFlash('to the system, which is light', await watch(() => choose('theme', 'system'), 1200))
   await choose('background', 'room')
   await page.keyboard.press('Escape')

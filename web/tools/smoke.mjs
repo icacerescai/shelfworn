@@ -26,7 +26,13 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     }, { timeout: 120000 })
     // The guide is the app's: here nothing would show it.
     assert.equal(await v.page.evaluate(() => /** @type {any} */ (window).cds.tutorial.active()), false, 'a guide that nobody sees has started')
-    assert.equal(await v.page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu [data-act="tutorial"]')).hidden), true, 'the menu offers a guide that is not here')
+    assert.equal(await v.page.evaluate(() => {
+      const { settings } = /** @type {any} */ (window).cds
+      settings.open('controls')
+      const { hidden } = /** @type {HTMLElement} */ (document.querySelector('#settings [data-set="tutorial"]'))
+      settings.close()
+      return hidden
+    }), true, 'Settings offers a guide that is not here')
     // Look at the collection area, excluding navigation: a visible canvas alone could still be black.
     const screenshot = await v.page.screenshot({ type: 'png' })
     const { width = 0, height = 0 } = await sharp(screenshot).metadata()

@@ -1,4 +1,5 @@
-// Shelfworn's signature when it opens: the collection loads behind it, and it leaves when that can be seen.
+// Shelfworn's signature when it opens: the collection loads behind it, and it leaves when that can be seen. A press ends it.
+import { holdControllers } from './controller-input.js'
 
 import { isLight } from './theme.js'
 
@@ -109,11 +110,14 @@ async function drawnApart(cover, place) {
   }
   const turned = () => worker.postMessage({ lies: lie() })
   addEventListener('resize', turned)
-  void over.catch(() => {}).then(() => removeEventListener('resize', turned))
+  void over.catch(() => {}).then(() => {
+    removeEventListener('resize', turned)
+    setTimeout(() => worker.terminate(), 2 * PASS)
+  })
   return {
     play(at) {
       worker.postMessage({ at })
-      return over.finally(() => setTimeout(() => worker.terminate(), 2 * PASS))
+      return over
     },
     stop: () => worker.postMessage({ stop: true })
   }
@@ -151,6 +155,18 @@ function soundFrom(context, track, level, at) {
   }
 }
 
+/** A quiet sign that the shelf is on its way. The graphics card moves it, so it goes on while the page is busy. @param {HTMLElement} cover */
+function waiting(cover) {
+  const dots = cover.appendChild(document.createElement('div'))
+  dots.id = 'signature-waiting'
+  dots.style.cssText = 'position:absolute;left:50%;bottom:18%;translate:-50%;display:flex;gap:.75rem'
+  for (let i = 0; i < 3; i++) {
+    const dot = dots.appendChild(document.createElement('div'))
+    dot.style.cssText = 'width:.5rem;height:.5rem;border-radius:50%;background:var(--bright);opacity:.2'
+    dot.animate({ opacity: [0.2, 0.7, 0.2] }, { duration: 1200, delay: i * 200, iterations: Infinity })
+  }
+}
+
 function open() {
   if (!wanted()) return { ready() {}, begun: Promise.resolve(), over: Promise.resolve() }
   const cover = document.createElement('div')
@@ -166,12 +182,23 @@ function open() {
   let [skipped, able] = [false, false]
   /** @type {() => void} */
   let stop = () => {}
+  /** @type {() => void} */
+  let begins = () => {}
+  /** It has begun, or will not: from here on the page can be as busy as it likes. */
+  const begun = new Promise((resolve) => { begins = () => resolve(null) })
+  /** @type {() => void} */
+  let ends = () => {}
+  const ended = new Promise((resolve) => { ends = () => resolve(null) })
   const end = () => {
+    if (skipped) return
     skipped = true
     stop()
+    begins()
+    ends() // what of it is still being made is not waited for
+    if (!able) waiting(cover)
   }
-  // A press ends it once there is something behind it to be seen. Before that it goes on: it is what there is to see.
-  const { release } = hold(window, () => able && end())
+  const { release } = hold(window, end)
+  const controllers = holdControllers(end)
   document.addEventListener('visibilitychange', end, { once: true }) // the picture would stop and the sound would not
   /** @type {() => void} */
   let ready = () => {}
@@ -184,10 +211,6 @@ function open() {
   })
   // Whatever the app has to say when it cannot start is under this.
   for (const what of ['error', 'unhandledrejection']) addEventListener(what, ready, { once: true })
-  /** @type {() => void} */
-  let begins = () => {}
-  /** It has begun, or will not: from here on the page can be as busy as it likes. */
-  const begun = new Promise((resolve) => { begins = () => resolve(null) })
 
   async function play() {
     const level = 0.95 * Math.min(1, Number(kept(() => localStorage.getItem('volume')) ?? 0.8) || 0)
@@ -205,7 +228,7 @@ function open() {
         return track
       }).catch(() => null)
       const [apart, track] = await Promise.all([drawnApart(cover, place).catch((error) => void console.warn(String(error))), sounding])
-      if (skipped) return
+      if (skipped) return apart?.stop() // drawn whole, under the sign that the shelf is coming
       const at = performance.timeOrigin + performance.now() + SOON
       const hush = context && track ? soundFrom(context, track, level, at) : () => {}
       if (apart) {
@@ -237,8 +260,9 @@ function open() {
       setTimeout(() => void context?.close(), 600) // the last sound dies away
     }
   }
-  const over = Promise.all([play(), loaded]).then(() => {
+  const over = Promise.all([Promise.race([play(), ended]), loaded]).then(() => {
     release()
+    controllers.release()
     cover.style.pointerEvents = 'none'
     cover.animate({ opacity: [1, 0] }, still ? 0 : PASS).finished.finally(() => cover.remove())
   })

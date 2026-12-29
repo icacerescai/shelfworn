@@ -51,26 +51,40 @@ export const access = (/** @type {string} */ path) => stat(path).then(() => {})
 export const realpath = async (/** @type {string} */ path) => path
 export const readlink = async (/** @type {string} */ path) => Promise.reject(trouble('EINVAL', path))
 
+/** The file that was read last, how long it is and when that was said. A PDF is read in hundreds of pieces, and it is opened for each. */
+let latest = { path: '', size: 0, at: 0 }
+/** @param {string} path @param {number} at @param {number} length */
+async function piece(path, at, length) {
+  const it = await from.music.read(path, at, length)
+  latest = { path, size: it.size, at: performance.now() }
+  return it
+}
+
 /** For reading, a piece at a time. @param {string} path */
 export async function open(path) {
   const whole = isOurs(path) ? await from.store.get(path) : null
   if (whole === undefined) throw trouble('ENOENT', path)
   const own = typeof whole === 'string' ? Buffer.from(whole) : whole
-  const { bytes: head, size } = own ? { bytes: own, size: own.length } : await from.music.read(path, 0, HEAD)
+  // Its start tells how long it is, and is what most want of it. Of one that was read a moment ago that is known, and it waits until it is wanted.
+  const known = !own && latest.path === path && performance.now() - latest.at < FRESH
+  const start = own ? { bytes: own, size: own.length } : known ? { bytes: null, size: latest.size } : await piece(path, 0, HEAD)
+  const { size } = start
+  let head = start.bytes
   return {
     stat: async () => statsOf({ dir: false, size, mtime: 0 }),
     /** @param {Uint8Array} into @param {number} at @param {number} length @param {number} pos */
     async read(into, at, length, pos) {
       const to = Math.min(pos + length, size)
       if (to <= pos) return { bytesRead: 0 }
-      if (to <= head.length) {
+      if (!head && to <= HEAD) head = (await piece(path, 0, HEAD)).bytes
+      if (head && to <= head.length) {
         into.set(head.subarray(pos, to), at)
         return { bytesRead: to - pos }
       }
       // In pieces, so that what is read whole, such as a cover, is bounded by who asks for it and not by one answer.
       let done = 0
       while (pos + done < to) {
-        const { bytes } = await from.music.read(path, pos + done, Math.min(AT_ONCE, to - pos - done))
+        const { bytes } = await piece(path, pos + done, Math.min(AT_ONCE, to - pos - done))
         if (!bytes.length) break
         into.set(bytes, at + done)
         done += bytes.length

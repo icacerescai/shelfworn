@@ -44,14 +44,14 @@ Keys `1` to `6`, or the buttons below. Switch between Music, Comics, Books or Al
 
 ## Make it yours
 
-Press `O` (or Options on a gamepad) for the menu, with three sections: *Collection*, *Look & Video* and *Help*. In *Look & Video*, choose the *Translucent* or the *Classic* case, the size of what you see, and the video quality (*Automatic* does it for you). *Help* has a four-step guide, the keys and the language, and the `?` button takes you there. Everything works with the keyboard, the mouse or a gamepad. [The menu, the keys and the gamepad](docs/guide.md#the-menu).
+Press `O` (or Options on a gamepad) for the menu: what plays, the view and the order. *Settings*, in it, has the rest. In *Appearance*, choose the *Translucent* or the *Classic* case, the size of what you see, and the video quality (*Automatic* does it for you). *Controls* has a four-step guide and the keys, and the `?` button takes you there. The language is in *General*. Everything works with the keyboard, the mouse or a gamepad. [The menu, the keys and the gamepad](docs/guide.md#the-menu).
 
 
 ## Two looks for your cases
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/8-skins-en-dark.svg"><img src="docs/readme/8-skins-en-light.svg" width="100%" alt="Two cases of the same album, turning: the Translucent one, with the cover printed on the disc, and the Classic one, a jewel case with its booklet in front and its card behind."></picture>
 
-*Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is a booklet at the front, and behind the tray there is a printed card. Change it in *Look & Video*, in the menu. [More about the skins](docs/skins.md).
+*Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is a booklet at the front, and behind the tray there is a printed card. Change it in *Settings*, in *Appearance*. [More about the skins](docs/skins.md).
 
 ## Two discs, one case
 
@@ -73,7 +73,7 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 ## Your files stay yours
 
-Your music, comic and book files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Help*. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
+Your music, comic and book files are never changed or uploaded; optional online lookups of names, covers, disc art and lyrics are off on a new installation until you turn them on. When upgrading from 0.1.0, Shelfworn asks before making any online lookup. Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*. [What the lookups send](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib).
 
 ## What it plays and opens
 

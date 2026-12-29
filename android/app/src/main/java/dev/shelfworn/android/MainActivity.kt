@@ -60,6 +60,8 @@ class MainActivity : ComponentActivity() {
     private var pickerReply: Pair<Int, JavaScriptReplyProxy>? = null
     /** Chosen, and whoever asked is no longer there: with no memory left, Android ends the app behind the picker. For the next page. */
     private var unheard: String? = null
+    /** Whether Android ended the last page, or the app with it: swiped away by the person, an app has nothing saved. For the next page. */
+    private var returned = false
     private var controller: MediaController? = null
     private var inset = JSONObject().put("top", 0).put("right", 0).put("bottom", 0).put("left", 0)
     private val worker = Executors.newSingleThreadExecutor()
@@ -98,6 +100,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(if (light()) R.style.AppTheme_Light else R.style.AppTheme)
         super.onCreate(savedInstanceState)
+        returned = savedInstanceState != null
         files = MusicFiles(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         web = WebView(this)
@@ -173,6 +176,7 @@ class MainActivity : ComponentActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = intercept(request)
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 page = null
+                returned = true
                 pickerReply = null
                 letGo()
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
@@ -331,7 +335,7 @@ class MainActivity : ComponentActivity() {
                 "hello" -> { page = proxy; letGo(); deck()?.listener = onDisc; reply(proxy, id, JSONObject().put("version", BuildConfig.VERSION_NAME)
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
-                    .put("now", now()).put("volume", volume()).put("insets", inset).put("night", night()).put("chosen", unheard ?: JSONObject.NULL)); unheard = null }
+                    .put("now", now()).put("volume", volume()).put("insets", inset).put("night", night()).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
                 "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else null)
                 "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }

@@ -74,7 +74,7 @@ async function page(what, ...args) {
 }
 const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
-  return { shown: Boolean(cds?.shown()), dialog: document.querySelector('dialog[open]')?.id ?? '', discs: cds?.albums.length ?? 0, out: Boolean(cds?.state.chosen), collection: cds?.collection, comics: cds?.comics?.state() ?? null, note: document.getElementById('note')?.classList.contains('on') ? document.getElementById('note-says')?.textContent : '' }
+  return { shown: Boolean(cds?.shown()), dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', discs: cds?.albums.length ?? 0, out: Boolean(cds?.state.chosen), collection: cds?.collection, comics: cds?.comics?.state() ?? null, note: document.getElementById('note')?.classList.contains('on') ? document.getElementById('note-says')?.textContent : '' }
 })
 const tap = async (/** @type {{ x: number, y: number }} */ { x, y }) => { const k = await page('devicePixelRatio'); await shell(`input tap ${Math.round(x * k)} ${Math.round(y * k)}`) }
 const middle = (/** @type {string} */ selector) => until(() => page((/** @type {string} */ s) => {
@@ -111,10 +111,13 @@ const pick = async (/** @type {string} */ name) => {
   await wait(1500)
   // What is inside a folder comes after the folder: a look too soon would go back out of the picker.
   const there = () => until(() => onScreen(new RegExp(`^${name}$`)), name, 6000).then(Boolean, () => false)
-  if (!(await there())) {
-    if (await onScreen(/^Music$/)) await tapOn(/^Music$/)
-    // It opens where it was the last time, inside a folder.
-    for (let i = 0; i < 3 && !(await there()); i++) { await shell('input keyevent 4'); await wait(1200) }
+  // It opens where it was the last time, inside a folder: back until Music is there. A list that is read again just then
+  // loses the finger, so Music is touched again, and not gone back from: that would leave the picker.
+  for (let i = 0; i < 5 && !(await there()); i++) {
+    // While the telephone is new its list is read again each second, and a look in between finds nothing in it.
+    const { x, y } = await until(() => onScreen(/^Music$/), 'Music', 9000).catch(() => null) ?? {}
+    await shell(x ? `input tap ${x} ${y}` : 'input keyevent 4')
+    await wait(1200)
   }
   await tapOn(new RegExp(`^${name}$`))
   await tapOn(/^use this folder$/i)
@@ -186,8 +189,16 @@ async function first(name = 'QA') {
   await until(async () => (await state()).dialog === 'music', 'the panel', 60000)
   await page(() => sessionStorage.setItem('signed', '1'))
   await wait(1000)
-  await tap(await middle('#choose'))
-  await pick(name)
+  // The picker is Android's: on 14 it is left now and then by the step back that looks for the folder.
+  for (let again = 2; ; again--) {
+    await start()
+    await tap(await middle('#choose'))
+    const lost = await pick(name).then(() => null, (error) => error)
+    if (!lost) break
+    await shot(`picker-lost-${again}`)
+    say(`the picker was lost: ${lost}`)
+    if (!again) throw lost
+  }
   await until(() => page(() => document.querySelectorAll('#folders input').length === 1), 'the folder in the list')
   await page(() => document.getElementById('done')?.click())
   await until(async () => { await connect(); return (await state()).shown }, 'the shelf', 420000)
@@ -511,16 +522,24 @@ try {
         await shot(`${file}-menu`)
         await shell('input keyevent 4')
         await until(async () => !(await state()).dialog, 'the menu, shut')
+        for (const at of [undefined, 'appearance', 'reading']) {
+          await page((/** @type {string | undefined} */ at) => /** @type {any} */ (window).cds.settings.open(at), at)
+          await wait(700)
+          await clear(`${where}, Settings${at ? `, ${at}` : ''}`, '#settings')
+          await shot(`${file}-settings${at ? `-${at}` : ''}`)
+          await page(() => /** @type {any} */ (window).cds.settings.close())
+          await until(async () => !(await state()).dialog, 'Settings, shut')
+        }
         for (const at of ['to-music', 'comic-folders']) {
           await page((/** @type {string} */ at) => {
             if (at === 'to-music') return document.getElementById(at)?.click()
-            document.getElementById('more')?.click()
-            const row = /** @type {HTMLElement | null} */ (document.querySelector('#menu [data-act=comicFolders]'))
+            ;/** @type {any} */ (window).cds.settings.open('general')
+            const row = /** @type {HTMLElement | null} */ (document.querySelector('#settings [data-set=comicFolders]'))
             row?.click()
           }, at)
-          await until(async () => !['', 'menu'].includes((await state()).dialog), at)
+          await until(async () => !['', 'settings'].includes((await state()).dialog), at)
           await wait(1200)
-          await clear(`${where}, ${at}`, 'dialog[open]')
+          await clear(`${where}, ${at}`, 'dialog[open]:not(:has(~ dialog[open]))')
           await shot(`${file}-${at}`)
           await until(async () => {
             if ((await state()).dialog) await shell('input keyevent 4')

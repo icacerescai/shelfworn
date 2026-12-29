@@ -21,7 +21,7 @@ You need Android 8 or newer. So far it has been tried on few real phones.
 2. If Android asks, allow your browser to install apps, and go back.
 3. Open Shelfworn and choose a folder. One for your music, comics and books is enough. It reads only the folders you choose. Looking things up on the internet is off unless you turn it on. When it is on, it also uses mobile data.
 
-Tap a case or volume to take it out, and again to open or read it. Tap the bottom edge of the screen to bring the buttons. Drag with one finger to go along the shelf, at any size. Two fingers change the size and move the picture, and on a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in the menu, under *Help*. To update, open the new file: your folders and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
+Tap a case or volume to take it out, and again to open or read it. Tap the bottom edge of the screen to bring the buttons. Drag with one finger to go along the shelf, at any size. Two fingers change the size and move the picture, and on a phone held upright the collection starts a little smaller. Drag the lyrics to read on: four seconds later, or with two taps, they go back to the line being sung. All the gestures are in *Settings*, in *Controls*. To update, open the new file: your folders and your settings stay. What it cannot do yet is in [its own page](android.md#what-it-does-not-do-yet).
 
 **On a TV with Android**, the remote is enough. The arrows go along the shelf, OK takes an item out, opens it and plays or reads, and Back goes one step back. Hold OK, or press the menu key, for the menu. Many TVs have no way to choose a folder, and there Shelfworn cannot reach your collection yet.
 
@@ -29,15 +29,24 @@ The rest of this guide is about the PC.
 
 ## The menu
 
-Press `O`, or Options on a gamepad (or press the menu button on the screen; `?` beside it opens the menu at *Help*). The menu has three sections; change between them with `←` `→`, `Q` `E`, L1/R1 or LB/RB.
+Press `O`, or Options on a gamepad (or press the menu button on the screen). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, and the order. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app.
+
+### Settings
+
+*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` closes it. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. The `?` button on the screen opens it at *Controls*.
 
 | Section | What is in it |
 | --- | --- |
-| **Collection** | Choose Music, Comics, Books or All. Playback controls, shuffle, a disc, comic or book at random, sorting, navigation, folders, moving a volume between Comics and Books, and online lookup settings are here. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app. |
-| **Look & Video** | *Theme*: *Follow the system*, *Light* or *Dark*. *Background*: *Plain*, or *Room*, a room out of focus behind the shelf that takes the colour of the cover in front. *Case style*: *Translucent* or *Classic*. *Size*: farther, closer or normal. *Sounds as you move* on or off, and its volume, from 0 (silence) to 100% (as loud as these sounds go). Full screen. *Video quality*, and *Fine-tune video*, below. |
-| **Help** | *Interactive guide*. *Keys & controls*. The language, English or Español. *Report a problem*. The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). |
+| **General** | The language, English or Español. *Music folders*, with the online lookups, and *Comics and books folders*. The files that could not be opened, when there are any. |
+| **Appearance** | *Theme*: *Follow the system*, *Light* or *Dark*. *Background*: *Plain*, or *Room*, a room out of focus behind the shelf that takes the colour of the cover in front. *Case style*: *Translucent* or *Classic*. *Signs of use*, and how much. *Size*: farther, closer or normal. Full screen. *Letters, years*. *Video quality*, and *Fine-tune video*, below. |
+| **Sound** | *Sounds as you move* on or off, and their volume, from 0 (silence) to 100% (as loud as these sounds go). |
+| **Reading** | The warm light and the sound of the paper. For books, the size, the font, the margins and the paper. It appears when you have comics or books. |
+| **Controls** | *Interactive guide*, and the list of keys. On a phone, the gestures. |
+| **Updates** | *Look for a new version*, and *Look for new versions once a day*, on or off. |
+| **Support** | A link to support Shelfworn. |
+| **About** | The version (a test installer also says *test build* and its code). The credit to [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). GitHub, *Privacy* and *Report a problem*. |
 
-**The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Help*, starts it again.
+**The guide** has four steps: browse, open a case, play a track, open the menu. It comes by itself the first time you see your discs, and moves on as you do each thing. *Skip* or `Esc` closes it. *Interactive guide*, in *Settings*, in *Controls*, starts it again.
 
 **A random pick.** The die on the screen, `R`, or the random pick in the menu takes a disc, comic or book off the shelf without looking. A disc starts playing; a comic or book comes to your hand and stays closed. Whatever was out goes back first, and nothing says which one it is until it comes out. `Esc` stops it while the shelf is still going by.
 
@@ -61,13 +70,13 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any of the sev
 
 ## The cases
 
-**Two case styles**, in *Look & Video*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own official CD art when the Cover Art Archive has it — checking other CD editions of the same album when the matched edition has none, never vinyl, cassettes or DVDs — and is plain silver otherwise (including on a double album whenever which disc an image belongs to is not certain). [More about skins](skins.md).
+**Two case styles**, in *Settings*, in *Appearance*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own official CD art when the Cover Art Archive has it — checking other CD editions of the same album when the matched edition has none, never vinyl, cassettes or DVDs — and is plain silver otherwise (including on a double album whenever which disc an image belongs to is not certain). [More about skins](skins.md).
 
 **Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or change disc with L2/R2 (LT/RT) on a gamepad.
 
 ## Controls
 
-Everything can be done with the keyboard, the mouse or a gamepad. The same list is in the menu, under *Help*, and `?` shows it.
+Everything can be done with the keyboard, the mouse or a gamepad. The same list is in *Settings*, in *Controls*, and `?` shows it.
 
 ### Keyboard
 
@@ -83,7 +92,7 @@ Everything can be done with the keyboard, the mouse or a gamepad. The same list 
 | `,` `.` | Previous or next track |
 | `R` | A disc, comic or book at random |
 | `X` | Shuffle: off, this disc, all music |
-| `↑` `↓` | Volume |
+| `↑` `↓` | Volume; in Floor, the row above or below |
 | `M` | Mute |
 | `L` | Show or hide the lyrics |
 | `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
@@ -100,13 +109,13 @@ Everything can be done with the keyboard, the mouse or a gamepad. The same list 
 
 ### Mouse
 
-Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it; drag the bead on the ring round the disc to go to another moment. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, turns a chosen case, and with the lid open changes the volume. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
+Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it; drag the bead on the ring round the disc to go to another moment. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, turns a chosen case, and with the lid open changes the volume. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
 
 ### Size
 
 You can go closer than normal size, or farther, to see more discs at once. Shelfworn remembers one size for the collection and another for a case you took out. Closer than normal is not kept.
 
-However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag.
+However close you are, a drag, the wheel, the touchpad, the arrow keys and the gamepad go along the discs as always, in Floor both ways, and the picture keeps the one in front in sight. To move the picture itself, hold `Ctrl` and drag.
 
 ### Gamepad
 
@@ -114,12 +123,12 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 
 | Button | What it does |
 | --- | --- |
-| D-pad or left stick | Go along the discs, choose tracks, or move in the lyrics and the menu |
+| D-pad or left stick | Go along the discs, in Floor both ways; choose tracks, or move in the lyrics and the menu |
 | ✕ / A | Choose |
 | ○ / B | Back |
 | □ / X | Play or pause |
 | △ / Y | Show or hide the lyrics |
-| L1 R1 / LB RB | Change the view, or the section in the menu |
+| L1 R1 / LB RB | Change the view, or the section in *Settings* |
 | L2 R2 / LT RT | Previous or next track; with a two-disc case open and shuffle off, change CD |
 | Options / ≡ | Open the menu |
 | Create / View | Pick a lyric line |
@@ -132,7 +141,7 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 - It reports nothing to anybody.
 - What it knows of your discs is kept in `%LOCALAPPDATA%\Shelfworn`. With the portable, `Shelfworn-Portable.exe`, it is in `Shelfworn-data`, beside that file, and goes away if you delete that folder. The next time it opens at once, and reads only what changed.
 
-**What it looks for on the internet, if you want.** On a new installation it is off until you turn it on in *Music folders*; when upgrading from 0.1.0, Shelfworn asks before making any online lookup. Then it goes through the whole collection by itself, and through each disc you add later: what you are looking at or playing first, then names and covers, then the art of the discs, then lyrics. It asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for the track names, year and front cover a disc does not have, and for the art printed on each CD, which the *Classic* skin shows (checking other CD editions in the same MusicBrainz release group when the matched edition has none). It goes at the pace those services ask for, so a collection of 45 albums takes some 10 to 25 minutes. With no connection it waits, and goes on when there is one; closing Shelfworn half way loses nothing. *Music folders* says what is left. The privacy policy describes what each request can contain. It uses the answer only when it is sure which disc it is. The same switch also looks for lyrics, with [LRCLIB](https://lrclib.net), but only for a track that has none in its file or in an .lrc beside it: it says the artist, the title, the album and the length of that track. Synced lyrics work like an .lrc. It never replaces what you have, and does not write it in your files. You can switch it off again there. [Privacy](privacy.md). Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Help*.
+**What it looks for on the internet, if you want.** On a new installation it is off until you turn it on in *Music folders*; when upgrading from 0.1.0, Shelfworn asks before making any online lookup. Then it goes through the whole collection by itself, and through each disc you add later: what you are looking at or playing first, then names and covers, then the art of the discs, then lyrics. It asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for the track names, year and front cover a disc does not have, and for the art printed on each CD, which the *Classic* skin shows (checking other CD editions in the same MusicBrainz release group when the matched edition has none). It goes at the pace those services ask for, so a collection of 45 albums takes some 10 to 25 minutes. With no connection it waits, and goes on when there is one; closing Shelfworn half way loses nothing. *Music folders* says what is left. The privacy policy describes what each request can contain. It uses the answer only when it is sure which disc it is. The same switch also looks for lyrics, with [LRCLIB](https://lrclib.net), but only for a track that has none in its file or in an .lrc beside it: it says the artist, the title, the album and the length of that track. Synced lyrics work like an .lrc. It never replaces what you have, and does not write it in your files. You can switch it off again there. [Privacy](privacy.md). Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*.
 
 ## What it plays
 
@@ -165,4 +174,4 @@ The cover is the picture called `cover`, `folder`, `front` or `album`; or else t
 - **A disk is not connected.** Its discs stay on the shelf and say why they do not play.
 - **The music is only in the cloud.** Those files are never opened, because that would download them.
 - **The laptop has no graphics card of its own.** It gets a simpler plastic, so that it moves well.
-- **Anything else:** choose *Report a problem* in the menu. Your browser opens a page on GitHub with the version, your Windows, your graphics card and how many discs you have already written, for you to read and change. If a track failed, it also says its format and the reason. Nothing is sent until you send it.
+- **Anything else:** choose *Report a problem* in *Settings*, in *About*. Your browser opens a page on GitHub with the version, your Windows, your graphics card and how many discs you have already written, for you to read and change. If a track failed, it also says its format and the reason. Nothing is sent until you send it.

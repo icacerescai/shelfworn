@@ -434,7 +434,7 @@ try {
       try {
         if (phone) {
           // A telephone starts with no folder of comics: it is chosen from the menu, as a person does.
-          await page.evaluate(() => document.getElementById('more')?.click())
+          await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('general'))
           await wait(300)
           // The panel's buttons are off until the server has said which folders there are, and a click on one that is off is lost.
           const press = async (/** @type {string} */ on) => {
@@ -442,7 +442,7 @@ try {
               .catch(() => assert.fail(`${on} could not be pressed in 20 s`))
             await page.click(on)
           }
-          await press('[data-act=comicFolders]')
+          await press('[data-set=comicFolders]')
           await wait(300)
           await press('#comics .choose')
           await wait(300)

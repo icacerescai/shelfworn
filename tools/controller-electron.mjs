@@ -25,7 +25,7 @@ try {
       const { page } = app
       page.on('pageerror', (error) => console.error('page error:', error))
       await (await page.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true })
-      await page.waitForSelector('#menu .sections', { timeout: 90000 })
+      await page.waitForSelector('#menu .settings-row', { timeout: 90000 })
       await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds?.ready()), { timeout: 90000 })
       await page.waitForFunction(() => !document.querySelector('#signature'), { timeout: 60000 })
       if (program) assert.match(await page.evaluate(() => /** @type {any} */ (window).shelfworn.build), /^[a-f0-9]{12,40}$/)
@@ -34,8 +34,11 @@ try {
       const press = (/** @type {number} */ index) => pulsePad(page, 'button', index)
       await press(9)
       assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
-      // The looks of a case are with the shelf, in the section the menu opens at: down to them.
-      for (let n = 0; n < 16 && (await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key)) !== 'translucent'; n++) await press(13)
+      // Down to the row of Settings, in, to the section of the looks, and to the case.
+      for (let n = 0; n < 24 && !(await page.evaluate(() => document.activeElement?.classList.contains('settings-row'))); n++) await press(13)
+      await press(0)
+      await press(5)
+      await press(15)
       assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key), 'translucent')
       assert.notEqual(await page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.activeElement)).outlineStyle), 'none')
       await press(15)
@@ -46,7 +49,7 @@ try {
       await press(0)
       assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).getAttribute('aria-pressed')), 'true')
       const mutations = await page.evaluate(async () => {
-        const targets = [...document.querySelectorAll('#menu .appearance .choice button, #menu .main .choice button, #menu .tile[aria-pressed], #menu .video .choice button, #menu .section-tab')]
+        const targets = [...document.querySelectorAll('#settings .choice button, #settings .set-item')]
         let changed = 0
         const observer = new MutationObserver((records) => { changed += records.filter((r) => r.type === 'childList' || r.attributeName === 'aria-pressed').length })
         targets.forEach((target) => observer.observe(target, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] }))
@@ -56,7 +59,7 @@ try {
       })
       assert.equal(mutations, 0, 'unchanged selected markers are not recreated on refresh')
       await press(1)
-      assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
+      assert.equal(await page.$eval('#settings', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
       await unplugPad(page)
       await page.waitForFunction(() => !document.body.classList.contains('controller-connected'))
       await plugPad(page, `Vendor: ${vendor}`)

@@ -53,15 +53,14 @@ try {
     })
     assert.ok(await page.evaluate(() => /** @type {any} */ (window).chosenBefore?.opening), 'no case is open')
     await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing && (/** @type {any} */ (window).cds.player.position()?.at ?? 0) > 0.1, { timeout: 30000 })
-    await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
-    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
+    await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('appearance'))
     await new Promise((resolve) => setTimeout(resolve, 1500))
     const initial = await page.evaluate(() => ({ at: /** @type {any} */ (window).cds.player.position().at, href: location.href, dry: /** @type {any} */ (window).dry }))
     /** @type {any[]} */
     const results = []
     const sample = async (/** @type {string} */ group, /** @type {string} */ value) => {
       const before = await page.evaluate(() => { const c = /** @type {any} */ (window).cds; return { values: { ...c.video }, size: [c.stage.size.x, c.stage.size.y], level: c.quality.level() } })
-      await page.$eval(`#menu [data-setting="${group}"] [data-key="${value}"]`, (e) => { /** @type {HTMLElement} */ (e).focus(); /** @type {HTMLElement} */ (e).click() })
+      await page.$eval(`#settings [data-set="${group}"] [data-key="${value}"]`, (e) => { /** @type {HTMLElement} */ (e).focus(); /** @type {HTMLElement} */ (e).click() })
       // Automatic measures this PC for a moment, and then keeps what it chose: the next click comes after that.
       if (group === 'preset' && value === 'auto') await page.waitForFunction(() => Boolean(JSON.parse(localStorage.getItem('video') ?? '{}').picked), { timeout: 60000 })
       const after = await page.evaluate(async () => {
@@ -72,7 +71,7 @@ try {
         window.open = () => null
         const address = await c.report().finally(() => { window.open = open })
         const said = /Drawing: (\w+)/.exec(new URL(address).searchParams.get('body') ?? '')?.[1]
-        const stays = { menu: document.querySelector('#menu')?.hasAttribute('open'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.key, chosen: c.state.chosen === /** @type {any} */ (window).chosenBefore, open: c.state.chosen?.opening, view: c.state.view }
+        const stays = { menu: document.querySelector('#settings')?.hasAttribute('open'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.key, chosen: c.state.chosen === /** @type {any} */ (window).chosenBefore, open: c.state.chosen?.opening, view: c.state.view }
         return { said, modest: c.stage.modest, stays, values: { ...c.video }, stored: JSON.parse(localStorage.getItem('video') ?? '{}'), size: [c.stage.size.x, c.stage.size.y], level: c.quality.level(), effective: c.levels()[c.quality.level()], stage: c.stage.videoState(), gap: c.videoGap, clear: c.glass.isClear(), card: c.stage.card, playing: c.now.playing, at: c.player.position()?.at ?? -1, href: location.href, glError: gl.getError() }
       })
       assert.equal(after.href, initial.href); assert.equal(after.playing, true); assert.equal(after.glError, 0)
@@ -94,7 +93,7 @@ try {
       results.push({ group, value, before, after })
     }
     for (const preset of ['auto', 'low', 'medium', 'high', 'ultra', 'auto']) { await sample('preset', preset); await page.screenshot({ path: `${out}/preset-${preset}.png` }) }
-    await page.$eval('#menu [data-sub="video"]', (e) => /** @type {HTMLElement} */ (e).click())
+    await page.$eval('#settings [data-set="fine"]', (e) => /** @type {HTMLElement} */ (e).click())
     for (const key of KEYS) {
       const choices = CHOICES[key].map(String)
       for (const value of [...choices, choices[0]]) await sample(key, value)

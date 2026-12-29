@@ -1,4 +1,4 @@
-// A newer Shelfworn: one question, when there is one and nobody is listening nor reading, and in Help a row to look for it
+// A newer Shelfworn: one question, when there is one and nobody is listening nor reading, and in Settings a row to look for it
 // and a switch for the daily look. The program or the telephone does it all, and says what goes on; this draws it, and goes
 // from one step to the next once the person has said yes. Where nobody is behind it, as in the public one today, there is
 // nothing of this to be seen.
@@ -83,7 +83,7 @@ export const WORDS = {
 const filled = (/** @type {string} */ text, /** @type {Record<string, unknown>} */ of) => text.replace(/\{(\w+)\}/g, (_, key) => String(of[key]))
 const megas = (/** @type {number} */ bytes) => Math.ceil(bytes / 1e6)
 
-/** What the row of Help says, and whether there is anything to press. @param {State} state @param {keyof typeof WORDS} language */
+/** What the row of Settings says, and whether there is anything to press. @param {State} state @param {keyof typeof WORDS} language */
 export function rowOf(state, language) {
   const w = WORDS[language]
   switch (state.at) {
@@ -118,6 +118,8 @@ export function cardOf(state, language, phone = false) {
 
 /** Seconds that nobody has to be at anything before the question comes, or before it closes to update. */
 export const CALM = 3
+/** Milliseconds that a question that came by itself takes no answer: what is pressed then was meant for what was there before. */
+const UNSEEN = 1000
 const DAILY = 3000 // milliseconds after the page is there: opening goes first
 
 /**
@@ -145,7 +147,8 @@ export function createUpdates({ icon, busy, bridge = /** @type {{ shelfworn?: { 
   heading.setAttribute('role', 'status')
   card.setAttribute('aria-labelledby', heading.id)
   const logo = Object.assign(make('img', 'logo'), { src: 'icon.svg', alt: '' })
-  card.append(logo, heading, detail, bar, make('p', 'row', yes, no))
+  const answers = make('p', 'row', yes, no)
+  card.append(logo, heading, detail, bar, answers)
   document.body.append(card)
 
   /** @type {State} */
@@ -181,9 +184,13 @@ export function createUpdates({ icon, busy, bridge = /** @type {{ shelfworn?: { 
       if (answer) say(e, answer[0])
     }
   }
-  const open = () => {
+  /** @param {boolean} [asked] by the person, who then has the yes at hand. One that comes by itself has no answer chosen. */
+  const open = (asked = false) => {
     show()
-    if (!card.open && cardOf(state, spoken(), bridge?.phone)) card.showModal()
+    if (card.open || !cardOf(state, spoken(), bridge?.phone)) return
+    answers.inert = !asked
+    card.showModal()
+    if (!asked) setTimeout(() => { answers.inert = false }, UNSEEN)
   }
   const failed = () => hear({ at: 'trouble', what: 'failed', daily: state.daily })
   const tell = (/** @type {Step} */ step) => /** @type {Bridge} */ (bridge).ask(step).then(hear, failed)
@@ -240,12 +247,14 @@ export function createUpdates({ icon, busy, bridge = /** @type {{ shelfworn?: { 
   // Escape and Android's Back are a no as well.
   card.addEventListener('cancel', (event) => {
     event.preventDefault()
-    refuse()
+    if (!answers.inert) refuse()
   })
+  // A second Escape would close it without asking.
+  card.addEventListener('keydown', (event) => { if (answers.inert) event.preventDefault() })
   row.addEventListener('click', () => {
-    if (cardOf(state, spoken(), bridge.phone) && state.at !== 'trouble') return open()
+    if (cardOf(state, spoken(), bridge.phone) && state.at !== 'trouble') return open(true)
     if (state.at === 'looking' || state.at === 'installing') return
-    void tell('look').then(() => { if (state.at === 'found') open() })
+    void tell('look').then(() => { if (state.at === 'found') open(true) })
   })
   daily.addEventListener('click', () => void tell(state.daily === false ? 'on' : 'off'))
   bridge.listen(hear)

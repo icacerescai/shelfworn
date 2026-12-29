@@ -8,7 +8,7 @@ import { systemSays } from '../../src/theme.js'
 export const hello = await tell('hello')
 
 new Worker(`/library.js?formats=${hello.formats.join(',')}`, { type: 'module' })
-answerHere('/api/config', async () => ({ output: 'android', away: false, library: true, comics: true, lyrics: true, about: { version: hello.version, android: hello.android } }))
+answerHere('/api/config', async () => ({ output: 'android', away: false, library: true, comics: true, lyrics: true, returned: hello.returned, about: { version: hello.version, android: hello.android } }))
 answerHere('/api/library/known', async () => tell('roots'))
 /** Chosen and not saved by either yet: a panel may still have it ticked, so it is not given back. @type {Set<string>} */
 const chosen = new Set()

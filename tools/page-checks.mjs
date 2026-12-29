@@ -14,7 +14,9 @@ export const PARTS = {
     'node tools/controller-flow.mjs',
     'node tools/menu-controller.mjs --shots',
     'node tools/help-fits.mjs',
-    'node tools/double-motion.mjs'
+    'node tools/double-motion.mjs',
+    // The question of a newer version, over the shelf.
+    'node tools/update-card.mjs'
   ],
   looks: [
     'node tools/menu-live-video.mjs',
@@ -32,16 +34,25 @@ export const PARTS = {
     'node tools/scratch.mjs',
     'node tools/swipe.mjs',
     'node tools/opening.mjs',
+    'node tools/signature-skip.mjs',
     'node tools/android.mjs --shots',
     'node tools/android-remote.mjs'
   ],
-  zoom: ['node tools/zoom.mjs'],
+  zoom: [
+    'node tools/zoom.mjs',
+    // Which colour format each card is given.
+    'node tools/card-formats.mjs'
+  ],
   // A mouse, with the music in AIMP.
   mouse: ['node tools/try.mjs'],
   // The window goes to another screen or loses its card, and a telephone comes from outside: the music goes on.
+  // And a book opens where it was shut, and says so when it takes long: those are here because this part is short.
   away: [
     'node tools/screens.mjs',
-    'node tools/phone.mjs'
+    'node tools/phone.mjs',
+    'node tools/returns.mjs',
+    'node tools/comics/epub-place.mjs',
+    'node tools/comics/slow-book.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
   trouble: ['node tools/trouble.mjs'],
@@ -49,13 +60,17 @@ export const PARTS = {
     // Closer than normal the discs still go by, with a finger and with what a PC has.
     'node tools/closer.mjs --only phone',
     'node tools/closer.mjs --only pc',
+    // Floor goes both ways, with whatever takes it.
+    'node tools/floor.mjs',
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs'
   ],
+  // Everything there is to set: found, set, kept, and nothing of it cut.
+  settings: ['node tools/settings.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   shelves: ['node tools/media.mjs --only covers,looks,new'],
-  // Somebody with a folder of each, and somebody who comes from 0.5.0.
-  folders: ['node tools/media.mjs --only three,old'],
+  // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
+  folders: ['node tools/media.mjs --only three,old', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs'],
   // What is taken at random.
   shuffle: ['node tools/shuffle.mjs'],
   // A volume taken out, read and put back, and the trial page of each way of reading.
@@ -63,6 +78,7 @@ export const PARTS = {
     'node tools/comics/walk.mjs',
     'node tools/comics/late.mjs',
     'node tools/comics/clear.mjs',
+    'node tools/comics/epub-pictures.mjs',
     'node tools/reader/check.mjs'
   ],
   // What the volumes take of the card and of the memory.
