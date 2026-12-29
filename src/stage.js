@@ -11,7 +11,7 @@ import { hairlines } from './art.js'
 import { wearMap } from './worn.js'
 import { around, inLayers, touch } from './layers.js'
 import { depthsFor, lensFor } from './layouts.js'
-import { fineness, shownOf } from './quality.js'
+import { fineness, isSoftware, mixesBadly, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SOLID, STRETCH } from './shaders.js'
 import { onItsSide, PRINT } from './tracklist.js'
@@ -493,7 +493,27 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   const gaugeLow = group([[gaugeLower, gaugeInk]], caseMatrix)
 
   /** Half the weight, for light drawing: its dark tones are coarser, and the last pass's noise hides it. */
-  const LIGHTER = { type: UnsignedInt101111Type, format: RGBFormat }
+  const wide = mixesBadly(name) && drawsWide()
+  const LIGHTER = wide ? { type: HalfFloatType } : { type: UnsignedInt101111Type, format: RGBFormat }
+  /** The same, for the buffers of many samples. */
+  const LIGHTEST = wide ? gl.RGBA16F : gl.R11F_G11F_B10F
+  /** Whether the card can draw into RGBA16F, with samples and without: asked with a picture of one pixel. */
+  function drawsWide() {
+    if (!(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] >= 2)) return false
+    const [framebuffer, colour] = [gl.createFramebuffer(), gl.createRenderbuffer()]
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.bindRenderbuffer(gl.RENDERBUFFER, colour)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colour)
+    const can = [0, 2].every((samples) => {
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA16F, 1, 1)
+      return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    })
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null)
+    renderer.setRenderTarget(null)
+    gl.deleteFramebuffer(framebuffer)
+    gl.deleteRenderbuffer(colour)
+    return can
+  }
   const picture = () => ({ ...(light ? LIGHTER : { type: HalfFloatType }), minFilter: LinearFilter, magFilter: LinearFilter })
   /**
    * Where the cases are drawn, with several samples a pixel: their bevels are thinner than one. `copy` is
@@ -521,7 +541,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         // Missing from three's types; made for headsets, which bring their own framebuffer too. A new size forgets it.
         ;/** @type {any} */ (renderer).setRenderTargetFramebuffer(target, made.many)
         renderer.state.bindFramebuffer(gl.FRAMEBUFFER, made.many)
-        for (const [buffer, format, at] of /** @type {const} */ ([[made.colour, lighter ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.COLOR_ATTACHMENT0], [made.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]])) {
+        for (const [buffer, format, at] of /** @type {const} */ ([[made.colour, lighter ? LIGHTEST : gl.RGBA16F, gl.COLOR_ATTACHMENT0], [made.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]])) {
           gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
           gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h)
           if (at === gl.COLOR_ATTACHMENT0) made.samples = gl.getRenderbufferParameter(gl.RENDERBUFFER, gl.RENDERBUFFER_SAMPLES)
@@ -580,7 +600,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   const camera = new PerspectiveCamera(42.7, 1, 1, 400)
 
   /** The most samples a pixel can have on this card. */
-  const mostOf = () => /** @type {Int32Array | null} */ (gl.getInternalformatParameter(gl.RENDERBUFFER, light ? gl.R11F_G11F_B10F : gl.RGBA16F, gl.SAMPLES))?.[0] ?? 0 // a card that is away says nothing
+  const mostOf = () => /** @type {Int32Array | null} */ (gl.getInternalformatParameter(gl.RENDERBUFFER, light ? LIGHTEST : gl.RGBA16F, gl.SAMPLES))?.[0] ?? 0 // a card that is away says nothing
   let most = mostOf()
   /** What the buffers were made for. */
   let made = ''
@@ -626,6 +646,18 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       renderer.setPixelRatio(shows)
       renderer.setSize(baseW, baseH, false)
     }
+  }
+  /**
+   * Without a card Chrome never gives back what a canvas took before it changed its size, and each volume taken in the hand would
+   * change it twice. So from the first one on it keeps the larger size, and the shelf is stretched over it here and not by the page.
+   */
+  let holds = false
+  function holdCanvas() {
+    holds = true
+    if (!light || baseShows >= soloShows) return
+    baseShows = soloShows
+    stretched = true
+    finished.setSize(whole.x, whole.y)
   }
   function shed() {
     dropSolo()
@@ -699,7 +731,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     soloShows = ratio * (light ? Math.min(1, fullK) : shownOf(own))
     soloSamples = Math.min(4, most)
     stretched = !light && k < shownOf(own)
-    setCanvasScale(shows)
+    if (holds) holdCanvas()
+    setCanvasScale(baseShows)
     // A slower frame must not let a pinch go past what the print can show when the
     // phone draws at full quality again. Keep the PC's existing drawing dimensions.
     if (phone) zoomPixels.set(w, h).multiplyScalar(ratio * fineness(own, 1)).floor()
@@ -871,16 +904,27 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     renderer.render(c.book.shadow, camera)
   }
 
+  /** What was there before, kept in `shown`, comes through what has been drawn over it. @param {Seen['rect']} rect @param {number} fade how much of that is seen */
+  function veiled(rect, fade) {
+    before.uniforms.uGone.value = 1 - fade
+    on.target.scissorTest = true
+    on.target.scissor.set(...rect)
+    renderer.setRenderTarget(on.target)
+    renderer.render(veil, flat)
+    on.target.scissorTest = false
+    renderer.setRenderTarget(on.target)
+  }
+
   /** A case in the picture. @typedef {import('./layers.js').Covers & { c: Placed, fade: number, small: boolean, lean: boolean, far: boolean }} Seen `lean`: not one of the nearest, drawn without the plastic's own lines; `far`: too small for the rings in its corners to be seen: it is drawn without them */
   /**
    * Draws a case, the matrices set for it. It stops where its plastic bends what is behind: the picture so
-   * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst @param {boolean} spareBody @param {boolean} hurries
+   * far has to be in `copy`, and the matrices its own again. @param {Seen} seen @param {boolean} close @param {boolean} clear @param {boolean} printedFirst @param {boolean} spareBody
    */
-  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst, spareBody, hurries) {
+  function* drawCase({ c, rect, fade, small, lean, far }, close, clear, printedFirst, spareBody) {
     // `shown` is free until the end: the picture without this case waits there.
     if (fade < 1) keepBehind(rect, on.shown)
     if (c.book) {
-      if (!hurries) shade(c)
+      shade(c) // while it moves too: it would be seen to go and to come back
       printed(c, close)
       return
     }
@@ -924,15 +968,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         renderer.render(pieces.leaf ? (sounding === pieces.leaf ? gaugeHung : gaugeLow) : gaugePrint, camera)
       }
     }
-    if (fade < 1) {
-      before.uniforms.uGone.value = 1 - fade
-      on.target.scissorTest = true
-      on.target.scissor.set(...rect)
-      renderer.setRenderTarget(on.target)
-      renderer.render(veil, flat)
-      on.target.scissorTest = false
-      renderer.setRenderTarget(on.target)
-    }
+    if (fade < 1) veiled(rect, fade)
   }
 
   const farthest = new Vector3()
@@ -1001,6 +1037,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       soloNow = Boolean(solo)
     }
     if (!alone && dusk < 0.004) dropSolo()
+    if (soloNow && !holds && isSoftware(name)) holdCanvas()
     setCanvasScale(soloNow ? soloShows : baseShows)
     soloDrawn = soloNow
     const hurries = (haste.next(far) || Boolean(view.trip)) && moving < 1 && Boolean(view.live) && !view.close && !haze && !alone
@@ -1030,7 +1067,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     on.target.viewport.set(0, 0, size.x, size.y)
     shared.uBehind.value = on.copy.texture
     finish.uniforms.uSharp.value = before.uniforms.uBefore.value = on.shown.texture
-    stretch.uniforms.uSimply.value = lightness > 0
+    stretch.uniforms.uSimply.value = light || lightness > 0
     const changed = turned ? aroundDiscs(turned, 0.02 * z) : null
     // Near the edge of what is drawn the plastic bends in an old picture: that rim is not shown.
     const part = turned ? aroundDiscs(turned, 0.08 * z) : null
@@ -1082,7 +1119,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     }
     for (const layer of inLayers(seen)) {
       // All of them up to where their plastic needs the picture so far, which is copied once for all; and on.
-      let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first, spareBody, hurries) }))
+      let going = layer.map((s) => ({ s, steps: drawCase(s, view.close === 1, clear, first, spareBody) }))
       for (;;) {
         going = going.filter(({ s, steps }) => {
           setMatrices(s.c)
@@ -1101,8 +1138,13 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       for (const c of outs) {
         setMatrices(c)
         if (c.book) {
-          c.seen = coverage(boxOf(c)) !== null
-          if (c.seen) printed(c, false)
+          const rect = coverage(boxOf(c))
+          const fade = c.fade ?? 1
+          c.seen = rect !== null && fade >= 0.004
+          if (!rect || !c.seen) continue
+          if (fade < 1) keepBehind(rect, on.shown)
+          printed(c, false)
+          if (fade < 1) veiled(rect, fade)
           continue
         }
         const rect = coverage(c.open > 0.01 ? (c.double ? SWEEP_DOUBLE : SWEEP) : boxOf(c), BENT * z)
@@ -1112,7 +1154,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         // It is lit as on the shelf when it leaves it, and as in the hand when it gets there.
         shared.uClose.value = c.out ?? 0
         shared.uFocus.value = c.focus ?? 0
-        const steps = drawCase({ c, rect, own: rect, fade, alone: true, small: phone, lean: false, far: false }, true, false, false, false, hurries)
+        const steps = drawCase({ c, rect, own: rect, fade, alone: true, small: phone, lean: false, far: false }, true, false, false, false)
         while (!steps.next().done) {
           keepBehind(rect)
           setMatrices(c)

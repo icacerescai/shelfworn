@@ -278,7 +278,7 @@ test('a version that was not wanted is not asked about again, and the one after 
   it.clock.day = '2026-12-29'
   const again = it.make('0.5.2')
   await again.settle()
-  assert.deepEqual(await again.daily(), { ...found, ask: false, daily: true }, 'it is there in Help, and nobody is asked')
+  assert.deepEqual(await again.daily(), { ...found, ask: false, daily: true }, 'it is there in Settings, and nobody is asked')
   assert.equal((/** @type {any} */ (await again.look())).ask, true, 'whoever looks for it wants to know')
   it.page.sealed = sealed(list('0.5.4'), ours)
   it.clock.day = '2026-12-30'

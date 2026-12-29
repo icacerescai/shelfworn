@@ -115,7 +115,7 @@ try {
     try {
       const { page } = app
       if (phone) {
-        await page.evaluate(() => { document.getElementById('more')?.click(); /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]')).click() })
+        await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
         await wait(400)
         await page.click('#comics .choose')
         await wait(300)

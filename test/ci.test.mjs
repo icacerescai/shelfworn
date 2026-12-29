@@ -48,5 +48,8 @@ test('and only when the whole of it passed', () => {
 test('no release without the checks: run on the tag, or already passed on main', () => {
   const installer = read('.github/workflows/installer.yml')
   assert.match(installer, /needs\.checks\.result == 'success' \|\| needs\.checks\.result == 'skipped' && needs\.checked\.outputs\.reuse == 'true'/)
-  assert.match(installer, /needs: \[checked, checks, windows, page, upgrade, portable\]/)
+  // Every other job of the installer has to be right too, the update from inside among them.
+  const jobs = [...installer.replaceAll('\r', '').split('\njobs:')[1].matchAll(/^ {2}([a-z]+):$/gm)].map((m) => m[1]).filter((name) => name !== 'draft')
+  assert.deepEqual(/needs: \[(checked, [^\]]+)\]/.exec(installer)?.[1].split(', ').sort(), jobs.sort())
+  for (const name of jobs.filter((name) => name !== 'checked')) assert.match(installer, new RegExp(`needs\\.${name}\\.result == 'success'`), name)
 })

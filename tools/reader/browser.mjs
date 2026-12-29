@@ -62,6 +62,18 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
     await browser.close()
     throw new Error(`The page did not begin: ${JSON.stringify(state)}; ${wrong.join('; ')}`)
   })
+  // On a machine of GitHub's Chrome can take seconds to open what the page keeps. The page goes on without it after three, which
+  // test/reader-keep.test.mjs looks at; what is done here needs it. So it is waited for as long as the start is, and the page begins again with it.
+  const kept = () => page.evaluate(() => /** @type {any} */ (window).trial.keep.get('place:comic').then(() => true, () => false))
+  if (!await kept()) {
+    for (const until = Date.now() + 10000; !await kept(); await wait(100)) {
+      if (Date.now() < until) continue
+      await browser.close()
+      throw new Error('The browser never opened what the page keeps')
+    }
+    await page.reload()
+    await page.waitForSelector('#books button', { timeout: 10000 })
+  }
   const cdp = await page.createCDPSession()
 
   /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {[number, number][]} points @param {number} [timestamp] */

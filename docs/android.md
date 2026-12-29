@@ -77,13 +77,13 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `pause`, `resume` | |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
-| `update` | one step of an update from inside, named in `what`: `state`, `daily`, `look`, `download`, `install`, `allow`, `skip`, `on` or `off`. The answer is how it is now, and it comes without being asked too, as the event `update`. `bad` where the app has no updates, as the one for people |
+| `update` | one step of an update from inside, named in `what`: `state`, `daily`, `look`, `download`, `install`, `allow`, `skip`, `on` or `off`. The answer is how it is now, and it comes without being asked too, as the event `update`. `bad` where the app has no updates |
 | `ready` | the disc can be reached by a hand, or no longer: the music around it is kept decoded meanwhile. A grab works without it, but the disc takes longer to stop |
 | `grab` | a hand is on the disc, which stops under it. `failed` if nothing plays |
 | `turn` | the hand moved it: `by` seconds of music, signed, at the moment `at` of the page. A whole turn is 1.8 |
 | `release` | the disc goes back to normal speed from where it is, and the music goes on. With `still` it stops first: it was not thrown |
 | `volume` | the telephone's own music volume, from 0 to 1 |
-| `open` | a new report, or one of the links of Help, in the person's browser: those of `src/links.js`, as on the PC, and no other |
+| `open` | a new report, or one of the links of Settings, in the person's browser: those of `src/links.js`, as on the PC, and no other |
 | `leave` | to the home screen, with the music as it was |
 
 | `event` | When |

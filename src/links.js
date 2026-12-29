@@ -3,8 +3,9 @@ import { ISSUES } from './report.js'
 
 export const GITHUB = 'https://github.com/icacerescai/shelfworn'
 export const PRIVACY = `${GITHUB}/blob/main/docs/privacy.md`
-export const SUPPORT = 'https://github.com/sponsors/icacerescai'
+/** Where support is given straight away, with a card or PayPal: 5, 15, 30 or an amount of one's own, in either language. */
+export const SUPPORT = 'https://shelfworn-shop.fourthwall.com/'
 export const CREDIT = 'https://x.com/yixiang6688/status/2127591909258584370'
 
-/** Whether the app opens an address in the browser: a new issue, or one of the links of Help. @param {string} url */
+/** Whether the app opens an address in the browser: a new issue, or one of the links of Settings. @param {string} url */
 export const opensOutside = (url) => url.startsWith(`${ISSUES}?`) || [GITHUB, PRIVACY, CREDIT, SUPPORT].includes(url)

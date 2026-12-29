@@ -35,6 +35,6 @@ Shelfworn is free software, under the [GPL, version 3 or later](../LICENSE) (`GP
 | [ESLint](https://github.com/eslint/eslint), globals, @types | MIT | style |
 | [Blender](https://www.blender.org) | GPL (the program, not what it makes) | making the model |
 
-The Android app carries these texts with it: *Menu*, *Help*, *Licences*.
+The Android app carries these texts with it: *Menu*, *Settings*, *About*, *Licences*.
 
 The model, the materials, the lights and the worn textures are its own, made by code. The letters on the discs, spines and lids are the faces above, the same on Windows and Android; Japanese, Korean and Chinese are the system's own. The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370); no picture nor file of theirs was used. The names that are looked for come from MusicBrainz (CC0). The covers belong to their owners: they are brought to each person’s PC, and none is in here nor in the installer.

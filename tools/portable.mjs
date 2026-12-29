@@ -1,5 +1,6 @@
 // The portable, as a person has it: the one file in a folder, opened with nothing installed, twice, beside an installed
-// one, where nothing can be written, on a drive that gets another letter, and closed by force while it unpacks.
+// one, where nothing can be written, on a drive that gets another letter, in a folder that is renamed, moved and copied, and closed by force while it unpacks.
+// Once it shows on the screen the little window of the launcher.
 //
 //   node tools/portable.mjs [dist/Shelfworn-Portable.exe] [--beside dist/win-unpacked/Shelfworn.exe]
 //
@@ -7,12 +8,12 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openProgram } from './app.mjs'
-import { flacFile, JPEG } from './made.mjs'
+import { flacFile, JPEG, wavFile } from './made.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { beside: { type: 'string', default: 'dist/win-unpacked/Shelfworn.exe' } } })
 const built = positionals[0] ?? 'dist/Shelfworn-Portable.exe'
@@ -27,6 +28,8 @@ for (let i = 1; i <= 3; i++) {
   await mkdir(join(stick, 'Music', `Disc ${i}`))
   await writeFile(join(stick, 'Music', `Disc ${i}`, '1.flac'), flacFile({ artist: 'Nobody', album: `Disc ${i}`, title: 'Song', number: 1, year: 1980 + i, picture: JPEG }))
 }
+await mkdir(join(stick, 'Music', 'Heard'))
+await writeFile(join(stick, 'Music', 'Heard', '01 Long.wav'), wavFile(60))
 const software = process.env.CI ? ['--enable-unsafe-swiftshader'] : []
 /** @param {string} root the folder or the drive it is in */
 const open = (root) => openProgram({ program: join(root, 'Shelfworn-Portable.exe'), flags: ['/S', ...software], env: { LOCALAPPDATA: local, SHELFWORN_DATA: '' }, launched: true })
@@ -56,7 +59,7 @@ try {
   await it.page.keyboard.press('Enter')
   await it.page.waitForFunction(() => document.querySelectorAll('#folders label').length > 0)
   await it.page.click('#done')
-  await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 3, { timeout: 60000 })
+  await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 4, { timeout: 60000 })
   const ids = await albums(it.page)
   await it.page.evaluate(() => localStorage.setItem('volume', '0.33'))
   step('it opens from one file, with nothing installed, and finds the discs beside it')
@@ -89,7 +92,6 @@ try {
   step('an installed one opens beside it, each with its own address, settings and discs')
   await it.close()
   await wait(500)
-
   // The same drive in another PC, which gives it another letter.
   subst(letters[0], '/D')
   lent.pop()
@@ -97,7 +99,7 @@ try {
   lent.push(letters[1])
   it = await open(`${letters[1]}\\`)
   opened.push(it)
-  await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 3, { timeout: 60000 })
+  await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 4, { timeout: 60000 })
   console.log(`    from then on, its page is there after ${Math.round(performance.now() - it.began)} ms`)
   assert.deepEqual(await albums(it.page), ids, 'the discs are the same ones')
   assert.equal(await it.page.evaluate(() => localStorage.getItem('volume')), '0.33')
@@ -105,6 +107,42 @@ try {
   step('with another letter for its drive the same discs are there, with what was kept of them')
   await it.close()
   await wait(500)
+
+  // Its folder gets another name, goes deeper, and is copied to another drive with the first one still there.
+  /** @param {string} home @param {string} how @param {string} [at] the drive it is opened from */
+  const follows = async (home, how, at = home) => {
+    it = await open(at)
+    opened.push(it)
+    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 4, { timeout: 60000 })
+    assert.deepEqual(JSON.parse(await readFile(join(home, 'Shelfworn-data', 'settings.json'), 'utf8')).folders, [join(at, 'Music')], how)
+    assert.deepEqual(await albums(it.page), ids, `${how}: the discs are others, and what was kept of them is lost`)
+    assert.equal(await it.page.evaluate(() => localStorage.getItem('volume')), '0.33')
+    await it.page.evaluate(() => { const { cds } = /** @type {any} */ (window); void cds.player.play(cds.albums.find((/** @type {any} */ a) => a.title === 'Heard').id) })
+    await it.page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 60000 }).catch((error) => { throw new Error(`${how}: its music does not play`, { cause: error }) })
+    await it.close()
+    await wait(500)
+  }
+  /** Windows holds the folder of a program for a moment after it closed. @param {string} from @param {string} to */
+  const carry = async (from, to) => {
+    for (let tries = 0; ; tries++) {
+      try { return await rename(from, to) } catch (error) { if (tries > 40) throw error }
+      await wait(250)
+    }
+  }
+  subst(letters[1], '/D')
+  lent.pop()
+  const [renamed, deeper, copy] = [join(dir, 'Mi música, ñandú & más'), join(dir, 'One', 'Two', 'Shelfworn'), join(dir, 'other drive')]
+  await carry(stick, renamed)
+  await follows(renamed, 'renamed')
+  await mkdir(join(dir, 'One', 'Two'), { recursive: true })
+  await carry(renamed, deeper)
+  await follows(deeper, 'moved deeper')
+  await cp(deeper, copy, { recursive: true })
+  subst(letters[0], copy)
+  lent.push(letters[0])
+  await follows(copy, 'copied to another drive', `${letters[0]}\\`)
+  await follows(deeper, 'the one it was copied from')
+  step('renamed, moved deeper and copied to another drive, its own music goes with it, and the discs are the same ones')
 
   // A folder called as people call them. Closed by force in the middle of the first time, and then opened twice at once.
   const named = join(dir, 'Música & cómics de Íñigo (100%)')
@@ -133,6 +171,50 @@ try {
   step('closed by force while it unpacks, and then opened twice at once, it comes out whole, in a folder with spaces, accents and an &')
   await it.close()
   await wait(500)
+
+  // With no /S, as a person opens it. The screen is looked at from outside, a few times a second.
+  const seen = join(dir, 'seen')
+  await mkdir(seen)
+  await copyFile(built, join(seen, 'Shelfworn-Portable.exe'))
+  const look = `while ($true) { $on = Get-Process -Name Shelfworn* -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -like '${seen}*' } | ForEach-Object { if ($_.Path -like '*\\Shelfworn-data\\*') { 'program' } else { 'launcher' } }; "[$(@($on | Sort-Object -Unique) -join '+')]"; Start-Sleep -Milliseconds 50 }`
+  const eye = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', look])
+  let screen = ''
+  eye.stdout.on('data', (d) => (screen += d))
+  try {
+    while (!screen) await wait(50)
+    it = await openProgram({ program: join(seen, 'Shelfworn-Portable.exe'), flags: software, env: { LOCALAPPDATA: local, SHELFWORN_DATA: '' }, launched: true })
+    opened.push(it)
+    for (const end = performance.now() + 60000; !/\[program\]/.test(screen); await wait(50)) assert.ok(performance.now() < end, `the launcher does not go: ${screen.slice(-60)}`)
+  } finally {
+    eye.kill()
+  }
+  const changes = [...screen.matchAll(/\[(.*?)\]/g)].map(([, on]) => on).filter((on, i, all) => on !== all[i - 1])
+  console.log(`    on the screen, one after another: ${changes.map((on) => on || 'nothing').join(', ')}`)
+  assert.ok(changes.includes('launcher'), 'it unpacks with nothing on the screen')
+  assert.notEqual(changes[changes.indexOf('program') - 1], '', 'the screen is empty between the launcher and the program')
+  step('from the moment it unpacks until its window there is always something on the screen')
+  await it.close()
+  await wait(500)
+
+  // As its launcher opens it on a USB stick: each small write can take a second there, and what the person asks for waits behind them.
+  const kept = join(seen, 'Shelfworn-data', 'window')
+  const weigh = async () => {
+    const files = (await readdir(kept, { recursive: true, withFileTypes: true })).filter((f) => f.isFile())
+    const sizes = await Promise.all(files.map(async (f) => (await stat(join(f.parentPath, f.name))).size))
+    return { files: files.length, KB: Math.round(sizes.reduce((a, b) => a + b, 0) / 1024) }
+  }
+  const usual = await weigh()
+  await rm(kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+  it = await openProgram({ program: join(seen, 'Shelfworn-data', 'app', version, 'Shelfworn.exe'), flags: software, env: { LOCALAPPDATA: local, SHELFWORN_DATA: '', SHELFWORN_SLOW: '1' } })
+  opened.push(it)
+  await it.page.waitForSelector('#music[open]', { timeout: 30000 })
+  await wait(2000)
+  await it.close()
+  await wait(500)
+  const light = await weigh()
+  console.log(`    its window keeps ${usual.files} files, ${usual.KB} KB; on a USB stick, ${light.files} files, ${light.KB} KB`)
+  assert.ok(light.KB < 1024 && light.files < 100, 'Chromium keeps on the stick what it can make again')
+  step('on a USB stick Chromium keeps no caches beside it')
 
   // Where nothing can be written it says so and does nothing.
   const closed = join(dir, 'closed')

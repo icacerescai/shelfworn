@@ -105,7 +105,18 @@ async function open(it, { language = 'en', width = 1280, height = 720, early = f
   const { page } = opened
   const words = WORDS[language]
   const booted = async () => {
-    await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 })
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 90000 }).catch(async (error) => {
+      // How far it got: the page still loads, the stage is not made, or the prints do not come; and whether Chrome opens a base.
+      const got = page.evaluate(async () => {
+        const cds = /** @type {any} */ (window).cds
+        const base = await Promise.race([
+          new Promise((done) => Object.assign(indexedDB.open('trouble'), { onsuccess: () => done('opens'), onerror: () => done('fails') })),
+          new Promise((done) => setTimeout(done, 2000, 'does not answer'))
+        ])
+        return { ready: document.readyState, begun: cds?.begun, prints: cds?.inSight(), base, note: document.getElementById('note')?.textContent }
+      })
+      throw new Error(`${error.message}: ${JSON.stringify(await Promise.race([got.catch(String), wait(5000).then(() => 'the page does not answer')]))}`)
+    })
     await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
     await wait(300)
   }
@@ -377,6 +388,19 @@ async function quietTracks(/** @type {'en' | 'es'} */ language = 'en', /** @type
       await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
       await noteBecomes(page, (said) => said === told, 'opening it again says nothing')
     }
+    // Over the menu, which is in front of all else, it is in front too, and closing it leaves the menu open.
+    await again()
+    await page.evaluate(() => document.getElementById('more')?.click())
+    await page.waitForSelector('#menu[open]', { timeout: SOON })
+    await wait(400)
+    assert.equal(await note(page), told, 'the menu took it away')
+    await shot(page, 'note-menu')
+    assert.ok(await pressable(page, '#note-close'), 'the menu lies over it')
+    await page.click('#note-close')
+    await noteBecomes(page, (said) => !said, 'the button does not close it over the menu')
+    assert.ok(await page.$('#menu[open]'), 'closing it closed the menu')
+    await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
+    await page.waitForFunction(() => document.getElementById('note')?.parentElement === document.body, { timeout: SOON })
     // A key.
     await again()
     await page.keyboard.press('Escape')
