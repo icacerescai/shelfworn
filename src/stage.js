@@ -463,18 +463,18 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     g.setAttribute('uv', new Float32BufferAttribute(corners.map(read).flatMap(({ x, y }) => [x / PRINT.width, y / PRINT.height]), 2))
     return g
   }
-  const listMaterial = new ShaderMaterial({
-    vertexShader: SOLID.vertexShader, fragmentShader: SOLID.list, uniforms: { ...shared, ...listInk },
-    side: DoubleSide, forceSinglePass: true, blending: NormalBlending, transparent: true, depthWrite: false
+  const inkMaterial = (last = false) => new ShaderMaterial({
+    vertexShader: SOLID.vertexShader, fragmentShader: SOLID.list, uniforms: { ...shared, ...listInk }, defines: last ? { LAST: 1 } : {},
+    side: DoubleSide, forceSinglePass: true, blending: NormalBlending, transparent: true, depthWrite: false, depthTest: !last
   })
+  const listMaterial = inkMaterial()
   const listPrint = group([[sheet(), listMaterial]], lidMatrix)
   const listOnItsSide = group([[sheet(onItsSide), listMaterial]], lidMatrix)
   /**
    * The same, for after the last pass. The case is drawn with as many pixels as the card can keep up with, half of the screen's on some
    * phones: letters drawn among them were blurred, and larger they were as blurred. On the finished picture they have every pixel there is.
    */
-  const lastMaterial = listMaterial.clone()
-  Object.assign(lastMaterial, { uniforms: listMaterial.uniforms, defines: { LAST: 1 }, depthTest: false })
+  const lastMaterial = inkMaterial(true)
   const lastPrint = group([[sheet(), lastMaterial]], lidMatrix)
   const lastOnItsSide = group([[sheet(onItsSide), lastMaterial]], lidMatrix)
   /** SAMPLE: a sheet over the whole open case, its top at the end of the case where the disc is. */
