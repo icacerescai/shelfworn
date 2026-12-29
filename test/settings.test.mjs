@@ -7,7 +7,7 @@ import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 
 /** Everything there is to change or read, and where Settings has it: what the menu of 0.5.1 had, and what came later. */
 const THERE = {
-  general: ['language', 'unopened', 'folders', 'comicFolders'],
+  general: ['language', 'unopened', 'folders', 'comicFolders', 'forgetUses'],
   appearance: ['look_theme', 'look_background', 'skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'touchLevel'],
   reading: ['light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],

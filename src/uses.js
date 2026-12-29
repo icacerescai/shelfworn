@@ -28,10 +28,11 @@ function readBack(kept) {
   }
 }
 
-/** @param {{ read: () => string | null, write: (all: string) => void, now?: () => number, changed?: (id: string, use: Use) => void }} store */
+/** @param {{ read: () => string | null, write: (all: string) => void, now?: () => number, changed?: (id: string, use: Use | null) => void }} store `changed`: with null, it was forgotten */
 export function createUses({ read, write, now = Date.now, changed = () => {} }) {
   /** In the order they were last used, the longest ago first. */
   const kept = new Map(readBack(read()).slice(-MOST))
+  const save = () => write(JSON.stringify([...kept].map(([key, use]) => [key, use.at, use.seconds, use.pages])))
   /** @param {string} id @param {number} seconds @param {number} pages */
   function add(id, seconds, pages) {
     const was = kept.get(id)
@@ -42,7 +43,7 @@ export function createUses({ read, write, now = Date.now, changed = () => {} }) 
       kept.delete(old)
     }
     changed(id, /** @type {Use} */ (kept.get(id)))
-    write(JSON.stringify([...kept].map(([key, use]) => [key, use.at, use.seconds, use.pages])))
+    save()
   }
   return {
     /** @param {string} id @returns {Use | null} */
@@ -52,7 +53,15 @@ export function createUses({ read, write, now = Date.now, changed = () => {} }) 
     /** @param {string} id @param {number} seconds */
     listened: (id, seconds) => add(id, seconds, 0),
     /** @param {string} id @param {number} pages */
-    turned: (id, pages) => add(id, 0, pages)
+    turned: (id, pages) => add(id, 0, pages),
+    /** Forgets all that was used up to a moment, and says of how many. @param {number} [until] */
+    forget(until = Infinity) {
+      const gone = [...kept].filter(([, use]) => use.at <= until).map(([id]) => id)
+      for (const id of gone) kept.delete(id)
+      if (gone.length) save()
+      for (const id of gone) changed(id, null)
+      return gone.length
+    }
   }
 }
 
@@ -91,6 +100,10 @@ export function createListening(uses, clock = () => performance.now()) {
       }
       if (album && album !== sitting) [sitting, owed, counted] = [album, 0, false]
       ;[sounding, since] = [album, time]
+    },
+    /** What sounds now begins again from nothing. */
+    forget() {
+      ;[since, owed, counted] = [clock(), 0, false]
     }
   }
 }
@@ -120,12 +133,15 @@ export function createReading(uses, clock = () => performance.now()) {
     for (const page of waiting) done.add(page)
     waiting.clear()
   }
+  function forget() {
+    ;[volume, front, pages, since, turned] = [null, '', [], null, false]
+    waiting.clear()
+    done.clear()
+  }
   function close() {
     settle()
     count()
-    ;[volume, front, pages, turned] = [null, '', [], false]
-    waiting.clear()
-    done.clear()
+    forget()
   }
   return {
     /** @param {string} id @param {number[]} seen the pages in front, from 0 */
@@ -148,6 +164,8 @@ export function createReading(uses, clock = () => performance.now()) {
       settle()
       count()
     },
-    close
+    close,
+    /** The open volume begins again from nothing. */
+    forget
   }
 }

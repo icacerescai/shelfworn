@@ -79,7 +79,8 @@ export const SECTIONS = [
       { kind: 'action', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), act: ({ page }) => page.act.unopened(), shown: ({ now }) => Boolean(now.unopened) },
       { kind: 'held', id: 'folders', name: (at) => (has('music')(at) ? at.words.menu_folders : at.words.add_music), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders },
       { kind: 'held', id: 'comicFolders', name: (at) => (has('comics', 'books')(at) ? at.words.menu_comic_folders : at.words.add_comics), act: ({ page }) => page.act.comicFolders(), shown: ({ now }) => Boolean(now.comics) }
-    ] }
+    ] },
+    { rows: [{ kind: 'action', id: 'forgetUses', name: word('forget_uses'), hint: word('forget_uses_hint'), act: ({ page }) => page.act.forgetUses() }] }
   ] },
   { id: 'appearance', icon: 'look', groups: [
     { rows: looks },

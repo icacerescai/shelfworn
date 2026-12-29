@@ -9,6 +9,7 @@ import { albumAt, CLOSE_UP, lensAt, lensBetween, lensFor, normalIn, only, plasti
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from './zoom.js'
 import { groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
+import { askForget, createForget } from './forget.js'
 import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
 import { createTaste } from './reader/taste.js'
@@ -180,7 +181,7 @@ let collection = toldComics?.volumes ? mediumFor(wished(), media(albums.length, 
 const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')) : null })
 /** When each disc and volume was last used, and how much: src/uses.js. */
 let comicsDirty = false
-const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (id.startsWith('comic:')) comicsDirty = true } })
+const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (!use || id.startsWith('comic:')) comicsDirty = true } })
 /** Which book is open, for when the system ends the page under it: only where that can be told. */
 const reopen = config.returned === undefined ? null : createReopen({ returned: config.returned, read: () => remember('reading'), write: (what) => void remember('reading', what) })
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
@@ -3375,6 +3376,7 @@ const panels = {
       void moveVolume()
     },
     unopened: () => comicFolders(),
+    forgetUses: () => askForget(words, () => forgetting.all()),
     report: () => void report(),
     tutorial() {
       settings.close()
@@ -4143,6 +4145,18 @@ redrawWear()
 
 const listening = createListening(uses)
 const pagesRead = createReading(uses)
+/** Forgets what was used, and the shelf shows it at once. */
+function forgetUses(/** @type {number | undefined} */ until = undefined) {
+  listening.forget()
+  pagesRead.forget()
+  const gone = uses.forget(until)
+  if (gone) wake()
+  return gone
+}
+const forgetting = createForget({ keep: readerKeep, forget: forgetUses, empty: () => (remember('uses') ?? '[]') === '[]' })
+void forgetting.start()
+// Another tab of the same shelf forgot it: this one would write its own back.
+addEventListener('storage', ({ key, newValue }) => { if (key === null || (key === 'uses' && (newValue ?? '[]') === '[]')) forgetUses() })
 let tallying = 0
 let tallied = 0
 /** Tells what sounds and what is read, to be written down; and goes on asking while either does. */

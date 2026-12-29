@@ -227,14 +227,14 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0
 body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#settings, #music, #comics, #stuck)[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
 #music, #comics { font-size: min(var(--big), 3.6vw); scrollbar-width: none; }
 /* What failed, and what is asked before anything is seen: never smaller than 15 px. */
-#stuck, #lookup-consent { font-size: max(var(--ui), 0.9375rem); }
+#stuck, #lookup-consent, #forget-uses { font-size: max(var(--ui), 0.9375rem); }
 /* The first one is long: that there is more of it has to show. */
 /* Its bar begins and ends with the straight part of the side, clear of the round corners. */
 #music, #comics { scrollbar-width: auto; }
 :is(#music, #comics)::-webkit-scrollbar { width: 8px; }
 :is(#music, #comics)::-webkit-scrollbar-track { margin-block: 1.5em; background: none; }
 :is(#music, #comics)::-webkit-scrollbar-thumb { border-radius: 4px; background: rgb(var(--ink) / 0.4); }
-#stuck { width: min(26rem, 92vw); }
+#stuck, #forget-uses { width: min(26rem, 92vw); }
 #stuck-says { margin: 0; text-align: center; }
 /* In a low window the panel comes down to the row, and through glass both would be read at once. */
 @media (max-height: 44rem) { body:has(#menu[open]) :is(#views, #media, #close-up, #fresh) { opacity: 0; } }
@@ -644,7 +644,7 @@ body:has(#comics:modal) #music { opacity: 0; }
   #first-languages button[aria-pressed="true"]::after { content: ""; position: absolute; top: 8px; left: 16px; width: 0.99em; height: 0.25em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
   #folders label, #comics .folders label { min-height: 52px; padding: 10px 6px; gap: 0 12px; }
   #folders input, #look-up input, #comics .folders input { width: 22px; height: 22px; }
-  #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #music-retry, #to-comics, #comics .row button { min-height: 48px; min-width: 96px; padding: 12px 18px; }
+  #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #forget-uses button, #music-retry, #to-comics, #comics .row button { min-height: 48px; min-width: 96px; padding: 12px 18px; }
   #browse-list button, #comics .inside button { min-height: 48px; padding: 12px 14px; }
   .way-back { width: 48px; height: 48px; top: 4px; right: 4px; }
   #lookups summary { min-height: 48px; padding: 14px 0; }
