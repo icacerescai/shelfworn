@@ -80,19 +80,25 @@ async function look(phone) {
         }
       })
       await until("s.holds === 'hand' && s.out?.phase === 'held'")
-      // The volume stands still half open until they are there: on a slow machine they may come after it is open.
-      await page.evaluate((n) => new Promise((done) => {
+      // The volume waits almost shut until they are there: on a slow machine they may come after it is open, and then it is right that it has none.
+      await page.evaluate(async (n) => {
         const { cds } = /** @type {any} */ (window)
-        const all = () => [...document.querySelectorAll('.text-reader:not(.open) .text-reader-flow img')]
-        const look = () => {
-          if (all().length < n) return setTimeout(look, 4)
-          cds.freeze(true)
-          const wait = () => all().every((img) => /** @type {HTMLImageElement} */ (img).naturalWidth) ? requestAnimationFrame(() => requestAnimationFrame(() => { cds.freeze(false); done(null) })) : setTimeout(wait, 20)
-          wait()
+        const until = async (/** @type {() => boolean} */ is, meanwhile = () => {}) => {
+          while (!is()) {
+            meanwhile()
+            await new Promise((done) => setTimeout(done, 10))
+          }
         }
+        const reader = () => document.querySelector('.text-reader')
+        const all = () => [.../** @type {NodeListOf<HTMLImageElement>} */ (document.querySelectorAll('.text-reader-flow img'))]
+        cds.freeze(true)
         void cds.comics.open()
-        look()
-      }), PICTURES.length)
+        await until(() => Boolean(reader()), () => cds.advance(0.001))
+        await until(() => all().length === n && all().every((img) => img.naturalWidth))
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+        if (reader()?.classList.contains('open')) throw new Error('the volume was open before its pictures came: this says nothing')
+        cds.freeze(false)
+      }, PICTURES.length)
       await page.waitForFunction(() => document.querySelector('.text-reader.open'), { timeout: 15000 })
       const { worn, at } = await page.evaluate(() => { const w = /** @type {any} */ (window); return { worn: w.worn, at: w.cds.comics.reader().state().page } })
       console.log(`  ${worn ? 'ok   ' : 'WRONG'} ${where}: the volume opens at page ${at} with ${worn} of its pictures on`)
