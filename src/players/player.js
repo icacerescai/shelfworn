@@ -4,8 +4,8 @@ import { directPlayer } from './direct.js'
 
 /**
  * @typedef {{ playing: boolean, albumId: string | null, trackId: string | null }} Now the truth, not the wish: `playing` is sound coming out
- * @typedef {{ changed: (now: Now) => void, heard?: (level: number) => void, trouble: (what: string, about?: string, codec?: string) => void }} Listener
- *   `heard`: the volume was changed elsewhere; `trouble`: a key of words.js, the track it is about, and its format
+ * @typedef {{ changed: (now: Now) => void, waits?: () => void, heard?: (level: number) => void, trouble: (what: string, about?: string, codec?: string) => void }} Listener
+ *   `waits`: what `coming` says is another; `heard`: the volume was changed elsewhere; `trouble`: a key of words.js, the track it is about, and its format
  * @typedef {{
  *   play: (albumId: string, trackId?: string, order?: Order) => Promise<void>,
  *   songs?: (albumId: string) => Promise<import('./direct.js').Song[] | null>,
