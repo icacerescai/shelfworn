@@ -1,5 +1,5 @@
 // How long the signature stays goes by when the shelf is ready: before its pile has landed, in the middle, or late, when it
-// plays whole. And the same with a tap, with less movement, drawn by the page itself, and with no sound. Its sound goes down
+// plays whole. And the same with a tap, with // plays whole. And the same with a tap, with less movement, drawn by the page itself, with no sound, and with the effects off. Its sound goes down
 // with it, and does not cut. The page is made up and has nothing but the signature, so that the shelf is ready when this says.
 // Its sound is made anew from what the page asked of Chrome, and nothing of it is heard here.
 //
@@ -60,6 +60,8 @@ function world() {
     if (it.asked?.source === this) it.asked.stop = Math.max(when, this.context.currentTime)
     return stop.call(this, when)
   }
+  /** How loud it was asked to be, or 0 for none at all. */
+  it.level = () => (it.asked ? goes.get(it.asked.source)?.level ?? 0 : 0)
   /** The sound as it was asked for, made anew and unheard: no other work of this PC can spoil it. @returns {Promise<string | null>} its samples, from its first instant on */
   it.heard = async () => {
     if (!it.asked) return null
@@ -90,11 +92,14 @@ function world() {
 
 /**
  * Opens it, and has the shelf ready `ready` seconds after it began.
- * @param {string} name @param {{ ready: number, busy?: number, tap?: number, calm?: boolean, itself?: boolean, volume?: number }} how `busy`: until when the shelf that is ready has something to finish; `itself`: no worker draws it
+ * @param {string} name @param {{ ready: number, busy?: number, tap?: number, calm?: boolean, itself?: boolean, volume?: number, effects?: 'on' | 'off', effectsAt?: number }} how `busy`: until when the shelf that is ready has something to finish; `itself`: no worker draws it
  */
-async function plays(name, { ready, busy, tap, calm = false, itself = false, volume = 0.8 }) {
+async function plays(name, { ready, busy, tap, calm = false, itself = false, volume = 0.8, effects = 'on', effectsAt = 1 }) {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }])
-  await page.evaluate((volume) => (sessionStorage.clear(), localStorage.setItem('volume', String(volume))), volume)
+  await page.evaluate((kept) => {
+    sessionStorage.clear()
+    for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, String(value))
+  }, { volume, touches: effects, 'touch-volume': effectsAt })
   await page.goto(`${home}alone${itself ? '?itself' : ''}`)
   await page.evaluate(async (ready, busy, tap) => {
     const it = /** @type {any} */ (window)
@@ -117,7 +122,7 @@ async function plays(name, { ready, busy, tap, calm = false, itself = false, vol
     const it = /** @type {any} */ (window)
     const went = /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature')[0])?.detail
     const s = (/** @type {number | undefined} */ t) => (t === undefined ? null : (t - it.began) / 1000)
-    return { left: Number(s(it.left)), readied: s(it.readied), tapped: s(it.tapped), contexts: it.contexts, went, gone: !document.getElementById('signature'), falls: it.falls ? { sound: it.falls.at - it.asked.zero, picture: Number(s(it.falls.page)) } : null, sound: await it.heard() }
+    return { left: Number(s(it.left)), readied: s(it.readied), tapped: s(it.tapped), contexts: it.contexts, level: Number(it.level()), went, gone: !document.getElementById('signature'), falls: it.falls ? { sound: it.falls.at - it.asked.zero, picture: Number(s(it.falls.page)) } : null, sound: await it.heard() }
   })
   const raw = Buffer.from(got.sound ?? '', 'base64')
   const sound = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
@@ -209,6 +214,16 @@ try {
   const mute = await plays('with no sound', { ready: 0.3, volume: 0 })
   leavesAt(mute, LANDED + ENDS)
   assert.equal(mute.contexts, 0, 'it made a sound')
+  const off = await plays('with the effects turned off', { ready: 0.3, effects: 'off' })
+  leavesAt(off, LANDED + ENDS)
+  assert.equal(off.contexts, 0, 'the effects are turned off and the opening sounds')
+  assert.ok(Math.abs(off.went.pictures - early.went.pictures) < 0.1 * early.went.pictures, 'with the effects turned off it is another picture')
+  assert.equal((await plays('with the effects at 0', { ready: 0.3, effectsAt: 0 })).contexts, 0, 'the effects are at 0 and the opening sounds')
+  const quarter = await plays('with the effects at a quarter', { ready: 0.3, effectsAt: 0.25 })
+  assert.ok(early.level > 0 && Math.abs(quarter.level / early.level - 0.25) < 0.001, `the effects are at a quarter and the opening at ${(quarter.level / early.level).toFixed(2)}`)
+  const again = await plays('and with the effects turned on again', { ready: 0.3 })
+  assert.equal(again.level, early.level, 'turned on again it is not as it was')
+  console.log('ok: the effects turned off, or down, are so from the first instant of the opening, and the picture is the same')
   console.log('ok: with less movement it stays only until the shelf is ready, and with no sound it is as long')
 
   const itself = await plays('drawn by the page, ready at once', { ready: 0.3, itself: true })

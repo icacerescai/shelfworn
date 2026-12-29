@@ -1,6 +1,7 @@
 // Shelfworn's signature when it opens: the collection loads behind it. It ends early when that can be seen before its name
 // comes out, once its pile has landed, and otherwise plays whole. A press ends it.
 import { holdControllers } from './controller-input.js'
+import { effectsLevel, effectsOn } from './effects.js'
 
 import { isLight } from './theme.js'
 
@@ -241,7 +242,8 @@ function open() {
   for (const what of ['error', 'unhandledrejection']) addEventListener(what, () => ready(), { once: true })
 
   async function play() {
-    const level = 0.95 * Math.min(1, Number(kept(() => localStorage.getItem('volume')) ?? 0.8) || 0)
+    const read = (/** @type {string} */ key) => kept(() => localStorage.getItem(key))
+    const level = effectsOn(read) ? 0.95 * Math.min(1, Number(read('volume') ?? 0.8) || 0) * effectsLevel(read) : 0
     /** @type {AudioContext | null} */
     let context = null
     try {

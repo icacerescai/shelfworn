@@ -36,6 +36,7 @@ import { printed, sinceStart, stage as reached } from './stages.js'
 import { createStage, maskTexture, skinTexture } from './stage.js'
 import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
+import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
 import { createReopen } from './reopen.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
@@ -2308,8 +2309,8 @@ function goToGroup(by) {
 }
 
 /** How loud what the hand does is, from 0 to 1, and whether it is heard at all. */
-const touchLevel = () => Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0))
-const touching = () => remember('touches') !== 'off'
+const touchLevel = () => effectsLevel(remember)
+const touching = () => effectsOn(remember)
 const shake = matchMedia('(pointer: coarse)').matches && 'vibrate' in navigator ? (/** @type {number} */ ms) => navigator.vibrate(ms) : null
 /** The small sounds of what the hand does, and the touch that goes with each on a telephone that can. */
 const touches = createTouches({

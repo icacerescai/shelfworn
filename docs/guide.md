@@ -41,7 +41,7 @@ Shelfworn opens in the last view you chose. On the first visit it opens in Casca
 | --- | --- |
 | **General** | The language, English or Español. *Music folders*, with the online lookups, and *Comics and books folders*. The files that could not be opened, when there are any. |
 | **Appearance** | *Theme*: *Follow the system*, *Light* or *Dark*. *Background*: *Plain*, or *Room*, a room out of focus behind the shelf that takes the colour of the cover in front. *Case style*: *Translucent* or *Classic*. *Signs of use*, and how much. *Size*: farther, closer or normal. *Full screen*: on a phone it takes Android's bars away, also the next time you open it, and a swipe from an edge shows them for a moment. *Letters, years*. *Video quality*, and *Fine-tune video*, below. |
-| **Sound** | *Sounds as you move* on or off, and their volume, from 0 (silence) to 100% (as loud as these sounds go). |
+| **Sound** | *Sound effects* on or off, those of the opening and those of moving about, and their volume, from 0 (silence) to 100% (as loud as these sounds go). |
 | **Reading** | The warm light and the sound of the paper. For books, the size, the font, the margins and the paper. It appears when you have comics or books. |
 | **Controls** | *Interactive guide*, and the list of keys. On a phone, the gestures. |
 | **Updates** | *Look for a new version*, and *Look for new versions once a day*, on or off. |
