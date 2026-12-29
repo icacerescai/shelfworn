@@ -86,6 +86,26 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
 }
 /** @typedef {Awaited<ReturnType<typeof openApp>>} App */
 
+/**
+ * What the library says of the comics, asked as the page asks it: on a telephone a worker is the library, and hears a channel.
+ * @param {import('puppeteer-core').Page} page @param {string} [what] such as `/refresh` @returns {Promise<{ phase: string, read: number, total: number, volumes: number, version: number, folders: string[] }>}
+ */
+export const askComics = (page, what = '') => page.evaluate(async (url) => {
+  const body = 'android' in window ? await new Promise((/** @type {(body: string) => void} */ done) => {
+    const [way, answers, name] = [new BroadcastChannel('api'), new BroadcastChannel('api check'), `check ${Math.random()}`]
+    answers.onmessage = ({ data }) => {
+      if (data.answer !== name) return
+      way.postMessage({ came: name })
+      way.close()
+      answers.close()
+      done(data.body)
+    }
+    way.postMessage({ ask: name, url, method: 'POST', body: '{}' })
+  }) : await fetch(url, { method: 'POST', body: '{}' }).then((r) => r.text())
+  const { phase, read, total, volumes, version, folders } = JSON.parse(body)
+  return { phase, read, total, volumes, version, folders: folders.map((/** @type {{ path: string }} */ { path }) => path) }
+}, `/api/comics${what}`)
+
 /** Waits for the page to be there, and for what is in sight to be drawn. @param {App} app @param {number} [most] milliseconds */
 export async function settled({ page }, most = 40000) {
   await page.waitForFunction(() => {
