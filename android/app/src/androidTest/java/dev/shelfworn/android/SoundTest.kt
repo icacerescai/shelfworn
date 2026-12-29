@@ -418,6 +418,38 @@ class SoundTest {
         }
         right()
     }
+    /** The same with Android's own player and nothing of ours: what is silent here too is not ours. */
+    @Test fun anotherWayOutForAPlainPlayer() {
+        val plain = android.media.MediaPlayer()
+        plain.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+        plain.setDataSource(context, album[4]); plain.isLooping = true; plain.prepare(); plain.start()
+        Thread.sleep(2000)
+        repeat(2) { n ->
+            val e = listen()
+            Thread.sleep(1200)
+            say("a plain player, way out $n: ${now(e, 0.1)}, it plays ${plain.isPlaying} at ${plain.currentPosition}")
+            e.end()
+            Thread.sleep(700)
+        }
+        // And one that begins once it is recorded.
+        val e = listen()
+        plain.pause(); plain.seekTo(0); plain.start()
+        Thread.sleep(1200)
+        say("a plain player that begins again while it is recorded: ${now(e, 0.1)}")
+        e.end(); plain.release()
+        // Ours, the same.
+        start(album, 4, 1000)
+        val f = listen()
+        Thread.sleep(1200)
+        val moved = now(f, 0.1)
+        main { controller.pause() }; Thread.sleep(500); main { controller.play() }
+        Thread.sleep(1200)
+        val paused = now(f, 0.1)
+        main { controller.seekTo(5, 1000) }
+        Thread.sleep(1200)
+        say("ours: moved $moved; after pause and play $paused; after another song ${now(f, 0.1)}")
+        f.end()
+    }
     /** The part of Android that makes the sound ends and starts again, as it does when a driver fails. */
     @Test fun theSoundOfAndroidStartsAgain() {
         for (disc in listOf(false, true)) repeat(2) { n ->
