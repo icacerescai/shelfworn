@@ -1,6 +1,7 @@
 // With something out of the shelf, what is over it is only what it is used with. The die, which is for choosing from the
 // shelf, fades out as a disc, a comic or a book is taken out and comes back as it is put back, also when it is read; and on
-// the screens of telephones no button lies over the case, shut or open.
+// the screens of telephones no button lies over the case, shut or open, as it comes or made bigger with the fingers. The buttons
+// it reaches then go away, and a touch of the bottom edge puts it back to its size with the menu in sight.
 //
 //   node tools/over-case.mjs [--gpu] [--shots folder]
 import assert from 'node:assert/strict'
@@ -16,12 +17,18 @@ const gpu = Boolean(values.gpu)
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 if (values.shots) await mkdir(values.shots, { recursive: true })
 /** Telephones held upright and lying down, from the smallest. */
-const SIZES = /** @type {const} */ ([[320, 568], [360, 640], [393, 851], [412, 915], [568, 320], [800, 360], [851, 393]])
-const [WIDTH, HEIGHT] = SIZES[2]
+const SIZES = /** @type {const} */ ([[320, 568], [360, 640], [360, 800], [393, 851], [412, 915], [568, 320], [800, 360], [851, 393]])
+const [WIDTH, HEIGHT] = SIZES[3]
+/** The ones where it is also made bigger: small, usual and lying down. */
+const BIGGER = new Set(['320x568', '360x800', '851x393'])
 /** Pixels that a round button can lie over the edge of a case. */
 const EDGE = 6
 /** @type {string[]} */
 const bad = []
+/** Times that the case reached the menu: with none, nothing was looked at. */
+let menusAway = 0
+const innerWidthOf = (/** @type {import('puppeteer-core').Page} */ page) => page.viewport()?.width ?? WIDTH
+const innerHeightOf = (/** @type {import('puppeteer-core').Page} */ page) => page.viewport()?.height ?? HEIGHT
 
 /** @param {import('puppeteer-core').Page} page */
 function eyes(page) {
@@ -33,7 +40,7 @@ function eyes(page) {
     const { left, top, width, height } = e.getBoundingClientRect()
     return { seen: e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), found: width > 0 && document.elementFromPoint(left + width / 2, top + height / 2)?.closest('#surprise') === e }
   })
-  return {
+  const at = {
     until,
     /** @param {string} when @param {boolean} there */
     async die(when, there) {
@@ -73,6 +80,35 @@ function eyes(page) {
       if (hits.length && values.shots) await page.screenshot({ path: join(values.shots, `${when.replaceAll(/[^a-z0-9]+/g, '-')}.png`) })
       if (hits.length) bad.push(`${when}: ${hits.join(', ')} over the case`)
     },
+    /**
+     * The same with it bigger, to the middle and to each side; and from there, to the menu by the bottom edge.
+     * @param {string} when @param {boolean} [open]
+     */
+    async bigger(when, open = false) {
+      for (const [times, x, y] of [[1.25, 0, 0], [1.7, 0, 0], [1.7, 1, 1], [1.7, -1, -1], [2.6, 0, 0], [2.6, 1, 1]]) {
+        await page.evaluate((times, x, y) => {
+          const { cds } = /** @type {any} */ (window)
+          if (cds.comics?.inHand()) cds.comics.closer(times / cds.comics.closeness())
+          else Object.assign(cds.zoom, { toZ: times, asked: times, toX: -x * (times - 1), toY: -y * (times - 1) })
+          cds.wake()
+          cds.hud.come(60000)
+        }, times, x, y)
+        await rests()
+        if (values.shots) await page.screenshot({ path: join(values.shots, `${when}-${times}-${x}.png`.replaceAll(/[^a-z0-9.-]+/g, '-')) })
+        await at.over(`${when}, ${times} times${x ? ` at ${x}` : ''}`, open)
+      }
+      const away = await page.evaluate(() => !document.getElementById('more')?.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      if (away) menusAway++
+      await page.touchscreen.tap(innerWidthOf(page) / 2, innerHeightOf(page) - 12)
+      await rests()
+      const back = await page.evaluate(() => {
+        const { cds } = /** @type {any} */ (window)
+        const more = /** @type {HTMLElement} */ (document.getElementById('more'))
+        const { left, top, width, height } = more.getBoundingClientRect()
+        return { size: cds.comics?.inHand() ? cds.comics.closeness() : cds.zoom.toZ, out: Boolean(cds.state.chosen || cds.comics?.inHand()), found: more.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && document.elementFromPoint(left + width / 2, top + height / 2)?.closest('#more') === more }
+      })
+      if (!back.found || !back.out || (away && Math.abs(back.size - 1) > 0.001)) bad.push(`${when}: a touch of the bottom edge does not bring the menu: ${JSON.stringify(back)}`)
+    },
     /** @param {number} width @param {number} height */
     async size(width, height) {
       await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
@@ -81,6 +117,7 @@ function eyes(page) {
       await rests()
     }
   }
+  return at
   /** Until the case is drawn twice in the same place. */
   function rests() {
     return page.evaluate(async () => {
@@ -88,7 +125,7 @@ function eyes(page) {
       const from = performance.now()
       for (let was = '', same = 0; (same < 3 || cds.glass.changing()) && performance.now() - from < 20000;) {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const is = cds.stage.extent(cds.placed().slice(0, 1)).join()
+        const is = [...cds.stage.extent(cds.placed().slice(0, 1)), cds.zoom.z, cds.zoom.x, cds.zoom.y, cds.comics?.closeness()].join()
         same = is === was ? same + 1 : 0
         was = is
       }
@@ -120,6 +157,7 @@ function eyes(page) {
         for (const [width, height] of SIZES) {
           await at.size(width, height)
           await at.over(`${what}, ${open ? 'open' : 'shut'}, ${width}x${height}`, open)
+          if (BIGGER.has(`${width}x${height}`)) await at.bigger(`${what}, ${open ? 'open' : 'shut'}, ${width}x${height}`, open)
         }
         await at.size(WIDTH, HEIGHT)
       }
@@ -152,6 +190,7 @@ function eyes(page) {
     for (const [width, height] of SIZES) {
       await at.size(width, height)
       await at.over(`a comic, ${width}x${height}`)
+      if (BIGGER.has(`${width}x${height}`)) await at.bigger(`a comic, ${width}x${height}`)
     }
     await at.size(WIDTH, HEIGHT)
     await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
@@ -173,6 +212,8 @@ function eyes(page) {
   }
 }
 assert.deepEqual(bad, [])
+assert.ok(menusAway, 'made bigger, no case came near the menu')
 step('the die goes as a disc or a comic is taken out, is not over an open one, and comes back as it is put back')
 step(`no button lies over a case on ${SIZES.length} screens of telephones, shut or open, with one disc and with two`)
+step('nor over one made bigger, and a touch of the bottom edge brings the menu back')
 process.exit()

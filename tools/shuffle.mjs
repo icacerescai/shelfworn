@@ -413,7 +413,9 @@ try {
       await wait(300)
       await at.shot('phone-menu')
       step('telephone: a finger takes a disc and shuffles all the music; the button covers no other control')
-      await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
+      // It is for the shelf: the disc goes back first.
+      await page.evaluate(() => { /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close(); /** @type {any} */ (window).cds.leave() })
+      await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen && document.getElementById('surprise')?.checkVisibility(), { timeout: 20000 })
       await page.setViewport({ width: 915, height: 412, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true })
       await wait(1200)
       await at.awake()
