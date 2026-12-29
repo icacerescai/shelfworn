@@ -3,17 +3,18 @@
 // setting. With --page, that app runs another page's program and models until it is next started, so a change to what is
 // drawn can be tried with no APK. Its workers and its styles are still the app's.
 //
-//   node tools/android-smooth.mjs [--serial id] [--app dev.shelfworn.app.trial] [--page folder] [--runs 5] [--most 20]
+//   node tools/android-smooth.mjs [--serial id] [--app dev.shelfworn.app.trial] [--page folder] [--runs 5] [--most 20] [--open] [--plastic 2]
 //
 // `--page`: a folder made with `node android/web/build.mjs <folder>`. It fails if the discs take more than `--most`
-// milliseconds a picture, the middle one of the runs. The phone has to be unlocked, with discs on its shelf.
+// milliseconds a picture, the middle one of the runs. `--open`: also with the case in front taken out and open, turned by the
+// finger; `--plastic`: with that sample of the case's plastic, while there are samples. The phone has to be unlocked, with discs on its shelf.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openLine, wait } from './android-line.mjs'
 
-const { values } = parseArgs({ options: { serial: { type: 'string' }, app: { type: 'string', default: 'dev.shelfworn.app.trial' }, page: { type: 'string' }, runs: { type: 'string', default: '5' }, most: { type: 'string', default: '20' } } })
+const { values } = parseArgs({ options: { serial: { type: 'string' }, app: { type: 'string', default: 'dev.shelfworn.app.trial' }, page: { type: 'string' }, runs: { type: 'string', default: '5' }, most: { type: 'string', default: '20' }, open: { type: 'boolean' }, plastic: { type: 'string' } } })
 const { adb, call, page, until, close } = await openLine(values)
 
 /**
@@ -70,10 +71,12 @@ async function drag(way, ms) {
   return took
 }
 const middle = (/** @type {number[]} */ list) => [...list].sort((a, b) => a - b)[list.length >> 1]
-/** @param {'music' | 'comics'} what @param {number} runs */
+/** @param {'music' | 'comics' | 'open'} what `open`: the case that is out, as it is @param {number} runs */
 async function measure(what, runs) {
-  await page((/** @type {string} */ w) => /** @type {any} */ (window).cds.showCollection(w), what)
-  await wait(2500)
+  if (what !== 'open') {
+    await page((/** @type {string} */ w) => /** @type {any} */ (window).cds.showCollection(w), what)
+    await wait(2500)
+  }
   const means = []
   for (let run = 1; run <= runs; run++) {
     adb('shell', 'input keyevent KEYCODE_WAKEUP') // or it goes to sleep: these touches are not a hand to it
@@ -104,7 +107,19 @@ try {
   })
   const { discs, volumes, was } = await page(() => { const { cds } = /** @type {any} */ (window); return { discs: cds.albums.length, volumes: cds.comics?.state().volumes ?? 0, was: cds.collection } })
   assert.ok(discs, 'there are no discs on this phone')
+  if (values.plastic) await page((/** @type {number} */ n) => /** @type {any} */ (window).cds.stage.sample(n), Number(values.plastic))
   const took = await measure('music', Number(values.runs))
+  if (values.open) {
+    await page(() => { const { cds } = /** @type {any} */ (window); cds.choose(Math.round(cds.state.goal)) })
+    await until(() => /** @type {any} */ (window).cds.state.near === 1, 'the case in the hand')
+    await page(() => /** @type {any} */ (window).cds.toggleLid())
+    await until(() => { const { chosen } = /** @type {any} */ (window).cds.state; return chosen?.open === 1 && chosen.list }, 'the open case and its list')
+    await wait(2000)
+    const open = await measure('open', Number(values.runs))
+    await page(() => /** @type {any} */ (window).cds.leave())
+    await wait(1500)
+    console.log(`an open case, turned: ${open.toFixed(1)} ms a picture, the middle of ${values.runs}`)
+  }
   if (volumes > 1) await measure('comics', 2)
   await page((/** @type {string} */ w) => /** @type {any} */ (window).cds.showCollection(w), was)
   console.log(`discs: ${took.toFixed(1)} ms a picture, the middle of ${values.runs}`)

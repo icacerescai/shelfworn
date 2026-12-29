@@ -321,6 +321,21 @@ void main() {
 #ifdef LAST
 // Drawn after the last pass, on the screen's own pixels: it brings the light to the screen itself.
 vec3 toScreen(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+// The first tray of a case of two swings out between the eye and the lid. By then its depth is gone, so it is worked out here:
+// nothing is read through its disc, and through its plastic a little less.
+uniform highp mat4 uLeaf;  // from the world to that tray
+uniform float uHangs;    // whether there is one
+uniform highp vec2 uDisc;
+uniform float uRadius;
+float seen() {
+  highp vec3 from = (uLeaf * vec4(cameraPosition, 1.0)).xyz, to = (uLeaf * vec4(vWorld, 1.0)).xyz;
+  highp float t = (0.16 - from.z) / (to.z - from.z);
+  highp vec2 at = mix(from, to, t).xy;
+  float r = length(at - uDisc), soft = max(fwidth(r), 0.01);
+  float disc = 1.0 - smoothstep(uRadius - soft, uRadius + soft, r);
+  float tray = step(abs(at.x), 7.1) * step(abs(at.y), 6.25);
+  return 1.0 - uHangs * step(0.0, t) * step(t, 1.0) * max(disc, 0.2 * tray);
+}
 #endif
 uniform float uSheet;    // SAMPLE: on a card of its own, over the whole case
 uniform sampler2D uList;
@@ -350,6 +365,7 @@ void main() {
   if (uSheet > 0.5) gl_FragColor = vec4(mix(vec3(0.0125, 0.0120, 0.0112), col, cover), uInk);
 #ifdef LAST
   gl_FragColor.rgb = toScreen(gl_FragColor.rgb);
+  gl_FragColor.a *= seen();
 #endif
 }`,
   // Two marks round the disc that come and go: how far the track is, and the volume.
@@ -507,7 +523,8 @@ void main() {
       // A window behind who looks: from the edge at rest, over the case as it turns.
       float az = atan(refl.x, refl.z) - refl.y * 0.45;
       float pane = band(az, SAMPLE_FROM, SAMPLE_TO, 0.006) + 0.6 * band(az, SAMPLE_TO + 0.025, SAMPLE_TO + 0.06, 0.006);
-      col += outer * vec3(0.93, 0.97, 1.0) * pane * 0.085;
+      // Weaker over the spine, whose title is small and has to be read at any turn.
+      col += outer * vec3(0.93, 0.97, 1.0) * pane * 0.085 * mix(0.22, 1.0, smoothstep(-5.75, -5.45, vLocal.x));
     }
     if (uPlastic > 2.5) {
       // The light that a sheet carries inside and lets out at its ends.

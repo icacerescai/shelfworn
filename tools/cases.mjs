@@ -1,8 +1,8 @@
 // What a jewel case lets be seen of what is inside. Four made-up discs, in both looks, on the shelf, in the hand and open: how far
 // each colour of the cover and of the disc is from that of its file, how wide the open case comes, and how high its letters are.
 //
-//   node tools/cases.mjs [--phone] [--look classic,translucent] [--only flat,view,dark,white] [--at shelf,hand,open] [--size 393x873x2.29] [--query <q>] [--shots <folder>] [--turn 0.3,-0.4] [--dressed] [--photo <file>] [--card integrated]
-//   --turn: pictures with the case turned so far, in radians; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
+//   node tools/cases.mjs [--phone] [--look classic,translucent] [--only flat,view,dark,white,twin] [--at shelf,hand,open] [--size 393x873x2.29] [--query <q>] [--shots <folder>] [--turn 0.3,-0.4] [--swing 0.5] [--dressed] [--photo <file>] [--card integrated]
+//   --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
 import { Buffer } from 'node:buffer'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,16 +15,17 @@ import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
 import { openPhone } from './made-phone.mjs'
 
-const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, dressed: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
+const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, swing: { type: 'string' }, dressed: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
 const phone = Boolean(values.phone)
 const [width, height, scale] = (values.size ?? (phone ? '393x873x2.29' : '1440x810x1')).split('x').map(Number)
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** @type {Record<string, { title: string, artist: string, songs: number }>} */
+/** @type {Record<string, { title: string, artist: string, songs: number, twin?: boolean }>} */
 const DISCS = {
   flat: { title: 'Loudmouth', artist: 'Ana Quill', songs: 10 }, dark: { title: 'Night Shift', artist: 'Bea Marlow', songs: 20 },
-  view: { title: 'The Long Bridge', artist: 'Cleo Reed', songs: 45 }, white: { title: 'White Goods', artist: 'Dora Ash', songs: 14 }
+  view: { title: 'The Long Bridge', artist: 'Cleo Reed', songs: 45 }, white: { title: 'White Goods', artist: 'Dora Ash', songs: 14 },
+  twin: { title: 'Two Winters', artist: 'Edda Lowe', songs: 24, twin: true }
 }
 const SONGS = [
   'Turn On The Lights Before You Leave Tonight', 'Harbour', 'Nobody Told The Weather (Slow Version)', 'Seven Stairs', 'I Was Only Going Out For Bread', 'Paper Boats', 'What The Neighbours Heard Through The Wall',
@@ -44,6 +45,7 @@ async function drawCovers() {
     flat: await png(`<rect width="${S}" height="${S}" fill="#d8232a"/><rect x="0" y="0" width="600" height="420" fill="#ffd21f"/><rect x="600" y="820" width="600" height="380" fill="#1f56c4"/><rect x="0" y="820" width="600" height="380" fill="#2f9e58"/><rect x="600" y="0" width="600" height="420" fill="#f4f1ea"/>${rim('#111')}`),
     dark: await png(`<rect width="${S}" height="${S}" fill="#101420"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${90 + i * 128} 760 q64 -120 0 -240" stroke="#2f6f9a" stroke-width="${10 + (i % 3) * 8}" fill="none"/>`).join('')}${text('NIGHT SHIFT', 90, 300, 130, '#c9d3e4')}${rim('#39435c')}`),
     view: values.photo ? await sharp(values.photo).resize(S, S, { fit: 'cover' }).png().toBuffer() : await png(sky),
+    twin: await png(`<rect width="${S}" height="${S}" fill="#2b4a5e"/><circle cx="600" cy="700" r="380" fill="#e9e2cf"/>${text('TWO WINTERS', 110, 230, 120, '#f2c14e')}${rim('#16262f')}`),
     white: await png(`<rect width="${S}" height="${S}" fill="#f7f6f2"/><rect x="380" y="330" width="440" height="540" rx="36" fill="none" stroke="#15161a" stroke-width="14"/>${text('WHITE GOODS', 90, 230, 120, '#15161a')}${rim('#15161a')}`)
   }
 }
@@ -52,12 +54,12 @@ const discArt = () => sharp(svg(`<clipPath id="c"><circle cx="600" cy="600" r="5
 
 /** @param {string} to @param {Record<string, Buffer>} covers @param {Buffer} art */
 async function makeMusic(to, covers, art) {
-  for (const [name, { title, artist, songs }] of Object.entries(DISCS)) {
+  for (const [name, { title, artist, songs, twin }] of Object.entries(DISCS)) {
     const dir = join(to, artist, title)
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, 'cover.png'), covers[name])
-    if (name !== 'white') await writeFile(join(dir, 'disc.png'), art)
-    for (let n = 1; n <= songs; n++) await writeFile(join(dir, `${String(n).padStart(2, '0')}.flac`), flacFile({ artist, album: title, title: SONGS[(n - 1) % SONGS.length], number: n, year: 1990 }, { seconds: 180 }))
+    if (!['white', 'twin'].includes(name)) await writeFile(join(dir, 'disc.png'), art)
+    for (let n = 1; n <= songs; n++) await writeFile(join(dir, `${String(n).padStart(2, '0')}.flac`), flacFile({ artist, album: title, title: SONGS[(n - 1) % SONGS.length], number: twin ? ((n - 1) % (songs / 2)) + 1 : n, year: 1990, ...(twin ? { disc: n > songs / 2 ? 2 : 1 } : {}) }, { seconds: 180 }))
   }
 }
 
@@ -178,7 +180,7 @@ try {
         }
       }
       const shut = look === 'classic' ? [{ file: covers[name], half: 5.82, z: 0.497, round: false }] : [{ file: covers[name], half: 5.65, z: 0.16, round: true }]
-      const inside = look === 'classic' ? (name === 'white' ? [] : [{ file: art, half: 5.65 * (600 / 596), z: 0.16, round: true }]) : shut
+      const inside = look === 'classic' ? (['white', 'twin'].includes(name) ? [] : [{ file: art, half: 5.65 * (600 / 596), z: 0.16, round: true }]) : shut
       const at = (values.at ?? 'shelf,hand,open').split(',')
       if (at.includes('shelf')) await look1('shelf', shut)
       if (at.some((w) => w !== 'shelf')) {
@@ -198,6 +200,13 @@ try {
           await wait(1800)
           await look1('open', inside)
           const is = await takes()
+          for (const [i, yaw] of (values.swing ?? '').split(',').filter(Boolean).map(Number).entries()) {
+            await ev((yaw) => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { pitch: yaw, yaw: yaw * 0.3 }); cds.wake() }, yaw)
+            await wait(400)
+            await look1(`open-turned${i + 1}`, [])
+            await ev(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0 }); cds.wake() })
+            await wait(300)
+          }
           tell(`${look} ${name} open: ${is.wide.toFixed(0)} x ${is.high.toFixed(0)} of ${width} x ${height}, from ${is.top.toFixed(0)} to ${is.bottom.toFixed(0)}; ${DISCS[name].songs} songs, a capital ${(is.size * 0.7 * is.along).toFixed(1)} of the page's pixels and ${(is.size * 0.7 * is.along * scale).toFixed(1)} of the screen's, a line ${(is.line * is.along).toFixed(1)}, sharp ${await sharpness(is.lid)}${is.shown ? `, ${is.shown} at once, ${is.more} titles on more lines` : ''}; the list painted ${is.list} wide and shown ${(12.46 * is.across * scale).toFixed(0)}, the picture drawn ${is.drawn} wide for ${(width * scale).toFixed(0)}`)
         }
         await ev(() => /** @type {any} */ (window).cds.leave())

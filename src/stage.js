@@ -453,7 +453,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     uVivid: { value: new Color() },
     uInk: { value: 0 },
     uMark: { value: 0 },
-    uSheet: { value: 0 }
+    uSheet: { value: 0 },
+    uLeaf: { value: new Matrix4() },
+    uHangs: { value: 0 }
   }
   const sheet = (read = (/** @type {{ x: number, y: number }} */ at) => at) => {
     const corners = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]].map(([x, y]) => ({ x: x * PRINT.width, y: y * PRINT.height }))
@@ -489,8 +491,12 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   })()
   /** The case whose list waits for the last pass. @type {Placed | null} */
   let lettered = null
-  /** Whether nothing of the case can be before its list: it is open, seen from the front, and has no tray that swings out over it. @param {Placed} c */
-  const bareList = (c) => c.open > 0.98 && !c.double && (c.fade ?? 1) === 1 && (c.out ?? 1) === 1 && eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).normalize().z > 0.3
+  /** Whether its list can be drawn last: it is open and seen from the front, so that nothing of the case is before it but the tray that hangs from the spine. @param {Placed} c */
+  function bareList(c) {
+    if (!c.list || c.open <= 0.98 || (c.fade ?? 1) < 1 || (c.out ?? 1) < 1) return false
+    setMatrices(c)
+    return eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).normalize().z > 0.3
+  }
   /** @param {List} list @param {number} open */
   function inkList({ ink, vivid, lit, mark }, open) {
     listInk.uMark.value = mark
@@ -972,10 +978,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     for (const piece of fromFront ? order : order.reverse()) {
       shared.uBooklet.value = piece === pieces.lid && c.skin.front ? 1 : 0
       renderer.render(spareBody && piece === pieces.body ? pieces.body.edgeOnly : spareBody && piece === pieces.lid ? pieces.lid.few : !close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
-      const list = piece === pieces.lid && c.open > 0.55 && !(c.list?.whole && !bareList(c)) ? c.list : null
+      const list = piece === pieces.lid && c.open > 0.55 && !(c.list?.whole && c !== lettered) ? c.list : null
       if (list) inkList(list, c.open)
       const print = c.tall ? listOnItsSide : listPrint
-      if (list && inside && close && bareList(c)) lettered = c
       if (list && !inside) renderer.render(print, camera)
       if (small || (piece === pieces.lid && !close)) {
         const { far: simple, coarse } = /** @type {any} */ (piece)
@@ -990,7 +995,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
         const worn = setWear(c, allowPlasticWear)
         renderer.render(worn && piece.worn ? piece.worn.surface : piece.surface, camera)
       }
-      if (list && inside && !lettered) renderer.render(print, camera)
+      if (list && inside && c !== lettered) renderer.render(print, camera)
       // The marks go on the disc that sounds, after the plastic that lies over it.
       const sounding = pieces.leaf && (c.playing ?? 0) === 0 ? pieces.leaf : pieces.body
       if (piece === sounding && fromFront && showDiscGauge(Boolean(c.skin.front), c.open) && c.gauge && c.gauge.trackShows + c.gauge.volumeShows > 0) {
@@ -1073,7 +1078,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     // Letters are drawn on the canvas itself: it has the screen's pixels while there are any. Without a card it would never give them back.
     letters = view.close === 1 && cases.some((c) => c.list && c.open > 0.98) && !isSoftware(name)
     setCanvasScale(soloNow ? soloShows : letters ? Math.max(baseShows, fullShows) : baseShows)
-    lettered = null
+    // Said for each picture anew, and not as the case is drawn: when only discs moved, or nothing did, the case is not drawn again.
+    lettered = view.close === 1 && !alone ? cases.find(bareList) ?? null : null
     soloDrawn = soloNow
     const hurries = (haste.next(far) || Boolean(view.trip)) && moving < 1 && Boolean(view.live) && !view.close && !haze && !alone
     // What was drawn with fewer pixels is not there to be drawn over.
@@ -1263,6 +1269,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     setMatrices(lettered)
     inkList(lettered.list, lettered.open)
     listInk.uSheet.value = lettered.list.whole ? 1 : 0
+    listInk.uHangs.value = lettered.double && models.double ? 1 : 0
+    listInk.uLeaf.value.copy(leafMatrix).invert()
     renderer.render(lettered.list.whole ? lastSheet : lettered.tall ? lastOnItsSide : lastPrint, camera)
     listInk.uSheet.value = 0
   }

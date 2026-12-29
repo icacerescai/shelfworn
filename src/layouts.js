@@ -219,8 +219,9 @@ export const restTurn = (open, roll, pitch = 0, yaw = 0) => turn((pitch + REST.p
  * How a case that is out is shown in a window of some width over height.
  * @param {number} aspect @param {boolean} [phone] held in the hand: clear of the menu's button when it is upright, and with a lens that fills its little height on its side
  * @param {import('./views/pose.js').Free} [free] what nothing else takes of the window: the open pair is as large as that lets it, and never smaller than without saying it
+ * @param {boolean} [two] whether it is a case of two discs
  */
-export function restIn(aspect, phone = false, free) {
+export function restIn(aspect, phone = false, free, two = false) {
   const tall = aspect < TALL
   const pose = { tall, roll: tall ? 90 * DEG : 0, lens: CLOSE_UP, shut: 0.55, up: 0 }
   const rest = !phone ? { ...pose, y: tall ? 0.8 : 0, wide: tall ? 0.5 : 0.97 }
@@ -230,7 +231,7 @@ export function restIn(aspect, phone = false, free) {
       // There the buttons take the lowest part of so little height: shut and open, it ends over them.
       : { ...pose, y: 0.35, wide: Math.max(1.88, 1.04 * aspect), lens: 26.5, shut: 1.08 * aspect, up: 1.05 }
   if (!free) return rest
-  const { half, y } = fitPair(free, aspect, { position: [REST.shut.x, 0, REST.open.z], quaternion: restTurn(1, rest.roll), pivot: REST.open.x })
+  const { half, y } = fitPair(free, aspect, { position: [REST.shut.x, 0, REST.open.z], quaternion: restTurn(1, rest.roll), pivot: REST.open.x }, two)
   const seen = (/** @type {number} */ wide) => halfTan(lensFor(rest.lens, aspect, wide))
   if (half >= seen(rest.wide)) return rest
   // A lens that sees no more than that; shut it is seen as it was.

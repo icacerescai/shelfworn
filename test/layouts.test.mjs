@@ -238,3 +238,17 @@ test('with little room an open case is never smaller than it was, and in a wide 
     near(lensFor(a.lens, aspect, a.shut), lensFor(b.lens, aspect, b.shut), 1e-9, 'shut it is as large as it was')
   }
 })
+
+test('the disc on the tray that swings out of a case of two is whole on a phone, whatever is free', () => {
+  for (const [width, height] of [[360, 800], [393, 873], [412, 915]]) {
+    for (const top of [84, 32]) {
+      const { lens, wide, roll, y } = restIn(width / height, true, { top: top / height, bottom: (height - 78) / height, across: 0.9, air: 8 / height }, true)
+      const half = Math.tan((lensFor(lens, width / height, wide) * Math.PI) / 360) * (width / height)
+      for (const swing of [0.33, 0.5]) for (let a = 0; a < 6.28; a += 0.1) {
+        const away = 7.08 + 5.65 * Math.cos(a)
+        const p = new Vector3(-6.35 + away * Math.cos(swing * Math.PI) + REST.open.x, 5.65 * Math.sin(a), away * Math.sin(swing * Math.PI)).applyQuaternion(restTurn(1, roll)).add(new Vector3(REST.shut.x, y, REST.open.z))
+        assert.ok(Math.abs(p.x / p.z / half) < 0.91, `${width}x${height}: at ${p.x / -p.z / half}`)
+      }
+    }
+  }
+})
