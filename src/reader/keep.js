@@ -3,15 +3,27 @@
 
 /**
  * Whether what the server says is all of the comics: every folder looked through, and none only out of reach.
- * @param {Pick<import('../comics-folders.js').Told, 'phase' | 'folders'>} told
+ * @param {Pick<import('../comics-folders.js').Told, 'phase' | 'folders' | 'recovering' | 'settingsUnavailable'>} told
  */
-export const wholeShelf = ({ phase, folders }) => (phase === 'ready' || phase === 'new') && !folders.some((f) => f.trouble === 'away' || f.trouble === 'closed')
+export const wholeShelf = ({ phase, folders, recovering, settingsUnavailable }) => !recovering && !settingsUnavailable && (phase === 'ready' || phase === 'new') && !folders.some((f) => f.trouble === 'away' || f.trouble === 'closed' || f.closed)
+
+/** How long until the base is asked for again, each time, in milliseconds. */
+const HELD = [100, 200, 400]
+/** And until what does not answer is gone on without. Chrome can take many times as long as it does, and a book has to open. */
+const ANSWERS = 3000
+
+/** @template T @param {Promise<T>} coming @returns {Promise<T>} */
+function soon(coming) {
+  let timer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)
+  const late = new Promise((_, failed) => { timer = setTimeout(failed, ANSWERS, new Error('The base does not answer')) })
+  return /** @type {Promise<T>} */ (Promise.race([coming, late])).finally(() => clearTimeout(timer))
+}
 
 /** @param {string} [name] */
 export function createKeep(name = 'shelfworn-reader') {
   /** @type {Promise<IDBDatabase> | null} */
   let opened = null
-  const base = () => (opened ??= new Promise((done, failed) => {
+  const open = () => /** @type {Promise<IDBDatabase>} */ (new Promise((done, failed) => {
     const asked = indexedDB.open(name, 1)
     asked.onupgradeneeded = () => {
       asked.result.createObjectStore('kept')
@@ -20,28 +32,63 @@ export function createKeep(name = 'shelfworn-reader') {
     asked.onsuccess = () => done(asked.result)
     asked.onerror = () => failed(asked.error)
   }))
+  /** An app that was just killed can hold its files for a moment more, and Chrome says UnknownError then: it is asked again. After that it is given up for good, or a place could be written over one that was not read. */
+  async function patient() {
+    for (const ms of HELD) {
+      try {
+        return await open()
+      } catch (error) {
+        if (/** @type {DOMException} */ (error).name !== 'UnknownError') throw error
+        await new Promise((done) => setTimeout(done, ms))
+      }
+    }
+    return open()
+  }
+  /** @type {Promise<IDBDatabase> | null} */
+  let first = null
+  /** Only the first who asks waits for a base that does not answer: the others go on at once, until it does. */
+  const base = async () => {
+    opened ??= patient()
+    first ??= soon(opened)
+    return Promise.race([opened, first])
+  }
+  /** The names whose value could not be read: nothing is written over it until it is. @type {Set<string>} */
+  const unread = new Set()
   /** @template T @param {IDBRequest<T>} asked @returns {Promise<T>} */
-  const answer = (asked) => new Promise((done, failed) => {
+  const answer = (asked) => soon(new Promise((done, failed) => {
     asked.onsuccess = () => done(asked.result)
     asked.onerror = () => failed(asked.error)
-  })
+  }))
   /** Done once it is written. @param {string} store @param {(into: IDBObjectStore) => void} how */
   async function write(store, how) {
     const change = (await base()).transaction(store, 'readwrite', { durability: 'relaxed' })
     how(change.objectStore(store))
     change.commit()
-    await new Promise((done, failed) => {
+    await soon(new Promise((done, failed) => {
       change.oncomplete = done
       change.onerror = change.onabort = () => failed(change.error)
-    })
+    }))
   }
   /** @param {string} store @param {IDBValidKey} key @param {unknown} value */
   const put = (store, key, value) => write(store, (into) => into.put(value, key))
   return {
     /** What was kept under a name, such as `place:` and a volume or `rtl:` and a series. @param {string} key @returns {Promise<any>} */
-    get: async (key) => answer((await base()).transaction('kept').objectStore('kept').get(key)),
-    /** It is written once this is done, whatever happens to the app then. @param {string} key @param {unknown} value */
-    put: (key, value) => put('kept', key, value),
+    async get(key) {
+      try {
+        const value = await answer((await base()).transaction('kept').objectStore('kept').get(key))
+        unread.delete(key)
+        return value
+      } catch (error) {
+        unread.add(key)
+        throw error
+      }
+    },
+    /** It is written once this is done, whatever happens to the app then. Not over what could not be read. @param {string} key @param {unknown} value */
+    async put(key, value) {
+      await base()
+      if (unread.has(key)) throw new Error(`${key} was not read`)
+      await put('kept', key, value)
+    },
     /** All that was kept under names that begin so, by the rest of the name. @param {string} start @returns {Promise<Map<string, any>>} */
     async all(start) {
       const store = (await base()).transaction('kept').objectStore('kept')

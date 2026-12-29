@@ -1,7 +1,7 @@
 // Safe XML entity decoding, path normalization, and strict HTML/XHTML sanitization for EPUB, MOBI/AZW3, and FB2.
 // Never expands DTD entities (XXE/billion-laughs safe) and strips all scripts, event handlers, iframes, and external URLs.
 import { fail } from './common.mjs'
-import { between, elementIn, elementsIn, tagIn, tagsIn, upToLastTag, without } from './markup.mjs'
+import { anySpace, between, elementIn, elementsIn, tagsIn, upToLastTag, without } from './markup.mjs'
 
 const HTML_ENTITIES = /** @type {Record<string, string>} */ ({
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', ndash: '–', mdash: '—',
@@ -94,22 +94,23 @@ export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLi
   html = without(html, between(html, '<?', '?>'))
   html = upToLastTag(html, (some) => some.replace(/<!DOCTYPE[^>]*>/gi, ''))
   // Convert inline <svg><image href="..."/></svg> cover/illustration wrappers into safe <img> tags before stripping SVG
-  html = without(html, elementsIn(html, 'svg'), ({ inner }) => {
-    const image = tagIn(inner, 'image')
-    if (!image) return ''
+  // They keep the address the book gives them: every <img> is resolved below, once.
+  html = without(html, elementsIn(html, anySpace('svg')), ({ inner }) => [...tagsIn(inner, anySpace('image'))].map((image) => {
     const attrs = parseAttrs(image.attrs)
     const src = attrs.href || attrs['xlink:href']
-    const url = src ? resolveImage(src) : null
-    return url ? `<figure class="book-fig"><img src="${escapeHtml(url)}" alt="" /></figure>` : ''
-  })
+    return src && resolveImage(src) ? `<figure class="book-fig"><img src="${escapeHtml(src)}" alt="" /></figure>` : ''
+  }).join(''))
   // Strip dangerous container elements along with their content
   for (const tag of DROP_WITH_CONTENT) {
     html = without(html, elementsIn(html, tag))
     html = without(html, tagsIn(html, tag))
   }
 
-  // Rewrite every remaining tag against the strict allowlist
-  return upToLastTag(html, (some) => some.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*?)(\/?)>/g, (_, close, rawTag, rawAttrs, selfClose) => {
+  // Rewrite every remaining tag against the strict allowlist, in one pass over the whole text: a `<` that begins none is only
+  // a letter, and is written as one, or what is left when others go could join into a tag that nobody looked at.
+  const end = html.lastIndexOf('>') + 1
+  return html.slice(0, end).replace(/<(?:(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*?)(\/?)>|([!?/][^>]*>)?)/g, (_, close, rawTag, rawAttrs, selfClose, nothing) => {
+    if (!rawTag) return nothing ? '' : '&lt;'
     const tag = rawTag.toLowerCase().replace(/^.*:/, '')
     if (!ALLOWED_TAGS.has(tag)) return ''
     if (close) return VOID_TAGS.has(tag) ? '' : `</${tag}>`
@@ -136,13 +137,13 @@ export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLi
     }
     const attrStr = kept.length ? ` ${kept.join(' ')}` : ''
     return VOID_TAGS.has(tag) || selfClose ? `<${tag}${attrStr} />` : `<${tag}${attrStr}>`
-  }))
+  }) + html.slice(end).replaceAll('<', '&lt;')
 }
 
 /** Guesses safe image MIME type from file extension for embedded book resources. @param {string} path */
 export function bookImageMime(path) {
   const low = path.toLowerCase()
-  if (low.endsWith('.jpg') || low.endsWith('.jpeg')) return 'image/jpeg'
+  if (/\.(?:jpe?g|jpe|jfif)$/.test(low)) return 'image/jpeg'
   if (low.endsWith('.png')) return 'image/png'
   if (low.endsWith('.webp')) return 'image/webp'
   if (low.endsWith('.gif')) return 'image/gif'

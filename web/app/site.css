@@ -73,11 +73,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #more svg { width: 1.45em; height: 1.45em; }
 body:not(.outside, .arriving):is(.quiet, .coming) #more { opacity: 1; pointer-events: auto; }
 #menu { --glass: #1c1722; --edge: inset 0 0 0 1px var(--line); inset: calc(0.5rem + var(--top)) calc(var(--side) - 0.5rem) auto auto; width: min(23em, calc(100vw - 1.5rem)); max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem - var(--top) - var(--bottom)); font-size: var(--ui); color: var(--cream); overscroll-behavior: contain; }
-#menu button, #menu .sounds { color: var(--cream); font-family: inherit; }
+#menu button { color: var(--cream); font-family: inherit; }
 #menu [hidden] { display: none !important; }
-/* The page has its own button for the language, no local comic folders, and a telephone has no keys. */
-#menu .menu-help .language, #menu [data-act='comicFolders'], #media { display: none !important; }
-@media (pointer: coarse) { #menu section.ends { display: none; } }
+#media { display: none !important; }
+#settings, #settings button { font-family: inherit; }
 body:has(#help[open]) :is(#tabs, .page) { opacity: 0; }
 body:has(.reader.open) :is(#tabs, #more) { opacity: 0; pointer-events: none; }
 /* The graphics card was taken away: nothing, and not the white a browser leaves. */
@@ -158,8 +157,8 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page .after-chip.side:hover { border-color: var(--cream); opacity: 1; }
 .page .after-chip:hover { opacity: 0.9; }
 .page .after-chip:active { opacity: 0.78; }
-.page .after-github { margin-top: 0.1em; }
-.page .after-github-label, .page .support-amounts-label { flex: 1 0 100%; color: var(--ash); font-size: max(0.875rem, 0.88em); line-height: 1.3; }
+.page .after-amounts { margin-top: 0.1em; }
+.page .support-amounts-label { flex: 1 0 100%; color: var(--ash); font-size: max(0.875rem, 0.88em); line-height: 1.3; }
 .page .support-amounts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; margin: 0.25em 0 0.85em; }
 .page .after-dismiss { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.85em; border: 1px solid #6a6072; border-radius: 0.45em; background: none; color: var(--cream); font: 500 inherit; line-height: 1.2; cursor: pointer; }
 .page .after-dismiss:hover { border-color: var(--cream); }

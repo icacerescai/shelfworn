@@ -1,0 +1,8 @@
+# The portable, out of the same program as the installer: npm run portable, after npm run installer.
+extends: electron-builder.yml
+win:
+  target: [{ target: nsis, arch: [x64] }]
+nsis:
+  artifactName: Shelfworn-Portable.exe
+  script: desktop/portable.nsi
+  differentialPackage: false

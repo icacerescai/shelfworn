@@ -16,6 +16,35 @@
 .text-reader.open {
   opacity: 1;
 }
+/* It takes the place of a volume with the same words: those must not be seen twice, so only what the volume has not fades in. */
+.text-reader.worn {
+  transition: none;
+}
+.text-reader.worn.open {
+  animation: text-table 0.2s ease;
+}
+.text-reader.worn.open :is(.text-reader-gutter, .text-reader-edge, .text-reader-foot) {
+  animation: text-shade 0.2s ease;
+}
+@keyframes text-table {
+  from { background-color: transparent; }
+}
+@keyframes text-shade {
+  from { opacity: 0; }
+}
+/* The volume opens meanwhile, and is the hand's. */
+.text-reader:not(.open) {
+  pointer-events: none;
+}
+
+/* What the telephone takes at each edge for its own buttons, its line of gestures and its camera. The app is told by Android,
+   because in its page the browser's own answer can be nothing; the trial on the site has only that one. */
+.text-reader {
+  --clear-top: var(--safe-top, env(safe-area-inset-top, 0px));
+  --clear-right: var(--safe-right, env(safe-area-inset-right, 0px));
+  --clear-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+  --clear-left: var(--safe-left, env(safe-area-inset-left, 0px));
+}
 
 .text-reader-stage {
   position: relative;
@@ -24,7 +53,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: max(12px, env(safe-area-inset-top, 12px)) max(14px, env(safe-area-inset-right, 14px)) max(12px, env(safe-area-inset-bottom, 12px)) max(14px, env(safe-area-inset-left, 14px));
+  padding: max(12px, var(--clear-top)) max(14px, var(--clear-right)) max(12px, var(--clear-bottom)) max(14px, var(--clear-left));
 }
 
 /* Open book silhouette (pages + subtle stacked paper edges on the sides) */
@@ -220,6 +249,8 @@
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   text-rendering: optimizeLegibility;
 }
+/* Until it is seen it is laid out, and painted, at its page and in its place: not on the way there. */
+.text-reader:not(.open) :is(.text-reader-flow, .text-reader-edge),
 .text-reader.still .text-reader-flow {
   transition: none;
 }
@@ -370,7 +401,7 @@
 /* Phone adjustments: clean edges & breathing room without wasting width */
 @media (max-width: 680px) {
   .text-reader-stage {
-    padding: max(8px, env(safe-area-inset-top, 8px)) 6px max(8px, env(safe-area-inset-bottom, 8px)) 6px;
+    padding: max(8px, var(--clear-top)) max(6px, var(--clear-right)) max(8px, var(--clear-bottom)) max(6px, var(--clear-left));
   }
   .text-reader-foot {
     padding: 4px 16px 10px;
@@ -381,10 +412,10 @@
 /* Floating bar (hidden while reading; toggled on tap/Enter like Shelfworn's comic reader) */
 .text-reader-bar {
   position: fixed;
-  left: 50%;
-  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2);
+  bottom: max(14px, var(--clear-bottom) + 8px);
   transform: translate(-50%, 16px);
-  width: min(94vw, 600px);
+  width: min(94vw - var(--clear-left) - var(--clear-right), 600px);
   padding: 12px 14px;
   border-radius: 14px;
   background: rgba(24, 21, 18, 0.94);
@@ -426,6 +457,13 @@
 }
 .text-reader-bar-row input[type="range"] {
   flex: 1 1 auto;
+  min-width: 0;
+}
+/* Beside the buttons there is no room for it on an upright phone, and the last of them went out of the bar. */
+@media (max-width: 480px) {
+  .text-reader-bar-row { flex-wrap: wrap; }
+  .text-reader-bar-row input[type="range"] { order: -1; flex-basis: 100%; }
+  .text-reader-bar-row button { flex: 1 1 auto; }
 }
 .text-reader-bar button {
   border: 0;

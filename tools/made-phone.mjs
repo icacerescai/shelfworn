@@ -18,10 +18,11 @@ export const COMICS = '/Internal storage/Books'
 export const NOVELS = '/Internal storage/Novels'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
 
-/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, reading?: number, internet?: number, comics?: string, books?: string, beside?: string, profile?: string, names?: (i: number) => string[] }} [how] `comics`, `books`: folders of this PC that the telephone has too; `beside`: one whose contents are put beside the discs, inside the music's folder; `profile`: a browser's from before, kept; `internet`: milliseconds that each lookup takes to answer that nothing is known, instead of having no connection; `reading`: milliseconds that each answer about the files takes, as Android's do; `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
-export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, reading = 0, internet = 0, comics, books, beside, profile: before, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
+/** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, reading?: number, internet?: number, comics?: string, books?: string, songs?: string, beside?: string, profile?: string, names?: (i: number) => string[] }} [how] `comics`, `books`: folders of this PC that the telephone has too; `songs`: one that is its music, instead of a made-up one; `beside`: one whose contents are put beside the discs, inside the music's folder; `profile`: a browser's from before, kept; `internet`: milliseconds that each lookup takes to answer that nothing is known, instead of having no connection; `reading`: milliseconds that each answer about the files takes, as Android's do; `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
+export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, reading = 0, internet = 0, comics, books, songs, beside, profile: before, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-android-'))
-  const [web, music, profile] = ['web', 'Music', 'profile'].map((name) => (name === 'profile' && before) || join(root, name))
+  const [web, music, profile] = ['web', 'Music', 'profile'].map((name) => (name === 'profile' && before) || (name === 'Music' && songs) || join(root, name))
+  if (songs) discs = 0
 
   // --- A collection ------------------------------------------------------------------------------------------
   const drawn = fileURLToPath(new URL('../web/discs/covers/', import.meta.url))
@@ -41,7 +42,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
 
   // --- The Android half, made up -----------------------------------------------------------------------------
   /** @type {Record<string, string>} */
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
   /** What the page asked of the internet. @type {string[]} */
   const lookups = []
   /** How many bytes of each file were read, by where the page has it. @type {Map<string, number>} */
@@ -72,6 +73,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
         if (reading) await new Promise((resolve) => setTimeout(resolve, reading))
         if (pathname === '/native/list') return send(200, JSON.stringify({ entries: await Promise.all((await readdir(file)).map(async (name) => ({ name, ...await says(join(file, name)) }))) }))
         if (pathname === '/native/stat') return send(200, JSON.stringify(await says(file)))
+        if (comics && path.startsWith(`${COMICS}/`)) await phone.files
         const handle = await open(file)
         try {
           const { size } = await handle.stat()
@@ -106,8 +108,12 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   const phone = {
     /** Every order, in turn. @type {string[]} */
     heard: [],
+    /** Whether the next page is there because Android ended the last one. */
+    returned: false,
     /** While set, an order to play is done only once it says so: the real one gets the songs ready first, and what comes meanwhile finds what was there before. @type {Promise<unknown> | null} */
     ready: null,
+    /** While set, what is asked of the comics' files is only given once it is done: a slow telephone, or a large file. @type {Promise<unknown> | null} */
+    files: null,
     /** The sound is on its way: what Android says between taking an order and being heard. */
     loading: false,
     /** An order to play is taken and then comes to nothing: its song cannot be read, or Android does not let it sound. @type {'unreadable' | 'refused' | null} */
@@ -126,7 +132,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   /** @param {any} how @returns {unknown} */
   function obey(how) {
     phone.heard.push(how.do)
-    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS }
+    if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, returned: phone.returned }
     if (how.do === 'choose') return phone.picker ? { path: phone.picks } : { path: null, picker: false }
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {
@@ -169,7 +175,9 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   const browser = await puppeteer.launch({
     executablePath: CHROME, headless: true, userDataDir: profile,
     defaultViewport: { width: 393, height: 851, deviceScaleFactor: scale, isMobile: true, hasTouch: true },
-    args: [...more, onlyHere(), '--lang=en-US', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...(gpu ? FAST_CARD.map((a) => (gpu === 'integrated' ? a.replace('high_performance', 'low_power') : a)) : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'])]
+    // Muted, it still plays to the device of the machine, and when a runner's failed the page was blamed for it. This one plays
+    // to none, at the same pace.
+    args: [...more, onlyHere(), '--lang=en-US', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required', ...(gpu ? FAST_CARD.map((a) => (gpu === 'integrated' ? a.replace('high_performance', 'low_power') : a)) : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'])]
   })
   const page = await browser.newPage()
   waitFromOutside(page)
@@ -179,7 +187,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
   await page.exposeFunction('orderOfThePage', async (/** @type {string} */ text) => {
     const how = JSON.parse(text)
-    await tellPage({ id: how.id, ok: await obey(how) })
+    // As a trial one, it does not update from inside.
+    await tellPage(how.do === 'update' ? { id: how.id, error: 'bad' } : { id: how.id, ok: await obey(how) })
   })
   await page.evaluateOnNewDocument(() => {
     sessionStorage.setItem('signed', '1')

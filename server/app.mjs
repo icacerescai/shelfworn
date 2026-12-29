@@ -106,10 +106,11 @@ export function rangeOf(range, size) {
  * @param {string} [options.key] who does not show it gets nothing: another person of this same PC can write any name too
  * @param {(bytes: Buffer, side: number) => Promise<{ bytes: Buffer, type: string }>} [options.shrink]
  * @param {number} [options.coverTimeout] maximum wait for a cover read
+ * @param {number} [options.pageTimeout] maximum wait for a page of a comic with nothing going on
  * @param {typeof browseFolders} [options.folderBrowser] @param {typeof farEnd} [options.folderTarget]
  * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'setKind' | 'readRange' | 'bookMeta' | 'bookChapter' | 'bookResource' | 'progress'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
  */
-export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, comics, choose = async () => null, coverTimeout = SLOW, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
+export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, comics, choose = async () => null, coverTimeout = SLOW, pageTimeout = SLOW * 2, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
   let windows = 0
   const away = outside !== ''
   /** Squeezed files and small covers, as they were sent. */
@@ -187,7 +188,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
           return send(200, got)
         }
         if (path === '/api/library/choose') return send(200, { path: await choose(String(body.title ?? '').slice(0, 200)) })
-        if (path === '/api/library/folders') await library.setFolders(body.folders)
+        if (path === '/api/library/folders') await library.setFolders(body.folders, body.recovered === true)
         else if (path === '/api/library/refresh') void library.refresh()
         else if (path === '/api/library/online') await library.setOnline(body.on === true)
         else if (path === '/api/library/connected') library.connected?.()
@@ -200,7 +201,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         if (req.method !== 'POST') return send(405, { error: 'POST only' })
         const body = await sent(65536)
         if (body === TOO_LARGE) return send(413, { error: 'too large' })
-        if (path === '/api/comics/folders') await comics.setFolders(body.folders)
+        if (path === '/api/comics/folders') await comics.setFolders(body.folders, body.recovered === true)
         else if (path === '/api/comics/kind') {
           if (!comics.setKind || !(await comics.setKind(body.id, body.kind))) return send(400, { error: 'invalid kind' })
         }
@@ -323,7 +324,13 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         const done = await pages.take()
         if (!done) return send(503, { error: 'busy' })
         // It stays in memory until it was taken, and nobody can hold on to it for ever.
-        res.on('close', done).setTimeout(SLOW * 2, () => void res.destroy())
+        let steps = -1
+        res.on('close', done).setTimeout(pageTimeout, () => {
+          const now = comics.progress?.(id)
+          if (!now?.busy || now.steps === steps) return void res.destroy()
+          steps = now.steps
+          res.setTimeout(pageTimeout)
+        })
         if (res.destroyed) return done()
         // A page that cannot be read is said by its number, and the rest of the volume is read.
         const page = await comics.page(id, Number(n)).catch((/** @type {{ code?: string }} */ { code }) => ({ code: code ?? 'failed' }))

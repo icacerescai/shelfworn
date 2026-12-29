@@ -67,16 +67,35 @@ function hands(page) {
         if (Date.now() > end) assert.fail(`${what}: ${JSON.stringify(s)}`)
       }
     },
-    /** Every song that sounds from now on, in order. */
+    /**
+     * Every song that sounds from now on, in order. Each is written down as the player says it: a song that is left as it
+     * begins sounds for an instant, and a slow page that is only looked at now and then would never show it.
+     */
     record: () => page.evaluate(() => {
       const w = /** @type {any} */ (window)
       w.sounded = []
+      const began = performance.now()
+      const at = () => ((performance.now() - began) / 1000).toFixed(2)
+      let was = ''
+      if (!w.told) addEventListener('keydown', (e) => w.told.push(`${at()} key ${e.key}`), true)
+      w.told = []
+      const { now } = w.cds
+      let track = now.trackId
+      const heard = () => {
+        if (now.playing && track && w.sounded.at(-1) !== track) w.sounded.push(track)
+      }
+      // The page writes the song after whether it plays.
+      Object.defineProperty(now, 'trackId', { configurable: true, enumerable: true, get: () => track, set: (to) => { track = to; heard() } })
+      heard()
       clearInterval(w.recording)
       w.recording = setInterval(() => {
-        const { now } = w.cds
-        if (now.playing && now.trackId && w.sounded.at(-1) !== now.trackId) w.sounded.push(now.trackId)
+        const { state, player } = w.cds
+        const is = [now.playing ? 'plays' : 'quiet', now.trackId, 'out', state.chosen?.album.id, state.chosen?.opening ? 'open' : 'shut', 'pick', w.cds.picking, player.shuffle()].join(' ')
+        if (is !== was) w.told.push(`${at()} ${was = is}, ${player.position()?.at?.toFixed(1)} s into it`)
       }, 25)
     }),
+    /** What the player and the case did, moment by moment, with the keys: for whoever reads why it failed. */
+    told: () => page.evaluate(() => /** @type {string[]} */ (/** @type {any} */ (window).told ?? []).join('\n')),
     sounded: () => page.evaluate(() => /** @type {string[]} */ ([.../** @type {any} */ (window).sounded])),
     shot: async (/** @type {string} */ name) => {
       if (values.shots) await page.screenshot({ path: join(values.shots, `${name}.png`) })
@@ -145,7 +164,7 @@ try {
 
       // 4. Shuffle the whole collection, from the menu.
       await page.keyboard.press('r')
-      await at.until((s) => s.playing && s.opening && !s.picking, 'a disc to start the round')
+      await at.until((s) => s.playing && s.opening && !s.picking && s.album === s.out && s.album !== other.album, 'a disc to start the round')
       await page.keyboard.press('o')
       await page.evaluate(() => [...document.querySelectorAll('#menu .shuffle-row button')].find((b) => b.textContent === 'All music')?.scrollIntoView({ block: 'center' }))
       const all = await page.evaluateHandle(() => [...document.querySelectorAll('#menu .shuffle-row button')].find((b) => b.textContent === 'All music'))
@@ -252,6 +271,9 @@ try {
       await press(0)
       await at.until((s) => s.playing && s.opening && !s.picking, 'the pad took a disc')
       step('a controller sets the shuffle and takes a disc')
+    } catch (error) {
+      console.log(await at.told())
+      throw error
     } finally {
       await close()
     }
@@ -323,12 +345,20 @@ try {
         took.push(Date.now() - asked)
       }
       step(`a thousand discs: out and sounding in ${took.join(', ')} ms`)
+      // Without a graphics card nearly all of the time went in drawing the shelf meanwhile, between one answer and the next:
+      // 20 to 60 seconds of the machine for less than two of the player. What is asked for here is the line.
+      await page.evaluate(() => {
+        const { stage } = /** @type {any} */ (window).cds
+        Object.assign(window, { drawn: stage.draw })
+        stage.draw = () => {}
+      })
       const asked = Date.now()
       await page.evaluate(() => /** @type {any} */ (window).cds.setShuffle('all'))
-      await page.waitForFunction(() => (/** @type {any} */ (window).cds.player.line()?.songs.length ?? 0) > 2, { timeout: 60000 })
+      await page.waitForFunction(() => (/** @type {any} */ (window).cds.player.line()?.songs.length ?? 0) > 2, { timeout: 15000 })
       const songs = await page.evaluate(() => new Set(/** @type {any} */ (window).cds.player.line().songs.map((/** @type {any} */ s) => s.id)).size)
       assert.ok(songs >= 1999, `${songs} songs in the line`)
       step(`a thousand discs: ${songs} songs in one line ${Date.now() - asked} ms after choosing it`)
+      await page.evaluate(() => void (/** @type {any} */ (window).cds.stage.draw = /** @type {any} */ (window).drawn))
     } finally {
       await close()
     }
@@ -371,7 +401,7 @@ try {
       await clear('with a disc out and sounding')
       await at.shot('phone-surprise-playing')
       await page.tap('#more')
-      await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).open)
+      await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.getElementById('menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 20000 }) // the sheet slides in
       const row = await page.evaluateHandle(() => {
         const e = [...document.querySelectorAll('#menu .shuffle-row button')].find((b) => b.textContent === 'Toda la música')
         e?.scrollIntoView({ block: 'center' })
@@ -404,15 +434,21 @@ try {
       try {
         if (phone) {
           // A telephone starts with no folder of comics: it is chosen from the menu, as a person does.
-          await page.evaluate(() => document.getElementById('more')?.click())
+          await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('general'))
           await wait(300)
-          await page.click('[data-act=comicFolders]')
+          // The panel's buttons are off until the server has said which folders there are, and a click on one that is off is lost.
+          const press = async (/** @type {string} */ on) => {
+            await page.waitForFunction((on) => { const e = /** @type {HTMLButtonElement | null} */ (document.querySelector(on)); return e?.checkVisibility() && !e.disabled }, { timeout: 20000 }, on)
+              .catch(() => assert.fail(`${on} could not be pressed in 20 s`))
+            await page.click(on)
+          }
+          await press('[data-set=comicFolders]')
           await wait(300)
-          await page.click('#comics .choose')
+          await press('#comics .choose')
           await wait(300)
-          await page.click('#comics > .row .main')
+          await press('#comics > .row .main')
           await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 30000 })
-          await page.click('#comics > .row .main')
+          await press('#comics > .row .main')
         } else {
           await settled(it)
           await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0, { timeout: 60000 })

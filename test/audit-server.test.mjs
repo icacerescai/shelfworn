@@ -89,6 +89,12 @@ test('syntactically damaged settings are copied before they can be replaced', as
     const library = await openLibrary({ data: dir })
     await library.setFolders([])
     assert.ok((await readdir(dir)).some((name) => name.startsWith('settings.json.') && name.endsWith('.backup')))
+    assert.equal(library.status().recovering, true)
+    await library.setFolders([join(dir, 'joined')])
+    assert.equal((await openLibrary({ data: dir })).status().recovering, true, 'a folder that joins by itself does not end it, nor a restart')
+    await library.setFolders([join(dir, 'joined')], true)
+    assert.equal(library.status().recovering, undefined)
+    assert.equal((await openLibrary({ data: dir })).status().recovering, undefined)
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 

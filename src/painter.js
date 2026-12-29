@@ -89,16 +89,16 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, kept: 
   await readKept((id, kept) => postMessage({ job: data.job, more: true, id, kept }, { transfer: given(kept) })).catch(() => {})
   postMessage({ job: data.job })
 })
-/** `keeps`: whether it is one of those kept for another day; `sum`: what the one on the case adds up to, if it is from another day; `unseen`: it is only to be kept; `of`: its glimpse is to be made too, once the print is on its way, of that; `glimpse`: and nothing else is. */
-addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[], keeps?: boolean, sum?: number, unseen?: boolean, of?: string, glimpse?: boolean }>} */ { data }) => {
+/** `touch`: its track list is for a finger; `keeps`: whether it is one of those kept for another day; `sum`: what the one on the case adds up to, if it is from another day; `unseen`: it is only to be kept; `of`: its glimpse is to be made too, once the print is on its way, of that; `glimpse`: and nothing else is. */
+addEventListener('message', async (/** @type {MessageEvent<{ job: number, album: Album, least: number, most: number, label: number, titles?: string[], quiet?: number[], wide?: number, small?: boolean, skin?: 'translucent' | 'classic', discs?: number[], touch?: boolean, keeps?: boolean, sum?: number, unseen?: boolean, of?: string, glimpse?: boolean }>} */ { data }) => {
   if (!data.album) return
-  const { job, album, least, most, label, titles, quiet, wide, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false, of } = data
+  const { job, album, least, most, label, titles, quiet, wide, touch, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false, of } = data
   const { lap, took } = laps()
   await faces
   lap('faces')
   const { image, native, blind = false } = await cover(album, most, small, lap).catch(() => ({ image: blankCover(album), native: 4096, blind: false }))
   if (titles) {
-    const { list, lengths, vivid } = trackList(image, album, titles, wide, quiet, discs)
+    const { list, lengths, vivid } = trackList(image, album, titles, wide, quiet, discs, touch)
     const ink = still(list)
     return postMessage({ job, ink, lengths, vivid }, { transfer: [ink.data.buffer] })
   }

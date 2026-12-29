@@ -141,6 +141,41 @@ test('encrypted and damaged PDFs are refused cleanly without decrypting', async 
   await assert.rejects(openBook(huge, 'h'), { name: 'ComicError', code: 'too_many_entries' })
 })
 
+/**
+ * Its table of objects as an old Acrobat wrote it, whose lines before the objects end in a carriage return alone, and which
+ * from the object `from` on says each is 512 bytes before where it is. @param {Buffer} file @param {number} from
+ */
+function damaged(file, from) {
+  const text = file.toString('latin1')
+  const table = text.lastIndexOf('\nxref\n') + 1
+  let n = 0
+  return Buffer.from(text.slice(0, table) + text.slice(table)
+    .replace(/^xref\n(\d+ \d+)\n(.*)\n/, 'xref\r$1 \r$2\r\n')
+    .replace(/^(\d{10})(?= \d{5} n)/gm, (at) => (++n < from ? at : String(Math.max(0, Number(at) - 512)).padStart(10, '0'))), 'latin1')
+}
+
+test('a PDF whose table of objects ends its lines in a carriage return, and is wrong for some of its pages, has all its pages', async () => {
+  const file = await put('Damaged.pdf', damaged(makeClassicPdf(40, { title: 'Old Patterns', author: 'Nobody' }), 30))
+  const { volume } = await openBook(file, 'd')
+  assert.deepEqual([volume.pages, volume.title, volume.author], [40, 'Old Patterns', 'Nobody'])
+})
+
+/** The same PDF once more after itself, as a program that adds to the end leaves it: all its objects anew, and what the last trailer says is what counts. @param {Buffer} was @param {Buffer} now */
+function revised(was, now) {
+  const text = now.toString('latin1')
+  const moved = text.slice(0, text.lastIndexOf('startxref'))
+    .replace(/^(\d{10}) (\d{5} n)/gm, (_, at, rest) => `${String(Number(at) + was.length).padStart(10, '0')} ${rest}`)
+    .replace(/trailer\s*<</, (all) => `${all} /Prev ${/startxref\s+(\d+)\s+%%EOF\s*$/.exec(was.toString('latin1'))?.[1]}`)
+  return Buffer.concat([was, Buffer.from(`${moved}startxref\n${Number(/startxref\s+(\d+)\s+%%EOF\s*$/.exec(text)?.[1]) + was.length}\n%%EOF\n`, 'latin1')])
+}
+
+test('a PDF that was locked in an earlier revision and is not in its last one opens, and the other way it does not', async () => {
+  const [open, locked] = [makeClassicPdf(3, { title: 'Free now' }), makeClassicPdf(3, { encrypt: true })]
+  const free = await openBook(await put('Freed.pdf', revised(locked, open)), 'f')
+  assert.deepEqual([free.volume.pages, free.volume.title], [3, 'Free now'])
+  await assert.rejects(openBook(await put('Relocked.pdf', revised(open, locked)), 'r'), { code: 'encrypted' })
+})
+
 test('shelf indexes PDFs, counts encrypted PDFs as protected, and server serves bounded byte ranges', async () => {
   const dir = join(root, 'lib')
   const pdfBytes = makeClassicPdf(40, { title: 'Pocket Atlas', author: 'M. Silva', year: 2025 })
@@ -204,6 +239,38 @@ test('Android bundle inspects a large padded PDF strictly by range without readi
   const b = await phone.openBook('/p/padded.pdf', 'id')
   assert.deepEqual([b.format, b.mode, b.volume.pages, b.volume.title], ['pdf', 'pdf', 30, 'Range Only'])
   assert.ok(asked < 220000, `PDF range scan should skip 600KB body, read ${asked} bytes`)
+})
+
+test('on Android a file that is read in pieces is not read from its start again for each', async () => {
+  const outfile = join(root, 'pieces-phone.mjs')
+  await bundleLibrary(join(HERE, 'fixtures/comics-library.js'), outfile)
+  /** @type {typeof import('./fixtures/comics-library.js')} */
+  const phone = await import(pathToFileURL(outfile).href)
+  const files = /** @type {Record<string, Uint8Array>} */ ({ '/m/large.pdf': new Uint8Array(1 << 20).map((_, i) => i % 251), '/m/small.pdf': new Uint8Array(100).fill(7) })
+  /** @type {string[]} */
+  let asked = []
+  const none = async () => { throw new Error('not asked for here') }
+  phone.use({ store: { get: none, put: none, move: none, remove: none }, music: { stat: none, list: none, async read(at, from, length) {
+    asked.push(`${at} ${from}`)
+    if (!files[at]) throw phone.trouble('ENOENT', at)
+    return { bytes: files[at].slice(from, from + length), size: files[at].length }
+  } } })
+  /** As the shelf reads a piece of a PDF. @param {string} at @param {number} from @param {number} length */
+  const piece = async (at, from, length) => {
+    const file = await phone.open(at)
+    const { size } = await file.stat()
+    const into = new Uint8Array(length)
+    const { bytesRead } = await file.read(into, 0, length, from)
+    await file.close()
+    return { size, bytes: into.subarray(0, bytesRead) }
+  }
+  for (const from of [900000, 400000, 100000, 10, (1 << 20) - 5]) assert.deepEqual(await piece('/m/large.pdf', from, 1000), { size: 1 << 20, bytes: files['/m/large.pdf'].slice(from, from + 1000) })
+  assert.deepEqual(asked, ['/m/large.pdf 0', '/m/large.pdf 900000', '/m/large.pdf 400000', '/m/large.pdf 100000', '/m/large.pdf 0', `/m/large.pdf ${(1 << 20) - 5}`])
+  // Another file is another one, however soon.
+  assert.deepEqual(await piece('/m/small.pdf', 0, 1000), { size: 100, bytes: files['/m/small.pdf'] })
+  assert.equal((await piece('/m/large.pdf', 0, 10)).size, 1 << 20)
+  asked = []
+  await assert.rejects(piece('/m/gone.pdf', 0, 10), { code: 'ENOENT' })
 })
 
 test('PDF with a page stream over 2 MiB is read cleanly in bounded chunks through /api/comic-range', async () => {

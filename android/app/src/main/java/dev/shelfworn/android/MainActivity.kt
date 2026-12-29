@@ -58,6 +58,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var files: MusicFiles
     private var page: JavaScriptReplyProxy? = null
     private var pickerReply: Pair<Int, JavaScriptReplyProxy>? = null
+    /** Chosen, and whoever asked is no longer there: with no memory left, Android ends the app behind the picker. For the next page. */
+    private var unheard: String? = null
+    /** Whether Android ended the last page, or the app with it: swiped away by the person, an app has nothing saved. For the next page. */
+    private var returned = false
     private var controller: MediaController? = null
     private var inset = JSONObject().put("top", 0).put("right", 0).put("bottom", 0).put("left", 0)
     private val worker = Executors.newSingleThreadExecutor()
@@ -79,6 +83,7 @@ class MainActivity : ComponentActivity() {
         private fun say() = runOnUiThread { emit(JSONObject().put("event", "connected")) }
     }
     private val onDisc = { it: Deck.Report -> emit(JSONObject().put("event", "scratch").put("trackId", it.song).put("at", it.at).put("tape", if (it.tape.isNaN()) JSONObject.NULL else it.tape).put("rate", it.rate).put("held", it.held).put("on", it.on)) }
+    private val updates by lazy { if (BuildConfig.UPDATES_LIST.isEmpty()) null else Updates(this, { deck()?.at() != null || controller?.playWhenReady == true }) { emit(it.put("event", "update")) } }
     private val latency = if (BuildConfig.DEBUG) Latency { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() } else null
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val pending = pickerReply
@@ -86,11 +91,15 @@ class MainActivity : ComponentActivity() {
         if (pending != null) {
             try { reply(pending.second, pending.first, JSONObject().put("path", if (uri == null) JSONObject.NULL else files.choose(uri))) }
             catch (_: Exception) { fail(pending.second, pending.first, "failed") }
-        }
+        } else if (uri != null) try {
+            val path = files.choose(uri)
+            if (page == null) unheard = path else emit(JSONObject().put("event", "chosen").put("path", path))
+        } catch (_: Exception) { }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        returned = savedInstanceState != null
         files = MusicFiles(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         web = WebView(this)
@@ -121,7 +130,7 @@ class MainActivity : ComponentActivity() {
                     override fun onPlayerError(error: PlaybackException) {
                         val item = c.currentMediaItem
                         val path = item?.mediaId?.let { songPaths[it] }
-                        val what = if (path != null && files.storageAway(path)) "away" else "failed"
+                        val what = path?.let(files::trouble) ?: "failed"
                         emit(JSONObject().put("event", "trouble").put("what", what).put("trackId", item?.mediaId ?: ""))
                     }
                 })
@@ -142,6 +151,7 @@ class MainActivity : ComponentActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = intercept(request)
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 page = null
+                returned = true
                 pickerReply = null
                 letGo()
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
@@ -299,8 +309,9 @@ class MainActivity : ComponentActivity() {
                 "hello" -> { page = proxy; letGo(); deck()?.listener = onDisc; reply(proxy, id, JSONObject().put("version", BuildConfig.VERSION_NAME)
                     .put("android", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     .put("formats", formats())
-                    .put("now", now()).put("volume", volume()).put("insets", inset)) }
-                "choose" -> choose(id, proxy)
+                    .put("now", now()).put("volume", volume()).put("insets", inset).put("chosen", unheard ?: JSONObject.NULL).put("returned", returned)); unheard = null; returned = false }
+                "choose" -> choose(id, proxy, if (data.has("at")) files.placeOf(data.getString("at")) else null)
+                "roots" -> reply(proxy, id, JSONObject().put("paths", files.chosenRoots()))
                 "keep" -> { val paths = data.getJSONArray("paths"); files.keep((0 until paths.length()).map { paths.getString(it) }.toSet()); reply(proxy, id, JSONObject()) }
                 "play" -> { lineVersion++; playVersion++; play(data, id, proxy) }
                 "line" -> { lineVersion++; line(data, id, proxy) }
@@ -318,19 +329,20 @@ class MainActivity : ComponentActivity() {
                 "volume" -> { val level = data.getDouble("level"); require(level in 0.0..1.0); val audio = getSystemService(AUDIO_SERVICE) as AudioManager; audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0); reply(proxy, id, JSONObject()); emit(JSONObject().put("event", "volume").put("level", volume())) }
                 "open" -> { val url = data.getString("url"); require(opensOutside(url)); startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }
+                "update" -> { val u = updates; if (u == null) fail(proxy, id, "bad") else u.ask(data.getString("what")) { reply(proxy, id, it) } }
                 else -> fail(proxy, id, "bad")
             }
         } catch (_: org.json.JSONException) { fail(proxy, id, "bad") }
           catch (_: IllegalArgumentException) { fail(proxy, id, "bad") }
           catch (_: Exception) { fail(proxy, id, "failed") }
     }
-    /** Opens the system's folder picker. Where there is none, the page is told so at once. */
-    private fun choose(id: Int, proxy: JavaScriptReplyProxy) {
+    /** Opens the system's folder picker, at a folder if one is said. Where there is none, the page is told so at once. */
+    private fun choose(id: Int, proxy: JavaScriptReplyProxy, at: Uri?) {
         if (pickerReply != null) throw IllegalStateException()
         val found = packageManager.resolveActivity(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 0)?.activityInfo?.packageName
         if (isPicker(found)) try {
             pickerReply = id to proxy
-            picker.launch(null)
+            picker.launch(at)
             return
         } catch (_: ActivityNotFoundException) { pickerReply = null }
         reply(proxy, id, JSONObject().put("path", JSONObject.NULL).put("picker", false))

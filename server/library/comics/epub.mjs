@@ -329,8 +329,12 @@ export async function openEpub(path) {
       const tocTitle = toc.find((t) => t.chapter === index)?.title || `${index + 1}`
       const html = sanitizeBookHtml(raw.toString('utf8'), {
         resolveImage(src) {
-          const resolved = resolveBookPath(baseDir, src)
-          return resolved && bookImageMime(resolved) && zip.has(resolved) ? resolved : null
+          // Some books name their files with the percent signs that others only write in the address.
+          for (const said of [src, src.replaceAll('%', '%25')]) {
+            const resolved = resolveBookPath(baseDir, said)
+            if (resolved && bookImageMime(resolved) && zip.has(resolved)) return resolved
+          }
+          return null
         },
         resolveLink(href) {
           if (href.startsWith('#')) return href

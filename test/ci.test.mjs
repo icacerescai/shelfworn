@@ -15,6 +15,16 @@ test('every part of the page checks has its runner, and every command its file',
   }
 })
 
+test('a check that is split among parts is run whole', () => {
+  const media = read('tools/media.mjs')
+  const parts = [...media.matchAll(/^await part\('(\w+)'/gm)].map(([, name]) => name)
+  const [, who = ''] = /for \(const who of [^[]*\[([^\]]+)\]/.exec(media) ?? []
+  parts.push(...who.replaceAll("'", '').split(', '))
+  assert.ok(parts.length > 4, String(parts))
+  const ran = Object.values(PARTS).flat().flatMap((command) => /tools\/media\.mjs --only (\S+)/.exec(command)?.[1].split(',') ?? [])
+  assert.deepEqual(ran.sort(), parts.sort())
+})
+
 const run = { id: 1, head_sha: 'abc', head_branch: 'main', event: 'push', status: 'completed', conclusion: 'success', run_number: 4, html_url: '' }
 const jobs = ['quick', 'all', 'apk'].map((name) => ({ name, conclusion: 'success' }))
 
@@ -38,5 +48,8 @@ test('and only when the whole of it passed', () => {
 test('no release without the checks: run on the tag, or already passed on main', () => {
   const installer = read('.github/workflows/installer.yml')
   assert.match(installer, /needs\.checks\.result == 'success' \|\| needs\.checks\.result == 'skipped' && needs\.checked\.outputs\.reuse == 'true'/)
-  assert.match(installer, /needs: \[checked, checks, windows, page, upgrade\]/)
+  // Every other job of the installer has to be right too, the update from inside among them.
+  const jobs = [...installer.replaceAll('\r', '').split('\njobs:')[1].matchAll(/^ {2}([a-z]+):$/gm)].map((m) => m[1]).filter((name) => name !== 'draft')
+  assert.deepEqual(/needs: \[(checked, [^\]]+)\]/.exec(installer)?.[1].split(', ').sort(), jobs.sort())
+  for (const name of jobs.filter((name) => name !== 'checked')) assert.match(installer, new RegExp(`needs\\.${name}\\.result == 'success'`), name)
 })

@@ -12,7 +12,7 @@ import { bestOf, lyricsIn, MOST } from './lyrics.mjs'
 import { buildModel, discsOf, foldersOf, isIn, pathKey } from './model.mjs'
 import { Away } from './online.mjs'
 import { PLAYS } from './same.mjs'
-import { findFolders, isStray, isThere, scanFolder } from './scan.mjs'
+import { findFolders, isShut, isStray, scanFolder, whyNot } from './scan.mjs'
 import { readLyrics, readPicture, readTags } from './tags.mjs'
 import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
 
@@ -20,9 +20,9 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
  * @typedef {import('./model.mjs').FileRecord} FileRecord
  * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album
  *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
- * @typedef {'cloud_only' | 'away' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
+ * @typedef {'cloud_only' | 'away' | 'closed' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
- * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
+ * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
  *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[] }[] }} Status
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
  *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about, for anything;
@@ -222,11 +222,14 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   const [SETTINGS, INDEX, FOUND, COVERS, MEDIA, SUNG] = ['settings.json', 'library.json', 'found.json', 'covers', 'media', 'lyrics'].map((name) => join(data, name))
   await mkdir(data, { recursive: true })
   const protectedFiles = new Set()
-  const protect = (/** @type {string} */ path, /** @type {unknown} */ error) => { protectedFiles.add(pathKey(path)); console.error(`Cannot preserve ${path}; leaving it unchanged`, error) }
-  const saveBackup = async (/** @type {string} */ path) => { try { await stateBackup(path) } catch (error) { protect(path, error) } }
+  /** The list of folders could not be read: until the person chooses them again, the ones it had are not taken for given up. */
+  let recovering = false
+  const protect = (/** @type {string} */ path, /** @type {unknown} */ error) => { recovering ||= path === SETTINGS; protectedFiles.add(pathKey(path)); console.error(`Cannot preserve ${path}; leaving it unchanged`, error) }
+  const saveBackup = async (/** @type {string} */ path) => { recovering ||= path === SETTINGS; try { await stateBackup(path) } catch (error) { protect(path, error) } }
   const saveState = (/** @type {string} */ path, /** @type {unknown} */ value) => protectedFiles.has(pathKey(path)) ? Promise.resolve() : save(path, value)
   const settings = await state(SETTINGS, stateRead, saveBackup, protect)
   if (settings && (('folders' in settings && (!Array.isArray(settings.folders) || settings.folders.some((/** @type {any} */ p) => typeof p !== 'string'))) || ('online' in settings && typeof settings.online !== 'boolean') || ('lookupConsent' in settings && !['pending', 'answered'].includes(settings.lookupConsent)))) await saveBackup(SETTINGS)
+  recovering ||= settings?.recovering === true
   let folders = cleanFolders(settings?.folders)
   const kept = await state(INDEX, stateRead, saveBackup, protect)
   const cleaned = Array.isArray(kept?.files) ? kept.files.map(cleanRecord).filter(Boolean) : []
@@ -238,7 +241,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   // A fresh installation records its offline default the first time it saves settings.
   let consentRecorded = !settings || Boolean(settings?.lookupConsent) || needsOnlineConsent
   let online = !needsOnlineConsent && settings?.online === true
-  const keepSettings = () => saveState(SETTINGS, { folders, online, ...(consentRecorded ? { lookupConsent: needsOnlineConsent ? 'pending' : 'answered' } : {}) })
+  const keepSettings = () => saveState(SETTINGS, { folders, online, ...(consentRecorded ? { lookupConsent: needsOnlineConsent ? 'pending' : 'answered' } : {}), ...(recovering ? { recovering } : {}) })
   // Save the pending decision before a scan can upgrade the old index.
   if (needsOnlineConsent) await keepSettings()
   if (!settings && before) {
@@ -375,7 +378,12 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     ])
     clearTimeout(enough)
   }
-  const troubleOf = (/** @type {import('./model.mjs').Track} */ { file, codec }) => /** @type {Trouble} */ (file.cloud ? 'cloud_only' : troubles.get(file.root)?.trouble === 'away' ? 'away' : !PLAYS.has(codec) ? 'format' : file.size === 0 ? 'empty_file' : file.tags?.broken ? 'unreadable' : null)
+  /** Why nothing of a folder can be opened. @param {string} root */
+  const unreachable = (root) => {
+    const trouble = troubles.get(root)?.trouble
+    return trouble === 'away' || trouble === 'closed' ? trouble : null
+  }
+  const troubleOf = (/** @type {import('./model.mjs').Track} */ { file, codec }) => /** @type {Trouble} */ (file.cloud ? 'cloud_only' : unreachable(file.root) ?? (!PLAYS.has(codec) ? 'format' : file.size === 0 ? 'empty_file' : file.tags?.broken ? 'unreadable' : null))
 
   /** Opens a file for what it says of itself. @param {FileRecord} f */
   async function readOne(f) {
@@ -422,7 +430,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       found.push(...got.files, ...was)
       count.files = before + got.files.length + was.length
       const music = found.some((f) => f.root === root && f.kind === 'audio')
-      wrong.set(root, { trouble: got.away ? 'away' : music ? null : got.closed.length ? 'closed' : 'empty', closed: got.closed.length, ...(got.skipped?.length ? { skipped: got.skipped } : {}) })
+      const shut = got.closed.some((dir) => pathKey(dir) === pathKey(root))
+      wrong.set(root, { trouble: got.away ? 'away' : shut ? 'closed' : music ? null : got.closed.length ? 'closed' : 'empty', closed: got.closed.length, ...(got.skipped?.length ? { skipped: got.skipped } : {}) })
     }
     troubles = wrong
     /** @type {FileRecord[]} */
@@ -448,8 +457,9 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       // Somebody pulled the cable: the rest of that disk is left for when it is back.
       if (some.every((f) => f.unread)) {
         for (const root of new Set(some.map((f) => f.root))) {
-          if (await isThere(root)) continue
-          wrong.set(root, { trouble: 'away', closed: 0 })
+          const why = await whyNot(root)
+          if (!why) continue
+          wrong.set(root, { trouble: why, closed: 0 })
           for (let k = toRead.length - 1; k >= i + AT_ONCE; k--) if (toRead[k].root === root) toRead.splice(k, 1)
           count.total = toRead.length
         }
@@ -478,9 +488,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   /** The bytes' own path, or why they must not be asked for: opening a file that is only in the cloud would download it. @param {FileRecord} f @returns {Promise<{ size: number, missing: string | null }>} */
   async function place(f) {
     if (f.cloud) return { size: 0, missing: 'cloud_only' }
-    if (await isStray(f.path, folders)) return { size: 0, missing: (await isThere(f.root)) ? 'file_gone' : 'away' } // it was something else when it was found
-    const info = await stat(f.path).catch(() => null)
-    if (!info) return { size: 0, missing: (await isThere(f.root)) ? 'file_gone' : 'away' }
+    const gone = async () => ({ size: 0, missing: (await whyNot(f.root)) ?? 'file_gone' })
+    if (await isStray(f.path, folders)) return gone() // it was something else when it was found
+    const info = await stat(f.path).catch((error) => /** @type {{ code?: string }} */ ({ code: error.code }))
+    if (!('size' in info)) return isShut(info.code) ? { size: 0, missing: 'closed' } : gone()
     if (info.size > 0 && info.blocks === 0 && !f.sure) return { size: 0, missing: 'cloud_only' }
     return { size: info.size, missing: null }
   }
@@ -562,14 +573,18 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     }
   }
 
+  /** The folders that were out of reach the last time they were looked at. A folder can also be `closed` and be reached: Windows lets it be seen and not gone through. @type {Set<string>} */
+  const lost = new Set()
   /** Looks whether each folder is still there: one that went says so at once, and one that is back is gone through again. */
   async function look() {
     for (const root of folders) {
-      const there = await isThere(root) // a network folder can take long to say no
+      const why = await whyNot(root) // a network folder can take long to say no
       if (phase !== 'ready' || !folders.includes(root)) return
-      const was = troubles.get(root)
-      if (!there && was?.trouble !== 'away') troubles.set(root, { trouble: 'away', closed: 0 })
-      if (there && was?.trouble === 'away') {
+      const was = troubles.get(root)?.trouble
+      if (why) {
+        lost.add(root)
+        if (was !== why) troubles.set(root, { trouble: why, closed: 0 })
+      } else if (lost.delete(root) || was === 'away') {
         troubles.delete(root)
         return refresh()
       }
@@ -1014,7 +1029,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       wakeComplete()
     },
     /** @returns {Status} */
-    status: () => ({ needsOnlineConsent, phase, ...count, discs: albums.length, version, art, online, ...howLookupsGo(), songs, folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),
+    status: () => ({ needsOnlineConsent, phase, ...count, discs: albums.length, version, art, online, ...howLookupsGo(), songs, ...(recovering ? { recovering } : {}), folders: folders.map((path) => ({ path, trouble: null, closed: 0, ...troubles.get(path) })) }),
     /** Where there may be music, to choose from. */
     find: () => find(),
     refresh,
@@ -1096,9 +1111,10 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         }
       })
     },
-    /** @param {unknown} said */
-    async setFolders(said) {
+    /** @param {unknown} said @param {boolean} [recovered] the person chose them, seeing the list */
+    async setFolders(said, recovered = false) {
       folders = cleanFolders(said)
+      if (recovered && !protectedFiles.has(pathKey(SETTINGS))) recovering = false
       await keepSettings()
       const keeps = wanted()
       files = files.filter((f) => keeps.has(pathKey(f.root)))

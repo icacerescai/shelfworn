@@ -6,7 +6,7 @@ import { createCloser } from './closer.js'
 import { createHand, pagesFor } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
-import { createPainter, roomOf } from './paint.js'
+import { clearDesk, createPainter, prepareDesk, roomOf } from './paint.js'
 import { createPace } from './pace.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST, stackFrameTime } from './stack.js'
@@ -14,7 +14,7 @@ import { fill, WORDS } from './words.js'
 
 /** @typedef {import('./book.js').Volume} Volume */
 /** @typedef {{ sound: number, light: number }} Tastes from 0 to 1 each */
-/** How it was when it was closed: the picture of the screen, and where in it the page already read and the next one are. @typedef {{ canvas: HTMLCanvasElement, at: number, rtl: boolean, before: Rect | null, after: Rect | null }} Last */
+/** How it was when it was closed: the picture of the screen, and where in it the page already read and the next one are; `seen`: whether it was on the screen yet. @typedef {{ canvas: HTMLCanvasElement, at: number, rtl: boolean, seen: boolean, before: Rect | null, after: Rect | null }} Last */
 /** @typedef {{ x: number, y: number, width: number, height: number }} Rect */
 /** The music that plays meanwhile. @typedef {{ playing: () => boolean, title: () => string, toggle: () => void }} Music */
 
@@ -28,6 +28,9 @@ const BAR = 3500 // milliseconds that the bar stays
 const UPSIDE = 1.12 // how much wider than tall a screen is to show two pages
 /** What this device can do is known once, and holds for the next volume. */
 const pace = createPace()
+const smooth = () => devicePixelRatio < 2
+/** A book may be opened soon, or none will. @param {boolean} soon */
+export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
 
 /**
  * @param {{
@@ -47,7 +50,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     e.append(...inside)
     return e
   }
-  const canvas = document.createElement('canvas')
+  const painter = createPainter({
+    smooth: smooth(), layers: roomFor(volume.pages),
+    back: () => {
+      pages.forget()
+      want()
+    }
+  })
+  const { canvas } = painter
   const number = make('output', { className: 'reader-number', hidden: true })
   const note = make('p', { className: 'reader-note', hidden: true })
   const root = make('section', { className: 'reader', tabIndex: -1 }, canvas, number, note)
@@ -74,17 +84,11 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   let going = 1
   let handled = false
   let lasted = 0.016
+  /** `first`: there is no page to read yet. The reader is not seen, and nothing is done with it but to go back. */
   let [first, ended] = [true, false]
   /** The question of which way it is read, while it is on the screen. @type {HTMLElement | null} */
   let asks = null
 
-  const painter = createPainter(canvas, {
-    smooth: devicePixelRatio < 2, layers: roomFor(volume.pages),
-    back: () => {
-      pages.forget()
-      want()
-    }
-  })
   const pages = createPages({
     pages: volume.pages, picture: (n) => picture(volume.id, n), painter, worker, smalls,
     idle: () => !frame && !stack.held(),
@@ -160,11 +164,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     return { left: Math.min(...ends), right: Math.max(...ends), top, bottom: top + h }
   }
 
-  /** What is printed on one side of a sheet. @param {number | null} n @param {boolean} turned the side already read @param {{ width: number, height: number }} sheet @param {boolean} [inAir] @returns {import('./paint.js').Side | null} */
-  function sideOf(n, turned, sheet, inAir = false) {
+  /** Where the fore-edge left the book, until it goes on from there. @type {number | null} */
+  let leftAt = null
+  /** What is printed on one side of a sheet. @param {number | null} n @param {boolean} turned the side already read @param {{ width: number, height: number }} sheet @returns {import('./paint.js').Side | null} */
+  function sideOf(n, turned, sheet) {
     if (n === null) return null
-    // One that goes by too fast to be read, before its own is ready, looks like its neighbour and not like nothing.
-    const print = pages.print(n) ?? (inAir && stack.fanning() ? pages.near(n) : null)
+    // One that goes by too fast to be read, before its own is ready, looks like its neighbour and not like nothing: in the
+    // air, lying under those, and where they stop until its own comes.
+    const print = pages.print(n) ?? (leftAt !== null && !pages.failed(n) ? pages.near(n) : null)
     if (!print) {
       if (!first) blank++
       return null
@@ -184,13 +191,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const sides = sheets.map(({ index }) => sidesOf(openings, index))
     const at = layout()
     const place = stack.turned()
+    if (stack.fanning()) leftAt = stack.place()
+    else if (stack.place() !== leftAt) leftAt = null
     /** @type {import('./paint.js').Leaf[]} */
     const leaves = []
     sheets.forEach((sheet, i) => {
       if (!two && sheet.edge <= -1) return
-      const inAir = Math.abs(sheet.edge) < 1
-      const front = sideOf(sides[i].front, false, at, inAir)
-      const back = two ? sideOf(sides[i].back, true, at, inAir) : null
+      const front = sideOf(sides[i].front, false, at)
+      const back = two ? sideOf(sides[i].back, true, at) : null
       leaves.push({ ...sheet, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
     })
     const { extras, part } = pace.now()
@@ -301,8 +309,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (box.width === width && box.height === height && density === dots) return
     ;[width, height, dots] = [box.width, box.height, density]
     const was = firstOf(now())
-    canvas.width = Math.round(width * dots)
-    canvas.height = Math.round(height * dots)
+    // It may still have the size it had for the last book, and to be given one is to be made again.
+    const [w, h] = [Math.round(width * dots), Math.round(height * dots)]
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
     two = width > height * UPSIDE
     openings = openingsOf(volume.pages, { two, wide, from: was })
     stack.set(openings.length, openingWith(openings, was))
@@ -319,6 +328,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   /** @param {number} to 1 for the next one, -1 for the one before */
   function turn(to) {
+    if (first) return
     awaited = null
     catchUp()
     closer.back(still())
@@ -334,6 +344,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   let awaited = null
   /** Straight to a page, once there is something of it to show: until then the one that is read stays. @param {number} page */
   function goTo(page) {
+    if (first) return
     catchUp()
     awaited = null
     const i = openingWith(openings, Math.min(volume.pages - 1, Math.max(0, page)))
@@ -390,7 +401,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const { width: w, height: h, top, spine } = layout()
     const rect = (/** @type {number | null} */ n, /** @type {number} */ side) => (n === null ? null : { x: two ? Math.min(spine, spine + side * w) : bounds().left, y: top, width: w, height: h })
     try {
-      closed({ canvas, at: kept, rtl: way < 0, before: two ? rect(now().before, -way) : null, after: rect(now().after, way) })
+      closed({ canvas, at: kept, rtl: way < 0, seen: root.classList.contains('open'), before: two ? rect(now().before, -way) : null, after: rect(now().after, way) })
     } finally {
       end()
     }
@@ -486,12 +497,17 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const on = (/** @type {EventTarget} */ what, /** @type {string} */ type, /** @type {(e: any) => void} */ act, options = {}) => what.addEventListener(type, act, { signal: quit.signal, ...options })
   const touch = (/** @type {PointerEvent} */ e) => ({ id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, mouse: e.pointerType === 'mouse' })
   on(canvas, 'pointerdown', (e) => {
-    if (e.button) return
+    if (e.button || first) return
     try { canvas.setPointerCapture(e.pointerId) } catch { /* it is already up */ }
     paper.ready()
     hand.down(touch(e))
   })
-  on(canvas, 'pointermove', (e) => hand.move(touch(e)))
+  // It comes once for each picture, with the last place: when pictures are late, a quick finger would seem slow, or the other
+  // way about, and more or fewer pages would go by than it asked for. Where it was in between comes along, except away from the PC.
+  on(canvas, 'pointermove', (e) => {
+    const all = e.getCoalescedEvents?.() ?? []
+    for (const each of all.length ? all : [e]) hand.move(touch(each))
+  })
   on(canvas, 'pointerup', (e) => hand.up(touch(e)))
   on(canvas, 'pointercancel', (e) => hand.cancel(e.pointerId))
   on(canvas, 'contextmenu', (e) => e.preventDefault())
@@ -500,6 +516,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   on(root, 'wheel', (e) => {
     if (bar.root.contains(e.target)) return
     e.preventDefault()
+    if (first) return
     const lines = (e.deltaY || e.deltaX) * (e.deltaMode ? 40 : 1)
     if (e.ctrlKey) {
       closer.by(Math.exp(-lines * 0.004), e.clientX * dots, e.clientY * dots)
@@ -526,7 +543,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     } else turn(dx ? -dx * way : -dy)
   }
   function back() {
-    if (bar.shown()) bar.go()
+    if (first) shut()
+    else if (bar.shown()) bar.go()
     else if (closer.closer()) {
       closer.back()
       wake()
@@ -544,6 +562,12 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   })
   on(window, 'keydown', (e) => {
     if (e.altKey || e.metaKey || e.ctrlKey) return
+    if (first && keys[e.key] !== back) {
+      // What is not seen has no use for it, and neither has the shelf under it.
+      if (!(e.key in keys)) return
+      e.preventDefault()
+      return e.stopImmediatePropagation()
+    }
     if (asks?.contains(document.activeElement) && ['ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(e.key)) {
       if (e.key.startsWith('Arrow')) asks.querySelectorAll('button')[e.key === 'ArrowLeft' ? 0 : 1].focus()
       return
@@ -566,9 +590,12 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const buttons = pad.buttons.map((b) => b.pressed)
     const was = pressed
     pressed = buttons
-    const dt = Math.min(0.05, (time - read) / 1000)
+    // All of the time that went by, also when pictures take long: a slow device would go by slower than it is told to. Only
+    // so much, for one that was not looked at meanwhile.
+    const dt = Math.min(0.5, (time - read) / 1000)
     read = time
     const hit = (/** @type {number} */ i) => buttons[i] && !was[i]
+    if (first) return hit(1) ? back() : undefined
     for (const i of repeater.read(buttons, pad.axes, time)) {
       const where = /** @type {const} */ (['up', 'down', 'left', 'right'])[i - 12]
       if (asks && i > 13) asks.querySelectorAll('button')[i - 14].focus()
@@ -586,11 +613,13 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     // The triggers are the thumb on the fore-edge: the harder, the faster.
     const push = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0)
     if (Math.abs(push) > 0.08) {
+      // Of the picture in which it is first seen down, who knows how long it was.
+      const pushed = thumb ? dt : Math.min(0.05, dt)
       if (!thumb) stack.touchEdge()
       thumb = true
       going = Math.sign(push)
       number.hidden = false
-      stack.slide(Math.sign(push) * (Math.abs(push) * 0.4 + push * push * openings.length * 0.4) * dt * 6)
+      stack.slide(Math.sign(push) * (Math.abs(push) * 0.4 + push * push * openings.length * 0.4) * pushed * 6)
       wake()
     } else if (thumb) {
       thumb = false

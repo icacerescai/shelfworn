@@ -1,30 +1,45 @@
 // Shelfworn as a program of its own: the server, for this PC only, and a window that shows its page.
 // The page is like any web page: it has no Node, runs in its sandbox, and can go nowhere else.
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell } from 'electron'
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp, KEY } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
-import { dataFolder, openLibrary } from '../server/library/library.mjs'
+import { dataFolder, openLibrary, saveBytes } from '../server/library/library.mjs'
 import { createLrclib } from '../server/library/lrclib.mjs'
+import { namePlaces } from '../server/library/model.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { opensOutside } from '../src/links.js'
 import { fallenPage, tooMany } from './fallen.mjs'
+import { followHome, namesOf, portableAt, PORTABLE_PORTS } from './portable.mjs'
+import { createUpdater } from './updater.mjs'
 import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
 
 /** The first free one of these, always the same on most PCs: the page remembers the volume and the language by its address. */
 const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
+const PORTABLE = portableAt(process.execPath, process.env)
 /** @type {string | null} */
 let BUILD = null
-try { BUILD = buildIdentity(JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).shelfwornBuild) } catch { /* ordinary builds have no test id */ }
-const DATA = BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
+/** Where it looks for a newer one, and whose signature it believes. One without it does not look. @type {import('./updater.mjs').Source | null} */
+let UPDATES = null
+try {
+  const about = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
+  BUILD = buildIdentity(about.shelfwornBuild)
+  UPDATES = about.shelfwornUpdates ?? null
+} catch { /* ordinary builds have no test id */ }
+const DATA = PORTABLE && !process.env.SHELFWORN_DATA ? PORTABLE.data : BUILD && !process.env.SHELFWORN_DATA ? join(process.env.LOCALAPPDATA || process.env.HOME || '.', testDataName(process.env, BUILD)) : dataFolder()
 /** For the tools: nothing is heard, and the window is beyond every screen. One that is not shown at all draws once a second. */
 const HIDDEN = Boolean(process.env.SHELFWORN_HIDDEN)
 
-app.setAppUserModelId(BUILD ? 'dev.shelfworn.test' : 'dev.shelfworn.app')
+app.setAppUserModelId(BUILD ? 'dev.shelfworn.test' : PORTABLE ? 'dev.shelfworn.portable' : 'dev.shelfworn.app')
 app.setPath('userData', join(DATA, 'window'))
+/** On a USB stick or over a network, as its launcher says. A stick takes up to a second for each small write, and Chromium's caches are most of them: the music waited behind. From a disk of the PC they stay, because the reader moves better with them. */
+const SLOW = Boolean(PORTABLE && process.env.SHELFWORN_SLOW)
+if (SLOW) for (const cache of ['disable-http-cache', 'disable-gpu-shader-disk-cache']) app.commandLine.appendSwitch(cache)
 // On a laptop with two cards pages are drawn by the slow one unless they ask.
 if (!app.commandLine.hasSwitch('force_low_power_gpu')) app.commandLine.appendSwitch('force_high_performance_gpu')
 // A page whose card fell twice is otherwise left without 3D, black, until the program is opened again.
@@ -35,10 +50,32 @@ ipcMain.on('shelfworn:version', (event) => { event.returnValue = appVersion(app)
 ipcMain.on('shelfworn:build', (event) => { event.returnValue = BUILD })
 ipcMain.on('shelfworn:quit', () => app.quit())
 
+/** What is opened once nothing of this one is left. @type {{ file: string, args: string[] } | null} */
+let next = null
+/** Only for one that was installed, or a portable: over any other copy there is nothing to put. */
+const updater = UPDATES && (PORTABLE || existsSync(join(dirname(process.execPath), 'Uninstall Shelfworn.exe'))) ? createUpdater({
+  source: UPDATES, version: appVersion(app), kind: PORTABLE ? 'portable' : 'setup', folder: join(DATA, 'window', 'update'), launcher: PORTABLE?.launcher,
+  // Apart from the page's, which can go nowhere but to its own server.
+  fetch: (url, how) => session.fromPartition('updates').fetch(String(url), how),
+  leave(then) { next = { ...then, args: PORTABLE && HIDDEN ? ['/S'] : then.args }; app.quit() },
+  say: (told) => { if (window && !window.isDestroyed()) window.webContents.send('shelfworn:update', told) }
+}) : null
+ipcMain.on('shelfworn:updates', (event) => { event.returnValue = updater !== null })
+if (updater) {
+  ipcMain.handle('shelfworn:update', (_, /** @type {string} */ what) => {
+    // The page does not let it be pressed while something sounds. Here it is known for certain.
+    if (what === 'install' && !window?.webContents.isCurrentlyAudible()) return updater.install()
+    if (what === 'look' || what === 'download' || what === 'daily' || what === 'skip') return updater[what]()
+    return what === 'on' || what === 'off' ? updater.turn(what === 'on') : updater.state()
+  })
+  // After what the library had to write: the installer ends whatever it finds open.
+  app.on('quit', () => { if (next) spawn(next.file, next.args, { detached: true, stdio: 'ignore', cwd: PORTABLE ? dirname(next.file) : tmpdir() }).unref() })
+}
+
 /** @type {BrowserWindow | undefined} */
 let window
 let quitting = false
-/** Writes what the library still has to; there is none until it opens. @type {(() => Promise<void>) | null} */
+/** Writes what the library still has to, and removes the pages unpacked for a while; there is none until they open. @type {(() => Promise<unknown>) | null} */
 let settle = null
 /** `asked`: it is being written; `done`: nothing holds the app any more. */
 const parting = { asked: false, done: false }
@@ -48,7 +85,7 @@ app.on('before-quit', (event) => {
   event.preventDefault()
   if (parting.asked) return
   parting.asked = true
-  void settle().catch(console.error).then(() => {
+  void settle().catch(console.error).then(() => updater?.written()).then(() => {
     parting.done = true
     app.quit()
   })
@@ -56,7 +93,7 @@ app.on('before-quit', (event) => {
 
 /** @param {import('node:http').Server} server @returns {Promise<string>} its address */
 async function listen(server) {
-  for (const port of PORTS) {
+  for (const port of PORTABLE ? PORTABLE_PORTS : PORTS) {
     const open = await new Promise((resolve) => {
       server.once('error', () => resolve(false))
       server.listen(port, '127.0.0.1', () => resolve(true))
@@ -74,10 +111,20 @@ async function choose(title) {
 }
 
 async function start() {
+  // Neither what is left of an update nor another place is worth not opening for.
+  await updater?.settle().catch(console.error)
+  if (PORTABLE) {
+    const { home } = PORTABLE
+    namePlaces(await followHome(DATA, home, (path, text) => saveBytes(path, Buffer.from(text))).catch((error) => {
+      console.error(error)
+      return namesOf({ home })
+    }))
+  }
   // Somebody who had B-Side already said where the music is.
-  const library = await openLibrary({ data: DATA, before: BUILD ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
+  const library = await openLibrary({ data: DATA, before: BUILD || PORTABLE ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
   settle = () => library.settle()
   const comics = await openComics({ data: DATA })
+  settle = () => Promise.all([library.settle(), comics.close()])
   // Another one each time, and only this window has it.
   const key = randomBytes(32).toString('base64url')
   const address = await listen(createApp(library, { library, comics, choose, key }))
@@ -97,7 +144,7 @@ async function start() {
   window = new BrowserWindow({
     width: Math.round(Math.min(width * 0.9, 1600)), height: Math.round(Math.min(height * 0.9, 1000)), minWidth: 480, minHeight: 360,
     title: 'Shelfworn', backgroundColor: '#000000', show: false, autoHideMenuBar: true, ...(HIDDEN ? { x: -30000, y: -30000, skipTaskbar: true, focusable: false } : {}),
-    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', ...(SLOW ? { v8CacheOptions: 'none' } : {}) }
   })
   if (HIDDEN) {
     window.webContents.setAudioMuted(true)

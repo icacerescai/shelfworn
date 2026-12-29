@@ -10,6 +10,8 @@
 
 const NAME = 'prints'
 const SMALL = 'glimpses'
+/** Milliseconds until it is taken for one that will not open. Chrome can take many times as long to say that it did, and no print would come meanwhile. */
+const OPENS = 3000
 /** @template T @param {IDBRequest<T>} asked @returns {Promise<T>} */
 const answer = (asked) => new Promise((resolve, reject) => {
   asked.onsuccess = () => resolve(asked.result)
@@ -20,7 +22,7 @@ const opened = {}
 function open(name = NAME) {
   const asked = indexedDB.open(name, 1)
   asked.onupgradeneeded = () => asked.result.createObjectStore(name)
-  return answer(asked)
+  return Promise.race([answer(asked), new Promise((_, reject) => setTimeout(reject, OPENS, new Error(`${name} does not open`)))])
 }
 /** @param {IDBTransactionMode} mode */
 const shelf = async (mode, name = NAME) => (await (opened[name] ??= open(name))).transaction(name, mode).objectStore(name)

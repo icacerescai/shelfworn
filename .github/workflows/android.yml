@@ -15,13 +15,21 @@ on:
         description: Only the tests on a telephone, with the sound measured to the hundredth of a second.
         type: boolean
         default: false
+      folder:
+        description: Only the permission of the folder, over the published versions.
+        type: boolean
+        default: false
+      qa:
+        description: Only what goes wrong with a large collection, a large book, no memory, no space and other sounds.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: ${{ !inputs.fine }}
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -55,8 +63,51 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Updating from inside the app: two debug builds, with a key of this run only.
+  inside:
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Two versions, and the newer one with another certificate
+        run: |
+          at=stages/android-update
+          node tools/android-update.mjs --prepare $at
+          for which in older newer; do
+            mapfile -t says < $at/$which.txt
+            (cd android && ./gradlew --console=plain :app:assembleDebug "${says[@]}")
+            cp android/app/build/outputs/apk/debug/app-debug.apk $at/$which.apk
+          done
+          key="$RUNNER_TEMP/other.p12" pass=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias other -keyalg RSA -keysize 2048 -validity 2 -dname CN=other
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out $at/other.apk $at/newer.apk
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - run: node tools/android-update.mjs stages/android-update
+      - name: What the machine says, after a failure
+        if: ${{ failure() }}
+        run: bash android/telephone.sh why
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-update
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Its Kotlin half, on a telephone.
   native:
+    if: ${{ !inputs.folder && !inputs.qa }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -79,8 +130,9 @@ jobs:
         timeout-minutes: 8
         run: bash android/telephone.sh ready
       - name: The tests of its Android half
-        working-directory: android
-        run: ./gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.fine=${{ inputs.fine == true }}
+        run: |
+          tests() { (cd android && ./gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.fine=${{ inputs.fine == true }}); }
+          tests || { bash android/telephone.sh again && tests; }
       - name: What was measured
         if: ${{ always() }}
         run: |
@@ -103,7 +155,7 @@ jobs:
   # The app itself, as people will have it but for the key, which is of this run only and goes nowhere: from the first folder,
   # with many discs, and all that is heard, with a few. And put over the version people have.
   walk:
-    if: ${{ !inputs.fine }}
+    if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
     strategy:
       fail-fast: false
       matrix:
@@ -113,6 +165,7 @@ jobs:
           - { part: update, discs: 30, over: v0.3.1-android }
           - { part: update, discs: 30, over: v0.3.2-apk }
           - { part: update, discs: 30, over: v0.5.0-apk }
+          - { part: update, discs: 30, over: v0.5.1-apk }
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -125,9 +178,10 @@ jobs:
         run: bash android/telephone.sh start
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/gradle
+      # Its lint is that of the job `build`, over the same files.
       - name: Build
         working-directory: android
-        run: ./gradlew --console=plain :app:assembleRelease
+        run: ./gradlew --console=plain :app:assembleRelease -x lintVitalRelease
       - name: What the APK for people is
         run: node tools/android-apk.mjs android/app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Wait for the telephone
@@ -151,7 +205,8 @@ jobs:
             sign "$PUBLISHED" "$RUNNER_TEMP/before.apk"
             set -- --over "$RUNNER_TEMP/before.apk"
           fi
-          node tools/android-device.mjs --app dev.shelfworn.app --part ${{ matrix.part }} --discs ${{ matrix.discs }} "$@" "$RUNNER_TEMP/release.apk"
+          walk() { node tools/android-device.mjs --app dev.shelfworn.app --part ${{ matrix.part }} --discs ${{ matrix.discs }} "$@" "$RUNNER_TEMP/release.apk"; }
+          walk "$@" || { bash android/telephone.sh again && walk "$@"; }
       - name: What the machine says, after a failure
         if: ${{ failure() }}
         run: bash android/telephone.sh why
@@ -167,6 +222,145 @@ jobs:
         if: ${{ always() }}
         with:
           name: android-device-${{ matrix.part }}${{ matrix.over && format('-{0}', matrix.over) }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What can take the permission of the folder away, with the two published versions as people have them, key and all.
+  folder:
+    if: ${{ inputs.folder }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { losing: update, android: 36 }
+          - { losing: moves, android: 36 }
+          - { losing: again, android: 36 }
+          - { losing: kept-first, android: 36 }
+          - { losing: lost-first, android: 36 }
+    env: { ANDROID: '${{ matrix.android }}' }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Another app of ours, to come and go
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleTrial
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - uses: ./.github/actions/published
+        id: before
+        with: { release: v0.5.0-apk }
+      - uses: ./.github/actions/published
+        id: after
+        with: { release: v0.5.1-apk }
+      - name: The permission of the folder
+        env: { BEFORE: '${{ steps.before.outputs.path }}', AFTER: '${{ steps.after.outputs.path }}' }
+        run: |
+          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$RUNNER_TEMP/trial.apk" android/app/build/outputs/apk/trial/app-trial-unsigned.apk
+          node tools/android-device.mjs --app dev.shelfworn.app --part folder --losing ${{ matrix.losing }} --discs 10 --over "$BEFORE" --other "$RUNNER_TEMP/trial.apk" "$AFTER"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-device-folder-${{ matrix.losing }}-${{ matrix.android }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The same on Android 11, where a telephone lost it: its emulator has a WebView too old for the page, so without it.
+  folder-11:
+    if: ${{ inputs.folder }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: { ANDROID: '30' }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - name: Chosen, updated, and turned off and on
+        run: |
+          adb=$ANDROID_HOME/platform-tools/adb apk=android/app/build/outputs/apk
+          tries() { "$adb" shell am instrument -w "$@" dev.shelfworn.app.debug.test/androidx.test.runner.AndroidJUnitRunner | tee shots/said.txt; grep -q '^OK (1 test)' shots/said.txt; }
+          "$adb" install -r "$apk/debug/app-debug.apk"
+          "$adb" install -r "$apk/androidTest/debug/app-debug-androidTest.apk"
+          tries -e leave true -e class dev.shelfworn.android.PermissionTest#aFolderChosenAgainIsKeptForGoodAgain
+          sleep 12
+          "$adb" install -r "$apk/debug/app-debug.apk"
+          "$adb" shell dumpsys activity permissions | grep -A4 externalstorage || true
+          tries -e before true -e class dev.shelfworn.android.PermissionTest#whatWasChosenBeforeIsStillKept
+          "$adb" reboot
+          "$adb" wait-for-device
+          until [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+          sleep 15
+          tries -e before true -e class dev.shelfworn.android.PermissionTest#whatWasChosenBeforeIsStillKept
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-folder-11
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What a telephone does to the app when things are not as they should be. It takes long, and is asked for by hand.
+  qa:
+    if: ${{ inputs.qa }}
+    strategy:
+      fail-fast: false
+      matrix: { part: [shuffle, book, folders, low, sound, bars] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.ffmpeg, key: ffmpeg-ubuntu-24.04 }
+      - name: Start a telephone
+        timeout-minutes: 6
+        run: bash android/telephone.sh start
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Build
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleRelease
+      - name: Wait for the telephone
+        timeout-minutes: 8
+        run: bash android/telephone.sh ready
+      - name: What goes wrong
+        run: |
+          key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$RUNNER_TEMP/release.apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          node tools/android-qa.mjs --part ${{ matrix.part }} "$RUNNER_TEMP/release.apk"
+      - name: What the machine says, after a failure
+        if: ${{ failure() }}
+        run: bash android/telephone.sh why
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: android-qa-${{ matrix.part }}
           path: shots/
           if-no-files-found: ignore
           retention-days: 14

@@ -34,7 +34,7 @@ const shared = { bundle: true, format: 'esm', target: 'chrome111', minify: true,
 export const bundleLibrary = (entry, outfile) => build({ ...shared, entryPoints: [entry], outfile, plugins: [node], inject: [join(HERE, 'node/globals.js')] })
 
 /** Where the page asks for one of these, it gets the telephone's own. */
-const SEAMS = { './players/player.js': 'player.js', './quality.js': 'quality.js', './words.js': 'words.js', './keys.js': 'gestures.js' }
+const SEAMS = { './players/player.js': 'player.js', './quality.js': 'quality.js', './words.js': 'words.js', './gestures.js': 'gestures.js' }
 /** @type {import('esbuild').Plugin} */
 const seams = {
   name: 'seams',
@@ -89,6 +89,9 @@ function swap(text, what, to) {
   return text.replace(what, () => to)
 }
 
+/** What that build of pdf.js calls and does not bring: Chrome has it from 119, and the app is for 111 and later. The page and the worker each need it. */
+export const RESOLVERS = 'Promise.withResolvers??=function(){let a,b;const promise=new this((c,d)=>{a=c;b=d});return{promise,resolve:a,reject:b}};\n'
+
 /** Makes the whole page in a folder, which is emptied first. @param {string} to @returns {Promise<string[]>} the packages that went in it */
 export async function buildPage(to) {
   await rm(to, { recursive: true, force: true })
@@ -99,7 +102,7 @@ export async function buildPage(to) {
   await mkdir(join(to, 'vendor/pdfjs/wasm'), { recursive: true })
   await cp(join(ROOT, 'server/library/comics/vendor/shelfworn-archive.wasm'), join(to, 'vendor/shelfworn-archive.wasm'))
   // The build for browsers that are behind: a phone's WebView can be, and on Android 8 and 9 it goes no further than 138.
-  for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await cp(join(ROOT, 'node_modules/pdfjs-dist/legacy/build', f), join(to, 'vendor/pdfjs/build', f))
+  for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await writeFile(join(to, 'vendor/pdfjs/build', f), RESOLVERS + await readFile(join(ROOT, 'node_modules/pdfjs-dist/legacy/build', f), 'utf8'))
   for (const f of ['openjpeg.wasm', 'jbig2.wasm', 'qcms_bg.wasm']) await cp(join(ROOT, 'node_modules/pdfjs-dist/wasm', f), join(to, 'vendor/pdfjs/wasm', f))
   await cp(join(ROOT, 'node_modules/pdfjs-dist/standard_fonts'), join(to, 'vendor/pdfjs/standard_fonts'), { recursive: true })
   await cp(join(ROOT, 'src/reader/reader.css'), join(to, 'src/reader/reader.css'))

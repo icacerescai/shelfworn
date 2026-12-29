@@ -127,11 +127,16 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       if (records.some((r) => r.attributeName && /** @type {Element} */ (r.target).getAttribute(r.attributeName) !== r.oldValue)) stir()
     })
   ]
-  // Opening the menu changes the opacity of the controls behind it.
-  for (const e of [document.body, ...document.querySelectorAll(`${PIECES}, #close-up, #menu`)]) {
+  // What opens over the controls, or needs their room, changes their opacity (style.css): some of it comes to the page later.
+  const watched = `${PIECES}, #close-up, #menu, #help, #lyrics`
+  const watch = (/** @type {Element} */ e) => {
     states.observe(e, { attributes: true, attributeFilter: ['class', 'open', 'hidden'], attributeOldValue: true })
     if (e !== document.body) sizes.observe(e)
   }
+  for (const e of [document.body, ...document.querySelectorAll(watched)]) watch(e)
+  new MutationObserver((records) => {
+    for (const { addedNodes } of records) for (const e of addedNodes) if (e instanceof Element && e.matches(watched)) watch(e)
+  }).observe(document.body, { childList: true })
   addEventListener('resize', stir)
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || still.matches || hidden()) return
@@ -146,8 +151,8 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     const pieces = [...document.querySelectorAll(PIECES)].flatMap((e) => {
       const r = e.classList.contains('word') ? null : e.getBoundingClientRect()
       if (!r?.width) return []
-      const { opacity, borderTopLeftRadius } = getComputedStyle(e)
-      const there = Number(opacity) * (e.parentElement?.id === 'close-up' ? Number(getComputedStyle(e.parentElement).opacity) : 1)
+      const { opacity, visibility, borderTopLeftRadius } = getComputedStyle(e)
+      const there = (visibility === 'hidden' ? 0 : Number(opacity)) * (e.parentElement?.id === 'close-up' ? Number(getComputedStyle(e.parentElement).opacity) : 1)
       if (there < 0.004) return []
       const [w, h] = [(r.width / 2) * k, (r.height / 2) * k]
       return { x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: e instanceof HTMLDialogElement ? SMOKE.panel : SMOKE.bar }

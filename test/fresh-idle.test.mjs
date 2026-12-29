@@ -95,6 +95,8 @@ function installPage() {
       observers.add(this)
     }
     observe(/** @type {any} */ target, /** @type {MutationObserverInit} */ opts = {}) {
+      // As in a browser: one that asks for attributes in no way is told of none.
+      if (!opts.attributes && !opts.attributeFilter && !opts.attributeOldValue) return
       this.targets.set(target, { filter: opts.attributeFilter ? new Set(opts.attributeFilter) : null, old: Boolean(opts.attributeOldValue) })
     }
     disconnect() { this.targets.clear(); observers.delete(this) }
@@ -236,7 +238,7 @@ function installPage() {
     ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
-  for (const id of ['menu', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
+  for (const id of ['menu', 'settings', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
   // Matches public/index.html: #fresh starts hidden before watchLibrary() runs.
   byId.get('fresh').attrs.set('hidden', '')
   byId.get('close-up').attrs.set('hidden', '')
@@ -420,7 +422,7 @@ test('idle shelf #fresh polling causes zero glass stirs or redraws, and hidden p
                 return {
                   renderer: globalThis.__A1_HOOKS.renderer,
                   card: 'Test', modest: true,
-                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,

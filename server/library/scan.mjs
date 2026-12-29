@@ -106,7 +106,11 @@ export async function isStray(path, folders, { read = readlink, real: locate = r
   return !(await homesOf(folders, read, locate)).some((home) => isIn(pathKey(target), home))
 }
 
-export const isThere = (/** @type {string} */ path) => access(path).then(() => true, () => false)
+/** Whether an error says that something is there and nobody is let in, which is not that it is gone. @param {string | undefined} code */
+export const isShut = (code) => code === 'EACCES' || code === 'EPERM'
+/** Why a folder cannot be reached, or null when it can. @param {string} path @returns {Promise<'away' | 'closed' | null>} */
+export const whyNot = (path) => access(path).then(() => null, (error) => (isShut(error.code) ? 'closed' : 'away'))
+export const isThere = async (/** @type {string} */ path) => (await whyNot(path)) !== 'away'
 
 /**
  * Goes through a folder and those inside it, some at a time, each one once by where it really is: a link to

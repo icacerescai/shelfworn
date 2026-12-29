@@ -3,7 +3,7 @@
 // compressed entry into Shelfworn's streaming libarchive 3.8.12 WASM, and streams large solid volumes once into a bounded temp cache.
 import { open, stat } from 'node:fs/promises'
 import { decodeName, fail, isInfo, isSafePath, LIMITS, ordered, PICTURE, range, skipped } from './common.mjs'
-import { ensureUnpackedArchive, hasCachedArchive, SOLID_INLINE_LIMIT } from './unpack-cache.mjs'
+import { assertFits, hasCachedArchive, readUnpacked, SOLID_INLINE_LIMIT } from './unpack-cache.mjs'
 import { extractFromBuffer } from './wasm-archive.mjs'
 
 const RAR4_SIG = Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])
@@ -44,6 +44,7 @@ async function scanRar5(fh, size) {
   const allFiles = []
 
   while (pos + 7 <= size) {
+    if (++count > LIMITS.entries) fail('too_many_entries') // of any kind: each has to be read to reach the next
     const probeLen = Math.min(512, size - pos)
     const probe = await range(fh, pos, probeLen)
     const hs = readVint(probe, 4)
@@ -71,7 +72,6 @@ async function scanRar5(fh, size) {
       archiveSolid = Boolean(aFlags.val & 0x0004)
       mainBlock = { pos, len: blockLen }
     } else if (hType.val === 2) {
-      if (++count > LIMITS.entries) fail('too_many_entries')
       if (hFlags.val & 0x0008 || hFlags.val & 0x0010) fail('unsupported_archive') // Split before/after
       const fFlags = readVint(hdr, p); p = fFlags.next
       const unpSize = readVint(hdr, p); p = unpSize.next
@@ -135,6 +135,7 @@ async function scanRar4(fh, size) {
   const allFiles = []
 
   while (pos + 7 <= size) {
+    if (++count > LIMITS.entries) fail('too_many_entries') // of any kind: each has to be read to reach the next
     const probeLen = Math.min(512, size - pos)
     const probe = await range(fh, pos, probeLen)
     const hType = probe[2]
@@ -150,7 +151,6 @@ async function scanRar4(fh, size) {
       archiveSolid = Boolean(hFlags & 0x0008)
       mainBlock = { pos, len: hSize }
     } else if (hType === 0x74) {
-      if (++count > LIMITS.entries) fail('too_many_entries')
       if (hSize < 32) fail('invalid_archive')
       if (hFlags & 0x0004) fail('encrypted') // LHD_PASSWORD
       if (hFlags & 0x0001 || hFlags & 0x0002) fail('unsupported_archive') // LHD_SPLIT_BEFORE / AFTER
@@ -226,15 +226,19 @@ export async function openRar(path) {
   const wanted = new Map()
   pages.forEach((p, idx) => wanted.set(p.name, { slot: `p${idx}`, most: LIMITS.page }))
   if (info) wanted.set(info.name, { slot: 'meta', most: LIMITS.xml })
-  const declaredTotal = pages.reduce((s, p) => s + p.unpacked, 0) + (info?.unpacked ?? 0)
+  /** @type {import('./unpack-cache.mjs').Unpackable} */
+  const volume = { path, size: infoStat.size, mtime: infoStat.mtimeMs, wanted, total: pages.reduce((s, p) => s + p.unpacked, 0) + (info?.unpacked ?? 0) }
+
+  let reset = scan.allFiles[0].pos
+  /** Where the files each one is unpacked after begin: at itself, unless it is solid. */
+  const starts = scan.allFiles.map((file) => (reset = file.solid ? reset : file.pos))
+  const spanOf = (/** @type {RarEntry} */ entry) => entry.pos + entry.len - starts[entry.index]
+  if (pages.some((page) => page.solid && spanOf(page) > SOLID_INLINE_LIMIT)) assertFits(volume)
 
   /** Extracts one entry by slicing ONLY that entry (non-solid), small solid chain, or bounded streaming temp cache. @param {RarEntry} entry @param {string} slot @param {number} most */
   async function readEntry(entry, slot, most) {
     if (entry.unpacked > most) fail(most === LIMITS.xml ? 'metadata_too_large' : 'page_too_large')
-    if (entry.solid && await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs)) {
-      const cached = await ensureUnpackedArchive(path, infoStat.size, infoStat.mtimeMs, wanted, declaredTotal)
-      return cached.read(slot, most)
-    }
+    if (entry.solid && await hasCachedArchive(path, infoStat.size, infoStat.mtimeMs)) return readUnpacked(volume, slot, most)
     const file = await open(path, 'r')
     try {
       const sig = scan.version === 5 ? RAR5_SIG : RAR4_SIG
@@ -248,16 +252,9 @@ export async function openRar(path) {
         return await extractFromBuffer(slice, null, most)
       }
 
-      // Solid entry: walk back to the nearest non-solid reset entry (or entry 0).
-      let startIdx = entry.index
-      while (startIdx > 0 && scan.allFiles[startIdx].solid) startIdx--
-      const fromPos = scan.allFiles[startIdx].pos
-      const spanLen = (entry.pos + entry.len) - fromPos
-      if (spanLen > SOLID_INLINE_LIMIT) {
-        const cached = await ensureUnpackedArchive(path, infoStat.size, infoStat.mtimeMs, wanted, declaredTotal)
-        return cached.read(slot, most)
-      }
-      const spanBuf = await range(file, fromPos, spanLen)
+      // Solid entry: from the nearest non-solid reset entry (or entry 0).
+      if (spanOf(entry) > SOLID_INLINE_LIMIT) return await readUnpacked(volume, slot, most)
+      const spanBuf = await range(file, starts[entry.index], spanOf(entry))
       const slice = Buffer.concat([sig, mainBuf, spanBuf, endBuf])
       return await extractFromBuffer(slice, entry.name, most)
     } finally {

@@ -14,6 +14,7 @@ import { openLibrary } from '../server/library/library.mjs'
 import { reportAddress } from '../src/report.js'
 import { WORDS } from '../src/words.js'
 import { flacFile, JPEG } from '../tools/made.mjs'
+import { zipOf } from '../tools/reader/zip.mjs'
 
 const { join } = path
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -32,16 +33,17 @@ const settled = async (/** @type {{ status: () => { phase: string } }} */ librar
   while (library.status().phase !== 'ready') await new Promise((resolve) => setTimeout(resolve, 5))
 }
 
-/** The Android half's files, out of a folder of this PC. `gone`: its card was taken out. */
+/** The Android half's files, out of a folder of this PC. `gone`: its card was taken out; `shut`: Android forgot the permission. */
 function files(/** @type {string} */ folder) {
   const says = async (/** @type {string} */ at) => {
     const s = await stat(at)
     return { dir: s.isDirectory(), size: s.isDirectory() ? 0 : s.size, mtime: Math.round(s.mtimeMs) }
   }
   const files = {
-    gone: false, reads: 0,
+    gone: false, shut: false, reads: 0,
     real(/** @type {string} */ at) {
       if (files.gone) throw phone.trouble('ENODEV', at)
+      if (files.shut) throw phone.trouble('EACCES', at)
       return join(folder, at)
     },
     async list(/** @type {string} */ at) {
@@ -123,6 +125,60 @@ test('the library gives on a telephone the discs it gives on the PC, and remembe
   assert.equal(again.status().folders[0].trouble, 'away')
   assert.equal(again.albums.length, 3)
   assert.equal(again.tracks(again.albums[0].id)[0].trouble, 'away')
+})
+
+test('a folder whose permission is gone says so, keeps all it had, and goes on once it is chosen again', async () => {
+  const folder = join(root, 'shut')
+  await mkdir(join(folder, 'All/Disc'), { recursive: true })
+  await mkdir(join(folder, 'All/Comics'), { recursive: true })
+  for (const n of [1, 2]) await writeFile(join(folder, `All/Disc/0${n}.flac`), flacFile({ artist: 'A', album: 'Disc', title: `T${n}`, number: n }))
+  await writeFile(join(folder, 'All/Comics/One 1.cbz'), zipOf([['1.jpg', JPEG], ['2.jpg', JPEG]]))
+  const [from, store] = [files(folder), memory()]
+  phone.use({ music: from, store })
+  const open = async () => {
+    const [library, comics] = [await phone.openLibrary({ data: '/data' }), await phone.openComics({ data: '/data' })]
+    return { library, comics }
+  }
+  const first = await open()
+  await first.library.setFolders(['/All'])
+  await first.comics.setFolders(['/All'])
+  await Promise.all([settled(first.library), first.comics.settled()])
+  const [discs, volumes] = [first.library.albums, first.comics.volumes]
+  assert.deepEqual([discs.length, volumes.length], [1, 1])
+  const [song, other] = first.library.tracks(discs[0].id)
+
+  // It goes while the app is open.
+  from.shut = true
+  await first.library.look()
+  assert.equal(first.library.status().folders[0].trouble, 'closed')
+
+  // And it is gone when the app is opened.
+  const { library, comics } = await open()
+  await library.refresh()
+  await comics.refresh()
+  assert.deepEqual([library.albums, comics.volumes], [discs, volumes])
+  assert.deepEqual([library.status().folders[0].trouble, comics.status().folders[0].trouble], ['closed', 'closed'])
+  assert.equal(library.tracks(discs[0].id)[0].trouble, 'closed')
+  const { reads } = from
+  await library.look()
+  assert.equal(library.status().phase, 'ready', 'it goes through a folder that is still closed again and again')
+
+  // Chosen again: nothing had to be read anew.
+  from.shut = false
+  await library.look()
+  await settled(library)
+  await comics.refresh()
+  assert.deepEqual([library.albums, comics.volumes], [discs, volumes])
+  assert.deepEqual([library.status().folders[0].trouble, comics.status().folders[0].trouble], [null, null])
+  assert.equal(from.reads, reads)
+
+  // One song that was deleted is another thing.
+  await rm(join(folder, 'All/Disc/01.flac'))
+  await new Promise((resolve) => setTimeout(resolve, 3100)) // a listing answers for its files that long
+  assert.equal((await library.audio(song.id))?.missing, 'file_gone')
+  assert.equal((await library.audio(other.id))?.missing, null)
+  from.shut = true
+  assert.equal((await library.audio(other.id))?.missing, 'closed', 'the song was said to be gone')
 })
 
 test('a cover larger than one request to the Android half is read whole, out of its folder and out of a song', async () => {
@@ -223,6 +279,64 @@ test('a report from a telephone says Android, and one from the PC says Windows',
   assert.match(say({ android: '15 (API 35)' }), /- Android: 15 \(API 35\)\n/)
   assert.doesNotMatch(say({ android: '15 (API 35)' }), /Windows/)
   assert.match(say({ windows: 'Windows 11' }), /- Windows: Windows 11\n/)
+})
+
+test('what the browser does not deliver between the page and its library is asked for again, and done once', async () => {
+  const calls = '../android/web/calls.js'
+  const real = globalThis.BroadcastChannel
+  /** @type {BroadcastChannel[]} */
+  const all = []
+  /** What is lost on its way, each once. @type {((data: any) => boolean)[]} */
+  let loses = []
+  globalThis.BroadcastChannel = /** @type {any} */ (class extends real {
+    constructor(/** @type {string} */ name) {
+      super(name)
+      all.push(this)
+    }
+    addEventListener(/** @type {string} */ type, /** @type {any} */ then) {
+      super.addEventListener(type, (/** @type {any} */ event) => {
+        const lost = loses.find((is) => is(event.data))
+        if (!lost) return then(event)
+        loses = loses.filter((is) => is !== lost)
+      })
+    }
+  })
+  try {
+    const [page, library] = await Promise.all(['loses', 'answers'].map((who) => import(`${calls}?${who}`)))
+    /** @type {string[]} */
+    const done = []
+    // It was asked before the library was there, and the word that it came is lost: the page would never start.
+    loses = [(data) => 'ready' in data]
+    const early = page.ask('/api/albums', 'GET', '')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    library.serve(async (/** @type {{ url: string }} */ { url }) => {
+      done.push(url)
+      return { body: new Uint8Array(1000).fill(7), type: 'image/jpeg' }
+    })
+    assert.equal((await early).status, 200)
+    // The answer is lost, and what was asked for changes something: it is not to be done again.
+    loses = [(data) => 'answer' in data]
+    const { body, type } = await page.ask('/api/comics/folders', 'POST', '{}')
+    assert.deepEqual([body.length, body[0], type], [1000, 7, 'image/jpeg'])
+    assert.deepEqual([loses.length, done], [0, ['/api/albums', '/api/comics/folders']])
+    // It is kept until the page says that it came, and no longer: a large picture would stay in memory.
+    const [api, answers] = [new globalThis.BroadcastChannel('api'), new globalThis.BroadcastChannel('api check')]
+    let heard = 0
+    answers.onmessage = () => void heard++
+    const again = async () => {
+      api.postMessage({ ask: 'check 1', url: '/api/comic/1/0', method: 'GET', body: '' })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return [heard, done.filter((url) => url === '/api/comic/1/0').length]
+    }
+    assert.deepEqual([await again(), await again()], [[1, 1], [2, 1]])
+    api.postMessage({ came: 'check 1' })
+    assert.deepEqual(await again(), [3, 2])
+    api.postMessage({ came: 'check 1' })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  } finally {
+    for (const one of all) one.close()
+    globalThis.BroadcastChannel = real
+  }
 })
 
 test('a picture that the library gives is heard only by who asked for it', async () => {

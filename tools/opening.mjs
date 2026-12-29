@@ -114,7 +114,7 @@ async function openComics() {
     await page.tap('#done')
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
     phone.picks = COMICS
-    await page.evaluate(() => { document.getElementById('more')?.click(); /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]')).click() })
+    await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
     await page.waitForFunction(() => !document.querySelector('#comics .choose')?.hasAttribute('disabled'))
     await page.click('#comics .choose')
     await page.waitForFunction(() => document.querySelector('#comics .folders input') && !document.querySelector('#comics > .row .main')?.hasAttribute('disabled'))

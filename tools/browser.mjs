@@ -3,11 +3,10 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import puppeteer from 'puppeteer-core'
 import { createApp } from '../server/app.mjs'
-import { openLibrary } from '../server/library/library.mjs'
 import { waitForCard } from './card.mjs'
+import { toolsCollection } from './collection.mjs'
 import { bringHere } from './https.mjs'
 
 export const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -53,40 +52,61 @@ export function atPaceOf(hz) {
  * @param {import('puppeteer-core').Page} page
  */
 export function waitFromOutside(page) {
+  page.setDefaultNavigationTimeout(90000) // a busy runner has taken over the 30 s that Puppeteer gives
+  // What took longer than that and came in the end is said, so that a start that became slow does not pass unseen.
+  const told = (/** @type {number} */ from, /** @type {unknown} */ what) => {
+    const s = Math.round((performance.now() - from) / 1000)
+    if (s > 30) console.log(`slow: ${s} s until ${what}`)
+  }
+  for (const how of /** @type {const} */ (['goto', 'reload'])) {
+    const go = /** @type {(...args: any[]) => Promise<any>} */ (page[how].bind(page))
+    page[how] = async (/** @type {any[]} */ ...args) => {
+      const from = performance.now()
+      const came = await go(...args)
+      told(from, `the page had loaded (${how})`)
+      return came
+    }
+  }
   const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
   // One that is not waited for any more must not keep the tool from ending, a minute after its last word.
   const atMost = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms).unref())
   page.waitForFunction = /** @type {any} */ (async (/** @type {string | Function} */ what, /** @type {{ timeout?: number, polling?: unknown }} */ { timeout = 30000, polling } = {}, /** @type {unknown[]} */ ...args) => {
     const asked = `(async () => Boolean(await (${typeof what === 'string' ? what : `(${what})(...${JSON.stringify(args)})`})))()`
-    const end = performance.now() + timeout
+    const from = performance.now()
+    const end = from + timeout
+    let [is, times, answers] = [false, 0, 0]
+    /** @type {unknown[]} */
+    const broke = []
+    // On a busy runner one ask has had no answer while the page went on. After five seconds it is asked again, and
+    // whichever answers yes is enough.
+    const ask = () => {
+      times++
+      return page.evaluate(asked).then((yes) => void (answers++, is ||= Boolean(yes)), (error) => {
+        answers++
+        if (!/context was destroyed|Cannot find context|navigat/i.test(String(error))) broke.push(error)
+      })
+    }
     while (performance.now() < end) {
-      const is = await Promise.race([atMost(timeout), page.evaluate(asked).catch((error) => {
-        if (!/context was destroyed|Cannot find context|navigat/i.test(String(error))) throw error
-      })])
-      if (is) return
+      await Promise.race([atMost(Math.min(5000, end - performance.now())), ask()])
+      if (is) return told(from, what)
+      if (broke.length) throw broke[0]
       await wait(typeof polling === 'number' ? polling : 30)
     }
-    throw new Error(`Waited ${timeout} ms for ${what}`)
+    throw new Error(`Waited ${timeout} ms for ${what}${answers < times ? ` (asked ${times} times, ${times - answers} without an answer)` : ''}`)
   })
 }
 
 /** The DJ as the tools see it: it answers, and nothing sounds. @param {{ tool: string }} call */
 export const silentDj = async (call) => ({ status: 200, body: call.tool === 'now_playing' ? { data: { state: 'stopped', albumId: null } } : { data: { ok: true } } })
 
-/** The collection of this PC, with an index of the tools' own: in stages/, which git does not see. */
-async function realLibrary() {
-  const library = await openLibrary({ data: fileURLToPath(new URL('../stages/library', import.meta.url)), before: join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
-  await library.refresh()
-  return library
-}
-
-/** @param {{ width: number, height: number, gpu: boolean | 'integrated', query?: string, ask?: typeof silentDj, output?: string, card?: () => Promise<number | null>, collection?: Parameters<typeof createApp>[0], library?: import('../server/library/library.mjs').Library, comics?: import('../server/library/comics/shelf.mjs').Comics, choose?: (title: string) => Promise<string | null>, scale?: number, more?: string[], outside?: string, first?: boolean, signature?: boolean, mobile?: boolean, running?: number, hz?: number, open?: boolean, before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} options `gpu`: the fast card, or the processor's own; `outside`: come by this name, as a telephone; `query`: the page's, and the drawing is the full one unless it says `light`, or `auto` for the page to choose; `first`: there are no discs yet, so there is no scene to wait for; `signature`: let it play, as the tools do without it; `running`: the port of a server that is already there; `hz`: as on a screen of that many pictures a second; `open`: without the page's policy, for a tool that puts something of its own in the sound; `before`: done to the page before it is asked for */
+/** @param {{ width: number, height: number, gpu: boolean | 'integrated', query?: string, ask?: typeof silentDj, output?: string, card?: () => Promise<number | null>, collection?: Parameters<typeof createApp>[0], library?: import('../server/library/library.mjs').Library, comics?: import('../server/library/comics/shelf.mjs').Comics, choose?: (title: string) => Promise<string | null>, scale?: number, more?: string[], outside?: string, first?: boolean, signature?: boolean, mobile?: boolean, running?: number, hz?: number, open?: boolean, before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} options `collection` or `library`: what is shown, and without them that of tools/collection.mjs, made up; `gpu`: the fast card, or the processor's own; `outside`: come by this name, as a telephone; `query`: the page's, and the drawing is the full one unless it says `light`, or `auto` for the page to choose; `first`: there are no discs yet, so there is no scene to wait for; `signature`: let it play, as the tools do without it; `running`: the port of a server that is already there; `hz`: as on a screen of that many pictures a second; `open`: without the page's policy, for a tool that puts something of its own in the sound; `before`: done to the page before it is asked for */
 export async function openPage({ width, height, gpu, query = '', ask = silentDj, output = 'direct', card, collection, library: given, comics, choose, scale = 1, more = [], outside, first = false, signature = false, mobile = false, running, hz, open = false, before }) {
   // SHELFWORN_CARD=integrated leaves the fast card to whoever is using it.
   if (gpu && process.env.SHELFWORN_CARD === 'integrated') gpu = 'integrated'
   if (gpu === true) await waitForCard()
-  const library = given ?? (collection || running ? undefined : await realLibrary())
-  const server = createApp(collection ?? /** @type {NonNullable<typeof library>} */ (library), { library, comics, choose, ask, output, card, outside, shrink: outside ? (await import('../server/shrink.mjs')).shrink : undefined })
+  const chosen = given || collection || running ? undefined : await toolsCollection()
+  const library = given ?? chosen?.library
+  const server = createApp(collection ?? /** @type {NonNullable<typeof collection>} */ (chosen?.collection ?? library), { library, comics, choose, ask, output, card, outside, shrink: outside ? (await import('../server/shrink.mjs')).shrink : undefined })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)))
   const port = running ?? /** @type {import('node:net').AddressInfo} */ (server.address()).port
   const way = outside ? await bringHere(outside, port) : null

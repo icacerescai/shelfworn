@@ -19,6 +19,14 @@ const GAP = 0.4 // between columns
  * @typedef {{ rows: Row[], size: number, heads: Row[] }} Layout `size` is the height of the letters' box; `heads`: where each disc's name goes, when there is more than one disc
  */
 
+/**
+ * How the lines are spread. For a mouse they are close, as printed. For a finger, on a telephone where a centimetre of the
+ * lid is some 20 pixels, they take the height there is, up to 32 pixels each, and a second column before going under 20.
+ * @typedef {{ top: number, one: number, more: number, most: number }} Spread `one`, `more`: the height of a line at most, alone or in columns; `most`: the lines of a single column
+ */
+const PRINTED = { top: TOP, one: 0.88, more: 0.76, most: 16 }
+const TOUCHED = { top: 0.3, one: 1.6, more: 1.6, most: 11 }
+
 const HEAD = 0.85 // the height of a disc's name over its columns
 
 /** Whether `discs` really divides `count` tracks among several CDs. @param {number} count @param {number[]} discs */
@@ -30,16 +38,17 @@ export const numbersOn = (count, discs = [count]) => (isSplit(count, discs) ? di
 /**
  * Where the lines of a list go. A case with two discs gives each its own columns under its own name, one line for each track
  * in the disc's order, so a track's place in the list is its place in the album.
- * @param {number} count @param {number[]} [discs] how many tracks each disc has, when there are several
+ * @param {number} count @param {number[]} [discs] how many tracks each disc has, when there are several @param {boolean} [touch] for a finger
  * @returns {Layout}
  */
-export function listLayout(count, discs = [count]) {
-  if (isSplit(count, discs)) return layoutOfDiscs(discs)
-  const columns = count <= 16 ? 1 : Math.max(2, Math.ceil(count / 24))
+export function listLayout(count, discs = [count], touch = false) {
+  const spread = touch ? TOUCHED : PRINTED
+  if (isSplit(count, discs)) return layoutOfDiscs(discs, spread)
+  const columns = count <= spread.most ? 1 : Math.max(2, Math.ceil(count / 24))
   const lines = Math.ceil(count / columns)
   // A single column has the lid to itself, and takes it.
-  const [pitchMost, sizeMost] = columns > 1 ? [0.76, 0.42] : [0.88, 0.52]
-  const pitch = Math.min(pitchMost, (PRINT.height - 2 * TOP) / lines)
+  const [pitchMost, sizeMost] = columns > 1 ? [spread.more, 0.42] : [spread.one, 0.52]
+  const pitch = Math.min(pitchMost, (PRINT.height - 2 * spread.top) / lines)
   const width = (PRINT.width - SIDE - RIGHT - GAP * (columns - 1)) / columns
   const top = (PRINT.height - pitch * lines) / 2
   const rows = Array.from({ length: count }, (_, i) => ({
@@ -83,12 +92,12 @@ function packColumns(discs, columns) {
   }
 }
 
-/** @param {number[]} discs @returns {Layout} */
-function flowOfDiscs(discs) {
+/** @param {number[]} discs @param {Spread} spread @returns {Layout} */
+function flowOfDiscs(discs, spread) {
   const total = discs.reduce((sum, n) => sum + n + 1, 0)
   const columns = Math.max(2, Math.min(MOST_FLOW_COLUMNS, Math.ceil(total / 24)))
   const { lines, placed } = packColumns(discs, columns)
-  const pitch = Math.min(0.76, (PRINT.height - 2 * TOP) / lines)
+  const pitch = Math.min(spread.more, (PRINT.height - 2 * spread.top) / lines)
   const width = (PRINT.width - SIDE - RIGHT - GAP * (columns - 1)) / columns
   const top = (PRINT.height - pitch * lines) / 2
   /** @type {Row[]} */
@@ -102,14 +111,14 @@ function flowOfDiscs(discs) {
   return { rows, size: Math.min(0.42, pitch * 0.8), heads }
 }
 
-/** @param {number[]} discs @returns {Layout} */
-function layoutOfDiscs(discs) {
+/** @param {number[]} discs @param {Spread} spread @returns {Layout} */
+function layoutOfDiscs(discs, spread) {
   const each = discs.map((n) => (n <= 16 ? 1 : Math.max(2, Math.ceil(n / 24))))
   const columns = each.reduce((a, b) => a + b, 0)
-  if (columns > MOST_SIDE_COLUMNS) return flowOfDiscs(discs)
+  if (columns > MOST_SIDE_COLUMNS) return flowOfDiscs(discs, spread)
   const lines = discs.map((n, d) => Math.ceil(n / each[d]))
   const most = Math.max(...lines)
-  const pitch = Math.min(0.76, (PRINT.height - 2 * TOP - HEAD) / most)
+  const pitch = Math.min(spread.more, (PRINT.height - 2 * spread.top - HEAD) / most)
   const width = (PRINT.width - SIDE - RIGHT - GAP * (columns - 1)) / columns
   const top = (PRINT.height - HEAD - pitch * most) / 2
   /** @type {Row[]} */

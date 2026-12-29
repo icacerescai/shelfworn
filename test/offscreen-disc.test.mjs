@@ -160,7 +160,7 @@ function installPage() {
     ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
-  for (const id of ['menu', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
+  for (const id of ['menu', 'settings', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
   byId.get('fresh').attrs.set('hidden', '')
   byId.get('close-up').attrs.set('hidden', '')
 
@@ -215,7 +215,7 @@ function installPage() {
   return { win, doc, stageEl, advance }
 }
 
-test('an off-screen playing disc does not keep drawing, while an on-screen playing disc keeps spinning', async () => {
+test('an off-screen playing disc does not keep drawing, while an on-screen playing disc keeps spinning', async (t) => {
   const env = installPage()
   const albums = Array.from({ length: 30 }, (_, i) => ({
     id: `a${i}`, title: `Album ${String(i).padStart(2, '0')}`, artist: `Artist ${String(i).padStart(2, '0')}`,
@@ -298,6 +298,7 @@ test('an off-screen playing disc does not keep drawing, while an on-screen playi
     },
     setEmit(/** @type {typeof emitChanged} */ fn) { emitChanged = fn },
     reel,
+    pick: -1,
     stageEl: env.stageEl
   }
 
@@ -322,9 +323,9 @@ test('an off-screen playing disc does not keep drawing, while an on-screen playi
                 return {
                   renderer: { getContext: () => ({}), domElement: globalThis.__A2_HOOKS.stageEl, resetState() {} },
                   card: 'Test', modest: true,
-                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
-                  lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
+                  lookFrom() {}, inFrame: () => true, pick: () => globalThis.__A2_HOOKS.pick, onDisc: () => false, onList: () => null,
                   extent: () => ({ left: 100, right: 1180, top: 80, bottom: 640 }),
                   planeOf: () => null, roundDisc: () => ({ turn: 0.25, radius: 0.6, near: false }),
                   draw(cases) { globalThis.__A2_HOOKS.onStageDraw(cases) }
@@ -506,6 +507,39 @@ test('an off-screen playing disc does not keep drawing, while an on-screen playi
     assert.equal(cds.discOf(firstId).whirl, 0)
     assert.equal(cds.discOf(firstId).out, 0)
     assert.equal(cds.discOf(firstId).spin, 0, 'stopped disc that left view while homing must be straight (angle 0) on return')
+
+    for (const pointerType of ['touch', 'mouse']) {
+      await t.test(`a shelf stopped by ${pointerType} leaves the case that comes out by itself answering taps`, async () => {
+        const tap = async () => {
+          for (const what of ['pointerdown', 'pointerup']) {
+            env.stageEl.dispatchEvent(Object.assign(new Event(what), { isPrimary: true, button: 0, ctrlKey: false, pointerId: 9, pointerType, clientX: 640, clientY: 360 }))
+            await env.advance(50)
+          }
+        }
+        emitChanged({ playing: false, albumId: firstId, trackId: 't1' })
+        cds.state.goal = 15
+        await env.advance(3000)
+        cds.state.goal = 0
+        cds.wake()
+        await env.advance(150)
+        assert.ok(Math.abs(cds.state.speed) > 2, 'the shelf is going by')
+        await tap()
+        await env.advance(2000)
+        assert.equal(cds.state.chosen, null, 'the touch that stops the shelf takes nothing out')
+
+        cds.choose(Math.round(cds.state.goal)) // as Random and the keys do, with no hand on the shelf
+        await env.advance(1500)
+        g.__A2_HOOKS.pick = 0
+        await tap()
+        assert.equal(cds.state.chosen.opening, true, 'a tap opens the case')
+        await env.advance(1500)
+        await tap()
+        assert.equal(cds.state.chosen.opening, false, 'and another shuts it')
+        g.__A2_HOOKS.pick = -1
+        cds.leave()
+        await env.advance(3000)
+      })
+    }
   } finally {
     env.win.clearInterval(reel.timer)
     hooks.deregister()

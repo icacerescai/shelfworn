@@ -1,6 +1,6 @@
 // CBT, CB7, CBR (RAR4 & RAR5, normal & solid), and image folders: good, damaged, hostile, encrypted, and Android bundle.
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { closeSync, openSync, readSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,7 +11,7 @@ import { crc32, gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { bundleLibrary } from '../android/web/build.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
-import { clearUnpackCache, ensureUnpackedArchive } from '../server/library/comics/unpack-cache.mjs'
+import { clearUnpackCache, readUnpacked } from '../server/library/comics/unpack-cache.mjs'
 import { openBook } from '../server/library/comics/volume.mjs'
 import { archiveVersion } from '../server/library/comics/wasm-archive.mjs'
 import { zipOf } from '../tools/reader/zip.mjs'
@@ -365,12 +365,58 @@ test('custom streaming WASM reports libarchive 3.8.12 + liblzma 5.8.5 and unpack
   ])
   await clearUnpackCache()
   try {
-    const cached = await ensureUnpackedArchive(solid, info.size, info.mtimeMs, wanted, 100000)
-    const p2 = await cached.read('p2', 64 << 20)
+    const volume = { path: solid, size: info.size, mtime: info.mtimeMs, wanted, total: 100000 }
+    const p2 = await readUnpacked(volume, 'p2', 64 << 20)
     assert.ok(p2.length > 100 && p2[0] === 0xff && p2[1] === 0xd8)
-    const xml = (await cached.read('meta', 256 << 10)).toString('utf8')
+    const xml = (await readUnpacked(volume, 'meta', 256 << 10)).toString('utf8')
     assert.match(xml, /Fixture/)
   } finally {
     await clearUnpackCache()
   }
+})
+
+test('an archive made to take long is refused soon, and nothing else waits for it', async () => {
+  /** The longest that everything else waited, and how it ended. @param {string} path */
+  const tried = async (path) => {
+    let [last, longest] = [performance.now(), 0]
+    const tick = setInterval(() => { longest = Math.max(longest, performance.now() - last); last = performance.now() }, 1)
+    const began = performance.now()
+    const code = await openBook(path, 'x').then(() => 'opened', (error) => error.code)
+    await new Promise((done) => setTimeout(done, 5))
+    clearInterval(tick)
+    return { code, took: performance.now() - began, longest }
+  }
+  // Blocks that are nothing, one after another.
+  const four = Buffer.from([0, 0, 0x7a, 0, 0, 7, 0]) // RAR4: its type, no flags, and seven bytes long
+  const five = Buffer.from([0, 0, 0, 0, 2, 3, 0]) // RAR5: a service header with nothing in it
+  const rar4 = makeRar4([['01.jpg', jpg1]])
+  const rar5 = await readFile(join(FIXTURES, 'rar5-comp.cbr'))
+  const main = 8 + 4 + 1 + rar5[12]
+  for (const [name, bytes] of /** @type {const} */ ([
+    ['blocks4.cbr', Buffer.concat([rar4.subarray(0, 20), Buffer.alloc(80000 * 7, four), rar4.subarray(20)])],
+    ['blocks5.cbr', Buffer.concat([rar5.subarray(0, main), Buffer.alloc(80000 * 7, five), rar5.subarray(main)])]
+  ])) assert.equal((await tried(await put(name, bytes))).code, 'too_many_entries', name)
+
+  // Much of nothing, in little: 768 MB in a file, before the page and as one of 60 MB after another.
+  const none = gzipSync(Buffer.alloc(1 << 20))
+  const head = (/** @type {string} */ name, /** @type {number} */ size) => {
+    const block = makeTar([[name, '']]).subarray(0, 512)
+    block.write(`${size.toString(8).padStart(11, '0')}\0`, 124)
+    block.fill(0x20, 148, 156)
+    block.write(`${block.reduce((sum, b) => sum + b, 0).toString(8).padStart(6, '0')}\0 `, 148)
+    return gzipSync(block)
+  }
+  const page = gzipSync(makeTar([['01.jpg', jpg1]]))
+  for (const [name, parts] of /** @type {const} */ ([
+    ['one.cbt', [head('a.bin', 768 << 20), ...Array(768).fill(none), page]],
+    ['many.cbt', [...Array.from({ length: 12 }, (_, i) => [head(`${i}.bin`, 64 << 20), ...Array(64).fill(none)]).flat(), page]]
+  ])) {
+    const { code, longest } = await tried(await put(name, Buffer.concat(parts)))
+    assert.equal(code, 'zip_bomb', name)
+    assert.ok(longest < 250, `${name}: everything else waited ${Math.round(longest)} ms`)
+  }
+  // More than a volume may take, with nothing that is packed too much.
+  const noise = gzipSync(randomBytes(3 << 20), { level: 0 })
+  const large = await tried(await put('large.cbt', Buffer.concat([head('a.bin', 600 << 20), ...Array(3).fill(noise), ...Array(591).fill(none), page])))
+  assert.equal(large.code, 'archive_too_large')
 })

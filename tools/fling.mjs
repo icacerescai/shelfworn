@@ -28,10 +28,11 @@ try {
   await page.tap('#choose')
   await page.waitForSelector('#folders input')
   await page.tap('#done')
-  await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
+  // Five hundred covers take a runner from thirty seconds to more than a minute: how long is not what is looked at here.
+  await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 180000 })
   // A build that makes nothing ready has nothing to wait for.
   const from = performance.now()
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.glimpses?.()?.done ?? true, { timeout: 60000 })
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.glimpses?.()?.done ?? true, { timeout: 180000 })
   console.log(`made ready in ${Math.round(performance.now() - from)} ms: ${JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).cds.glimpses?.() ?? null))}`)
   await wait(1500)
 

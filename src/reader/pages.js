@@ -127,9 +127,9 @@ export function createPages({ pages, picture, painter, worker, smalls, changed, 
     page: (/** @type {number} */ n) => all[n],
     /** What can be shown of a page now. @param {number | null} n @returns {Print | null} */
     print: (n) => (n === null || (!all[n].tex && all[n].layer === undefined) ? null : { tex: all[n].tex, layer: all[n].layer }),
-    /** Something of a page near this one. @param {number} n @returns {Print | null} */
+    /** Something of the nearest page there is something of. @param {number} n @returns {Print | null} */
     near(n) {
-      for (let far = 1; far < 40; far++) for (const i of [n - far, n + far]) if (all[i]?.layer !== undefined) return { layer: all[i].layer }
+      for (let far = 1; far < pages; far++) for (const i of [n - far, n + far]) if (all[i]?.layer !== undefined) return { layer: all[i].layer }
       return null
     },
     /** The wide ones that are known. */

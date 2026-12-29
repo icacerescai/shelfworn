@@ -6,7 +6,7 @@
 
 <p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
-<p align="center"><sub>Shelfworn es gratis. Si te acompaña, <a href="https://github.com/sponsors/icacerescai">podés apoyarla</a>.</sub></p>
+<p align="center"><sub>Shelfworn es gratis. Si te acompaña, <a href="https://shelfworn-shop.fourthwall.com/">podés apoyarla</a>.</sub></p>
 
 ## 1. Sacá uno
 
@@ -44,14 +44,14 @@ Teclas `1` a `6`, o los botones de abajo. Pasá entre Música, Cómics, Libros o
 
 ## Hacelo tuyo
 
-Presioná `O` (u Options en un gamepad) para abrir el menú, con tres secciones: *Colección*, *Aspecto y video* y *Ayuda*. En *Aspecto y video* elegís la caja *Translúcida* o la *Clásica*, el tamaño de lo que ves y la calidad de video (*Automático* lo hace por vos). *Ayuda* tiene una guía de cuatro pasos, las teclas y el idioma, y el botón `?` te lleva ahí. Todo funciona con el teclado, el mouse o un gamepad. [El menú, las teclas y el gamepad](docs/guide.es.md#el-menú).
+Presioná `O` (u Options en un gamepad) para abrir el menú: lo que suena, la vista y el orden. *Ajustes*, ahí, tiene lo demás. En *Apariencia* elegís la caja *Translúcida* o la *Clásica*, el tamaño de lo que ves y la calidad de video (*Automático* lo hace por vos). *Controles* tiene una guía de cuatro pasos y las teclas, y el botón `?` te lleva ahí. El idioma está en *General*. Todo funciona con el teclado, el mouse o un gamepad. [El menú, las teclas y el gamepad](docs/guide.es.md#el-menú).
 
 
 ## Dos aspectos para tus cajas
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/8-skins-es-dark.svg"><img src="docs/readme/8-skins-es-light.svg" width="100%" alt="Dos cajas del mismo álbum, girando: la Translúcida, con la tapa impresa en el disco, y la Clásica, una caja de CD con su librillo al frente y su tarjeta atrás."></picture>
 
-*Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es un librillo al frente, y detrás de la bandeja hay una tarjeta impresa. Cambiala en *Aspecto y video*, en el menú. [Más sobre los aspectos](docs/skins.md) (en inglés).
+*Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es un librillo al frente, y detrás de la bandeja hay una tarjeta impresa. Cambiala en *Ajustes*, en *Apariencia*. [Más sobre los aspectos](docs/skins.md) (en inglés).
 
 ## Dos discos, una caja
 
@@ -67,13 +67,13 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 ## Cómo conseguirlo
 
-**Windows.** [Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits. El instalador no tiene firma, así que Windows puede mostrar un aviso. Más adelante podremos volver a solicitar la firma: [Code signing policy](docs/code-signing-policy.md). [Detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
+**Windows.** [Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits, o [el portable](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe), un solo archivo que no se instala. No tienen firma, así que Windows puede mostrar un aviso. Más adelante podremos volver a solicitar la firma: [Code signing policy](docs/code-signing-policy.md). [Detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
 
 **Android.** [Descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) en tu teléfono, con Android 8 o posterior, y abrilo. Si Android pregunta, permití que tu navegador instale apps. Por ahora se probó en pocos teléfonos reales. [Detalles de instalación](docs/guide.es.md#en-android).
 
 ## Tus archivos siguen siendo tuyos
 
-Tus archivos de música, cómics y libros nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
+Tus archivos de música, cómics y libros nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
 
 ## Qué reproduce y abre
 
@@ -86,7 +86,7 @@ Reproduce, entre otros, FLAC, WAV, AIFF, MP3, M4A, Ogg Vorbis y Opus. Abre cómi
 ## Hacia dónde va
 
 
-Hoy lleva música como CD, además de cómics, manga y libros, a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://github.com/sponsors/icacerescai) ayuda a que siga avanzando.
+Hoy lleva música como CD, además de cómics, manga y libros, a Windows y Android. Si te gusta hacia dónde va, [tu apoyo](https://shelfworn-shop.fourthwall.com/) ayuda a que siga avanzando.
 
 ## Mirá adentro
 

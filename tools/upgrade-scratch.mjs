@@ -18,9 +18,9 @@ const music = join(process.env.RUNNER_TEMP, 'shelfworn-upgrade-music')
 const data = join(process.env.LOCALAPPDATA, 'Shelfworn')
 const snapshot = join(process.env.RUNNER_TEMP, 'shelfworn-songs.json')
 const seconds = 20
-/** 0.5.0 is the first of them with comics: their folder, apart from the music's, and how worn things look. And a disc whose cover is inside its song. */
+/** 0.5 is the first of them with comics: their folder, apart from the music's, and how worn things look. And a disc whose cover is inside its song. */
 const comics = join(process.env.RUNNER_TEMP, 'shelfworn-upgrade-comics')
-const withComics = phase === 'before' ? from === '0.5.0' : 'comics' in JSON.parse(await readFile(snapshot, 'utf8'))
+const withComics = phase === 'before' ? from.startsWith('0.5.') : 'comics' in JSON.parse(await readFile(snapshot, 'utf8'))
 if (phase === 'before') {
   await mkdir(join(music, 'Album'), { recursive: true })
   await writeFile(join(music, 'Album', '01 First.wav'), wavFile(seconds, 220, 48000))

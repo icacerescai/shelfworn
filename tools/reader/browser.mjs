@@ -1,6 +1,6 @@
 // The trial page in the installed Chrome, hidden and without the graphics card, with fingers that Chrome takes for real.
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import puppeteer from 'puppeteer-core'
@@ -11,6 +11,25 @@ export const PHONE = { width: 393, height: 873, isMobile: true, hasTouch: true }
 export const DESK = { width: 1440, height: 810, isMobile: false, hasTouch: false }
 export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** @typedef {{ width: number, height: number, isMobile: boolean, hasTouch: boolean, deviceScaleFactor?: number }} Screen */
+
+/**
+ * Until nothing holds a file of the folder of a browser that was killed. On a busy machine Windows lets go of them up to seconds after
+ * the process is said to be gone, and a Chrome that starts meanwhile cannot open what it keeps, for as long as it runs: no page can
+ * help that. A folder with an open file in it cannot be given another name, and so it is known.
+ * @param {string} folder
+ */
+async function released(folder) {
+  for (const until = Date.now() + 15000; ;) {
+    try {
+      await rename(folder, `${folder}-free`)
+      break
+    } catch (error) {
+      if (Date.now() > until) throw new Error(`The browser that was killed still holds its files: ${String(error)}`)
+      await wait(20)
+    }
+  }
+  await rename(`${folder}-free`, folder)
+}
 
 /** @param {string} folder the built page @param {{ screen?: Screen, still?: boolean, lang?: string, profile?: string }} [how] */
 export async function openTrial(folder, { screen = PHONE, still = false, lang = 'en-US', profile: given } = {}) {
@@ -43,6 +62,18 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
     await browser.close()
     throw new Error(`The page did not begin: ${JSON.stringify(state)}; ${wrong.join('; ')}`)
   })
+  // On a machine of GitHub's Chrome can take seconds to open what the page keeps. The page goes on without it after three, which
+  // test/reader-keep.test.mjs looks at; what is done here needs it. So it is waited for as long as the start is, and the page begins again with it.
+  const kept = () => page.evaluate(() => /** @type {any} */ (window).trial.keep.get('place:comic').then(() => true, () => false))
+  if (!await kept()) {
+    for (const until = Date.now() + 10000; !await kept(); await wait(100)) {
+      if (Date.now() < until) continue
+      await browser.close()
+      throw new Error('The browser never opened what the page keeps')
+    }
+    await page.reload()
+    await page.waitForSelector('#books button', { timeout: 10000 })
+  }
   const cdp = await page.createCDPSession()
 
   /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {[number, number][]} points @param {number} [timestamp] */
@@ -53,22 +84,35 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
     up: () => send('touchEnd', []),
     /** From one place to another in so many milliseconds. @param {[number, number]} from @param {[number, number]} to @param {number} ms @param {{ lift?: boolean, press?: boolean }} [how] */
     async slide(from, to, ms, { lift = true, press = true } = {}) {
-      if (press) await touch.down(from)
-      const began = performance.now()
+      // Each place goes with the time the finger was there. Without it the browser says when it heard of it, and on a busy
+      // machine many come at once: the finger would seem several times faster than it was.
+      const at = Date.now()
+      if (press) await send('touchStart', [from], at / 1000)
+      const began = Date.now()
       /** @type {Promise<unknown>} */
       let last = Promise.resolve()
-      for (let t = 0; t < 1;) {
+      for (let gone = 0; gone < ms;) {
         await wait(8)
-        t = Math.min(1, (performance.now() - began) / ms)
-        // A finger does not wait for the page.
-        last = touch.move([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t])
+        // A finger does not wait for the page, nor for this: what it did meanwhile is told too.
+        for (const now = Date.now() - began; gone < ms && gone < now;) {
+          gone = Math.min(ms, gone + 8)
+          const t = gone / ms
+          last = send('touchMove', [[from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]], (began + gone) / 1000)
+        }
       }
-      if (lift) await touch.up()
+      if (lift) await send('touchEnd', [], (began + ms) / 1000)
       else await last
     },
-    async tap(/** @type {number} */ x, /** @type {number} */ y) {
-      await touch.down([x, y])
-      await touch.up()
+    /** Let go of after 40 ms, with the times of the finger: a page that is busy for half a second would see a long press. @param {number} x @param {number} y */
+    async tap(x, y) {
+      const at = Date.now() / 1000
+      await send('touchStart', [[x, y]], at)
+      await send('touchEnd', [], at + 0.040)
+    },
+    /** Two taps 110 ms apart, with the times of the finger. @param {[number, number]} first @param {[number, number]} second */
+    async twice(first, second) {
+      const at = Date.now() / 1000
+      await Promise.all([send('touchStart', [first], at), send('touchEnd', [], at + 0.040), send('touchStart', [second], at + 0.110), send('touchEnd', [], at + 0.150)])
     },
     /** A 70 ms flick, with the times of the finger, even if the browser is busy. @param {[number, number]} from @param {[number, number]} to */
     async flick(from, to) {
@@ -102,7 +146,7 @@ export async function openTrial(folder, { screen = PHONE, still = false, lang = 
       const pid = Number(browser.process()?.pid)
       if (kill) {
         spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)])
-        await wait(300)
+        await released(profile)
       } else await Promise.race([browser.close(), wait(4000)])
       browser.process()?.kill()
       server.close()

@@ -17,10 +17,10 @@ after(() => rm(root, { recursive: true, force: true }))
 const K = 1 << 10
 /** @param {string} piece @param {number} size */
 const full = (piece, size) => piece.repeat(Math.ceil(size / piece.length)).slice(0, size)
-/** The least it took of three, in milliseconds. @param {() => unknown} work */
-async function least(work) {
+/** The least it took of so many times, in milliseconds. @param {() => unknown} work */
+async function least(work, times = 3) {
   let best = Infinity
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < times; i++) {
     const from = performance.now()
     await work()
     best = Math.min(best, performance.now() - from)
@@ -33,11 +33,17 @@ async function least(work) {
  * @param {string} what @param {number} size @param {(size: number) => () => unknown} made
  */
 async function bySize(what, size, made) {
-  const small = await least(made(size))
+  // Disturbed every time, the small one would let work by the square pass.
+  let small = await least(made(size), 12)
   const from = performance.now()
   await made(size * 4)()
   let large = performance.now() - from
-  if (large > Math.max(40, small * 9)) large = Math.min(large, await least(made(size * 4)))
+  // With other tests beside it, three times were not enough for one of them to go undisturbed. Work by the square does not
+  // come under it however often it is timed.
+  for (let i = 0; i < 6 && large > Math.max(40, small * 9); i++) {
+    large = Math.min(large, await least(made(size * 4)))
+    small = Math.min(small, await least(made(size)))
+  }
   assert.ok(large <= Math.max(40, small * 9), `${what}: ${small.toFixed(1)} ms for ${size} letters and ${large.toFixed(1)} ms for ${size * 4}`)
 }
 
@@ -50,6 +56,22 @@ const CHAPTERS = {
 test('a chapter takes time by its size, whatever it is full of', async () => {
   for (const [what, piece] of Object.entries(CHAPTERS)) await bySize(what, 32 * K, (size) => { const text = full(piece, size); return () => sanitizeBookHtml(text) })
   await bySize('drawings with images', 32 * K, (size) => { const text = `<svg>${full('<image ', size)}</svg>`; return () => sanitizeBookHtml(text) })
+})
+test('nothing that is left of a text can be a tag that was not allowed', () => {
+  for (const [text, says] of /** @type {const} */ ([
+    ['<<x>img src=x onerror=alert(1)>', '&lt;img src=x onerror=alert(1)>'],
+    ['<<x>script>alert(1)<<x>/script>', '&lt;script>alert(1)&lt;/script>'],
+    ['<p>ok</p><img src=x onerror=alert(1)', '<p>ok</p>&lt;img src=x onerror=alert(1)'],
+    ['<<<x>x>img src=x onerror=alert(1)>', '&lt;&lt;x>img src=x onerror=alert(1)>'],
+    ['<scr<script></script>ipt>alert(1)</script>', 'alert(1)'],
+    ['<<!-- -->img src=x onerror=alert(1)>', ''],
+    ['<!-<!-- -->- <p>in</p>', 'in</p>'],
+    ['<<!DOCTYPE x>script>alert(1)', 'alert(1)'],
+    // What books do have.
+    ['<p>1 < 2, <font color="red">red</font> and <o:p>Word</o:p></p>', '<p>1 &lt; 2, red and <p>Word</p></p>'],
+    ['<p title="a<b">x<br/>y &lt;b&gt;</p>', '<p>x<br />y &lt;b&gt;</p>'],
+    ['<p>a<![CDATA[b]]>c</p>', '<p>ac</p>']
+  ])) assert.equal(sanitizeBookHtml(text), says, text)
 })
 test('what a tag says takes time by its size', async () => {
   for (const [what, piece] of Object.entries({ 'one long name': 'a', spaces: ' ', 'names with no value': 'a ', 'no value after it': 'a= ', 'no end of a value': 'a="', 'two marks': `a="'`, equals: '=' })) {

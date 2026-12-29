@@ -1,5 +1,5 @@
 // Motion of a case of two: the first tray glides when the other CD begins to sound (it does not pop), and the
-// ring that tells the place never shows on a closed classic case.
+// ring that tells the place never shows on a closed classic case. And the paper of its spine is as wide as the spine.
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -20,6 +20,16 @@ const collection = /** @type {any} */ ({ ...pretendCollection(12, { doubleEvery:
 const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection, query: 'auto', open: true })
 try {
   await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 90000 })
+  // The case of two is deeper, and its paper reaches both sides: drawn, not its last column over and over.
+  const [one, two] = await page.evaluate(async () => {
+    const { blankCover, spineLabel } = await import(/** @type {string} */ ('/src/art.js'))
+    return [1, 2].map((discs) => {
+      const album = { id: 'two', artist: 'Somebody', title: 'Record', year: 2026, tracks: 10, discs, hasCover: false }
+      const { width, height } = spineLabel(blankCover(album), album)
+      return { width, height }
+    })
+  })
+  assert.ok(two.width > one.width * 2 && two.height === one.height, `the paper of a case of two is as wide as its spine: ${two.width} against ${one.width}`)
   await page.evaluate(() => { const c = /** @type {any} */ (window).cds; c.freeze(false); c.skin.set('classic'); return c.choose(2) })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
   // A closed classic case shows no ring.
@@ -43,5 +53,32 @@ try {
   assert.ok((seen.at(-1) ?? 0) > 0.49, `it ends where the second CD shows: ${seen.at(-1)}`)
   assert.ok(Math.max(...steps) < 0.12, `no pop (the whole way is 0.17): the biggest step between pictures is ${Math.max(...steps).toFixed(3)}`)
   assert.ok(seen.some((v) => v > 0.36 && v < 0.47), 'and it passes through the places between')
+  // Two cases that pass one another: the one that goes back is not seen by then, or it would cut the one in front.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then none is on its way
+  const passes = await page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    const press = (/** @type {string} */ key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    const go = (/** @type {number} */ n) => { for (let i = 0; i < n; i++) cds.advance(1 / 60) }
+    cds.freeze(true)
+    go(60)
+    const was = cds.state.chosen.album.id
+    press('Escape')
+    go(4)
+    press('ArrowRight')
+    go(4)
+    press('Enter')
+    /** @type {number[]} */
+    const seen = []
+    for (let i = 0; i < 60; i++) {
+      go(1)
+      const [front, ...others] = cds.placed()
+      const old = others.find((/** @type {any} */ p) => p.album === was && p.out !== undefined)
+      if (old && old.out <= front.out) seen.push(old.fade)
+    }
+    return { other: cds.state.chosen?.album.id !== was, seen }
+  })
+  assert.ok(passes.other && passes.seen.length > 5, `one case passed the other: ${JSON.stringify(passes)}`)
+  assert.ok(Math.max(...passes.seen) < 0.05, `the case that goes back is not seen where the other comes through: ${Math.max(...passes.seen)}`)
+  console.log(`two cases pass, and the one that goes is not seen: ${passes.seen.length} pictures`)
   console.log(`tray glides: ${seen.length} pictures, biggest step ${Math.max(...steps).toFixed(3)}`)
 } finally { await close(); await rm(dir, { recursive: true, force: true }) }

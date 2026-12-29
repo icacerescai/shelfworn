@@ -29,6 +29,7 @@ function harness(initial = {}) {
     inRing: false,
     edge: 720, // from where down the bottom edge begins
     still: false,
+    speed: 0, // it was let go of at, in places a second
     ...initial
   }
   /** @type {string[]} */
@@ -88,10 +89,14 @@ function harness(initial = {}) {
       log.push('orbit')
     },
     stopInertia: () => void log.push('stopInertia'),
-    scroll: (amount, sideDelta, settle) => {
+    scroll: (amount, sideDelta) => {
       state.goal += amount
       state.side += sideDelta
-      log.push(`scroll:${settle ? 'settle' : 'move'}`)
+      log.push('scroll')
+    },
+    letGo: (along) => {
+      state.speed = along
+      log.push('letGo')
     },
     ringStart: () => void log.push('ringStart'),
     ringMove: () => void log.push('ringMove'),
@@ -161,29 +166,27 @@ test('shelf swipe scales for 360dp width, flings even on slow phones, and does n
   gestures.down({ id: 1, x: 280, y: 400, time: 0 })
   gestures.move({ id: 1, x: 200, y: 400, time: 100 })
   gestures.move({ id: 1, x: 120, y: 400, time: 200 })
-  const beforeLift = state.goal
   gestures.up({ id: 1, x: 120, y: 400, time: 220 })
-  assert.ok(beforeLift > 1.4, `dragged goal ${beforeLift}`)
-  assert.ok(state.goal > beforeLift + 0.5, `fling added momentum: ${beforeLift} -> ${state.goal}`)
-  assert.equal(log.at(-1), 'scroll:settle')
+  assert.ok(state.goal > 1.4, `dragged goal ${state.goal}`)
+  assert.equal(log.at(-1), 'letGo')
+  // 80 pixels in 100 ms, at 0.0096 discs a pixel: the shelf goes on as fast as the finger went.
+  assert.ok(Math.abs(state.speed - 7.68) < 0.01, `it was let go of at ${state.speed} discs a second`)
 
   // Finger that rests > 90 ms before lifting settles without extra fling.
   const rest = harness({ width: 360, pull: [-0.0048, 0] })
   rest.gestures.down({ id: 1, x: 280, y: 400, time: 0 })
   rest.gestures.move({ id: 1, x: 180, y: 400, time: 50 })
-  const stopped = rest.state.goal
   rest.gestures.up({ id: 1, x: 180, y: 400, time: 250 })
-  assert.equal(rest.state.goal, stopped)
+  assert.equal(Math.abs(rest.state.speed), 0)
 
   // With the system's less motion a quick flick goes no farther than the finger did.
   const less = harness({ width: 360, pull: [-0.0048, 0], still: true })
   less.gestures.down({ id: 1, x: 280, y: 400, time: 0 })
   less.gestures.move({ id: 1, x: 200, y: 400, time: 100 })
   less.gestures.move({ id: 1, x: 120, y: 400, time: 200 })
-  const lifted = less.state.goal
   less.gestures.up({ id: 1, x: 120, y: 400, time: 220 })
-  assert.equal(less.state.goal, lifted)
-  assert.equal(less.log.at(-1), 'scroll:settle')
+  assert.equal(Math.abs(less.state.speed), 0)
+  assert.equal(less.log.at(-1), 'letGo')
 })
 
 test('a swipe whose moves never came is still a swipe, not a tap on the case under it', () => {
@@ -259,20 +262,20 @@ test('pinch-to-zoom rolls back brief 1-finger move, pans zoomed case with 2 fing
   assert.ok(!log.includes('toggleLid'))
 })
 
-test('one finger goes along the discs at any size, and flings them as at normal size; two move the picture', () => {
+test('one finger goes along the discs at any size, and lets go of them as fast as they went under it; two move the picture', () => {
   const swipe = (/** @type {object} */ how) => {
     const { state, gestures } = harness(how)
     gestures.down({ id: 1, x: 300, y: 400, time: 0 })
     for (let i = 1; i <= 5; i++) gestures.move({ id: 1, x: 300 - i * 40, y: 400, time: i * 12 })
-    const dragged = state.goal
     gestures.up({ id: 1, x: 100, y: 400, time: 70 })
-    return { dragged, flung: state.goal - dragged, state }
+    return { dragged: state.goal, speed: state.speed, state }
   }
   const normal = swipe({})
   const closer = swipe({ zoom: 2, heavy: [2, 1] })
   assert.equal(closer.state.zoomX, 0, 'one finger moved the picture')
   assert.ok(Math.abs(closer.dragged - normal.dragged / 2) < 1e-9, `the finger took ${closer.dragged} discs, and ${normal.dragged} at normal size`)
-  assert.ok(normal.flung > 0.5 && Math.abs(closer.flung - normal.flung) < 1e-9, `the fling took ${closer.flung}, and ${normal.flung} at normal size`)
+  // Twice as close a disc is twice as wide: at half as many a second it goes as fast on the screen as the finger did.
+  assert.ok(normal.speed > 5 && Math.abs(closer.speed - normal.speed / 2) < 1e-9, `they went on at ${closer.speed} discs a second, and at ${normal.speed} at normal size`)
 
   const two = harness({ zoom: 2 })
   two.gestures.down({ id: 1, x: 140, y: 400, time: 0 })

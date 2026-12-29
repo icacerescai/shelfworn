@@ -5,7 +5,9 @@
 /** `slop`: pixels before it is known where a hand goes; `far`: of its height, `most` pixels: let go further down, it closes; `flick`: pixels per millisecond that close it from `least` down; `back`: going up faster than this, it stays. */
 export const PULL = { slop: 8, far: 0.3, most: 160, flick: 0.5, least: 24, back: -0.15 }
 /** Milliseconds: what of a movement tells its speed, and what it takes to leave or to go back, as in style.css. */
-const [LATELY, LEAVES, RETURNS] = [60, 180, 260]
+const [LATELY, LEAVES, RETURNS] = [60, 260, 260]
+/** How much faster than on the whole it sets out: the slope with which the curve `--slide` of style.css begins. */
+const SETS_OUT = 0.72 / 0.32
 
 /** Whether letting go closes it. @param {number} down pixels @param {number} speed pixels per millisecond, down is more than 0 @param {number} height of the sheet */
 export const closes = (down, speed, height) => speed > PULL.back && (down > Math.min(PULL.most, height * PULL.far) || (down > PULL.least && speed > PULL.flick))
@@ -25,6 +27,7 @@ export function bindPull(panel, { bar, content, still }) {
     clearTimeout(timer)
     panel.classList.remove('pulled', 'returning', 'leaving')
     panel.style.translate = ''
+    panel.style.transitionDuration = ''
     leaving = false
   }
   function goBack() {
@@ -34,14 +37,19 @@ export function bindPull(panel, { bar, content, still }) {
     panel.style.translate = ''
     timer = window.setTimeout(rest, RETURNS)
   }
-  /** @param {number} height */
-  function leave(height) {
+  /** @param {number} height @param {number} left how far it still has to go @param {number} speed the hand's: it goes on with it */
+  function leave(height, left, speed) {
     if (still()) return panel.close()
     leaving = true
     panel.classList.remove('pulled')
     panel.classList.add('leaving')
     panel.style.translate = `0 ${Math.round(height + 48)}px`
-    timer = window.setTimeout(() => panel.close(), LEAVES)
+    const ms = Math.round(Math.max(120, Math.min(LEAVES, (SETS_OUT * left) / Math.max(0.01, speed))))
+    panel.style.transitionDuration = `${ms}ms`
+    timer = window.setTimeout(() => {
+      panel.classList.add('gone')
+      panel.close()
+    }, ms)
   }
 
   /** @param {number} x @param {number} y @param {number} time @param {EventTarget | null} target @param {number | null} pointer the mouse's; null for a finger */
@@ -94,7 +102,7 @@ export function bindPull(panel, { bar, content, still }) {
     // A hand that stopped before letting go throws nothing.
     const speed = time - to > LATELY || to === from ? 0 : (end - y) / (to - from)
     const { height } = panel.getBoundingClientRect()
-    if (closes(was.down, speed, height)) leave(height)
+    if (closes(was.down, speed, height)) leave(height, height + 48 - was.down, speed)
     else goBack()
   }
   function cancel() {
@@ -136,5 +144,6 @@ export function bindPull(panel, { bar, content, still }) {
   panel.addEventListener('close', () => {
     hand = null
     rest()
+    setTimeout(() => panel.classList.remove('gone'), 100) // once a picture without it was drawn
   })
 }

@@ -1,6 +1,6 @@
 // Where the comics and manga are: a panel with their folders, how the reading of them goes, and what was skipped and why.
 // It is like the music's, and apart from it: neither has to be there for the other.
-import { fill } from './library.js'
+import { againFor, fill } from './library.js'
 
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 /** @typedef {import('../server/library/comics/shelf.mjs').Status} Status */
@@ -16,14 +16,21 @@ async function ask(what, body = {}, signal) {
 export const comicsNow = (version, signal) => ask('/api/comics', { version }, signal)
 
 /** What there is to say of a folder: what is wrong with it, and what of it was left out. @param {Words} words @param {Status['folders'][number]} folder */
-export function folderSays(words, { trouble, others, broken, cloud, protected: locked = 0, tooLarge = 0 }) {
+export function folderSays(words, { trouble, closed = 0, others, broken, cloud, protected: locked = 0, tooLarge = 0, left = [] }) {
+  /** Which they are, inside the sentence that counts them. @param {string} text @param {number} n @param {NonNullable<Status['folders'][number]['left']>[number]['why']} why */
+  const which = (text, n, why) => {
+    const names = left.filter((one) => one.why === why).map(({ name }) => name).join(', ')
+    const more = n - left.filter((one) => one.why === why).length
+    return names ? text.replace(/\.$/, () => ` (${names}${more > 0 ? ` ${fill(words.and_more, { n: more })}` : ''}).`) : text
+  }
   return [
     trouble ? words[/** @type {const} */ (`comics_${trouble}`)] : '',
-    others ? (others === 1 ? words.comics_other : fill(words.comics_others, { n: others })) : '',
-    locked ? fill(words.comics_protected, { n: locked }) : '',
-    tooLarge ? fill(words.comics_too_large, { n: tooLarge }) : '',
-    broken ? fill(words.comics_broken, { n: broken }) : '',
-    cloud ? fill(words.comics_cloud, { n: cloud }) : ''
+    !trouble && closed ? fill(words.folders_closed, { n: closed }) : '',
+    others ? which(others === 1 ? words.comics_other : fill(words.comics_others, { n: others }), others, 'others') : '',
+    locked ? which(fill(words.comics_protected, { n: locked }), locked, 'protected') : '',
+    tooLarge ? which(fill(words.comics_too_large, { n: tooLarge }), tooLarge, 'tooLarge') : '',
+    broken ? which(fill(words.comics_broken, { n: broken }), broken, 'broken') : '',
+    cloud ? which(fill(words.comics_cloud, { n: cloud }), cloud, 'cloud') : ''
   ].filter(Boolean).join(' ')
 }
 
@@ -47,9 +54,10 @@ function createPanel() {
   let words
   /** @type {Parameters<typeof openComicFolders>[1]} */
   let how
-  /** @type {{ path: string, on: boolean, says: string, wrong: boolean }[]} */
+  /** @type {{ path: string, on: boolean, says: string, wrong: boolean, lost?: boolean }[]} */
   let lines = []
   let [busy, turn, volumes] = [false, 0, 0]
+  let recovering = false, unavailable = false
   /** The folders the server has. @type {string[]} */
   let saved = []
   const title = make('h1')
@@ -76,12 +84,15 @@ function createPanel() {
         line.on = box.checked
         draw()
       })
-      return make('li', {}, make('label', {}, box, make('span', { textContent: line.path }), make('small', { textContent: line.says, className: line.wrong ? 'wrong' : '' })))
+      return make('li', {}, make('label', {}, box, make('span', { textContent: line.path }), make('small', { textContent: line.says, className: line.wrong ? 'wrong' : '' })), ...(line.lost ? againFor(words, line.path, busy, (path) => {
+        if (path) void follow(++turn, false)
+        else says.textContent = words.failed_picker
+      }) : []))
     }))
     for (const e of [choose, browse, path, again, done]) e.toggleAttribute('disabled', busy)
-    again.hidden = !saved.length
+    again.hidden = !saved.length && !unavailable
     // With no folder left there is nothing to show, but taking away the last one is said here too.
-    done.toggleAttribute('disabled', busy || (!lines.some((l) => l.on) && !saved.length))
+    done.toggleAttribute('disabled', busy || unavailable || (!lines.some((l) => l.on) && !saved.length && !recovering))
     if (busy) browser.hidden = true
   }
   /** @param {string} folder */
@@ -95,8 +106,10 @@ function createPanel() {
   /** @param {Told} told */
   function take(told) {
     how.told(told)
+    recovering = Boolean(told.recovering)
+    unavailable = Boolean(told.settingsUnavailable)
     volumes = told.volumes
-    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge) }))
+    lines = told.folders.map((folder) => ({ path: folder.path, on: true, says: folderSays(words, folder), wrong: Boolean(folder.trouble || folder.closed || folder.others || folder.broken || folder.cloud || folder.protected || folder.tooLarge), lost: folder.trouble === 'away' || folder.trouble === 'closed' }))
   }
   /** Follows the reading until it ends. @param {number} mine @param {boolean} shows whether the person waits to see them */
   async function follow(mine, shows) {
@@ -119,7 +132,7 @@ function createPanel() {
         busy = false
         take(told)
         draw()
-        says.textContent = !told.folders.length ? words.comics_first : !told.volumes ? words.comics_none : told.volumes === 1 ? words.comics_volume : fill(words.comics_volumes, { n: told.volumes })
+        says.textContent = unavailable ? words.comics_unavailable : recovering ? words.comics_recovered : !told.folders.length ? words.comics_first : !told.volumes ? words.comics_none : told.volumes === 1 ? words.comics_volume : fill(words.comics_volumes, { n: told.volumes })
         // What was left out is read before it goes: then the panel stays.
         if (shows && dialog.open && told.volumes && !lines.some((l) => l.wrong)) {
           dialog.close()
@@ -201,7 +214,7 @@ function createPanel() {
         return void (says.textContent = words.failed_saving)
       }
     }
-    const same = !busy && chosen.length === saved.length && chosen.every((p, i) => p === saved[i])
+    const same = !recovering && !busy && chosen.length === saved.length && chosen.every((p, i) => p === saved[i])
     saved = chosen
     if (same) return void follow(++turn, true).then(() => {
       // Read already, what was left out and why: now they are only wanted.
@@ -209,14 +222,17 @@ function createPanel() {
       dialog.close()
       how.shown()
     })
-    void order('/api/comics/folders', { folders: chosen }, true)
+    void order('/api/comics/folders', { folders: chosen, recovered: recovering }, true)
   })
   again.addEventListener('click', () => void order('/api/comics/refresh', {}, false))
   dialog.addEventListener('click', (e) => {
     const box = dialog.getBoundingClientRect()
     if (e.target === dialog && e.detail && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) dialog.close()
   })
-  dialog.addEventListener('close', () => turn++)
+  // The browser says it closed a moment after it did: by then the panel may be open again, and that opening goes on.
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) turn++
+  })
 
   return {
     /** @param {Words} to @param {Parameters<typeof openComicFolders>[1]} then */
@@ -242,6 +258,19 @@ function createPanel() {
       }
       saved = told.folders.map((f) => f.path)
       take(told)
+      if (recovering) {
+        const known = await ask('/api/library/known').catch(() => null)
+        if (mine !== turn) return
+        for (const path of known?.paths ?? []) if (!lines.some((line) => line.path === path)) lines.push({ path, on: false, says: '', wrong: false })
+        says.textContent = words.comics_recovered
+        draw()
+        return
+      }
+      if (unavailable) {
+        says.textContent = words.comics_unavailable
+        draw()
+        return
+      }
       if (told.folders.length) return follow(mine, false)
       says.textContent = words.comics_first
       draw()

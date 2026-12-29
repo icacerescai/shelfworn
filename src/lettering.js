@@ -30,8 +30,8 @@ const LEGIBLE = font('"Atkinson Hyperlegible", "Inter"')
 /** What a record's lettering is: `large` for its titles when they are printed big, `small` for all the rest. */
 export const FACES = [{ large: GROTESK, small: GROTESK }, { large: LEGIBLE, small: LEGIBLE }, { large: font('"Literata"'), small: LEGIBLE }]
 
-/** Brings the faces to a worker, which has none of the page's. One that does not come is drawn with the system's. */
-export const loadFaces = () => Promise.all(FILES.map(([family, file, characters]) =>
+/** Brings the faces to a worker, which has none of the page's. One that does not come is drawn with the system's. @param {string[]} [only] these families, instead of all */
+export const loadFaces = (only) => Promise.all(FILES.filter(([family]) => !only || only.includes(family)).map(([family, file, characters]) =>
   new FontFace(family, `url(${file})`, { weight: family === 'Schibsted Grotesk' ? '400 900' : '700', ...(characters ? { unicodeRange: characters } : {}) })
     .load()
     .then((face) => /** @type {any} */ (self).fonts.add(face))

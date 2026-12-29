@@ -3,55 +3,23 @@
 // random; `covers` draws the covers made for books; `new`, `three` and `old` walk in as somebody new with one folder, with
 // three, and from 0.5.0 with only music, and count the taps to the first disc, comic and book.
 import assert from 'node:assert/strict'
-import { cp, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { openLibrary } from '../server/library/library.mjs'
 import { openPage } from './browser.mjs'
 import { makeMusic, openApp, settled, wait } from './comics/app.mjs'
-import { makeComics } from './comics/made.mjs'
 import { COMICS, NOVELS, openPhone } from './made-phone.mjs'
-import { zipOf } from './reader/zip.mjs'
+import { BOOKS, again, makeShelves } from './made-shelves.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = Boolean(values.gpu)
 const only = values.only?.split(',')
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 if (values.shots) await mkdir(values.shots, { recursive: true })
-
-export const BOOKS = /** @type {const} */ ([
-  ['Clara Paz', 'The Orchard Ledger'], ['Clara Paz', 'A Winter of Small Lamps'], ['Tomás Ibarra', 'La casa de los relojes'],
-  ['N. Okafor', 'Salt Roads'], ['N. Okafor', 'The Cartographer Who Would Not Draw the Sea'], ['June Halloway', 'Minor Weather'],
-  ['June Halloway', 'Sunday Index'], ['Ana Ruiz', 'Cartas desde el puerto']
-])
-
-/** An EPUB of made-up text, with no cover. @param {string} author @param {string} title */
-function epubOf(author, title) {
-  const chapter = (/** @type {number} */ n) => `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${n}</title></head><body><h1>Chapter ${n}</h1>${'<p>The lamps along the quay were lit one after another, and nobody in the town could say who had started the habit.</p>'.repeat(30)}</body></html>`
-  const opf = `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator><dc:date>2019</dc:date></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>`
-  return zipOf(/** @type {[string, Buffer][]} */ ([
-    ['mimetype', 'application/epub+zip'],
-    ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
-    ['content.opf', opf], ['c1.xhtml', chapter(1)], ['c2.xhtml', chapter(2)]
-  ].map(([name, text]) => [name, Buffer.from(text)])))
-}
-
-/** The made-up comics with some made-up books beside them, made once. */
-export async function makeShelves(to = fileURLToPath(new URL('../dist/media', import.meta.url))) {
-  if (await stat(join(to, 'made.txt')).catch(() => null)) return to
-  await cp(await makeComics(), to, { recursive: true, filter: (path) => !path.endsWith('made.txt') })
-  for (const [author, title] of BOOKS) {
-    const at = join(to, 'Books', author, `${title}.epub`)
-    await mkdir(dirname(at), { recursive: true })
-    await writeFile(at, epubOf(author, title))
-  }
-  await writeFile(join(to, 'made.txt'), 'made up by tools/media.mjs')
-  return to
-}
 
 /** @typedef {import('./comics/app.mjs').App} App */
 /** @param {App} app @param {boolean} phone */
@@ -126,7 +94,12 @@ function hands(app, phone) {
   }
   /** The words of the switch over the shelf, those that show. */
   const offered = () => page.$$eval('#media:not([hidden]) button:not([hidden])', (all) => all.map((b) => b.textContent))
-  return { press, awake, shot, shotEnd, on, go, menu, shut, offered }
+  /** Settings, at one of its sections. @param {string} at */
+  const settings = async (at) => {
+    await page.evaluate((at) => /** @type {any} */ (window).cds.settings.open(at), at)
+    await wait(400)
+  }
+  return { press, awake, shot, shotEnd, on, go, menu, settings, shut, offered }
 }
 
 /** @param {string} name @param {() => Promise<void>} run */
@@ -140,8 +113,8 @@ async function part(name, run) {
 async function addComics(app) {
   const { page } = app
   const at = hands(app, true)
-  await at.menu()
-  await at.press('[data-act=comicFolders]')
+  await at.settings('general')
+  await at.press('#settings [data-set=comicFolders]')
   await at.press('#comics .choose')
   await at.press('#comics > .row .main')
   await page.waitForFunction(() => /\d+ volumes/.test(document.querySelector('#comics .says')?.textContent ?? ''), { timeout: 60000 })
@@ -277,8 +250,8 @@ const root = await mkdtemp(join(tmpdir(), 'shelfworn-walk-'))
 // What they have, each medium apart, with nothing in it that cannot be opened.
 const apart = { music: join(root, 'Music'), comics: join(root, 'Comics'), books: join(root, 'Novels') }
 await makeMusic(apart.music, DISCS, true)
-await cp(place, apart.comics, { recursive: true, filter: (path) => !/made\.txt$|\.cbr$|[\\/]Books$/.test(path) })
-await cp(join(place, 'Books'), apart.books, { recursive: true })
+await again(place, apart.comics, (path) => !/made\.txt$|\.cbr$|[\\/]Books$/.test(path))
+await again(join(place, 'Books'), apart.books)
 
 /** @param {boolean} phone @param {'new' | 'three' | 'old'} who */
 async function walkIn(phone, who) {
@@ -286,14 +259,14 @@ async function walkIn(phone, who) {
   // One folder with everything in it, as somebody keeps it.
   const one = join(root, `one-${phone}-${who}`, 'Collection')
   if (who === 'new') {
-    await cp(apart.comics, join(one, 'Comic'), { recursive: true })
-    await cp(apart.books, join(one, 'Book'), { recursive: true })
+    await again(apart.comics, join(one, 'Comic'))
+    await again(apart.books, join(one, 'Book'))
     if (!phone) await makeMusic(join(one, 'Music'), DISCS, true)
   }
   const old = join(root, `old-${phone}`, 'Reading')
   if (who === 'old') {
-    await cp(apart.comics, old, { recursive: true })
-    await cp(apart.books, join(old, 'Books'), { recursive: true })
+    await again(apart.comics, old)
+    await again(apart.books, join(old, 'Books'))
   }
   // Which folder the window of folders gives back, in turn.
   /** @type {string[]} */
@@ -388,9 +361,11 @@ async function walkIn(phone, who) {
       counted.push('first disc on the shelf: 0 taps')
       await at.awake()
       await tap('#more')
-      assert.equal(await page.$eval('#menu [data-act=comicFolders]', (e) => e.getAttribute('aria-label')), 'Add comics or books…')
+      await tap('#menu .settings-row')
+      if (phone) await tap('#settings [data-section=general]')
+      assert.equal(await page.$eval('#settings [data-set=comicFolders]', (e) => e.textContent), 'Add comics or books…')
       await at.shot('old-menu')
-      await tap('#menu [data-act=comicFolders]')
+      await tap('#settings [data-set=comicFolders]')
       await choose('#comics .choose')
       await tap('#comics > .row .main')
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 90000 })
@@ -452,17 +427,20 @@ async function walkIn(phone, who) {
       }
       await putBack()
     }
-    // The music goes on from one medium to another, and each keeps its place.
-    await at.go('comics')
-    await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.state.goal = 3; cds.wake() })
-    await wait(1500)
-    const left = await page.evaluate(() => /** @type {any} */ (window).cds.rows.album(3).id)
-    await at.go('books')
-    await at.go('comics')
-    assert.equal(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); return cds.rows.album(Math.round(cds.state.goal)).id }), left, 'it is where it was left')
     assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing), 'the music goes on')
+    // Each keeps its place. Which folders it all came from changes nothing of this: once for each screen.
+    if (who === 'new') {
+      await at.go('comics')
+      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.state.goal = 3; cds.wake() })
+      await wait(1500)
+      const left = await page.evaluate(() => /** @type {any} */ (window).cds.rows.album(3).id)
+      await at.go('books')
+      await at.go('comics')
+      assert.equal(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); return cds.rows.album(Math.round(cds.state.goal)).id }), left, 'it is where it was left')
+      assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing), 'the music goes on')
+    }
     await quiet()
-    step(`${where}: ${counted.join('; ')}; the music goes on and each medium keeps its place`)
+    step(`${where}: ${counted.join('; ')}; the music goes on${who === 'new' ? ' and each medium keeps its place' : ''}`)
   } finally {
     await app.close()
   }

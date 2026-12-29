@@ -28,6 +28,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
   let quickAttempts = 0
   let pendingError = 0
   let lastSamples = 0
+  let card = 'Test GPU'
 
   const gl = {
     RENDERBUFFER: 1, FRAMEBUFFER: 2, READ_FRAMEBUFFER: 3, DRAW_FRAMEBUFFER: 4,
@@ -36,7 +37,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     SYNC_GPU_COMMANDS_COMPLETE: 12, ALREADY_SIGNALED: 13, CONDITION_SATISFIED: 14,
     R11F_G11F_B10F, RGBA16F, DEPTH_COMPONENT24, OUT_OF_MEMORY, FRAMEBUFFER_COMPLETE,
     getExtension: () => null,
-    getParameter: () => 'Test GPU',
+    getParameter: () => card,
     getInternalformatParameter: () => new Int32Array([8]),
     createFramebuffer: () => ({}),
     deleteFramebuffer() {},
@@ -111,7 +112,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
                 clear() {}
                 render(scene) { globalThis.__STAGE_HOOKS.onRender?.(scene) }
                 compile() { return new Set() }
-                setPixelRatio() {}
+                setPixelRatio(shows) { globalThis.__STAGE_HOOKS.onScale?.(shows) }
                 setSize(w, h) { this.domElement.width = w; this.domElement.height = h }
               }
               export { `
@@ -275,6 +276,22 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
       setView(/** @type {import('three').Vector3} */ _eye, /** @type {number} */ softPad) { lastSoftPad = softPad }
     }
     const bookAt = (/** @type {number} */ x, out = true) => [{ position: new Vector3(x, 0, -40), quaternion: new Quaternion(), skin, open: 0, spin: 0, book: { ...fakeBook, out } }]
+    // Each book leaves its shadow on the one behind while they move too, or it is seen to go and to come back. The look has no haze here, so a drag is drawn in haste.
+    phone.resize({ sharp: 0.5, samples: 0, clear: true, moving: 0.7 })
+    const shadows = (/** @type {number} */ x, live = true) => {
+      let [cast, wide] = [0, 0]
+      g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => {
+        if (scene === fakeBook.shadow) cast++
+        scene.traverse((o) => { wide = /** @type {any} */ (o).material?.uniforms?.uPart?.value.x ?? wide })
+      }
+      phone.draw([0, 3, 6].flatMap((behind) => bookAt(x + behind, false).map((b) => ({ ...b, position: new Vector3(x + behind, 0, -40 - behind) }))), { ...view, live, dusk: 0 })
+      delete g.__STAGE_HOOKS.onRender
+      return { cast, hasty: wide < 1 }
+    }
+    assert.deepEqual(shadows(0, false), { cast: 3, hasty: false })
+    for (const x of [5, 10, 5]) assert.deepEqual(shadows(x), { cast: 3, hasty: true }, 'three books cast three shadows in a drag')
+    assert.deepEqual(shadows(5, false), { cast: 3, hasty: false })
+
     phone.resize({ sharp: 0.42, samples: 0, clear: true })
     // On the low shelf (samples 0), analytical edge AA is active.
     phone.draw(bookAt(0, false), { ...view, live: false, dusk: 0 })
@@ -296,6 +313,26 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     phone.draw(bookAt(0, false), { ...view, live: false, dusk: 0 })
     assert.equal(phone.videoState().solo, false)
     assert.equal(phone.videoState().soloSamples, 0)
+
+    // Without a card Chrome never gives back what a canvas took before it changed its size: from the first volume in the hand on, it keeps one.
+    for (const [name, sizes] of /** @type {const} */ ([['Test GPU', 3], ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)', 1]])) {
+      card = name
+      const weak = await createStage(canvas, { light: () => true })
+      weak.resize({ sharp: 0.42, samples: 0, clear: true })
+      const toHand = () => { for (let i = 0; i < 2; i++) weak.draw(bookAt(2, true), { ...view, live: true, dusk: 1 }) }
+      const back = () => weak.draw(bookAt(0, false), { ...view, live: false, dusk: 0 })
+      toHand()
+      assert.equal(weak.videoState().solo, true, `${name}: the volume in the hand is as sharp`)
+      const scales = new Set()
+      g.__STAGE_HOOKS.onScale = (/** @type {number} */ shows) => scales.add(shows)
+      back()
+      toHand()
+      weak.resize({ sharp: 0.5, samples: 0, clear: true })
+      back()
+      delete g.__STAGE_HOOKS.onScale
+      assert.ok(scales.size <= sizes, `${name}: the canvas had ${scales.size} sizes`)
+      if (sizes > 1) assert.ok(scales.size > 1, 'with a card the page stretches the picture of the shelf')
+    }
   } finally {
     hooks.deregister()
     g.window = savedWindow

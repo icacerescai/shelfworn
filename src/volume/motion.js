@@ -4,6 +4,7 @@
 import { Euler, Quaternion, Vector3 } from 'three'
 import { pull } from '../spring.js'
 import { DEG, easeOut } from '../views/pose.js'
+import { pageHalfDepthOf } from './metrics.js'
 
 /**
  * @typedef {import('../views/pose.js').Pose} Pose
@@ -32,7 +33,8 @@ import { DEG, easeOut } from '../views/pose.js'
 
 /**
  * @typedef {{ position: Vector3, quaternion: Quaternion, coverAngle: number, coverFlex: number, flatness: number }} OpenPose
- * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number, sideways?: boolean }} ReadingFrame
+ * @typedef {{ x: number, y: number, height: number, tall: number }} Fit where the open pages have to be: how far their middle is from that of the window, to the right and up, and how high they are, by parts of the window; `tall`: how much higher than wide one of them is
+ * @typedef {{ fov: number, aspect: number, singlePage?: boolean, margin?: number, fit?: Fit | null, sideways?: boolean }} ReadingFrame
  */
 
 /** The most it is turned up or down, and the closest it is held. */
@@ -141,7 +143,7 @@ export function holdingTarget(metrics, { fov, aspect, sideways = false }, close 
  * @param {ReadingFrame} frame
  * @returns {{ x: number, y: number, z: number, singlePage: boolean }}
  */
-export function readingTarget(metrics, { fov, aspect, singlePage, margin = 0.88 }) {
+export function readingTarget(metrics, { fov, aspect, singlePage, margin = 0.88, fit = null }) {
   const single = singlePage ?? aspect < 0.95
   const halfTan = Math.tan((fov * DEG) / 2)
   // On portrait phones, frame the opened first page cleanly full-width/height.
@@ -155,6 +157,13 @@ export function readingTarget(metrics, { fov, aspect, singlePage, margin = 0.88 
   // shifts opposite to the swinging cover by half a width so the spine sits at x = 0.
   // When showing only the first page (portrait), the page body stays centered at x = 0!
   const x = single ? 0 : -metrics.openSign * (metrics.width * 0.5)
+  if (fit) {
+    // Where a page is drawn already, the front of the paper is just there. An open volume lies flatter (src/volume/materials.js).
+    const half = pageHalfDepthOf(metrics)
+    const paper = half + (Math.min(half, 0.14) - half) * 0.85
+    const far = metrics.height / 2 / (halfTan * fit.height)
+    return { x: x + fit.x * 2 * halfTan * aspect * far, y: fit.y * 2 * halfTan * far, z: -far - paper, singlePage: single }
+  }
   return { x, y: 0, z: -dist, singlePage: single }
 }
 

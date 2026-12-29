@@ -53,6 +53,9 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: node tools/reader/book-security.mjs
+      # The code is written by hand, and a version with the same one as the last would be nothing new for a telephone.
+      - run: node tools/android-code.mjs
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
 
   site:
     needs: plan
@@ -75,14 +78,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [keys, looks, hand, zoom, trouble, more, shelves, reading, memory]
+        part: [keys, looks, hand, zoom, mouse, away, trouble, more, settings, shelves, folders, shuffle, reading, memory, asleep]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
-        with: { electron: "${{ matrix.part == 'trouble' }}" }
+      - uses: ./.github/actions/drawn
+        if: contains(fromJSON('["settings", "shelves", "folders", "shuffle", "reading", "memory", "asleep"]'), matrix.part)
       - run: node tools/page-checks.mjs ${{ matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
@@ -103,6 +107,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
         with: { electron: true }
+      - uses: ./.github/actions/drawn
+      - run: node tools/fallen.mjs
       - run: node tools/controller-first.mjs
       - run: node tools/controller-electron.mjs
       - run: node tools/video-electron-all.mjs --software
@@ -113,7 +119,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['0.1.0', '0.3.0', '0.3.2', '0.5.0']
+        from: ['0.1.0', '0.3.0', '0.3.2', '0.5.0', '0.5.1']
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

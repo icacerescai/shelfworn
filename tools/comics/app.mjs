@@ -33,9 +33,9 @@ export async function makeMusic(to, discs, playable = false) {
 }
 
 /**
- * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated' }} [how] `folders`: of the comics, instead of the made-up ones
+ * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page of the PC before it is asked for
  */
-export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false } = {}) {
+export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false, before = async () => {} } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
   const places = folders ?? [await makeComics()]
   const tidy = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
@@ -53,7 +53,16 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
       get('done').click()
     })
     it.phone.picks = COMICS
-    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
+    // A slow runner has taken over 30 s. If it never comes, what is said tells a page that is stuck from one that is slow.
+    await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 }).catch(async (error) => {
+      const got = await Promise.race([wait(5000).then(() => 'it does not answer'), it.page.evaluate(() => JSON.stringify({
+        document: document.readyState,
+        cds: 'cds' in window,
+        files: performance.getEntriesByType('resource').length,
+        seconds: Math.round(performance.now() / 1000)
+      })).catch(String)])
+      throw new Error(`The page did not start in 90 s. Where it was: ${got}. Its errors: ${it.wrong.join('; ') || 'none'}`, { cause: error })
+    })
     return { ...it, close: () => it.close().then(tidy), comics: null }
   }
   await makeMusic(join(root, 'Music'), discs)
@@ -68,13 +77,53 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
   const it = await openPage({
     width, height, scale, gpu, mobile, library, comics, query: gpu ? query : `${query}&light`, first: true,
     before: async (page) => {
+      await before(page)
       page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
-      page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+      page.on('console', (m) => m.type() === 'error' && wrong.push(`${m.text()} ${m.location().url ?? ''}`.trim()))
     }
   })
   return { ...it, wrong, phone: null, comics, close: () => it.close().then(tidy) }
 }
 /** @typedef {Awaited<ReturnType<typeof openApp>>} App */
+
+/**
+ * What the library says of the comics, asked as the page asks it: on a telephone a worker is the library, and hears a channel.
+ * @param {import('puppeteer-core').Page} page @param {string} [what] such as `/refresh` @returns {Promise<{ phase: string, read: number, total: number, volumes: number, version: number, folders: string[] }>}
+ */
+export const askComics = (page, what = '') => page.evaluate(async (url) => {
+  const body = 'android' in window ? await new Promise((/** @type {(body: string) => void} */ done) => {
+    const [way, answers, name] = [new BroadcastChannel('api'), new BroadcastChannel('api check'), `check ${Math.random()}`]
+    answers.onmessage = ({ data }) => {
+      if (data.answer !== name) return
+      way.postMessage({ came: name })
+      way.close()
+      answers.close()
+      done(data.body)
+    }
+    way.postMessage({ ask: name, url, method: 'POST', body: '{}' })
+  }) : await fetch(url, { method: 'POST', body: '{}' }).then((r) => r.text())
+  const { phase, read, total, volumes, version, folders } = JSON.parse(body)
+  return { phase, read, total, volumes, version, folders: folders.map((/** @type {{ path: string }} */ { path }) => path) }
+}, `/api/comics${what}`)
+
+/**
+ * Waits for the comics to be on the shelf, and says how long they took. If they do not come, what the library and the page say
+ * then tells one that is still reading from a page that was told and does not show them, and from a folder that was never asked for.
+ * GitHub's machines have taken over 40 s.
+ * @param {import('puppeteer-core').Page} page @param {string} where @param {number} least @param {number} [ms]
+ */
+export async function comicsCome(page, where, least, ms = 60000) {
+  const from = performance.now()
+  await page.waitForFunction((/** @type {number} */ least) => /** @type {any} */ (window).cds.comics?.items.length >= least, { timeout: ms, polling: 50 }, least).catch(async (error) => {
+    const inTime = (/** @type {Promise<unknown>} */ asked) => Promise.race([asked, wait(5000).then(() => 'no answer in 5 s')]).catch(String)
+    const [library, shown] = await Promise.all([inTime(askComics(page)), inTime(page.evaluate(() => ({
+      volumes: /** @type {any} */ (window).cds.comics?.items.length ?? null, says: document.querySelector('#comics .says')?.textContent,
+      open: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), hidden: document.hidden
+    })))])
+    throw new Error(`${where}: of ${least} volumes, these came in ${ms / 1000} s: ${JSON.stringify({ library, page: shown })}`, { cause: error })
+  })
+  console.log(`  ${where}: the comics came in ${((performance.now() - from) / 1000).toFixed(1)} s`)
+}
 
 /** Waits for the page to be there, and for what is in sight to be drawn. @param {App} app @param {number} [most] milliseconds */
 export async function settled({ page }, most = 40000) {

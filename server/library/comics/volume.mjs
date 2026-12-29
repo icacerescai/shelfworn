@@ -203,7 +203,11 @@ export async function openBook(path, id, at = 0) {
     },
     toc: source.toc,
     chapter: source.chapter,
-    resource: source.resource,
+    /** @param {string} href */
+    async resource(href) {
+      const image = await source.resource?.(href)
+      return image ? { bytes: image.bytes, type: pictureInfo(image.bytes).type } : null
+    },
     close: source.close
   }
 }

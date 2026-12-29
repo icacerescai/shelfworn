@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # A telephone for the checks, on a machine of GitHub's. It takes minutes to be there: `start` leaves it at it while the app is
-# built, and `ready` waits for it. What it says is in shots/. `why` is for after a check that failed on it.
+# built, and `ready` waits for it. What it says is in shots/. After a check that failed on it, `again` turns on a new one if this
+# one has ended by itself, and says no if it is still there; `why` says how the machine was.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANDROID_AVD_HOME="$PWD/.avd"
-image='system-images;android-36;google_apis;x86_64'
+# ANDROID: another version of it, by its number.
+image="system-images;android-${ANDROID:-36};google_apis;x86_64"
 adb=$ANDROID_HOME/platform-tools/adb
 get() { (yes 2>/dev/null || true) | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$@" > /dev/null; }
 # Now and then Ubuntu's servers take the question and never answer: what came once is kept in ~/.ffmpeg, and if it is not there
@@ -28,6 +30,8 @@ ffmpeg() {
 set_up() {
   "$adb" shell 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; [ "$(settings get global hide_error_dialogs)" = 1 ] && wm size 720x1600 && wm density 320'
 }
+# Out of the hands of who asks for it: a child that ended would still be counted as there until its parent asks after it.
+turn_on() { (nohup bash "$0" turn-on > shots/emulator.txt 2>&1 & echo $! > shots/emulator.pid); }
 case "${1:-}" in
   start)
     mkdir -p "$ANDROID_AVD_HOME" shots
@@ -39,13 +43,12 @@ case "${1:-}" in
     songs=$!
     # What Gradle needs comes first, and the telephone, which is a lot more, while it builds.
     get platform-tools 'platforms;android-37.2' 'build-tools;37.0.0'
-    nohup bash "$0" turn-on > shots/emulator.txt 2>&1 &
-    echo $! > shots/emulator.pid
+    turn_on
     wait "$songs"
     ;;
   turn-on)
     get emulator "$image"
-    echo no | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name telephone --package "$image" --device pixel_6
+    echo no | JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name telephone --package "$image" --device pixel_6
     # As soon as it listens, which is long before it is on: it hangs most while it starts.
     (until set_up > /dev/null 2>&1; do sleep 1; done; echo "it was set up after $SECONDS s") &
     exec "$ANDROID_HOME/emulator/emulator" -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3
@@ -76,6 +79,17 @@ case "${1:-}" in
       sleep 2
     done
     ;;
+  again)
+    # An app cannot end the machine it runs in: when that is gone, nothing was found out about the app. A failure with the
+    # telephone still there is the app's, and stays one.
+    if kill -0 "$(cat shots/emulator.pid)" 2>/dev/null; then exit 1; fi
+    bash "$0" why
+    mv shots/emulator.txt shots/emulator-ended.txt
+    mv shots/why.txt shots/why-ended.txt
+    echo '::warning::the emulator ended by itself, and the check is done once more on a new one'
+    turn_on
+    exec bash "$0" ready
+    ;;
   why)
     # One that stops answering adb leaves no log of its own: whether it still runs, and what the machine under it had and did.
     set +e +o pipefail
@@ -92,5 +106,5 @@ case "${1:-}" in
       tail -30 shots/emulator.txt
     } 2>&1 | tee shots/why.txt
     ;;
-  *) echo 'start, ready or why' >&2; exit 1 ;;
+  *) echo 'start, ready, again or why' >&2; exit 1 ;;
 esac

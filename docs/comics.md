@@ -1,6 +1,6 @@
 # Comics and manga on the shelf
 
-The person chooses the folders in the menu, or uses the same folder as their music. They are only read. Comics and manga open from CBZ, CBR, CB7, CBT, ZIP, PDF and folders of pictures; books open from EPUB and PDF. Each is a volume on the shelf, with its own cover (or a generated one when a book has none). Taken out, it stays in the hand, shut, to be turned and looked at from every side, as a case is. Read, or a tap on it, opens it in the [reader](reader.md) (or the text reader, for reflowable EPUB books) at the page where it was left. Closed, it comes back to the hand, and from there to the shelf. A disc goes on sounding all the while.
+The person chooses the folders in the menu, or uses the same folder as their music. They are only read. Comics and manga open from CBZ, CBR, CB7, CBT, ZIP, PDF and folders of pictures; books open from EPUB and PDF. In a folder with songs, a ZIP, a PDF or a folder of pictures is taken for the disc's own unless it is named as a volume (`Lamp v01.zip`); a ZIP or a PDF also counts when it is right in the folder chosen or beside a file that can only be a comic, such as a CBZ. Each is a volume on the shelf, with its own cover (or a generated one when a book has none). Taken out, it stays in the hand, shut, to be turned and looked at from every side, as a case is. Read, or a tap on it, opens it in the [reader](reader.md) (or the text reader, for reflowable EPUB books) at the page where it was left. Closed, it comes back to the hand, and from there to the shelf. A disc goes on sounding all the while.
 
 With discs, comics or books, the menu and the switch over the shelf show Music, Comics, Books, or All. A volume that landed on the wrong side can be moved between Comics and Books from the menu. Without comics or books nothing of this is there, and the shelf is drawn as before.
 
@@ -39,6 +39,8 @@ node tools/comics/walk.mjs [phone|pc] [hand|sound|manga|comic|ask|rest]  # from 
 node tools/comics/only.mjs [phone|pc]                      # comics and no music, from the first panel
 node tools/comics/both.mjs [phone|pc]                      # music and comics in the first panel: what is ticked is kept by either button
 node tools/comics/few.mjs [menu|few|phone]                # one, two or three volumes, what the menu says, and the first hints
+node tools/comics/rest.mjs [pc|phone]                     # covers that come after the person has gone on to the music, or to a disc: the shelf rests all the same
+node tools/comics/apart.mjs [pc|phone]                    # what would hold back the picture: volumes drawn by the page and not away from it, and programs made as one is taken out
 node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
 node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read

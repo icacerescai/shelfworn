@@ -26,10 +26,14 @@ class MusicFiles(private val context: Context) {
     }
 
     @Synchronized private fun roots(): JSONObject = JSONObject(prefs.getString("roots", "{}")!!)
+    @Synchronized fun chosenRoots(): JSONArray = JSONArray(roots().keys().asSequence().toList())
     @Synchronized fun choose(uri: Uri): String {
+        // Also of a folder that is known: it is chosen again when Android has forgotten its permission, and what the picker
+        // gives by itself goes when the app ends.
+        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        cache.clear()
         val roots = roots()
         for (name in roots.keys()) if (roots.getString(name) == uri.toString()) return name
-        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val doc = DocumentsContract.getTreeDocumentId(uri)
         val storage = doc.substringBefore(':')
         val folder = doc.substringAfter(':', "").trim('/')
@@ -41,8 +45,12 @@ class MusicFiles(private val context: Context) {
         while (roots.has(name)) name = "$base (${n++})"
         roots.put(name, uri.toString())
         prefs.edit().putString("roots", roots.toString()).apply()
-        cache.clear()
         return name
+    }
+    /** Where the picker opens to choose a folder again: at the folder itself, while it is there. */
+    fun placeOf(path: String): Uri? {
+        val tree = roots().optString(path).takeIf { it.isNotEmpty() }?.let(Uri::parse) ?: return null
+        return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
     }
     @Synchronized fun keep(paths: Set<String>) {
         val roots = roots()
@@ -64,7 +72,8 @@ class MusicFiles(private val context: Context) {
         if (storageAway(uri)) throw StorageAway()
         return name to uri
     }
-    fun storageAway(path: String): Boolean = try { root(path); false } catch (_: StorageAway) { true } catch (_: Exception) { false }
+    /** Why the folder a file is in cannot be read: `away`, its storage is not there; `closed`, Android does not let it be. */
+    fun trouble(path: String): String? = try { resolve(root(path).first); null } catch (_: StorageAway) { "away" } catch (_: SecurityException) { "closed" } catch (_: Exception) { null }
     private fun storageAway(tree: Uri): Boolean {
         if (tree.authority != "com.android.externalstorage.documents") return false
         val volume = DocumentsContract.getTreeDocumentId(tree).substringBefore(':')
@@ -77,7 +86,11 @@ class MusicFiles(private val context: Context) {
         var entry = Entry(name.substringAfterLast('/'), DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), true, 0, 0)
         var parent = name
         val rest = path.removePrefix(name).trim('/')
-        if (rest.isEmpty()) return entry
+        if (rest.isEmpty()) {
+            // Android is asked, or a folder that is gone, or whose permission is, would seem to be there.
+            val there = resolver.query(entry.uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() }
+            return if (there == true) entry else throw FileNotFoundException(path)
+        }
         for (part in rest.split('/')) {
             if (!entry.dir) throw FileNotFoundException(path)
             entry = children(parent, tree, entry.uri).firstOrNull { it.name == part } ?: throw FileNotFoundException(path)
