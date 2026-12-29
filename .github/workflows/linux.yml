@@ -1,0 +1,96 @@
+# Makes the two files of Linux, and does with each what a person would: on Ubuntu, and on Debian 13 in a container.
+# It is a trial: check.yml does not wait for it, and no release has these files.
+name: linux
+on:
+  pull_request:
+    paths: ['server/**', 'desktop/**', 'src/**', 'public/**', 'test/**', 'tools/linux.*', 'tools/app.mjs', 'tools/update-reading.mjs', 'package*.json', 'electron-builder.yml', '.github/workflows/linux.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - run: npm test
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - run: npm run linux
+      - name: Their SHA-256
+        working-directory: dist
+        run: for name in Shelfworn-Linux.AppImage Shelfworn-Linux.deb; do sha256sum "$name" | tee "$name.sha256"; ls -l "$name"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-Linux-AppImage
+          path: dist/Shelfworn-Linux.AppImage*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-Linux-deb
+          path: dist/Shelfworn-Linux.deb*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+  ubuntu:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu lets only the programs it knows make a sandbox: the .deb says it is one of them, and an AppImage cannot.
+        what: ['deb', 'AppImage --unsandboxed']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { pattern: 'Shelfworn-Linux-*', path: dist, merge-multiple: true }
+      - run: bash tools/linux.sh ${{ matrix.what }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: pictures-ubuntu-${{ strategy.job-index }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 7
+  debian:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [deb, AppImage]
+    runs-on: ubuntu-24.04
+    # An AppImage is a disk that is mounted, and a sandbox is made: a container lets neither be done unless it is told to.
+    container: { image: 'debian:13', options: --privileged }
+    timeout-minutes: 20
+    steps:
+      # The kernel is Ubuntu's, with a rule that Debian does not have.
+      - run: echo 0 > /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates git > /dev/null
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { pattern: 'Shelfworn-Linux-*', path: dist, merge-multiple: true }
+      - run: bash tools/linux.sh ${{ matrix.what }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: pictures-debian-${{ matrix.what }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 7
