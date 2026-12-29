@@ -513,6 +513,47 @@ const PARTS = {
         await t.close()
       }
     }
+    const t = await openTrial(FOLDER)
+    try {
+      /** A finger is down before there is any page, and then they come. @param {[number, number]} at */
+      const comesUnder = async (at) => {
+        await t.page.evaluate(() => {
+          const w = /** @type {any} */ (window)
+          const soon = (w.soon ??= window.fetch)
+          const come = new Promise((done) => { w.letPages = done })
+          window.fetch = async (what, how) => {
+            if (/\d+\.webp/.test(String(what))) await come
+            return soon(what, how)
+          }
+          w.trial.read('comic')
+        })
+        await t.page.waitForSelector('.reader:not(.open)')
+        await t.touch.down([at[0] + 6, at[1]])
+        await t.touch.move(at)
+        assert.equal(await t.page.evaluate(() => Boolean(document.querySelector('.reader.open'))), false, 'it was seen already, and this proves nothing')
+        await t.page.evaluate(() => /** @type {any} */ (window).letPages())
+        await t.page.waitForSelector('.reader.open')
+      }
+      await check('a finger that was down as the volume came, and goes on, turns the page', async () => {
+        await comesUnder([340, 430])
+        for (const x of [320, 240, 150, 60]) await t.touch.move([x, 430])
+        await t.touch.up()
+        assert.equal((await t.rest()).page, 1)
+        await t.touch.flick([60, 430], [135, 430])
+        assert.equal((await t.rest()).page, 0, 'and the next one is as any other')
+        await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
+        await t.page.waitForSelector('.reader', { hidden: true })
+      })
+      await check('and one that only lets go does not: it was for what was there before', async () => {
+        await comesUnder([382, 430])
+        await t.touch.up()
+        assert.equal((await t.rest()).page, 0)
+        await t.touch.tap(382, 430)
+        assert.equal((await t.rest()).page, 1)
+      })
+    } finally {
+      await t.close()
+    }
   },
 
   async kept() {

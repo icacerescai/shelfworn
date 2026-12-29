@@ -3,7 +3,7 @@ import { createDirectionRepeater, createPresses, spendPress, watchControllers } 
 import { metricsOf } from '../volume/metrics.js'
 import { firstOf, lastOf, openingsOf, openingWith, placeOf, sidesOf, startOf, wanted } from './book.js'
 import { createCloser } from './closer.js'
-import { createHand, pagesFor } from './hand.js'
+import { createHand, pagesFor, SLOP } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
 import { clearDesk, createPainter, prepareDesk, roomOf } from './paint.js'
@@ -540,6 +540,23 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   on(canvas, 'pointerup', (e) => hand.up(touch(e)))
   on(canvas, 'pointercancel', (e) => hand.cancel(e.pointerId))
   on(canvas, 'contextmenu', (e) => e.preventDefault())
+  /**
+   * A finger that was down before there was a page to see, and where it was as the page came. If it goes on from there it is a
+   * swipe, of what is seen by now. A tap is not: it was for what was there before. @type {ReturnType<typeof touch> | null}
+   */
+  let early = null
+  on(root, 'pointerdown', (e) => { if (first && !e.button) early = touch(e) })
+  on(root, 'pointermove', (e) => {
+    if (!early || early.id !== e.pointerId) return
+    if (first) return void (early = touch(e))
+    if (Math.hypot(e.clientX - early.x, e.clientY - early.y) < SLOP) return
+    try { canvas.setPointerCapture(e.pointerId) } catch { /* it is already up */ }
+    paper.ready()
+    hand.down(early)
+    hand.move(touch(e))
+    early = null
+  })
+  for (const type of ['pointerup', 'pointercancel']) on(root, type, (e) => { if (early?.id === e.pointerId) early = null })
 
   let [rolled, rolledAt] = [0, 0]
   on(root, 'wheel', (e) => {
