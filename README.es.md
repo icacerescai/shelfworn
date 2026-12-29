@@ -67,7 +67,7 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 ## Cómo conseguirlo
 
-**Windows.** [Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits. El instalador no tiene firma, así que Windows puede mostrar un aviso. Más adelante podremos volver a solicitar la firma: [Code signing policy](docs/code-signing-policy.md). [Detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
+**Windows.** [Descargá Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) para Windows 10 u 11 de 64 bits, o [el portable](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe), un solo archivo que no se instala. No tienen firma, así que Windows puede mostrar un aviso. Más adelante podremos volver a solicitar la firma: [Code signing policy](docs/code-signing-policy.md). [Detalles de instalación](docs/guide.es.md#cómo-conseguirlo).
 
 **Android.** [Descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) en tu teléfono, con Android 8 o posterior, y abrilo. Si Android pregunta, permití que tu navegador instale apps. Por ahora se probó en pocos teléfonos reales. [Detalles de instalación](docs/guide.es.md#en-android).
 

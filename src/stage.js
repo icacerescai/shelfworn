@@ -14,8 +14,8 @@ import { depthsFor, lensFor } from './layouts.js'
 import { fineness, isSoftware, mixesBadly, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SHADE, SOLID, STRETCH } from './shaders.js'
+import { inksOf } from './inks.js'
 import { CREAM, isLight, lit, onTheme, themed } from './theme.js'
-import { SHEET } from './samples-list.js'
 import { onItsSide, PRINT } from './tracklist.js'
 import { createHaste, createWaking, SOON } from './waking.js'
 import { DOUBLE_SPINE, showDiscGauge, showFrontSpineLabel, showSideSpineLabel } from './case-display.js'
@@ -49,7 +49,9 @@ const DROP = 0.92
 const BOOKLET_Z = 0.497
 const OPEN_LID = new Box3(new Vector3(-19.8, -6.25, -0.63), new Vector3(-7.1, 6.25, 0))
 /** The track list, a hair in front of the lid's inner face. With the lid shut its left is the case's right. */
-const LIST = { left: 6.98, top: PRINT.height / 2, z: 0.49 }
+const LIST = { left: 6.98, top: PRINT.height / 2, z: 0.486 }
+/** The sheet it is printed on: behind it, and over the back of the booklet where there is one. */
+const SHEET_Z = 0.4915
 /** Where the words of its song are, when they are there: src/verses.js. */
 const WORDS = new Box3(new Vector3(-27.6, -8.3, 0), new Vector3(-9.2, 9.1, 0))
 /** Everything the lid sweeps while it turns. */
@@ -63,7 +65,7 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ print: Texture, print2?: Texture, front?: Texture, label: Texture, native: number, blind?: boolean }} Skin `print`: the disc's, or the first disc's; `print2`: the second disc's, in a case of two; `front`: the cover as the booklet's front, in the classic skin; `native`: the pixels the cover really has; `blind`: it has one that could not be seen when this was made
  * @typedef {{ x: number, y: number, width: number, height: number }} Row
  * @typedef {import('./layers.js').Rect} Rect
- * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number, whole?: boolean }} List its lines that stand out: `lit`, three at most; `mark` underlines the third
+ * @typedef {{ ink: Texture, inks: import('./inks.js').Inks, rolls: number, lit: { rect: Row | null, amount: number }[], mark: number, told: { x: number, y: number } | null, plays: number, bars: { high: number[] }, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: { at: number } }} List its lines that stand out: `lit`, three at most; `mark`: how strong the rule under the third is; `inks`: the colours of its paper and its letters; `rolls`: whether it slides now; `told`: where the mark of the first is; `plays`: 1 while it sounds and 0 paused; `bars`: how high its three bars are; `slide`: how far down it the lid shows, in centimetres
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
  * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `out`: it is out of the row, over the rest
@@ -204,7 +206,6 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     uFront: { value: /** @type {Texture | null} */ (null) },
     uBehind: { value: /** @type {Texture | null} */ (null) },
     uBooklet: { value: 0 },
-    uPlastic: { value: 0 }, // SAMPLE
     uHairlines: { value: hair },
     uSize: { value: size },
     uBend: { value: 0.006 },
@@ -456,21 +457,33 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     uList: { value: /** @type {Texture | null} */ (null) },
     uRows: { value: [new Vector4(), new Vector4(), new Vector4()] },
     uLit: { value: [0, 0, 0] },
-    uVivid: { value: new Color() },
+    uInks: { value: [new Color(), new Color(), new Color()] },
+    uHead: { value: 0 },
+    uRolls: { value: 0 },
     uInk: { value: 0 },
-    uMark: { value: 0 },
-    uSheet: { value: 0 },
+    uMark: { value: new Vector2() },
+    uTold: { value: new Vector4() },
+    uBars: { value: new Vector3() },
+    uSlide: { value: new Vector2(0, 1) },
+    uFolds: { value: new Vector3(1, 1, 0) },
     uLeaf: { value: new Matrix4() },
     uHangs: { value: 0 }
   }
-  const sheet = (read = (/** @type {{ x: number, y: number }} */ at) => at) => {
+  /** @param {(at: { x: number, y: number }) => { x: number, y: number }} [read] @param {number} [z] */
+  const sheet = (read = (at) => at, z = LIST.z) => {
     const corners = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]].map(([x, y]) => ({ x: x * PRINT.width, y: y * PRINT.height }))
     const g = new BufferGeometry()
-    g.setAttribute('position', new Float32BufferAttribute(corners.flatMap(({ x, y }) => [LIST.left - x, LIST.top - y, LIST.z]), 3))
+    g.setAttribute('position', new Float32BufferAttribute(corners.flatMap(({ x, y }) => [LIST.left - x, LIST.top - y, z]), 3))
     g.setAttribute('normal', new Float32BufferAttribute(corners.flatMap(() => [0, 0, -1]), 3))
     g.setAttribute('uv', new Float32BufferAttribute(corners.map(read).flatMap(({ x, y }) => [x / PRINT.width, y / PRINT.height]), 2))
     return g
   }
+  const uPaper = { value: new Color() }
+  const paperOf = group([[sheet(undefined, SHEET_Z), solid(SOLID.sheet, { uPaper, uAside: { value: 0 } })]], lidMatrix)
+  const paperOnItsSide = group([[sheet(onItsSide, SHEET_Z), solid(SOLID.sheet, { uPaper, uAside: { value: 1 } })]], lidMatrix)
+  /** Of a list that is not there yet: the grey one. */
+  const UNPRINTED = inksOf(null).paper
+  const toColour = (/** @type {Color} */ to, /** @type {number[]} */ [r, g, b]) => to.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace)
   const inkMaterial = (last = false) => themed(new ShaderMaterial({
     vertexShader: SOLID.vertexShader, fragmentShader: SOLID.list, uniforms: { ...shared, ...listInk }, defines: last ? { LAST: 1 } : {},
     side: DoubleSide, forceSinglePass: true, blending: NormalBlending, transparent: true, depthWrite: false, depthTest: !last
@@ -485,16 +498,6 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   const lastMaterial = inkMaterial(true)
   const lastPrint = group([[sheet(), lastMaterial]], lidMatrix)
   const lastOnItsSide = group([[sheet(onItsSide), lastMaterial]], lidMatrix)
-  /** SAMPLE: a sheet over the whole open case, its top at the end of the case where the disc is. */
-  const lastSheet = (() => {
-    const [w, h] = [SHEET.width, SHEET.height]
-    const corners = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]
-    const g = new BufferGeometry()
-    g.setAttribute('position', new Float32BufferAttribute(corners.flatMap(([u, v]) => [6.9 - v * h, w / 2 - u * w, 0.75]), 3))
-    g.setAttribute('normal', new Float32BufferAttribute(corners.flatMap(() => [0, 0, 1]), 3))
-    g.setAttribute('uv', new Float32BufferAttribute(corners.flat(), 2))
-    return group([[g, lastMaterial]], caseMatrix)
-  })()
   /** The case whose list waits for the last pass. @type {Placed | null} */
   let lettered = null
   /** Whether its list can be drawn last: it is open and seen from the front, so that nothing of the case is before it but the tray that hangs from the spine. @param {Placed} c */
@@ -504,10 +507,17 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).normalize().z > 0.3
   }
   /** @param {List} list @param {number} open */
-  function inkList({ ink, vivid, lit, mark }, open) {
-    listInk.uMark.value = mark
+  function inkList({ ink, inks, lit, mark, rolls, layout, folds, slide, told, plays, bars }, open) {
+    listInk.uTold.value.set(told?.x ?? 0, told?.y ?? (lit[0].rect?.height ?? 0) / 2, layout.size, plays)
+    listInk.uBars.value.fromArray(bars.high)
+    listInk.uSlide.value.set(slide.at, layout.high).divideScalar(PRINT.height)
+    listInk.uFolds.value.set(folds.n, folds.tall / PRINT.height, folds.pad / PRINT.height)
+    const under = lit[2].rect
+    listInk.uMark.value.set(mark, under ? under.height - layout.first / 2 + layout.size * 0.56 : 0)
+    listInk.uRolls.value = rolls
+    listInk.uHead.value = (layout.title.y + layout.title.height) / PRINT.height
     listInk.uList.value = ink
-    listInk.uVivid.value.setRGB(vivid[0] / 255, vivid[1] / 255, vivid[2] / 255, SRGBColorSpace)
+    ;[inks.ink, inks.on, inks.soft].forEach((c, i) => toColour(listInk.uInks.value[i], c))
     listInk.uInk.value = Math.min(1, Math.max(0, (open - 0.55) / 0.45)) ** 2
     lit.forEach(({ rect, amount }, i) => {
       listInk.uLit.value[i] = rect ? amount : 0
@@ -1029,6 +1039,11 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     if (isLight()) shade(c)
     if (!printedFirst) printed(c, close)
     if (c.bare) return
+    // Nothing is seen of it until the lid stands on its edge; from behind, only once it is open: before that the lid shows what it always did.
+    if (c.open > 0.98 || (c.open > 0 && eye.set(0, 0, 0).applyMatrix4(inverse.copy(lidMatrix).invert()).z < SHEET_Z)) {
+      toColour(uPaper.value, c.list?.inks.paper ?? UNPRINTED)
+      renderer.render(c.tall ? paperOnItsSide : paperOf, camera)
+    }
     const { pieces } = modelFor(c)
     const fromFront = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert()).z > 0
     // Seen from inside, the ink lies on the plastic; from outside, the plastic covers it.
@@ -1040,7 +1055,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     for (const piece of fromFront ? order : order.reverse()) {
       shared.uBooklet.value = piece === pieces.lid && c.skin.front ? 1 : 0
       renderer.render(spareBody && piece === pieces.body ? pieces.body.edgeOnly : spareBody && piece === pieces.lid ? pieces.lid.few : !close && (lean || (fewer && piece !== pieces.lid)) ? piece.few : piece.lines, camera)
-      const list = piece === pieces.lid && c.open > 0.55 && !(c.list?.whole && c !== lettered) ? c.list : null
+      const list = piece === pieces.lid && c.open > 0.55 ? c.list : null
       if (list) inkList(list, c.open)
       const print = c.tall ? listOnItsSide : listPrint
       if (list && !inside) renderer.render(print, camera)
@@ -1340,11 +1355,9 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     if (!lettered?.list) return
     setMatrices(lettered)
     inkList(lettered.list, lettered.open)
-    listInk.uSheet.value = lettered.list.whole ? 1 : 0
     listInk.uHangs.value = lettered.double && models.double ? 1 : 0
     listInk.uLeaf.value.copy(leafMatrix).invert()
-    renderer.render(lettered.list.whole ? lastSheet : lettered.tall ? lastOnItsSide : lastPrint, camera)
-    listInk.uSheet.value = 0
+    renderer.render(lettered.tall ? lastOnItsSide : lastPrint, camera)
   }
 
   /** @param {NonNullable<typeof models.double>} m */
@@ -1352,7 +1365,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     m.solids, m.disc, ...(m.leafDisc ? [m.leafDisc] : []),
     ...Object.values(m.pieces).flatMap((p) => (p ? [p.lines, p.few, p.surface, p.plain, p.hollow, ...('far' in p ? [p.far.hollow, p.far.plain] : []), ...('coarse' in p && p.coarse ? [p.coarse.hollow, p.coarse.plain] : [])] : []))
   ]
-  const groups = [...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, listPrint, lastPrint, gaugePrint, ...(models.double ? [gaugeHung, gaugeLow] : [])]
+  const groups = [...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, paperOf, listPrint, lastPrint, gaugePrint, ...(models.double ? [gaugeHung, gaugeLow] : [])]
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
   async function compile() {
     for (const scene of groups) await compiled(scene, camera, on.target)
@@ -1528,17 +1541,17 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return { turn: (((Math.atan2(at.x, at.y) - up) / (2 * Math.PI)) % 1 + 1) % 1, radius: far / DISC_RADIUS, near: Math.abs(far - RING) < slack }
   }
 
-  /** The point of the track list under a point of the page, or null: off it, behind the tray or seen from outside. @param {Placed} c @param {number} x @param {number} y */
-  function onList(c, x, y) {
+  /** The point of the track list under a point of the page, or null: off it, behind the tray or seen from outside. `past`: also off it, for a finger that goes on. @param {Placed} c @param {number} x @param {number} y @param {boolean} [past] */
+  function onList(c, x, y, past = false) {
     setMatrices(c)
     aim(x, y, caseMatrix)
     const tray = ray.intersectBox(boxOf(c), hit) ? hit.distanceTo(ray.origin) : Infinity
     aim(x, y, lidMatrix)
     const far = (LIST.z - ray.origin.z) / ray.direction.z
-    if (ray.origin.z > LIST.z || far < 0 || far > tray) return null
+    if (ray.origin.z > LIST.z || far < 0 || (far > tray && !past)) return null
     hit.copy(ray.origin).addScaledVector(ray.direction, far)
     const at = { x: LIST.left - hit.x, y: LIST.top - hit.y }
-    if (!(at.x > 0 && at.x < PRINT.width && at.y > 0 && at.y < PRINT.height)) return null
+    if (!past && !(at.x > 0 && at.x < PRINT.width && at.y > 0 && at.y < PRINT.height)) return null
     return c.tall ? onItsSide(at) : at
   }
 
@@ -1645,5 +1658,5 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     for (const scene of wornGroups) await compiled(scene, camera, on.target)
   })())
 
-  return { sample: (/** @type {number} */ n) => void (shared.uPlastic.value = n), room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
+  return { room: roomMap.texture, full, behind, prepare, upload, prepareWear, wearCompiled: () => wearReady, get modest() { return light }, setLight, renew, refuses, shed, hasQuick: () => Boolean(quick), card: name, look, lookFrom, inFrame, draw, done, compile, warm, send, feed, reshape, extent, planeOf, lookedAt, inPicture, pick, covers, onDisc, discUnder, roundDisc, discAt, onList, /** Whether the list was printed on the finished picture: it can change with nothing under it drawn again. */ printsLast: () => lettered !== null, resize, renderer, anisotropy, size, drawn: () => drawn, videoState: () => ({ ...looked, shine: shared.uShine.value, clear: fewer, light, samples: fine.samples, maxSamples: most, least, wearCompiled: wearReady, solo: soloDrawn, soloSamples: solo?.samples ?? 0 }), /** Whether the last picture was light: one more has to come. */ light: () => lightness > 0 || hasty || frostChanging || soloPending }
 }

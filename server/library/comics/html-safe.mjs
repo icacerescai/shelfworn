@@ -106,8 +106,11 @@ export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLi
     html = without(html, tagsIn(html, tag))
   }
 
-  // Rewrite every remaining tag against the strict allowlist
-  return upToLastTag(html, (some) => some.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*?)(\/?)>/g, (_, close, rawTag, rawAttrs, selfClose) => {
+  // Rewrite every remaining tag against the strict allowlist, in one pass over the whole text: a `<` that begins none is only
+  // a letter, and is written as one, or what is left when others go could join into a tag that nobody looked at.
+  const end = html.lastIndexOf('>') + 1
+  return html.slice(0, end).replace(/<(?:(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*?)(\/?)>|([!?/][^>]*>)?)/g, (_, close, rawTag, rawAttrs, selfClose, nothing) => {
+    if (!rawTag) return nothing ? '' : '&lt;'
     const tag = rawTag.toLowerCase().replace(/^.*:/, '')
     if (!ALLOWED_TAGS.has(tag)) return ''
     if (close) return VOID_TAGS.has(tag) ? '' : `</${tag}>`
@@ -134,7 +137,7 @@ export function sanitizeBookHtml(rawHtml, { resolveImage = () => null, resolveLi
     }
     const attrStr = kept.length ? ` ${kept.join(' ')}` : ''
     return VOID_TAGS.has(tag) || selfClose ? `<${tag}${attrStr} />` : `<${tag}${attrStr}>`
-  }))
+  }) + html.slice(end).replaceAll('<', '&lt;')
 }
 
 /** Guesses safe image MIME type from file extension for embedded book resources. @param {string} path */

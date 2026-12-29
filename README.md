@@ -67,7 +67,7 @@ Plug in a gamepad and it works: no setting to change. Options opens the menu, an
 
 ## Get it
 
-**Windows.** [Download Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may show a warning. We may apply for code signing again later: [Code signing policy](docs/code-signing-policy.md). [Installation details](docs/guide.md#get-it).
+**Windows.** [Download Shelfworn](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) for 64-bit Windows 10 or 11, or [the portable](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe), one file that needs no installing. They are unsigned, so Windows may show a warning. We may apply for code signing again later: [Code signing policy](docs/code-signing-policy.md). [Installation details](docs/guide.md#get-it).
 
 **Android.** [Download Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) on your phone, with Android 8 or newer, and open it. If Android asks, allow your browser to install apps. So far it has been tried on few real phones. [Installation details](docs/guide.md#on-android).
 

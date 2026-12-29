@@ -10,6 +10,10 @@ export const LIMITS = Object.freeze({
   depth: 24,
   xml: 256 << 10,
   textChapter: 8 << 20,
+  /** All that is unpacked of a volume that has to be unpacked whole. */
+  unpacked: 512 << 20,
+  /** Up to here a volume is unpacked again for each page, and past it once for all of them. */
+  inline: 16 << 20,
   /** Maximum whole-archive bytes read into WASM memory for solid/7z formats (phone vs desktop). */
   solidPhone: 64 << 20,
   solidDesktop: 192 << 20

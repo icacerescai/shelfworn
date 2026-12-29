@@ -1,7 +1,8 @@
 // A worker: turns a cover into the disc's print and the spine's label away from the page's own
 // thread, so a case coming into view never holds a frame back.
+import { hueOf, inksOf } from './inks.js'
 import { discLook } from './skin.js'
-import { loadFaces } from './lettering.js'
+import { lettersFor, loadFaces } from './lettering.js'
 import { laps } from './stages.js'
 import { glimpsesOf, keepGlimpse, keeper, keepOnly, readGlimpse, readKept, sumOf } from './kept.js'
 import { blankCover, discArtPrint, discPrint, frontPrint, glimpseOf, silverDisc, spineLabel, trackList } from './art.js'
@@ -37,6 +38,16 @@ async function discArt(album, number, size, reduced) {
   } catch {
     return null
   }
+}
+
+/** The colour of the disc that is in the case, or of the cover when the disc is plain silver. @param {CanvasImageSource} cover @param {Album} album @param {import('./skin.js').Skin} skin @param {boolean} small whether there are smaller ones to ask for */
+async function colourOf(cover, album, skin, small) {
+  const art = skin === 'classic' ? await discArt(album, 1, 512, small) : null
+  const c = new OffscreenCanvas(64, 64)
+  const g = /** @type {OffscreenCanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }))
+  g.drawImage(art ?? cover, 0, 0, 64, 64)
+  art?.close()
+  return hueOf(g.getImageData(0, 0, 64, 64).data)
 }
 
 /** A picture as plain numbers, with its alpha apart from its colour: it goes to the card as it is, and in parts. @typedef {{ data: Uint8ClampedArray<ArrayBuffer>, width: number, height: number }} Pixels */
@@ -95,12 +106,13 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   const { job, album, least, most, label, titles, quiet, wide, touch, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false, of } = data
   const { lap, took } = laps()
   await faces
+  await lettersFor([album.title, album.artist, ...(titles ?? [])].join(' '))
   lap('faces')
   const { image, native, blind = false } = await cover(album, most, small, lap).catch(() => ({ image: blankCover(album), native: 4096, blind: false }))
   if (titles) {
-    const { list, lengths, vivid, layout } = trackList(image, album, titles, wide, quiet, discs, touch, /** @type {any} */ (data).sample)
+    const { list, ...rest } = trackList(album, titles, wide, quiet, discs, touch)
     const ink = still(list)
-    return postMessage({ job, ink, lengths, vivid, layout }, { transfer: [ink.data.buffer] })
+    return postMessage({ job, ink, inks: inksOf(await colourOf(image, album, skin, small)), ...rest }, { transfer: [ink.data.buffer] })
   }
   /** The last word of this job. */
   const lastly = async () => {

@@ -109,7 +109,7 @@ export const SECTIONS = [
     ] }
   ] },
   { id: 'sound', icon: 'loud', groups: [{ rows: [
-    { kind: 'switch', id: 'touches', name: word('menu_touches'), value: ({ now }) => now.touches, set: ({ page }) => page.act.touches() },
+    { kind: 'switch', id: 'touches', name: word('menu_touches'), hint: word('menu_touches_sub'), value: ({ now }) => now.touches, set: ({ page }) => page.act.touches() },
     { kind: 'slider', id: 'touchLevel', step: 0.01, name: word('menu_touch_volume'), value: ({ now }) => now.touchLevel, set: ({ page }, level) => page.touchVolume(level), says: ({ now }) => pct(now.touchLevel, now.language), off: ({ now }) => !now.touches }
   ] }] },
   { id: 'reading', icon: 'book', groups: [

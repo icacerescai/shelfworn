@@ -20,7 +20,7 @@ The program shows its pages from your own PC (`127.0.0.1`, which only your PC ca
 
 **It is on until you turn it off.** The first time you open Shelfworn each day, it asks GitHub for one small file that says which version is the latest. It is the same file for everybody. If there is no newer version, no connection or no answer, it says nothing. Opened again the same day, it does not ask.
 
-What GitHub sees is what any website sees: the address of your PC, the time, and the name `Shelfworn`. Your version, Windows, collection and folders are not in the request, and neither is a number or a cookie that could tell you apart from others. Nothing reaches the people who make Shelfworn. GitHub handles the request under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+What GitHub sees is what any website sees: the address of your PC, the time, the name `Shelfworn` and, on Windows, the language of the program. Your version, Windows, collection and folders are not in the request, and neither is a number or a cookie that could tell you apart from others. Nothing reaches the people who make Shelfworn. GitHub handles the request under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
 If there is a newer version, Shelfworn asks you once whether to update. Only if you say yes does it download it, from the GitHub release. That adds one to the number of downloads GitHub shows to everybody, as a download from the website does, and which version you download is seen by GitHub. If you say *Not now*, it does not ask again about that version.
 
@@ -55,7 +55,7 @@ The installer does not ask about this setting. Version 0.1.0 had lookups on by d
 
 What is above holds for the app for Android too, with these differences:
 
-- It reads only the folders you choose with Android's own picker, and can only read them. It asks for no permission over the rest of your files. When you take a folder out of the list, it gives its permission back.
+- It reads only the folders you choose with Android's own picker, and can only read them. It asks for no permission over the rest of your files. When you take a folder out of the list, it gives its permission back once neither your music nor your comics and books use it.
 - What it knows of your discs is kept in the app's own storage, which other apps cannot read and which is left out of Android's backups. Uninstalling the app deletes it.
 - The unpacked pages of large comics are kept in the app's own storage too, up to 512 MiB in all. Android closes an app when it wants, so they stay for the next time you read, until those of other comics take their place. Uninstalling the app, or clearing its storage in Android's settings, deletes them.
 - The same three services are asked, only if you turn lookups on, with the same words and the same name of the program. For those lookups the app refuses any other address.

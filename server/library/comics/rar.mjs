@@ -44,6 +44,7 @@ async function scanRar5(fh, size) {
   const allFiles = []
 
   while (pos + 7 <= size) {
+    if (++count > LIMITS.entries) fail('too_many_entries') // of any kind: each has to be read to reach the next
     const probeLen = Math.min(512, size - pos)
     const probe = await range(fh, pos, probeLen)
     const hs = readVint(probe, 4)
@@ -71,7 +72,6 @@ async function scanRar5(fh, size) {
       archiveSolid = Boolean(aFlags.val & 0x0004)
       mainBlock = { pos, len: blockLen }
     } else if (hType.val === 2) {
-      if (++count > LIMITS.entries) fail('too_many_entries')
       if (hFlags.val & 0x0008 || hFlags.val & 0x0010) fail('unsupported_archive') // Split before/after
       const fFlags = readVint(hdr, p); p = fFlags.next
       const unpSize = readVint(hdr, p); p = unpSize.next
@@ -135,6 +135,7 @@ async function scanRar4(fh, size) {
   const allFiles = []
 
   while (pos + 7 <= size) {
+    if (++count > LIMITS.entries) fail('too_many_entries') // of any kind: each has to be read to reach the next
     const probeLen = Math.min(512, size - pos)
     const probe = await range(fh, pos, probeLen)
     const hType = probe[2]
@@ -150,7 +151,6 @@ async function scanRar4(fh, size) {
       archiveSolid = Boolean(hFlags & 0x0008)
       mainBlock = { pos, len: hSize }
     } else if (hType === 0x74) {
-      if (++count > LIMITS.entries) fail('too_many_entries')
       if (hSize < 32) fail('invalid_archive')
       if (hFlags & 0x0004) fail('encrypted') // LHD_PASSWORD
       if (hFlags & 0x0001 || hFlags & 0x0002) fail('unsupported_archive') // LHD_SPLIT_BEFORE / AFTER
