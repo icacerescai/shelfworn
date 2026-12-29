@@ -1,6 +1,10 @@
 // Shelfworn's signature when it opens: the collection loads behind it, and it leaves when that can be seen. A press ends it.
 import { holdControllers } from './controller-input.js'
 
+import { isLight } from './theme.js'
+
+/** As the page is when it opens: it is over before anybody can change it. */
+const THEME = isLight() ? 'light' : 'dark'
 const PASS = 280 // milliseconds from the signature to the collection
 const SOUND = 900 // milliseconds the signature waits for its sound: after that it goes without
 const PAINTER = 3000 // and for the worker that draws it: after that the page draws it itself
@@ -97,7 +101,7 @@ async function drawnApart(cover, place) {
   over.catch(() => {})
   try {
     const ready = said('ready')
-    worker.postMessage({ canvas: paper, lies }, [paper])
+    worker.postMessage({ canvas: paper, lies, theme: THEME }, [paper])
     await Promise.race([ready, new Promise((_, wrong) => setTimeout(wrong, PAINTER, new Error('the painter of the signature is late')))])
   } catch (error) {
     worker.terminate()
@@ -158,7 +162,7 @@ function waiting(cover) {
   dots.style.cssText = 'position:absolute;left:50%;bottom:18%;translate:-50%;display:flex;gap:.75rem'
   for (let i = 0; i < 3; i++) {
     const dot = dots.appendChild(document.createElement('div'))
-    dot.style.cssText = 'width:.5rem;height:.5rem;border-radius:50%;background:#fff;opacity:.2'
+    dot.style.cssText = 'width:.5rem;height:.5rem;border-radius:50%;background:var(--bright);opacity:.2'
     dot.animate({ opacity: [0.2, 0.7, 0.2] }, { duration: 1200, delay: i * 200, iterations: Infinity })
   }
 }
@@ -169,7 +173,7 @@ function open() {
   cover.id = 'signature'
   cover.setAttribute('role', 'img')
   cover.setAttribute('aria-label', 'Shelfworn')
-  cover.style.cssText = 'position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#000'
+  cover.style.cssText = `position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--page)`
   const place = cover.appendChild(document.createElement('div'))
   place.style.cssText = `width:min(86vw,60rem);aspect-ratio:${WIDE}/${TALL}`
   document.body.append(cover)
@@ -214,7 +218,7 @@ function open() {
     let context = null
     try {
       const { createIntro, loadSounds, mix, duration } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
-      if (still) return createIntro(place, { version: 'stack', theme: 'dark' }).skip()
+      if (still) return createIntro(place, { version: 'stack', theme: THEME }).skip()
       context = level ? new AudioContext() : null
       const sounding = context && Promise.race([loadSounds(context), new Promise((resolve) => setTimeout(resolve, SOUND, null))]).then((made) => {
         if (!made || !context) return null
@@ -239,7 +243,7 @@ function open() {
         performance.mark('signature', { detail: await went })
         return
       }
-      const it = createIntro(place, { version: 'stack', theme: 'dark' })
+      const it = createIntro(place, { version: 'stack', theme: THEME })
       stop = () => {
         hush()
         it.skip()

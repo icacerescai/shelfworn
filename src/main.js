@@ -27,6 +27,8 @@ import { bindScratch } from './scratch.js'
 import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
+import { backgroundFrom, createBackdrop } from './backdrop.js'
+import { onTheme, setTheme, themeChosen, themeFrom } from './theme.js'
 import { createBeams, colourOf } from './beams.js'
 import { createGesture, createSerpent, DISC, FAR, lens, unit } from './serpent.js'
 import { come, PACE, pull, restFor, speedOf, stepOf } from './spring.js'
@@ -305,6 +307,38 @@ stage.look(values)
 document.body.classList.toggle('simple-glass', values.glass === 'simple')
 const beams = createBeams(stage.renderer)
 const glass = createGlass(stage.renderer, () => again(), { clear: light })
+/** What is behind the shelf, when it is not the page's own colour. @type {import('./backdrop.js').Shown | null} */
+let backdrop = null
+/** @param {import('./backdrop.js').BackgroundId} id */
+function setBackground(id) {
+  if (id === (backdrop?.id ?? 'plain')) return
+  backdrop?.dispose()
+  backdrop = id === 'plain' ? null : createBackdrop({ id, stage, full: stage.full, wake: () => wake() })
+}
+setBackground(away ? 'plain' : backgroundFrom(remember('background')))
+onTheme(() => wake())
+/** The program around the page has the ground to paint before the page is there: it is told what was chosen, once something was. */
+function tellWindow() {
+  if (remember('theme')) /** @type {{ shelfworn?: { ground?: (theme: string) => void } }} */ (window).shelfworn?.ground?.(themeChosen())
+}
+tellWindow()
+/** @param {string} address */
+const coverAt = async (address) => {
+  const answer = await fetch(address)
+  if (!answer.ok) throw new Error(`${address}: ${answer.status}`)
+  return answer.blob()
+}
+/** Tells what is behind what is in front. @param {number} dt @returns {boolean} whether it changes yet */
+function lookBehind(dt) {
+  if (!backdrop) return false
+  const front = state.chosen?.album ?? rows.album(Math.round(state.goal))
+  const volume = volumeOf(front)?.volume
+  return backdrop.look({
+    id: front?.id ?? '', cover: volume && comics ? () => /** @type {NonNullable<typeof comics>} */ (comics).coverOf(volume) : front?.hasCover ? () => coverAt(`/api/cover/${front.id}${away ? '?size=512' : ''}`) : null,
+    travel: state.goal - state.scroll, still: restful.matches, dark: Boolean(serpent.here()), near: Boolean(state.chosen || comics?.holds()),
+    width: canvas.clientWidth, height: canvas.clientHeight
+  }, dt)
+}
 /** Makes the picture's buffers for the window and the quality of now, or for less when the card has no room. */
 function fit() {
   while (!stage.resize(fixed ?? levels[quality.level()]) && quality.worse(performance.now()));
@@ -1755,12 +1789,15 @@ let lastWhole = 0
 /** Milliseconds the page itself took for the last picture, and from how many on it may be the one that is late, and not the card. */
 let worked = 0
 const WORKS = 9
+/** Only the light behind the shelf changes, which takes seconds: half the pictures of a usual screen are as smooth, and half the work. */
+let slowly = false
+const SLOW = 30
 /** The last intervals between frames, in milliseconds. @type {number[]} */
 const frames = []
 
 function frame(/** @type {number} */ t) {
   // Fewer pictures than the screen has: this one is left for the next turn.
-  if (capped(t)) {
+  if (capped(t) || (slowly && before && t - before < SLOW)) {
     next = requestAnimationFrame(frame)
     return
   }
@@ -1775,7 +1812,8 @@ function frame(/** @type {number} */ t) {
   scratch.look(Boolean(state.chosen?.opening && now.albumId === state.chosen.album.id))
   touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats, thing: rows.album(Math.round(state.goal)) })
   if (!moving && document.title !== caption) document.title = caption
-  calm = moving || discs === 'changing' ? 0 : calm + 1
+  const turnsBehind = lookBehind(dt)
+  calm = moving || turnsBehind || discs === 'changing' ? 0 : calm + 1
   syncRoom()
   const from = performance.now()
   render(calm > 2)
@@ -1800,7 +1838,9 @@ function frame(/** @type {number} */ t) {
   }
   lastWhole = calm <= 2 ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
-  const more = (emptied || moving || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
+  slowly = turnsBehind && !emptied && !moving && !turning && !stage.light() && !glass.changing()
+  if (slowly) lastWhole = 0 // it waits on purpose: it says nothing of the card
+  const more = (emptied || moving || turnsBehind || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
   if (covered) behind(more)
   else if (more) next = requestAnimationFrame(frame)
   else rest()
@@ -1828,6 +1868,7 @@ function rest() {
 /** Nothing is drawn while nothing moves: a still shelf costs the graphics card nothing. */
 function wake() {
   calm = 0
+  slowly = false
   again()
 }
 /** More pictures of what there is, when only the controls change. */
@@ -3288,6 +3329,24 @@ const panels = {
     speak(/** @type {import('./words.js').Language} */ (to))
   },
   video: videoPage,
+  looks: away ? undefined : {
+    look_theme: {
+      now: themeChosen,
+      set(theme) {
+        remember('theme', theme)
+        setTheme(themeFrom(theme))
+        tellWindow()
+      }
+    },
+    look_background: {
+      now: () => backdrop?.id ?? 'plain',
+      set(id) {
+        remember('background', id)
+        setBackground(backgroundFrom(id))
+        wake()
+      }
+    }
+  },
   now() {
     const album = albums.find((a) => a.id === now.albumId)
     return {
@@ -4110,6 +4169,9 @@ Object.assign(window, {
     glimpses: () => glimpses?.state(state.goal) ?? null,
     /** And so does every other there is room for. */
     ready: () => making === 0 && wanted.length > 0 && wanted.every((a) => skins.get(a.id)?.skin && !isStale(a)),
+    /** What is behind the shelf, for the tools. */
+    theme: { get: themeChosen, set: (/** @type {string} */ name) => setTheme(themeFrom(name)) },
+    backdrop: { get: () => backdrop?.id ?? 'plain', set: (/** @type {string} */ name) => { setBackground(backgroundFrom(name)); wake() }, lamps: () => backdrop?.lamps() ?? [], adding: () => backdrop?.adding(), settled: () => !backdrop || backdrop.settled(), look: lookBehind, scene: () => backdrop?.scene ?? null },
     /** The skin of the cases, and a way to change it, for the tools. */
     skin: { get: getSkin, set: setSkin },
     /** Debug and settings hook for case wear (`0..1`): `set`, `setFor`, `get`, `level`, `use`, `clear`. */

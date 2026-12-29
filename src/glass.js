@@ -4,6 +4,7 @@
 // there is nothing to see. What is read on it is the page's, with a fine shadow of its own (style.css), so
 // that the glass can stay light. Nothing outside its shape changes: the discs are what is looked at.
 import { ROOM } from './shaders.js'
+import { isLight, LINE, onTheme, PANEL, parts } from './theme.js'
 
 const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, dialog:not(#help):not(#menu)'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
@@ -13,12 +14,14 @@ const SETTLES = 400 // milliseconds a piece can take to come, go or change
 /** How wide the edge is, in the page's pixels; how far it takes what is behind, in edges; how much of the room it gives back. */
 const [DEEP, BEND, SHINE] = [5, 1.5, 1.2]
 /** How much light the middle keeps: of a few words over the discs, and of a panel full of them. */
-const SMOKE = { bar: 0.48, panel: 0.5 }
+const SMOKE = { light: { bar: 0.8, panel: 0.93 }, dark: { bar: 0.48, panel: 0.5 } }
+/** A colour of the page as the card writes it. @param {string} css */
+const flat = (css) => `vec3(${parts(css).map((v) => v.toFixed(4)).join(', ')})`
 
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1), 0, 1); }`
-/** @param {boolean} clear without what is behind: nothing is bent */
-const FRAGMENT = (clear) => `#version 300 es
+/** @param {boolean} clear without what is behind: nothing is bent @param {boolean} byDay */
+const FRAGMENT = (clear, byDay) => `#version 300 es
 precision highp float;
 #define varying in
 ${clear ? '#define CLEAR' : ''}
@@ -47,7 +50,7 @@ void main() {
   }
 #endif
   c *= 1.0 - uShape.w;
-  there += (1.0 - there) * uShape.w;
+${byDay ? `  c += ${flat(PANEL)} * (there + (1.0 - there)) * uShape.w;\n` : ''}  there += (1.0 - there) * uShape.w;
   if (t > 0.0) {
     vec3 eye = normalize(vec3((gl_FragCoord.xy / uSize - 0.5) * vec2(0.5, 0.3), -1.0));
     float s = min(0.985, t * t * t);
@@ -62,7 +65,7 @@ void main() {
 #endif
     c += min(part * lit * ${SHINE.toFixed(2)}, 0.85) * smoothstep(0.0, 0.15, t);
   }
-  colour = vec4(c, there) * clamp(0.5 - d, 0.0, 1.0) * uShape.z;
+${byDay ? `  float rim = smoothstep(-2.2, -0.8, d);\n  c = mix(c, ${flat(LINE)}, rim); there = mix(there, 1.0, rim);\n` : ''}  colour = vec4(c, there) * clamp(0.5 - d, 0.0, 1.0) * uShape.z;
 }`
 
 /**
@@ -98,7 +101,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
   const copies = () => ({ width: gl.drawingBufferWidth, height: gl.drawingBufferHeight, near: clear ? null : copy() })
   function make() {
     const program = gl.createProgram()
-    for (const [kind, text] of /** @type {const} */ ([[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT(clear)]])) {
+    for (const [kind, text] of /** @type {const} */ ([[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT(clear, isLight())]])) {
       const shader = /** @type {WebGLShader} */ (gl.createShader(kind))
       gl.shaderSource(shader, text)
       gl.compileShader(shader)
@@ -111,6 +114,18 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
   }
   // The card was taken away: with it, all that was made.
   renderer.domElement.addEventListener('webglcontextlost', () => (made = null))
+  onTheme(() => {
+    if (made) {
+      gl.deleteProgram(made.program)
+      gl.deleteVertexArray(made.none)
+      if (made.near) {
+        gl.deleteFramebuffer(made.near.frame)
+        gl.deleteTexture(made.near.texture)
+      }
+    }
+    made = null
+    stir()
+  })
 
   const hidden = () => document.body.classList.contains('quiet') && performance.now() > until && !document.querySelector('dialog[open], #note.on')
   /** Something of it comes, goes or changes: the picture has to follow for a moment. */
@@ -155,7 +170,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       const there = (visibility === 'hidden' ? 0 : Number(opacity)) * (e.parentElement?.id === 'close-up' ? Number(getComputedStyle(e.parentElement).opacity) : 1)
       if (there < 0.004) return []
       const [w, h] = [(r.width / 2) * k, (r.height / 2) * k]
-      return { x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: e instanceof HTMLDialogElement ? SMOKE.panel : SMOKE.bar }
+      return { x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE[isLight() ? 'light' : 'dark'][e instanceof HTMLDialogElement ? 'panel' : 'bar'] }
     })
     return { pieces, at: performance.now() }
   }

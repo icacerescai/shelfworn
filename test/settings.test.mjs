@@ -5,10 +5,10 @@ import { SECTIONS, rowsOf, settingsShown } from '../src/settings-list.js'
 import { WORDS } from '../src/words.js'
 import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 
-/** Everything the menu of 0.5.1 let somebody change or read, and where Settings has it; and what came since. */
+/** Everything there is to change or read, and where Settings has it: what the menu of 0.5.1 had, and what came later. */
 const THERE = {
   general: ['language', 'unopened', 'folders', 'comicFolders'],
-  appearance: ['skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
+  appearance: ['look_theme', 'look_background', 'skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'touchLevel'],
   reading: ['light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'views', 'gestures', 'keys'],
@@ -31,7 +31,7 @@ function pretend(state = now()) {
   const asked = []
   const note = (/** @type {string} */ name) => (/** @type {any[]} */ ...with_) => void asked.push([name, ...with_])
   const act = new Proxy({}, { get: (_, name) => note(`act.${String(name)}`) })
-  const page = /** @type {any} */ ({ act, now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), speak: note('speak') })
+  const page = /** @type {any} */ ({ act, now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') }, look_background: { now: () => 'plain', set: note('background') } } })
   return { page, asked, at: (/** @type {'en' | 'es'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: 'pad', updates: true, fingers: true, keyboard: true }) }
 }
 const row = (/** @type {string} */ id) => {
@@ -40,7 +40,7 @@ const row = (/** @type {string} */ id) => {
   return /** @type {any} */ (found)
 }
 
-test('every setting of 0.5.1, and what came since, is in Settings once, in its section', () => {
+test('every setting is in Settings once, in its section', () => {
   assert.deepEqual(Object.fromEntries(SECTIONS.map((s) => [s.id, rowsOf(s).map((r) => r.id)])), THERE)
 })
 
@@ -75,6 +75,7 @@ test('a section with nothing real in it does not appear', () => {
     const at = { ...pretend().at(), fingers, keyboard }
     assert.deepEqual([row('gestures').shown(at), row('keys').shown(at)], [fingers, keyboard], 'a telephone lists what the fingers do, and keys only with a keyboard')
   }
+  for (const id of ['look_theme', 'look_background']) assert.equal(row(id).shown({ ...pretend().at(), page: {} }), false, 'the website has one look')
   assert.equal(seen({ reports: false }, 'report'), false)
   assert.equal(seen({ guide: false }, 'tutorial'), false)
   assert.equal(seen({ canFill: false }, 'full'), false)
@@ -87,6 +88,8 @@ test('each row says how it is, and asks the page for the change', () => {
   /** @type {[string, any, any, any[]][]} */
   const all = [
     ['language', 'es', 'en', ['speak', 'es']],
+    ['look_theme', 'light', 'dark', ['theme', 'light']],
+    ['look_background', 'room', 'plain', ['background', 'room']],
     ['skin', 'translucent', undefined, ['skin', 'translucent']],
     ['worn', false, true, ['wear', { on: false, level: 0.5 }]],
     ['wornLevel', 1, 0.5, ['wear', { on: true, level: 1 }]],

@@ -1,6 +1,6 @@
 // Shelfworn as a program of its own: the server, for this PC only, and a window that shows its page.
 // The page is like any web page: it has no Node, runs in its sandbox, and can go nowhere else.
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, powerMonitor, screen, session, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
@@ -15,6 +15,7 @@ import { namePlaces } from '../server/library/model.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { opensOutside } from '../src/links.js'
 import { fallenPage, tooMany } from './fallen.mjs'
+import { createGround } from './ground.mjs'
 import { followHome, namesOf, portableAt, PORTABLE_PORTS } from './portable.mjs'
 import { createUpdater } from './updater.mjs'
 import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
@@ -49,6 +50,10 @@ Menu.setApplicationMenu(null)
 ipcMain.on('shelfworn:version', (event) => { event.returnValue = appVersion(app) })
 ipcMain.on('shelfworn:build', (event) => { event.returnValue = BUILD })
 ipcMain.on('shelfworn:quit', () => app.quit())
+const ground = createGround(join(DATA, 'window', 'theme'), nativeTheme)
+const paint = () => { if (window && !window.isDestroyed()) window.setBackgroundColor(ground.colour()) }
+ipcMain.on('shelfworn:theme', (_, theme) => { if (ground.choose(theme)) paint() })
+nativeTheme.on('updated', paint)
 
 /** What is opened once nothing of this one is left. @type {{ file: string, args: string[] } | null} */
 let next = null
@@ -143,7 +148,7 @@ async function start() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
   window = new BrowserWindow({
     width: Math.round(Math.min(width * 0.9, 1600)), height: Math.round(Math.min(height * 0.9, 1000)), minWidth: 480, minHeight: 360,
-    title: 'Shelfworn', backgroundColor: '#000000', show: false, autoHideMenuBar: true, ...(HIDDEN ? { x: -30000, y: -30000, skipTaskbar: true, focusable: false } : {}),
+    title: 'Shelfworn', backgroundColor: ground.colour(), show: false, autoHideMenuBar: true, ...(HIDDEN ? { x: -30000, y: -30000, skipTaskbar: true, focusable: false } : {}),
     webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', ...(SLOW ? { v8CacheOptions: 'none' } : {}) }
   })
   if (HIDDEN) {
@@ -202,7 +207,7 @@ async function start() {
     falls = [...falls.filter((at) => Date.now() - at < 5 * 60000), Date.now()]
     gaveUp = tooMany(falls)
     if (gaveUp) falls = []
-    const next = gaveUp ? fallenPage(address, app.getLocale()) : address
+    const next = gaveUp ? fallenPage(address, app.getLocale(), ground.colour()) : address
     // Not from in here: while the page was still opening, what is asked for now goes with the one that fell.
     recovery = setTimeout(() => { if (!quitting && window && !window.isDestroyed()) void window.loadURL(next).catch(() => {}) }, 200)
   })

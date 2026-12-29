@@ -7,6 +7,7 @@ import { createHand, pagesFor } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
 import { clearDesk, createPainter, prepareDesk, roomOf } from './paint.js'
+import { onTheme } from '../theme.js'
 import { createPace } from './pace.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST, stackFrameTime } from './stack.js'
@@ -660,6 +661,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     ended = true
     cancelAnimationFrame(frame)
     quit.abort()
+    untold()
     unwatch()
     sized.disconnect()
     bar.end()
@@ -670,6 +672,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   // --- It opens ---------------------------------------------------------------------------------------------
   lights()
+  const untold = onTheme(() => {
+    lights()
+    wake()
+  })
   const start = startOf(volume)
   openings = openingsOf(volume.pages, { from: start })
   stack.set(openings.length, start)
