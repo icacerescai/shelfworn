@@ -23,6 +23,10 @@ on:
         description: Only what goes wrong with a large collection, a large book, no memory, no space and other sounds.
         type: boolean
         default: false
+      part:
+        description: And of that, only this part.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -328,7 +332,8 @@ jobs:
     if: ${{ inputs.qa }}
     strategy:
       fail-fast: false
-      matrix: { part: [shuffle, book, folders, low, sound, bars] }
+      matrix:
+        part: ${{ fromJSON(inputs.part && format('["{0}"]', inputs.part) || '["shuffle", "book", "folders", "low", "sound", "bars", "full"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

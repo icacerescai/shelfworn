@@ -39,6 +39,8 @@ export type Hello = {
   insets: Insets
   /** Whether the phone is dark now */
   night: boolean
+  /** Whether it takes the whole screen, as it was left the last time; null on a television, which has no bars to take away */
+  full: boolean | null
   /** A folder chosen while Android had ended the app behind the picker: nobody was there to hear it */
   chosen: string | null
   /** Whether Android ended the page before this one, or the app with it, and not the person */
@@ -76,6 +78,8 @@ export type Orders = {
   open: [{ url: string }, {}]
   /** The theme that was chosen: for the bars, and for the picture of the next start */
   theme: [{ theme: import('../../src/theme.js').Theme }, {}]
+  /** The whole screen, without Android's bars and under the camera, or not. It is kept for the next start. `bad` on a television */
+  full: [{ on: boolean }, {}]
   leave: [{}, {}]
   /** One step of an update, by its name in src/updates.js. `bad` where the app has none */
   update: [{ what: import('../../src/updates.js').Step }, import('../../src/updates.js').State]
