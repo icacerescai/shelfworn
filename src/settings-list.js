@@ -12,7 +12,7 @@ import { pct } from './parts.js'
 /**
  * What a row is drawn and asked with. `pad`: how a controller is used, or nothing without one; `updates`: somebody brings new versions;
  * `fingers`: it is used without a mouse; `keyboard`: there is one.
- * @typedef {{ now: import('./menu.js').Now, words: import('./menu.js').Words, page: import('./menu.js').Page, pad: string, updates: boolean, fingers: boolean, keyboard: boolean }} At
+ * @typedef {{ now: import('./menu.js').Now, words: import('./menu.js').Words, page: import('./menu.js').Page, pad: boolean, updates: boolean, fingers: boolean, keyboard: boolean }} At
  * @typedef {(at: At) => string} Says
  * @typedef {{ id: string, name: Says, hint?: Says, shown?: (at: At) => boolean }} Named `hint`: a smaller line under its name
  * @typedef {Named & { kind: 'choice', options: readonly string[], says: (at: At, option: string) => string, value: (at: At) => string, set: (at: At, option: string) => void }} Choice one of a few
@@ -128,9 +128,9 @@ export const SECTIONS = [
   { id: 'controls', icon: 'keys', groups: [
     { rows: [{ kind: 'action', id: 'tutorial', name: word('menu_guide'), act: ({ page }) => page.act.tutorial(), shown: ({ now }) => now.guide !== false }] },
     { rows: [
-      { kind: 'text', id: 'how', name: word('help_how') },
-      { kind: 'text', id: 'pad', name: ({ pad }) => pad, shown: ({ pad }) => Boolean(pad) }
+      { kind: 'text', id: 'how', name: word('help_how') }
     ] },
+    { rows: [{ kind: 'own', id: 'pad', shown: ({ pad }) => pad }] },
     { rows: [{ kind: 'own', id: 'gestures', shown: ({ fingers }) => fingers }] },
     { rows: [{ kind: 'own', id: 'keys', shown: ({ keyboard }) => keyboard }] }
   ] },

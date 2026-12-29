@@ -176,11 +176,11 @@ async function pc() {
     await page.keyboard.press('Escape')
     await wait(200)
     see(await page.evaluate(() => !document.querySelector('dialog[open]')), 'and Escape closes it')
-    const help = () => page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('help')).open)
+    const help = () => page.evaluate(() => /** @type {any} */ (window).cds.settings.at() === 'controls')
     await page.keyboard.type('?')
     const shown = await help()
     await page.keyboard.type('?')
-    see(shown && !(await help()), '? opens the help and closes it')
+    see(shown && !(await help()), '? opens the list of keys and closes it')
     assert.deepEqual(app.wrong, [])
   } finally { await app.close() }
 }

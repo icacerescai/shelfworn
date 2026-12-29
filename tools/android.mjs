@@ -515,7 +515,7 @@ try {
 
   // With lookups on and nobody to reach, it waits, and Android's word that there is a connection sets it going at once.
   await page.evaluate(() => {
-    /** @type {HTMLElement} */ (document.getElementById('to-music')).click()
+    /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()
   })
   await page.waitForSelector('#music[open] #online')
   await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('online')).click())

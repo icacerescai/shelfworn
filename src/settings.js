@@ -4,7 +4,7 @@
 import { choice, icon, isTouchOnly, make, mark, say, setDisabled, sits, slider, steerParts, steerWithArrows } from './parts.js'
 import { focusNext } from './controller-input.js'
 import { GESTURES, gestureList } from './gestures.js'
-import { keyGroups } from './keys.js'
+import { keyGroups, padGroup } from './keys.js'
 import { SECTIONS, settingsShown } from './settings-list.js'
 import { createUpdates } from './updates.js'
 import { KEYS as HELP_KEYS } from './words.js'
@@ -26,7 +26,7 @@ let names = 0
 export function createSettings(panel, page) {
   /** @type {import('./menu.js').Words} */
   let words
-  /** What the buttons of a controller do, here and everywhere. @type {{ goes: string, all: string } | null} */
+  /** What the buttons of a controller do, here and everywhere. @type {{ goes: string, buttons: import('./keys.js').Buttons } | null} */
   let pad = null
   const updates = createUpdates({ icon, busy() {
     if (page.now().playing) return 'music'
@@ -34,15 +34,15 @@ export function createSettings(panel, page) {
     // Another question, the menu, the tutorial, the drawing of the start, a case in the hand.
     return document.querySelector('dialog[open], #tutorial:not([hidden]), #signature') || !page.idle?.() ? 'other' : null
   } })
-  const [gestures, keys] = [make('div', 'keys'), make('div', 'keys')]
+  const [gestures, buttons, keys] = [make('div', 'keys'), make('div', 'keys'), make('div', 'keys')]
   /** A telephone does not say that it has a keyboard: it has one once a key is pressed that no remote has. */
   let typed = false
   /** What draws itself. @type {Record<string, { nodes: HTMLElement[], draw?: () => void }>} */
-  const own = { gestures: { nodes: [gestures] }, keys: { nodes: [keys] }, updates: { nodes: updates.rows, draw: updates.draw } }
+  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: () => buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : [])) }, keys: { nodes: [keys] }, updates: { nodes: updates.rows, draw: updates.draw } }
 
   const mouse = matchMedia('(pointer: fine)')
   /** @returns {At} */
-  const at = () => ({ now: page.now(), words, page, pad: pad?.all ?? '', updates: updates.rows.some((e) => !e.hidden), fingers: !mouse.matches, keyboard: mouse.matches || typed })
+  const at = () => ({ now: page.now(), words, page, pad: Boolean(pad), updates: updates.rows.some((e) => !e.hidden), fingers: !mouse.matches, keyboard: mouse.matches || typed })
   const narrow = matchMedia(NARROW)
   /** The place that is seen; null is the list alone. @type {string | null} */
   let here = null
@@ -382,9 +382,11 @@ export function createSettings(panel, page) {
     draw, steer, turn,
     scrolls: () => (here === null ? list : pages),
     close: () => panel.close(),
-    /** @param {{ goes: string, all: string } | null} to */
+    /** The place that is seen, while it is open. */
+    at: () => (panel.open ? here : null),
+    /** @param {{ goes: string, buttons: import('./keys.js').Buttons } | null} to */
     pad(to) {
-      if (pad?.goes === to?.goes && pad?.all === to?.all) return
+      if (JSON.stringify(pad) === JSON.stringify(to)) return
       pad = to
       draw()
     },

@@ -12,14 +12,31 @@ export const GROUPS = [
   { name: null, of: ['help_zoom', 'help_reset', 'help_move'] }
 ]
 
-/** @param {Line[]} lines @param {Record<Word, string>} words @returns {HTMLElement[]} */
-export const keyGroups = (lines, words) => GROUPS.map(({ name, of }) => {
+/** @param {Word | null} name @param {Line[]} rows @param {Record<Word, string>} words */
+function group(name, rows, words) {
   const make = (/** @type {string} */ tag, /** @type {(Node | string)[]} */ ...inside) => {
     const e = document.createElement(tag)
     e.append(...inside)
     return e
   }
-  const rows = lines.filter(([, what]) => of.includes(what)).sort((a, b) => of.indexOf(a[1]) - of.indexOf(b[1]))
   const list = make('dl', ...rows.flatMap(([keys, what]) => [make('dt', ...keys.map((key) => make('kbd', key))), make('dd', words[what])]))
   return make('section', ...(name ? [make('h2', words[name])] : []), list)
-})
+}
+/** @param {Line[]} lines @param {Record<Word, string>} words @returns {HTMLElement[]} */
+export const keyGroups = (lines, words) => GROUPS.map(({ name, of }) => group(name, lines.filter(([, what]) => of.includes(what)).sort((a, b) => of.indexOf(a[1]) - of.indexOf(b[1])), words))
+
+/** @typedef {{ menu: string, left: string, right: string, accept: string, back: string, view: string, stickLeft: string, stickRight: string, play: string, lyrics: string, previous: string, next: string }} Buttons what a controller calls its own */
+/** The same list, of the controller that is connected. @param {Buttons} of @param {Record<Word, string>} words */
+export const padGroup = (of, words) => group('keys_pad', [
+  [[of.accept], 'pad_accept'],
+  [[of.back], 'pad_back'],
+  [[of.play], 'pad_play'],
+  [[of.lyrics], 'pad_lyrics'],
+  [[words.pad_dpad, words.pad_left], 'pad_browse'],
+  [[words.pad_right], 'pad_turn'],
+  [[of.left, of.right], 'pad_sections'],
+  [[of.previous, of.next], 'pad_skip'],
+  [[of.stickLeft, of.stickRight], 'pad_zoom'],
+  [[of.view], 'pad_line'],
+  [[of.menu], 'pad_menu']
+], words)

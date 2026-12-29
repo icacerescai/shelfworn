@@ -21,7 +21,7 @@ const make = (tag, how, ...children) => {
 }
 const made = make('a', { className: 'row-action', target: '_top' })
 const part = make('div', { className: 'in-app' })
-/** The way back to the made-up shelf, in the foot of the menu; and one quiet place in the help: the apps, and how to leave nothing here. */
+/** The way back to the made-up shelf, in the foot of the menu; and one quiet place in Settings: the apps, and how to leave nothing here. */
 function write() {
   const t = text()
   Object.assign(made, { href: document.documentElement.lang === 'es' ? '/es/' : '/', textContent: t.made })
@@ -32,4 +32,4 @@ function write() {
 write()
 new MutationObserver(write).observe(document.documentElement, { attributeFilter: ['lang'] })
 document.querySelector('#menu .sheet-foot')?.append(made)
-document.getElementById('help')?.append(part)
+document.querySelector('#settings [data-place="about"]')?.append(part)

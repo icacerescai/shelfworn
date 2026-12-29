@@ -253,7 +253,7 @@ async function foldersStuck(/** @type {'en' | 'es'} */ language = 'en', /** @typ
   const { page, words, close } = await open(it, { language, ...size })
   try {
     it.broken.library = true
-    const press = () => page.evaluate(() => /** @type {HTMLButtonElement} */ (document.querySelector('#to-music button')).click())
+    const press = () => page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
     await press()
     await page.waitForSelector('#stuck[open]', { timeout: SOON })
     await says(page, '#stuck-says', words.failed_reading)
@@ -280,7 +280,7 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type
   const it = madeUp()
   const { page, words, close } = await open(it, { language, ...size })
   try {
-    await page.evaluate(() => /** @type {HTMLButtonElement} */ (document.querySelector('#to-music button')).click())
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
     await page.waitForSelector('#music[open]', { timeout: SOON })
     const press = (/** @type {string} */ selector) => page.evaluate((s) => /** @type {HTMLElement} */ (document.querySelector(s)).click(), selector)
     /** Makes it fail, does it, reads what is said, mends it and asks again. @param {string} name @param {string} broken @param {Key} key @param {() => Promise<unknown>} act @param {() => Promise<unknown>} [then] */
@@ -304,7 +304,7 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type
     await fails('save', 'folders', 'failed_saving', () => press('#done'))
     // Saved, and with nothing new to show, it closes.
     const reopen = async () => {
-      if (!(await page.$('#music[open]'))) await press('#to-music button')
+      if (!(await page.$('#music[open]'))) await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
       await page.waitForFunction(() => document.querySelector('#music[open]') && !(/** @type {HTMLButtonElement} */ (document.getElementById('again'))).disabled, { timeout: SOON })
     }
     await page.waitForFunction(() => !document.querySelector('#music[open]'), { timeout: SOON })

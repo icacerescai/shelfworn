@@ -6,7 +6,6 @@ export { decadeIn, KEYS, languageFor, LANGUAGES } from '../../src/words.js'
 export const OWN = {
   en: {
     collection: 'Your collection on the shelf',
-    help: 'Gestures',
     cloud_only: 'it is only in the cloud',
     away: 'its card or disk is not connected',
     closed: 'Android no longer lets its folder be read: choose it again',
@@ -39,7 +38,6 @@ export const OWN = {
   },
   es: {
     collection: 'Tu colección en el estante',
-    help: 'Gestos',
     cloud_only: 'está solo en la nube',
     away: 'su tarjeta o disco no está conectado',
     closed: 'Android ya no deja leer su carpeta: elegila otra vez',

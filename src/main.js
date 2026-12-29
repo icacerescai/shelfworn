@@ -2,7 +2,6 @@
 import { signature } from './signature.js' // before the rest: it plays while the rest loads
 import { Euler, Quaternion, Vector3 } from 'three'
 import { seeded } from './art.js'
-import { keyGroups } from './keys.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
 import { createVerses, ROOM, seenAt } from './verses.js'
@@ -55,7 +54,7 @@ import { createTouchGestures, pullScale } from './touch-gestures.js'
 import { listLayout, rowAt, rowAtTouch } from './tracklist.js'
 import { VIEWS } from './views/index.js'
 import { ENTER, GUIDE } from './views/pose.js'
-import { decadeIn, KEYS, languageFor, LANGUAGES, WORDS } from './words.js'
+import { decadeIn, languageFor, WORDS } from './words.js'
 import { createWear } from './worn.js'
 
 /** @typedef {import('./art.js').Album} Album */
@@ -2001,8 +2000,6 @@ function speak(to) {
   const text = (/** @type {string | undefined} */ key) => words[/** @type {keyof typeof words} */ (key)]
   for (const e of document.querySelectorAll('[data-word]')) e.textContent = text(/** @type {HTMLElement} */ (e).dataset.word)
   for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', text(/** @type {HTMLElement} */ (e).dataset.label))
-  $('keys').replaceChildren(...keyGroups(KEYS, words))
-  for (const b of $('languages').children) b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).lang === to))
   notices.draw()
   settings.speak(words)
   menu.speak(words)
@@ -2013,24 +2010,6 @@ function speak(to) {
   controls()
   wake()
 }
-
-const help = /** @type {HTMLDialogElement} */ ($('help'))
-function showHelp() {
-  help.showModal()
-  help.focus({ preventScroll: true })
-  help.scrollTop = 0
-}
-$('languages').append(...Object.entries(LANGUAGES).map(([lang, name]) => Object.assign(document.createElement('button'), { lang, textContent: name })))
-$('languages').addEventListener('click', (e) => {
-  const lang = e.target instanceof HTMLButtonElement ? e.target.lang : ''
-  if (lang in LANGUAGES) speak(languageFor(remember('language', lang) ?? lang))
-})
-// Outside the panel is its backdrop, which is the dialog itself.
-help.addEventListener('click', (e) => {
-  const box = help.getBoundingClientRect()
-  if (e.target === help && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) help.close()
-})
-help.addEventListener('close', () => hud.come())
 
 /** The window's title. Writing it can hold the picture for a tenth of a second, so it waits until nothing moves. */
 let caption = ''
@@ -3274,7 +3253,7 @@ const KEY = {
   '?': {
     act() {
       touches.did('button')
-      showHelp()
+      settings.open('controls')
     }
   },
   ...Object.fromEntries(VIEWS.map(({ id }, i) => [String(i + 1), { act: () => show(id) }]))
@@ -3384,7 +3363,7 @@ const panels = {
       // The sheet of a window held upright lies over them.
       if (reads && sheet.matches) menu.close()
     },
-    folders: () => $('to-music').click(),
+    folders: () => musicFolders(),
     comicFolders: () => comicFolders(),
     touches: () => void turnTouches(),
     surprise() {
@@ -3586,12 +3565,11 @@ addEventListener('keydown', (e) => {
 }, { capture: true })
 
 addEventListener('keydown', (e) => {
-  // With any dialog open the keys are for it. The help is the only one that a key of the shelf closes.
-  if (document.querySelector('dialog[open]:not(#help)')) return
-  if (help.open) {
-    if (e.key !== '?') return
+  // With any dialog open the keys are for it. The list of keys is the only one that a key of the shelf closes.
+  if (document.querySelector('dialog[open]')) {
+    if (e.key !== '?' || settings.at() !== 'controls') return
     e.preventDefault()
-    return help.close()
+    return settings.close()
   }
   // The browser's own zoom would make the page blurred, not closer.
   if (e.ctrlKey && !e.altKey && ['+', '=', '-', '0'].includes(e.key)) {
@@ -4202,10 +4180,7 @@ addEventListener('pagehide', () => tally(true))
 tally() // the page can start with the music on
 
 $('fresh').addEventListener('click', () => location.reload())
-$('to-music').addEventListener('click', () => {
-  help.close()
-  void openMusic(words, atFirst?.version ?? 0, { put: (panel) => settings.hold('folders', panel), shown: () => settings.close() })
-})
+const musicFolders = () => void openMusic(words, atFirst?.version ?? 0, { put: (panel) => settings.hold('folders', panel), shown: () => settings.close() })
 
 /** Stamps per-case wear onto `placed` before `stage.draw`: O(1) no-op when wear is off. @param {(Placed & { album: string })[]} list */
 function applyWear(list) {

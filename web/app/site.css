@@ -22,7 +22,7 @@ button:hover { color: var(--cream); background: none; }
 /* Not smaller while it is pressed: its edge would leave from under the pointer, and the click would be nobody's. */
 button:active { color: var(--cream); opacity: 0.7; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-radius: 4px; }
-#views, #close-up, #note, #help, #menu, #guides { font-family: inherit; }
+#views, #close-up, #note, #menu, #guides { font-family: inherit; }
 
 /* Outside: only the box. The collection is already there, in the dark. */
 .outside #stage, .outside #more, .outside #views, .outside #guides, .outside #tabs { visibility: hidden; }
@@ -79,7 +79,6 @@ body:not(.outside, .arriving):is(.quiet, .coming) #more { opacity: 1; pointer-ev
 #menu [hidden] { display: none !important; }
 #media { display: none !important; }
 #settings, #settings button { font-family: inherit; }
-body:has(#help[open]) :is(#tabs, .page) { opacity: 0; }
 body:has(.reader.open) :is(#tabs, #more) { opacity: 0; pointer-events: none; }
 /* The graphics card was taken away: nothing, and not the white a browser leaves. */
 .dark #stage { visibility: hidden; }

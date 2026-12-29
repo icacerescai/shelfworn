@@ -17,7 +17,7 @@ const look = () => page.evaluate(() => {
   const c = state.chosen
   return {
     view: state.view, goal: state.goal, now: { ...now }, sound: { ...sound }, gauge: { ...gauge }, keyboard: { ...keyboard }, zoom: { ...zoom }, place: player.position(),
-    loud: player.output()?.loud.gain.value, help: /** @type {HTMLDialogElement} */ (document.getElementById('help')).open, language: document.documentElement.lang,
+    loud: player.output()?.loud.gain.value, help: /** @type {any} */ (window).cds.settings.at() === 'controls', language: document.documentElement.lang,
     chosen: c && { id: c.album.id, open: c.open, opening: c.opening, yaw: c.yaw, list: c.list && { over: c.list.over, mark: c.list.mark, ids: c.list.tracks.map((/** @type {any} */ t) => t.id), sounds: c.list.lit[0].row } }
   }
 })
@@ -109,8 +109,7 @@ try {
   await picture('help')
   await press('Space', 'ArrowDown')
   assert.ok((await look()).now.playing, 'behind the help the keys rest')
-  while ((await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.lang)) !== 'es') await press('Tab')
-  await press('Enter')
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=language] [data-key=es]')).click())
   await until((s) => s.language === 'es', 'Spanish at once')
   assert.equal(await page.$eval('#back [data-word]', (e) => e.textContent), 'Volver')
   await wait(100)

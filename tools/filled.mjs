@@ -72,7 +72,7 @@ try {
   await picture('3-row')
   step('a year changes the order, so that is offered and not done')
 
-  await page.evaluate(() => document.getElementById('to-music')?.click())
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
   await page.waitForSelector('#music[open]')
   await wait(400)
   await picture('4-switch')

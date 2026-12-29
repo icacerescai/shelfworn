@@ -23,7 +23,7 @@ const other = (/** @type {Language} */ l) => /** @type {Language} */ (l === 'en'
 /** What each element says or is called. */
 const texts = () => page.evaluate(() => {
   const out = [document.title]
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (n) => (n.parentElement?.closest('script, kbd, #languages') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT))
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (n) => (n.parentElement?.closest('script, kbd, [data-set=language]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT))
   while (walk.nextNode()) out.push(walk.currentNode.textContent?.trim() ?? '')
   for (const e of document.querySelectorAll('[aria-label], [title], [placeholder]')) for (const name of ['aria-label', 'title', 'placeholder']) out.push(e.getAttribute(name) ?? '')
   return out.filter(Boolean)
@@ -35,14 +35,14 @@ async function strangers(language) {
   const decade = language === 'en' ? /^Años \d+$/ : /^\d{4}s$/
   return (await texts()).filter((t) => decade.test(t) || theirs.some((w) => t === w || t.endsWith(`: ${w}`)))
 }
-/** As a person does it, in the help; and looks at the next picture. @param {Language} language */
+/** As a person does it, in Settings; and looks at the next picture. @param {Language} language */
 async function choose(language) {
   await page.evaluate((language) => {
-    const help = /** @type {HTMLDialogElement} */ (document.getElementById('help'))
-    help.showModal()
-    const button = /** @type {HTMLElement} */ (help.querySelector(`#languages [lang=${language}]`))
+    const { settings } = /** @type {any} */ (window).cds
+    const button = /** @type {HTMLElement} */ (document.querySelector(`#settings [data-set=language] [data-key=${language}]`))
+    settings.open('general')
     button.click()
-    help.close()
+    settings.close()
   }, language)
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 }
