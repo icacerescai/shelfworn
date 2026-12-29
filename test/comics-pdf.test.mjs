@@ -241,6 +241,38 @@ test('Android bundle inspects a large padded PDF strictly by range without readi
   assert.ok(asked < 220000, `PDF range scan should skip 600KB body, read ${asked} bytes`)
 })
 
+test('on Android a file that is read in pieces is not read from its start again for each', async () => {
+  const outfile = join(root, 'pieces-phone.mjs')
+  await bundleLibrary(join(HERE, 'fixtures/comics-library.js'), outfile)
+  /** @type {typeof import('./fixtures/comics-library.js')} */
+  const phone = await import(pathToFileURL(outfile).href)
+  const files = /** @type {Record<string, Uint8Array>} */ ({ '/m/large.pdf': new Uint8Array(1 << 20).map((_, i) => i % 251), '/m/small.pdf': new Uint8Array(100).fill(7) })
+  /** @type {string[]} */
+  let asked = []
+  const none = async () => { throw new Error('not asked for here') }
+  phone.use({ store: { get: none, put: none, move: none, remove: none }, music: { stat: none, list: none, async read(at, from, length) {
+    asked.push(`${at} ${from}`)
+    if (!files[at]) throw phone.trouble('ENOENT', at)
+    return { bytes: files[at].slice(from, from + length), size: files[at].length }
+  } } })
+  /** As the shelf reads a piece of a PDF. @param {string} at @param {number} from @param {number} length */
+  const piece = async (at, from, length) => {
+    const file = await phone.open(at)
+    const { size } = await file.stat()
+    const into = new Uint8Array(length)
+    const { bytesRead } = await file.read(into, 0, length, from)
+    await file.close()
+    return { size, bytes: into.subarray(0, bytesRead) }
+  }
+  for (const from of [900000, 400000, 100000, 10, (1 << 20) - 5]) assert.deepEqual(await piece('/m/large.pdf', from, 1000), { size: 1 << 20, bytes: files['/m/large.pdf'].slice(from, from + 1000) })
+  assert.deepEqual(asked, ['/m/large.pdf 0', '/m/large.pdf 900000', '/m/large.pdf 400000', '/m/large.pdf 100000', '/m/large.pdf 0', `/m/large.pdf ${(1 << 20) - 5}`])
+  // Another file is another one, however soon.
+  assert.deepEqual(await piece('/m/small.pdf', 0, 1000), { size: 100, bytes: files['/m/small.pdf'] })
+  assert.equal((await piece('/m/large.pdf', 0, 10)).size, 1 << 20)
+  asked = []
+  await assert.rejects(piece('/m/gone.pdf', 0, 10), { code: 'ENOENT' })
+})
+
 test('PDF with a page stream over 2 MiB is read cleanly in bounded chunks through /api/comic-range', async () => {
   // Build a valid PDF containing a single page whose content stream exceeds 2 MiB (2.5 MiB),
   // matching the real-world large-stream PDF case where pdf.js asks RangeTransport for > 2 MiB at once.

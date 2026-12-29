@@ -42,6 +42,12 @@ export const isModest = (name) =>
 /** Whether the processor draws, for want of a card. @param {string} name */
 export const isSoftware = (name) => /Basic Render|SwiftShader|llvmpipe/i.test(name)
 
+/**
+ * Whether a card may mix clear plastic wrongly in the light format, R11F_G11F_B10F. A Moto E7 Power (PowerVR GE8320) draws the cases
+ * red in it, and well in RGBA16F. The cause is likely and not proven: nobody here has one. @param {string} name as the browser tells it
+ */
+export const mixesBadly = (name) => /PowerVR/i.test(name)
+
 /** Megabytes of the card left for the others, and for the covers still to come. */
 const SPARE = 500
 
