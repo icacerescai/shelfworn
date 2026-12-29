@@ -94,7 +94,7 @@ function world() {
  * Opens it, and has the shelf ready `ready` seconds after it began.
  * @param {string} name @param {{ ready: number, busy?: number, tap?: number, calm?: boolean, itself?: boolean, volume?: number, effects?: 'on' | 'off', effectsAt?: number }} how `busy`: until when the shelf that is ready has something to finish; `itself`: no worker draws it
  */
-async function plays(name, { ready, busy, tap, calm = false, itself = false, volume = 0.8, effects = 'on', effectsAt = 1 }) {
+async function plays(name, { ready, busy, tap, calm = false, itself = false, volume = 1, effects = 'on', effectsAt = 1 }) {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }])
   await page.evaluate((kept) => {
     sessionStorage.clear()
@@ -214,6 +214,10 @@ try {
   const mute = await plays('with no sound', { ready: 0.3, volume: 0 })
   leavesAt(mute, LANDED + ENDS)
   assert.equal(mute.contexts, 0, 'it made a sound')
+  assert.ok(Math.abs(early.level - 0.95) < 0.001, `at full volume it is asked at ${early.level.toFixed(3)}`)
+  const half = await plays('with the volume at half', { ready: 0.3, volume: 0.5 })
+  assert.ok(Math.abs(half.level / early.level - 0.5 ** 3) < 0.001, `the volume is at half and the opening at ${(half.level / early.level).toFixed(3)}, where the music is at ${0.5 ** 3}`)
+  console.log('ok: it goes down with the volume as the music does')
   const off = await plays('with the effects turned off', { ready: 0.3, effects: 'off' })
   leavesAt(off, LANDED + ENDS)
   assert.equal(off.contexts, 0, 'the effects are turned off and the opening sounds')
