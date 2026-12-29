@@ -23,7 +23,7 @@ import { Euler, MathUtils, Quaternion } from 'three'
  *   fov: number,
  *   reach: [number, number],
  *   short?: [number, number],
- *   pull: [number, number],
+ *   pull?: [number, number],
  *   place: (o: number, which: Which) => Pose,
  *   arrive: (o: number, late: number, t: number, which: Which) => Pose,
  *   out?: [number, number, number],
@@ -36,11 +36,11 @@ import { Euler, MathUtils, Quaternion } from 'three'
  *   deep?: number,
  * }} View
  *   `fov`: the lens, its vertical angle; `reach`: cases drawn before and after the one in focus, past
- *   which they are off screen; `short`: the same for light drawing, if it is another; `pull`: places moved per pixel of drag, across and down; `arrive`: the
+ *   which they are off screen; `short`: the same for light drawing, if it is another; `pull`: places moved per pixel of drag, across and down, or none where the one in front stays under the hand; `arrive`: the
  *   same place while the view comes in, `late` going from 1 to 0; `out`: how far the case that plays
  *   stands out, where its disc is hard to see; `spines`: what is looked at is the spine; `dim`: how much
  *   the cases' top walls hold back their light; `rows`: they lie in rows of this
- *   many, dragged both ways, and `pull` down is in rows
+ *   many, and are gone over both ways
  *   `guide`: where the group's letter or year stands on the first case of each, the best place first; `whole`: the
  *   case in focus is seen from side to side on a phone too, from further back; `across`: its rows end, this far to each
  *   side of the middle for each centimetre of distance: a window is not made to see past it; `deep`: its row goes away from the eye: more cases

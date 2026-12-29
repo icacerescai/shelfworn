@@ -1,6 +1,7 @@
 ; The portable: one file. The first time it unpacks the program beside itself, in Shelfworn-data\app, and from then on
 ; it only opens it. electron-builder's own portable unpacks everything to %TEMP% each time it is opened: see docs/building.md.
-; It waits for nothing and is not there while the program runs, so that a newer one can be put in its place.
+; Something is on the screen from the start until the window of the program is: on a USB stick that is long. Then it goes,
+; so that a newer one can be put in its place.
 !include "common.nsh"
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
@@ -10,28 +11,90 @@ RequestExecutionLevel user
 AutoCloseWindow true
 Caption "${PRODUCT_NAME}"
 
-!define MUI_PAGE_HEADER_TEXT "$(preparing)"
-!define MUI_PAGE_HEADER_SUBTEXT "$(preparingWhy)"
+Var data
+Var app
+Var title
+Var why
+Var process
+Var id
+Var seen
+
+!define MUI_PAGE_HEADER_TEXT "$title"
+!define MUI_PAGE_HEADER_SUBTEXT "$why"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro addLangs
 
 LangString preparing 1033 "Getting Shelfworn ready"
 LangString preparing 3082 "Preparando Shelfworn"
-LangString preparingWhy 1033 "Only this once: next time it opens at once."
-LangString preparingWhy 3082 "Solo esta vez: la próxima se abre enseguida."
+LangString preparingWhy 1033 "Only this once. On a slow USB stick it takes a few minutes."
+LangString preparingWhy 3082 "Solo esta vez. En una memoria USB lenta tarda unos minutos."
+LangString opening 1033 "Opening Shelfworn"
+LangString opening 3082 "Abriendo Shelfworn"
+LangString openingWhy 1033 "On a slow USB stick it takes a little longer."
+LangString openingWhy 3082 "En una memoria USB lenta tarda un poco más."
 LangString closed 1033 "Shelfworn cannot write in this folder:$\r$\n$EXEDIR$\r$\n$\r$\nIt keeps your settings and your library beside itself. Move it to a folder of yours, or to a USB drive that is not write-protected, and open it again."
 LangString closed 3082 "Shelfworn no puede escribir en esta carpeta:$\r$\n$EXEDIR$\r$\n$\r$\nGuarda tus ajustes y tu biblioteca a su lado. Movelo a una carpeta tuya, o a una memoria USB sin protección contra escritura, y abrilo de nuevo."
 LangString noRoom 1033 "Shelfworn could not unpack itself here:$\r$\n$EXEDIR$\r$\n$\r$\nIt needs about 500 MB free the first time."
 LangString noRoom 3082 "Shelfworn no pudo desempaquetarse acá:$\r$\n$EXEDIR$\r$\n$\r$\nNecesita unos 500 MB libres la primera vez."
 
-Var data
-Var app
-
 Function Open
   System::Call 'Kernel32::SetEnvironmentVariable(t, t)i ("SHELFWORN_LAUNCHER", "$EXEPATH").r0'
+  ; Any drive but a disk of the PC, which is 3: a USB stick is 2, and a network 4. Said empty too: an update hands down what was said before.
+  ${GetRoot} "$EXEDIR" $1
+  System::Call 'kernel32::GetDriveType(t "$1\") i .r2'
+  StrCpy $3 "1"
+  ${If} $2 = 3
+    StrCpy $3 ""
+  ${EndIf}
+  System::Call 'kernel32::SetEnvironmentVariable(t "SHELFWORN_SLOW", t r3)'
   ${StdUtils.GetAllParameters} $R0 0
   SetOutPath $data
-  Exec '"$app\${APP_EXECUTABLE_FILENAME}" $R0'
+  StrCpy $R1 '"$app\${APP_EXECUTABLE_FILENAME}" $R0'
+  ; Not Exec, which does not say which process it is.
+  System::Call '*(i 68, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0) p .r1'
+  System::Call '*(p 0, p 0, i 0, i 0) p .r2'
+  System::Call 'kernel32::CreateProcess(p 0, t R1, p 0, p 0, i 0, i 0, p 0, p 0, p r1, p r2) i .r3'
+  StrCpy $process 0
+  ${If} $3 <> 0
+    System::Call '*$2(p .r3, p .r4, i .r5)'
+    System::Call 'kernel32::CloseHandle(p r4)'
+    System::Call 'user32::AllowSetForegroundWindow(i r5)'
+    StrCpy $process $3
+    StrCpy $id $5
+  ${EndIf}
+  System::Free $1
+  System::Free $2
+FunctionEnd
+
+; Until its window is there, or it ended, as it does when another one was open. $R2: the most to wait, in tenths of a second.
+Function Wait
+  StrCpy $seen 0
+  ${If} $process = 0
+    StrCpy $seen 1
+  ${EndIf}
+  ${DoUntil} $seen = 1
+    System::Call 'kernel32::WaitForSingleObject(p $process, i 100) i .r1'
+    ${If} $1 = 0
+      StrCpy $seen 1
+    ${EndIf}
+    StrCpy $2 0
+    ${Do}
+      FindWindow $2 "Chrome_WidgetWin_1" "" 0 $2
+      ${If} $2 = 0
+        ${ExitDo}
+      ${EndIf}
+      System::Call 'user32::GetWindowThreadProcessId(p r2, *i .r3)'
+      System::Call 'user32::IsWindowVisible(p r2) i .r4'
+      ${If} $3 = $id
+      ${AndIf} $4 <> 0
+        StrCpy $seen 1
+      ${EndIf}
+    ${Loop}
+    IntOp $R2 $R2 - 1
+    ${If} $R2 <= 0
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
 FunctionEnd
 
 Function .onInit
@@ -40,9 +103,14 @@ Function .onInit
   StrCpy $0 "${APP_64_HASH}" 12
   StrCpy $app "$data\app\${VERSION}-$0"
 
+  ; Later on, a file that is there is only opened to be written: on a USB stick a new one takes seconds each time.
+  StrCpy $2 "$data\drive.json"
+  ${IfNot} ${FileExists} $2
+    StrCpy $2 "$data\app\writing"
+  ${EndIf}
   ClearErrors
   CreateDirectory "$data\app"
-  FileOpen $1 "$data\app\writing" w
+  FileOpen $1 $2 a
   ${If} ${Errors}
     MessageBox MB_OK|MB_ICONEXCLAMATION "$(closed)" /SD IDOK
     ; Only what is empty goes: whoever may make folders here and no files gets none left.
@@ -54,11 +122,25 @@ Function .onInit
   FileClose $1
   Delete "$data\app\writing"
 
+  StrCpy $process ""
+  StrCpy $title "$(opening)"
+  StrCpy $why "$(openingWhy)"
   ${If} ${FileExists} "$app\${APP_EXECUTABLE_FILENAME}"
     Call Open
     SetErrorLevel 0
-    Quit
+    ${If} ${Silent}
+      Quit
+    ${EndIf}
+    ; From a quick disk it is there before this shows anything.
+    StrCpy $R2 15
+    Call Wait
+    ${If} $seen = 1
+      Quit
+    ${EndIf}
+    Return
   ${EndIf}
+  StrCpy $title "$(preparing)"
+  StrCpy $why "$(preparingWhy)"
 
   ; Opened twice while it unpacks: the first one goes on.
   System::Call 'kernel32::CreateMutex(p 0, i 0, t "ShelfwornPortable") p .r1 ?e'
@@ -98,7 +180,26 @@ Function Clear
   FindClose $1
 FunctionEnd
 
+; The bar goes round, because how long it takes is not known, until the program is on the screen.
+Function Show
+  ${IfNot} ${Silent}
+    FindWindow $1 "#32770" "" $HWNDPARENT
+    GetDlgItem $1 $1 1004
+    System::Call 'user32::GetWindowLong(p r1, i -16) i .r2'
+    IntOp $2 $2 | 8
+    System::Call 'user32::SetWindowLong(p r1, i -16, i r2)'
+    SendMessage $1 0x40A 1 30
+    StrCpy $R2 3000
+    Call Wait
+  ${EndIf}
+FunctionEnd
+
 Section
+  SetDetailsPrint none
+  ${If} $process != ""
+    Call Show
+    Return
+  ${EndIf}
   Call Clear
   InitPluginsDir
   SetCompress off
@@ -137,6 +238,7 @@ Section
     Quit
   ${EndIf}
   Call Open
+  Call Show
   ; After an update the one before was still closing when this began.
   Call Clear
 SectionEnd

@@ -132,6 +132,35 @@ test('reflowable EPUB extracts metadata, cover, TOC, chapters, and sanitizes hos
   assert.equal(img?.type, 'image/jpeg')
 })
 
+test('the pictures of a chapter are found however the book names them, and served at the address the page is given', async () => {
+  const inSvg = (/** @type {string} */ name) => `<image width="60" height="90" xlink:href="../Images/${name}"/>`
+  /** What the chapter says, and the files it means. @type {[string, string[]][]} */
+  const said = [
+    [`<svg viewBox="0 0 60 90">${inSvg('in-svg.jpg')}</svg>`, ['in-svg.jpg']],
+    [`<svg>${inSvg('first.jpg')}${inSvg('second.jpg')}</svg>`, ['first.jpg', 'second.jpg']],
+    ['<svg:svg><svg:image xlink:href="../Images/prefixed.jpg"/></svg:svg>', ['prefixed.jpg']],
+    ['<img src="../Images/salt%20&amp;%20sea.jpg"/>', ['salt & sea.jpg']],
+    ['<img src="../Images/written%20so.jpg"/>', ['written%20so.jpg']],
+    ['<img src="../Images/ilustraci%C3%B3n.jpg"/>', ['ilustración.jpg']],
+    ['<img src="../Images/old.jfif"/>', ['old.jfif']],
+    [`<svg><image href="https://evil.example/a.jpg"/><image href="../../../out.jpg"/></svg>`, []]
+  ]
+  const files = said.flatMap(([, names]) => names)
+  await put('pictures/Pictures.epub', makeEpub([
+    ['OEBPS/content.opf', '<package version="3.0"><metadata><title>Pictures</title></metadata><manifest><item id="c1" href="Text/c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>'],
+    ['OEBPS/Text/c1.xhtml', `<html><body>${said.map(([text]) => text).join('<p>Words.</p>')}</body></html>`],
+    ...files.map((name) => /** @type {[string, Buffer]} */ ([`OEBPS/Images/${name}`, coverJpg]))
+  ]))
+  const comics = await openComics({ data: join(root, 'data-pictures') })
+  await comics.setFolders([join(root, 'pictures')])
+  await comics.settled()
+  const { id } = comics.volumes[0]
+  const { html = '' } = await comics.bookChapter(id, 0) ?? {}
+  const sources = [...html.matchAll(/<img [^>]*src="([^"]*)"/g)].map((m) => m[1])
+  assert.deepEqual(sources, files.map((name) => `/api/book/${id}/res/${encodeURIComponent(`OEBPS/Images/${name}`)}`))
+  for (const src of sources) assert.deepEqual((await comics.bookResource(id, decodeURIComponent(src.split('/res/')[1])))?.bytes, coverJpg, src)
+})
+
 test('EPUB DRM is refused as protected, while benign font obfuscation still opens', async () => {
   const baseFiles = /** @type {[string, Buffer | string][]} */ ([
     ['OEBPS/content.opf', '<package version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Book</dc:title></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>'],

@@ -50,7 +50,7 @@ A file does not say how it is bound, and the number of pages says little. Of pub
 
 That catalogue has hardly any single stapled issues, and the margin for comics is some 8 points either way. Of the comics of 600 pages or more, 8 of 10 are of boards. A rule by the shape of the cover did no better on editions that had not chosen it.
 
-Paper is as it was drawn. With cream paper, an option in the menu that is off at first, what is bare or black in manga and novels has a cream tone, in the hand and in the reader; colours are left alone, and comics never have it. With less movement asked for nothing bends. `?covers=stiff` leaves every cover as it was before, to compare.
+Paper is as it was drawn. With cream paper, an option in Settings, under Reading, that is off at first, what is bare or black in manga and novels has a cream tone, in the hand and in the reader; colours are left alone, and comics never have it. With less movement asked for nothing bends. `?covers=stiff` leaves every cover as it was before, to compare.
 
 ## Checked
 

@@ -45,21 +45,27 @@ try {
   await page.waitForSelector('#menu[open]')
   await wait(400)
   let looked = 0
-  for (const section of [0, 1]) {
-    await page.evaluate((k) => /** @type {HTMLElement} */ (document.querySelectorAll('#menu .section-tab')[k]).click(), section)
-    await wait(200)
-    const count = await page.$$eval('#menu input[type=range]', (all) => all.length)
+  for (const section of [null, 'appearance', 'sound', 'reading']) {
+    if (section) await page.evaluate((to) => {
+      const { menu, settings } = /** @type {any} */ (window).cds
+      menu.close()
+      settings.close()
+      settings.open(to)
+    }, section)
+    await wait(400)
+    const [all, scrolls] = section ? [`#settings [data-place=${section}] input[type=range]`, '#settings .set-pages'] : ['#menu input[type=range]', '#menu .menu-pages']
+    const count = await page.$$eval(all, (e) => e.length)
     for (let k = 0; k < count; k++) {
       /** Where it is, from the middle of the menu, and what it says. */
-      const look = () => page.evaluate((k) => {
-        const e = /** @type {HTMLInputElement} */ (document.querySelectorAll('#menu input[type=range]')[k])
+      const look = () => page.evaluate((k, all, scrolls) => {
+        const e = /** @type {HTMLInputElement} */ (document.querySelectorAll(all)[k])
         const { left, top, width, height } = e.getBoundingClientRect()
-        return { name: e.getAttribute('aria-label') ?? '', shown: width > 0, off: e.disabled, step: Number(e.step) || 0, value: Number(e.value), x: left, y: top + height / 2, width, scroll: /** @type {HTMLElement} */ (document.querySelector('#menu .menu-pages')).scrollTop, told: /** @type {any} */ (window).told ?? 0 }
-      }, k)
+        return { name: e.getAttribute('aria-label') ?? document.getElementById(e.getAttribute('aria-labelledby') ?? '')?.textContent ?? '', shown: width > 0, off: e.disabled, step: Number(e.step) || 0, value: Number(e.value), x: left, y: top + height / 2, width, scroll: /** @type {HTMLElement} */ (document.querySelector(scrolls)).scrollTop, told: /** @type {any} */ (window).told ?? 0 }
+      }, k, all, scrolls)
       /** Puts it at 0.3, with room to scroll both ways where there is. */
       const ready = async () => {
-        await page.evaluate((k) => {
-          const e = /** @type {HTMLInputElement} */ (document.querySelectorAll('#menu input[type=range]')[k])
+        await page.evaluate((k, all) => {
+          const e = /** @type {HTMLInputElement} */ (document.querySelectorAll(all)[k])
           const w = /** @type {any} */ (window)
           e.value = '0.3'
           e.dispatchEvent(new Event('input', { bubbles: true }))
@@ -68,7 +74,7 @@ try {
           w.told = 0
           e.oninput = e.onchange = () => w.told++
           e.scrollIntoView({ block: 'center' })
-        }, k)
+        }, k, all)
         await wait(120)
         return look()
       }
@@ -92,7 +98,7 @@ try {
         const is = await look()
         if (Math.abs(is.value - was.value) > 0.02 || is.told) bad.push(`${was.name}: ${name} took it from ${was.value} to ${is.value} (${is.told} changes)`)
         console.log(`${was.name}: ${name}: ${was.value} to ${is.value}, the menu scrolled ${Math.round(is.scroll - was.scroll)}`)
-        if (name === 'straight up' && section === 1 && is.scroll <= was.scroll) bad.push(`${was.name}: ${name} did not scroll the menu`)
+        if (name === 'straight up' && section === 'appearance' && is.scroll <= was.scroll) bad.push(`${was.name}: ${name} did not scroll the menu`)
       }
       for (const [name, way, goal] of /** @type {[string, (s: any) => [number, number][], number][]} */ ([
         ['sideways', (s) => Array.from({ length: 16 }, (_, i) => [at(s, 0.3) + (i * s.width * 0.4) / 15, s.y + (i % 2)]), 0.7],
@@ -106,7 +112,7 @@ try {
         if (Math.abs(is.value - goal) > near(is.step)) bad.push(`${was.name}: ${name} left it at ${is.value}, and not near ${goal}`)
       }
       const was = await ready()
-      await page.evaluate((k) => /** @type {HTMLElement} */ (document.querySelectorAll('#menu input[type=range]')[k]).focus(), k)
+      await page.evaluate((k, all) => /** @type {HTMLElement} */ (document.querySelectorAll(all)[k]).focus(), k, all)
       await page.keyboard.press('ArrowRight')
       const byKey = await look()
       if (!(byKey.value > was.value)) bad.push(`${was.name}: the right arrow left it at ${byKey.value}`)

@@ -9,6 +9,7 @@ import { isStray, scanFolder } from '../scan.mjs'
 import { isAudio } from '../tags.mjs'
 import { ComicError, isInfo, isProtectedError, PICTURE, skipped } from './common.mjs'
 import { isKnownOtherPath, isSupportedPath } from './formats.mjs'
+import { decodeEntities } from './html-safe.mjs'
 import { upToLastTag } from './markup.mjs'
 import { clearFallen, closeUnpackCache, unpackProgressOf } from './unpack-cache.mjs'
 import { namesOf, openBook } from './volume.mjs'
@@ -484,7 +485,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       if (!comic || comic.mode !== 'text' || !comic.chapter) return null
       if (!Number.isInteger(n) || n < 0 || n >= comic.chapters) return null
       const ch = await comic.chapter(n)
-      const html = upToLastTag(ch.html, (some) => some.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/g, (_, pre, src, post) => `${pre}/api/book/${id}/res/${encodeURIComponent(src)}${post}`))
+      const html = upToLastTag(ch.html, (some) => some.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/g, (_, pre, src, post) => `${pre}/api/book/${id}/res/${encodeURIComponent(decodeEntities(src))}${post}`))
       return { index: ch.index, title: ch.title, html, chapters: comic.chapters }
     },
     /** One embedded image resource of a text book. @param {string} id @param {string} href */

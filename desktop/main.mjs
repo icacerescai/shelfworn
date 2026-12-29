@@ -11,11 +11,11 @@ import { createApp, KEY } from '../server/app.mjs'
 import { openComics } from '../server/library/comics/shelf.mjs'
 import { dataFolder, openLibrary, saveBytes } from '../server/library/library.mjs'
 import { createLrclib } from '../server/library/lrclib.mjs'
-import { ownDrive } from '../server/library/model.mjs'
+import { namePlaces } from '../server/library/model.mjs'
 import { createOnline } from '../server/library/online.mjs'
 import { opensOutside } from '../src/links.js'
 import { fallenPage, tooMany } from './fallen.mjs'
-import { driveOf, followDrive, portableAt, PORTABLE_PORTS } from './portable.mjs'
+import { followHome, namesOf, portableAt, PORTABLE_PORTS } from './portable.mjs'
 import { createUpdater } from './updater.mjs'
 import { appVersion, buildIdentity, sameOrigin, testDataName } from './version.mjs'
 
@@ -24,7 +24,7 @@ const PORTS = [...Array.from({ length: 10 }, (_, i) => 47810 + i), 0]
 const PORTABLE = portableAt(process.execPath, process.env)
 /** @type {string | null} */
 let BUILD = null
-/** Where it looks for a newer one, and whose signature it believes. The public one has none of it, and does not look. @type {import('./updater.mjs').Source | null} */
+/** Where it looks for a newer one, and whose signature it believes. One without it does not look. @type {import('./updater.mjs').Source | null} */
 let UPDATES = null
 try {
   const about = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
@@ -37,6 +37,9 @@ const HIDDEN = Boolean(process.env.SHELFWORN_HIDDEN)
 
 app.setAppUserModelId(BUILD ? 'dev.shelfworn.test' : PORTABLE ? 'dev.shelfworn.portable' : 'dev.shelfworn.app')
 app.setPath('userData', join(DATA, 'window'))
+/** On a USB stick or over a network, as its launcher says. A stick takes up to a second for each small write, and Chromium's caches are most of them: the music waited behind. From a disk of the PC they stay, because the reader moves better with them. */
+const SLOW = Boolean(PORTABLE && process.env.SHELFWORN_SLOW)
+if (SLOW) for (const cache of ['disable-http-cache', 'disable-gpu-shader-disk-cache']) app.commandLine.appendSwitch(cache)
 // On a laptop with two cards pages are drawn by the slow one unless they ask.
 if (!app.commandLine.hasSwitch('force_low_power_gpu')) app.commandLine.appendSwitch('force_high_performance_gpu')
 // A page whose card fell twice is otherwise left without 3D, black, until the program is opened again.
@@ -108,11 +111,14 @@ async function choose(title) {
 }
 
 async function start() {
-  // Neither what is left of an update nor another letter is worth not opening for.
+  // Neither what is left of an update nor another place is worth not opening for.
   await updater?.settle().catch(console.error)
   if (PORTABLE) {
-    await followDrive(DATA, PORTABLE.home, (path, text) => saveBytes(path, Buffer.from(text))).catch(console.error)
-    ownDrive(driveOf(PORTABLE.home))
+    const { home } = PORTABLE
+    namePlaces(await followHome(DATA, home, (path, text) => saveBytes(path, Buffer.from(text))).catch((error) => {
+      console.error(error)
+      return namesOf({ home })
+    }))
   }
   // Somebody who had B-Side already said where the music is.
   const library = await openLibrary({ data: DATA, before: BUILD || PORTABLE ? undefined : join(process.env.LOCALAPPDATA || '', 'B-Side', 'cache', 'library.json') })
@@ -138,7 +144,7 @@ async function start() {
   window = new BrowserWindow({
     width: Math.round(Math.min(width * 0.9, 1600)), height: Math.round(Math.min(height * 0.9, 1000)), minWidth: 480, minHeight: 360,
     title: 'Shelfworn', backgroundColor: '#000000', show: false, autoHideMenuBar: true, ...(HIDDEN ? { x: -30000, y: -30000, skipTaskbar: true, focusable: false } : {}),
-    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', ...(SLOW ? { v8CacheOptions: 'none' } : {}) }
   })
   if (HIDDEN) {
     window.webContents.setAudioMuted(true)

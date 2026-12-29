@@ -1608,7 +1608,7 @@ function ensureMenu() {
       guide: true,
       language: menuLangNow
     })
-  })
+  }, { panel: document.createElement('dialog'), open: noop, pad: noop })
   return appMenu
 }
 
