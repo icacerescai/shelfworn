@@ -288,7 +288,7 @@ test('one pace loop runs only on rest without 400 ms polling, and /api/card is n
                   renderer: { getContext: () => ({}), domElement: globalThis.__A4_HOOKS.stageEl, resetState() {} },
                   card: 'NVIDIA GeForce RTX 4070', modest: false,
                   compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
-                  resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
+                  resize: () => true, reshape() {}, canRest: () => false, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,
                   draw(cases, view, turned) { globalThis.__A4_HOOKS.onDraw(cases, view, turned) }
