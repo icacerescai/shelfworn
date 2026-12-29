@@ -180,20 +180,26 @@ async function gestures(t, id, rtl) {
     const [quick, late] = [await passes(0), await passes(300)]
     assert.ok(Math.abs(late - quick) <= quick * 0.1, `${quick} pages with quick pictures, and ${late} with late ones`)
   })
-  await check(`${said}: closer, a finger moves the page and never turns it`, async () => {
+  await check(`${said}: closer, a finger moves the page, and a second swipe at its end turns it, as close as it was`, async () => {
     await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
     const { page } = await t.rest()
     await touch.twice([200, 380], [202, 384])
     await wait(80)
     s = await t.rest()
     assert.ok(s.size > 2 && !s.bar, 'two taps did not bring it closer')
-    for (const [from, to] of /** @type {[[number, number], [number, number]][]} */ ([[[380, 400], [40, 380]], [[380, 400], [20, 420]], [[20, 300], [385, 320]], [[385, 200], [385, 700]]])) {
+    const { size } = s
+    const next = page + (rtl ? -1 : 1)
+    for (const [what, from, to, then] of /** @type {[string, [number, number], [number, number], number][]} */ ([
+      ['to its end', [380, 400], [40, 380], page], ['and once more', [380, 400], [20, 420], next],
+      ['back from where that one begins', [20, 300], [385, 320], page], ['from the end of this one to where it begins', [20, 300], [385, 320], page],
+      ['down', [385, 200], [385, 700], page]
+    ])) {
       const was = await t.state()
       await touch.slide(from, to, 140)
       s = await t.rest()
-      assert.equal(s.page, page, 'it turned')
-      assert.ok(s.size > 2)
-      if (from[0] === 20) assert.ok(s.x > was.x, 'it did not move with the finger')
+      assert.equal(s.page, then, `${what}: it is at another page`)
+      assert.ok(Math.abs(s.size - size) < 0.01, `${what}: it is not as close`)
+      if (then === was.page && from[0] !== to[0]) assert.ok(from[0] < to[0] ? s.x > was.x : s.x < was.x, `${what}: it did not move with the finger`)
     }
     await touch.tap(385, 400)
     await wait(350)

@@ -396,7 +396,7 @@ export function createPainter({ smooth = false, layers, lost, back }) {
       const [readSheets, leftSheets] = way > 0 ? (sheets ?? [999, 999]) : [sheets?.[1] ?? 999, sheets?.[0] ?? 999]
       /** Whether there is a page lying at the left, and at the right. */
       const lies = [way > 0, way < 0].map((turned) => leaves.some((l) => (turned ? two && l.edge <= -1 && l.back : l.edge >= 1 && l.front)))
-      if (clip && closer.size === 1) {
+      if (clip) {
         // One page at a time: what is turned goes away past the spine, and does not lie down beside it.
         const k = wide / canvas.width
         gl.enable(gl.SCISSOR_TEST)

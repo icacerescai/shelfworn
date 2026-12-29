@@ -7,6 +7,8 @@ import { SMALL } from './paint.js'
 /** Where the small ones are kept from one day to the next. @typedef {{ all: () => Promise<Map<number, { file: Blob, width: number, height: number }>>, keep: (n: number, small: { file: Blob, width: number, height: number }) => void }} Smalls */
 /** @typedef {{ width?: number, height?: number, tex?: WebGLTexture, wide?: number, layer?: number, failed?: number }} Page `wide`: how many pixels wide `tex` is */
 
+/** For a page, and for a drawing over two. @typedef {{ one: [number, number], double: [number, number] }} Room */
+
 const LAYERS = 256
 const HANDS = 2 // pictures being opened at once
 export const roomFor = (/** @type {number} */ pages) => Math.min(LAYERS, pages)
@@ -21,8 +23,8 @@ export function createPages({ pages, picture, painter, worker, smalls, changed, 
   const all = Array.from({ length: pages }, () => ({}))
   const hands = Array.from({ length: HANDS }, () => createOpener(worker))
   let ended = false
-  /** @type {{ order: number[], one: [number, number], double: [number, number] }} */
-  let want = { order: [], one: [1, 1], double: [1, 1] }
+  /** @type {{ order: number[], room: (n: number) => Room }} */
+  let want = { order: [], room: () => ({ one: [1, 1], double: [1, 1] }) }
   /** Which page is in each place among the small ones. @type {(number | null)[]} */
   const layers = Array.from({ length: roomFor(pages) }, () => null)
   /** @type {Set<number>} */
@@ -41,14 +43,15 @@ export function createPages({ pages, picture, painter, worker, smalls, changed, 
     all[Number(layers[far])].layer = undefined
     return far
   }
-  const roomOf = (/** @type {Page} */ p) => (Number(p.width) > Number(p.height) ? want.double : want.one)
-  /** How wide a page would be opened now. @param {Page} p */
-  function widthFor(p) {
+  /** How wide a page would be opened now. @param {number} n */
+  function widthFor(n) {
+    const p = all[n]
     if (!p.width || !p.height) return Infinity
-    const [w, h] = roomOf(p)
+    const { one, double } = want.room(n)
+    const [w, h] = p.width > p.height ? double : one
     return Math.round(p.width * Math.min(1, w / p.width, h / p.height))
   }
-  const lacks = (/** @type {number} */ n) => !busy.has(n) && Number(all[n].failed ?? 0) < 3 && (!all[n].tex || Math.abs(Number(all[n].wide) - widthFor(all[n])) > 2)
+  const lacks = (/** @type {number} */ n) => !busy.has(n) && Number(all[n].failed ?? 0) < 3 && (!all[n].tex || Math.abs(Number(all[n].wide) - widthFor(n)) > 2)
 
   /** @param {number} hand */
   async function work(hand) {
@@ -68,7 +71,8 @@ export function createPages({ pages, picture, painter, worker, smalls, changed, 
       const saved = sharp === undefined ? kept.get(n) : undefined
       const small = page.layer === undefined ? /** @type {[number, number]} */ ([SMALL.width, SMALL.height]) : null
       const data = saved?.file ?? (await picture(n)).data
-      const done = await hands[hand].open({ data, one: sharp === undefined ? null : want.one, double: sharp === undefined ? null : want.double, small, keep: Boolean(smalls) && !kept.has(n) })
+      const room = sharp === undefined ? { one: null, double: null } : want.room(n)
+      const done = await hands[hand].open({ data, ...room, small, keep: Boolean(smalls) && !kept.has(n) })
       if (ended || done.error) throw new Error(done.error)
       const found = !page.width
       if (!saved) Object.assign(page, { width: done.width, height: done.height })
@@ -135,9 +139,9 @@ export function createPages({ pages, picture, painter, worker, smalls, changed, 
     /** The wide ones that are known. */
     wide: () => new Set(all.flatMap((p, n) => (Number(p.width) > Number(p.height) ? [n] : []))),
     failed: (/** @type {number} */ n) => Number(all[n].failed ?? 0) >= 3,
-    /** Which ones are wanted, the first ones first, and how much room each has in pixels. @param {number[]} order @param {[number, number]} one @param {[number, number]} double */
-    want(order, one, double) {
-      want = { order, one, double }
+    /** Which ones are wanted, the first ones first, and how much room each has in pixels. @param {number[]} order @param {(n: number) => Room} room */
+    want(order, room) {
+      want = { order, room }
       all.forEach((p, n) => {
         if (!p.tex || order.includes(n)) return
         painter.drop(p.tex)
