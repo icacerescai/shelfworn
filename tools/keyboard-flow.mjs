@@ -68,10 +68,10 @@ try {
   assert.equal(await line(), -1, 'Escape lets the line go')
   assert.equal(await cds((c) => Boolean(c.state.chosen)), true, 'and does not put the case away')
 
-  // 5. The pad: View picks a line, and until it is let go the D-pad is for the lines.
-  await press(8)
+  // 5. The pad: up or down goes into the lines, and until Circle lets them go the D-pad is for them.
+  await press(13)
   const padFirst = await line()
-  assert.ok(padFirst >= 0, 'View puts the pad on a lyric line')
+  assert.ok(padFirst >= 0, 'D-pad down puts the pad on a lyric line')
   await press(13)
   assert.equal(await line(), padFirst + 1)
   assert.equal(await level(), volume)
@@ -81,19 +81,16 @@ try {
   assert.equal(await line(), -1, 'Circle lets the line go')
   assert.equal(await cds((c) => Boolean(c.state.chosen)), true, 'and keeps the case')
   await press(12)
-  assert.ok((await level()) > volume - 1e-9, 'with no line, up is volume again, or the track')
+  assert.equal(await level(), volume, 'up is not the volume')
+  await press(1)
 
-  // 3. Close up and moving the picture, with the pad.
+  // 3. The pad has no buttons of its own to come closer, and the right stick is the volume.
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
   await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
-  await press(11); await press(11)
-  assert.ok(await cds((c) => c.zoom.toZ) > 1, 'R3 comes closer')
-  const [x, y] = await cds((c) => [c.zoom.toX, c.zoom.toY])
-  await stick(2, 0.9, 400)
-  await stick(3, 0.9, 400)
-  assert.notDeepEqual(await cds((c) => [c.zoom.toX, c.zoom.toY]), [x, y], 'the right stick moves a picture that is close')
-  await press(10); await press(10)
-  assert.equal(await cds((c) => c.zoom.toZ), 1, 'L3 goes back')
+  for (const button of [11, 10, 3, 8]) await press(button)
+  assert.equal(await cds((c) => c.zoom.toZ), 1, 'R3, L3, Triangle and Create do nothing')
+  await stick(3, 0.9, 200)
+  assert.ok((await level()) < volume, 'the right stick down is quieter')
 
   // 3. Another group via keyboard and Letters, years toggle from the menu.
   const goal = await cds((c) => c.state.goal)

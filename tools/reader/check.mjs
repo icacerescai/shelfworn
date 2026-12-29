@@ -389,7 +389,7 @@ const PARTS = {
         await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
         await wait(150)
       }
-      await check('a controller turns, fans with its triggers, goes closer, opens the bar and closes', async () => {
+      await check('a controller turns, fans with its triggers, goes closer from the bar, opens the bar and closes', async () => {
         await t.page.evaluate(() => {
           const pad = { connected: true, id: 'made up', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
           // A button is let go of here, once the page has seen it down for `holds` milliseconds: from outside a busy machine did it
@@ -426,18 +426,24 @@ const PARTS = {
         assert.equal((await press(15)).page, 1)
         assert.equal((await press(5)).page, 3)
         assert.equal((await press(4)).page, 1)
-        /** The right trigger, for so long: how many openings a second. @param {number} value @param {number} ms */
-        const trigger = async (value, ms) => {
+        /** A trigger, the right one if not said, for so long: how many openings a second. @param {number} value @param {number} ms */
+        const trigger = async (value, ms, button = 7) => {
           const from = (await t.rest()).place
-          const took = await hold(7, value, ms)
+          const took = await hold(button, value, ms)
           s = await t.rest()
           return (s.place - from) / took * 1000
         }
         await trigger(0.7, 400)
         assert.ok(s.page > 5, `the trigger went to ${s.page}`)
-        assert.ok((await press(2)).size > 2)
+        assert.equal((await press(2)).size, 1, 'Square is the music, and goes no closer')
+        assert.ok(!(await press(0)).bar, 'Cross does not open the bar')
+        // With a controller, the last button of the bar goes closer.
+        await t.page.evaluate(() => document.body.classList.add('controller-connected'))
+        assert.ok((await press(9)).bar)
+        for (let n = 0; n < 6 && !await t.page.evaluate(() => document.activeElement === document.querySelector('.reader-line')?.lastElementChild); n++) await press(15)
+        assert.ok((await press(0)).size > 2)
         assert.equal((await press(1)).size, 1)
-        assert.ok((await press(0)).bar)
+        assert.ok((await press(9)).bar)
         assert.ok(!(await press(1)).bar)
         await t.page.evaluate(() => { /** @type {any} */ (window).pad.buttons[1] = { pressed: true, value: 1 } })
         await wait(200)
@@ -447,7 +453,8 @@ const PARTS = {
         const goes = async (/** @type {number} */ ms) => {
           await t.open('manga')
           await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(1))
-          const speed = await trigger(0.35, ms)
+          // Read from right to left, what goes on is on the left.
+          const speed = await trigger(0.35, ms, 6)
           assert.ok(speed > 5 && s.place < s.openings - 1, `it went by ${speed} a second, to ${s.place} of ${s.openings}`)
           await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
           await wait(150)

@@ -263,17 +263,25 @@ try {
         const fanned = reader.state().place
         await press(3)
         await press(2)
+        await press(0)
+        const cross = reader.state().bar
+        // Closer is a button of the bar, there with a controller: from the letters, where the focus is, two to the right.
+        document.body.classList.add('controller-connected')
+        await press(9)
+        await press(15)
+        await press(15)
+        await press(0)
         const zoomed = reader.state().size > 1
         await press(1)
         const zoomClosed = reader.state().size === 1
-        await press(0)
+        await press(9)
         const bar = reader.state().bar
         await press(1)
         const barClosed = !reader.state().bar
         await press(1)
-        return { page, previous, fanned, music, zoomed, zoomClosed, bar, barClosed, closed }
+        return { page, previous, fanned, music, cross, zoomed, zoomClosed, bar, barClosed, closed }
       }, { module, id })
-      assert.deepEqual(controller, { page: 1, previous: 0, fanned: 2, music: 1, zoomed: true, zoomClosed: true, bar: true, barClosed: true, closed: true }, `${platform}: a controller turns text pages, zooms, plays music and goes back`)
+      assert.deepEqual(controller, { page: 1, previous: 0, fanned: 2, music: 1, cross: false, zoomed: true, zoomClosed: true, bar: true, barClosed: true, closed: true }, `${platform}: a controller turns text pages, zooms, plays music and goes back`)
       await page.goto(address)
       const handover = await page.evaluate(async ({ module, id }) => {
         const api = await import(module)
