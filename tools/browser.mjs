@@ -52,6 +52,8 @@ export function atPaceOf(hz) {
  * @param {import('puppeteer-core').Page} page
  */
 export function waitFromOutside(page) {
+  // Whoever is at this PC may be playing: their controller is not for the page. A tool that needs one puts a made-up one over this.
+  void page.evaluateOnNewDocument(() => Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, writable: true, value: () => [] })).catch(() => {})
   page.setDefaultNavigationTimeout(90000) // a busy runner has taken over the 30 s that Puppeteer gives
   // What took longer than that and came in the end is said, so that a start that became slow does not pass unseen.
   const told = (/** @type {number} */ from, /** @type {unknown} */ what) => {

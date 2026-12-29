@@ -68,7 +68,7 @@ const pressBack = () => tellPage({ event: 'back' })
 try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
-  await page.waitForFunction(() => document.getElementById('music-says')?.textContent === 'Choose a folder.')
+  assert.equal(await page.$eval('#music-begin', (e) => e.textContent), 'Choose the folder. Shelfworn finds what is in it: music, comics and books.')
   assert.deepEqual(await page.$$eval('#path, #browse, #quit', (all) => all.map((e) => e.getClientRects().length)), [0, 0, 0])
   assert.equal(await page.$eval('#online', (e) => /** @type {HTMLInputElement} */ (e).checked), false, 'lookups are on')
   await shot('first')
@@ -78,7 +78,7 @@ try {
   ok('the first time it asks for a folder, with lookups off, and Back leaves')
 
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector('#done:not([hidden]):enabled')
   await page.tap('#done')
   await shown()
   assert.deepEqual(phone.kept, [FOLDER])

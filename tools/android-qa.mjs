@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
+import { canSee } from './android-press.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { zipOf } from './reader/zip.mjs'
 
@@ -200,6 +201,7 @@ async function first(name = 'QA') {
     if (!again) throw lost
   }
   await until(() => page(() => document.querySelectorAll('#folders input').length === 1), 'the folder in the list')
+  await until(() => page(canSee), 'what the folder has', 420000)
   await page(() => document.getElementById('done')?.click())
   await until(async () => { await connect(); return (await state()).shown }, 'the shelf', 420000)
   await wait(2500)
@@ -319,6 +321,7 @@ try {
     await tap(await middle('#choose'))
     await pick('Books')
     await until(async () => (await lines()).length === 2, 'both folders')
+    await until(() => page(canSee), 'what they have', 60000)
     await page(() => document.getElementById('done')?.click())
     await wait(5000)
     const books = await until(async () => { const c = await library('/api/comics'); return c.phase === 'ready' && c }, 'the books')
@@ -353,7 +356,6 @@ try {
 
     // One is taken away, and then all.
     await panel()
-    // The list is made again at each tick.
     const untick = (/** @type {string} */ which) => page((/** @type {string} */ which) => {
       const next = () => /** @type {HTMLInputElement | undefined} */ ([...document.querySelectorAll('#folders li')].find((li) => li.textContent?.includes(which) && li.querySelector('input')?.checked)?.querySelector('input'))
       for (let box = next(); box; box = next()) box.click()
@@ -628,7 +630,7 @@ try {
           await page(() => /** @type {any} */ (window).cds.settings.close())
           await until(async () => !(await state()).dialog, 'Settings, shut')
         }
-        for (const at of ['folders', 'comicFolders']) {
+        for (const at of ['folders']) {
           await page((/** @type {string} */ at) => {
             /** @type {any} */ (window).cds.settings.open('general')
             const row = /** @type {HTMLElement | null} */ (document.querySelector(`#settings [data-set=${at}]`))

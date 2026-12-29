@@ -10,6 +10,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const SHOTS = fileURLToPath(new URL('../../shots/clear/', import.meta.url))
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-clear-'))
@@ -41,10 +42,7 @@ try {
   await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip() })
   await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('general'))
   await wait(250)
-  for (const what of ['[data-set=comicFolders]', '#comics[open] .choose:not([disabled])', '#comics[open]:has(.folders li:nth-child(2)) > .row .main']) {
-    await page.waitForSelector(what, { timeout: 15000 })
-    await page.click(what)
-  }
+  await addFolder(page)
   await until('comics?.items.length === 2')
   await page.evaluate(() => { for (const d of document.querySelectorAll('dialog')) d.close() })
   for (const kind of ['Drawn', 'Written']) {

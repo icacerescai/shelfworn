@@ -19,7 +19,7 @@ import { parseArgs, promisify } from 'node:util'
 import sharp from 'sharp'
 import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
-import { lookAt, pressSurely } from './android-press.mjs'
+import { canSee, lookAt, pressSurely } from './android-press.mjs'
 import { startTurn } from './android-turn.mjs'
 import { zipOf } from './reader/zip.mjs'
 
@@ -293,16 +293,21 @@ try {
     setInterval(() => sessionStorage.setItem('stop', String(Math.round(Math.max(...w.gaps)))), 200)
   })
   if (SHELF) console.log('    milliseconds each, before:', JSON.stringify(await page(times, ...sample(0))))
-  const reading = await pressSurely({
+  const reading = performance.now()
+  let listing = 0
+  const listed = async () => {
+    const said = await page(() => document.getElementById('music')?.textContent ?? '').catch(() => '')
+    if (!listing && /Reading \d+ of/.test(said)) listing = performance.now() - reading
+  }
+  await until(async () => { await listed(); return page(canSee) }, 'what the folder has', 420000)
+  await pressSurely({
     look: () => page(lookAt, '#done'), inFront: async () => (await inFront()).includes(`${APP}/`),
     tap: async (at) => { await page(() => getSelection()?.removeAllRanges()); await tap(at) }
   })
   await wait(1500)
   await shot('03-reading')
-  let listing = 0
   await until(async () => {
-    const said = await page(() => document.getElementById('music')?.textContent ?? '').catch(() => '')
-    if (!listing && /Reading \d+ of/.test(said)) listing = performance.now() - reading
+    await listed()
     return (await state()).shown
   }, 'the shelf', 420000)
   const count = await page('cds.albums.length')
@@ -482,11 +487,13 @@ try {
     /** The same folder is chosen again, as somebody would in the panel. */
     const chosenAgain = async (/** @type {string} */ when) => {
       await until(async () => (await state()).shown, `the shelf, ${when}`, 90000)
-      await page(() => /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('#settings button')].find((e) => /music folders|carpetas de música/i.test(e.textContent ?? '')))?.click())
+      await page(() => /** @type {HTMLElement | null} */ (document.querySelector('#settings [data-set=folders]'))?.click())
       await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
       await wait(1500)
       await shot('25-panel')
-      await tap(await middle('#choose'))
+      // From 0.5.3 one that is lost has its own button for it.
+      const lost = '#folders li > button:not([hidden])'
+      await tap(await middle(await page((/** @type {string} */ lost) => Boolean(document.querySelector(lost)), lost) ? lost : '#choose'))
       await wait(2500)
       await shot('26-picker')
       if (await onScreen(/^use this folder$/i) === null || !(await onScreen(/^(Shelfworn|000 Device)$/))) await tapOn(/^Music$/)

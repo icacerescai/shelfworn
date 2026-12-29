@@ -18,8 +18,9 @@ import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { waitForCard } from './card.mjs'
 import { fluidLibrary } from './fluid-library.mjs'
-import { COMICS, openPhone, SHOW_CHOSEN } from './made-phone.mjs'
+import { COMICS, openPhone } from './made-phone.mjs'
 import { watchProcesses } from './processes.mjs'
+import { addFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { part: { type: 'string', default: 'open' }, where: { type: 'string', default: 'pc' }, library: { type: 'string', default: 'home' }, root: { type: 'string' }, card: { type: 'string', default: 'fast' }, slow: { type: 'string', default: '1' }, rounds: { type: 'string', default: '1' }, why: { type: 'boolean' } } })
 const HERE = fileURLToPath(new URL('..', import.meta.url))
@@ -93,8 +94,7 @@ async function open() {
     await it.page.goto(`http://127.0.0.1:${it.port}/`)
     await it.page.waitForSelector('#music[open]')
     await it.page.tap('#choose')
-    await it.page.waitForSelector('#folders input')
-    await it.page.waitForSelector('#done:enabled')
+    await it.page.waitForSelector('#done:not([hidden]):enabled')
     await it.page.tap('#done')
     return it
   }
@@ -247,11 +247,7 @@ try {
   } else {
     if (phone && folders.comics && (values.part === 'comic' || values.part === 'rest')) {
       if ('phone' in app) app.phone.picks = COMICS
-      await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
-      await page.waitForSelector('#comics .choose:enabled')
-      await page.click('#comics .choose')
-      await page.waitForSelector(SHOW_CHOSEN)
-      await page.click(SHOW_CHOSEN)
+      await addFolder(page)
       await until('cds.comics?.items.length > 100')
       await run("if (cds.collection !== 'music') cds.showCollection('music')")
       await until("cds.collection === 'music' && cds.shown()")

@@ -11,11 +11,12 @@ import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { COMICS, openPhone, SHOW_CHOSEN } from '../made-phone.mjs'
+import { COMICS, openPhone } from '../made-phone.mjs'
 import { watchStuck } from '../stuck.mjs'
 import { wait } from './app.mjs'
 import { makeComics } from './made.mjs'
 import { startComics } from './start.mjs'
+import { addFolder } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' }, repeat: { type: 'string', default: '1' }, 'no-debugger': { type: 'boolean' } } })
 /** How many volumes there were, and how many there are at the next start. */
@@ -210,20 +211,13 @@ try {
   await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
   await page.waitForSelector('#choose:enabled')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector('#done:not([hidden]):enabled')
   await page.tap('#done')
   it.phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
-  await page.evaluate(() => {
-    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
-    folders.click()
-  })
-  await page.waitForSelector('#comics .choose:enabled')
   // Android's window is another one, and the page is told of the folder when the person comes back from it.
   it.phone.choosing = 1000
-  await page.click('#comics .choose')
-  await page.waitForSelector(SHOW_CHOSEN)
-  await page.click(SHOW_CHOSEN)
+  await addFolder(page)
   // A transition can begin between two browser calls: only ask in the same turn that found it idle.
   await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('comics'), ${BEFORE})`, { timeout: 60000 })
   await calm(BEFORE)

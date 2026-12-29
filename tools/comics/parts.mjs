@@ -13,6 +13,7 @@ import sharp from 'sharp'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { askComics, wait } from './app.mjs'
+import { SEE } from '../folders.mjs'
 
 const EACH = 14 // comics, and as many books: four are read at a time, and slowly, so they come in several parts
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-parts-'))
@@ -56,7 +57,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector('#done:not([hidden]):enabled')
   await page.tap('#done')
   phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 })
@@ -83,17 +84,16 @@ try {
     const { cds } = /** @type {any} */ (window)
     cds.tutorial?.skip()
     cds.freeze(false)
-    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
+    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=folders]'))
     folders.click()
   })
-  await page.waitForSelector('#comics .choose:enabled')
-  await page.click('#comics .choose')
-  await page.waitForFunction((/** @type {string} */ path) => document.querySelector('#comics .folders')?.textContent?.includes(path) && document.querySelector('#comics > .row .main:enabled'), {}, COMICS)
-  await page.evaluate(() => {
-    const show = /** @type {HTMLElement} */ (document.querySelector('#comics > .row .main'))
-    Object.assign(/** @type {any} */ (window).late, { next: true })
-    show.click()
-  })
+  await page.waitForSelector('#music[open] #choose:enabled')
+  await page.evaluate(() => void Object.assign(/** @type {any} */ (window).late, { next: true }))
+  await page.click('#choose')
+  await page.waitForFunction((/** @type {string} */ path) => document.getElementById('folders')?.textContent?.includes(path), {}, COMICS)
+  // It goes on to the shelf while they are read.
+  await page.waitForSelector(SEE)
+  await page.click(SEE)
   for (let told = await service(); told.phase !== 'ready' || told.volumes < 2 * EACH; told = await service()) await wait(100)
   const { version } = await service()
   assert.ok(version > 2, 'they came in too few parts: nothing is seen here')
@@ -102,7 +102,7 @@ try {
   await until((it) => it.comics === EACH && it.books === EACH, 'Not all that was read is on the shelf')
   console.log(`ok: ${EACH} comics and ${EACH} books, told of in ${version} parts while the shelf was being made, are all there`)
 
-  await page.evaluate(() => { const c = /** @type {HTMLDialogElement} */ (document.querySelector('#comics')); if (c.open) c.close(); /** @type {any} */ (window).cds.settings.close() })
+  await page.evaluate(() => { const c = /** @type {HTMLDialogElement} */ (document.querySelector('#music')); if (c.open) c.close(); /** @type {any} */ (window).cds.settings.close() })
   let there = EACH
   for (const [medium, how] of /** @type {const} */ ([['comics', 'in the hand'], ['comics', 'open'], ['books', 'in the hand'], ['books', 'open']])) {
     await page.evaluate((to) => /** @type {any} */ (window).cds.showCollection(to), medium)

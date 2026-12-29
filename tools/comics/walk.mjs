@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import process from 'node:process'
 import { TAKES } from '../../src/reader/takes.js'
 import { openApp, settled, wait } from './app.mjs'
+import { addFolder, SEE } from '../folders.mjs'
 
 const asked = process.argv.slice(2)
 const on = (/** @type {string} */ what, /** @type {string[]} */ of) => !asked.some((a) => of.includes(a)) || asked.includes(what)
@@ -102,19 +103,12 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       await check(`${where}: the folder of the comics is chosen from the menu, and what is not opened yet is said`, async () => {
         await ev(() => /** @type {any} */ (window).cds.settings.open('general')) // on a phone it is out of sight until it is asked for
         await wait(250)
-        await page.click('[data-set=comicFolders]')
-        // Its buttons rest until the library has said which folders there are, and a click before that is lost.
-        await page.waitForFunction(() => document.querySelector('#comics[open] .choose:not([disabled])'), { timeout: 15000 })
-        await page.click('#comics .choose')
-        await page.waitForFunction(() => document.querySelectorAll('#comics .folders label').length === 2, { timeout: 15000 })
-        await page.click('#comics > .row .main')
-        await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 15000 })
+        await addFolder(page, { go: false })
         // The made-up .cbr has no archive bytes: the format is supported, but this file is broken.
-        // The music's folder is listed too, chosen the first time, and has nothing to say.
-        assert.equal(await ev(() => [...document.querySelectorAll('#comics .folders small')].map((e) => e.textContent).join('')), 'Could not be read: 1 (Comic Manga/Paper Boats/Paper Boats 04.cbr).')
-        const squeezed = await ev(() => [...document.querySelectorAll('#comics .folders label')].filter((label) => Number(label.querySelector('span')?.getBoundingClientRect().width) < label.getBoundingClientRect().width * 0.3).map((label) => label.textContent))
+        assert.deepEqual(await ev(() => [...document.querySelectorAll('#folders small')].map((e) => e.textContent)), ['12 discs', '23 comics. Could not be read: 1 (Comic Manga/Paper Boats/Paper Boats 04.cbr).'])
+        const squeezed = await ev(() => [...document.querySelectorAll('#folders label')].filter((label) => Number(label.querySelector('span')?.getBoundingClientRect().width) < label.getBoundingClientRect().width * 0.3).map((label) => label.textContent))
         assert.deepEqual(squeezed, [], 'what is said of a folder leaves no room for its name')
-        await page.click('#comics > .row .main')
+        await page.click(SEE)
       })
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 15000 })
     } else {

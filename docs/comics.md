@@ -22,7 +22,7 @@ The direction decides the side of the spine, so in Shelf a manga stands turned r
 ## What is read, and what is kept
 
 - Of each file, the list at its end and its ComicInfo.xml; then its first page, once, for the cover. Pages are read one by one as they are needed. No file is ever read whole, on either system.
-- `comics.json` has the folders and `comics-index.json` what each file said, in the app's data folder. Small covers, the marks of use, the page of each volume and the directions are in the page's IndexedDB. Each is kept as it is made, and the index every second and a half, so an app closed half way goes on from there.
+- `comics.json` has the folders, `comics-only.json` which of them are for comics alone or for books alone, and `comics-index.json` what each file said, in the app's data folder. Small covers, the marks of use, the page of each volume and the directions are in the page's IndexedDB. Each is kept as it is made, and the index every second and a half, so an app closed half way goes on from there.
 - The covers in sight come first. The rest are made one at a time while the shelf is still, and only kept: nothing goes to the graphics card until a volume is near.
 - One page is open at a time in each worker (`src/reader/opener.js`), and a JPEG of over 12 million pixels is opened smaller. The worker is changed for another every 24 MB of files: a browser keeps each file that a worker was given for as long as the worker lives, and on Android that is the memory of the app itself.
 - A cover that is damaged has its volume's name in its place. One on which the app was closed three times is not opened again until its file changes.
@@ -31,7 +31,7 @@ The direction decides the side of the spine, so in Shelf a manga stands turned r
 ## Where it is
 
 - `server/library/comics/shelf.mjs`: the folders and the volumes. `volume.mjs`, `pages.mjs`: one file ([comics-files.md](comics-files.md)).
-- `src/comics.js`: the volumes in the row, and taking out and putting back. `src/comics-folders.js`: the panel. `src/volume/`: how one is made in 3D. `src/reader/`: the open book.
+- `src/comics.js`: the volumes in the row, and taking out and putting back. `src/library.js`: the one screen of the folders. `src/comics-folders.js`: what it says of each. `src/volume/`: how one is made in 3D. `src/reader/`: the open book.
 
 ## Soft and hard covers, and paper
 
@@ -62,7 +62,7 @@ Paper is as it was drawn. With cream paper, an option in Settings, under Reading
 node tools/comics/made.mjs                              # a made-up collection, in dist/comics
 node tools/comics/walk.mjs [phone|pc] [hand|sound|manga|comic|ask|rest]  # from the shelf to the page and back, in a hidden Chrome
 node tools/comics/only.mjs [phone|pc]                      # comics and no music, from the first panel
-node tools/comics/both.mjs [phone|pc]                      # music and comics in the first panel: what is ticked is kept by either button
+node tools/one-screen.mjs [phone|pc] [--shots folder]      # the one screen of the folders: the first time, in Settings, and with those of before 0.5.3
 node tools/comics/few.mjs [menu|few|phone]                # one, two or three volumes, what the menu says, and the first hints
 node tools/comics/rest.mjs [pc|phone]                     # covers that come after the person has gone on to the music, or to a disc: the shelf rests all the same
 node tools/comics/apart.mjs [pc|phone]                    # what would hold back the picture: volumes drawn by the page and not away from it, and programs made as one is taken out

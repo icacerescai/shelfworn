@@ -47,7 +47,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#done:enabled')
+  await page.waitForSelector('#done:not([hidden]):enabled')
   await page.tap('#done')
   await until('window.cds?.begun && cds.shown()')
   // As a telephone that could not keep up has it written down.

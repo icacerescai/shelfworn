@@ -71,7 +71,7 @@ try {
 
   phone.picker = true
   await press('Enter')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector('#done:not([hidden]):enabled')
   // The folder can be left out and taken again with OK.
   const box = () => page.$eval('#folders input', (e) => /** @type {HTMLInputElement} */ (e).checked)
   await walk('ArrowUp', FOLDER)

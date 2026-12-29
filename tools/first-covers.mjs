@@ -23,7 +23,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector('#done:not([hidden]):enabled')
   if (values.lookups) await page.$eval('#online', (box) => /** @type {HTMLInputElement} */ (box).click())
   await page.tap('#done')
   await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds), { timeout: 60000 })

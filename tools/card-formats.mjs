@@ -58,7 +58,7 @@ try {
   await page.goto(at)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector('#done:not([hidden]):enabled')
   await page.tap('#done')
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
   for (const { card, without = false, gets } of CARDS) {

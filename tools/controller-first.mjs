@@ -1,12 +1,16 @@
 ﻿// The first-run folder dialog must accept a controller before the collection page starts.
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { openProgram } from './app.mjs'
-const dir = await mkdtemp(join(tmpdir(), 'shelfworn-first-pad-'))
+import { flacFile } from './made.mjs'
+const dir = await realpath(await mkdtemp(join(tmpdir(), 'shelfworn-first-pad-')))
+const music = join(dir, 'Music')
 try {
   await mkdir('stages/qa-ui', { recursive: true })
+  await mkdir(music)
+  await writeFile(join(music, '01.flac'), flacFile({ artist: 'Example', album: 'Paper Moon', title: 'One', number: 1 }))
   const data = join(dir, 'data'); await mkdir(data); await writeFile(join(data, 'settings.json'), JSON.stringify({ folders: [], online: false, lookupConsent: 'answered' }))
   const app = await openProgram({ program: resolve('node_modules/electron/dist/electron.exe'), flags: [resolve('.')], env: { SHELFWORN_DATA: data, LOCALAPPDATA: join(dir, 'local') } })
   try {
@@ -47,14 +51,22 @@ try {
     await press(0)
     await page.waitForFunction(() => document.querySelectorAll('#browse-list button').length > 0, { timeout: 10000 })
     assert.equal(await page.$eval('#browser', (e) => !(/** @type {HTMLElement} */ (e)).hidden), true, 'the pad opens the list of folders, with the drives')
-    const drive = await page.$eval('#browse-list button', (e) => e.textContent)
-    await press(0)
-    await page.waitForFunction((d) => document.getElementById('browse-path')?.textContent === d, {}, drive)
+    // Down to a made-up folder, a step at a time.
+    const [drive, ...steps] = music.split(sep)
+    for (const step of [`${drive}${sep}`, ...steps]) {
+      await page.waitForFunction((step) => {
+        const button = [...document.querySelectorAll('#browse-list button')].find((b) => b.textContent?.toLowerCase() === step.toLowerCase())
+        if (button instanceof HTMLElement) button.focus()
+        return Boolean(button)
+      }, { timeout: 10000 }, step)
+      await press(0)
+      await page.waitForFunction((step) => document.getElementById('browse-path')?.textContent?.toLowerCase().endsWith(step.toLowerCase()), { timeout: 10000 }, step)
+    }
     assert.equal(await page.$eval('#browse-add', (e) => (/** @type {HTMLButtonElement} */ (e)).disabled), false)
     await page.evaluate(() => document.getElementById('browse-add')?.focus())
     await press(0)
-    assert.ok(await page.$$eval('#folders li span', (names, d) => names.some((n) => n.textContent === d), drive), 'and a folder is added with the pad alone')
-    assert.equal(await page.evaluate(() => document.activeElement?.id), 'done')
+    await page.waitForFunction(() => document.activeElement?.id === 'done', { timeout: 20000 })
+    assert.deepEqual(await page.$$eval('#folders li small', (all) => all.map((e) => e.textContent)), ['1 disc'], 'a folder is added with the pad alone')
     console.log('first-run dialog moves focus with the controller, lists folders, and can be left')
   } finally { await app.close() }
 } finally { await rm(dir, { recursive: true, force: true }) }
