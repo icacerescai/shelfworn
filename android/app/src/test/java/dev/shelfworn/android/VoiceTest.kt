@@ -106,7 +106,7 @@ class VoiceTest {
         assertTrue(Tones.click(cut) > 0.7)
         assertTrue(Tones.click(cut, 0, 24000) < 0.002)
     }
-    @Test fun speedsUpAgainWhenItIsLetGoAndIsBroughtWhereItIsTold() {
+    @Test fun speedsUpAgainWhenItIsLetGoAndStaysAtItsSpeed() {
         val it = bench()
         it.hand(0.3) { -1.0 }
         it.voice.release()
@@ -116,11 +116,10 @@ class VoiceTest {
         assertTrue(it.voice.steady)
         val before = it.voice.position
         val from = it.frames()
-        it.voice.nudge(0.012)
         it.wait(1.5)
         assertTrue(it.voice.steady)
-        assertEquals(0.012, (it.voice.position - before) / 44100 - (it.frames() - from) / 48000.0, 0.0001)
-        assertEquals(Tones.NOTE, Tones.pitch(it.side(0, from), 48000), 16.0)
+        assertEquals(0.0, (it.voice.position - before) / 44100 - (it.frames() - from) / 48000.0, 0.0001)
+        assertEquals(Tones.NOTE, Tones.pitch(it.side(0, from), 48000), 0.1)
     }
     @Test fun givesWayAtAMomentOfTheMusicAndNotOfTheClock() {
         val it = bench()

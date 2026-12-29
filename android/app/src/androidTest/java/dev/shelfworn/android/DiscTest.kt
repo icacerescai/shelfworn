@@ -263,7 +263,7 @@ class DiscTest {
     @Test fun aSongThatIsAskedForTakesTheDiscFromTheHand() {
         val songs = (0..2).map { song("flac", "part$it") }
         val wrong = ArrayList<String>()
-        for (moment in listOf(Deck.State.HELD, Deck.State.LOOSE, Deck.State.SEEKING, Deck.State.NUDGING)) {
+        for (moment in listOf(Deck.State.HELD, Deck.State.LOOSE, Deck.State.SEEKING, Deck.State.MEETING)) {
             play(songs, 0, 3000)
             warm()
             assertTrue(main { deck.grab() })
@@ -332,11 +332,10 @@ class DiscTest {
         }
     }
     /**
-     * `steady` and `after`: frames of the recording, with the disc back at speed and with the player long back. `nudged`: seconds
-     * the disc moved in between, to meet the player. `mixed`: the frame at which one began to give way to the other, or 0 if there was no time for that.
+     * `steady` and `after`: frames of the recording, with the disc back at speed and with the player long back. `mixed`: the frame at which one began to give way to the other, or 0 if there was no time for that.
      * `stood`: seconds the sound of the whole phone stood still meanwhile.
      */
-    private class Given(val steady: Int, val after: Int, val nudged: Double, val mixed: Int, val told: Double, val toldAt: Int, val stood: Double)
+    private class Given(val steady: Int, val after: Int, val mixed: Int, val told: Double, val toldAt: Int, val stood: Double)
     /** From when the hand let go until the player has it. */
     private fun giveBack(ear: Ear): Given {
         waitUntil("the disc is back at speed") { deck.state >= Deck.State.SEEKING }
@@ -345,13 +344,9 @@ class DiscTest {
         val out = deck.output!!
         val frame = out.frames()
         val due = out.heardAt(frame)!!
-        val from = ahead()
-        var to = from
         var mixed = 0
         waitUntil("the player has it back", BACK) {
             val now = main { deck.state }
-            // By the time it gives way to the player it has met it: what it does after that is to go silent.
-            if (now == Deck.State.SEEKING || now == Deck.State.NUDGING) { val seen = ahead(); if (main { deck.state } in Deck.State.SEEKING..Deck.State.NUDGING) to = seen }
             if (now == Deck.State.MIXING && mixed == 0) mixed = ear.heard()
             now == Deck.State.WARM
         }
@@ -361,7 +356,7 @@ class DiscTest {
         val toldAt = ear.heard()
         main { told = controller.currentMediaItemIndex * 9 + controller.currentPosition / 1000.0 }
         Thread.sleep(500)
-        return Given(steady, ear.heard() - 14400, to - from, mixed, told, toldAt, (out.heardAt(frame)!! - due) / 1e9)
+        return Given(steady, ear.heard() - 14400, mixed, told, toldAt, (out.heardAt(frame)!! - due) / 1e9)
     }
     /**
      * What is heard from when the hand lets go until long after the player has it. The machine these tests run on has moments of
@@ -380,9 +375,9 @@ class DiscTest {
         val left = Tones.side(sound, 0)
         val right = Tones.side(sound, 1)
         fun at(frame: Int) = Tones.place(left.copyOfRange(frame, frame + 9600), right.copyOfRange(frame, frame + 9600))
-        val jump = at(given.after) - at(given.steady) - (given.after - given.steady) / 48000.0 - given.nudged
+        val jump = at(given.after) - at(given.steady) - (given.after - given.steady) / 48000.0
         val told = given.told - at(given.toldAt - 4800)
-        say("$what: at ${"%.2f".format(at(given.steady))} s, and ${"%.2f".format((given.after - given.steady) / 48000.0)} s later at ${"%.2f".format(at(given.after))}, nudged by ${"%.1f".format(given.nudged * 1000)} ms: a jump of ${"%.1f".format(jump * 1000)} ms, with the phone standing still for ${"%.1f".format(given.stood * 1000)}${if (given.mixed > 0) "" else ", in a hurry"}; the player says ${"%.0f".format(told * 1000)} ms more")
+        say("$what: at ${"%.2f".format(at(given.steady))} s, and ${"%.2f".format((given.after - given.steady) / 48000.0)} s later at ${"%.2f".format(at(given.after))}: a jump of ${"%.1f".format(jump * 1000)} ms, with the phone standing still for ${"%.1f".format(given.stood * 1000)}${if (given.mixed > 0) "" else ", in a hurry"}; the player says ${"%.0f".format(told * 1000)} ms more")
         if (given.mixed == 0 || abs(jump) > most) {
             keep("${what.replace(' ', '-')}.wav", wav(sound))
             say("$what: kept what was heard. Of its ${left.size} frames, compared at ${given.steady} and ${given.after}, handed over from ${given.mixed}; ${deck.output?.underruns} underruns")
