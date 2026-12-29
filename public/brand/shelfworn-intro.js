@@ -121,6 +121,25 @@ export function pose(version, time) {
   };
 }
 
+// ---------- SAMPLE, thrown away: how it ends early, when the shelf is ready before it is over.
+/** Seconds: when the last piece is on the pile, before which it does not leave; how long the pile takes to go aside with its name coming out; and how long that is left to be read. */
+export const LEAVING = { landed: 2.02, takes: .66, reads: .14 };
+/** From when it can still leave early: later the name is on its way already, and it goes on as always. */
+export const canLeave = (version, t) => t < SCORES[version].wordGo + (SCORES[version].shifted || 0);
+/** One instant of an ending that began at `from`: what it was doing goes on, and turns little by little into the last picture. */
+function poseLeaving(version, time, from) {
+  const s = SCORES[version], last = pose(version, s.end), it = pose(version, Math.min(time, from + LEAVING.takes));
+  const u = (time - from) / LEAVING.takes, k = move(u, 0, .96, 1.35), mix = (a, b) => a + (b - a) * k, L = DATA.word.length;
+  const bars = it.bars.map((b, i) => ({ x: mix(b.x, last.bars[i].x), y: mix(b.y, last.bars[i].y), r: mix(b.r, last.bars[i].r), o: mix(b.o, last.bars[i].o) }));
+  return {
+    bars, trail: it.trail.map(b => ({ ...b, x: mix(b.x, last.bars[4].x), y: mix(b.y, last.bars[4].y), r: mix(b.r, last.bars[4].r), o: b.o * (1 - k) })), tint: mix(it.tint, last.tint),
+    // From behind the pile, last letter first, as when it plays whole.
+    word: last.word.map((_, j) => { const d = .04 + .012 * (L - 1 - j); return -s.travel * (1 - move(u, d, d + .96 - .012 * L, 1.35)); }), wordOn: u > .04,
+    mask: { from: bars[3].x + 246, soft: 22, to: 4000, softTo: 1 },
+    tag: { x: -12 * (1 - move(u, .55, 1.02, 1.2)), to: move(u, .55, 1.02, 1.05), on: u > .55 },
+  };
+}
+
 // ---------- sound. Real recordings of the objects (public domain, see sonido/LICENCIAS.md), carried inside this file.
 export const SOUND_NAMES = ['book-out', 'cassette-shake', 'word-slide', 'vinyl', 'film', 'game', 'cassette', 'book'];
 /** Names with no good recording yet: they stay silent until `sounds` brings one. */
@@ -186,8 +205,8 @@ export function canvasIntro(version, theme = 'dark') {
     const [x0, y, x1, h, r] = BARS[i], [px, py] = PIVOT[i];
     c.save(); c.globalAlpha = Math.max(0, Math.min(1, p.o)); c.fillStyle = fill; c.translate(p.x + px, p.y + STAGE.top + py); c.rotate(-p.r * Math.PI / 180); c.beginPath(); c.roundRect(x0 - px, y - py, x1 - x0, h, r); c.fill(); c.restore();
   };
-  return (c, time) => {
-    const p = pose(version, Math.min(Math.max(time, 0), s.end)), m = p.mask, open = m.to > 3000;
+  return (c, time, leaving = null) => {
+    const p = leaving === null ? pose(version, Math.min(Math.max(time, 0), s.end)) : poseLeaving(version, time, leaving), m = p.mask, open = m.to > 3000;
     if (p.wordOn) {
       const word = new Path2D();
       p.word.forEach((dx, j) => word.addPath(letters[j], new DOMMatrix([WORD.scale, 0, 0, WORD.scale, HOME + WORD.x + DATA.word[j].x * WORD.scale + dx, base])));

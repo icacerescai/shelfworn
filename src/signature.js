@@ -10,6 +10,8 @@ const SOUND = 900 // milliseconds the signature waits for its sound: after that 
 const PAINTER = 3000 // and for the worker that draws it: after that the page draws it itself
 const SOON = 100 // from saying when it begins to beginning, so that the picture and the sound both know in time
 const SPARE = 1500 // how much longer than it lasts a busy PC may take to draw it, when the page draws it
+/** SAMPLE: `?whole` plays it as today, and `?ready=2800` has the shelf ready that long after it began, as on a slower telephone. */
+const ASKED = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search)
 const [WIDE, TALL, ROUND] = [1400, 420, 90] // the stage of the drawing, in its own units, and the room over and under it
 
 const POINTER = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'auxclick', 'contextmenu']
@@ -76,7 +78,7 @@ function wanted() {
 
 /**
  * Draws it in a worker, so that nothing the page does holds it back. @param {HTMLElement} cover @param {HTMLElement} place where the stage goes
- * @returns {Promise<{ play: (at: number) => Promise<import('./signature-painter.js').Went>, stop: () => void }>}
+ * @returns {Promise<{ play: (at: number) => Promise<import('./signature-painter.js').Went>, stop: () => void, leave: (then: () => void) => void }>}
  */
 async function drawnApart(cover, place) {
   const canvas = document.createElement('canvas')
@@ -119,7 +121,11 @@ async function drawnApart(cover, place) {
       worker.postMessage({ at })
       return over
     },
-    stop: () => worker.postMessage({ stop: true })
+    stop: () => worker.postMessage({ stop: true }),
+    leave(then) {
+      worker.addEventListener('message', ({ data }) => data.leaving !== undefined && then())
+      worker.postMessage({ leave: true })
+    }
   }
 }
 
@@ -147,11 +153,11 @@ function soundFrom(context, track, level, at) {
     source.start(context.currentTime + Math.max(0, -late), Math.max(0, late))
     node = [source, gain]
   }).catch(() => {})
-  return () => {
+  return (dies = 0.01) => {
     ended = true
     deaf()
-    node?.[1].gain.setTargetAtTime(0, context.currentTime, 0.01)
-    node?.[0].stop(context.currentTime + 0.08)
+    node?.[1].gain.setTargetAtTime(0, context.currentTime, dies)
+    node?.[0].stop(context.currentTime + 8 * dies)
   }
 }
 
@@ -203,7 +209,11 @@ function open() {
   /** @type {() => void} */
   let ready = () => {}
   const loaded = new Promise((resolve) => {
-    ready = () => {
+    ready = async () => {
+      if (ASKED.has('ready')) {
+        await begun
+        await new Promise((done) => setTimeout(done, Number(/** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature begins')[0])?.detail ?? 0) + Number(ASKED.get('ready')) - performance.now()))
+      }
       if (!able) performance.mark('signature ready')
       able = true
       resolve(null)
@@ -230,7 +240,7 @@ function open() {
       const [apart, track] = await Promise.all([drawnApart(cover, place).catch((error) => void console.warn(String(error))), sounding])
       if (skipped) return apart?.stop() // drawn whole, under the sign that the shelf is coming
       const at = performance.timeOrigin + performance.now() + SOON
-      const hush = context && track ? soundFrom(context, track, level, at) : () => {}
+      const hush = context && track ? soundFrom(context, track, level, at) : /** @type {(dies?: number) => void} */ (() => {})
       if (apart) {
         stop = () => {
           hush()
@@ -240,6 +250,7 @@ function open() {
         performance.mark('signature begins', { detail: at - performance.timeOrigin })
         const went = apart.play(at)
         begins()
+        if (!ASKED.has('whole')) void loaded.then(() => apart.leave(() => hush(0.12)))
         performance.mark('signature', { detail: await went })
         return
       }
