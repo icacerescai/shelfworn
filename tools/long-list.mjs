@@ -54,7 +54,8 @@ async function open({ phone = false, width, height, scale = 1, mobile = false, s
       return openPage({ width, height, scale, gpu, mobile, library, first: true, query: gpu ? '' : 'light' })
     })()
   const { page } = app
-  if (still) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  // Said either way: some machines ask for less motion by themselves.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }])
   if (phone) {
     await page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: true, hasTouch: true })
     await page.goto(`http://127.0.0.1:${/** @type {any} */ (app).port}/`)
