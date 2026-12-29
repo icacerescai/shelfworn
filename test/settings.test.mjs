@@ -7,7 +7,7 @@ import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 
 /** Everything there is to change or read, and where Settings has it: what the menu of 0.5.1 had, and what came later. */
 const THERE = {
-  general: ['language', 'unopened', 'folders', 'comicFolders', 'forgetUses'],
+  general: ['language', 'unopened', 'folders', 'forgetUses'],
   appearance: ['look_theme', 'look_background', 'skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'touchLevel'],
   reading: ['light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],
@@ -69,7 +69,7 @@ test('a section with nothing real in it does not appear', () => {
   const seen = (/** @type {any} */ change, /** @type {string} */ id) => !row(id).shown || row(id).shown(pretend({ ...now(), ...change }).at())
   assert.equal(seen({ media: ['comics'] }, 'font'), false, 'the letters are those of a book')
   assert.equal(seen({ media: ['comics'] }, 'skin'), false, 'and the case is that of a disc')
-  assert.equal(seen({ media: ['music'] }, 'comicFolders'), true, 'the first comic can be added')
+  assert.equal(seen({ media: ['music'] }, 'folders'), true, 'the first comic can be added')
   assert.equal(seen({ unopened: 0 }, 'unopened'), false)
   for (const [fingers, keyboard] of [[true, false], [true, true], [false, true]]) {
     const at = { ...pretend().at(), fingers, keyboard }
@@ -115,7 +115,7 @@ test('each row says how it is, and asks the page for the change', () => {
     row(key).set(at(), String(CHOICES[key][0]))
     assert.deepEqual(last(), ['video', key, CHOICES[key][0]], `${key} keeps its type`)
   }
-  for (const [id, act] of [['folders', 'act.folders'], ['comicFolders', 'act.comicFolders'], ['unopened', 'act.unopened'], ['tutorial', 'act.tutorial'], ['report', 'act.report']]) {
+  for (const [id, act] of [['folders', 'act.folders'], ['unopened', 'act.unopened'], ['tutorial', 'act.tutorial'], ['report', 'act.report']]) {
     row(id).act(at())
     assert.equal(last()[0], act)
   }

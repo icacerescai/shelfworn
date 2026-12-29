@@ -14,8 +14,8 @@ import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
 import { createTaste } from './reader/taste.js'
 import { DEFAULT_TEXT } from './reader/text-tastes.js'
-import { askOnlineConsent, connected, fill, forVersion, keepTicked, libraryNow, offerComics, openMusic, shareTicked } from './library.js'
-import { comicsNow, openComicFolders } from './comics-folders.js'
+import { askOnlineConsent, connected, fill, forVersion, libraryNow, openCollection } from './library.js'
+import { comicsNow } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
 import { headset } from './players/headset.js'
 import { createPlayer } from './players/player.js'
@@ -116,30 +116,11 @@ if (config.comics && (!albums.length || wished() !== 'music')) {
 }
 if (!albums.length && !toldComics?.volumes) {
   document.body.classList.remove('bare')
-  // Nothing to show yet: where the music is comes first, and then the page starts again.
+  // Nothing to show yet: where the collection is comes first, and then the page starts again.
   keepNone()
-  $('comics-part').hidden = !config.comics
-  const show = async () => {
-    await shareTicked()
-    remember('collection', 'comics')
-    location.reload()
-  }
-  // Their panel may be left with them read and nobody gone on to them: then they are shown from this one.
-  const offer = async () => {
-    const told = await comicsNow().catch(() => null)
-    offerComics(told?.volumes ? show : null)
-    if (told?.phase === 'looking' || told?.phase === 'reading') setTimeout(offer, 500)
-  }
-  $('to-comics').addEventListener('click', () => {
-    openComicFolders(WORDS[/** @type {import('./words.js').Language} */ (document.documentElement.lang)], { told() {}, shown: show, beside: keepTicked })
-    $('comics').addEventListener('close', offer, { once: true })
-  })
   signature?.ready()
   await signature?.over
-  if (atFirst) {
-    await openMusic(words, null)
-    if (toldComics?.recovering || toldComics?.settingsUnavailable) $('music-says').textContent = toldComics.settingsUnavailable ? words.comics_unavailable : words.comics_recovered
-  }
+  if (atFirst) await openCollection(words, null)
   else $('note-says').textContent = words.from_pc
   $('note').classList.toggle('on', !atFirst)
   await new Promise(() => {})
@@ -3528,8 +3509,7 @@ const panels = {
       // The sheet of a window held upright lies over them.
       if (reads && sheet.matches) menu.close()
     },
-    folders: () => musicFolders(),
-    comicFolders: () => comicFolders(),
+    folders: () => collectionFolders(),
     touches: () => void turnTouches(),
     surprise() {
       menu.close()
@@ -3539,7 +3519,7 @@ const panels = {
       menu.close()
       void moveVolume()
     },
-    unopened: () => comicFolders(),
+    unopened: () => collectionFolders(),
     forgetUses: () => askForget(words, () => forgetting.all()),
     report: () => void report(),
     tutorial() {
@@ -4236,17 +4216,19 @@ function tidyComics(told) {
   tidied = told.version
   void readerKeep.sweep(comicsShelf).catch(() => {})
 }
-const comicFolders = () => openComicFolders(words, {
-  put: (panel) => settings.hold('comicFolders', panel),
-  told: (told) => { if (told.version !== comicsVersion) void comicsNow(comicsVersion).then(takeComics).catch(() => {}) },
-  async shown() {
-    settings.close() // they are seen where they are
-    await comicsNow(comicsVersion).then(takeComics).catch(() => {})
-    // Somebody else may have been told of them before, and be still bringing them.
-    await onTheWay.catch(() => {})
-    if (collection === 'music') showCollection(mediaNow().includes('comics') ? 'comics' : 'books')
-  }
-})
+function collectionFolders() {
+  const had = comics?.items.length ?? 0
+  void openCollection(words, atFirst?.version ?? 0, {
+    put: (panel) => settings.hold('folders', panel),
+    async shown() {
+      settings.close() // they are seen where they are
+      await comicsNow(comicsVersion).then(takeComics).catch(() => {})
+      // Somebody else may have been told of them before, and be still bringing them.
+      await onTheWay.catch(() => {})
+      if (collection === 'music' && (comics?.items.length ?? 0) > had) showCollection(mediaNow().includes('comics') ? 'comics' : 'books')
+    }
+  })
+}
 /** Says that the volume in the hand is a book and not a comic, or the other way. Its file is not touched. */
 async function moveVolume() {
   const item = inHand()
@@ -4363,7 +4345,6 @@ addEventListener('pagehide', () => tally(true))
 tally() // the page can start with the music on
 
 $('fresh').addEventListener('click', () => location.reload())
-const musicFolders = () => void openMusic(words, atFirst?.version ?? 0, { put: (panel) => settings.hold('folders', panel), shown: () => settings.close() })
 
 /** Stamps per-case wear onto `placed` before `stage.draw`: O(1) no-op when wear is off. @param {(Placed & { album: string })[]} list */
 function applyWear(list) {
