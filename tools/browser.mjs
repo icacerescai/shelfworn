@@ -113,6 +113,13 @@ export function waitFromOutside(page) {
   })
 }
 
+/**
+ * A page of a tool always takes itself for the one in front, so it hears the controller somebody is playing with on this PC: a
+ * button of theirs opened the menu in the middle of a check. Here there is none, until a check puts one of its own.
+ * @param {import('puppeteer-core').Page} page
+ */
+export const withoutPads = (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] })
+
 /** The DJ as the tools see it: it answers, and nothing sounds. @param {{ tool: string }} call */
 export const silentDj = async (call) => ({ status: 200, body: call.tool === 'now_playing' ? { data: { state: 'stopped', albumId: null } } : { data: { ok: true } } })
 
@@ -137,6 +144,7 @@ export async function openPage({ width, height, gpu, query = '', ask = silentDj,
   })
   const page = await browser.newPage()
   waitFromOutside(page)
+  await withoutPads(page)
   if (open) await page.setBypassCSP(true)
   if (!signature) await page.evaluateOnNewDocument(() => {
     // It runs in every document, also the blank one a tool reloads by asking for a phone before the page: no storage there.
