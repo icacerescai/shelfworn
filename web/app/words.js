@@ -2,6 +2,7 @@
 
 /** @typedef {'en' | 'es'} Language */
 const en = {
+  what_it_is: 'A 3D shelf for your music, comics, manga and books',
   enter_what: 'Step up to your virtual shelf: music, comics and books.',
   share_text: 'Your music, comics and books, on a 3D shelf.',
   enter_word: 'Enter',
@@ -16,7 +17,7 @@ const en = {
   other: 'Español',
 
   support_title: 'Your collection, back on the shelf',
-  support_why: 'Shelfworn is free. This is where it is going. If you like it, your support helps us keep moving towards it.',
+  support_why: 'This is where Shelfworn is going. If you like it, your support helps us keep moving towards it.',
   goals: 'Goals',
   today: 'Works today',
   next: 'Comes next',
@@ -58,7 +59,7 @@ const en = {
   free_fault_is: 'Say what broke and on what device, so it gets fixed.',
   free_copied: 'Address copied',
   after_download_title: 'Your download has started.',
-  after_download_body: 'Shelfworn is made by one person and stays free for everyone. If you want to support the project, you can chip in once:',
+  after_download_body: 'Shelfworn is made by one person. If you want to support the project, you can chip in once:',
   after_download_any: 'Any amount',
   after_download_no: 'No thanks',
   after_download_external: 'Payments stay outside this page.',
@@ -73,11 +74,11 @@ const en = {
   isa_note_p1: "When I started this project, I just wanted to make something I'd enjoy using every day. Knowing that people in different parts of the world enjoy it too means so much to me.",
   isa_note_p2: 'My dream is that one day, opening Shelfworn will feel like stepping back into the living room we grew up in, putting on a CD and letting it play while we pick out a comic or a book to read.',
   isa_note_sign: 'With love, Isa <3',
-  foot_support_before: 'Shelfworn is free. If it keeps you company, ',
+  foot_support_before: 'If Shelfworn keeps you company, ',
   foot_support_link: 'you can support it',
 
   download_title: 'Shelfworn, for Windows and Android.',
-  download_why: 'CD cases, comics, manga and books, lyrics, shuffle and a random pick. One folder is enough to start. Free, with no account.',
+  download_why: 'CD cases, comics, manga and books, lyrics, shuffle and a random pick. One folder is enough to start. The downloads are free.',
   releases: 'Releases',
   windows: 'Windows',
   windows_needs: '10 or 11, 64-bit',
@@ -122,6 +123,7 @@ const en = {
 }
 /** @type {Record<keyof typeof en, string>} */
 const es = {
+  what_it_is: 'Un estante 3D para tu música, cómics, manga y libros',
   enter_what: 'Da un paso a tu estante virtual: música, cómics y libros.',
   share_text: 'Tu música, tus cómics y tus libros, en un estante 3D.',
   enter_word: 'Entrar',
@@ -136,7 +138,7 @@ const es = {
   other: 'English',
 
   support_title: 'Tu colección, de vuelta en el estante',
-  support_why: 'Shelfworn es gratis. Hacia acá vamos. Si te gusta, tu apoyo ayuda a que sigamos hacia estas metas.',
+  support_why: 'Hacia acá va Shelfworn. Si te gusta, tu apoyo ayuda a que sigamos hacia estas metas.',
   goals: 'Metas',
   today: 'Ya funciona',
   next: 'Lo que sigue',
@@ -178,7 +180,7 @@ const es = {
   free_fault_is: 'Contanos qué falló y en qué dispositivo, así se corrige.',
   free_copied: 'Dirección copiada',
   after_download_title: 'Tu descarga empezó.',
-  after_download_body: 'Shelfworn lo hace una sola persona y sigue siendo gratis para todos. Si querés apoyar el proyecto, podés aportar por única vez:',
+  after_download_body: 'Shelfworn lo hace una sola persona. Si querés apoyar el proyecto, podés aportar por única vez:',
   after_download_any: 'Otro monto',
   after_download_no: 'No, gracias',
   after_download_external: 'Los pagos pasan por fuera de esta página.',
@@ -193,11 +195,11 @@ const es = {
   isa_note_p1: 'Cuando empecé este proyecto, simplemente quería crear algo que yo mismo disfrutaría usando todos los días. Saber que hoy hay personas en distintas partes del mundo que también lo disfrutan significa muchísimo para mí.',
   isa_note_p2: 'Mi sueño es que, algún día, abrir Shelfworn se sienta como volver al living de casa donde crecimos, poner un CD y dejar que suene mientras elegimos qué cómic o libro leer.',
   isa_note_sign: 'Con cariño, Isa <3',
-  foot_support_before: 'Shelfworn es gratis. Si te acompaña, ',
+  foot_support_before: 'Si Shelfworn te acompaña, ',
   foot_support_link: 'podés apoyarla',
 
   download_title: 'Shelfworn, para Windows y Android.',
-  download_why: 'Cajas de CD, cómics, manga y libros, letras, aleatorio y algo al azar. Con una carpeta alcanza para empezar. Gratis y sin cuenta.',
+  download_why: 'Cajas de CD, cómics, manga y libros, letras, aleatorio y algo al azar. Con una carpeta alcanza para empezar. Las descargas son gratis.',
   releases: 'Versiones',
   windows: 'Windows',
   windows_needs: '10 u 11, de 64 bits',
