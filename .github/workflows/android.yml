@@ -404,6 +404,7 @@ jobs:
         run: bash android/telephone.sh ready
       - name: What the telephone notes by itself
         run: |
+          PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb push android/alone.sh /data/local/tmp/alone.sh
           adb shell 'nohup setsid sh /data/local/tmp/alone.sh 20 /data/local/tmp/alone dev.shelfworn.app.debug >/dev/null 2>&1 </dev/null &'
       - name: What it sounds like
@@ -412,7 +413,9 @@ jobs:
       - name: What it noted
         if: ${{ always() }}
         run: |
+          PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb shell touch /data/local/tmp/alone/stop; sleep 12
+          mkdir -p android/app/build/outputs/connected_android_test_additional_output
           adb pull /data/local/tmp/alone android/app/build/outputs/connected_android_test_additional_output/alone || true
           cat android/app/build/outputs/connected_android_test_additional_output/alone/line.txt || true
       - name: What was heard
