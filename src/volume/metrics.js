@@ -216,8 +216,8 @@ export function metricsOf(volume) {
     openSign,
     jacketOverhang: kind === 'manga' ? 0.08 : 0.04,
     flapWidth: kind === 'manga' ? 3.6 : 0,
-    pageInsetX: 0.14,
-    pageInsetY: 0.02, // cut together with their cover, at the head and at the tail
+    pageInsetX: volume.hard ? 0.34 : 0.14, // boards stand out over the pages
+    pageInsetY: volume.hard ? 0.28 : 0.02, // cut together with their cover, at the head and at the tail
     cornerRadius: 0.12,
     spineRadius: Math.min(0.24, thickness * 0.2),
     curve: 0,

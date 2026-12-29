@@ -59,7 +59,7 @@ const FACE = '"Schibsted Grotesk", system-ui, sans-serif'
 function coloursOf(front) {
   const { g } = sheet(48, 48)
   g.drawImage(front, 0, 0, 48, 48)
-  return spineColours(g.getImageData(0, 0, 48, 48).data)
+  return spineColours(g.getImageData(0, 0, 48, 48).data, true)
 }
 /** A text as large as it may be to fit, or cut short. @param {CanvasRenderingContext2D} g @param {string} says @param {{ weight: number, size: number, room: number, least: number }} how */
 function fitted(g, says, { weight, size, room, least }) {

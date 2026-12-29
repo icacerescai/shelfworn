@@ -1,8 +1,9 @@
-// What a volume is made of: coated card for its cover, glossy or soft, uncoated paper for its pages, and steel for the
-// staples. They are lit by the room the CDs' cases stand in, so both catch the same lights as they move.
+// What a volume is made of: matt board for the cover of a book, bare paper for that of a comic, uncoated paper for its pages,
+// and steel for the staples. All but the steel are lit as in a bright room with no lamp in it: soft, the same all over, and
+// only as much darker where they turn away as it takes to tell their shape. So each colour is the one its picture has.
 //
-// Each has two ways. FINE is for what is looked at from near, and for a PC: the crease, the waves of the card and its grain
-// bend the light. Without it, for a telephone's shelf, the same lights are read once and there is nothing smaller than a pixel.
+// Each has two ways. FINE is for what is looked at from near, and for a PC: the grain is seen, and the wave of thin card.
+// Without it, for a telephone's shelf, there is nothing smaller than a pixel.
 import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2 } from 'three'
 import { seeded } from '../art.js'
 import { BOW } from './soft.js'
@@ -112,7 +113,6 @@ void main() {
 
 const COMMON = /* glsl */ `
 precision highp float;
-uniform samplerCube uRoom;
 varying vec3 vNormalWorld;
 varying vec3 vAcross;
 varying vec3 vUp;
@@ -120,44 +120,66 @@ varying vec3 vWorld;
 varying vec2 vUv;
 varying vec3 vLocal;
 varying float vBend;
-// The room's panels and its lamps, as in ROOM, seen in something so rough.
-vec2 lights(vec3 d, float wide) { return textureLod(uRoom, d, log2(wide * 100.0 + 1.0)).rg; }
-float room(vec3 d, float wide) { return lights(d, wide).r; }
-// What reaches a sheet from the room, whichever way it faces: stronger upper-left key, soft right fill, gentle ambient.
-float falls(vec3 n) {
-  return 0.21 + 0.69 * max(dot(n, normalize(vec3(-0.38, 0.50, 0.78))), 0.0) + 0.11 * max(dot(n, normalize(vec3(0.60, -0.14, 0.79))), 0.0);
+// How much of the room's light a sheet has: all of it when it is looked at, and less as it turns to the side, down or away.
+float falls(vec3 n) { return mix(0.56, 1.0, smoothstep(-0.25, 0.78, dot(n, vec3(-0.12, 0.29, 0.95)))); }
+// The last pass (FINISH in shaders.js) rolls off what is brighter than three quarters: white would be grey. This is that,
+// the other way round, so that a colour comes out as it went in.
+vec3 kept(vec3 c) {
+  c = min(c, vec3(0.985));
+  return mix(c, 0.75 - log(1.0 - (max(c, vec3(0.75)) - 0.75) * 4.0) / 2.2, step(0.75, c));
 }`
+/** What is of steel sees the room the CDs' cases stand in: its panels and its lamps, as in ROOM, in something so rough. */
+const SEEN = /* glsl */ `
+uniform samplerCube uRoom;
+float room(vec3 d, float wide) { return textureLod(uRoom, d, log2(wide * 100.0 + 1.0)).r; }
+`
 
+/** Its side, in points, and in centimetres of what it lies on: as many as here, or its grain would be of another size. */
+const GRAIN = { side: 256, wide: 6 }
 /** @type {DataTexture | null} */
-let fibres = null
-/** How the grain of the card leans, sideways and up: one for all. */
+let surface = null
+/** The grain of all paper and board: how it leans, sideways and up, and how high it is. One for all. */
 export function grain() {
-  if (fibres) return fibres
-  const n = 128
-  const chance = seeded('grain')
+  if (surface) return surface
+  const n = GRAIN.side
+  const chance = seeded('surface')
+  /** Smooth noise that repeats, of so many bumps across. @param {number} across */
+  const bumps = (across) => {
+    const high = Array.from({ length: across * across }, chance)
+    return (/** @type {number} */ x, /** @type {number} */ y) => {
+      const [u, v] = [(x / n) * across, (y / n) * across]
+      const [i, j] = [Math.floor(u), Math.floor(v)]
+      const [s, t] = [u - i, v - j].map((k) => k * k * (3 - 2 * k))
+      const at = (/** @type {number} */ a, /** @type {number} */ b) => high[(b % across) * across + (a % across)]
+      return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t
+    }
+  }
+  // Of several sizes: with only the smallest, a cover seen whole would be as smooth as with none.
+  const sizes = /** @type {const} */ ([[32, 0.10], [64, 0.24], [128, 0.40], [256, 0.26]]).map(([across, much]) => ({ at: bumps(across), much }))
+  const high = Float32Array.from({ length: n * n }, (_, i) => sizes.reduce((sum, { at, much }) => sum + at(i % n, Math.floor(i / n)) * much, 0))
   const data = new Uint8Array(n * n * 4)
-  const high = Array.from({ length: n * n }, chance)
-  const at = (/** @type {number} */ x, /** @type {number} */ y) => high[((y + n) % n) * n + ((x + n) % n)]
-  // Each point as those around it, or it would be sand and not paper.
-  const soft = high.map((_, i) => [-1, 0, 1].reduce((sum, y) => sum + [-1, 0, 1].reduce((s, x) => s + at((i % n) + x, Math.floor(i / n) + y), 0), 0) / 9)
   for (let i = 0; i < n * n; i++) {
     const [x, y] = [i % n, Math.floor(i / n)]
-    const [right, up] = [soft[y * n + ((x + 1) % n)], soft[((y + 1) % n) * n + x]]
-    data.set([128 + (right - soft[i]) * 420, 128 + (up - soft[i]) * 420, 255 * soft[i], 255].map((v) => Math.max(0, Math.min(255, Math.round(v)))), i * 4)
+    const [right, up] = [high[y * n + ((x + 1) % n)], high[((y + 1) % n) * n + x]]
+    data.set([128 + (right - high[i]) * 900, 128 + (up - high[i]) * 900, 128 + (high[i] - 0.5) * 200, 255].map((v) => Math.max(0, Math.min(255, Math.round(v)))), i * 4)
   }
-  fibres = new DataTexture(data, n, n)
-  Object.assign(fibres, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true })
-  return fibres
+  surface = new DataTexture(data, n, n)
+  Object.assign(surface, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true })
+  return surface
 }
 
+/** How a cover is finished. `tooth`: how deep its grain is; `wavy`: how far from flat its card is, as thin card always is. @typedef {{ tooth: number, wavy: number }} Finish */
+/** A book is matt, a manga's jacket finer, and a comic of bare paper. Nothing shines. @type {Record<import('./metrics.js').Kind, Finish>} */
+export const FINISHES = { book: { tooth: 0.10, wavy: 0.3 }, manga: { tooth: 0.07, wavy: 0.4 }, comic: { tooth: 0.17, wavy: 1 } }
+
 /**
- * Coated card. `gloss`: from soft matt, 0, to a glossy comic, 1; `creased`: how deep the glued-binding fold beside the spine is, 0 without one; `rim`: cut card rim along outer edges.
+ * A cover, matt or of bare paper. `creased`: how deep the fold beside a glued spine is, 0 without one.
  * @param {{
- *   room: import('three').Texture, map: import('three').Texture, gloss: number, size?: [number, number], creased?: number, rim?: number,
- *   sheen?: number, openSign?: number, doubleSided?: boolean, fine?: boolean, grain?: import('three').Texture | null, rounded?: boolean, thick?: number, wearMap?: import('three').Texture | null, screen?: import('three').Vector2
- * }} how `size`: its width and height in centimetres; `rounded`: it is a spine, which is darker where it turns away; `thick`: the card, seen where it is cut
+ *   map: import('three').Texture, finish?: Finish, size?: [number, number], creased?: number, board?: boolean, openSign?: number, doubleSided?: boolean, fine?: boolean,
+ *   grain?: import('three').Texture | null, rounded?: boolean, thick?: number, wearMap?: import('three').Texture | null, screen?: import('three').Vector2
+ * }} how `size`: its width and height in centimetres; `board`: it is of boards, and what is printed goes round them; `rounded`: it is a spine, which is darker where it turns away; `thick`: the card, seen where it is cut
  */
-export function createCoverMaterial({ room, map, gloss, size = [1, 1], creased = 0, rim = creased > 0 ? 1 : 0, sheen = 1, openSign = -1, doubleSided = false, fine = true, grain = null, rounded = false, thick = 0.036, wearMap = null, screen = new Vector2(1, 1) }) {
+export function createCoverMaterial({ map, finish = FINISHES.book, size = [1, 1], creased = 0, board = false, openSign = -1, doubleSided = false, fine = true, grain = null, rounded = false, thick = 0.036, wearMap = null, screen = new Vector2(1, 1) }) {
   return new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: COMMON + /* glsl */ `
@@ -166,10 +188,9 @@ uniform sampler2D uGrain;
 uniform sampler2D uVolumeWearMap;
 uniform float uVolumeWear;
 uniform vec2 uSize;
-uniform float uGloss;
-uniform float uSheen;
+uniform vec2 uFinish;    // how deep its grain is, and how wavy its card
+uniform float uBoard;
 uniform float uCreased;
-uniform float uRim;
 uniform float uCard;     // how thick the card is, in centimetres
 uniform float uAlone;
 uniform float uAway;     // whether this side of the volume is turned away: of it only the cut edge is seen, behind the pages
@@ -180,7 +201,6 @@ void main() {
   vec2 uvTex = clamp(vUv, 0.0, 1.0);
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
-  vec3 v = normalize(cameraPosition - vWorld);
   vec3 ink = texture2D(uMap, uvTex).rgb;
   if (uVolumeWear > 0.0) {
     vec4 mark = texture2D(uVolumeWearMap, uvTex);
@@ -192,97 +212,61 @@ void main() {
     float pixels = uCard / max(length(fwidth(vLocal.xz)), 1e-5);
     // Thinner than a pixel it would turn to dots: it is as the pages beside it, and behind them, with nothing to average it, their soft outline is enough.
     if (uSoftPad > 0.001 && uAway > 0.5 && pixels < 1.3) discard;
-    vec3 core = mix(ink, mix(vec3(0.66, 0.59, 0.46), vec3(0.90, 0.875, 0.81), within ? 1.0 : smoothstep(0.3, 1.2, pixels)), 0.92);
+    // What is printed goes round a board, and there is no paper to be seen.
+    vec3 core = uBoard > 0.5 && !within ? ink : mix(ink, mix(vec3(0.66, 0.60, 0.49), vec3(0.93, 0.91, 0.86), within ? 1.0 : smoothstep(0.3, 1.2, pixels)), 0.92);
     // There the pages are in the shade of the card: as light as elsewhere, it would be a dotted line between both.
     if (uSoftPad > 0.001 && !within) core *= mix(0.45, 1.0, smoothstep(1.0, 2.0, pixels));
-    gl_FragColor = vec4(core * (within ? 0.44 : 0.84) * (falls(n) * 0.92 + 0.12) * (1.0 + 0.4 * uFocus), 1.0);
+    gl_FragColor = vec4(core * (within ? 0.46 : 0.94) * falls(n) * (1.0 + 0.4 * uFocus), 1.0);
     return;
   }
   float bend = clamp(vBend, 0.0, 1.0);
   float from = bend * uSize.x;                                    // centimetres from the spine
   float still = 1.0 - uFlatness;
-  float lit = 1.0;
-#ifdef FINE
-  // The fold that lets the cover open: a scored groove with a bright shoulder and a shaded trough.
-  float d = (from - 0.56) / 0.095;
-  float fold = exp(-d * d) * uCreased;
-  // It runs off the end of the card, which does not turn to the light there.
-  n -= vUp * dot(n, vUp) * exp(-d * d * 0.05) * uCreased;
-  n += vAcross * d * fold * 0.85;
-  lit *= 1.0 - 0.38 * fold;
-  // By the hinge the card pillows slightly, and across the face it has a subtle organic wave and paper fibre.
-  vec2 w = vLocal.xy;
-  n += vAcross * (0.065 * exp(-from * 1.35) * uCreased + 0.014 * sin(w.y * 0.31 + w.x * 0.17 + 1.3) + 0.008 * sin(w.y * 0.83 - w.x * 0.52)) * still;
-  n += vUp * (0.011 * sin(w.x * 0.45 + w.y * 0.21) + 0.006 * sin(w.x * 1.07 - w.y * 0.37 + 2.0)) * still;
-  vec2 fibre = texture2D(uGrain, w * 0.42).rg - 0.5;
-  n += (vAcross * fibre.x + vUp * fibre.y) * mix(0.085, 0.016, uGloss);
-  n = normalize(n);
+  float lit = falls(n);
+  // What is too small to be turned to the light by its shape leans: its side that looks up and to the left is a little lighter.
+  vec3 lean = vec3(0.0);
+#ifdef ROUNDED
+  vec2 cm = vLocal.zy;
+  float side = abs(uvTex.x - 0.5) * 2.0;
+  lit *= 1.0 - 0.12 * side * side * side;
 #else
+  vec2 cm = vLocal.xy;
   if (uCreased > 0.0) {
-    float cw = max(0.13, fwidth(from) * 1.2);
-    float df = (from - 0.56) / cw;
-    float fold = exp(-df * df) * uCreased;
-    n -= vUp * dot(n, vUp) * exp(-df * df * 0.05) * uCreased;
-    n = normalize(n + vAcross * df * fold * 0.38);
-    lit *= 1.0 - 0.30 * fold;
+    // Boards turn on a wide groove, and card on a scored line.
+    float wide = max(mix(0.085, 0.24, uBoard), fwidth(from) * 1.2);
+    float t = (from - mix(0.56, 0.80, uBoard)) / wide;
+    float groove = exp(-t * t) * uCreased;
+    lean += vAcross * t * groove * 0.45;
+    lit *= 1.0 - mix(0.26, 0.17, uBoard) * groove;
+  } else {
+    // A stapled one is folded: beside the fold it rounds off.
+    lean -= vAcross * 0.16 * exp(-from * 3.4) * still;
+#ifdef FINE
+    // At each staple the wire pulls it in.
+    vec2 wire = vec2(from * 1.6, max(abs(abs(cm.y) - uSize.y * 0.255) - 0.55, 0.0));
+    float pull = exp(-dot(wire, wire) * 5.0) * still;
+    lean += (vAcross * 0.22 - vUp * sign(cm.y) * 0.08) * pull;
+    lit *= 1.0 - 0.12 * pull;
+#endif
   }
 #endif
-#ifdef ROUNDED
-  float side = abs(uvTex.x - 0.5) * 2.0;
-  lit *= 1.0 - 0.20 * side * side * side;
-  vec3 faceOffset = vUp * (uvTex.y - 0.5) * uSize.y;
-#else
-  vec3 faceOffset = vAcross * (bend - 0.5) * uSize.x + vUp * (uvTex.y - 0.5) * uSize.y;
-#endif
-  // Upper-left-front studio lamp: angle and distance vary across the cover so light falls off naturally away from it.
-  vec3 lampVec = vec3(-20.0, 15.0, 34.0) - faceOffset;
-  vec3 L = normalize(lampVec);
-  float distFall = clamp(pow(42.5 / length(lampVec), 1.45), 0.74, 1.20);
-  vec3 L2 = normalize(vec3(26.0, 9.0, 30.0) - faceOffset);
-  float ndl = max(dot(n, L), 0.0);
-  float ndl2 = max(dot(n, L2), 0.0);
-  float diff = 0.23 + 0.66 * ndl * distFall + 0.21 * ndl2;
-
-  float facing = clamp(dot(n, v), 0.0, 1.0);
-  vec3 r = reflect(-v, n);
-  float fresnel = 0.045 + 0.955 * pow(1.0 - facing, 4.0);
-  float wide = mix(0.34, 0.045, uGloss);
-  vec2 seen = lights(r, wide);
-  float env = (seen.r * mix(0.055, 0.14, uGloss) + seen.g * mix(0.02, 0.09, uGloss)) * (0.45 + 2.4 * fresnel);
-
-  // Broad satin sheen and crisp coating highlight that travel smoothly across the cover as it turns.
-  vec3 H = normalize(L + v);
-  vec3 H2 = normalize(L2 + v);
-  float ndh = max(dot(n, H), 0.0);
-  float ndh2 = max(dot(n, H2), 0.0);
-  float satinPow = mix(6.5, 22.0, uGloss);
-  float crispPow = mix(24.0, 90.0, uGloss);
-  float satin = pow(ndh, satinPow) * mix(0.36, 0.22, uGloss) * distFall + pow(ndh2, satinPow * 0.9) * mix(0.18, 0.12, uGloss);
-  float crisp = pow(ndh, crispPow) * mix(0.20, 0.42, uGloss) * distFall + pow(ndh2, crispPow * 0.9) * mix(0.09, 0.18, uGloss);
-  float studioBand = 0.0;
 #ifdef FINE
-  env += room(r, wide + 0.24) * mix(0.045, 0.04, uGloss) * (0.45 + 1.8 * fresnel);
+  // It is for what is looked at from near: where a pixel is as wide as its grains, they would come and go as the shelf moves.
+  float near = 1.0 - smoothstep(0.035, 0.085, max(length(dFdx(cm)), length(dFdy(cm))));
+  vec2 tooth = (texture2D(uGrain, cm / ${GRAIN.wide.toFixed(1)}).rg - 0.5) * near;
+  lean += (vAcross * tooth.x + vUp * tooth.y) * uFinish.x * 2.0;
 #ifndef ROUNDED
-  // Diagonal soft studio reflection ribbon that glides smoothly across a flat cover as it turns (omitted on curved spines).
-  float round = atan(r.x, max(r.z, 0.0001)) + 0.72 * r.y + (bend - 0.5) * 0.34 + (uvTex.y - 0.5) * 0.24;
-  float pane = (abs(round) - 0.90) / mix(0.28, 0.12, uGloss);
-  // It is in front of the volume and fades out to the sides: cut off there, the crease and the grain, which cross that limit, broke it into bits.
-  studioBand = exp(-pane * pane * 1.45) * smoothstep(0.0, 0.14, r.z);
-  env += studioBand * mix(0.045, 0.135, uGloss);
+  lean += (vAcross * (0.020 * sin(cm.y * 0.31 + cm.x * 0.17 + 1.3) + 0.012 * sin(cm.y * 0.83 - cm.x * 0.52)) + vUp * 0.016 * sin(cm.x * 0.45 + cm.y * 0.21)) * still * uFinish.y;
 #endif
 #endif
-  float coatScale = uSheen * (1.0 - 0.85 * uFlatness);
-  float coat = (env + crisp * (0.40 + 0.60 * fresnel) + satin * (0.24 + 0.76 * fresnel)) * coatScale;
-  coat = 0.44 * (1.0 - exp(-coat / 0.44)); // keeps printed drawings legible through even a bright glance
-  // Coated paper sits below full white so the traveling satin sheen reads clearly even on white covers without fogging dark ink.
-  float paperSheen = (satin * 0.92 + crisp * 0.55 + studioBand * mix(0.56, 0.36, uGloss)) * coatScale;
-  vec3 col = ink * 0.75 * (diff * lit + paperSheen * 0.95) * (1.0 + 0.4 * uFocus) * (1.0 - 0.24 * coat) + vec3(1.0, 0.985, 0.955) * coat;
+  vec3 shown = ink * lit * (1.0 + dot(lean, vec3(-0.45, 0.50, 0.74)));
   float alpha = 1.0;
   if (uSoftPad > 0.001) {
     vec2 edge = min(vUv, 1.0 - vUv);
     vec2 px = max(fwidth(vUv), vec2(1e-5));
 #ifdef ROUNDED
     // The card goes on round the spine to both covers: only its head and its tail are an end.
+    float facing = clamp(dot(n, normalize(cameraPosition - vWorld)), 0.0, 1.0);
     alpha = clamp(edge.y / px.y + 0.5, 0.0, 1.0);
     alpha = min(alpha, smoothstep(0.0, max(fwidth(facing) * 1.3, 0.08), facing));
 #else
@@ -291,34 +275,21 @@ void main() {
     if (alpha <= 0.004) discard;
   }
 #ifndef ROUNDED
-  // Cut card rim along fore-edge, top, and bottom: catches directional light along lit edges and gives thin comics a crisp light-catching edge.
-  if (uRim > 0.0001 && still > 0.01) {
+  if (still > 0.01) {
+    // Its edge: it goes round a board, and card shows a hair of its paper where it was cut.
     vec2 pxCm = max(fwidth(vUv) * uSize, vec2(0.01));
-    float dFore = (1.0 - bend) * uSize.x;
-    float dTB = min(uvTex.y, 1.0 - uvTex.y) * uSize.y;
-    float dCut = min(dFore, dTB);
-    float rimW = max(0.06, min(pxCm.x, pxCm.y) * mix(1.05, 1.45, uGloss));
-    float rim = (1.0 - smoothstep(rimW * 0.15, rimW * 1.35, dCut)) * still;
-    if (uSoftPad > 0.001) rim *= smoothstep(0.45, 0.98, alpha);
-    if (rim > 0.001) {
-      vec3 edgeOut = dFore < dTB ? vAcross : vUp * (uvTex.y > 0.5 ? 1.0 : -1.0);
-      vec3 edgeN = normalize(n * 0.55 + edgeOut * 0.84);
-      float edgeLit = max(dot(edgeN, L), 0.0) * 0.75 + max(dot(edgeN, L2), 0.0) * 0.30;
-      float edgeSpec = pow(max(dot(edgeN, H), 0.0), 18.0) * mix(0.25, 0.72, uGloss) + room(reflect(-v, edgeN), 0.16) * mix(0.08, 0.24, uGloss);
-      vec3 paperCore = vec3(0.84, 0.81, 0.75) * (0.20 + edgeLit * 0.82);
-#ifdef FINE
-      col = mix(col, paperCore, rim * mix(0.26, 0.44, uGloss)) + vec3(1.0, 0.985, 0.95) * edgeSpec * rim * (0.35 + 0.65 * uGloss);
-#else
-      col = mix(col, paperCore, rim * mix(0.08, 0.22, uGloss)) + vec3(1.0, 0.985, 0.95) * edgeSpec * rim * mix(0.12, 0.38, uGloss);
-#endif
-    }
+    float dFore = (1.0 - bend) * uSize.x, dTB = min(uvTex.y, 1.0 - uvTex.y) * uSize.y;
+    float wide = max(mix(0.045, 0.14, uBoard), min(pxCm.x, pxCm.y) * 1.1);
+    float rim = (1.0 - smoothstep(wide * 0.15, wide * 1.3, min(dFore, dTB))) * still;
+    vec3 outward = dFore < dTB ? vAcross : vUp * (uvTex.y > 0.5 ? 1.0 : -1.0);
+    shown = mix(shown, mix(mix(ink, vec3(0.93, 0.91, 0.86), 0.16), ink, uBoard) * falls(normalize(n * 0.5 + outward)), rim * mix(0.5, 0.75, uBoard));
   }
 #endif
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(kept(shown * (1.0 + 0.4 * uFocus)), alpha);
 }`,
     defines: { ...(fine ? { FINE: 1 } : {}), ...(rounded ? { ROUNDED: 1 } : {}) },
     uniforms: {
-      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uRoom: { value: room }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uGloss: { value: gloss }, uSheen: { value: sheen }, uCreased: { value: creased }, uRim: { value: rim }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 },
+      uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uFinish: { value: [finish.tooth, finish.wavy] }, uBoard: { value: board ? 1 : 0 }, uCreased: { value: creased }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uOpenSign: { value: openSign },
       uScreen: { value: screen }, uSoftPad: { value: 0 }
     },
@@ -328,10 +299,10 @@ void main() {
 
 /**
  * Uncoated paper: the block of the pages, seen by its edges, and the pages and inner covers seen flat. It does not shine.
- * @param {{ room: import('three').Texture, map: import('three').Texture, gutterSide?: number, openSign?: number, block?: [number, number, number] | null, fine?: boolean, screen?: import('three').Vector2 }} how
+ * @param {{ map: import('three').Texture, gutterSide?: number, openSign?: number, block?: [number, number, number] | null, fine?: boolean, screen?: import('three').Vector2 }} how
  *   `gutterSide`: at which side of the picture the spine is, -1, 1, or 0 for none; `block`: half the width, height and thickness of the pages
  */
-export function createPaperMaterial({ room, map, gutterSide = 0, openSign = -1, block = null, fine = true, screen = new Vector2(1, 1) }) {
+export function createPaperMaterial({ map, gutterSide = 0, openSign = -1, block = null, fine = true, screen = new Vector2(1, 1) }) {
   return new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: COMMON + /* glsl */ `
@@ -358,13 +329,14 @@ void main() {
   float lit = 1.0 - overhang * (0.68 * exp(-under * 13.0) + 0.18 * exp(-under * 3.0)) - (1.0 - overhang) * 0.22 * exp(-under / max(uBlock.z * 0.35, 0.004));
 #ifdef FINE
   // No two sheets end at the same place, so each catches the light its own way.
-  float sheet = (col.g - 0.72) * 1.45;
+  float sheet = (col.g - 0.72) * 2.6;
   n = normalize(n + vec3(0.0, 0.0, 1.0) * sheet);
 #endif
 #ifdef SOFT
   col *= uStock.rgb;
 #endif
-  col *= 0.80 * lit * (falls(n) * 0.92 + 0.12);
+  // As just cut: with less of the yellow of old paper.
+  col = mix(vec3(dot(col, vec3(0.333))), col, 0.72) * 1.08 * lit * falls(n);
   if (uSoftPad > 0.001) {
     vec2 px = max(fwidth(vUv), vec2(1e-5));
     float dBack = (1.0 - vUv.x) / px.x;
@@ -380,16 +352,16 @@ void main() {
 #ifdef SOFT
   // The paper has its tone where it is bare or has black on it, and not under colours. It goes as the page comes to lie flat, where the reader has it.
   float goes = 1.0 - uFlatness, bare = 1.0 - smoothstep(0.05, 0.3, max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b)));
-  col *= mix(vec3(1.0), uStock.rgb, bare * max(goes, uStock.a)) * (1.0 + goes * (texture2D(uGrain, vLocal.xy * 0.42).b - 0.5) * 0.3);
+  col *= mix(vec3(1.0), uStock.rgb, bare * max(goes, uStock.a)) * (1.0 + goes * (texture2D(uGrain, vLocal.xy / ${GRAIN.wide.toFixed(1)}).b - 0.5) * 0.3);
   gutter *= 1.0 - 0.3 * goes * exp(-(uGutterSide < 0.0 ? uvTex.x : 1.0 - uvTex.x) * 7.0);
 #endif
-  col *= mix(falls(n) * 0.88 + 0.12, 1.0, uFlatness * 0.75) * gutter;
+  col *= mix(falls(n), 1.0, uFlatness) * gutter;
 #endif
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(kept(col), alpha);
 }`,
     defines: { ...(fine ? { FINE: 1 } : {}), ...(block ? { BLOCK: 1 } : {}) },
     uniforms: {
-      uRoom: { value: room }, uMap: { value: map }, uGutterSide: { value: gutterSide }, uFlatness: { value: 0 }, uBlock: { value: block ?? [1, 1, 1] },
+      uMap: { value: map }, uGutterSide: { value: gutterSide }, uFlatness: { value: 0 }, uBlock: { value: block ?? [1, 1, 1] },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: openSign },
       uSize: { value: [1, 1] }, uScreen: { value: screen }, uSoftPad: { value: 0 }, uAlone: { value: 0 }
     },
@@ -401,7 +373,7 @@ void main() {
 export function createStapleMaterial(room) {
   return new ShaderMaterial({
     vertexShader: VERTEX,
-    fragmentShader: COMMON + /* glsl */ `
+    fragmentShader: COMMON + SEEN + /* glsl */ `
 void main() {
   vec3 n = normalize(vNormalWorld);
   vec3 v = normalize(cameraPosition - vWorld);

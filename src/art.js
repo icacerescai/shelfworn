@@ -48,9 +48,10 @@ function readable(/** @type {Rgb} */ colour, /** @type {Rgb} */ paper) {
  * The spine's paper and ink, from the cover's pixels: the paper is the cover's most common tone,
  * faded; the ink is its most vivid colour, darkened or lightened as far as it takes to read on the paper.
  * @param {Uint8ClampedArray} data RGBA
+ * @param {boolean} [fresh] just printed, as a book is: that tone as it is, with black or white on it
  * @returns {{ paper: Rgb, ink: Rgb, second: Rgb }}
  */
-export function spineColours(data) {
+export function spineColours(data, fresh = false) {
   /** @type {Map<number, [number, number, number, number]>} */
   const bins = new Map()
   for (let i = 0; i < data.length; i += 4) {
@@ -64,11 +65,11 @@ export function spineColours(data) {
   }
   const tones = [...bins.values()].map((b) => ({ c: /** @type {Rgb} */ ([b[0] / b[3], b[1] / b[3], b[2] / b[3]]), n: b[3] })).sort((a, b) => b.n - a.n)
   const common = tones[0].c
-  const dark = luma(common) < 0.42
+  const dark = fresh ? contrast(common, [255, 255, 255]) > contrast(common, [0, 0, 0]) : luma(common) < 0.42
   // Old paper is never pure black nor pure white.
-  let paper = dark ? mix(mix(common, [34, 34, 32], 0.6), [60, 58, 54], 0.25) : mix(mix(common, [196, 191, 180], 0.6), [150, 146, 136], 0.15)
+  let paper = fresh ? common : dark ? mix(mix(common, [34, 34, 32], 0.6), [60, 58, 54], 0.25) : mix(mix(common, [196, 191, 180], 0.6), [150, 146, 136], 0.15)
   // Middling paper leaves room for black or white only.
-  for (let i = 0; i < 20 && contrast(paper, dark ? [255, 255, 255] : [0, 0, 0]) < PAPER; i++) paper = mix(paper, dark ? [0, 0, 0] : [255, 255, 255], 0.05)
+  for (let i = 0; i < 20 && !fresh && contrast(paper, dark ? [255, 255, 255] : [0, 0, 0]) < PAPER; i++) paper = mix(paper, dark ? [0, 0, 0] : [255, 255, 255], 0.05)
   const plain = /** @type {Rgb} */ (dark ? [214, 210, 200] : [52, 50, 48])
   const total = data.length / 4
   const vivids = tones

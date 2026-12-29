@@ -30,7 +30,8 @@ await page.evaluateOnNewDocument(() => {
 async function anew(returned) {
   phone.returned = returned
   await page.reload()
-  await until('window.cds?.begun && cds.comics?.state().warm && cds.shown()')
+  // With a volume open over it again, what is left of the shelf is made once it is closed: on a slow PC that is some of it.
+  await until('window.cds?.begun && cds.comics?.state().warm && (cds.shown() || cds.comics.state().holds === "reading")')
   await until('!document.body.classList.contains("bare")')
 }
 const reading = () => until('cds.comics.state().holds === "reading" && cds.comics.reader()?.state().ready')

@@ -23,14 +23,21 @@
 .text-reader.worn.open {
   animation: text-table 0.2s ease;
 }
-.text-reader.worn.open :is(.text-reader-gutter, .text-reader-edge, .text-reader-foot) {
+.text-reader.worn.open :is(.text-reader-grain, .text-reader-lamp, .text-reader-gutter, .text-reader-edge, .text-reader-foot) {
   animation: text-shade 0.2s ease;
+}
+/* The volume has some shade there already: from none it would be lighter for a moment. */
+.text-reader.worn.open .text-reader-gutter {
+  animation-name: text-fold;
 }
 @keyframes text-table {
   from { background-color: transparent; }
 }
 @keyframes text-shade {
   from { opacity: 0; }
+}
+@keyframes text-fold {
+  from { opacity: 0.45; }
 }
 /* The volume opens meanwhile, and is the hand's. */
 .text-reader:not(.open) {
