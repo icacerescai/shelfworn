@@ -92,11 +92,13 @@ try {
   await anew(true)
   await reading()
   await until('!cds.comics.reader().state().moves')
+  await new Promise((resolve) => setTimeout(resolve, 1000)) // a moment after the page is seen, the shelf under it is not drawn any more
   for (let step = 0; step < 3 && await run('cds.comics.state().holds') !== false; step++) {
     await run('void cds.stepBack()')
     await until('cds.comics.state().holds !== "moving"')
   }
-  await until('cds.comics.state().holds === false && cds.shown()')
+  // Made is not seen: the picture has to have it too.
+  await until('cds.comics.state().holds === false && cds.shown() && cds.stage.drawn() > 1')
   ok('and once the book that opened by itself is shut, the whole shelf is there')
   assert.deepEqual(wrong, [])
 } finally {
