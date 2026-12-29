@@ -83,6 +83,21 @@ try {
   await anew(false)
   await still()
   ok('and so does it when the person closed the app')
+
+  // Behind a book that opened by itself only some of the shelf is made, so the shelf is asked for once the book is shut.
+  await run('cds.comics.take(cds.comics.items.find((i) => i.id === ' + JSON.stringify(book) + '), Math.round(cds.state.goal))')
+  await until('cds.comics.state().out?.phase === "held"')
+  await run('void cds.comics.open()')
+  await reading()
+  await anew(true)
+  await reading()
+  await until('!cds.comics.reader().state().moves')
+  for (let step = 0; step < 3 && await run('cds.comics.state().holds') !== false; step++) {
+    await run('void cds.stepBack()')
+    await until('cds.comics.state().holds !== "moving"')
+  }
+  await until('cds.comics.state().holds === false && cds.shown()')
+  ok('and once the book that opened by itself is shut, the whole shelf is there')
   assert.deepEqual(wrong, [])
 } finally {
   await close()
