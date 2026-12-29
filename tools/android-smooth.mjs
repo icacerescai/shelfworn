@@ -3,18 +3,18 @@
 // setting. With --page, that app runs another page's program and models until it is next started, so a change to what is
 // drawn can be tried with no APK. Its workers and its styles are still the app's.
 //
-//   node tools/android-smooth.mjs [--serial id] [--app dev.shelfworn.app.trial] [--page folder] [--runs 5] [--most 20] [--open] [--plastic 2]
+//   node tools/android-smooth.mjs [--serial id] [--app dev.shelfworn.app.trial] [--page folder] [--runs 5] [--most 20] [--open]
 //
 // `--page`: a folder made with `node android/web/build.mjs <folder>`. It fails if the discs take more than `--most`
 // milliseconds a picture, the middle one of the runs. `--open`: also with the case in front taken out and open, turned by the
-// finger; `--plastic`: with that sample of the case's plastic, while there are samples. The phone has to be unlocked, with discs on its shelf.
+// finger. The phone has to be unlocked, with discs on its shelf.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { openLine, wait } from './android-line.mjs'
 
-const { values } = parseArgs({ options: { serial: { type: 'string' }, app: { type: 'string', default: 'dev.shelfworn.app.trial' }, page: { type: 'string' }, runs: { type: 'string', default: '5' }, most: { type: 'string', default: '20' }, open: { type: 'boolean' }, plastic: { type: 'string' } } })
+const { values } = parseArgs({ options: { serial: { type: 'string' }, app: { type: 'string', default: 'dev.shelfworn.app.trial' }, page: { type: 'string' }, runs: { type: 'string', default: '5' }, most: { type: 'string', default: '20' }, open: { type: 'boolean' } } })
 const { adb, call, page, until, close } = await openLine(values)
 
 /**
@@ -107,7 +107,6 @@ try {
   })
   const { discs, volumes, was } = await page(() => { const { cds } = /** @type {any} */ (window); return { discs: cds.albums.length, volumes: cds.comics?.state().volumes ?? 0, was: cds.collection } })
   assert.ok(discs, 'there are no discs on this phone')
-  if (values.plastic) await page((/** @type {number} */ n) => /** @type {any} */ (window).cds.stage.sample(n), Number(values.plastic))
   const took = await measure('music', Number(values.runs))
   if (values.open) {
     await page(() => { const { cds } = /** @type {any} */ (window); cds.choose(Math.round(cds.state.goal)) })
