@@ -27,6 +27,10 @@ on:
         description: Only whether the music comes back as it was after a hand and after other sounds.
         type: boolean
         default: false
+      tests:
+        description: Which of them, as a list in JSON.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -375,7 +379,7 @@ jobs:
       fail-fast: false
       matrix:
         android: [30, 36]
-        test: [turnedBackAndLetGo, turnedBackAtTheBorder, hiddenRightAfter, anotherSoundInTheMiddle, 'manySoundsInARow,dev.shelfworn.android.SoundTest#theCableLosesContact', 'anotherWayOut,dev.shelfworn.android.SoundTest#theSoundOfAndroidStartsAgain']
+        test: ${{ fromJSON(inputs.tests || '["SoundTest#turnedBackAndLetGo", "SoundTest#turnedBackAtTheBorder", "SoundTest#hiddenRightAfter", "SoundTest#anotherSoundInTheMiddle", "SoundTest#manySoundsInARow,dev.shelfworn.android.SoundTest#theCableLosesContact", "SoundTest#anotherWayOut,dev.shelfworn.android.SoundTest#theSoundOfAndroidStartsAgain"]') }}
     env: { ANDROID: '${{ matrix.android }}' }
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -398,10 +402,10 @@ jobs:
         run: bash android/telephone.sh ready
       - name: What it sounds like
         working-directory: android
-        run: ./gradlew --console=plain :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=dev.shelfworn.android.SoundTest#${{ matrix.test }}"
+        run: ./gradlew --console=plain :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=dev.shelfworn.android.${{ matrix.test }}"
       - name: What was heard
         if: ${{ always() }}
-        run: find android/app/build/outputs -name sound.txt -exec cat {} + || true
+        run: find android/app/build/outputs '(' -name sound.txt -o -name disc.txt ')' -exec cat {} + || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:
