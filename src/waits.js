@@ -2,7 +2,7 @@
 // wonder, stays long enough to be read, and a screen reader says it too.
 
 /** Milliseconds of nothing until it is said. */
-const AFTER = 400
+export const AFTER = 400
 /** And that it stays, once it is there: one that goes at once is a flash. */
 const STAYS = 600
 
@@ -55,4 +55,11 @@ export function createWaits(opening) {
       changed()
     }
   }
+}
+
+/** Says it for as long as this takes. @template T @param {string} says @param {Promise<T>} work @returns {Promise<T>} */
+export function saysWhile(says, work) {
+  const waits = createWaits(() => says)
+  waits.wait(true)
+  return work.finally(() => waits.wait(false))
 }

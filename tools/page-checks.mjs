@@ -45,8 +45,8 @@ export const PARTS = {
     // Which colour format each card is given.
     'node tools/card-formats.mjs'
   ],
-  // A mouse, with the music in AIMP.
-  mouse: ['node tools/try.mjs'],
+  // A mouse, with the music in AIMP. And what there is to see while the shelf comes, which is here because this part is short.
+  mouse: ['node tools/try.mjs', 'node tools/covers-come.mjs'],
   // The window goes to another screen or loses its card, and a telephone comes from outside: the music goes on.
   // And a book opens where it was shut, and says so when it takes long: those are here because this part is short.
   away: [
