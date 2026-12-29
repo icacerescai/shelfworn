@@ -4,11 +4,11 @@
 /** @typedef {[number, number, number]} Rgb */
 /** @typedef {{ paper: Rgb, ink: Rgb, on: Rgb, soft: Rgb }} Inks `ink`: the songs and the artist; `on`: the title, and the song that plays; `soft`: the numbers */
 
-/** What each ink has against the paper where the light falls on it most, to 1. */
-const AGAINST = { ink: 7.8, on: 11.5, soft: 4.9 }
+/** What each ink has against the paper where the light falls on it most, to 1: more than the 7 and the 4.5 that are asked for, since on a screen the edges of a fine stroke lose some. */
+const AGAINST = { ink: 8.7, on: 12.2, soft: 5.7 }
 /** How much lighter than its own colour the paper is there: the shader of the paper has it too. */
 export const LIT = 1.35
-const PAPER = 0.205
+const PAPER = 0.235
 
 const toLinear = (/** @type {number} */ v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const toFile = (/** @type {number} */ v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)
@@ -64,7 +64,7 @@ export function hueOf(data) {
 /** The paper and the inks for a record of that colour; with none they are greys. @param {{ hue: number, chroma: number } | null} colour @returns {Inks} */
 export function inksOf(colour) {
   const { hue, chroma } = colour ?? { hue: 0, chroma: 0 }
-  const paper = shown(PAPER, Math.min(0.018, chroma * 0.16), hue)
+  const paper = shown(PAPER, Math.min(0.02, chroma * 0.18), hue)
   const lit = lightOf(paper) * LIT
   /** The least light with that much against the paper. @param {number} against @param {number} strong @returns {Rgb} */
   const ink = (against, strong) => {

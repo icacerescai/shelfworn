@@ -479,9 +479,8 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     return g
   }
   const uPaper = { value: new Color() }
-  const sheetPaper = solid(SOLID.sheet, { uPaper })
-  const paperOf = group([[sheet(undefined, SHEET_Z), sheetPaper]], lidMatrix)
-  const paperOnItsSide = group([[sheet(onItsSide, SHEET_Z), sheetPaper]], lidMatrix)
+  const paperOf = group([[sheet(undefined, SHEET_Z), solid(SOLID.sheet, { uPaper, uAside: { value: 0 } })]], lidMatrix)
+  const paperOnItsSide = group([[sheet(onItsSide, SHEET_Z), solid(SOLID.sheet, { uPaper, uAside: { value: 1 } })]], lidMatrix)
   /** Of a list that is not there yet: the grey one. */
   const UNPRINTED = inksOf(null).paper
   const toColour = (/** @type {Color} */ to, /** @type {number[]} */ [r, g, b]) => to.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace)

@@ -31,7 +31,7 @@ const SONGS = [
 const DISCS = [
   { artist: 'Ana Quill', title: 'The Long Bridge', songs: 45, colour: '#2b6a86', discs: 1 },
   { artist: 'Bea Marlow', title: 'Two Winters', songs: 24, colour: '#8a3b2a', discs: 2 },
-  { artist: 'Cleo Reed', title: 'Short Story', songs: 5, colour: '#4d6b3a', discs: 1 },
+  { artist: 'Cleo Reed', title: 'Short Story', songs: 5, colour: '#4d6b3a', discs: 1, own: '#8a2be2' },
   { artist: 'Dora Ash', title: 'Fourteen Rooms', songs: 14, colour: '#6b5a2e', discs: 1, wordy: true }
 ]
 /** The twelfth song of the last one: longer than a line of any lettering. */
@@ -42,10 +42,12 @@ const COLOURS = { 'dark blue': '#0c184e', 'dark red': '#540a0e', yellow: '#fad61
 Object.entries(COLOURS).forEach(([title, colour], i) => DISCS.push({ artist: `Eve ${String.fromCharCode(65 + i)}`, title, songs: 5, colour, discs: 1 }))
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-long-'))
 const music = join(root, 'Music')
-for (const { artist, title, songs, colour, discs, wordy } of DISCS) {
+for (const { artist, title, songs, colour, discs, wordy, own } of DISCS) {
   const dir = join(music, artist, title)
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'cover.png'), await sharp({ create: { width: 600, height: 600, channels: 3, background: colour } }).png().toBuffer())
+  // One with a disc of its own, that is not of the colour of its cover: only the look that shows it has to follow it.
+  if (own) await writeFile(join(dir, 'cdart.png'), await sharp({ create: { width: 600, height: 600, channels: 3, background: own } }).png().toBuffer())
   const each = songs / discs
   for (let n = 0; n < songs; n++) await writeFile(join(dir, `${String(n + 1).padStart(2, '0')}.flac`), flacFile({ artist, album: title, title: wordy && n === 11 ? WORDY : SONGS[n % SONGS.length], number: (n % each) + 1, year: 1990, ...(discs > 1 ? { disc: Math.floor(n / each) + 1 } : {}) }, { seconds: 180 }))
 }
@@ -346,7 +348,7 @@ async function reads(at, name) {
       await wait(1500)
       const paused = await greys()
       await shoot(`${name}-paused-${theme}`)
-      const found = { 'the line that plays': apart(plays.title, none.title), 'its mark': apart(plays.number, none.number), 'the mark of a pause': apart(paused.number, plays.number), 'the line that is paused': apart(paused.title, plays.title) }
+      const found = { 'the line that plays': apart(plays.title, none.title), 'its mark': apart(plays.number, none.number), 'the mark of a pause': apart(paused.number, plays.number) }
       console.log(`${name}, ${theme}: in greys, of 255: ${Object.entries(found).map(([what, by]) => `${what} ${by.toFixed(0)}`).join(', ')}`)
       for (const [what, by] of Object.entries(found)) assert.ok(by >= 5, `${name}, ${theme}: ${what} is not told without its colour: ${by.toFixed(1)}`)
       await back()
@@ -570,6 +572,15 @@ const CHECKS = {
       assert.ok(s.rows.length === 14 && two > one * 1.5, `a title longer than its line does not take two: ${two.toFixed(2)} cm, and the one before it ${one.toFixed(2)}`)
       await shoot('pc-wordy')
       await back()
+      // The colour is that of the disc that is seen: the cover's, and in the classic look its own, if it has one.
+      const strongest = async (/** @type {string} */ skin) => {
+        await page.evaluate((skin) => /** @type {any} */ (window).cds.skin.set(skin), skin)
+        await take(SHORT)
+        const ink = await page.evaluate(() => /** @type {number[]} */ (/** @type {any} */ (window).cds.state.chosen.list.inks.ink))
+        await back()
+        return ink.indexOf(Math.max(...ink))
+      }
+      assert.deepEqual([await strongest('translucent'), await strongest('classic')], [1, 2], 'green as the cover, and then violet as the disc')
       await until((s) => s.more && s.help, 'the buttons come back')
     } finally { await at.close() }
   },

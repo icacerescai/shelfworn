@@ -40,9 +40,9 @@ async function discArt(album, number, size, reduced) {
   }
 }
 
-/** The colour of the disc that is in the case, or of the cover when the disc is plain silver. @param {CanvasImageSource} cover @param {Album} album @param {import('./skin.js').Skin} skin */
-async function colourOf(cover, album, skin) {
-  const art = skin === 'classic' && album.hasDiscArt ? await discArt(album, 1, 512, true) : null
+/** The colour of the disc that is in the case, or of the cover when the disc is plain silver. @param {CanvasImageSource} cover @param {Album} album @param {import('./skin.js').Skin} skin @param {boolean} small whether there are smaller ones to ask for */
+async function colourOf(cover, album, skin, small) {
+  const art = skin === 'classic' ? await discArt(album, 1, 512, small) : null
   const c = new OffscreenCanvas(64, 64)
   const g = /** @type {OffscreenCanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }))
   g.drawImage(art ?? cover, 0, 0, 64, 64)
@@ -111,7 +111,7 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   if (titles) {
     const { list, ...rest } = trackList(album, titles, wide, quiet, discs, touch)
     const ink = still(list)
-    return postMessage({ job, ink, inks: inksOf(await colourOf(image, album, skin)), ...rest }, { transfer: [ink.data.buffer] })
+    return postMessage({ job, ink, inks: inksOf(await colourOf(image, album, skin, small)), ...rest }, { transfer: [ink.data.buffer] })
   }
   /** The last word of this job. */
   const lastly = async () => {

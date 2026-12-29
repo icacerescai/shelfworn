@@ -23,7 +23,7 @@ test('every ink reads on the paper of its record, whatever its colour, and also 
     const lit = /** @type {Rgb} */ (paper.map((v) => 255 * (1.055 * ((((v / 255 + 0.055) / 1.055) ** 2.4) * LIT) ** (1 / 2.4) - 0.055)))
     for (const [what, c, least] of /** @type {[string, Rgb, number][]} */ ([['songs', ink, 7], ['the one that plays', on, 10.5], ['numbers', soft, 4.5]])) assert.ok(contrast(c, lit) >= least, `${name}, ${what}: ${contrast(c, lit).toFixed(2)}`)
     assert.ok(contrast(on, ink) > 1.3 && contrast(ink, soft) > 1.3, `${name}: the three are told apart`)
-    assert.ok(Math.max(...paper) < 40, `${name}: the paper is dark`)
+    assert.ok(Math.max(...paper) < 48, `${name}: the paper is dark`)
   }
 })
 

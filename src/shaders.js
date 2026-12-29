@@ -349,6 +349,7 @@ void main() {
   // the shade of the lid's rim at its edge. No wear: it is there for what is written on it.
   sheet: COMMON + ON_SHEET + /* glsl */ `
 uniform vec3 uPaper;
+uniform float uAside; // whether it is read with the case on its side: the sheet is not quite square
 float cell(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float grain(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -362,9 +363,11 @@ void main() {
   if (!gl_FrontFacing) n = -n;
   vec2 on = vUv * lid;
   // Fibres lie every way, and are longer than they are wide.
-  float grains = 0.34 * grain(on * 26.0) + 0.26 * grain(mat2(0.8, 0.6, -0.6, 0.8) * on * vec2(30.0, 7.0)) + 0.26 * grain(mat2(0.5, -0.87, 0.87, 0.5) * on * vec2(30.0, 7.0) + 40.0);
-  float falls = mix(${BRIGHTEST}, 0.85, smoothstep(0.0, 1.25, length(vUv * vec2(0.8, 1.0))));
-  vec2 far = min(on, lid - on);
+  float grains = 0.5 * grain(on * 26.0) + 0.42 * grain(mat2(0.8, 0.6, -0.6, 0.8) * on * vec2(30.0, 7.0)) + 0.42 * grain(mat2(0.5, -0.87, 0.87, 0.5) * on * vec2(30.0, 7.0) + 40.0);
+  float falls = mix(${BRIGHTEST}, 0.72, smoothstep(0.0, 1.3, length(vUv * vec2(0.8, 1.0))));
+  vec2 from = uAside * vec2(0.5, -0.5) * (lid.x - lid.y);
+  vec2 far = min(on - from, lid - from - on);
+  if (length(max(0.3 - far, 0.0)) > 0.3) discard; // its corners are round, as the lid's
   float edge = min(far.x, far.y), shade = mix(0.55, 1.0, smoothstep(0.0, 0.45, edge));
   gl_FragColor = vec4(kept(uPaper * falls * shade * (1.0 + grains) * onSheet(n)), 1.0);
 }`,
@@ -421,7 +424,8 @@ void main() {
   if (!gl_FrontFacing) light *= 0.35; // the back of the ink
   const vec2 lid = vec2(${PRINT.width}, ${PRINT.height});
   float px = fwidth(vUv.x) * lid.x * 0.75, sounds = max(lit(at, 0), lit(at, 1));
-  float cover = mix(mask.r, mask.g, sounds);
+  // From one weight to the other at once: they are not as wide, and half of each is a letter seen twice.
+  float heavy = smoothstep(0.42, 0.58, sounds), cover = mix(mask.r, mask.g, heavy);
   vec3 col = mix(uInks[0], uInks[2], min(mask.b / max(mask.r, 0.01), 1.0));
   col = mix(col, uInks[1], max(max(sounds, lit(at, 2)), step(at.y, uHead)));
   // The song that sounds is told by more than its colour: it is heavier, and three bars that move, or the sign of a pause, are where its number was.
@@ -433,7 +437,7 @@ void main() {
       vec3 tall = 0.14 + 0.60 * uBars;
       float bars = 0.0, soft = px / uTold.z;
       for (int i = 0; i < 3; i++) bars = max(bars, boxed(g - vec2(float(i - 1) * 0.27, 0.36 - tall[i] * 0.5), vec2(0.09, tall[i] * 0.5), 0.03, soft));
-      cover = mix(cover, mix(boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, soft), bars, uTold.w), uLit[0]);
+      cover = mix(cover, mix(boxed(vec2(abs(g.x) - 0.18, g.y), vec2(0.095, 0.34), 0.03, soft), bars, uTold.w), smoothstep(0.42, 0.58, uLit[0]));
     }
   }
   vec2 under = (at - uRows[2].xy) * lid;

@@ -478,11 +478,11 @@ export function trackList(album, titles, w = 1408, quiet = [], discs = [titles.l
   let cm = 1408 / PRINT.width
   const fontAt = (/** @type {number} */ cmHigh, /** @type {number} */ weight) => (g.font = listFont(weight).replace('{s}', (cmHigh * cm).toFixed(1)))
   const wide = (/** @type {string} */ t) => g.measureText(t).width
-  /** Between a song's left and its title. @param {number} size */
+  /** Between a song's left and its title: never less than two figures, for the bars are as wide. @param {number} size */
   const marginOf = (size) => {
     if (titles.length < 2) return 0
     fontAt(size * 0.82, WEIGHT.song)
-    return wide('0'.repeat(String(Math.max(...numbers, 1)).length)) + size * 0.55 * cm
+    return wide('0'.repeat(Math.max(2, String(Math.max(...numbers)).length))) + size * 0.5 * cm
   }
   // Nothing is cut: what is longer than its line goes on in the next. A song is measured as heavy as it gets, so that it breaks at the same words when it plays.
   const { size } = listLayout([], discs, touch)
