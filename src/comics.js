@@ -924,9 +924,12 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     // Once it is over the shelf, nobody sees the shelf.
     const root = document.querySelector('.reader, .text-reader')
     const mine = reader
+    // Heard as it comes, and not looked for now and then: the sign that it is opening would come over a page that is there.
+    const comes = new MutationObserver(() => look())
     const look = () => {
+      if (reader === mine && !root?.classList.contains('open')) return
+      comes.disconnect()
       if (reader !== mine) return
-      if (!root?.classList.contains('open')) return void setTimeout(look, 60)
       o.seen = true
       sayWait()
       setTimeout(() => {
@@ -935,6 +938,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         lighten(o)
       }, 220)
     }
+    if (root) comes.observe(root, { attributeFilter: ['class'] })
     look()
   }
   /** Under the reader only what is seen as it closes stays: the shelf in reach, and the front of this one. Its back comes again in the hand. @param {Out} o */
