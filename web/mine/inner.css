@@ -1,6 +1,6 @@
 /* In a browser there is no list of this PC's folders to walk through, and nothing is looked up outside. */
 #browse, #path, #browser, #look-up, #quit { display: none !important; }
-.in-app p { margin: 0.7rem 0; }
+:is(#settings, #menu) .in-app p { margin: 0.7rem 0; }
 .in-app a { color: inherit; text-underline-offset: 0.2em; }
 #menu .sheet-foot { flex-wrap: wrap; }
 #menu .sheet-foot > .row-action { flex: 1 0 100%; }
