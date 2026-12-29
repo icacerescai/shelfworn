@@ -1,0 +1,242 @@
+// node tools/look.mjs [--only pc,phone,side,first] [--scenes menu,book] [--lang en|es] [--shots folder] [--all]: what docs/look.md
+// says, asked of every screen there is, in light and dark: the colours, the pill, the solid panels and the block; and that all
+// of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing.
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import process from 'node:process'
+import { parseArgs } from 'node:util'
+import { openApp, settled, wait } from './comics/app.mjs'
+import { broken } from './look-rule.mjs'
+import { makeShelves } from './made-shelves.mjs'
+
+const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' } } })
+if (values.shots) await mkdir(values.shots, { recursive: true })
+const SIZES = { pc: [1440, 810], phone: [393, 851], side: [851, 393] }
+const ways = values.only?.split(',') ?? ['pc', 'phone', 'side', 'first']
+const wanted = values.scenes?.split(',')
+const FOUND = { at: 'found', version: '9.9.9', size: 9e7, ask: true, daily: true }
+
+/** What is wrong, once each, with where it was seen. @type {Map<string, Set<string>>} */
+const wrong = new Map()
+let screens = 0
+
+/** @param {import('puppeteer-core').Page} page @param {string} way @param {boolean} finger */
+function eyes(page, way, finger) {
+  /** One screen, in both themes. @param {string} what @param {() => Promise<unknown>} [ready] what goes away by itself is brought again */
+  return async function look(what, ready = async () => {}) {
+    if (wanted && !wanted.some((w) => what.startsWith(w))) return
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate(async (to) => {
+        const { setTheme } = await import(/** @type {string} */ (document.querySelector('script[src*="main"]') ? new URL('theme.js', /** @type {HTMLScriptElement} */ (document.querySelector('script[src*="main"]')).src).href : '/src/theme.js'))
+        setTheme(to)
+      }, theme)
+      await ready()
+      // What moves in or changes colour has got there.
+      await page.evaluate(() => { for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish() })
+      await wait(80)
+      for (const { rule, what: which, is } of await page.evaluate(broken, { finger })) {
+        const line = `${rule.padEnd(8)} ${which}: ${is}`
+        wrong.set(line, (wrong.get(line) ?? new Set()).add(`${way} ${what} ${theme}`))
+      }
+      screens++
+      if (values.shots) await page.screenshot({ path: join(values.shots, `${way}-${what}-${theme}.png`) })
+    }
+  }
+}
+
+/** A program behind the page that finds a newer version, and somebody who has been here before. @param {import('puppeteer-core').Page} page */
+const behind = (page) => page.evaluateOnNewDocument((found) => {
+  const w = /** @type {any} */ (window)
+  for (const name of ['tutorial', 'seen']) localStorage.setItem(name, name === 'seen' ? '1' : 'existing')
+  sessionStorage.setItem('signed', '1')
+  w.shelfworn = { version: '0.0.1', build: null, quit() {}, updates: { listen(/** @type {any} */ hear) { w.hearUpdate = hear }, ask: async (/** @type {string} */ what) => (what === 'skip' ? { ...found, ask: false } : { at: 'idle', daily: true }) } }
+}, FOUND)
+
+/** @param {'pc' | 'phone' | 'side'} way */
+async function around(way) {
+  const [width, height] = SIZES[way]
+  const finger = way !== 'pc'
+  const app = await openApp({ width, height, mobile: finger, discs: 14, folders: [await makeShelves()], before: behind })
+  const { page } = app
+  const look = eyes(page, way, finger)
+  const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
+  const come = () => cds('cds.hud.come(60000)')
+  const asked = (/** @type {string[]} */ ...names) => !wanted || wanted.some((w) => names.some((name) => name.startsWith(w) || w.startsWith(name)))
+  try {
+    await settled(app)
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 12, { timeout: 60000 })
+    await page.evaluate((lang, finger) => {
+      const { cds } = /** @type {any} */ (window)
+      if (finger) for (const [side, px] of [['top', 32], ['bottom', 24]]) document.documentElement.style.setProperty(`--android-inset-${side}`, `${px}px`)
+      cds.speak(lang)
+      cds.tutorial.skip()
+      cds.showCollection('all')
+    }, values.lang ?? 'es', finger)
+    await wait(900)
+    await settled(app)
+
+    // --- The shelf, and what comes over it ---
+    await look('shelf', come)
+    if (asked('surprise')) {
+      await page.evaluate(() => { for (const id of ['surprise', 'fresh']) { const e = /** @type {HTMLElement} */ (document.getElementById(id)); e.hidden = false; if (!e.textContent) e.textContent = id === 'fresh' ? 'Hay 3 discos nuevos' : 'Sorpréndeme' } })
+      await look('surprise', come)
+      await page.evaluate(() => { for (const id of ['surprise', 'fresh']) /** @type {HTMLElement} */ (document.getElementById(id)).hidden = true })
+    }
+    if (asked('note')) {
+      await page.evaluate(() => {
+        const get = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
+        get('note-says').textContent = 'No se pudo leer el disco. ¿Está conectado?'
+        get('note-act').textContent = 'Reintentar'
+        for (const id of ['note-act', 'note-close']) get(id).hidden = false
+        get('note').classList.add('on')
+      })
+      await look('note', come)
+      await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('note')).classList.remove('on'))
+    }
+    if (asked('waits')) {
+      await page.evaluate(() => { const e = document.getElementById('waits'); if (e) { e.textContent = 'Abriendo…'; e.classList.add('on') } })
+      await look('waits')
+      await page.evaluate(() => document.getElementById('waits')?.classList.remove('on'))
+    }
+    if (asked('tutorial')) {
+      await cds('cds.tutorial.start({ manual: true, hasDiscs: true, blocked: false })')
+      await wait(400)
+      await look('tutorial', come)
+      await cds('cds.tutorial.skip()')
+    }
+    if (asked('menu')) {
+      await cds('cds.menu.open()')
+      await wait(450)
+      await look('menu')
+      await page.evaluate(() => { const e = document.querySelector('#menu'); e?.scrollTo(0, 1e5) })
+      await look('menu-end')
+      await cds('cds.menu.close()')
+      await wait(300)
+    }
+    if (asked('question')) {
+      await page.evaluate((found) => /** @type {any} */ (window).hearUpdate(found), FOUND)
+      await page.waitForFunction(() => /** @type {HTMLDialogElement | null} */ (document.querySelector('.update-card'))?.open, { timeout: 30000 })
+      await look('question')
+      for (const [name, state] of /** @type {[string, object][]} */ ([['going', { at: 'downloading', version: '9.9.9', size: 9e7, got: 4e7 }], ['failed', { at: 'failed', version: '9.9.9', size: 9e7, why: 'net' }]])) {
+        await page.evaluate((state) => /** @type {any} */ (window).hearUpdate(state), state)
+        if (await page.$('.update-card[open]')) await look(`question-${name}`)
+      }
+      await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.querySelector('.update-card')).close())
+    }
+
+    // --- Settings, every section and what opens from it ---
+    if (asked('settings')) {
+      for (const section of ['general', 'appearance', 'sound', 'reading', 'controls', 'updates', 'support', 'about']) {
+        if (!asked(`settings-${section}`)) continue
+        await cds(`cds.settings.open('${section}')`)
+        await wait(250)
+        await look(`settings-${section}`)
+        const more = await page.evaluate(() => { const e = [...document.querySelectorAll('#settings .set-pages, #settings .set-place:not([hidden])')].find((e) => e.scrollHeight > e.clientHeight + 40); e?.scrollTo(0, 1e5); return Boolean(e) })
+        if (more) await look(`settings-${section}-end`)
+        if (section === 'appearance') {
+          await page.$eval('#settings [data-set="fine"]', (e) => /** @type {HTMLElement} */ (e).click())
+          await wait(250)
+          await look('settings-fine')
+        }
+        if (section === 'general') {
+          await page.$eval('#settings [data-set="forgetUses"]', (e) => /** @type {HTMLElement} */ (e).click())
+          await page.waitForSelector('#forget-uses[open]')
+          await look('settings-forget')
+          await page.$eval('#forget-uses', (e) => /** @type {HTMLDialogElement} */ (e).close())
+          for (const row of ['folders', 'comicFolders']) {
+            const there = await page.evaluate((row) => { const e = /** @type {HTMLElement | null} */ (document.querySelector(`#settings [data-set="${row}"]`)); e?.click(); return Boolean(e) }, row)
+            if (!there) continue
+            await wait(700)
+            await page.evaluate(() => { for (const e of document.querySelectorAll('dialog[open] details')) /** @type {HTMLDetailsElement} */ (e).open = true })
+            await look(`settings-${row}`)
+            await cds("cds.settings.open('general')")
+            await wait(250)
+          }
+        }
+        if (finger && section === 'general') {
+          await page.$eval('#settings .set-back', (e) => /** @type {HTMLElement} */ (e).click())
+          await wait(250)
+          await look('settings-list')
+        }
+      }
+      await cds('cds.settings.close()')
+      await wait(300)
+    }
+    // Two questions that only come in their time.
+    for (const id of ['stuck', 'lookup-consent']) {
+      if (!asked(id)) continue
+      await page.evaluate((id) => {
+        const d = /** @type {HTMLDialogElement} */ (document.getElementById(id))
+        for (const e of d.querySelectorAll('p:not(.row), h1, button')) { e.textContent ||= e.matches('button') ? 'Reintentar' : 'Shelfworn no pudo arrancar su biblioteca.'; /** @type {HTMLElement} */ (e).hidden = false }
+        d.showModal()
+      }, id)
+      await look(id)
+      await page.$eval(`#${id}`, (e) => /** @type {HTMLDialogElement} */ (e).close())
+    }
+
+    // --- A disc in the hand, a comic and a book ---
+    if (asked('disc')) {
+      await cds("cds.showCollection('music')")
+      await wait(400)
+      await cds('cds.choose(1)')
+      await wait(1800)
+      await look('disc', come)
+      await cds('cds.leave()')
+      await wait(1200)
+      await cds("cds.showCollection('all')")
+      await wait(500)
+    }
+    for (const [what, title] of [['comic', 'Salt Lantern'], ['book', 'Orchard']]) {
+      if (!asked(what)) continue
+      await page.evaluate((title) => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items.find((/** @type {any} */ i) => i.title.includes(title)), 0) }, title)
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
+      await wait(500)
+      await look(`${what}-held`, come)
+      await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().holds === 'reading', { timeout: 40000 })
+      await wait(1500)
+      const bar = what === 'comic' ? '.reader-bar' : '.text-reader-bar'
+      const shown = async () => {
+        for (let i = 0; i < 6 && !(await page.$eval(bar, (e) => e.matches('.shown'))); i++) {
+          if (finger) await page.touchscreen.tap(width / 2, height / 2)
+          else await page.mouse.click(width / 2, height / 2)
+          await wait(500)
+        }
+        await page.$eval(bar, (e) => e.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+      }
+      await look(what, shown)
+      const buttons = await page.$$eval(`${bar} button`, (all) => all.length)
+      for (let i = 1; i < buttons; i++) {
+        // Each button that opens a panel, and the panel.
+        await shown()
+        const opens = await page.evaluate((bar, i) => {
+          const button = /** @type {HTMLElement} */ (document.querySelectorAll(`${bar} button`)[i])
+          if (!button?.matches('[aria-expanded="false"]') || !button.checkVisibility()) return false
+          button.click()
+          return true
+        }, bar, i)
+        if (!opens) continue
+        await wait(350)
+        await look(`${what}-panel${i}`, shown)
+        await page.evaluate((bar, i) => /** @type {HTMLElement} */ (document.querySelectorAll(`${bar} button`)[i])?.click(), bar, i)
+      }
+      await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().close())
+      await wait(1500)
+      await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
+      await wait(1500)
+    }
+    const thrown = app.wrong.filter((w) => !w.startsWith('Failed to load resource'))
+    if (thrown.length) wrong.set(`errors   the page: ${thrown[0]}`, new Set([way]))
+  } finally {
+    await app.close()
+  }
+}
+
+for (const way of ways) if (way !== 'first') await around(/** @type {'pc'} */ (way))
+const lines = [...wrong].sort(([a], [b]) => a.localeCompare(b))
+const LEAST = 60
+for (const [line, where] of values.all ? lines : lines.slice(0, LEAST)) console.log(`BAD ${line}\n      ${[...where].slice(0, 3).join(', ')}${where.size > 3 ? ` and ${where.size - 3} more` : ''}`)
+if (!values.all && lines.length > LEAST) console.log(`… and ${lines.length - LEAST} more: --all says them.`)
+const counts = lines.reduce((/** @type {Record<string, number>} */ all, [line]) => { const rule = line.split(' ')[0]; all[rule] = (all[rule] ?? 0) + 1; return all }, {})
+console.log(lines.length ? `${lines.length} faults in ${screens} screens: ${JSON.stringify(counts)}` : `ok  ${screens} screens as docs/look.md says`)
+process.exit(lines.length ? 1 : 0)

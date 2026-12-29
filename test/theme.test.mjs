@@ -67,7 +67,16 @@ test('every colour of the page has a name: none is written below where they are 
     const below = (start < 0 ? css : css.slice(0, start) + css.slice(end)).replace(/\/\*[\s\S]*?\*\//g, '')
     // What is on the page only: a mask has no colour, only how much there is; and the names themselves are the theme's.
     const written = [...below.matchAll(/([\w-]+)\s*:\s*([^;{}]*)(?=[;}])/g)].filter(([, what, value]) => !/mask/.test(what) && /rgba?\(\s*\d|#[0-9a-f]{3,8}\b|\b(white|black)\b(?!-)/i.test(value)).map(([whole]) => whole)
-    assert.deepEqual(written, file === 'public/style.css' ? ['--edge: inset 0 0 0 1px #c9b683'] : [], file)
+    assert.deepEqual(written, [], file)
+  }
+})
+
+test('every corner of the page has a name: a pill, a panel, a card, or a key and a tick', async () => {
+  for (const file of ['public/style.css']) {
+    const css = (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+    // A circle is a pill as wide as high, and the block has the corner of the book of the logo.
+    const other = [...css.matchAll(/border-radius:\s*([^;}]+)/g)].map(([, value]) => value.trim()).filter((value) => !/^(0|50%|0\.05em|var\(--(pill|sheet|card|key)\)|((0|var\(--card\)) ?){4})$/.test(value))
+    assert.deepEqual(other, [], file)
   }
 })
 
