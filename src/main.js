@@ -14,7 +14,7 @@ import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
 import { createTaste } from './reader/taste.js'
 import { DEFAULT_TEXT } from './reader/text-tastes.js'
-import { askOnlineConsent, connected, fill, forVersion, libraryNow, openCollection } from './library.js'
+import { askOnlineConsent, connected, fill, findAgain, forVersion, libraryNow, openCollection } from './library.js'
 import { comicsNow } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
 import { headset } from './players/headset.js'
@@ -3979,10 +3979,10 @@ async function drawAgain() {
 }
 
 /** Choosing a folder again puts it right, where that is what gives the permission: on a telephone. @param {string} path @returns {import('./notices.js').Remedy | null} */
-const remedyFor = (path) => ('choose_again' in words ? { says: () => /** @type {Record<string, string>} */ (words).choose_again, act: () => void chooseAgain(path) } : null)
+const remedyFor = (path) => (output === 'android' ? { says: () => words.choose_again, act: () => void chooseAgain(path) } : null)
 /** @param {string} path */
 async function chooseAgain(path) {
-  const got = await fetch('/api/library/again', { method: 'POST', body: JSON.stringify({ path }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  const got = await findAgain(words.where_collection, path).catch(() => null)
   if (!got || got.picker === false) return notices.wrong('picker', () => (got && 'no_picker' in words ? String(words.no_picker) : words.failed_picker))
   notices.gone('picker')
 }

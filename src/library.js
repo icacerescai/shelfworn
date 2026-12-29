@@ -105,6 +105,8 @@ const both = async (/** @type {AbortSignal} */ signal = AbortSignal.timeout(6000
 const kept = () => ({ music: told.music.folders.map((f) => f.path), comics: told.comics?.folders.map((f) => f.path) ?? [], only: told.comics?.only })
 const recovering = () => Boolean(told.music.recovering || told.comics?.recovering)
 const reading = () => [told.music, told.comics].some((s) => s?.phase === 'looking' || s?.phase === 'reading')
+/** The library is in the page, on a telephone and in the browser: it would begin again with it. What it reads now ends first. */
+const mustEnd = () => Boolean(/** @type {{ shelfworn?: { inPage?: boolean } }} */ (window).shelfworn?.inPage) && reading()
 const something = () => Boolean(told.music.discs || told.comics?.volumes)
 /** @returns {Place[]} */
 function placesNow() {
@@ -235,7 +237,7 @@ function draw() {
     button.toggleAttribute('disabled', busy)
   }
   // The first time what is wanted is a folder, until there is something to see.
-  const seen = something() || recovering()
+  const seen = (something() && !(first && mustEnd())) || recovering()
   dialog.classList.toggle('new', first && !places.length)
   $('music-begin').hidden = !first || Boolean(places.length)
   for (const id of ['choose', 'browse']) {
@@ -381,12 +383,22 @@ for (const [what, { button }] of kinds) button.addEventListener('click', () => v
 async function chooseAgain(path) {
   const got = await choose(words.where_collection, () => void chooseAgain(path), path)
   if (!got) return
-  await order(words.failed_saving, async () => {
-    if (key(got) === key(path)) return refreshBoth()
-    const was = placesOf(kept()).find((p) => key(p.path) === key(path))
-    await save(withPlace(placesOf(kept()).filter((p) => p !== was && key(p.path) !== key(path)), got, was))
-  }, () => void chooseAgain(path))
+  await order(words.failed_saving, () => takesPlace(path, got), () => void chooseAgain(path))
   $('choose').focus()
+}
+/** The same folder is read again, with all that is known of it; another one is used for what the first was. @param {string} path @param {string} got */
+async function takesPlace(path, got) {
+  if (key(got) === key(path)) return refreshBoth()
+  const was = placesOf(kept()).find((p) => key(p.path) === key(path))
+  await save(withPlace(placesOf(kept()).filter((p) => p !== was && key(p.path) !== key(path)), got, was))
+}
+/** The same, asked from the shelf, with the screen closed. @param {string} title @param {string} path @returns {Promise<{ path?: string | null, picker?: false }>} */
+export async function findAgain(title, path) {
+  const got = await ask('/choose', { title, at: path })
+  if (!got.path) return got
+  told = await both()
+  await takesPlace(path, got.path)
+  return got
 }
 const refreshBoth = async () => void await Promise.all([ask('/refresh'), told.comics && askComics('/refresh')])
 
@@ -414,7 +426,8 @@ function goOn() {
     } catch { /* then it starts with the music */ }
     return location.reload()
   }
-  if (told.music.version !== onScreen) return location.reload()
+  // Read while the shelf is seen, it says by itself when there are new ones.
+  if (told.music.version !== onScreen && !mustEnd()) return location.reload()
   dialog.close()
   shown()
 }
@@ -429,7 +442,7 @@ $('done').addEventListener('click', async () => {
       off.clear()
       loose.clear()
       told = await both()
-      gone = something()
+      gone = something() && !(onScreen === null && mustEnd())
       if (gone) goOn()
     }, again)
     // With nothing known of them yet, once they were read.
@@ -437,7 +450,7 @@ $('done').addEventListener('click', async () => {
     return
   }
   try { told = await both() } catch { return failed(words.failed_reading, again) }
-  if (something()) goOn()
+  if (something() && !(onScreen === null && mustEnd())) goOn()
   else draw()
 })
 

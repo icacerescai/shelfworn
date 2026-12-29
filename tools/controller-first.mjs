@@ -1,14 +1,14 @@
 ﻿// The first-run folder dialog must accept a controller before the collection page starts.
 import assert from 'node:assert/strict'
 import { mkdtemp, realpath, rm, writeFile, mkdir } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { openProgram } from './app.mjs'
 import { flacFile } from './made.mjs'
-const dir = await realpath(await mkdtemp(join(tmpdir(), 'shelfworn-first-pad-')))
+// Not among the temporary files: the list in the page leaves out the folder of Windows that has them.
+await mkdir('stages/qa-ui', { recursive: true })
+const dir = await realpath(await mkdtemp(resolve('stages', 'first-pad-')))
 const music = join(dir, 'Music')
 try {
-  await mkdir('stages/qa-ui', { recursive: true })
   await mkdir(music)
   await writeFile(join(music, '01.flac'), flacFile({ artist: 'Example', album: 'Paper Moon', title: 'One', number: 1 }))
   const data = join(dir, 'data'); await mkdir(data); await writeFile(join(data, 'settings.json'), JSON.stringify({ folders: [], online: false, lookupConsent: 'answered' }))

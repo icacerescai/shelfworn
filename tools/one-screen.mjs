@@ -149,10 +149,17 @@ async function first(where) {
     ok('one with nothing in it says so, and a folder is still what is wanted')
 
     pick('mixed')
+    // Where the library is in the page, going on would have it begin again: that waits until everything is read.
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window), done = document.getElementById('done'), again = document.getElementById('again')
+      w.early = 0
+      new MutationObserver(() => { if (!done?.hidden && again?.getAttribute('aria-disabled') === 'true' && document.getElementById('reading')?.hidden === false) w.early++ }).observe(document.getElementById('music') ?? document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+    })
     await page.click('#choose')
     await page.waitForFunction(() => /Reading \d+ of \d+ files/.test(document.getElementById('folders')?.textContent ?? '') && document.getElementById('music-says')?.textContent === 'Reading your folders…', { timeout: 20000 })
     assert.deepEqual([await page.$$eval('#choose, #pick-comics', (all) => all.map((e) => /** @type {HTMLButtonElement} */ (e).disabled)), await seen(page, ['reading'])], [[false, false], ['reading']], 'while it reads the rest can be used')
     await page.waitForSelector(READ, { timeout: 60000 })
+    if (where === 'phone') assert.equal(await page.evaluate(() => /** @type {any} */ (window).early), 0, 'the shelf could be gone to in the middle of the reading')
     assert.deepEqual([(await lines(page))[1], await main(page)], [[names.mixed, '2 discs · 2 comics · 1 book'], ['done']])
     ok('one folder with everything says how much there is of each, and how its reading goes')
 
