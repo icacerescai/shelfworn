@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { contrast } from '../src/art.js'
-import { hueOf, inksOf, LIT, spineInks } from '../src/inks.js'
+import { inksOf, LIT, recordHues, spineInks } from '../src/inks.js'
 
 /** @typedef {[number, number, number]} Rgb */
 /** A picture of these colours, each with its share of it. @param {[Rgb, number][]} parts */
 const picture = (...parts) => parts.flatMap(([c, n]) => Array(n).fill([...c, 255]).flat())
+/** The colour of a picture, or null for a grey one. @param {number[]} data */
+const hueOf = (data) => { const { main } = recordHues(data); return main.chroma ? main : null }
 const inks = (/** @type {Rgb} */ c) => inksOf(hueOf(picture([c, 100])))
 /** Which of its three lights a colour has most and least of. @param {Rgb} c */
 const order = (c) => [c.indexOf(Math.max(...c)), c.indexOf(Math.min(...c))]
@@ -67,4 +69,11 @@ test('the paper of a spine is of a colour that the cover has: not a brown from i
   assert.ok(Math.max(...paper) - Math.min(...paper) < 22, `cream with nothing else is nearly a grey: ${paper.map(Math.round)}`)
   const red = spineInks(picture([[246, 196, 69], 60], [[122, 46, 18], 25], [[240, 138, 36], 15])).paper
   assert.ok(red[0] > red[1] * 1.8, `the red of a yellow cover: ${red.map(Math.round)}`)
+})
+
+test('the sheet inside is of the colour of the spine beside it', () => {
+  for (const parts of /** @type {[Rgb, number][][]} */ ([[[[255, 244, 194], 70], [[44, 122, 75], 30]], [[[246, 196, 69], 60], [[122, 46, 18], 25], [[240, 138, 36], 15]], [[[20, 60, 140], 85], [[240, 200, 40], 15]]])) {
+    const data = picture(...parts)
+    assert.deepEqual(order(inksOf(hueOf(data)).paper), order(spineInks(data).paper), JSON.stringify(parts))
+  }
 })

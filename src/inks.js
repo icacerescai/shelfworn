@@ -63,9 +63,6 @@ function huesOf(data) {
     .filter(({ n }) => n >= (data.length / 4) * LEAST).sort((p, q) => q.c - p.c)
     .map(({ n, a, b, c, l }) => ({ hue: Math.atan2(b, a), chroma: Math.hypot(a, b) / c, light: l / n, much: c }))
 }
-/** The one it has most of. @param {ArrayLike<number>} data RGBA @returns {Colour | null} */
-export const hueOf = (data) => huesOf(data)[0] ?? null
-
 /** The least light of a hue with that much against a paper. @param {Rgb} paper as light @param {number} against @param {number} strong @param {number} hue @returns {Rgb} */
 function inkOn(paper, against, strong, hue) {
   const lit = lightOf(paper)
@@ -79,7 +76,7 @@ function inkOn(paper, against, strong, hue) {
 }
 const file = (/** @type {Rgb} */ c) => /** @type {Rgb} */ (c.map(toFile))
 
-/** The paper and the inks for a record of that colour; with none they are greys. @param {Colour | null} colour @returns {Inks} */
+/** The paper and the inks for a record of that colour; with none they are greys. @param {{ hue: number, chroma: number } | null} colour @returns {Inks} */
 export function inksOf(colour) {
   const { hue, chroma } = colour ?? { hue: 0, chroma: 0 }
   const paper = shown(PAPER, Math.min(0.02, chroma * 0.18), hue)
@@ -89,7 +86,7 @@ export function inksOf(colour) {
 }
 
 /** What the title and the artist have against the paper of a spine: on a shelf they are small, and seen through more plastic than the sheet. */
-const ON_SPINE = { title: 12.8, artist: 10.8 }
+const ON_SPINE = { title: 12.8, artist: 11.2 }
 /** How far round two hues are from one another. @param {number} a @param {number} b */
 const between = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 /** Another colour of a cover is at least this far round from its main one, and has this much of the weight of that one. */
@@ -99,8 +96,8 @@ const BESIDE = 0.06
 const pale = (/** @type {Colour} */ { chroma, light }) => chroma < 0.1 && light > 0.75
 /** Yellow and orange made dark are an olive. A cover that has a red or a brown too gives that. */
 const [RED, ORANGE, YELLOW] = [-0.4, 1.05, 2]
-/** The colour a spine's paper is of, and the one of its artist. @param {ArrayLike<number>} data RGBA @returns {{ main: Colour, other: Colour }} */
-function spineHues(data) {
+/** The colour of a record: what its spine and its sheet are of, `main`, and the one of the artist's name on the spine. @param {ArrayLike<number>} data RGBA @returns {{ main: Colour, other: Colour }} */
+export function recordHues(data) {
   const all = huesOf(data)
   const enough = all.filter(({ much }) => much > all[0].much * BESIDE)
   const first = all[0] ?? { hue: 0, chroma: 0, light: 0 }
@@ -116,7 +113,7 @@ function spineHues(data) {
  * @param {ArrayLike<number>} data RGBA @returns {{ paper: Rgb, title: Rgb, artist: Rgb }}
  */
 export function spineInks(data) {
-  const { main, other } = spineHues(data)
+  const { main, other } = recordHues(data)
   let light = 0
   for (let i = 0; i < data.length; i += 4) light += toLab([data[i], data[i + 1], data[i + 2]])[0]
   const paper = shown(0.21 + 0.1 * (light / (data.length / 4)), Math.min(0.1, main.chroma * 0.6), main.hue)

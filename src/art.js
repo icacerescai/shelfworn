@@ -321,8 +321,20 @@ export const squareOf = (width, height) => {
   return { x: (width - side) / 2, y: (height - side) / 2, side }
 }
 
+/**
+ * What the colour of a record is taken from, for its spine and for its sheet: the part of the cover that is seen on the spine, and
+ * nothing of what is left out. @param {CanvasImageSource & { width: number, height: number }} cover
+ */
+export function coloursOf(cover) {
+  const { x, y, side } = squareOf(cover.width, cover.height)
+  const { g } = canvas(48, 48)
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(cover, x, y, side, side, 0, 0, 48, 48)
+  return g.getImageData(0, 0, 48, 48).data
+}
+
 /** In widths of the side of a case of one disc: the letters in one line, the smallest that a line may be before each name has its own, and those. */
-const SPINE = { line: 0.62, least: 0.43, two: 0.9, twoOnTwo: 1.1, small: 0.33, ends: 0.3, between: 0.42 }
+const SPINE = { line: 0.62, full: 0.76, least: 0.43, two: 0.9, twoOnTwo: 1.1, small: 0.33, ends: 0.3, between: 0.42 }
 /**
  * The spine's strip of paper, upright: the cover, small and whole across, and down the rest the title and the artist, always in that
  * order, as on the sheet inside. The paper and the inks are of the colours of the cover. It is worn at its ends and at its torn
@@ -333,11 +345,8 @@ export function spineLabel(cover, album, w = 128) {
   const k = w / 128 // the same wear at any size
   const h = Math.round(w * SPINE_TALL)
   const full = album.discs === 2 ? Math.round(w * DOUBLE_SPINE) : w // the lettering is as large on both
-  // Its colours are those of what is seen of the cover here, and not of what is left out.
   const { x, y, side: seen } = squareOf(cover.width, cover.height)
-  const small = canvas(48, 48)
-  small.g.drawImage(cover, x, y, seen, seen, 0, 0, 48, 48)
-  const { paper, title, artist } = spineInks(small.g.getImageData(0, 0, 48, 48).data)
+  const { paper, title, artist } = spineInks(coloursOf(cover))
   const { c, g } = canvas(full, h)
   g.fillStyle = css(paper)
   g.fillRect(0, 0, full, h)
@@ -363,7 +372,9 @@ export function spineLabel(cover, album, w = 128) {
   g.translate(full / 2, 0)
   g.rotate(Math.PI / 2)
   g.textBaseline = 'alphabetic'
-  const line = Math.min(side * SPINE.line, (room - between) / (long[0] + long[1]))
+  // Japanese, Chinese and Korean have fine strokes and nothing that hangs: there is room for them larger.
+  const largest = names.every(({ text }) => FULL.test(text)) ? SPINE.full : SPINE.line
+  const line = Math.min(side * largest, (room - between) / (long[0] + long[1]))
   if (line >= side * SPINE.least) {
     let x = from
     for (const { text, weight, ink } of names) {
@@ -413,6 +424,8 @@ export function spineLabel(cover, album, w = 128) {
   g.putImageData(img, 0, 0)
   return c
 }
+/** With none but characters that fill their whole square. */
+const FULL = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\s\p{P}ー]+$/u
 /** What is under the ink of a spine. */
 const RUBBED = [196, 190, 178]
 
