@@ -198,7 +198,8 @@ async function look(phone) {
     is(!fast.flashed || fast.longest >= 400, 'a book that opens fast does not flash that it is opening', fast)
     const photos = await page.evaluate(() => /** @type {any} */ (window).photos)
     is(photos.pictures > 0 && !photos.frames, 'none of its photographs is drawn from a video frame, of which the card keeps a copy', photos)
-    // Leafing past those there is something of.
+    // Leafing past those there is something of. The rest are held from here, however long both themes are looked at.
+    await page.evaluate(() => { /** @type {any} */ (window).few = 0 })
     const { blank } = await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().state())
     for (let i = 0; i < 14; i++) {
       await page.keyboard.press('ArrowRight')
