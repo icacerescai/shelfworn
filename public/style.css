@@ -503,6 +503,7 @@ body.glass #settings { --ash: var(--ash-flat); text-shadow: none; }
   #settings.narrow .set-item .row-title { flex: 1 1 0; }
   #settings.narrow .set-item .row-sub:not(.count) { display: none; }
   #settings.narrow .choice:has(> :nth-child(5)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr)); }
+  #settings.narrow .choice button { flex-shrink: 1; }
   #settings.narrow .has-steps { flex-wrap: wrap; }
   #settings.narrow .has-steps .row-text { flex-basis: 100%; }
   #settings.narrow .steps { flex-wrap: wrap; }
