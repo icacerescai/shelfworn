@@ -44,6 +44,8 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
       await page.click(SHOW_CHOSEN)
     }
     await comicsCome(page, where, 21)
+    // One of them cannot be read, so the page of the folders stays to say so: the person closes Settings.
+    await page.evaluate(() => { if (/** @type {HTMLDialogElement} */ (document.getElementById('settings')).open) /** @type {HTMLElement} */ (document.querySelector('#settings .set-close')).click() })
     const did = () => page.evaluate(() => ({ .../** @type {any} */ (window).did }))
     /** @param {string} what @param {boolean} good @param {string} says */
     const tell = (what, good, says) => {
