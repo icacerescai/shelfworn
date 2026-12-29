@@ -23,6 +23,9 @@ export const SHOW_CHOSEN = '#comics[open]:has(.folders li:nth-child(2)) > .row .
 export const NOVELS = '/Internal storage/Novels'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
 
+/** What Chrome itself writes when its sound fails. It has come with no device in use, and this telephone's music does not go through the page. */
+const SOUND_FAILED = 'The AudioContext encountered an error from the audio device or the WebAudio renderer.'
+
 /** @param {{ gpu?: boolean | 'integrated', discs?: number, scale?: number, more?: string[], given?: string, cover?: number, reading?: number, internet?: number, comics?: string, books?: string, songs?: string, beside?: string, profile?: string, names?: (i: number) => string[] }} [how] `comics`, `books`: folders of this PC that the telephone has too; `songs`: one that is its music, instead of a made-up one; `beside`: one whose contents are put beside the discs, inside the music's folder; `profile`: a browser's from before, kept; `internet`: milliseconds that each lookup takes to answer that nothing is known, instead of having no connection; `reading`: milliseconds that each answer about the files takes, as Android's do; `cover`: how many pixels wide its covers are, instead of as they were drawn; `given`: a page already made, instead of this one's; `names`: each disc's artist and title; `scale`: the screen's pixels for each of the page's */
 export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 1, more = [], given, cover = 0, reading = 0, internet = 0, comics, books, songs, beside, profile: before, names = (/** @type {number} */ i) => [`Artist ${i % 17}`, `Album ${i}`] } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-android-'))
@@ -193,7 +196,11 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   /** @type {string[]} */
   const wrong = []
   page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
-  page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return
+    if (m.text() === SOUND_FAILED) console.log(`let pass, as it is of the browser's sound and not of the page: ${m.text()}`)
+    else wrong.push(m.text())
+  })
   await page.exposeFunction('orderOfThePage', async (/** @type {string} */ text) => {
     const how = JSON.parse(text)
     // As a trial one, it does not update from inside.
