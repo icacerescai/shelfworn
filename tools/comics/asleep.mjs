@@ -217,9 +217,18 @@ try {
   const wholeColor = await colored()
   console.log(`a start with the screen on fills ${whole.toFixed(2)} of the middle (cover colour ${wholeColor.toFixed(2)})`)
   assert.ok(whole > 0.1 && wholeColor > 0.2, 'there is nothing to compare with')
+  // A page that is there in time takes the finger on the bar, and its volumes stand by their spines: they fill much less.
+  /** @type {Record<string, number>} */
+  const fillsOf = { [(await state()).view]: whole }
+  await page.evaluate(() => /** @type {any} */ (window).cds.show('shelf'))
+  await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.state.view === 'shelf' && !cds.state.then && cds.state.since > 2 && cds.shown() && cds.comics.state().ready }, { timeout: 30000 })
+  await wait(300)
+  fillsOf.shelf = await filled()
+  console.log(`and ${fillsOf.shelf.toFixed(2)} in the view of the shelf`)
+  assert.ok(fillsOf.shelf > 0.05, 'there is nothing to compare the shelf with')
   const chosen = [...STARTS.entries()].filter(([n]) => !values.only || Number(values.only) === n)
   for (const [n, { told, touched, shown, added, after: hideAfter }] of Array.from({ length: Number(values.repeat) }, () => chosen).flat()) {
-    // Each start compares against the first, in Cascade, even if the preceding start chose another view.
+    // Each start begins as the first did, in Cascade, even if the preceding one chose another view.
     await page.evaluate(() => localStorage.removeItem('view'))
     if (starts++ || n) {
       stuck.step(`before start ${starts}, of kind ${n}: the page anew with ${BEFORE} volumes (${Math.round(freemem() / 1e6)} MB free)`)
@@ -323,8 +332,8 @@ try {
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
     await wait(3500)
     const [fills, after] = [await filled(), await state()]
-    const ok = fills > whole * 0.4
-    console.log(`${ok ? '  ok ' : ' FAIL'} ${n} ${JSON.stringify(STARTS[n])} fills ${fills.toFixed(2)}`)
+    const ok = fills > (fillsOf[after.view] ?? whole) * 0.4
+    console.log(`${ok ? '  ok ' : ' FAIL'} ${n} ${JSON.stringify(STARTS[n])} fills ${fills.toFixed(2)}, in ${after.view}`)
     if (!ok || process.env.SAYS) {
       await mkdir('shots', { recursive: true })
       await page.screenshot({ path: `shots/asleep-${n}.png` }).catch(() => {})
