@@ -53,7 +53,9 @@ try {
         const past = all.map((e) => e.getBoundingClientRect().right - right).filter((over) => over > 0.5)
         // The buttons of a line do not run into what they do.
         const over = all.filter((e) => e.matches('dt') && [...e.children].some((k) => k.getBoundingClientRect().right > /** @type {Element} */ (e.nextElementSibling).getBoundingClientRect().left)).map((e) => e.textContent)
-        const long = all.filter((e) => e.matches('dd') && /** @type {HTMLElement} */ (e).offsetHeight > parseFloat(getComputedStyle(e).fontSize) * 3).map((e) => e.textContent)
+        // Of the words, and not of their place, which is as tall as the buttons beside it.
+        const tall = (/** @type {Element} */ e) => { const words = document.createRange(); words.selectNodeContents(e); return words.getBoundingClientRect().height }
+        const long = all.filter((e) => e.matches('dd') && tall(e) > parseFloat(getComputedStyle(e).fontSize) * 3).map((e) => e.textContent)
         pages.scrollTop = pages.scrollHeight
         const end = Math.abs(pages.scrollHeight - pages.clientHeight - pages.scrollTop) < 2
         return { past: Math.max(0, ...past), scroll: pages.scrollWidth - pages.clientWidth, over, long, end }
