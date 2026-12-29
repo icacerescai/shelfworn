@@ -268,6 +268,7 @@ function ratiosOf({ data, info }, { whose, wide }) {
   }
   // Most of a line is what is behind it. Its ink is what is inside a stroke, with ink at its four sides, for at the edge of a letter the
   // screen mixes both; and of that the weakest tenth, so that a letter with holes does not pass by what is left of it.
+  // Without a graphics card the canvas is drawn at half its size and stretched, and all of a stroke is mixed with what is behind it: there only its core says what its ink is.
   const ratio = (/** @type {number[]} */ all) => {
     const ground = part(all.map(grey), 0.5)
     const far = Math.max(...all.map((i) => Math.abs(grey(i) - ground)))
@@ -275,7 +276,7 @@ function ratiosOf({ data, info }, { whose, wide }) {
     const lightAt = (/** @type {number} */ i) => lightOf([data[i * 3], data[i * 3 + 1], data[i * 3 + 2]])
     const inside = all.filter((i) => [i, i - 1, i + 1, i - info.width, i + info.width].every(isInk))
     const behind = part(all.filter((i) => !isInk(i)).map(lightAt), 0.5)
-    return part(inside.map((i) => against(lightAt(i), behind)), 0.1)
+    return part(inside.map((i) => against(lightAt(i), behind)), gpu ? 0.1 : 0.95)
   }
   /** @type {{ numbers: number[], songs: number[] }} */
   const found = { numbers: [], songs: [] }

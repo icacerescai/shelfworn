@@ -5,7 +5,7 @@
 /** @typedef {{ paper: Rgb, ink: Rgb, on: Rgb, soft: Rgb }} Inks `ink`: the songs and the artist; `on`: the title, and the song that plays; `soft`: the numbers */
 
 /** What each ink has against the paper where the light falls on it most, to 1: more than the 7 and the 4.5 that are asked for, since on a screen the edges of a fine stroke lose some. */
-const AGAINST = { ink: 8.7, on: 12.2, soft: 5.7 }
+const AGAINST = { ink: 8.7, on: 12.2, soft: 6.3 }
 /** How much lighter than its own colour the paper is there: the shader of the paper has it too. */
 export const LIT = 1.35
 const PAPER = 0.235

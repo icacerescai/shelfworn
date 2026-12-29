@@ -362,14 +362,18 @@ void main() {
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
   vec2 on = vUv * lid;
-  // Fibres lie every way, and are longer than they are wide.
-  float grains = 0.5 * grain(on * 26.0) + 0.42 * grain(mat2(0.8, 0.6, -0.6, 0.8) * on * vec2(30.0, 7.0)) + 0.42 * grain(mat2(0.5, -0.87, 0.87, 0.5) * on * vec2(30.0, 7.0) + 40.0);
-  float falls = mix(${BRIGHTEST}, 0.72, smoothstep(0.0, 1.3, length(vUv * vec2(0.8, 1.0))));
+  // Fibres lie every way, and are longer than they are wide; under them the pulp is uneven, which is what is seen from farther.
+  float grains = 0.38 * grain(on * 16.0) + 0.1 * grain(on * 5.0 + 9.0) + 0.5 * grain(on * 26.0) + 0.42 * grain(mat2(0.8, 0.6, -0.6, 0.8) * on * vec2(30.0, 7.0)) + 0.42 * grain(mat2(0.5, -0.87, 0.87, 0.5) * on * vec2(30.0, 7.0) + 40.0);
+  float falls = mix(${BRIGHTEST}, 0.62, smoothstep(0.0, 1.3, length(vUv * vec2(0.8, 1.0))));
   vec2 from = uAside * vec2(0.5, -0.5) * (lid.x - lid.y);
   vec2 far = min(on - from, lid - from - on);
   if (length(max(0.3 - far, 0.0)) > 0.3) discard; // its corners are round, as the lid's
   float edge = min(far.x, far.y), shade = mix(0.55, 1.0, smoothstep(0.0, 0.45, edge));
-  gl_FragColor = vec4(kept(uPaper * falls * shade * (1.0 + grains) * onSheet(n)), 1.0);
+  // It has a thickness: its cut edge takes the light above and at the left, and is dark at the other two sides.
+  vec2 near = on - from, off = lid - from - on;
+  float line = max(0.035, fwidth(on.x) * 1.2), met = 1.0 - smoothstep(line * 0.6, line, min(near.x, near.y)), away = 1.0 - smoothstep(line * 0.6, line, min(off.x, off.y));
+  vec3 col = uPaper * falls * shade * (1.0 + grains) * (1.0 - 0.7 * away) + (uPaper * 5.0 + 0.012) * met * (1.0 - away);
+  gl_FragColor = vec4(kept(col * onSheet(n)), 1.0);
 }`,
   list: COMMON + ON_SHEET + /* glsl */ `
 #ifdef LAST

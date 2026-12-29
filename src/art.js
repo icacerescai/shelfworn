@@ -460,8 +460,8 @@ export function fitted(title, fits) {
   return `${chars.slice(0, lo).join('').trimEnd()}…${tail}`
 }
 
-/** How heavy the letters of the list are: a song, the one that plays, and the title. */
-const WEIGHT = { song: 500, plays: 800, title: 750 }
+/** How heavy the letters of the list are: a song, its number, which is smaller, the one that plays, and the title. */
+const WEIGHT = { song: 500, number: 600, plays: 800, title: 750 }
 
 /**
  * What is printed on the sheet inside the lid: the title, the artist and the songs. Not a picture but three masks, for their colours
@@ -481,7 +481,7 @@ export function trackList(album, titles, w = 1408, quiet = [], discs = [titles.l
   /** Between a song's left and its title: never less than two figures, for the bars are as wide. @param {number} size */
   const marginOf = (size) => {
     if (titles.length < 2) return 0
-    fontAt(size * 0.82, WEIGHT.song)
+    fontAt(size * 0.82, WEIGHT.number)
     return wide('0'.repeat(Math.max(2, String(Math.max(...numbers)).length))) + size * 0.5 * cm
   }
   // Nothing is cut: what is longer than its line goes on in the next. A song is measured as heavy as it gets, so that it breaks at the same words when it plays.
@@ -538,7 +538,7 @@ export function trackList(album, titles, w = 1408, quiet = [], discs = [titles.l
         if (!isIn(row)) return
         song(i, WEIGHT.song)
         if (!margin) return
-        fontAt(size * 0.82, WEIGHT.song)
+        fontAt(size * 0.82, WEIGHT.number)
         g.fillStyle = '#f0f'
         write([String(numbers[i] ?? i + 1)], row.x, row.y + first / 2, 0)
       })

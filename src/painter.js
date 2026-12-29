@@ -2,7 +2,7 @@
 // thread, so a case coming into view never holds a frame back.
 import { hueOf, inksOf } from './inks.js'
 import { discLook } from './skin.js'
-import { loadFaces } from './lettering.js'
+import { lettersFor, loadFaces } from './lettering.js'
 import { laps } from './stages.js'
 import { glimpsesOf, keepGlimpse, keeper, keepOnly, readGlimpse, readKept, sumOf } from './kept.js'
 import { blankCover, discArtPrint, discPrint, frontPrint, glimpseOf, silverDisc, spineLabel, trackList } from './art.js'
@@ -106,6 +106,7 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   const { job, album, least, most, label, titles, quiet, wide, touch, small = false, skin = 'translucent', discs, keeps = false, sum, unseen = false, of } = data
   const { lap, took } = laps()
   await faces
+  await lettersFor([album.title, album.artist, ...(titles ?? [])].join(' '))
   lap('faces')
   const { image, native, blind = false } = await cover(album, most, small, lap).catch(() => ({ image: blankCover(album), native: 4096, blind: false }))
   if (titles) {
