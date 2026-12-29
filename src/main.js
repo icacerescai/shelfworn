@@ -1895,7 +1895,8 @@ function speak(to) {
 const help = /** @type {HTMLDialogElement} */ ($('help'))
 function showHelp() {
   help.showModal()
-  ;/** @type {HTMLElement | null} */ (help.querySelector('#languages button[aria-pressed="true"]'))?.focus()
+  help.focus({ preventScroll: true })
+  help.scrollTop = 0
 }
 $('languages').append(...Object.entries(LANGUAGES).map(([lang, name]) => Object.assign(document.createElement('button'), { lang, textContent: name })))
 $('languages').addEventListener('click', (e) => {

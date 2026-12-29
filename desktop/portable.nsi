@@ -18,6 +18,13 @@ Var why
 Var process
 Var id
 Var seen
+Var previous
+Var valid
+Var expected
+Var actual
+Var stamp
+Var savedStamp
+Var checkFile
 
 !define MUI_PAGE_HEADER_TEXT "$title"
 !define MUI_PAGE_HEADER_SUBTEXT "$why"
@@ -36,6 +43,8 @@ LangString closed 1033 "Shelfworn cannot write in this folder:$\r$\n$EXEDIR$\r$\
 LangString closed 3082 "Shelfworn no puede escribir en esta carpeta:$\r$\n$EXEDIR$\r$\n$\r$\nGuarda tus ajustes y tu biblioteca a su lado. Movelo a una carpeta tuya, o a una memoria USB sin protección contra escritura, y abrilo de nuevo."
 LangString noRoom 1033 "Shelfworn could not unpack itself here:$\r$\n$EXEDIR$\r$\n$\r$\nIt needs about 500 MB free the first time."
 LangString noRoom 3082 "Shelfworn no pudo desempaquetarse acá:$\r$\n$EXEDIR$\r$\n$\r$\nNecesita unos 500 MB libres la primera vez."
+LangString oldOpened 1033 "Shelfworn could not prepare the new version, so the previous version is opening.$\r$\n$\r$\nFree some space and open the portable again to retry."
+LangString oldOpened 3082 "Shelfworn no pudo preparar la versión nueva, así que abre la versión anterior.$\r$\n$\r$\nLiberá espacio y abrí el portable de nuevo para reintentar."
 
 Function Open
   System::Call 'Kernel32::SetEnvironmentVariable(t, t)i ("SHELFWORN_LAUNCHER", "$EXEPATH").r0'
@@ -97,6 +106,58 @@ Function Wait
   ${Loop}
 FunctionEnd
 
+; Size and last-write time are enough to avoid a full read on an ordinary start.
+Function FileStamp
+  StrCpy $stamp ""
+  System::Alloc 36
+  Pop $1
+  System::Call 'kernel32::GetFileAttributesEx(t "$checkFile", i 0, p r1) i .r2'
+  ${If} $2 != 0
+    System::Call '*$1(i .r2, i .r3, i .r4, i .r5, i .r6, i .r7, i .r8, i .r9, i .rR0)'
+    StrCpy $stamp "$7:$8:$9:$R0"
+  ${EndIf}
+  System::Free $1
+FunctionEnd
+
+; A changed or missing stamp requires the full digest; an unchanged file opens without reading it whole.
+Function CheckApp
+  StrCpy $valid 0
+  StrCpy $checkFile "$app\${APP_EXECUTABLE_FILENAME}"
+  Call FileStamp
+  ${If} $stamp == ""
+    Return
+  ${EndIf}
+  ClearErrors
+  StrCpy $savedStamp ""
+  FileOpen $0 "$app\.executable-stat" r
+  ${IfNot} ${Errors}
+    FileRead $0 $savedStamp
+    FileClose $0
+    ${If} $stamp == $savedStamp
+      StrCpy $valid 1
+      Return
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+  FileOpen $0 "$app\.executable-sha256" r
+  ${IfNot} ${Errors}
+    FileRead $0 $expected
+    FileClose $0
+    ${StdUtils.HashFile} $actual "SHA2-256" "$app\${APP_EXECUTABLE_FILENAME}"
+    StrLen $0 $actual
+    ${If} $0 = 64
+    ${AndIf} $actual == $expected
+      StrCpy $valid 1
+      ClearErrors
+      FileOpen $0 "$app\.executable-stat" w
+      ${IfNot} ${Errors}
+        FileWrite $0 $stamp
+        FileClose $0
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 Function .onInit
   !insertmacro check64BitAndSetRegView
   StrCpy $data "$EXEDIR\Shelfworn-data"
@@ -125,8 +186,12 @@ Function .onInit
   StrCpy $process ""
   StrCpy $title "$(opening)"
   StrCpy $why "$(openingWhy)"
-  ${If} ${FileExists} "$app\${APP_EXECUTABLE_FILENAME}"
+  Call CheckApp
+  ${If} $valid = 1
     Call Open
+    ${If} $process = 0
+      Goto prepare
+    ${EndIf}
     SetErrorLevel 0
     ${If} ${Silent}
       Quit
@@ -139,6 +204,7 @@ Function .onInit
     ${EndIf}
     Return
   ${EndIf}
+  prepare:
   StrCpy $title "$(preparing)"
   StrCpy $why "$(preparingWhy)"
 
@@ -150,10 +216,18 @@ Function .onInit
     Quit
   ${EndIf}
   ; The first one may have ended between one look and the other.
-  ${If} ${FileExists} "$app\${APP_EXECUTABLE_FILENAME}"
+  ; A cut between moving the old copy and placing the new one is repaired here.
+  ${IfNot} ${FileExists} "$app\*.*"
+  ${AndIf} ${FileExists} "$app.bad\*.*"
+    Rename "$app.bad" "$app"
+  ${EndIf}
+  Call CheckApp
+  ${If} $valid = 1
     Call Open
-    SetErrorLevel 0
-    Quit
+    ${If} $process != 0
+      SetErrorLevel 0
+      Quit
+    ${EndIf}
   ${EndIf}
 FunctionEnd
 
@@ -180,6 +254,40 @@ Function Clear
   FindClose $1
 FunctionEnd
 
+; What was there before stays until the replacement is whole and has started.
+Function UnpackFailed
+  RMDir /r "$app.new"
+  StrCpy $previous ""
+  FindFirst $1 $2 "$data\app\*"
+  ${DoWhile} $2 != ""
+    StrCpy $3 $2 "" -4
+    ${If} $2 != "."
+    ${AndIf} $2 != ".."
+    ${AndIf} $3 != ".new"
+    ${AndIf} $3 != ".old"
+    ${AndIf} $3 != ".bad"
+    ${AndIf} "$data\app\$2" != $app
+    ${AndIf} ${FileExists} "$data\app\$2\${APP_EXECUTABLE_FILENAME}"
+      StrCpy $previous "$data\app\$2"
+    ${EndIf}
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+  ${If} $previous != ""
+    StrCpy $app $previous
+    Call Open
+    ${If} $process != 0
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(oldOpened)" /SD IDOK
+      SetErrorLevel 0
+      Call Show
+      Quit
+    ${EndIf}
+  ${EndIf}
+  MessageBox MB_OK|MB_ICONEXCLAMATION "$(noRoom)" /SD IDOK
+  SetErrorLevel 4
+  Quit
+FunctionEnd
+
 ; The bar goes round, because how long it takes is not known, until the program is on the screen.
 Function Show
   ${IfNot} ${Silent}
@@ -200,7 +308,14 @@ Section
     Call Show
     Return
   ${EndIf}
-  Call Clear
+  ; A cut while unpacking leaves a partial folder. Never mix it with this attempt.
+  ${If} ${FileExists} "$app.new\*.*"
+    ClearErrors
+    RMDir /r "$app.new"
+    ${If} ${Errors}
+      Call UnpackFailed
+    ${EndIf}
+  ${EndIf}
   InitPluginsDir
   SetCompress off
   ; Always the same name: one that was closed by force leaves it there, and the next one writes over it and takes it away.
@@ -216,10 +331,53 @@ Section
   ${GetSize} "$app.new" "/S=0K" $1 $2 $3
   IntOp $1 $1 + 2
   ${If} $1 < ${APP_64_UNPACKED_SIZE}
-    RMDir /r "$app.new"
-    MessageBox MB_OK|MB_ICONEXCLAMATION "$(noRoom)" /SD IDOK
-    SetErrorLevel 4
-    Quit
+  ${OrIfNot} ${FileExists} "$app.new\${APP_EXECUTABLE_FILENAME}"
+    Call UnpackFailed
+  ${EndIf}
+  ${StdUtils.HashFile} $actual "SHA2-256" "$app.new\${APP_EXECUTABLE_FILENAME}"
+  StrLen $1 $actual
+  ${If} $1 != 64
+    Call UnpackFailed
+  ${EndIf}
+  ClearErrors
+  FileOpen $1 "$app.new\.executable-sha256" w
+  ${If} ${Errors}
+    Call UnpackFailed
+  ${EndIf}
+  FileWrite $1 $actual
+  FileClose $1
+  ${If} ${Errors}
+    Call UnpackFailed
+  ${EndIf}
+  StrCpy $checkFile "$app.new\${APP_EXECUTABLE_FILENAME}"
+  Call FileStamp
+  ${If} $stamp == ""
+    Call UnpackFailed
+  ${EndIf}
+  ClearErrors
+  FileOpen $1 "$app.new\.executable-stat" w
+  ${If} ${Errors}
+    Call UnpackFailed
+  ${EndIf}
+  FileWrite $1 $stamp
+  FileClose $1
+  ${If} ${Errors}
+    Call UnpackFailed
+  ${EndIf}
+  ; Keep the previous copy until the replacement is ready to be placed.
+  ${If} ${FileExists} "$app\*.*"
+    ${If} ${FileExists} "$app.bad\*.*"
+      ClearErrors
+      RMDir /r "$app.bad"
+      ${If} ${Errors}
+        Call UnpackFailed
+      ${EndIf}
+    ${EndIf}
+    ClearErrors
+    Rename "$app" "$app.bad"
+    ${If} ${Errors}
+      Call UnpackFailed
+    ${EndIf}
   ${EndIf}
   ; An antivirus can hold a new file for a moment.
   StrCpy $4 0
@@ -233,11 +391,12 @@ Section
     Sleep 500
   ${LoopUntil} $4 > 20
   ${IfNot} ${FileExists} "$app\${APP_EXECUTABLE_FILENAME}"
-    MessageBox MB_OK|MB_ICONEXCLAMATION "$(noRoom)" /SD IDOK
-    SetErrorLevel 4
-    Quit
+    Call UnpackFailed
   ${EndIf}
   Call Open
+  ${If} $process = 0
+    Call UnpackFailed
+  ${EndIf}
   Call Show
   ; After an update the one before was still closing when this began.
   Call Clear

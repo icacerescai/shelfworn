@@ -77,6 +77,7 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any of the sev
 ## Controls
 
 Everything can be done with the keyboard, the mouse or a gamepad. The same list is in *Settings*, in *Controls*, and `?` shows it.
+When the list is taller than the window, scroll it with the mouse wheel, Page Up and Page Down, or the gamepad's D-pad or right stick.
 
 ### Keyboard
 
