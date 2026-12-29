@@ -359,6 +359,8 @@ class SoundTest {
     /** The page ends, starts again or is hidden while a hand has the disc: nobody is left holding it. */
     @Test fun nobodyIsLeftHoldingIt() {
         for (how in listOf("the app is hidden", "the screen goes off", "the page is busy for ten seconds", "the page starts again", "the page ends")) {
+            // As the app does each time it comes to the front.
+            main { deck.away(false) }
             start(album, 4, 1500)
             Page("new").use { page ->
                 page.js("hand.grab(); true")
