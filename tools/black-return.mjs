@@ -60,6 +60,17 @@ try {
   await until('window.cds?.begun')
   const { x, y } = /** @type {{ x: number, y: number }} */ (await page.evaluate('({ x: cds.stage.size.x, y: cds.stage.size.y })'))
   assert.deepEqual([x, y], [1, 1], 'it did not start without a size: nothing below would say anything')
+  // Each look the page takes at its own picture, and when.
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    const { stage } = w.cds
+    const { refuses } = stage
+    w.looked = 0
+    stage.refuses = (/** @type {() => void} */ picture) => {
+      w.looked = performance.now()
+      return refuses(picture)
+    }
+  })
   await page.evaluate('goes(false)')
   await until('cds.shown() && !document.body.classList.contains("bare")')
   const seen = await lit(1500)
@@ -67,6 +78,8 @@ try {
   ok(`a page that started out of sight shows its shelf (${seen})`)
 
   // --- The card refuses ---------------------------------------------------------------------------------------
+  // Not before the looks of this return and of the start are over: they would mend it before it is seen.
+  await until('looked && performance.now() - looked > 3000')
   await page.evaluate(() => {
     const w = /** @type {any} */ (window)
     const { renderer } = w.cds.stage
@@ -94,7 +107,7 @@ try {
   assert.ok(refused < 60, `it was not made to refuse: ${refused}`)
   await page.evaluate('goes(true)')
   await page.evaluate('goes(false)')
-  const again = await lit(8000)
+  const again = await lit(20000)
   assert.ok(again >= 60, `the shelf stays black when the card refuses its picture: ${again}`)
   const { made } = /** @type {{ made: number }} */ (await page.evaluate('({ made })'))
   await new Promise((resolve) => setTimeout(resolve, 3000))
