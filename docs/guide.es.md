@@ -9,6 +9,8 @@ Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u
 3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
 4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Explorar…* y elegí otra de la lista de unidades y carpetas, con el mouse, el teclado o un gamepad. Con una carpeta alcanza: Shelfworn encuentra tu música, cómics y libros ahí, o podés agregar carpetas aparte. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marqués ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
 
+**Sin instalarlo:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) es el mismo Shelfworn en un solo archivo. Ponelo en una carpeta propia, o en un pendrive, y abrilo. La primera vez tarda unos segundos más, y desde un pendrive lento unos minutos. Lo que sabe queda en `Shelfworn-data`, al lado.
+
 **El código está escrito con IA.** Está todo acá, por si preferís leerlo antes.
 
 Para quitarlo: Configuración de Windows, Aplicaciones, Shelfworn, Desinstalar. Pregunta si también querés borrar lo que sabe de tus discos, cómics y libros. Tus archivos quedan como están en los dos casos.
