@@ -80,7 +80,19 @@ async function look(phone) {
         }
       })
       await until("s.holds === 'hand' && s.out?.phase === 'held'")
-      await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
+      // The volume stands still half open until they are there: on a slow machine they may come after it is open.
+      await page.evaluate((n) => new Promise((done) => {
+        const { cds } = /** @type {any} */ (window)
+        const all = () => [...document.querySelectorAll('.text-reader:not(.open) .text-reader-flow img')]
+        const look = () => {
+          if (all().length < n) return setTimeout(look, 4)
+          cds.freeze(true)
+          const wait = () => all().every((img) => /** @type {HTMLImageElement} */ (img).naturalWidth) ? requestAnimationFrame(() => requestAnimationFrame(() => { cds.freeze(false); done(null) })) : setTimeout(wait, 20)
+          wait()
+        }
+        void cds.comics.open()
+        look()
+      }), PICTURES.length)
       await page.waitForFunction(() => document.querySelector('.text-reader.open'), { timeout: 15000 })
       const { worn, at } = await page.evaluate(() => { const w = /** @type {any} */ (window); return { worn: w.worn, at: w.cds.comics.reader().state().page } })
       console.log(`  ${worn ? 'ok   ' : 'WRONG'} ${where}: the volume opens at page ${at} with ${worn} of its pictures on`)
