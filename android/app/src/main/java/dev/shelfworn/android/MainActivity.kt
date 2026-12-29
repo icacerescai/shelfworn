@@ -177,16 +177,17 @@ class MainActivity : ComponentActivity() {
      */
     private fun fill() {
         val full = full()
-        val sdk = android.os.Build.VERSION.SDK_INT
-        if (sdk >= 28) window.attributes = window.attributes.apply {
-            layoutInDisplayCutoutMode = when {
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val how = window.attributes
+            how.layoutInDisplayCutoutMode = when {
                 !full -> WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
-                sdk >= 30 -> WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                android.os.Build.VERSION.SDK_INT >= 30 -> WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 else -> WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
+            window.attributes = how
         }
         WindowCompat.getInsetsController(window, web).apply {
-            systemBarsBehavior = if (full && sdk < 31) WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE else WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            systemBarsBehavior = if (full && android.os.Build.VERSION.SDK_INT < 31) WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE else WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
             if (full) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
         }
     }
