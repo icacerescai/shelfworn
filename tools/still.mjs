@@ -55,10 +55,15 @@ try {
     stage.canRest = () => true
     /** @type {{ rests: boolean, scroll: number }[]} */
     const asks = []
+    let stirs = false
     const { draw: counted } = stage
     stage.draw = (/** @type {any} */ cases, /** @type {any} */ view, /** @type {any} */ turned) => {
       asks.push({ rests: view.rests, scroll: cds.state.scroll })
       counted(cases, view, turned)
+      // The controls that come back as it stops ask for pictures for a moment more, also once the shelf could be drawn finer.
+      if (stirs || cds.state.scroll !== cds.state.goal) return
+      stirs = true
+      for (const ms of [0, 300]) setTimeout(() => document.getElementById('help')?.classList.toggle('stirs'), ms)
     }
     cds.state.scroll = cds.state.goal + 0.3
     cds.wake()

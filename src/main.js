@@ -1904,7 +1904,9 @@ function frame(/** @type {number} */ t) {
   calm = moving || turnsBehind || discs === 'changing' ? 0 : calm + 1
   stillSince = calm ? stillSince || t : 0
   // While a disc turns that picture goes on being drawn, in part: the processor's own graphics are late with it.
-  standing = calm > 0 && t - stillSince >= SETTLES && (discs === 'still' || !isModest(stage.card)) && mayRest()
+  // The controls that come back once it stops are drawn for a moment more, over the shelf as it was: it is drawn finer once, after
+  // them, and not with each of theirs. If it is finer already it stays so, or it would blur each time one of them goes.
+  standing = calm > 0 && t - stillSince >= SETTLES && (standing || !glass.changing()) && (discs === 'still' || !isModest(stage.card)) && mayRest()
   syncRoom()
   const from = performance.now()
   render(calm > 2)
