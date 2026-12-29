@@ -126,7 +126,9 @@ async function open(folder, finish, more = `sharp=${process.env.SHARP ?? 1}`) {
     const { cds } = /** @type {any} */ (window)
     const p = cds.placed().find((/** @type {any} */ a) => a.book?.out) ?? cds.placed()[cds.slots().indexOf(Math.round(cds.state.goal))]
     const { x, y } = p.book.box.max
-    const { from, right, up } = cds.stage.planeOf(p, { at: [0, -p.book.top, p.book.box.max.z], right: [1, 0, 0], up: [0, 1, 0] })
+    const [k, kUp] = [p.scale.x, p.scale.y]
+    const plane = cds.stage.planeOf(p, { at: [0, 0, 0.63], right: [k, 0, 0], up: [0, kUp, 0] })
+    const { from, right, up } = plane
     return [[-0.9, 0.9], [0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]].map(([u, v]) => { const w = from.z + right.z * u * x + up.z * v * y; return [(from.x + right.x * u * x + up.x * v * y) / w, (from.y + right.y * u * x + up.y * v * y) / w] })
   })
   return { app, page, ev, show, take, back, until, corners }

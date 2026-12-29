@@ -1212,7 +1212,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   function bookOf(it, pose, o = null) {
     const bent = Math.abs((o && bends.get(o)?.body) ?? 0) * it.box.max.x * 2
     return {
-      scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : bent > 0.05 ? it.box.clone().expandByVector(new Vector3(0, 0, bent)) : it.box, out: Boolean(o), top: it.object.metrics.height / 2 - 6.2,
+      scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : bent > 0.05 ? it.box.clone().expandByVector(new Vector3(0, 0, bent)) : it.box, out: Boolean(o),
       setWear: (much) => it.object.setWear(much),
       setView: (localEye, softPad) => it.object.setView(localEye, softPad),
       setFocus(much) {

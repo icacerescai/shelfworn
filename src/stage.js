@@ -64,7 +64,7 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {{ ink: Texture, vivid: [number, number, number], lit: { rect: Row | null, amount: number }[], mark: number }} List its lines that stand out: `lit`, three at most; `mark` underlines the third
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
  * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
- * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, top: number, out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `top`: how far its upper edge is over a case's; `out`: it is out of the row, over the rest
+ * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `out`: it is out of the row, over the rest
  * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number], out?: number }} Placed `out`: a case on its way to the hand, 1, or back to the shelf, 0: it is over the rest, which grows dark; `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
  */
 
@@ -1391,9 +1391,20 @@ export async function createStage(canvas, { light: modest = () => false, phone =
       const p = new Vector4(...v, w).applyMatrix4(caseMatrix).applyMatrix4(camera.projectionMatrix)
       return new Vector3(((p.x + p.w) / 2) * canvas.clientWidth, ((p.w - p.y) / 2) * canvas.clientHeight, p.w)
     }
-    // What stands on a case's edge stands on a volume's.
-    const from = seen(c.book ? [at[0], at[1] + c.book.top, at[2]] : at, 1)
-    return from.z > camera.near ? { from, right: seen(right, 0), up: seen(up, 0) } : null
+    if (!c.book) {
+      const from = seen(at, 1)
+      return from.z > camera.near ? { from, right: seen(right, 0), up: seen(up, 0) } : null
+    }
+    // What stands on a case's edge stands on a volume's, which is narrower, taller and thinner, and as far from it. Its own
+    // centimetres are smaller on the shelf: there they are a case's again.
+    const { max } = c.book.box
+    const [k, edge, own] = [c.scale ?? one, max, BOX.max].map((v) => v.toArray())
+    const smaller = (/** @type {number[]} */ v) => /** @type {[number, number, number]} */ (v.map((n, i) => n / k[i]))
+    const from = seen(/** @type {[number, number, number]} */ (at.map((n, i) => {
+      const inside = own[i] - Math.abs(n)
+      return Math.sign(n) * (edge[i] - (inside < 0 ? inside / k[i] : Math.min(inside / k[i], (inside / own[i]) * edge[i])))
+    })), 1)
+    return from.z > camera.near ? { from, right: seen(smaller(right), 0), up: seen(smaller(up), 0) } : null
   }
 
   /** The point of a case's own plane in the middle of the page: what is being looked at. Null when it is edge on. @param {Placed} c @returns {[number, number, number] | null} */
