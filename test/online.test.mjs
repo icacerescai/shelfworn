@@ -127,7 +127,7 @@ test('it is asked at their pace, saying who asks; silence and refusals are not a
   assert.deepEqual(await ask('release/?query=x'), { a: 1 })
   await ask('release/y')
   assert.deepEqual(calls.map((c) => c[0]), ['https://musicbrainz.org/ws/2/release/?query=x&fmt=json', 'https://musicbrainz.org/ws/2/release/y?fmt=json'])
-  assert.match(AGENT, /^Shelfworn\/\d+\.\d+\.\d+ \( https:\/\/shelfworn\.dev \)$/)
+  assert.match(AGENT, /^Shelfworn\/\d+\.\d+\.\d+(?:-trial)? \( https:\/\/shelfworn\.dev \)$/)
   assert.ok(calls.every((c) => c[1] === AGENT))
   assert.ok(waits[1] > 1000)
   assert.deepEqual(await picture(['https://coverartarchive.org/page', 'https://coverartarchive.org/front-1200']), JPEG)

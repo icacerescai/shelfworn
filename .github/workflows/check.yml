@@ -212,7 +212,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
         with: { electron: true }
@@ -223,7 +223,7 @@ jobs:
         run: |
           Move-Item -LiteralPath dist/Shelfworn-Setup.exe -Destination dist/Shelfworn-0.5.3-trial-Setup.exe
           Move-Item -LiteralPath dist/Shelfworn-Portable.exe -Destination dist/Shelfworn-0.5.3-trial-Portable.exe
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Shelfworn-0.5.3-trial-Windows
           path: |
@@ -239,7 +239,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
       - uses: ./.github/actions/gradle
@@ -248,7 +248,7 @@ jobs:
       - name: Unsigned trial package
         working-directory: android
         run: ./gradlew --console=plain :app:assembleTrial
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Shelfworn-0.5.3-trial-Android-unsigned
           path: android/app/build/outputs/apk/trial/*-unsigned.apk
