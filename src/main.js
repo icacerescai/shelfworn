@@ -1955,6 +1955,12 @@ function frame(/** @type {number} */ t) {
   touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats, thing: rows.album(Math.round(state.goal)) })
   if (!moving && document.title !== caption) document.title = caption
   const turnsBehind = lookBehind(dt)
+  // New buffers wipe the canvas: they are made before the picture, or the screen would be given an empty one. So slow that it stands
+  // still by itself: at once.
+  if (owed && (!moving || t - owed > 1000 || (owed < Infinity && lastWhole && t - lastWhole > 100))) {
+    owed = 0
+    fit()
+  }
   calm = moving || turnsBehind || discs === 'changing' ? 0 : calm + 1
   stillSince = calm ? stillSince || t : 0
   // While a disc turns that picture goes on being drawn, in part: the processor's own graphics are late with it.
@@ -1977,18 +1983,12 @@ function frame(/** @type {number} */ t) {
   // On a phone it is often the page that is late, with many cases to tell the card about: fewer pixels would only be uglier.
   worked = performance.now() - from
   if (handheld) makeReady()
-  // So slow that it stands still by itself: at once.
-  let emptied = false
-  if (owed && (!moving || t - owed > 1000 || (owed < Infinity && lastWhole && t - lastWhole > 100))) {
-    owed = 0
-    fit()
-    emptied = true // new buffers have no picture: one more, though all is still
-  }
   lastWhole = calm <= 2 && !standing ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
-  slowly = turnsBehind && !emptied && !moving && !letters && !turning && !stage.light() && !glass.changing()
+  const owes = owed > 0 && !moving // nothing else would ask for the picture that they come with
+  slowly = turnsBehind && !owes && !moving && !letters && !turning && !stage.light() && !glass.changing()
   if (slowly) lastWhole = 0 // it waits on purpose: it says nothing of the card
-  const more = (emptied || moving || letters || turnsBehind || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
+  const more = (owes || moving || letters || turnsBehind || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
   if (covered) behind(more)
   else if (more) next = requestAnimationFrame(frame)
   else {
