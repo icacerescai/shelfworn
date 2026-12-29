@@ -51,6 +51,8 @@ export const PARTS = {
     'node tools/screens.mjs',
     'node tools/phone.mjs',
     'node tools/returns.mjs',
+    // A telephone's page that started out of sight has its shelf once it is seen.
+    'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
     'node tools/comics/slow-book.mjs'
   ],
