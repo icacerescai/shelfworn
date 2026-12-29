@@ -35,6 +35,8 @@ export const PARTS = {
     'node tools/swipe.mjs',
     'node tools/opening.mjs',
     'node tools/signature-skip.mjs',
+    'node tools/signature-short.mjs',
+    'node tools/signature-return.mjs',
     'node tools/android.mjs --shots',
     'node tools/android-remote.mjs'
   ],

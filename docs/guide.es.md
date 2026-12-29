@@ -43,7 +43,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 | --- | --- |
 | **General** | El idioma, English o Español. *Carpetas de música*, con las búsquedas en internet, y *Carpetas de cómics y libros*. Los archivos que no se pudieron abrir, cuando hay. |
 | **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. *Fondo*: *Liso* o *Cuarto*, un cuarto fuera de foco detrás del estante que toma el color de la tapa que está adelante. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el celular saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
-| **Sonido** | *Sonidos al moverse* sí o no, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
+| **Sonido** | *Efectos de sonido* sí o no, los de la apertura y los de moverse, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
 | **Lectura** | La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tenés cómics o libros. |
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
 | **Actualizaciones** | *Buscar una versión nueva*, y *Buscar versiones nuevas una vez al día*, sí o no. |
