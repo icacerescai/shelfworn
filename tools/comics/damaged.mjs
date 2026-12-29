@@ -64,7 +64,7 @@ const see = (/** @type {string} */ who, /** @type {unknown} */ at, /** @type {Re
   console.log(`${good ? 'ok ' : 'BAD'} ${who}: ${at}`)
   if (!good) wrong.push(who)
 }
-const ASKS = /^the panel: .*(kept aside|unavailable)/
+const ASKS = /^the panel: .*settings could not be read/
 const add = async (/** @type {import('puppeteer-core').Page} */ page) => {
   await page.type('#path', reading)
   await page.keyboard.press('Enter')

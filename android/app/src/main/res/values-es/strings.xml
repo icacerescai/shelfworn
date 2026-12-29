@@ -1,7 +1,7 @@
 <resources>
     <string name="webview_update">Shelfworn necesita Android System WebView versión 111 o posterior.</string>
     <string name="update">Actualizar</string>
-    <string name="fell">Shelfworn se cerró varias veces seguidas. Tu colección, tus ajustes y tu lugar en cada tomo están guardados.</string>
+    <string name="fell">Shelfworn se cerró varias veces seguidas.</string>
     <string name="try_again">Probar de nuevo</string>
     <string name="close">Cerrar</string>
 </resources>

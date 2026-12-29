@@ -122,7 +122,6 @@ test('download offers Windows and Android, each with what it needs and how it is
   assert.match(SAYS.es.signing, /volver a solicitar la firma/i)
   assert.doesNotMatch(`${SAYS.en.signing} ${SAYS.es.signing}`, /signpath|approv|aprue/i)
   const html = await read('index.html')
-  assert.ok(html.includes('<div id="keys"></div>'), 'keys dialog holds grouped sections')
   assert.doesNotMatch(html, /tray is still empty/i)
 })
 

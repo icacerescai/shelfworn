@@ -293,7 +293,7 @@ async function look(phone) {
     await act('back')
     await until("s.holds === 'hand' && s.out?.phase === 'held'")
     await toShelf()
-    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#languages [lang=es]')).click())
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=language] [data-key=es]')).click())
     hold()
     await take()
     await act('open')

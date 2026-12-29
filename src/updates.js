@@ -13,13 +13,13 @@
 export const WORDS = {
   en: {
     ask: 'Shelfworn {version} is ready. Update now?',
-    ask_sub: 'It downloads {size} MB, closes and opens again. Your folders, discs, covers and places stay as they are.',
-    ask_sub_phone: 'It downloads {size} MB, and Android asks you to confirm. Your folders, discs, covers and places stay as they are.',
-    ask_sub_here: 'It is already downloaded. Your folders, discs, covers and places stay as they are.',
+    ask_sub: 'It is {size} MB. Shelfworn closes and opens again.',
+    ask_sub_phone: 'It is {size} MB.',
+    ask_sub_here: 'It is already downloaded.',
     yes: 'Update',
     no: 'Not now',
     allow: 'Android has to let Shelfworn install it',
-    allow_sub: 'It asks for it once. Turn on the switch of the next screen and come back: the rest goes on by itself.',
+    allow_sub: 'Turn on the switch of the next screen and come back.',
     go_on: 'Continue',
     hide: 'Hide',
     close: 'Close',
@@ -29,31 +29,30 @@ export const WORDS = {
     found: 'Update to Shelfworn {version}',
     downloading: 'Downloading Shelfworn {version}: {percent}%',
     ready: 'Shelfworn {version} is downloaded',
-    waits: 'It updates once the music stops and the book is closed.',
+    waits: 'It updates when the music stops and the book is closed.',
     installing: 'Updating…',
-    installing_sub: 'Shelfworn closes and opens again by itself.',
     daily: 'Look for new versions once a day',
     on: 'On',
     off: 'Off',
-    away: 'There is no answer. Check the connection and try again.',
-    refused: 'What came is not signed by whoever makes Shelfworn. Nothing was downloaded.',
-    older: 'The list of versions that came is an old one. Try again later.',
-    broken: 'The file that came is not the one that was published. It was deleted.',
-    certificate: 'That file is not signed by whoever signed this Shelfworn. It was deleted.',
+    away: 'No answer. Check the connection and try again.',
+    refused: 'It is not signed by whoever makes Shelfworn. Nothing was downloaded.',
+    older: 'The list of versions is an old one. Try again later.',
+    broken: 'The file is not the one that was published. It was deleted.',
+    certificate: 'The file is not signed by whoever makes Shelfworn. It was deleted.',
     room: 'There is not enough room to download it.',
-    launcher: 'Close Shelfworn, open it from its own file, Shelfworn-Portable.exe, and try again.',
-    failed: 'It could not be updated. Shelfworn is as it was.',
-    unfinished: 'The last update did not finish. Shelfworn is as it was.'
+    launcher: 'Open Shelfworn from Shelfworn-Portable.exe and try again.',
+    failed: 'It could not be updated. Try again.',
+    unfinished: 'The last update did not finish. Try again.'
   },
   es: {
     ask: 'Shelfworn {version} está lista. ¿Actualizar ahora?',
-    ask_sub: 'Descarga {size} MB, se cierra y se abre de nuevo. Tus carpetas, discos, tapas y lugares quedan como están.',
-    ask_sub_phone: 'Descarga {size} MB, y Android te pide que confirmes. Tus carpetas, discos, tapas y lugares quedan como están.',
-    ask_sub_here: 'Ya está descargada. Tus carpetas, discos, tapas y lugares quedan como están.',
+    ask_sub: 'Son {size} MB. Shelfworn se cierra y se abre de nuevo.',
+    ask_sub_phone: 'Son {size} MB.',
+    ask_sub_here: 'Ya está descargada.',
     yes: 'Actualizar',
     no: 'Ahora no',
     allow: 'Android tiene que permitir que Shelfworn la instale',
-    allow_sub: 'Lo pide una sola vez. Activá el interruptor de la pantalla que sigue y volvé: el resto sigue solo.',
+    allow_sub: 'Activá el interruptor de la pantalla que sigue y volvé.',
     go_on: 'Continuar',
     hide: 'Ocultar',
     close: 'Cerrar',
@@ -63,21 +62,20 @@ export const WORDS = {
     found: 'Actualizar a Shelfworn {version}',
     downloading: 'Descargando Shelfworn {version}: {percent} %',
     ready: 'Shelfworn {version} está descargada',
-    waits: 'Se actualiza cuando para la música y se cierra el libro.',
+    waits: 'Se actualiza al parar la música y cerrar el libro.',
     installing: 'Actualizando…',
-    installing_sub: 'Shelfworn se cierra y se abre de nuevo sola.',
     daily: 'Buscar versiones nuevas una vez al día',
     on: 'Sí',
     off: 'No',
     away: 'No hay respuesta. Revisá la conexión y probá de nuevo.',
-    refused: 'Lo que llegó no está firmado por quien hace Shelfworn. No se descargó nada.',
-    older: 'La lista de versiones que llegó es vieja. Probá de nuevo más tarde.',
-    broken: 'El archivo que llegó no es el que se publicó. Se borró.',
-    certificate: 'Ese archivo no lo firmó quien firmó este Shelfworn. Se borró.',
+    refused: 'No está firmada por quien hace Shelfworn. No se descargó nada.',
+    older: 'La lista de versiones es vieja. Probá de nuevo más tarde.',
+    broken: 'El archivo no es el que se publicó. Se borró.',
+    certificate: 'El archivo no está firmado por quien hace Shelfworn. Se borró.',
     room: 'No hay lugar para descargarla.',
-    launcher: 'Cerrá Shelfworn, abrilo desde su propio archivo, Shelfworn-Portable.exe, y probá de nuevo.',
-    failed: 'No se pudo actualizar. Shelfworn quedó como estaba.',
-    unfinished: 'La última actualización no terminó. Shelfworn quedó como estaba.'
+    launcher: 'Abrí Shelfworn desde Shelfworn-Portable.exe y probá de nuevo.',
+    failed: 'No se pudo actualizar. Probá de nuevo.',
+    unfinished: 'La última actualización no terminó. Probá de nuevo.'
   }
 }
 const filled = (/** @type {string} */ text, /** @type {Record<string, unknown>} */ of) => text.replace(/\{(\w+)\}/g, (_, key) => String(of[key]))
@@ -110,7 +108,7 @@ export function cardOf(state, language, phone = false) {
     case 'downloading': return { title: rowOf(state, language).title, sub: '', share: state.got / state.size, yes: null, no: [w.hide, null] }
     case 'ready': return state.ask ? { title: filled(w.ask, state), sub: w.ask_sub_here, share: null, yes: [w.yes, 'install'], no: [w.no, 'skip'] } : { title: filled(w.ready, state), sub: w.waits, share: null, yes: null, no: [w.close, null] }
     case 'allow': return { title: w.allow, sub: w.allow_sub, share: null, yes: [w.go_on, 'allow'], no: [w.no, 'skip'] }
-    case 'installing': return { title: w.installing, sub: phone ? '' : w.installing_sub, share: null, yes: null, no: null }
+    case 'installing': return { title: w.installing, sub: '', share: null, yes: null, no: null }
     case 'trouble': return { title: w[state.what], sub: '', share: null, yes: null, no: [w.close, null] }
     default: return null
   }

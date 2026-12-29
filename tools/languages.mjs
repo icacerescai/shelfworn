@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { WORDS } from '../src/words.js'
+import { ORDERS } from '../src/order.js'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
 
@@ -17,13 +18,18 @@ for (const [i, album] of collection.albums.entries()) {
   if (i % 3 === 1) album.year = null
 }
 const { page, close } = await openPage({ width: 640, height: 400, gpu: Boolean(values.gpu), query: 'sharp=0.2', collection })
+// A word is said for a second, and without a card one change of language takes longer: here it stays.
+await page.evaluateOnNewDocument(() => {
+  const later = window.setTimeout
+  window.setTimeout = /** @type {any} */ ((/** @type {() => void} */ act, /** @type {number} */ ms) => later(act, ms === 1000 ? 60000 : ms))
+})
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const other = (/** @type {Language} */ l) => /** @type {Language} */ (l === 'en' ? 'es' : 'en')
 
 /** What each element says or is called. */
 const texts = () => page.evaluate(() => {
   const out = [document.title]
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (n) => (n.parentElement?.closest('script, kbd, #languages') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT))
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (n) => (n.parentElement?.closest('script, kbd, [data-set=language]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT))
   while (walk.nextNode()) out.push(walk.currentNode.textContent?.trim() ?? '')
   for (const e of document.querySelectorAll('[aria-label], [title], [placeholder]')) for (const name of ['aria-label', 'title', 'placeholder']) out.push(e.getAttribute(name) ?? '')
   return out.filter(Boolean)
@@ -35,14 +41,10 @@ async function strangers(language) {
   const decade = language === 'en' ? /^Años \d+$/ : /^\d{4}s$/
   return (await texts()).filter((t) => decade.test(t) || theirs.some((w) => t === w || t.endsWith(`: ${w}`)))
 }
-/** As a person does it, in the help; and looks at the next picture. @param {Language} language */
+/** With the button of Settings; and looks at the next picture. @param {Language} language */
 async function choose(language) {
   await page.evaluate((language) => {
-    const help = /** @type {HTMLDialogElement} */ (document.getElementById('help'))
-    help.showModal()
-    const button = /** @type {HTMLElement} */ (help.querySelector(`#languages [lang=${language}]`))
-    button.click()
-    help.close()
+    /** @type {HTMLElement} */ (document.querySelector(`#settings [data-set=language] [data-key=${language}]`)).click()
   }, language)
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 }
@@ -75,12 +77,13 @@ try {
       const before = await note()
       assert.ok(before, `${what}: nothing was said`)
       await choose(to)
+      for (const end = Date.now() + 8000; Date.now() < end && (await strangers(to)).length;) await new Promise((done) => setTimeout(done, 200)) // a guide on its way out
       assert.deepEqual(await strangers(to), [], `${what}, from ${from} to ${to}`)
       assert.notEqual(await note(), '', what)
       await choose(from)
       assert.equal(await note(), before, `${what}: and back`)
     }
-    for (const order of ['artist', 'album', 'year']) await said(`the order, ${order}`, () => page.keyboard.press('s'))
+    for (const order of ORDERS) await said(`the order after ${order}`, () => page.keyboard.press('s')) // all round, to the year again
     step(`${from} to ${to}: the order, the guides, the views, the help and what is read aloud`)
     const groups = new Set()
     for (let n = 0; n < 12 && !groups.has(WORDS[from].no_year); n++) {

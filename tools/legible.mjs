@@ -57,7 +57,7 @@ async function collection(over) {
 const linear = Float64Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4))
 
 const STILL = '*, *::before, *::after { transition: none !important; animation: none !important }'
-const READ = '#views button, #more, #close-up button, #note, #menu, #help'
+const READ = '#views button, #more, #close-up button, #note, #menu, #settings'
 const CONTROLS = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, dialog'
 /** Only the picture and the glass on it, and only the picture. */
 const GLASS_ONLY = `${STILL} #guides, :is(${CONTROLS}) * { opacity: 0 !important } :is(${CONTROLS}) { outline: none !important; box-shadow: none !important; -webkit-text-fill-color: transparent !important }`
@@ -121,7 +121,7 @@ async function outside(page) {
  */
 async function contrast(page) {
   await set(page, STILL) // the same moment in both, also when the discs are on their way
-  const boxes = await page.evaluate(() => [...document.querySelectorAll('#views button, #more, #close-up button, #note.on, #menu .sounds, #menu .time, #menu button, #menu input, #help :is(h1, p, dt, dd, button)')].flatMap((e) => {
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('#views button, #more, #close-up button, #note.on, #menu .sounds, #menu .time, #menu button, #menu input, #settings :is(h2, dt, dd, button)')].flatMap((e) => {
     if (e.closest('[disabled]') || !e.checkVisibility({ opacityProperty: true })) return []
     /** @type {{ says: string, kind: 'text' | 'icon', x: number, y: number, width: number, height: number }[]} */
     const all = []
@@ -244,10 +244,10 @@ for (const over of values.over.split(',')) {
       await page.keyboard.press('Escape')
       await wait(500)
       if (scene === 'case') continue
-      await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('help')).showModal())
+      await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('controls'))
       await wait(500)
       await keep('view and keys')
-      await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('help')).close())
+      await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
     }
   } finally {
     await close()

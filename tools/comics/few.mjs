@@ -139,7 +139,7 @@ try {
     const { page } = app
     const hint = () => page.evaluate(() => (/** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden ? '' : document.querySelector('#tutorial .tut-msg')?.textContent ?? ''))
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.tutorial.active(), { timeout: 15000 })
-    await check('phone: with the discs, the first hint is the one it was', async () => assert.equal(await hint(), 'Drag to browse your discs'))
+    await check('phone: with the discs, the first hint is the one it was', async () => assert.equal(await hint(), 'Drag to browse'))
     await page.evaluate(() => {
       const click = (/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click()
       click('[data-set=comicFolders]')

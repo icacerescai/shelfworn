@@ -6,7 +6,7 @@
 import { ROOM } from './shaders.js'
 import { isLight, LINE, onTheme, PANEL, parts } from './theme.js'
 
-const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise, #note, dialog:not(#help):not(#menu)'
+const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
@@ -14,7 +14,7 @@ const SETTLES = 400 // milliseconds a piece can take to come, go or change
 /** How wide the edge is, in the page's pixels; how far it takes what is behind, in edges; how much of the room it gives back. */
 const [DEEP, BEND, SHINE] = [5, 1.5, 1.2]
 /** How much light the middle keeps: of a few words over the discs, and of a panel full of them. */
-const SMOKE = { light: { bar: 0.8, panel: 0.93 }, dark: { bar: 0.48, panel: 0.5 } }
+const SMOKE = { light: 0.8, dark: 0.48 }
 /** A colour of the page as the card writes it. @param {string} css */
 const flat = (css) => `vec3(${parts(css).map((v) => v.toFixed(4)).join(', ')})`
 
@@ -170,7 +170,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       const there = (visibility === 'hidden' ? 0 : Number(opacity)) * (e.parentElement?.id === 'close-up' ? Number(getComputedStyle(e.parentElement).opacity) : 1)
       if (there < 0.004) return []
       const [w, h] = [(r.width / 2) * k, (r.height / 2) * k]
-      return { x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE[isLight() ? 'light' : 'dark'][e instanceof HTMLDialogElement ? 'panel' : 'bar'] }
+      return { x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE[isLight() ? 'light' : 'dark'] }
     })
     return { pieces, at: performance.now() }
   }

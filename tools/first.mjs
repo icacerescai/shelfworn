@@ -126,7 +126,7 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 500))
   await page.keyboard.press('?')
   await picture('7-help')
-  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#to-music')).click()) // as the menu does
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()) // as the menu does
   await page.waitForSelector('#music[open] #again:not([disabled])')
   await page.click('#choose')
   await page.waitForFunction(() => document.querySelectorAll('#folders label').length === 2)
@@ -145,7 +145,7 @@ try {
   await page.waitForFunction(() => document.getElementById('fresh') && /** @type {any} */ (window).cds?.ready() && !document.querySelector('#music[open]'), { timeout: 60000 })
   await page.waitForFunction(() => /Elsewhere is not connected/.test(document.getElementById('note')?.textContent ?? ''))
   await page.keyboard.press('?')
-  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#to-music')).click()) // as the menu does
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()) // as the menu does
   await page.waitForFunction(() => document.querySelectorAll('#folders small.wrong').length === 2)
   await picture('9-wrong')
   step('folders are added by choosing or by writing, and each says what is wrong with it')
@@ -191,8 +191,8 @@ try {
   await late.page.evaluate(() => /** @type {any} */ (window).cds?.freeze(false))
   await late.page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 30000 })
   assert.notEqual(slow.status().phase, 'ready')
-  await late.page.waitForFunction(() => /^Reading your music: \d+ %$/.test(document.getElementById('fresh')?.textContent ?? ''), { timeout: 10000 })
-  await late.page.waitForFunction(() => document.getElementById('fresh')?.textContent === 'Your collection has changed · Show it', { timeout: 40000 })
+  await late.page.waitForFunction(() => /^Reading your music: \d+ ?%$/.test(document.getElementById('fresh')?.textContent ?? ''), { timeout: 10000 })
+  await late.page.waitForFunction(() => document.getElementById('fresh')?.textContent === 'Show the changes', { timeout: 40000 })
   step('while a slow disk is read the discs can be looked at, and it says when there is more to show')
 } finally {
   await late.close()

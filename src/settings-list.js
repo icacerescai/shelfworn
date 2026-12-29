@@ -12,7 +12,7 @@ import { pct } from './parts.js'
 /**
  * What a row is drawn and asked with. `pad`: how a controller is used, or nothing without one; `updates`: somebody brings new versions;
  * `fingers`: it is used without a mouse; `keyboard`: there is one.
- * @typedef {{ now: import('./menu.js').Now, words: import('./menu.js').Words, page: import('./menu.js').Page, pad: string, updates: boolean, fingers: boolean, keyboard: boolean }} At
+ * @typedef {{ now: import('./menu.js').Now, words: import('./menu.js').Words, page: import('./menu.js').Page, pad: boolean, updates: boolean, fingers: boolean, keyboard: boolean }} At
  * @typedef {(at: At) => string} Says
  * @typedef {{ id: string, name: Says, hint?: Says, shown?: (at: At) => boolean }} Named `hint`: a smaller line under its name
  * @typedef {Named & { kind: 'choice', options: readonly string[], says: (at: At, option: string) => string, value: (at: At) => string, set: (at: At, option: string) => void }} Choice one of a few
@@ -22,10 +22,11 @@ import { pct } from './parts.js'
  * @typedef {Named & { kind: 'action', act: (at: At) => void }} Action
  * @typedef {Named & { kind: 'link', href: (at: At) => string }} Link a page outside, in the browser
  * @typedef {Named & { kind: 'page', rows: Row[] }} Deeper more rows, one step further in
+ * @typedef {Named & { kind: 'held', act: (at: At) => void }} Held a page that is a panel of others: `act` asks for it
  * @typedef {Named & { kind: 'text' }} Text only to be read
  * @typedef {Named & { kind: 'fact', says: Says }} Fact a name and what it is
  * @typedef {{ kind: 'own', id: string, shown?: (at: At) => boolean }} Own drawn by whoever makes it
- * @typedef {Choice | Switch | Slider | Steps | Action | Link | Deeper | Text | Fact | Own} Row
+ * @typedef {Choice | Switch | Slider | Steps | Action | Link | Deeper | Text | Fact | Held | Own} Row
  * @typedef {{ title?: Says, rows: Row[] }} Group
  * @typedef {{ id: 'general' | 'appearance' | 'sound' | 'reading' | 'controls' | 'updates' | 'support' | 'about', icon: string, groups: Group[] }} Section
  */
@@ -47,7 +48,7 @@ const VIDEO_SAYS = {
 }
 
 const video = KEYS.map(/** @returns {Choice} */ (key) => ({
-  kind: 'choice', id: key, name: word(`video_${key}`), hint: word(`video_${key}_hint`),
+  kind: 'choice', id: key, name: word(`video_${key}`),
   options: CHOICES[key].map(String), says: (at, v) => (VIDEO_SAYS[key] ?? ((at, v) => word(`video_${v}`)(at)))(at, v),
   value: ({ now }) => String(now.video.values[key]),
   set: ({ page }, v) => page.video.set(key, typeof CHOICES[key][0] === 'number' ? Number(v) : v),
@@ -76,15 +77,16 @@ export const SECTIONS = [
     { rows: [{ kind: 'choice', id: 'language', name: word('language'), options: ['en', 'es'], says: (_, to) => (to === 'en' ? 'English' : 'Español'), value: ({ now }) => now.language, set: ({ page }, to) => page.speak(to), shown: ({ now }) => now.speaks !== false }] },
     { rows: [
       { kind: 'action', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), act: ({ page }) => page.act.unopened(), shown: ({ now }) => Boolean(now.unopened) },
-      { kind: 'action', id: 'folders', name: (at) => (has('music')(at) ? at.words.menu_folders : at.words.add_music), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders },
-      { kind: 'action', id: 'comicFolders', name: (at) => (has('comics', 'books')(at) ? at.words.menu_comic_folders : at.words.add_comics), act: ({ page }) => page.act.comicFolders(), shown: ({ now }) => Boolean(now.comics) }
-    ] }
+      { kind: 'held', id: 'folders', name: (at) => (has('music')(at) ? at.words.menu_folders : at.words.add_music), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders },
+      { kind: 'held', id: 'comicFolders', name: (at) => (has('comics', 'books')(at) ? at.words.menu_comic_folders : at.words.add_comics), act: ({ page }) => page.act.comicFolders(), shown: ({ now }) => Boolean(now.comics) }
+    ] },
+    { rows: [{ kind: 'action', id: 'forgetUses', name: word('forget_uses'), hint: word('forget_uses_hint'), act: ({ page }) => page.act.forgetUses() }] }
   ] },
   { id: 'appearance', icon: 'look', groups: [
     { rows: looks },
     { rows: [
       { kind: 'choice', id: 'skin', name: word('menu_case_style'), options: SKINS, says: ({ words }, skin) => /** @type {Record<string, string>} */ (words)[`skin_${skin}`], value: getSkin, set: ({ page }, skin) => page.skin?.(skin), shown: has('music') },
-      { kind: 'switch', id: 'worn', name: word('set_worn'), hint: word('set_worn_hint'), value: (at) => worn(at).on, set: (at, on) => at.page.wear?.({ ...worn(at), on }) },
+      { kind: 'switch', id: 'worn', name: word('set_worn'), value: (at) => worn(at).on, set: (at, on) => at.page.wear?.({ ...worn(at), on }) },
       { kind: 'slider', id: 'wornLevel', step: 0.5, name: word('menu_worn_level'), value: (at) => worn(at).level, set: (at, level) => at.page.wear?.({ ...worn(at), level }), says: (at) => word(`worn_${worn(at).level * 2}`)(at), off: (at) => !worn(at).on }
     ] },
     { rows: [
@@ -101,9 +103,9 @@ export const SECTIONS = [
       {
         kind: 'choice', id: 'preset', name: word('menu_video_quality'), options: ['auto', ...NAMES], says: ({ words }, preset) => /** @type {Record<string, string>} */ (words)[`video_${preset}`],
         value: ({ now }) => now.video.preset, set: ({ page }, preset) => page.video.choose(/** @type {'auto'} */ (preset)),
-        hint: ({ now: { video }, words }) => (video.preset === 'custom' ? words.video_custom : video.preset !== 'auto' || !video.shape ? '' : video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${video.picked}`)]) : words.video_waiting)
+        hint: ({ now: { video }, words }) => (video.preset === 'custom' ? words.video_custom : video.preset !== 'auto' || !video.shape ? '' : video.picked ? words.video_picked.replace('{preset}', words[/** @type {'video_low'} */ (`video_${video.picked}`)]) : '')
       },
-      { kind: 'page', id: 'fine', name: word('menu_fine_video'), hint: word('menu_fine_video_sub'), rows: video }
+      { kind: 'page', id: 'fine', name: word('menu_fine_video'), rows: video }
     ] }
   ] },
   { id: 'sound', icon: 'loud', groups: [{ rows: [
@@ -125,18 +127,16 @@ export const SECTIONS = [
     ] }
   ] },
   { id: 'controls', icon: 'keys', groups: [
-    { rows: [{ kind: 'action', id: 'tutorial', name: word('menu_guide'), hint: word('menu_guide_sub'), act: ({ page }) => page.act.tutorial(), shown: ({ now }) => now.guide !== false }] },
+    { rows: [{ kind: 'action', id: 'tutorial', name: word('menu_guide'), act: ({ page }) => page.act.tutorial(), shown: ({ now }) => now.guide !== false }] },
     { rows: [
-      { kind: 'text', id: 'how', name: word('help_how') },
-      { kind: 'text', id: 'pad', name: ({ pad }) => pad, shown: ({ pad }) => Boolean(pad) },
-      { kind: 'text', id: 'views', name: word('help_view_descriptions') }
+      { kind: 'text', id: 'how', name: word('help_how') }
     ] },
+    { rows: [{ kind: 'own', id: 'pad', shown: ({ pad }) => pad }] },
     { rows: [{ kind: 'own', id: 'gestures', shown: ({ fingers }) => fingers }] },
     { rows: [{ kind: 'own', id: 'keys', shown: ({ keyboard }) => keyboard }] }
   ] },
   { id: 'updates', icon: 'update', groups: [{ rows: [{ kind: 'own', id: 'updates', shown: ({ updates }) => updates }] }] },
   { id: 'support', icon: 'support', groups: [{ rows: [
-    { kind: 'text', id: 'supportSays', name: word('set_support_says') },
     { kind: 'link', id: 'support', name: word('menu_support_row'), href: () => SUPPORT }
   ] }] },
   { id: 'about', icon: 'about', groups: [
