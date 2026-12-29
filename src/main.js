@@ -2002,7 +2002,7 @@ function controls() {
   die?.setAttribute('aria-label', picks)
   die?.setAttribute('title', picks)
   // It chooses from the shelf: with something out of it there is nothing to choose.
-  die?.toggleAttribute('hidden', !things().length || Boolean(c || volume))
+  die?.toggleAttribute('hidden', !things().length || Boolean(c || comics?.holds()))
   const mine = now.playing && now.albumId === c?.album.id
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
