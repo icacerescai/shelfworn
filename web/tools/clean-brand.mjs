@@ -2,6 +2,7 @@
 // Renders clean 0.5.0 brand share cards (1200x630), social covers, the light brand study, and the text-free README picture
 // using Shelfworn's real 3D stage (src/stage.js), real CD jewel case model (/models/case.glb),
 // real 3D volumes (src/volume/), real wear (src/worn.js), made-up covers, and real vector wordmark.
+import '../../tools/own-folder.mjs'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

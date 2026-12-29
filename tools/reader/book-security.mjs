@@ -1,4 +1,5 @@
 // Headless browser regression for both reader layers and both platform CSPs.
+import '../own-folder.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'

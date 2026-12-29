@@ -1,5 +1,6 @@
 // A browser for the tools: the installed Chrome, hidden, with a profile of its own, on a server of
 // its own. Nothing here touches the person's browser or plays a sound.
+import './own-folder.mjs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

@@ -1,6 +1,7 @@
 // node web/tools/edge.mjs: in a real Edge, in full screen on the largest screen there is, what is at the top answers a
 // click, and with F11 it is lower than Edge's own bar, which comes over the page when the mouse goes up there. It is on a
 // Windows desktop nobody sees: edge.py. Needs Windows and Python.
+import '../../tools/own-folder.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'

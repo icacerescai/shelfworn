@@ -3,6 +3,7 @@
 // and stop at the first that fails. A new part is also named in the matrix of the job `page` of check.yml.
 //
 //   node tools/page-checks.mjs keys
+import './own-folder.mjs'
 import { spawnSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'

@@ -1,4 +1,5 @@
 // The trial page in the installed Chrome, hidden and without the graphics card, with fingers that Chrome takes for real.
+import '../own-folder.mjs'
 import { spawnSync } from 'node:child_process'
 import { mkdtemp, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

@@ -4,6 +4,7 @@
 // pictures; only what is sure to be wrong makes it fail. On an emulator with root, with nothing of value on it.
 //
 //   node tools/android-qa.mjs <app.apk> --part shuffle | book | folders | low | sound | bars | full
+import './own-folder.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'

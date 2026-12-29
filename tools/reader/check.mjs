@@ -1,6 +1,7 @@
 // node tools/reader/check.mjs [left|right|phone|desk|fresh|kept|own ...] [--late 1400]: the built trial page, tried with real touch
 // events, keys and a made-up controller. One hidden Chrome at a time, without the graphics card. With --late, while
 // pages go by along the fore-edge the browser draws so many milliseconds later each time, as on a machine that stalls.
+import '../own-folder.mjs'
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
