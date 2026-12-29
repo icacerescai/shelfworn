@@ -134,6 +134,14 @@ test('a page of a PDF that cannot be drawn is the only one that fails', { timeou
   assert.equal(openings, before, 'what it lacks is looked for once')
 })
 
+test('a PDF whose pages are all broken has none to show, and not a blank one', { timeout: 60000 }, async () => {
+  answer = whole
+  file = Buffer.from(SOUND.toString('latin1').replace(/<< \/Type \/Page \/Parent[^\n]*/g, (page) => 'x'.repeat(page.length)), 'latin1')
+  const pdf = open()
+  for (const n of [0, 1, FAR]) assert.equal(await comes(pdf.picture(n)), 'no page', `page ${n + 1}`)
+  assert.equal(await comes(renderSinglePdfPage('made-up', 0)), 'no page', 'the cover')
+})
+
 test('a PDF is opened once for its cover, for the page it opens at and for its reader, and that page is drawn once', { timeout: 60000 }, async () => {
   answer = whole
   const before = openings
