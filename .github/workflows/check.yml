@@ -136,6 +136,7 @@ jobs:
       - run: node tools/fallen.mjs
       - run: node tools/controller-first.mjs
       - run: node tools/controller-electron.mjs
+      - run: node tools/escape-electron.mjs
       - run: node tools/video-electron-all.mjs --software
 
   upgrade:

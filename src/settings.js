@@ -274,9 +274,8 @@ export function createSettings(panel, page) {
   }
   back.addEventListener('click', goBack)
   close.addEventListener('click', () => panel.close())
-  // With two columns Escape closes it at once; Android's back and a controller's go one step, as everything does with one.
   panel.addEventListener('cancel', (event) => {
-    if ((narrow.matches || !event.isTrusted) && goBack()) event.preventDefault()
+    if (goBack()) event.preventDefault()
   })
   panel.addEventListener('click', (e) => {
     const box = panel.getBoundingClientRect()

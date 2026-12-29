@@ -137,12 +137,15 @@ try {
   step('+ and - zoom, 0 and Escape go back to the normal size')
 
   await press('Escape')
+  s = await until((s) => s.chosen?.open === 0, 'Escape closes the lid')
+  assert.ok(s.chosen, 'and the case stays')
+  await press('Escape')
   await until((s) => !s.chosen, 'back')
   await press('ArrowRight', 'ArrowRight', 'ArrowRight')
   await until((s) => s.goal === 4, 'away')
   await press('n')
   await until((s) => s.goal === 1, 'L goes to the disc that sounds')
-  step('Escape goes back, and N finds the disc that sounds')
+  step('Escape closes the lid and then goes back, and N finds the disc that sounds')
 
   const last = (await page.evaluate(() => /** @type {any} */ (window).cds.albums.length)) - 1
   const front = (/** @type {number} */ goal) => ((goal % (last + 1)) + last + 1) % (last + 1)
@@ -205,7 +208,7 @@ try {
     await until((s) => Boolean(s.chosen?.list), `${view}: it comes close`)
     await press('Enter')
     await until((s) => s.chosen?.open === 1, `${view}: it opens`)
-    await press('Escape')
+    await press('Escape', 'Escape')
     s = await until((s) => !s.chosen, `${view}: back`)
     assert.ok(s.view === view && s.goal === from + 1, `${view}: back where it was`)
     assert.ok(s.now.playing, `${view}: the music goes on`)

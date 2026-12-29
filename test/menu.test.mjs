@@ -306,10 +306,11 @@ for (const narrow of [false, true]) test(`from the menu to Settings, further in 
     assert.equal(h.row('tutorial').hidden, true)
     settings.close()
 
-    // Escape on the PC closes it at once, from further in too.
+    // Escape goes one step as well, from further in too.
     settings.open('appearance')
     h.row('fine').click()
-    assert.equal(cancel(true), !narrow)
+    assert.equal(cancel(true), false)
+    assert.equal(place(), 'appearance')
   } finally {
     h.restore()
   }

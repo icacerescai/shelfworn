@@ -3183,13 +3183,11 @@ const browse = (/** @type {1 | -1} */ by) => {
 }
 /** One step back: what is wrong and in sight is closed, then out of the zoom, then the lid, then to the shelf, then the tutorial is skipped. @returns {boolean} whether there was one */
 function stepBack() {
-  if (stopPick()) return true
-  if (comics?.back()) return true
-  if (notices.close()) return true
-  if (state.chosen?.opening && zoom.toZ <= 1) toggleLid()
-  else if (state.chosen || zoom.toZ > 1) KEY.Escape.act()
-  else if (tutorial.skip()) return true
-  else return false
+  if (stopPick() || comics?.back() || notices.close()) return true
+  if (zoom.toZ > 1) zoomRest()
+  else if (state.chosen?.opening) toggleLid()
+  else if (state.chosen) leave()
+  else return tutorial.skip()
   return true
 }
 const turn = (/** @type {number} */ yaw, /** @type {number} */ pitch) => {
@@ -3201,8 +3199,23 @@ const turn = (/** @type {number} */ yaw, /** @type {number} */ pitch) => {
   else Object.assign(c, yaw ? { dyaw: yaw } : { dpitch: pitch })
 }
 
-/** Android's own way to take the whole screen, where the page cannot ask for it: android/web/hello.js. */
-const ownFull = /** @type {{ shelfworn?: { full?: { on: boolean, turn: () => void } | null } }} */ (globalThis).shelfworn?.full ?? null
+/**
+ * The whole screen as each place gives it. Android and the program have their own way, and there Escape means nothing to it. A
+ * browser leaves it with Escape: some let the page have that key while it is pressed, and only leave if it is held.
+ */
+const ownFull = /** @type {{ shelfworn?: { full?: { on?: boolean, turn: () => void, listen?: (hear: (on: boolean) => void) => void } | null } }} */ (globalThis).shelfworn?.full ?? null
+let filled = false
+ownFull?.listen?.((on) => {
+  filled = on
+  document.dispatchEvent(new Event('fullscreenchange'))
+})
+async function turnFull() {
+  if (ownFull) return ownFull.turn()
+  if (document.fullscreenElement) return document.exitFullscreen()
+  await document.documentElement.requestFullscreen()
+  // Only the page on top may ask, and on the website the shelf is inside one.
+  await /** @type {any} */ (window.top ?? window).navigator.keyboard?.lock?.(['Escape'])
+}
 
 /**
  * The keys, by what they write and not by where they are, so they work on any keyboard.
@@ -3223,11 +3236,7 @@ const KEY = {
   'Ctrl ArrowUp': { act: () => moveZoom(0, -0.3, true), held: true },
   'Ctrl ArrowDown': { act: () => moveZoom(0, 0.3, true), held: true },
   Enter: { act: enter },
-  Escape: {
-    act() {
-      if (!stopPick() && !notices.close()) zoom.toZ > 1 ? zoomRest() : state.chosen ? leave() : tutorial.skip()
-    }
-  },
+  Escape: { act: () => void stepBack() },
   r: { act: () => void surprise() },
   x: { act: nextShuffle },
   '+': { act: () => zoomKey(1.25), held: true },
@@ -3261,7 +3270,7 @@ const KEY = {
       remember('guides', guides.on ? 'on' : 'off')
     }
   },
-  f: { act: () => void (ownFull ? ownFull.turn() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) },
+  f: { act: () => void turnFull().catch(() => {}) },
   '?': {
     act() {
       touches.did('button')
@@ -3443,7 +3452,7 @@ const panels = {
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull?.on ?? Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }

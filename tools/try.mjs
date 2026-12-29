@@ -185,6 +185,7 @@ try {
   step('a drag turns the case without closing it')
 
   await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
   await rest()
   s = await look()
   assert.equal(s.chosen, null)
@@ -368,6 +369,7 @@ try {
   assert.deepEqual([b.z, b.x, b.y, b.open], [1, 0, 0, 1])
   step('Escape goes back to the middle, with the case still open')
 
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await wait(500)
   await page.keyboard.press('6')
