@@ -53,6 +53,7 @@ import { createTouchGestures, pullScale } from './touch-gestures.js'
 import { listLayout, rowAt, rowAtTouch } from './tracklist.js'
 import { VIEWS } from './views/index.js'
 import { ENTER, GUIDE } from './views/pose.js'
+import { LINUX } from './places.js'
 import { decadeIn, KEYS, languageFor, LANGUAGES, WORDS } from './words.js'
 import { createWear } from './worn.js'
 
@@ -2310,8 +2311,8 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     void buttons?.tell(now)
   }
 }, { mode: modeFrom(remember('shuffle')), albums: () => albums.map((a) => a.id) })
-/** The PC's own keys for music stay with whoever has them. */
-const buttons = away ? headset(player, (id) => {
+/** Windows' own keys for music stay with whoever has them. The desktops of Linux keep theirs, and give them only to who says what it plays. */
+const buttons = away || LINUX ? headset(player, (id) => {
   const album = albums.find((a) => a.id === id)
   return album && { ...album, cover: album.hasCover ? `/api/cover/${id}?size=512` : null }
 }) : null

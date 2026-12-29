@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { openProgram } from './app.mjs'
 import { photoPdf } from './comics/pdf.mjs'
-import { JPEG, soundingFlac } from './made.mjs'
+import { JPEG, soundingFlac, wavFile } from './made.mjs'
 import { openReading, places, shutReading, writeReading } from './update-reading.mjs'
 
 assert.equal(process.platform, 'linux', 'this is for Linux')
@@ -42,6 +42,10 @@ for (const [folder, title] of Object.entries(DISCS)) {
   await mkdir(join(music, folder), { recursive: true })
   for (let n = 1; n <= 6; n++) await writeFile(join(music, folder, `0${n} ${title} ${n}.flac`), soundingFlac(tone, { title: `${title} ${n}`, number: n, picture: JPEG }))
 }
+// Long enough to be stopped half way.
+const LONG = 'Ángela Ñandú/Largo'
+await mkdir(join(music, LONG))
+for (const n of [1, 2]) await writeFile(join(music, LONG, `0${n} Largo ${n}.wav`), wavFile(120))
 await writeReading(join(papers, 'Comics'))
 await copyFile(new URL('../test/fixtures/archives/rar5-solid.cbr', import.meta.url), join(papers, 'Comics/Packed 01.cbr'))
 await writeFile(join(papers, 'Drawn.pdf'), await photoPdf({ pages: 4, width: 300, height: 200 }))
@@ -50,8 +54,9 @@ await mkdir(join(home, 'bin'))
 await writeFile(join(home, 'bin/xdg-open'), `#!/bin/sh\necho "$1" >> '${home}/opened'\n`)
 await chmod(join(home, 'bin/xdg-open'), 0o755)
 
+for (const name of ['XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_STATE_HOME']) delete process.env[name]
 /** The session goes on, and nothing of whoever runs this: neither their home nor their SHELFWORN_DATA. */
-const env = { HOME: home, SHELFWORN_DATA: '', PATH: `${home}/bin:${process.env.PATH}`, SHELFWORN_HIDDEN: '', XDG_DATA_HOME: '', XDG_CACHE_HOME: '', XDG_CONFIG_HOME: '', LANG: 'es_AR.UTF-8' }
+const env = { HOME: home, SHELFWORN_DATA: '', PATH: `${home}/bin:${process.env.PATH}`, SHELFWORN_HIDDEN: '', LANG: 'es_AR.UTF-8' }
 const open = () => openProgram({ program, env, flags: ['--enable-unsafe-swiftshader', '--enable-logging=stderr'] })
 
 /** How loud the output is for a second and a half, from 0 to 1. */
@@ -96,8 +101,8 @@ try {
   await page.click('#done')
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.ready(), { timeout: 90000 })
   const discs = await cds(() => /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => ({ id: a.id, artist: a.artist, title: a.title, tracks: a.tracks })))
-  assert.deepEqual(discs.map((/** @type {any} */ d) => `${d.artist}/${d.title}`).sort(), Object.keys(DISCS).sort())
-  assert.ok(discs.every((/** @type {any} */ d) => d.tracks === 6), JSON.stringify(discs))
+  assert.deepEqual(discs.map((/** @type {any} */ d) => `${d.artist}/${d.title}`).sort(), [...Object.keys(DISCS), LONG].sort())
+  assert.ok(discs.every((/** @type {any} */ d) => d.tracks === (d.title === 'Largo' ? 2 : 6)), JSON.stringify(discs))
   for (const { id } of discs) assert.equal(await cds(async (/** @type {string} */ disc) => (await fetch(`/api/audio/${(await (await fetch(`/api/tracks/${disc}`)).json())[0].id}`)).status, id), 200)
   step(`“Álbum” and “álbum” are two discs, and “AC\\DC” is one folder: ${discs.length} discs`)
 
@@ -117,13 +122,20 @@ try {
   await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 60000 })
   const loud = await until('a sound', heard, (level) => level > 0.01)
   step(`a disc plays, and is heard: ${loud.toFixed(2)} of 1`)
-  const title = await until('its name in the keys of the desktop', () => playerctl('metadata', 'title'), (name) => /^(Uno|Otro|Barra) \d/.test(name))
+
+  await cds((/** @type {string} */ id) => void /** @type {any} */ (window).cds.player.play(id), discs.find((/** @type {any} */ d) => d.title === 'Largo').id)
+  const shown = () => playerctl('metadata', '--format', '{{artist}} / {{album}} / {{title}} / {{status}}')
+  await until('what plays, in the desktop', shown, (says) => says === 'Ángela Ñandú / Largo / Largo 1 / Playing')
   await playerctl('pause')
-  await page.waitForFunction(() => !(/** @type {any} */ (window).cds.now.playing), { timeout: 10000 })
+  await until('it stopped', shown, (says) => says === 'Ángela Ñandú / Largo / Largo 1 / Paused')
+  assert.deepEqual(await cds(() => { const { now } = /** @type {any} */ (window).cds; return [now.playing, Boolean(now.trackId)] }), [false, true])
   await until('silence', heard, (level) => level < 0.001)
   await playerctl('play')
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 10000 })
-  step(`the desktop shows “${title}”, and its keys stop it and start it (MPRIS)`)
+  await until('it going on', shown, (says) => says === 'Ángela Ñandú / Largo / Largo 1 / Playing')
+  await until('a sound again', heard, (level) => level > 0.01)
+  await playerctl('next')
+  await until('the next one', shown, (says) => says === 'Ángela Ñandú / Largo / Largo 2 / Playing')
+  step('the desktop shows what plays, and its keys stop it, start it and go to the next (MPRIS)')
   await page.screenshot({ path: join(shots, 'linux-playing.png') })
   await playerctl('pause')
 

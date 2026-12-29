@@ -10,7 +10,7 @@ what=$1; shift
 root=(); [ "$(id -u)" = 0 ] || root=(sudo)
 export DEBIAN_FRONTEND=noninteractive
 "${root[@]}" apt-get update -qq
-"${root[@]}" apt-get install -y -qq --no-install-recommends xvfb dbus dbus-x11 pulseaudio pulseaudio-utils playerctl x11-utils desktop-file-utils procps > /dev/null
+"${root[@]}" apt-get install -y -qq --no-install-recommends xvfb xauth dbus dbus-x11 pulseaudio pulseaudio-utils playerctl x11-utils desktop-file-utils procps > /dev/null
 
 # The package itself also brings the libraries an AppImage finds in any desktop.
 "${root[@]}" apt-get install -y -qq --no-install-recommends ./dist/Shelfworn-Linux.deb > /dev/null
