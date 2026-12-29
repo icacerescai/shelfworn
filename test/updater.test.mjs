@@ -68,6 +68,7 @@ test('a list is believed with either of our keys, and with nobody else\'s', () =
   assert.throws(() => openList(JSON.stringify({ ...good, signature: '' }), keys), Refused)
   for (const text of ['', '{}', 'null', '<html>']) assert.throws(() => openList(text, keys), Refused, text)
   assert.throws(() => openList(sealed(list(), ours), []), Refused, 'a program without a key believes nobody')
+  assert.throws(() => openList(sealed(list('0.5.3-trial'), ours), keys), Refused, 'even a signed trial is not a published update')
 })
 
 test('it looks, downloads and installs, one step for each time it is told', async (t) => {

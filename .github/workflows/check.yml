@@ -184,6 +184,50 @@ jobs:
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
           jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 5 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
 
+  trial-windows:
+    needs: all
+    if: github.event_name == 'pull_request' && github.head_ref == 'icacerescai/shelfworn-053' && needs.all.result == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+        with: { electron: true }
+      - run: npm run installer
+      - run: npm run portable
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Shelfworn-0.5.3-trial-Windows
+          path: |
+            dist/Shelfworn-Setup.exe
+            dist/Shelfworn-Portable.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  trial-android:
+    needs: all
+    if: github.event_name == 'pull_request' && github.head_ref == 'icacerescai/shelfworn-053' && needs.all.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+      - uses: ./.github/actions/gradle
+      - name: Android tools
+        run: (yes 2>/dev/null || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' > /dev/null
+      - name: Unsigned trial package
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleTrial
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Shelfworn-0.5.3-trial-Android-unsigned
+          path: android/app/build/outputs/apk/trial/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
+
   # The APK that somebody signs and publishes has its name only here: on main, once all the rest is right.
   apk:
     needs: all
