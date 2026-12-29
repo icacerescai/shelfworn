@@ -541,27 +541,77 @@ async function besideGuide() {
 
 // --- 4. The keys on the collection ------------------------------------------------------------------------------
 
+/** The keys are shown on the case itself, black or white, and never by a frame round everything. */
 async function focusMark() {
   const it = madeUp()
+  const plain = await Promise.all([0, 255].map((v) => sharp({ create: { width: 400, height: 400, channels: 3, background: { r: v, g: v, b: v } } }).png().toBuffer()))
+  it.collection.cover = async (/** @type {string} */ id) => ({ bytes: plain[it.collection.albums.findIndex((/** @type {{ id: string }} */ a) => a.id === id) % 2], type: 'image/png' })
   const { page, close } = await open(it)
   try {
-    const outline = () => page.$eval('#stage', (e) => ({ visible: e.matches(':focus-visible'), style: getComputedStyle(e).outlineStyle, width: parseFloat(getComputedStyle(e).outlineWidth) }))
+    /** How much the case in front is lit, once it changes no more. */
+    const lit = async () => {
+      await wait(900)
+      return Math.round(100 * await page.evaluate(() => {
+        const { cds } = /** @type {any} */ (window)
+        assertNoFrame()
+        return cds.state.chosen ? cds.placed()[0].focus ?? 0 : Math.max(...cds.placed().map((/** @type {{ focus?: number }} */ p) => p.focus ?? 0))
+        function assertNoFrame() {
+          if (getComputedStyle(/** @type {Element} */ (document.querySelector('#stage'))).outlineStyle !== 'none') throw new Error('there is a frame round everything')
+        }
+      })) / 100
+    }
+    const moved = () => page.evaluate(() => void dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 300, pointerType: 'mouse', isPrimary: true })))
     await page.mouse.click(30, 360)
-    await wait(200)
-    const clicked = await outline()
-    assert.equal(clicked.style, 'none', 'a click leaves a frame round the picture')
+    await page.keyboard.press('Escape')
+    for (const key of /** @type {const} */ (['PrintScreen', 'm', 'm', 'ArrowUp', 'ArrowDown', 'AudioVolumeUp', 'Shift'])) {
+      await page.keyboard.press(key)
+      assert.equal(await lit(), 0, `${key} neither moves nor acts, and lights the shelf`)
+    }
     await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
-    const edge = async () => (await sharp(await page.screenshot({ clip: { x: 0, y: 200, width: 12, height: 100 } })).stats()).channels.slice(0, 3).reduce((all, c) => all + c.max, 0)
-    const dark = await edge()
     for (let i = 0; i < 16 && (await focused(page)) !== 'stage'; i++) await page.keyboard.press('Tab')
     assert.equal(await focused(page), 'stage')
-    const keyed = await outline()
-    assert.equal(keyed.visible, true)
-    assert.equal(keyed.style, 'solid', 'no mark where the keys are')
-    assert.ok(keyed.width > 0 && keyed.width <= 3)
-    await wait(300)
-    assert.ok((await edge()) > dark + 150, 'the mark is not seen on the picture')
+    assert.ok(await lit() > 0.9, 'nothing says that Tab has come to the shelf')
     await shot(page, 'focus-stage')
+    await page.keyboard.press('Tab')
+    assert.notEqual(await focused(page), 'stage')
+    assert.equal(await lit(), 0, 'the keys went to a button, and the shelf is still lit')
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
+
+    const box = { x: 180, y: 130, width: 920, height: 440 } // the case, and none of what is said below it
+    for (const [n, name] of ['black', 'white'].entries()) {
+      await page.evaluate((n) => /** @type {any} */ (window).cds.choose(n), n)
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.out === 1, { timeout: SOON })
+      await moved()
+      for (const open of [false, true]) {
+        if (open) {
+          await page.keyboard.press('Enter')
+          await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.open === 1, { timeout: SOON })
+          await moved()
+        }
+        const what = `the ${name} case, ${open ? 'open' : 'shut'}`
+        assert.equal(await lit(), 0, `${what}: the mouse does not put it out`)
+        await page.keyboard.press(' ')
+        const much = await lit()
+        assert.ok(much > 2, `${what}: lit ${much}`)
+        await page.keyboard.press(' ')
+        await lit()
+        const on = await pixels(page, box)
+        await shot(page, `focus-${name}-${open ? 'open' : 'shut'}`)
+        await moved()
+        assert.equal(await lit(), 0)
+        const off = await pixels(page, box)
+        await shot(page, `focus-${name}-${open ? 'open' : 'shut'}-off`)
+        // As the eye tells them apart: (light + 0.05) over (dark + 0.05).
+        const seen = on.light.filter((l, i) => (l + 0.05) / (off.light[i] + 0.05) > 2).length
+        console.log(`  ${what}: ${seen} pixels stand out`)
+        assert.ok(seen > 4000, `${what}: its light is not seen, ${seen} pixels`)
+      }
+      await page.keyboard.press('Escape')
+      await wait(600)
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !(/** @type {any} */ (window).cds.state.chosen), { timeout: SOON })
+      await wait(800)
+    }
   } finally {
     await close()
   }

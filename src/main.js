@@ -731,8 +731,9 @@ let slots = []
 const now = { playing: false, albumId: /** @type {string | null} */ (null), trackId: /** @type {string | null} */ (null) }
 /** `moves`: it carries the picture, and not what is in it, until it lets go; `rings`: it takes the track along the ring round the disc; `rolls`: two fingers on a touchpad have it, rows and all; `caught`: it came down on a shelf that was going by, and stopped it; `left`: how far that one still had to go, and `since` when it is caught. */
 const hand = { down: false, moves: false, rings: false, rolls: false, x: 0, y: 0, far: 0, at: 0, missed: 0, caught: false, left: 0, since: 0, trail: /** @type {{ x: number, y: number, time: number }[]} */ ([]) }
-/** Whether the last thing used was the keyboard, and how much what it is on stands out. */
-const keyboard = { used: false, glow: 0, repeats: false }
+/** Whether the last thing used was the keyboard; `here`: and it is on the shelf, or on what came out of it; `glow`: how much that stands out. */
+const keyboard = { used: false, here: false, glow: 0, repeats: false }
+const HELD_GLOW = 2.2 // of what is out: close, its plastic gives back a third of the light, so to the eye it is softer than on the shelf
 /** The marks round the disc: each shows until a moment, and then goes by itself. */
 const gauge = { track: 0, trackShows: 0, trackUntil: 0, volume: 0, volumeShows: 0, volumeUntil: 0 }
 /** The picture's size and place, and where they are going. `asked`: the size the hand asks for, before it stops at normal. */
@@ -1010,7 +1011,7 @@ function placeVerses() {
 /** Returns whether the marks, or the light on what the keyboard is on, are still changing. @param {number} dt */
 function stepMarks(dt) {
   const t = performance.now()
-  const glow = keyboard.used && !state.chosen ? 1 : 0
+  const glow = !keyboard.here ? 0 : state.chosen || comics?.holds() ? HELD_GLOW : 1
   const moving = gauge.trackShows + gauge.volumeShows > 0 || t < gauge.trackUntil || t < gauge.volumeUntil || keyboard.glow !== glow
   keyboard.glow = toward(keyboard.glow, glow, 9, dt)
   const place = player.position()
@@ -1524,6 +1525,7 @@ function placeOut(c, fov) {
     album: c.album.id,
     list: c.list,
     gauge,
+    focus: keyboard.glow,
     pivot: REST.open.x * o
   }, c)
   if (k === 1 && state.near > DARK) return place
@@ -1538,7 +1540,7 @@ function placeOut(c, fov) {
   } else place.position.z -= 40 * (1 - k)
   // Over a shelf that is not seen, it comes out of the dark and goes back to it.
   const dark = Math.min(1, k / 0.45)
-  return { ...place, out: k, focus: keyboard.glow, fade: (home ? mixed(1, dark, state.near) : dark) * (1 - c.gone) }
+  return { ...place, out: k, fade: (home ? mixed(1, dark, state.near) : dark) * (1 - c.gone) }
 }
 /** Its place on the shelf, wherever that is; null when the shelf has none for it. @param {Chosen} c @param {number} fov */
 function homeOf({ slot, album }, fov) {
@@ -2707,8 +2709,8 @@ for (const what of /** @type {const} */ (['pointermove', 'pointerdown'])) {
       if (onControl(e.target)) hud.come(TOUCH_STAY)
     } else if (what === 'pointerdown') hud.come()
     else hud.moved(e.clientX, e.clientY)
-    if (!keyboard.used) return
-    keyboard.used = false
+    if (!keyboard.used && !keyboard.here) return
+    keyboard.used = keyboard.here = false
     reachFor(-1)
     wake()
   })
@@ -2718,7 +2720,18 @@ document.documentElement.addEventListener('pointerleave', (e) => {
   pointer = 'out'
   hud.left()
 })
-addEventListener('focusin', () => hud.come())
+addEventListener('focusin', (e) => {
+  hud.come()
+  if (e.target === canvas || !keyboard.here) return
+  keyboard.here = false
+  wake()
+})
+// Tab is let go of where it has come to.
+addEventListener('keyup', (e) => {
+  if (e.key !== 'Tab' || document.activeElement !== canvas) return
+  keyboard.here = true
+  wake()
+})
 addEventListener('keydown', (e) => {
   if (!['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) hud.come()
 })
@@ -3329,7 +3342,7 @@ const panels = {
     const turns = inHand() ? TURNS[action] : undefined
     if (turns) return comics?.push(...turns)
     if (comics?.holds() && action !== 'back' && !(inHand() && action === 'choose') && !['play', 'previous', 'next'].includes(action)) return
-    keyboard.used = true
+    keyboard.used = keyboard.here = true
     if (action === 'choose') enter()
     else if (action === 'back') {
       stepBack()
@@ -3616,7 +3629,8 @@ addEventListener('keydown', (e) => {
   keyboard.repeats = e.repeat
   if (e.repeat && !key?.held && !tab) return
   const rowKeys = viewOf(state.view).rows && !state.chosen ? ['ArrowUp', 'ArrowDown'] : []
-  if ([...rowKeys, 'Enter', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key) && !e.shiftKey || tab) keyboard.used = true
+  if ([...rowKeys, 'Enter', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key) && !e.shiftKey || tab) keyboard.used = keyboard.here = true
+  else if (e.key === ' ' || (e.shiftKey && arrow)) keyboard.here = true
   if (tab) nextTrack(e.shiftKey ? -1 : 1)
   else key.act()
   if (!e.repeat && wakes(e.key, e.timeStamp / 1000)) callSnake()
