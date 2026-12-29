@@ -218,6 +218,21 @@ try {
   step('two thousand lines without times scroll with a finger, go on when thrown, and stay where they are left')
   await shot('plain')
 
+  // Asked for in the menu, which held upright is a sheet over them, they are seen: the sheet goes.
+  const inMenu = async () => {
+    await page.evaluate(() => document.getElementById('more')?.click())
+    await is('document.querySelector("#menu").open')
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu [data-act="lyrics"]')).click())
+  }
+  await inMenu()
+  await is('window.cds.state.chosen.words === 0')
+  assert.ok(await page.$('#menu[open]'), 'the menu went as the words were put away')
+  await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
+  await inMenu()
+  await is('window.read().on')
+  assert.equal(await page.$('#menu[open]'), null, 'the menu stays over the words that were asked for in it')
+  step('asked for in the menu of a phone held upright, the menu makes room for them')
+
   await song('none')
   await is('window.cds.state.chosen.reading === 0')
   assert.equal(await page.evaluate(() => document.elementFromPoint(180, 650)?.id), 'stage')

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createPublicKey } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 
@@ -93,8 +94,10 @@ test('nothing of trials, and no notes, is where the installer takes everything',
   for (const name of await readdir(new URL('../src/volume/', import.meta.url))) assert.doesNotMatch(await read(`src/volume/${name}`), /SAMPLE_/, name)
 })
 
-test('what is published does not look for updates yet: it has no address to ask nor key to trust', async () => {
-  for (const file of ['package.json', 'electron-builder.yml', 'desktop/portable.yml']) assert.doesNotMatch(await readFile(new URL(`../${file}`, import.meta.url), 'utf8'), /shelfwornUpdates/, file)
-  const gradle = await readFile(new URL('../android/app/build.gradle', import.meta.url), 'utf8')
-  assert.doesNotMatch(gradle.slice(gradle.indexOf('        release {'), gradle.indexOf('    compileOptions')), /UPDATES/)
+test('what is published looks for updates on main, and believes two keys: the one in use and its spare', async () => {
+  const { list, files, keys } = JSON.parse(await read('package.json')).shelfwornUpdates
+  assert.equal(list, 'https://raw.githubusercontent.com/icacerescai/shelfworn/main/updates/latest.json')
+  assert.equal(files, 'https://github.com/icacerescai/shelfworn/releases/download/v{version}/{name}')
+  assert.equal(new Set(keys).size, 2, 'the keys are not there yet: node tools/sign-update.mjs --new-key')
+  for (const key of keys) assert.equal(createPublicKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' }).asymmetricKeyDetails?.namedCurve, 'prime256v1')
 })

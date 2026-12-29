@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { lensFor, normalIn, only, reachOf, spotOf, strideOf, UPRIGHT, windowOn } from '../src/layouts.js'
+import { lensFor, normalIn, only, reachOf, spotOf, pullOf, strideOf, UPRIGHT, windowOn } from '../src/layouts.js'
 import { VIEWS } from '../src/views/index.js'
 import { DEG } from '../src/views/pose.js'
 import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, slack } from '../src/zoom.js'
@@ -84,7 +84,7 @@ test('closer, a disc follows the hand as it does at normal size, or better, and 
     for (const view of VIEWS) {
       const stride = strideOf(view, aspect, phone)
       const pixels = [(stride[0] * width) / 2, (stride[1] * height) / 2]
-      view.pull.forEach((pull, way) => {
+      pullOf(view, aspect, phone, width, height).forEach((pull, way) => {
         if (!pull) return
         /** What the disc goes on the screen for each pixel of the hand. */
         const follows = (/** @type {number} */ size) => (size * pixels[way] * Math.abs(pull)) / heavier(size, pixels[way], pull)

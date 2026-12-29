@@ -199,7 +199,7 @@ async function moves() {
   await scene('back', () => along(-1, 26, 60))
   await scene('views', () => run("for (const v of [...document.querySelectorAll('#views button')].map((b) => b.dataset.view)) { cds.show(v); await wait(700) }"))
   await scene('disc', () => run('for (let i = 0; i < 2; i++) { cds.choose(cds.state.goal + 1); await wait(900); cds.toggleLid(); await wait(800); cds.leave(); await wait(500) }'))
-  await scene('menu', () => run("for (let i = 0; i < 2; i++) { cds.menu.openSection('music'); await wait(700); document.querySelector('#menu').close(); await wait(400) }"))
+  await scene('menu', () => run("for (let i = 0; i < 2; i++) { cds.menu.open(); await wait(700); document.querySelector('#menu').close(); await wait(400) }"))
 }
 async function comic() {
   await scene('to comics', async () => {
@@ -247,7 +247,7 @@ try {
   } else {
     if (phone && folders.comics && (values.part === 'comic' || values.part === 'rest')) {
       if ('phone' in app) app.phone.picks = COMICS
-      await page.evaluate(() => { document.getElementById('more')?.click(); /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]')).click() })
+      await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
       await page.waitForSelector('#comics .choose:enabled')
       await page.click('#comics .choose')
       await page.waitForSelector('#comics .folders input')

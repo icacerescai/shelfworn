@@ -39,6 +39,8 @@ export type Hello = {
   insets: Insets
   /** A folder chosen while Android had ended the app behind the picker: nobody was there to hear it */
   chosen: string | null
+  /** Whether Android ended the page before this one, or the app with it, and not the person */
+  returned: boolean
 }
 
 /** What the page asks for, by name: what goes with it, and what comes back */

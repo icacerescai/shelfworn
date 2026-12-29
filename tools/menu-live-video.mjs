@@ -35,22 +35,21 @@ try {
     const c = /** @type {any} */ (window).cds
     return c.now.playing && (c.player.position()?.at ?? 0) > 0.1
   }, { timeout: 30000 })
-  await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
-  await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
+  await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('appearance'))
   /** @type {[string, string[]][]} */
   const groups = [['preset', ['ultra', 'low']], ['glass', ['full', 'simple']]]
   for (const [setting, values] of groups) {
-    if (setting === 'glass') await page.click('#menu [data-sub=video]')
+    if (setting === 'glass') await page.click('#settings [data-set=fine]')
     for (const value of values) {
     const before = await page.evaluate(() => /** @type {any} */ (window).cds.player.position().at)
-    await page.click(`#menu [data-setting=${setting}] [data-key="${value}"]`)
+    await page.click(`#settings [data-set=${setting}] [data-key="${value}"]`)
     await page.waitForFunction((previous) => {
       const w = /** @type {any} */ (window)
       return w.cds.now.playing && (w.cds.player.position()?.at ?? 0) > previous
     }, { timeout: 15000 }, before).catch((error) => { throw new Error(`music stopped after ${setting} ${value}: ${error.message.split('\n')[0]}`) })
     const state = await page.evaluate(() => {
       const w = /** @type {any} */ (window)
-      return { open: document.querySelector('#menu')?.hasAttribute('open'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.key, chosen: w.beforeVideo.chosen === w.cds.state.chosen, caseOpen: w.cds.state.chosen?.opening, view: w.cds.state.view === w.beforeVideo.view, values: w.cds.video, glass: w.cds.video.glass, overlay: w.cds.glass.isClear(), simpleClass: document.body.classList.contains('simple-glass') }
+      return { open: document.querySelector('#settings')?.hasAttribute('open'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.key, chosen: w.beforeVideo.chosen === w.cds.state.chosen, caseOpen: w.cds.state.chosen?.opening, view: w.cds.state.view === w.beforeVideo.view, values: w.cds.video, glass: w.cds.video.glass, overlay: w.cds.glass.isClear(), simpleClass: document.body.classList.contains('simple-glass') }
     })
     assert.deepEqual([state.open, state.focus, state.chosen, state.caseOpen, state.view], [true, value, true, true, true], `${setting} ${value}`)
     if (setting !== 'preset') assert.equal(String(state.values[setting]), value, `${setting} is applied`)
@@ -73,13 +72,11 @@ try {
     assert.equal(drawing.light, simple, `${setting} ${value}: buffers made for glass ${state.glass}`)
     }
   }
-  await page.click('#menu .video-fine .sub-back')
-  // How the cases look is with the shelf.
-  await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[0]).click())
+  await page.click('#settings .set-back')
   // Its fine print is painted by the processor in CI, where each one takes some 20 seconds.
   for (const skin of ['classic', 'translucent', 'classic']) {
     const before = await page.evaluate(() => /** @type {any} */ (window).cds.player.position().at)
-    await page.click(`#menu .case-block [data-key=${skin}]`)
+    await page.click(`#settings [data-set=skin] [data-key=${skin}]`)
     await page.waitForFunction((wanted, previous) => {
       const w = /** @type {any} */ (window)
       const cds = w.cds
@@ -88,13 +85,13 @@ try {
       console.error('skin did not settle', skin, await page.evaluate(() => {
         const w = /** @type {any} */ (window)
         const c = w.cds
-        return { skin: c.skin.get(), same: c.state.chosen === w.beforeVideo.chosen, finer: Boolean(c.state.chosen?.finer), front: Boolean(c.state.chosen?.finer?.front), placed: Boolean(c.placed()[0]?.skin.front), playing: c.now.playing, at: c.player.position()?.at, menu: /** @type {HTMLDialogElement} */ (document.getElementById('menu')).open }
+        return { skin: c.skin.get(), same: c.state.chosen === w.beforeVideo.chosen, finer: Boolean(c.state.chosen?.finer), front: Boolean(c.state.chosen?.finer?.front), placed: Boolean(c.placed()[0]?.skin.front), playing: c.now.playing, at: c.player.position()?.at, settings: /** @type {HTMLDialogElement} */ (document.getElementById('settings')).open }
       }))
       throw error
     })
-    assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
+    assert.equal(await page.$eval('#settings', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
   }
-  await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
+  await page.$eval('#settings', (e) => /** @type {HTMLDialogElement} */ (e).close())
   await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds.lyrics.now()), { timeout: 30000 })
   await page.evaluate(async () => {
     const cds = /** @type {any} */ (window).cds

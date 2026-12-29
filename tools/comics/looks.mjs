@@ -35,9 +35,7 @@ for (const where of ['pc', 'phone'].filter((w) => on(w, ['phone', 'pc']))) {
   }
   try {
     if (phone) {
-      await ev(() => document.getElementById('more')?.click())
-      await wait(300)
-      await ev((/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), '[data-act=comicFolders]')
+      await ev((/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), '[data-set=comicFolders]')
       await wait(300)
       await ev((/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), '#comics .choose')
       await wait(200)

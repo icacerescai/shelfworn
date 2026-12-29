@@ -63,7 +63,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Updating from inside the app, which the one for people has not yet: two debug builds, with a key of this run only.
+  # Updating from inside the app: two debug builds, with a key of this run only.
   inside:
     if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
     runs-on: ubuntu-24.04
@@ -328,7 +328,7 @@ jobs:
     if: ${{ inputs.qa }}
     strategy:
       fail-fast: false
-      matrix: { part: [shuffle, book, folders, low, sound] }
+      matrix: { part: [shuffle, book, folders, low, sound, bars] }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

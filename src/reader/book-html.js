@@ -17,7 +17,8 @@ function bookImage(src, id) {
   } catch { return false }
 }
 
-/** Build a new fragment; never move parsed elements or their attributes into the live document.
+/** Build a new fragment; never move parsed elements or their attributes into the live document. A picture says in
+ * `data-book-src` where it is, and whoever shows the chapter gets it: no server answers an `<img>` inside the Android app.
  * @param {string} html @param {string} id @returns {DocumentFragment} */
 export function bookHtml(html, id) {
   // Template contents are inert: even resource-bearing elements do not load while parsing.
@@ -48,7 +49,7 @@ export function bookHtml(html, id) {
         if (tag === 'img') {
           const src = source.getAttribute('src') ?? ''
           if (!bookImage(src, id)) continue
-          clean.setAttribute('src', src)
+          clean.setAttribute('data-book-src', src)
           clean.setAttribute('alt', (source.getAttribute('alt') ?? '').slice(0, 200))
         }
         if (tag === 'a') {

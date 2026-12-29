@@ -63,8 +63,12 @@ try {
   await menu(false)
   await page.screenshot({ path: `${OUT}/hand-hard.png` })
   await press('#more')
-  await ev(() => /** @type {HTMLElement} */ (document.querySelector('#menu .cream-switch')).click())
+  await press('#menu .settings-row')
+  await press('#settings [data-section="reading"]')
+  await press('#settings [data-set="cream"]')
   assert.equal(await ev(() => /** @type {any} */ (window).cds.comics.cream()), true)
+  assert.equal(await ev(() => document.querySelector('#settings [data-set="cream"]')?.getAttribute('aria-checked')), 'true')
+  await page.screenshot({ path: `${OUT}/settings-cream.png` })
   await wait(400)
 
   await page.reload()

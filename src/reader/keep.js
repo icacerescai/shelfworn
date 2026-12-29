@@ -9,6 +9,15 @@ export const wholeShelf = ({ phase, folders, recovering, settingsUnavailable }) 
 
 /** How long until the base is asked for again, each time, in milliseconds. */
 const HELD = [100, 200, 400]
+/** And until what does not answer is gone on without. Chrome can take many times as long as it does, and a book has to open. */
+const ANSWERS = 3000
+
+/** @template T @param {Promise<T>} coming @returns {Promise<T>} */
+function soon(coming) {
+  let timer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)
+  const late = new Promise((_, failed) => { timer = setTimeout(failed, ANSWERS, new Error('The base does not answer')) })
+  return /** @type {Promise<T>} */ (Promise.race([coming, late])).finally(() => clearTimeout(timer))
+}
 
 /** @param {string} [name] */
 export function createKeep(name = 'shelfworn-reader') {
@@ -35,29 +44,51 @@ export function createKeep(name = 'shelfworn-reader') {
     }
     return open()
   }
-  const base = () => (opened ??= patient())
+  /** @type {Promise<IDBDatabase> | null} */
+  let first = null
+  /** Only the first who asks waits for a base that does not answer: the others go on at once, until it does. */
+  const base = async () => {
+    opened ??= patient()
+    first ??= soon(opened)
+    return Promise.race([opened, first])
+  }
+  /** The names whose value could not be read: nothing is written over it until it is. @type {Set<string>} */
+  const unread = new Set()
   /** @template T @param {IDBRequest<T>} asked @returns {Promise<T>} */
-  const answer = (asked) => new Promise((done, failed) => {
+  const answer = (asked) => soon(new Promise((done, failed) => {
     asked.onsuccess = () => done(asked.result)
     asked.onerror = () => failed(asked.error)
-  })
+  }))
   /** Done once it is written. @param {string} store @param {(into: IDBObjectStore) => void} how */
   async function write(store, how) {
     const change = (await base()).transaction(store, 'readwrite', { durability: 'relaxed' })
     how(change.objectStore(store))
     change.commit()
-    await new Promise((done, failed) => {
+    await soon(new Promise((done, failed) => {
       change.oncomplete = done
       change.onerror = change.onabort = () => failed(change.error)
-    })
+    }))
   }
   /** @param {string} store @param {IDBValidKey} key @param {unknown} value */
   const put = (store, key, value) => write(store, (into) => into.put(value, key))
   return {
     /** What was kept under a name, such as `place:` and a volume or `rtl:` and a series. @param {string} key @returns {Promise<any>} */
-    get: async (key) => answer((await base()).transaction('kept').objectStore('kept').get(key)),
-    /** It is written once this is done, whatever happens to the app then. @param {string} key @param {unknown} value */
-    put: (key, value) => put('kept', key, value),
+    async get(key) {
+      try {
+        const value = await answer((await base()).transaction('kept').objectStore('kept').get(key))
+        unread.delete(key)
+        return value
+      } catch (error) {
+        unread.add(key)
+        throw error
+      }
+    },
+    /** It is written once this is done, whatever happens to the app then. Not over what could not be read. @param {string} key @param {unknown} value */
+    async put(key, value) {
+      await base()
+      if (unread.has(key)) throw new Error(`${key} was not read`)
+      await put('kept', key, value)
+    },
     /** All that was kept under names that begin so, by the rest of the name. @param {string} start @returns {Promise<Map<string, any>>} */
     async all(start) {
       const store = (await base()).transaction('kept').objectStore('kept')

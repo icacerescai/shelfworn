@@ -151,6 +151,30 @@ try {
   await until("s.holds === 'hand' && s.out.phase === 'held'")
   console.log(`  ok  the volume has the words of the reader, and in their place: ${lies.map(({ alike, x, y }) => `${alike} at ${x}, ${y}`).join('; ')}`)
 
+  // With less movement it is open at once: with its words, and never blank while the reader comes. Nor is the reader seen before it is laid out.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  await openBook()
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    w.blank = []
+    const look = () => {
+      const reader = document.querySelector('.text-reader')
+      const { out } = w.cds.comics.state()
+      if (out?.cover === 1 && !reader) w.blank.push('the volume is open, and there is no reader yet')
+      if (reader && !reader.classList.contains('open') && Number(getComputedStyle(reader).opacity) > 0) w.blank.push('the reader is seen before it is ready')
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await wait(300)
+  await comes()
+  await page.waitForSelector('.text-reader.open', { timeout: 20000 })
+  assert.deepEqual(await page.evaluate(() => [...new Set(/** @type {any} */ (window).blank)]), [])
+  await act('back')
+  await until("s.holds === 'hand' && s.out.phase === 'held'")
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
+  console.log('  ok  with less movement its cover stays until its words are there')
+
   await openBook()
   await act('back')
   await act('back')
