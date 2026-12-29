@@ -172,11 +172,10 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (n === null) return null
     // One that goes by too fast to be read, before its own is ready, looks like its neighbour and not like nothing: in the
     // air, lying under those, and where they stop until its own comes.
-    const print = pages.print(n) ?? (leftAt !== null && !pages.failed(n) ? pages.near(n) : null)
-    if (!print) {
-      if (!first) blank++
-      return null
-    }
+    const known = pages.print(n) ?? (leftAt !== null && !pages.failed(n) ? pages.near(n) : null)
+    if (!known && !first) blank++
+    if (!known && pages.failed(n)) return null
+    const print = known ?? {} // paper, and not a hole in the book
     const size = sizeOf(n)
     const own = size.double ? size.width / 2 : size.width
     // One that is larger than the paper is for now comes to its size as it lies down.

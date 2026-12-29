@@ -6,6 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
+import sharp from 'sharp'
 import { plugPad, pulsePad, unplugPad } from '../pad.mjs'
 import { openApp, settled, wait } from './app.mjs'
 import { photoPdf } from './pdf.mjs'
@@ -183,6 +184,25 @@ async function look(phone) {
     is(!fast.flashed || fast.longest >= 400, 'a book that opens fast does not flash that it is opening', fast)
     const photos = await page.evaluate(() => /** @type {any} */ (window).photos)
     is(photos.pictures > 0 && !photos.frames, 'none of its photographs is drawn from a video frame, of which the card keeps a copy', photos)
+    // Past those there is something of.
+    hold()
+    const { blank } = await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().state())
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press('ArrowRight')
+      await wait(60)
+    }
+    await until('!s.reader.moves')
+    const [bare, size] = [await page.evaluate(() => { const { ready, blank } = /** @type {any} */ (window).cds.comics.reader().state(); return { ready, blank } }), page.viewport()]
+    const scale = Number(size?.deviceScaleFactor ?? 1)
+    const middle = { left: Math.round(Number(size?.width) * scale * 0.7), top: Math.round(Number(size?.height) * scale * 0.5), width: 4, height: 4 }
+    // Cut first and measured after: `stats` looks at the whole of what it is given.
+    const at70 = await sharp(await sharp(await page.screenshot()).extract(middle).toBuffer()).stats()
+    const light = Math.round(at70.channels[0].mean)
+    is(!bare.ready && bare.blank > blank && light > 110, 'a page that is not there yet is paper, and not a hole in the book', { ...bare, light })
+    letGo()
+    await until('s.reader.ready')
+    await page.keyboard.press('Home')
+    await until('s.reader.page === 0 && !s.reader.moves')
     await act('back')
     await until("s.holds === 'hand' && s.out?.phase === 'held'")
     await toShelf()
