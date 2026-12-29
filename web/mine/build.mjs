@@ -11,8 +11,8 @@ import { MINE } from './says.js'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
 const shared = { ...android, target: ['chrome111', 'firefox130', 'safari16.4'] }
-/** Cases that stay made on the card, seen or not. The app fills it with 72, some 9 MB each: a page in a browser has other pages beside it. */
-const KEPT = ['handheld ? 18 : 72', 'handheld ? 12 : 24']
+/** Cases that stay made on the card, seen or not. On a computer the app fills it with 72, some 9 MB each: a page in a browser has other pages beside it. */
+const KEPT = ['handheld ? 18 : 72', 'handheld ? 18 : 24']
 
 /** @type {import('esbuild').Plugin} */
 const seams = {
