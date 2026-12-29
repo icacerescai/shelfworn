@@ -26,7 +26,18 @@ if (values.shots) await mkdir(values.shots, { recursive: true })
 function hands(app, phone) {
   const { page } = app
   const press = async (/** @type {string} */ selector) => {
-    await page.waitForSelector(selector, { visible: true, timeout: 20000 })
+    await page.waitForSelector(selector, { visible: true, timeout: 20000 }).catch(async (error) => {
+      console.error('it cannot be pressed', selector, await page.evaluate((selector) => {
+        const { cds } = /** @type {any} */ (window)
+        const e = document.querySelector(selector)
+        return {
+          there: Boolean(e), shows: e && getComputedStyle(e).visibility, box: e?.getBoundingClientRect().toJSON(), body: document.body.className,
+          hidden: [...document.querySelectorAll('#views, #media')].filter((e) => /** @type {HTMLElement} */ (e).hidden).map((e) => e.id), dialogs: [...document.querySelectorAll('dialog[open]')].map((e) => e.id),
+          collection: cds.collection, chosen: cds.state.chosen?.album.id ?? null, then: Boolean(cds.state.then), holds: cds.comics?.holds(), hud: cds.hud.shown(), trace: /** @type {any} */ (window).mediaTrace
+        }
+      }, selector))
+      throw error
+    })
     // What comes and goes fades: a press before it is there goes to what is behind.
     await page.waitForFunction(() => !document.body.matches('.quiet, .coming'), { timeout: 20000 })
     if (selector.startsWith('#media ')) await page.evaluate((selector) => {
