@@ -62,8 +62,10 @@
   <section id="browser" hidden><p id="browse-path" class="small"></p><ul id="browse-list"></ul><p class="row"><button type="button" class="solid main" id="browse-add" data-word="browse_add"></button><button type="button" class="solid" id="browse-close" data-word="browse_close"></button></p></section>
   <section id="comics-part" aria-labelledby="comics-apart" hidden><p class="small" id="comics-apart" data-word="comics_apart"></p><p class="row"><button class="solid" id="to-comics" type="button" data-word="add_comics"></button></p></section>
   <p class="row"><button class="solid" id="again" data-word="read_again"></button><button class="solid" id="look" data-word="see_ready" hidden></button><button class="solid main" id="done" data-word="show_collection"></button><button class="solid" id="quit" data-word="quit" hidden></button></p>
-  <label id="look-up"><input type="checkbox" id="online" /><span><span data-word="look_up"></span><small data-word="look_up_says"></small><small id="asking"></small></span></label>
+  <section id="lookups"><label id="look-up"><input type="checkbox" id="online" /><span><span data-word="look_up"></span><small data-word="look_up_says"></small><small id="asking"></small></span></label>
+    <details><summary data-word="look_up_more"></summary><p data-word="look_up_discs"></p><p data-word="look_up_lyrics"></p><p data-word="look_up_all"></p><p data-word="look_up_goes"></p><p><a id="look-up-privacy" target="_blank" rel="noopener noreferrer" data-word="menu_privacy"></a></p></details></section>
   <p class="small" id="only-reads" data-word="only_reads"></p>
+  <button type="button" class="way-back" id="music-close" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 </dialog>
 <script type="module" src="/src/main.js"></script>
 </body>

@@ -7,7 +7,7 @@ Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u
 1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
 2. **El instalador no tiene firma**, así que Windows puede decir *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas** si confiás en la descarga.
 3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
-4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Explorar…* y elegí otra de la lista de unidades y carpetas, con el mouse, el teclado o un gamepad. Con una carpeta alcanza: Shelfworn encuentra tu música, cómics y libros ahí, o podés agregar carpetas aparte. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marqués ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
+4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Elegir una carpeta…* y elegí otra. Con un gamepad, *Explorar…* muestra la lista de unidades y carpetas. Con una carpeta alcanza: Shelfworn encuentra tu música, cómics y libros ahí, o podés agregar carpetas aparte. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marqués ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
 
 **El código está escrito con IA.** Está todo acá, por si preferís leerlo antes.
 

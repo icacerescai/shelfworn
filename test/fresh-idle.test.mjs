@@ -235,7 +235,7 @@ function installPage() {
     ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'], ['again', 'button'],
     ['done', 'button'], ['look', 'button'], ['reading', 'progress'], ['asking', 'small'],
     ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'], ['browse-add', 'button'],
-    ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
+    ['browse-close', 'button'], ['quit', 'button'], ['music-close', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
   for (const id of ['menu', 'settings', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)

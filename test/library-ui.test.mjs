@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { WORDS } from '../src/words.js'
 
@@ -81,7 +82,7 @@ function installDom() {
     ['music-says', 'p'], ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'],
     ['again', 'button'], ['done', 'button'], ['look', 'button'], ['reading', 'progress'],
     ['asking', 'small'], ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'],
-    ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
+    ['browse-add', 'button'], ['browse-close', 'button'], ['quit', 'button'], ['music-close', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['stuck', 'dialog'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'],
     ['music-title', 'h1'], ['only-reads', 'p'], ['comics-part', 'section']
   ]) makeEl(tag, id)
@@ -93,7 +94,7 @@ function installDom() {
   g.HTMLInputElement = class {}
   g.HTMLElement = class {}
   g.Event = class { constructor(/** @type {string} */ type) { this.type = type } }
-  g.window = { shelfworn: {} }
+  g.window = { shelfworn: { quit() {} } }
   g.location = { reload() {} }
   g.requestAnimationFrame = () => 0
   g.document = {
@@ -335,6 +336,29 @@ test('a folder of books added later among those of music is searched for books, 
   assert.deepEqual(says.map((/** @type {any} */ e) => [e.textContent, e.classList.contains('wrong')]), [['', false], ['3 volumes. Could not be read: 1 (Hurt.pdf).', false]])
 
   byId.get('music').close()
+})
+
+test('the program is left from the first panel only: later the panel is closed', async () => {
+  byId.get('music').close()
+  globalThis.fetch = /** @type {any} */ (async () => new Response(JSON.stringify({ phase: 'ready', folders: [{ path: 'D:\\Music' }], discs: 0, files: 0, read: 0, total: 0, version: 1, online: false, asking: 0 })))
+  const { openMusic } = await import('../src/library.js')
+  const ways = () => ({ quit: !byId.get('quit').hidden, back: !byId.get('music-close').hidden })
+  await openMusic(WORDS.en, null)
+  assert.deepEqual(ways(), { quit: true, back: false }, 'the first time there is nothing behind it')
+  byId.get('music').close()
+  await openMusic(WORDS.en, 1)
+  assert.deepEqual(ways(), { quit: false, back: true })
+  byId.get('music-close').click()
+  assert.equal(byId.get('music').open, false)
+})
+
+test('the panel names each service that docs/privacy.md names, and what goes to it', () => {
+  const privacy = readFileSync(new URL('../docs/privacy.md', import.meta.url), 'utf8')
+  for (const words of [WORDS.en, WORDS.es]) {
+    const said = [words.look_up_discs, words.look_up_lyrics, words.look_up_all].join(' ')
+    for (const who of ['MusicBrainz', 'Cover Art Archive', 'archive.org', 'LRCLIB']) assert.ok(privacy.includes(who) && said.includes(who), who)
+    for (const what of [/artista?/, /t[ií]t(le|ulo)/, /[aá]lbum/, /how many tracks|cuántos temas/, /release ID|identificador de edición/, /how long|cuánto dura/, /IP/, /version|versión/]) assert.match(said, what)
+  }
 })
 
 test('the first time, with comics too, the panel is for the whole collection; later it is for the music', async () => {

@@ -158,7 +158,8 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 #folders small, #comics .folders small { font-size: 0.92em; text-align: right; overflow-wrap: anywhere; }
 #folders small.wrong, #comics .folders small.wrong { grid-column: 2 / -1; text-align: left; color: var(--warns); }
 #folders input, #comics .folders input { accent-color: var(--cream); width: 1.1em; height: 1.1em; margin: 0; }
-#look-up { display: flex; gap: 0.8em; margin: 1.5em 0 0; padding: 0 0.3em; cursor: pointer; color: var(--cream); }
+#lookups { margin: 1.5em 0 0; }
+#look-up { display: flex; gap: 0.8em; padding: 0 0.3em; cursor: pointer; color: var(--cream); }
 /* The first time, with comics too: one part for each medium, the music's and the comics', then what shows them. */
 #comics-part { margin: 1.6em 0 0.4em; padding-top: 0.4em; border-top: 1px solid rgb(var(--pure) / 0.1); text-align: center; }
 #comics-part[hidden] { display: none; }
@@ -166,6 +167,11 @@ dialog h1 { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream);
 #comics-part:not([hidden]) + .row:has(#done) { margin-top: 1.4em; }
 #look-up input { accent-color: var(--cream); width: 1.1em; height: 1.1em; margin: 0.15em 0 0; flex: none; }
 #look-up small { display: block; margin-top: 0.25em; font-size: 0.9em; color: var(--ash); }
+#lookups details { margin: 0.2em 0 0 2.2em; font-size: 0.9em; color: var(--ash); }
+#lookups summary { width: fit-content; padding: 0.3em 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+#lookups details p { margin: 0.3em 0 0.6em; }
+#lookups a { color: inherit; }
+#lookups :is(summary, a):focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 #add, #comics .add { display: flex; gap: 0.7em; margin: 1em 0 1.3em; }
 #path, #comics .add input { flex: 1 1 18em; min-width: min(16em, 100%); padding: 0.6em 0.9em; border: 0; border-radius: 99px; font: inherit; color: var(--cream); background: rgb(var(--pure) / 0.07); }
 #browser, #comics .browser { margin: 0 0 1.2em; }
@@ -227,7 +233,7 @@ dialog { color: var(--cream); }
 #help-button { right: calc(2.6vh + 3.55em); }
 #surprise { right: calc(2.6vh + 7.1em); }
 #more svg, #help-button svg, #surprise svg { width: 1.55em; height: 1.55em; }
-#more svg, #help-button svg, #surprise svg, #menu svg, #settings svg, #tutorial svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#more svg, #help-button svg, #surprise svg, #menu svg, #settings svg, #tutorial svg, .way-back svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #menu .solid-icon { fill: currentColor; stroke: none; }
 body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0.65), 0 0 18px rgb(var(--ink) / 0.3); }
 #menu {
@@ -367,7 +373,8 @@ body.menu-instant #menu, #menu.gone:not([open]) { transition: none; }
 #menu :focus-visible { outline: 2px solid var(--cream); outline-offset: 1px; }
 body.controller-connected #menu :is(button, input):focus,
 body.controller-connected dialog :is(button, input, select, a):focus { outline: 2px solid var(--cream); outline-offset: 2px; }
-body.controller-connected :is(#choose, #comics .choose) { display: none; }
+/* One way to a folder: Windows' own window, or the list in here for a controller, which cannot drive that window. */
+body.controller-connected :is(#choose, #comics .choose), body:not(.controller-connected) :is(#browse, #comics .browse) { display: none; }
 :is(#menu, #settings) .menu-prompts { flex: none; margin: 0.55em 0 0; padding: 0.45em 0 0; border-top: 1px solid rgb(var(--ink) / 0.14); text-align: center; font-size: 0.72em; color: var(--cream); }
 
 /* The foot of the menu, always in sight: the way to all the rest, and the way out. */
@@ -417,7 +424,7 @@ body.glass #settings { --ash: var(--ash-flat); text-shadow: none; }
 #settings .set-head { flex: none; display: flex; align-items: center; gap: 0.6em; min-height: 3.6em; padding: 0.7em 4em 0.5em 1.5em; }
 #settings h2 { font-size: 1.2em; font-weight: 600; }
 #settings .set-back { display: inline-flex; align-items: center; gap: 0.25em; margin-left: -0.6em; padding: 0.45em 0.7em 0.45em 0.35em; }
-#settings .set-close { position: absolute; top: 0.65em; right: 0.75em; display: grid; place-items: center; width: 2.4em; height: 2.4em; padding: 0; border-radius: 50%; color: var(--ash); }
+#settings .set-close, .way-back { position: absolute; top: 0.65em; right: 0.75em; display: grid; place-items: center; width: 2.4em; height: 2.4em; padding: 0; border-radius: 50%; color: var(--ash); }
 #settings .set-pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.3em 1.5em 1.5em; scroll-padding-block: 1em; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.3) transparent; }
 #settings section { margin-bottom: 1.1em; }
 #settings .set-title { margin: 0 0 0.45em 0.2em; font-size: 0.88em; font-weight: 500; color: var(--ash); }
@@ -565,11 +572,15 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
 #tutorial .tut-skip:hover, #tutorial .tut-skip:focus-visible { color: var(--bright); background: rgb(var(--ink) / 0.12); }
 #tutorial .tut-msg { margin: 0; font-size: 0.86em; font-weight: 500; color: var(--bright); line-height: 1.35; }
 
-#music, #comics { background: rgb(var(--panel) / calc(1 - 0.03 * var(--thin))); }
-/* The first time it stands over the panel of the music, which is not to be seen through it. */
-#comics { background: rgb(var(--panel)); }
+/* They stand over Settings, or one over the other: nothing written there is seen through them, nor beside them. */
+#music, #comics { background: rgb(var(--panel)); }
+body:has(:is(#music, #comics)[open]) #settings { opacity: 0; }
 body:has(#music[open]) #comics::backdrop { background: rgb(var(--veil) / calc(1 - 0.2 * var(--thin))); }
 #path, #comics .add input { border: 1px solid rgb(var(--ink) / 0.35); }
+.way-back { border: 0; background: none; cursor: pointer; }
+.way-back[hidden] { display: none; }
+.way-back svg { width: 1.3em; height: 1.3em; }
+.way-back:is(:hover, :focus-visible) { color: var(--bright); background: rgb(var(--ink) / 0.12); }
 #first-languages { display: flex; justify-content: center; gap: 1em; }
 #first-languages[hidden] { display: none; }
 #first-languages button[aria-pressed="true"] { text-decoration: underline; text-decoration-color: var(--pink); text-decoration-thickness: 0.2em; text-underline-offset: 0.3em; }
@@ -697,6 +708,8 @@ body:has(#music[open]) #comics::backdrop { background: rgb(var(--veil) / calc(1 
   #folders input, #look-up input, #comics .folders input { width: 22px; height: 22px; }
   #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #music-retry, #to-comics, #comics .row button { min-height: 48px; min-width: 96px; padding: 12px 18px; }
   #browse-list button, #comics .inside button { min-height: 48px; padding: 12px 14px; }
+  .way-back { width: 48px; height: 48px; top: 4px; right: 4px; }
+  #lookups summary { min-height: 48px; padding: 14px 0; }
 }
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
   /* Held upright, a thumb does not reach the top: it sits over the views, at the side. While a note is up, that place

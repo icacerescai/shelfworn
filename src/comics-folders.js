@@ -73,7 +73,10 @@ function createPanel() {
   const [where, inside, use, shut] = [make('p', { className: 'small' }), make('ul', { className: 'inside' }), button('main'), button()]
   const browser = make('section', { className: 'browser', hidden: true }, where, inside, make('p', { className: 'row' }, use, shut))
   const only = make('p', { className: 'small' })
-  const dialog = make('dialog', { id: 'comics' }, title, says, bar, list, add, browser, make('p', { className: 'row' }, again, done), only)
+  const back = make('button', { type: 'button', className: 'way-back' })
+  back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>'
+  back.addEventListener('click', () => dialog.close())
+  const dialog = make('dialog', { id: 'comics' }, title, says, bar, list, add, browser, make('p', { className: 'row' }, again, done), only, back)
   dialog.setAttribute('aria-labelledby', 'comics-title')
   document.body.append(dialog)
 
@@ -242,6 +245,8 @@ function createPanel() {
       // Until the server says which folders there are: one put in before would be lost.
       busy = true
       for (const [e, key] of /** @type {[HTMLElement, keyof Words][]} */ ([[title, 'where_comics'], [choose, 'choose_folder'], [browse, 'browse_folders'], [use, 'browse_add'], [shut, 'browse_close'], [again, 'read_again'], [done, 'comics_show'], [only, 'comics_only_read']])) e.textContent = words[key]
+      back.setAttribute('aria-label', words.back)
+      back.title = words.back
       path.placeholder = words.comics_folder_or_write
       path.setAttribute('aria-label', words.comics_folder_or_write)
       browser.hidden = true

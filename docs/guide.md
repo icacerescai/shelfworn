@@ -7,7 +7,7 @@ For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bit
 1. [Download the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) and open it.
 2. **The installer is not signed**, so Windows may say *“Windows protected your PC”*. Choose **More info**, and then **Run anyway** if you trust the download.
 3. It installs by itself, leaves an icon on the desktop and in the Start menu, and opens.
-4. It shows the folders where it found music. Tick yours, or press *Browse…* and choose another one from the list of drives and folders, with the mouse, the keyboard or a gamepad. One folder is enough: Shelfworn finds your music, comics and books in it, or you can add separate folders. An external disk or a network folder works too. On a new installation, looking things up on the internet is off unless you tick it there. When upgrading from 0.1.0, Shelfworn asks before making any online lookup.
+4. It shows the folders where it found music. Tick yours, or press *Choose a folder…* and pick another one. With a gamepad, *Browse…* shows the list of drives and folders. One folder is enough: Shelfworn finds your music, comics and books in it, or you can add separate folders. An external disk or a network folder works too. On a new installation, looking things up on the internet is off unless you tick it there. When upgrading from 0.1.0, Shelfworn asks before making any online lookup.
 
 **The code is written with AI.** All of it is here, if you prefer to read it first.
 

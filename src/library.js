@@ -3,6 +3,7 @@
 
 import { createDirectionRepeater, watchControllers } from './controller-input.js'
 import { folderSays } from './comics-folders.js'
+import { PRIVACY } from './links.js'
 import { askUntil, stuckPanel } from './start.js'
 import { LANGUAGES, WORDS } from './words.js'
 
@@ -105,6 +106,8 @@ function translateMusic() {
   $('music-title').dataset.word = both ? 'where_collection' : 'where_music'
   $('only-reads').dataset.word = both ? 'all_only_read' : 'only_reads'
   for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
+  $('music-close').setAttribute('aria-label', words.back)
+  $('music-close').title = words.back
   path.placeholder = words.or_write
   path.setAttribute('aria-label', words.or_write)
   firstLanguages.setAttribute('aria-label', words.language)
@@ -350,6 +353,9 @@ export async function openMusic(to, version) {
   const mine = ++turn
   if (!dialog.open) coming = mine
   firstLanguages.hidden = version !== null
+  // The first time there is nothing behind it: it is the program that is left. Later there is, and the panel is closed.
+  $('quit').hidden = !leave || version !== null
+  $('music-close').hidden = version === null
   translateMusic()
   $('again').hidden = version === null
   $('look').hidden = true
@@ -432,10 +438,9 @@ $('browse-close').addEventListener('click', () => {
 })
 // A program that is a window of its own can be left from here, also with no keyboard.
 const leave = /** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit
-if (leave) {
-  $('quit').hidden = false
-  $('quit').addEventListener('click', () => leave())
-}
+if (leave) $('quit').addEventListener('click', () => leave())
+$('music-close').addEventListener('click', () => dialog.close())
+$('look-up-privacy').setAttribute('href', PRIVACY)
 $('choose').addEventListener('click', async () => {
   retrying()
   $('choose').toggleAttribute('disabled', true)
