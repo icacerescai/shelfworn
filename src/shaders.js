@@ -120,7 +120,7 @@ void main() {
   float c = cos(uSpin), s = sin(uSpin);
   vec2 q = mat2(c, s, -s, c) * p; // to the right, as a disc turns in a player
   vec3 ink = texture2D(uPrint, vec2(q.x, -q.y) * 0.5 + 0.5).rgb;
-  float facing = max(dot(n, v), 0.0);
+  float facing = clamp(dot(n, v), 0.0, 1.0);
   // A lacquered print: a wide soft sheen that slides as the disc tilts.
   float sheen = room(normalize(reflect(-v, n) + vec3(0.0, 0.08, 0.0)), 0.25) * (0.01 + 0.25 * pow(1.0 - facing, 4.0));
   vec3 col = ink * mix(0.98, 0.80, uClose) * (0.86 + 0.14 * facing) + sheen;
@@ -160,7 +160,8 @@ uniform sampler2D uWearMap;
 vec3 spectrum(float w) {
   vec3 x = vec3((w - 0.610) / 0.052, (w - 0.545) / 0.045, (w - 0.455) / 0.036);
   vec3 c = max(vec3(0.0), 1.0 - x * x);
-  c.r += 0.35 * max(0.0, 1.0 - pow((w - 0.425) / 0.028, 2.0));
+  float violet = (w - 0.425) / 0.028;
+  c.r += 0.35 * max(0.0, 1.0 - violet * violet);
   return c;
 }
 // The track is a grating 1.6 micrometres wide: it sends each colour back at its own angle.
@@ -189,7 +190,7 @@ void main() {
   vec2 u = p / max(r, 1e-4);
   vec3 radial = normalize(ax * u.x + ay * u.y);
   vec3 around = normalize(ay * u.x - ax * u.y);
-  float facing = max(dot(n, v), 0.0);
+  float facing = clamp(dot(n, v), 0.0, 1.0);
   // Seen from the disc's centre, so the colours fan out in straight wedges.
   vec3 c0 = vWorld - (ax * p.x + ay * p.y) * uRadius;
   vec3 far = normalize(cameraPosition - c0);
@@ -493,20 +494,20 @@ void main() {
     vec2 wuv = mat2(uWearSeed.z, -uWearSeed.w, uWearSeed.w, uWearSeed.z) * wpos + uWearSeed.xy;
     vec4 wtex = texture2D(uWearMap, wuv);
     // Real rub zones: outer edges, lower half (shelf slide), near the spine, and finger-open right edge.
-    float lower = smoothstep(1.8, -5.8, vLocal.y);
+    float lower = 1.0 - smoothstep(-5.8, 1.8, vLocal.y);
     float openSide = smoothstep(2.6, 6.9, vLocal.x);
-    float spineSide = smoothstep(-2.8, -6.9, vLocal.x);
+    float spineSide = 1.0 - smoothstep(-6.9, -2.8, vLocal.x);
     float perim = smoothstep(0.42, 0.98, max(abs(vLocal.x) / 7.1, abs(vLocal.y) / 6.2));
     float rubZone = min(1.0, max(max(perim, lower * 0.72), max(openSide * 0.85, spineSide * 0.78)));
     float order = wtex.a * 0.64 + rubZone * 0.36;
 
     // 1. Primary cue: frosted, whitened corners and a soft broken pale line along the outer edges.
     float exOuter = smoothstep(5.65, 7.06, abs(vLocal.x));
-    float exHinge = smoothstep(0.90, 0.0, abs(vLocal.x + 5.6));
+    float exHinge = 1.0 - smoothstep(0.0, 0.90, abs(vLocal.x + 5.6));
     float eyOuter = smoothstep(4.75, 6.16, abs(vLocal.y));
     float rimLineX = smoothstep(6.74, 7.06, abs(vLocal.x));
     float rimLineY = smoothstep(5.84, 6.16, abs(vLocal.y));
-    float rimLineHinge = smoothstep(0.28, 0.0, abs(vLocal.x + 5.6)) * smoothstep(0.45, 0.59, vLocal.z);
+    float rimLineHinge = (1.0 - smoothstep(0.0, 0.28, abs(vLocal.x + 5.6))) * smoothstep(0.45, 0.59, vLocal.z);
     // Organic broken modulation along edges so even at wear 1 the pale edge line stays broken rather than a solid halo.
     float edgeBreak = smoothstep(0.76 - wp * 0.54, 1.04 - wp * 0.54, wtex.a);
     float cornerBreak = smoothstep(0.74 - wp * 0.68, 1.06 - wp * 0.68, wtex.a);
@@ -607,7 +608,7 @@ void main() {
   vec3 v = toEye();
   vec3 n = normalize(vTurned);
   if (dot(n, v) < 0.0) n = -n;
-  float facing = dot(n, v);
+  float facing = clamp(dot(n, v), 0.0, 1.0);
   float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
   float l = room(reflect(-v, n), 1.2) * (0.10 + fresnel) + room(refract(-v, n, 0.67), 1.2) * 0.09;
   l = l * 4.9 + 0.05 + 0.375 * pow(1.0 - facing, 4.0);
