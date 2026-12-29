@@ -1,8 +1,9 @@
 // The way out to LRCLIB (lrclib.net), a free and open lyrics database: one question at a time, at the pace
 // it asks for, saying who asks. Only an artist, a title, an album and how long the track is ever leave this PC.
 // Like online.mjs, and only used when the person turned the internet option on.
-import { AGENT, askedFor, Away, createLine, lost, upTo, waitUnless } from './online.mjs'
+import { AGENT, Away, createLine, createRests, HELD, lost, restOf, upTo, waitUnless } from './online.mjs'
 
+const HOST = 'lrclib.net'
 const PACE = 700 // between questions: its docs ask for a pause of 200 to 500 ms and allow about 90 a minute to a client that says who it is; this is under 85
 const MOST = 2 << 20 // bytes of an answer
 const PATIENCE = 30000
@@ -18,20 +19,24 @@ const LONGEST = 3600 // seconds: what it takes
 export const askable = (t) => Boolean(t.title && t.artist && Math.round(t.seconds) >= SHORTEST && Math.round(t.seconds) <= LONGEST)
 
 /**
- * @param {{ get?: typeof fetch, wait?: (ms: number) => Promise<void> }} [how]
+ * @param {{ get?: typeof fetch, wait?: (ms: number) => Promise<void>, now?: () => number }} [how]
  * @returns {Source}
  */
-export function createLrclib({ get = fetch, wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
+export function createLrclib({ get = fetch, wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()), now = Date.now } = {}) {
   let last = -Infinity
   const line = createLine()
+  const rests = createRests(now)
   /** @param {Track} t @param {AbortSignal} [signal] @returns {Promise<Words | null>} */
   async function one(t, signal) {
     if (signal?.aborted) return null
     const query = new URLSearchParams({ track_name: t.title.slice(0, 300), artist_name: t.artist.slice(0, 300), ...(t.album ? { album_name: t.album.slice(0, 300) } : {}), duration: String(Math.round(t.seconds)) })
     for (let tries = 1; ; tries++) {
-      await waitUnless(wait, Math.max(0, last + PACE - performance.now()), signal)
+      const left = rests.left(HOST)
+      if (left > HELD) throw new Away(`${HOST} is left alone`, { service: 'lrclib', why: 'busy', after: left })
+      await waitUnless(wait, Math.max(left, last + PACE - performance.now(), 0), signal)
+      rests.end(HOST)
       const combined = signal ? AbortSignal.any([AbortSignal.timeout(PATIENCE), signal]) : AbortSignal.timeout(PATIENCE)
-      const res = await get(`https://lrclib.net/api/get?${query}`, { headers: { 'user-agent': AGENT, accept: 'application/json' }, redirect: 'manual', signal: combined }).catch((error) => {
+      const res = await get(`https://${HOST}/api/get?${query}`, { headers: { 'user-agent': AGENT, accept: 'application/json' }, redirect: 'manual', signal: combined }).catch((error) => {
         throw lost(error, 'lrclib')
       })
       last = performance.now()
@@ -42,9 +47,11 @@ export function createLrclib({ get = fetch, wait = (ms) => new Promise((resolve)
       if (res.status === 429 || res.status >= 500) {
         await res.body?.cancel()
         const busy = res.status === 429 || res.status === 503
-        if (tries > (busy ? BUSY : 1)) throw new Away(`${res.status}`, busy ? { service: 'lrclib', why: 'busy', after: askedFor(res) } : {})
-        // Their Retry-After, and a little more so that nobody asks in step with others.
-        await waitUnless(wait, askedFor(res) * (1 + Math.random() * 0.3) * 1.6 ** (tries - 1), signal)
+        const rest = restOf(res, tries, now())
+        rests.begin(HOST, rest)
+        if (rest > HELD || tries > (busy ? BUSY : 1)) throw new Away(`${res.status}`, { ...(busy ? { service: 'lrclib', why: 'busy' } : {}), after: rest })
+        await waitUnless(wait, rest, signal)
+        rests.end(HOST)
         continue
       }
       if (res.status === 404 || res.status === 400) {

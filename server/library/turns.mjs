@@ -66,7 +66,7 @@ export function createTurns(now = Date.now) {
     /** It did not come. Only when it is the whole service that fails do the others wait too. @param {Job} job @param {{ service?: Service, why?: 'away' | 'busy', after?: number }} [error] */
     lost(job, { service, why, after = 0 } = {}) {
       const times = (failed.get(keyOf(job))?.times ?? 0) + 1
-      if (!service || !why) return void failed.set(keyOf(job), { times, until: now() + LATER(times) })
+      if (!service || !why) return void failed.set(keyOf(job), { times, until: now() + Math.max(after, LATER(times)) })
       const again = (resting.get(service)?.times ?? 0) + 1
       const until = now() + Math.max(after, REST[why](again))
       resting.set(service, { why, times: again, until })
