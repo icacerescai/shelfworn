@@ -119,13 +119,20 @@ async function open({ phone = false, width, height, scale = 1, mobile = false, s
   async function take(which) {
     await ev((which) => /** @type {any} */ (window).cds.choose(which), which)
     await page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return state.chosen && state.near === 1 }, { timeout: 60000 })
+    await awake()
     await ev(() => /** @type {any} */ (window).cds.toggleLid())
     await page.waitForFunction(() => { const { chosen } = /** @type {any} */ (window).cds.state; return chosen?.open === 1 && chosen.list }, { timeout: 60000 })
     await wait(300)
   }
+  /** The buttons fade by themselves at rest: awake, one that is not seen is one that is not there. */
+  const awake = async () => {
+    await ev(() => /** @type {any} */ (window).cds.hud.come(120000))
+    await wait(400)
+  }
   async function back() {
     await ev(() => /** @type {any} */ (window).cds.leave())
     await page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return !state.chosen && state.near === 0 }, { timeout: 60000 })
+    await awake()
   }
   const shoot = async (/** @type {string} */ name) => { if (shots) await writeFile(join(shots, `${name}.png`), await page.screenshot({ type: 'png' })) }
   return { app, page, ev, now, until, onPage, take, back, shoot, close: () => app.close() }
