@@ -17,7 +17,7 @@ node tools/reader/serve.mjs     # says the address for this PC and for a phone o
 | Up or down on either side | The fore-edge: pages past the thumb. Down is forward |
 | A tap on a side | A page at once |
 | A tap in the middle | The bar: page, direction, music, light and sound, close |
-| Two taps in the middle, or two fingers | Closer. One finger then moves the page and turns nothing |
+| Two taps in the middle, or two fingers | Closer. One finger then moves the page. From the end of the page a second swipe turns it, and it stays as close |
 | Keys | Arrows, space, Page Up and Down, Home, End, `+` `-` `0`, `z`, Enter for the bar, Escape |
 | Controller | D-pad or stick, L1 and R1 turn; L2 and R2 are the thumb on the edge; cross, the bar; square, closer; triangle, music; circle, back |
 

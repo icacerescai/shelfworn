@@ -587,8 +587,26 @@ export function openTextReader({
   function pictureCame() {
     roomFrame ||= requestAnimationFrame(() => {
       roomFrame = 0
-      if (loaded) layoutColumns()
+      if (!loaded) return
+      layoutColumns()
+      wearPictures()
     })
+  }
+
+  /** The pictures of the page that the volume has on, before this is seen. @type {string | null} */
+  let wears = null
+  /** The volume opens at the page with its pictures too, once all those of the page are there. */
+  function wearPictures() {
+    if (wears === null || ended || root.classList.contains('open')) return
+    const page = viewport.getBoundingClientRect()
+    const seen = [...flow.querySelectorAll('img')].filter((img) => {
+      const { left, right, top, bottom, width } = img.getBoundingClientRect()
+      return width > 0 && left < page.right && right > page.left && top < page.bottom && bottom > page.top
+    })
+    const says = seen.map((img) => img.src).join(' ')
+    if (says === wears || !seen.every((img) => img.complete && img.naturalWidth)) return
+    wears = says
+    printed(picture())
   }
 
   function dropPictures() {
@@ -917,7 +935,11 @@ export function openTextReader({
     applyTheme()
     const startAt = savedPlace && Number.isInteger(savedPlace.at) ? savedPlace.at : null
     await loadChapter(startCh, startFrac, '', startAt)
-    if (!ended) printed(picture())
+    if (!ended) {
+      wears = ''
+      printed(picture())
+      wearPictures()
+    }
     const worn = await comes
     if (!ended) {
       // The volume has these very words on, in the same place: they change in one picture, and only the shade of the page comes in.

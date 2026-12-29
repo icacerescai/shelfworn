@@ -591,7 +591,9 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   /** Says that a book is on its way, for as long as it was asked for and there is nothing else to see. */
   function sayWait() {
     const phase = out?.state.phase
-    if (!out?.reads || out.asks || out.seen) waits.wait(false)
+    // Open at the page that was left, there is that page to see, and it is the one the reader comes with.
+    const worn = phase === 'open' && Boolean(out?.print.before ?? out?.print.after)
+    if (!out?.reads || out.asks || out.seen || worn) waits.wait(false)
     else if (phase === 'held' || phase === 'open' || still()) waits.wait(true)
     else waits.moves()
   }

@@ -58,6 +58,8 @@ export async function buildMine(site, links) {
     ...['src/painter.js', 'src/signature-painter.js', 'src/reader/decode.js', 'src/volume/wear-worker.js', 'src/players/feeder.js'].map(app),
     // These two run where the sound is made, and ask nobody for anything.
     ...['src/players/reel.js', 'src/players/listen.js'].map((file) => build({ ...shared, entryPoints: [join(ROOT, file)], outfile: join(to, file) })),
+    // And this one is a worker of pdf.js, which is another file beside it.
+    build({ ...shared, external: ['/vendor/*'], entryPoints: [join(ROOT, 'src/reader/pdf-worker.js')], outfile: join(to, 'src/reader/pdf-worker.js') }),
     bundleLibrary(join(HERE, 'library.js'), join(to, 'library.js'))
   ])
   // The app's page is the one of the PC, but for its scripts, which are in one file each.

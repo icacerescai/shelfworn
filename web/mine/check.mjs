@@ -144,6 +144,32 @@ if (does('desk')) {
     await app.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.theme.set('dark'); cds.backdrop.set('plain') })
     ok('the room by day is behind it, from this page\'s own files')
 
+    // The one that needs another file of the reader's: a PDF, which the page draws by itself.
+    await app.evaluate(() => /** @type {any} */ (window).cds.showCollection('all'))
+    const find = () => {
+      const { cds } = /** @type {any} */ (window)
+      return cds.collection === 'all' && !cds.state.then ? cds.rows.row().findIndex((/** @type {any} */ a) => a.volume?.mode === 'pdf') : -1
+    }
+    await app.waitForFunction(`(${find})() >= 0`, { timeout: SLOW })
+    const slot = await app.evaluate(find)
+    await app.evaluate((slot) => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state, { goal: slot, scroll: slot }); cds.wake() }, slot)
+    await app.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.shown() && cds.comics.state().ready }, { timeout: SLOW })
+    await app.evaluate((slot) => /** @type {any} */ (window).cds.choose(slot), slot)
+    await app.waitForFunction(() => { const { comics } = /** @type {any} */ (window).cds; return comics.holds() === 'hand' && comics.state().out?.phase === 'held' }, { timeout: SLOW })
+    await app.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
+    await app.waitForFunction(() => {
+      /** @type {HTMLElement | null} */ (document.querySelector('dialog.comic-ask[open] .ways button:last-child'))?.click()
+      const { comics } = /** @type {any} */ (window).cds
+      return comics.holds() === 'reading' && comics.reader()?.state().ready
+    }, { timeout: SLOW, polling: 500 })
+    await page.screenshot({ path: join(SHOTS, 'desk-pdf.png') })
+    await app.waitForFunction(() => {
+      const { comics } = /** @type {any} */ (window).cds
+      if (/^(hand|reading)$/.test(comics.holds())) void comics.back()
+      return !comics.holds()
+    }, { timeout: SLOW, polling: 500 })
+    ok('a PDF of the folder is read')
+
     // Another tab of the same shelf would write over what this one keeps.
     const second = await page.browser().newPage()
     await second.goto(page.url())

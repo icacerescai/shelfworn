@@ -864,7 +864,7 @@ try {
     await shell(BACK)
     await until(async () => !(await top()).includes(APP), 'Back leaves')
     await wait(1500)
-    assert.ok((await session()).playing, 'leaving stopped the music')
+    await goesOn('the music, once the app is left')
     ok('Back shuts the lid, puts the disc back, and leaves with the music on')
 
     // And back in it.
