@@ -98,7 +98,7 @@ test('syntactically damaged settings are copied before they can be replaced', as
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
-test('device network destinations are detected without opening them', async () => {
+test('device network destinations are detected without opening them', { skip: process.platform !== 'win32' && 'only Windows reads such places so' }, async () => {
   for (const destination of ['\\\\?\\GLOBALROOT\\Device\\Mup\\host\\share', '\\\\?\\Global\\UNC\\host\\share']) {
     /** @type {string[]} */
     const visited = []
@@ -241,7 +241,7 @@ test('ordinary JPEG and WebP variants remain usable as covers', async () => {
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
-test('chosen network roots and mapped-drive links retain access without a network call', async () => {
+test('chosen network roots and mapped-drive links retain access without a network call', { skip: process.platform !== 'win32' && 'only Windows reads such places so' }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'shelf-mapped-'))
   const root = join(dir, 'mapped')
   const link = join(dir, 'link')

@@ -214,7 +214,8 @@ test('a path is what it is in Node, for all that the library asks of one', () =>
     assert.equal(own.join(p, '..', 'x'), path.posix.join(p, '..', 'x'))
     assert.equal(own.resolve(p, '../y'), path.posix.resolve(p, '../y'))
     assert.equal(own.win32.join(p, 'x'), path.win32.join(p, 'x'))
-    for (const other of paths) assert.equal(own.win32.relative(p, other), path.win32.relative(p, other), `${p} to ${other}`)
+    // On another system Node's own takes the folder it runs in for one of Windows.
+    if (process.platform === 'win32') for (const other of paths) assert.equal(own.win32.relative(p, other), path.win32.relative(p, other), `${p} to ${other}`)
   }
   assert.equal(own.win32.basename('D:\\rip\\whole.wav'), 'whole.wav')
   assert.equal(own.win32.basename('D:whole.wav'), 'whole.wav')

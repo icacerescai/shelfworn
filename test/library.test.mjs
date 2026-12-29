@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, truncate, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, normalize } from 'node:path'
 import { after, test } from 'node:test'
 import { promisify } from 'node:util'
 import { parseCue, textOf } from '../server/library/cue.mjs'
@@ -303,13 +303,13 @@ test('music behind a link is found, and each folder is gone through once whereve
   await link('music/Nowhere', 'not there')
   const chosen = [music, join(dir, 'far')]
   const { files, closed } = await scanFolder(music, { folders: chosen, marks: async (paths) => paths.map(() => 0) })
-  assert.deepEqual(files.map((f) => f.path.slice(music.length + 1)), ['Ana\\One\\1.flac', 'Ana\\Two\\1.flac'])
+  assert.deepEqual(files.map((f) => f.path.slice(music.length + 1)), ['Ana/One/1.flac', 'Ana/Two/1.flac'].map(normalize))
   assert.deepEqual(closed, [])
   // Time to go through them all, however busy the PC is: with less it says that there are more.
   assert.deepEqual(await countDiscs(music, 120000, chosen), { discs: 4, more: false })
 })
 
-test('where links lead is found by what they say, without going there', async () => {
+test('where links lead is found by what they say, without going there', { skip: process.platform !== 'win32' && 'only Windows reads such places so' }, async () => {
   /** @type {Record<string, string>} */
   const links = { 'D:\\M\\Far': '\\\\pc\\share', 'D:\\M\\Long': '\\\\?\\UNC\\pc\\share\\in', 'D:\\M\\On': 'E:\\Other\\Music', 'E:\\Other': 'D:\\M\\Far', 'D:\\M\\Near': '..\\N', 'D:\\M\\Next': '.\\Far', 'D:\\M\\Own': '\\\\?\\D:\\N', 'D:\\A': 'D:\\B', 'D:\\B': 'D:\\A' }
   /** @type {string[]} */
@@ -340,7 +340,7 @@ test('a link is not followed to another PC, nor a file’s out of the folders ch
   await symlink(join(dir, 'private/On/Inside'), join(music, 'Far too'), 'junction')
   const began = performance.now()
   const { files, closed } = await scanFolder(music, { folders: [music, more], marks: async (paths) => paths.map(() => 0) })
-  assert.deepEqual(files.map((f) => f.path.slice(music.length + 1)), ['Ana\\One\\1.flac', 'Ana\\One\\3.flac', 'Ana\\One\\cover.jpg'])
+  assert.deepEqual(files.map((f) => f.path.slice(music.length + 1)), ['Ana/One/1.flac', 'Ana/One/3.flac', 'Ana/One/cover.jpg'].map(normalize))
   assert.deepEqual(closed, [], 'nobody tried to open them')
   assert.deepEqual(await countDiscs(music), { discs: 1, more: false })
   assert.ok(performance.now() - began < 2000)
@@ -357,7 +357,7 @@ test('a link is not followed to another PC, nor a file’s out of the folders ch
   assert.equal((await library.audio(first.id))?.missing, 'file_gone')
 })
 
-test('Windows’ programs are its own, not others of the same name', async () => {
+test('Windows’ programs are its own, not others of the same name', { skip: process.platform !== 'win32' && 'they are of Windows' }, async () => {
   const dir = await folder({ 'empty/x': '' })
   const system = join(process.env.SystemRoot ?? '', 'System32')
   for (const name of ['powershell.exe', 'taskkill.exe', 'nvidia-smi.exe']) await copyFile(join(system, 'hostname.exe'), join(dir, name))
@@ -403,7 +403,7 @@ test('empty folders, broken indexes, and folders taken from B-Side', async () =>
   assert.deepEqual(JSON.parse(await readFile(join(dir, 'data2/settings.json'), 'utf8')), { folders: [join(dir, 'music')], online: false, lookupConsent: 'answered' })
   assert.equal((await openLibrary({ data: join(dir, 'data2') })).status().needsOnlineConsent, false)
   assert.equal((await openLibrary({ data: join(dir, 'bad') })).status().phase, 'new')
-  assert.deepEqual(cleanFolders(['D:\\Music\\', 'd:\\music', 'D:\\Music\\Jazz', 'E:\\', 'relative', 7, '\\\\nas\\share\\x']), ['d:\\music', 'E:\\', '\\\\nas\\share\\x'])
+  if (process.platform === 'win32') assert.deepEqual(cleanFolders(['D:\\Music\\', 'd:\\music', 'D:\\Music\\Jazz', 'E:\\', 'relative', 7, '\\\\nas\\share\\x']), ['d:\\music', 'E:\\', '\\\\nas\\share\\x'])
 })
 
 test('the folders found say how many discs each has', async () => {

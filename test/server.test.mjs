@@ -101,7 +101,7 @@ test('a closed B-Side is an answer, not a crash', async () => {
 test('files stay inside their folders', () => {
   assert.ok(fileFor('/'))
   assert.ok(fileFor('/src/main.js'))
-  for (const path of ['/../package.json', '/src/../../x', '/src/..\\..\\x', '/vendor/three/../../package.json']) assert.equal(fileFor(path), null, path)
+  for (const path of ['/../package.json', '/src/../../x', ...(process.platform === 'win32' ? ['/src/..\\..\\x'] : []), '/vendor/three/../../package.json']) assert.equal(fileFor(path), null, path)
 })
 
 test('albums and covers', async () => {

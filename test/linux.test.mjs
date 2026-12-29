@@ -96,9 +96,10 @@ test('the music is where the home says, in any language', { skip }, async () => 
     await writeFile(join(home, '.config/user-dirs.dirs'), '# made up\nXDG_MUSIC_DIR="$HOME/Música"\nXDG_DOCUMENTS_DIR="$HOME/Documentos"\n')
     assert.equal(await ownFolder('MUSIC', env), join(home, 'Música'))
     assert.deepEqual((await startingPlaces(env)).slice(0, 3), [home, join(home, 'Música'), join(home, 'Documentos')])
-    const was = process.env.HOME
+    const { HOME, XDG_CONFIG_HOME } = process.env
     process.env.HOME = home
-    try { assert.deepEqual((await likelyFolders()).slice(0, 2), [join(home, 'Música'), join(home, 'Mis discos')]) } finally { process.env.HOME = was }
+    delete process.env.XDG_CONFIG_HOME
+    try { assert.deepEqual((await likelyFolders()).slice(0, 2), [join(home, 'Música'), join(home, 'Mis discos')]) } finally { Object.assign(process.env, { HOME }, XDG_CONFIG_HOME && { XDG_CONFIG_HOME }) }
     await writeFile(join(home, '.config/user-dirs.dirs'), 'XDG_MUSIC_DIR="$HOME/"\n')
     assert.equal(await ownFolder('MUSIC', env), null, 'the whole home is not the music')
   } finally { await rm(home, { recursive: true, force: true }) }

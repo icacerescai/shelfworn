@@ -23,5 +23,6 @@ test('a place that is not whole, or is not there, is refused, and the drives nee
   await assert.rejects(browseFolders('Z:\\no\\such\\place\\here'))
   const drives = await browseFolders('')
   assert.equal(drives.parent, null)
-  assert.ok(drives.folders.every((f) => /^[A-Z]:\\$/.test(f.path)))
+  if (process.platform === 'win32') assert.ok(drives.folders.every((f) => /^[A-Z]:\\$/.test(f.path)))
+  else assert.equal(drives.folders.at(-1)?.path, '/')
 })
