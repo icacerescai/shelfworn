@@ -14,6 +14,17 @@ const shots = process.argv.includes('--shots')
 const only = process.argv.slice(2).find((a) => !a.startsWith('--'))
 if (shots) await mkdir('shots/forget', { recursive: true })
 
+/**
+ * Nothing that was kept is gone, nor is another thing now. There may be more: the shelf in its other order brings other covers
+ * into sight, and the app writes down things of its own, as that it told of a file it could not open.
+ * @typedef {{ local: Record<string, unknown>, kept: Record<string, unknown>, smalls: string[], cookie: string }} Kept
+ * @param {Kept} now @param {Kept} before
+ */
+function same(now, before) {
+  assert.deepEqual({ local: { ...now.local, ...before.local }, kept: { ...now.kept, ...before.kept }, cookie: before.cookie }, { local: now.local, kept: now.kept, cookie: now.cookie }, 'something else that is kept was touched')
+  assert.deepEqual(before.smalls.filter((key) => !now.smalls.includes(key)), [], 'a cover or a mark that is kept went')
+}
+
 for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent' }, { name: 'phone', where: 'phone', order: 'recent' }, { name: 'most', where: 'pc', order: 'most' }].filter((one) => !only || one.name === only)) {
   const it = await openApp({ phone: where === 'phone', query: 'sharp=0.4' })
   const { page } = it
@@ -23,7 +34,7 @@ for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent'
       await page.waitForFunction("window.cds?.begun && cds.shown() && cds.comics?.state().ready && !document.getElementById('signature')", { timeout: 90000 })
       await wait(600)
     }
-    /** All that is kept in the browser but the count itself. */
+    /** All that is kept in the browser but the count itself, and `begun`: the cover that is being made at this moment, which goes once it is made. */
     const others = () => page.evaluate(async () => {
       const db = await new Promise((done, failed) => { const asked = indexedDB.open('shelfworn-reader'); asked.onsuccess = () => done(asked.result); asked.onerror = failed })
       const all = async (/** @type {string} */ store, /** @type {'getAll' | 'getAllKeys'} */ how) => new Promise((done) => { const asked = db.transaction(store).objectStore(store)[how](); asked.onsuccess = () => done(asked.result) })
@@ -31,7 +42,7 @@ for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent'
       db.close()
       return {
         local: Object.fromEntries(Object.entries(localStorage).filter(([key]) => key !== 'uses').sort()),
-        kept: Object.fromEntries(keys.map((/** @type {string} */ key, /** @type {number} */ i) => [key, values[i]]).filter((/** @type {[string]} */ [key]) => key !== 'uses-forgotten')),
+        kept: Object.fromEntries(keys.map((/** @type {string} */ key, /** @type {number} */ i) => [key, values[i]]).filter((/** @type {[string]} */ [key]) => !['uses-forgotten', 'begun'].includes(key))),
         smalls: smalls.map(String).sort(), cookie: document.cookie
       }
     })
@@ -108,7 +119,7 @@ for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent'
     await page.waitForFunction("!document.querySelector('#forget-uses').open", { timeout: 5000 })
     assert.deepEqual(await uses(), [])
     assert.equal(await cds('cds.wear.active()'), false, 'no wear is left, with nothing started again')
-    assert.deepEqual(await others(), before, 'nothing else that is kept was touched')
+    same(await others(), before)
     assert.equal(before.kept[`place:${volume.replace('comic:', '')}`], 3)
     await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
     await page.waitForFunction((/** @type {string} */ last) => /** @type {any} */ (window).cds.rows.row()[0].id !== last, { timeout: 10000 }, last)
@@ -123,9 +134,7 @@ for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent'
       assert.deepEqual([await uses(), await cds('cds.wear.active()')], [[], false], 'it stays deleted')
     }
     assert.notEqual(await front(), last)
-    const now = await others()
-    // The app may have written down more of its own meanwhile, as that it told of a file it could not open.
-    assert.deepEqual([{ ...now.kept, ...before.kept }, { ...now.local, ...before.local }], [now.kept, now.local])
+    same(await others(), before)
     console.log(`ok  ${where}, by ${order}: started again twice, it is still gone, and the rest is still there`)
     assert.deepEqual(it.wrong, [])
   } finally { await it.close() }
