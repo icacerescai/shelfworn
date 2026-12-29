@@ -1,5 +1,5 @@
-// node tools/backdrops/moving.mjs [--card fast|integrated] [--until 5] [--to film.mp4]: a film without sound of the room as it takes the colour of a disc, a
-// comic and a book. The page's clock is moved by hand, picture by picture, as on a PC that is never late. Needs ffmpeg.
+// node tools/backdrops/moving.mjs [--card fast|integrated] [--theme light] [--background plain] [--phone] [--size 1280x720] [--until 5] [--to film.mp4]: a film without sound of the room as it takes the colour of a disc, a
+// comic and a book. The page's clock is moved by hand, picture by picture, as on a PC that is never late: two films of the same way go together. Needs ffmpeg.
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, rm, stat } from 'node:fs/promises'
@@ -7,20 +7,23 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { goTo, openBoth, STAGE, wait } from './app.mjs'
 
-const { values } = parseArgs({ options: { card: { type: 'string', default: 'fast' }, until: { type: 'string', default: '999' }, to: { type: 'string', default: join(STAGE, 'movimiento/luces.mp4') } } })
+const { values } = parseArgs({ options: { card: { type: 'string', default: 'fast' }, theme: { type: 'string', default: 'dark' }, background: { type: 'string', default: 'room' }, phone: { type: 'boolean' }, size: { type: 'string', default: '1920x1080' }, until: { type: 'string', default: '999' }, to: { type: 'string', default: join(STAGE, 'movimiento/luces.mp4') } } })
 const HZ = 60
 /** Where it goes, and how many seconds are given to it. @type {{ medium: 'music' | 'comics' | 'books', name: string, for: number }[]} */
 const WAY = [
   { medium: 'music', name: 'Grey Weather', for: 0.9 }, { medium: 'music', name: 'Greenhouse', for: 2.6 }, { medium: 'comics', name: 'Rain on Pier Four', for: 2.6 },
-  { medium: 'books', name: 'Letters to a Bridge', for: 2.6 }, { medium: 'music', name: 'Take One Out', for: 2.6 }
+  { medium: 'books', name: values.phone ? 'Violet Hours' : 'Letters to a Bridge', for: 2.6 }, { medium: 'music', name: 'Take One Out', for: 2.6 }
 ]
-const { page, close, wrong } = await openBoth({ gpu: values.card === 'integrated' ? 'integrated' : true, query: 'sharp=1', width: 1920, height: 1080 })
+const [width, height] = values.size.split('x').map(Number)
+const { page, close, wrong } = await openBoth({ gpu: values.card === 'integrated' ? 'integrated' : true, query: values.phone ? '' : 'sharp=1', width, height, phone: values.phone, theme: values.theme })
 await mkdir(join(STAGE, 'movimiento'), { recursive: true })
 await mkdir(join(STAGE, 'work'), { recursive: true })
 const part = join(STAGE, 'work/part-lights.mp4')
 try {
   // All of it has been seen once, and each kind is left at the first of its own.
-  for (const { medium, name } of [...WAY].reverse()) await goTo(page, { medium, view: 'crate', name, backdrop: 'room' })
+  for (const { medium, name } of [...WAY].reverse()) await goTo(page, { medium, view: 'crate', name, backdrop: values.background })
+  // Their glass is part of the picture, and only goes with them.
+  await page.waitForFunction(() => { const { hud, glass } = /** @type {any} */ (window).cds; return !hud.shown() && !glass.changing() }, { timeout: 30000 })
   await page.evaluate(() => {
     let clock = performance.now()
     /** @type {FrameRequestCallback[]} */
@@ -30,7 +33,7 @@ try {
     window.cancelAnimationFrame = () => void (waiting = [])
     const quiet = new CSSStyleSheet()
     document.adoptedStyleSheets.push(quiet)
-    quiet.replaceSync(':is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #note, #guides) { opacity: 0 !important; transition: none !important }')
+    quiet.replaceSync(':is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #note, #guides, #hint) { opacity: 0 !important; transition: none !important }')
     Object.assign(window, {
       tick(/** @type {number} */ ms) {
         clock += ms
@@ -42,7 +45,7 @@ try {
     })
   })
   await wait(500)
-  const film = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(HZ), '-i', '-', '-an', '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', part], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true })
+  const film = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(HZ), '-i', '-', '-an', '-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2,scale=in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', part], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true })
   let pictures = 0
   let owed = 0
   const began = performance.now()
