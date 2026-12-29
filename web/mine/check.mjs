@@ -206,6 +206,8 @@ if (does('phone')) {
     assert.equal(await page.$eval('#made', (e) => e.getAttribute('href')), '/es/')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'it is wider than the screen')
     await page.screenshot({ path: join(SHOTS, 'phone-start.png') })
+    // A tap before the page can answer would be lost: until then the button is not one.
+    await page.waitForSelector('#main:not([disabled])', { timeout: SLOW })
     const choose = async () => {
       const [chooser] = await Promise.all([page.waitForFileChooser(), page.click('#main')])
       await chooser.accept([folder])

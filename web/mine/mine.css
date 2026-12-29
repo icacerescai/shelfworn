@@ -12,6 +12,7 @@ h1 { margin: 0.4rem 0; font-size: clamp(1.7rem, 5vw, 2.5rem); line-height: 1.1; 
 #drop, #how-says, small, summary { color: var(--ash); }
 button { min-height: 2.75rem; font: inherit; cursor: pointer; }
 #main { padding: 0.55rem 1.6rem; border: 0; border-radius: 0.4rem; color: #16101c; background: var(--pink); font-weight: 700; font-size: 1.25rem; box-shadow: 0 5px 0 #9a305c; rotate: -2deg; }
+#main:disabled { opacity: 0.5; cursor: progress; }
 #main:active { translate: 0 4px; box-shadow: 0 1px 0 #9a305c; }
 .plain { padding: 0.4rem 0.9rem; border: 0; color: var(--ash); background: none; text-decoration: underline; text-underline-offset: 0.2em; }
 .plain:hover, summary:hover { color: var(--cream); }

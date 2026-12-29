@@ -154,6 +154,7 @@ function start(why = '') {
   $('title').textContent = back ? t.back : t.title
   $('lead').textContent = back ? fill(byHand ? t.again_says : t.back_says, what) : t.lead
   $('main').textContent = back ? fill(byHand ? t.again : t.open, what) : t.choose
+  $('main').removeAttribute('disabled') // its words were there before this could answer to it
   $('main').onclick = () => void begin(back && !byHand ? () => reopen(true) : choose)
   $('drop').textContent = picker || byFolder ? (matchMedia('(pointer: coarse)').matches ? '' : t.drop) : t.many
   show(true, 'main', 'drop', 'ways', 'apps')
