@@ -470,6 +470,17 @@ try {
   await until((s) => s.language === 'es', 'in Spanish')
   await pressBack()
   await page.waitForSelector('#settings.listed[open]')
+  // The whole screen is asked of Android, which a WebView cannot do by itself.
+  await page.tap('#settings [data-section=appearance]')
+  await wait(300)
+  await page.$eval('#settings [data-set=full]', (e) => e.scrollIntoView({ block: 'center' }))
+  for (const on of [true, false]) {
+    await page.tap('#settings [data-set=full]')
+    await until(() => phone.full === on, `the whole screen, ${on ? 'asked for' : 'given back'}`)
+    assert.equal(await page.$eval('#settings [data-set=full]', (e) => (e.matches('[aria-checked]') ? e : e.querySelector('[aria-checked]'))?.getAttribute('aria-checked')), String(on), 'the switch says how it is')
+  }
+  await pressBack()
+  await page.waitForSelector('#settings.listed[open]')
   await page.tap('#settings [data-section=controls]')
   assert.match(await page.$eval('#settings .keys', (e) => e.textContent ?? ''), /Dos dedos/)
   await pressBack()

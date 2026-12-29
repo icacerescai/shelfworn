@@ -91,7 +91,15 @@ keepClear(hello.insets)
 listen((told) => told.event === 'insets' && keepClear(told))
 systemSays(hello.night)
 listen((told) => told.event === 'night' && systemSays(told.on))
-Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}) } })
+/** The whole screen, which a WebView cannot ask for as a browser does. */
+const full = {
+  on: hello.full === true,
+  turn() {
+    full.on = !full.on
+    void tell('full', { on: full.on }).catch(console.error)
+  }
+}
+Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}), full: hello.full === null ? null : full } })
 // Said as a browser says it: without its own permission to look, a WebView never knows.
 listen((told) => told.event === 'connected' && window.dispatchEvent(new Event('online')))
 // Before the page asks for its discs: the first time, it is to find a folder and not ask for one again.

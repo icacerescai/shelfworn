@@ -76,6 +76,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `artwork` | the cover of a disc, for the notification of each of its songs that Android holds: a JPEG in base64 of 512 pixels at most; it is left out if it holds none |
 | `pause`, `resume` | |
 | `theme` | the theme that was chosen, `system`, `light` or `dark`: the bars and what is behind the page follow it, and so does the picture of the next start from Android 12 on |
+| `full` | the whole screen, or not, as `on` says: Android's bars go, and the page is under the camera too, and keeps clear of it by `insets`. A swipe from an edge shows the bars for a moment, over the page. It is kept for the next start, and `hello` says how it is: `null` on a television, which has no bars, and there the answer is `bad` |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |
 | `seek` | to a second of the song |
 | `update` | one step of an update from inside, named in `what`: `state`, `daily`, `look`, `download`, `install`, `allow`, `skip`, `on` or `off`. The answer is how it is now, and it comes without being asked too, as the event `update`. `bad` where the app has no updates |
@@ -94,7 +95,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `chosen` | a folder was chosen when Android had ended the app behind the picker, for want of memory. `hello` says it if the page comes later. It joins the music's and the comics' |
 | `scratch` | sixty times a second, from the grab until the music is as before: where the disc is, as it is heard, and how fast it goes, signed. The last one has `on: false`, whoever ended it |
 | `volume` | it was changed with the telephone's buttons |
-| `insets` | the room the system's bars and the camera take, in CSS pixels |
+| `insets` | the room the system's bars and the camera take, in CSS pixels. In full screen, the camera's only |
 | `back` | the Back button or its gesture. The page goes one step back, or asks to `leave` |
 | `menu` | a remote's menu key, or its OK held down: the menu opens, or closes |
 | `night` | the phone went dark, or light: `on` says which. `hello` says it too |
