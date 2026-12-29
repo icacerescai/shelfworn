@@ -160,7 +160,7 @@ function installPage() {
     ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
-  for (const id of ['menu', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
+  for (const id of ['menu', 'settings', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
   byId.get('fresh').attrs.set('hidden', '')
   byId.get('close-up').attrs.set('hidden', '')
 
@@ -322,7 +322,7 @@ test('an off-screen playing disc does not keep drawing, while an on-screen playi
                 return {
                   renderer: { getContext: () => ({}), domElement: globalThis.__A2_HOOKS.stageEl, resetState() {} },
                   card: 'Test', modest: true,
-                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   extent: () => ({ left: 100, right: 1180, top: 80, bottom: 640 }),

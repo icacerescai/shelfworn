@@ -1,6 +1,8 @@
 // The materials. All light is made here: a black room with a few bright panels (`room`), which the
 // plastic, the disc and the paper read by direction, so every bevel catches the same lights.
 
+import { SPINE_TALL } from './case-display.js'
+
 /**
  * The room as it is seen in each direction: how lit the panels are, and the lamps. Each smaller copy
  * of the map is for directions twice as spread: `uWide`, how far those inside one pixel are.
@@ -245,7 +247,9 @@ uniform vec4 uWearSeed;
 uniform sampler2D uWearMap;
 #endif
 void main() {
-  float across = (vUv.x - 0.5) * uWide + 0.5;
+  // What is painted may be wider than a single case's paper itself: that of a case of two is.
+  vec2 size = vec2(textureSize(uLabel, 0));
+  float across = (vUv.x - 0.5) * uWide * size.y / (size.x * ${SPINE_TALL}) + 0.5;
   vec4 t = texture2D(uLabel, vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y));
   if (t.a < 0.5) discard;
   vec3 n = normalize(vNormalWorld);

@@ -76,9 +76,9 @@ test('the choice is one of three, and anything else is off', () => {
 /**
  * The page's own player with a made-up collection. `discs`: by disc, the names of its songs; one that starts with `!`
  * has a file that cannot be read.
- * @param {Record<string, string[]>} discs @param {import('../src/shuffle.js').Mode} mode
+ * @param {Record<string, string[]>} discs @param {import('../src/shuffle.js').Mode} mode @param {(disc: string) => Promise<void> | void} [slow] what the songs of a disc wait for
  */
-async function harness(discs, mode) {
+async function harness(discs, mode, slow = () => {}) {
   const saved = { Worker: globalThis.Worker, AudioContext: globalThis.AudioContext, AudioWorkletNode: globalThis.AudioWorkletNode, GainNode: globalThis.GainNode, BiquadFilterNode: globalThis.BiquadFilterNode, AnalyserNode: globalThis.AnalyserNode, fetch: globalThis.fetch }
   /** @type {any[]} */
   const asked = []
@@ -110,7 +110,7 @@ async function harness(discs, mode) {
   }
   Object.assign(globalThis, {
     Worker: FakeWorker, AudioContext: FakeContext, AudioWorkletNode: FakeNode, GainNode: FakeNode, BiquadFilterNode: FakeNode, AnalyserNode: FakeNode,
-    fetch: async (/** @type {string} */ url) => Response.json((discs[url.split('/').at(-1) ?? ''] ?? []).map((name) => ({ id: name.replace('!', ''), title: name, seconds: 60, codec: 'FLAC', trouble: name.startsWith('!') ? 'unreadable' : null })))
+    fetch: async (/** @type {string} */ url) => (await slow(url.split('/').at(-1) ?? ''), Response.json((discs[url.split('/').at(-1) ?? ''] ?? []).map((name) => ({ id: name.replace('!', ''), title: name, seconds: 60, codec: 'FLAC', trouble: name.startsWith('!') ? 'unreadable' : null }))))
   })
   /** @type {string[]} */
   const troubles = []
@@ -213,6 +213,30 @@ test('shuffling the collection: every song of every disc once, none that cannot 
     await h.play('b')
     assert.equal(h.ids().length - h.ids().indexOf(/** @type {string} */ (h.now().trackId)) - 1, 4, 'the other four are to come')
   } finally { h.restore() }
+})
+
+test('shuffling the collection, the first song does not wait for the songs of every other disc', async () => {
+  const discs = { a: ['a1', 'a2', 'a3'], b: ['b1', 'b2'], c: ['c1'] }
+  for (const meanwhile of /** @type {const} */ (['nothing', 'skip', 'disc', 'another'])) {
+    let come = () => {}
+    const others = /** @type {Promise<void>} */ (new Promise((resolve) => { come = resolve }))
+    const h = await harness(discs, 'all', (disc) => (disc === 'a' ? undefined : others))
+    try {
+      await Promise.race([h.play('a', 'a2'), new Promise((resolve) => setTimeout(resolve, 200))])
+      assert.equal(h.now().trackId, 'a2', 'it is silent until every disc has said its songs')
+      if (meanwhile === 'skip') await h.skip(1)
+      if (meanwhile === 'disc') await h.set('disc')
+      if (meanwhile === 'another') await h.play('a', 'a3')
+      const [sounds, runs] = [h.now().trackId, h.asked.filter((m) => m.run).length]
+      come()
+      await settle()
+      assert.equal(h.now().trackId, sounds, 'what sounds goes on')
+      assert.equal(h.asked.filter((m) => m.run).length, runs, 'without starting again')
+      assert.deepEqual([...h.ids()].sort(), meanwhile === 'disc' ? discs.a : Object.values(discs).flat(), `${meanwhile}: every song is in the line, once`)
+      if (meanwhile !== 'nothing') continue
+      assert.deepEqual((await h.toEnd()).sort(), Object.values(discs).flat())
+    } finally { h.restore() }
+  }
 })
 
 test('a file that cannot be read is said when it is asked for by name, shuffled or not', async () => {

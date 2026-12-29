@@ -1,5 +1,6 @@
-// node tools/reader/check.mjs [left|right|phone|desk|kept|own ...]: the built trial page, tried with real touch events, keys and
-// a made-up controller. One hidden Chrome at a time, without the graphics card.
+// node tools/reader/check.mjs [left|right|phone|desk|fresh|kept|own ...] [--late 1400]: the built trial page, tried with real touch
+// events, keys and a made-up controller. One hidden Chrome at a time, without the graphics card. With --late, while
+// pages go by along the fore-edge the browser draws so many milliseconds later each time, as on a machine that stalls.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -12,6 +13,8 @@ import { DESK, openTrial, PHONE, wait } from './browser.mjs'
 import { buildTrial } from './build.mjs'
 import { zipOf } from './zip.mjs'
 
+const late = process.argv.indexOf('--late')
+const LATE = late < 0 ? 0 : Number(process.argv.splice(late, 2)[1])
 const FOLDER = fileURLToPath(new URL('../../dist/reader', import.meta.url))
 await buildTrial(FOLDER, false)
 const pageFile = (/** @type {string} */ id, /** @type {number} */ n) => join(FOLDER, 'pages', id, `${String(n).padStart(3, '0')}.webp`)
@@ -127,33 +130,60 @@ async function gestures(t, id, rtl) {
   })
   await check(`${said}: along the fore-edge pages go by, both ways, and stop with the finger`, async () => {
     const { page } = await t.rest()
+    const soon = await t.page.evaluateHandle((late) => {
+      const soon = window.requestAnimationFrame
+      if (late) window.requestAnimationFrame = (act) => window.setTimeout(() => soon(act), late)
+      return soon
+    }, LATE)
     await touch.slide(at(382, 300), at(382, 420), 1500, { lift: false })
-    await wait(350)
-    const slow = await t.state()
+    // Pages go by as they are drawn: they are counted once all of it is, with the finger where it was.
+    const slow = await t.rest()
     assert.ok(slow.page - page >= 3 && slow.page - page <= 7, `slowly, ${slow.page - page} pages for 120 pixels`)
     assert.equal(slow.edge, null, 'a page is left in the air')
-    assert.ok(!slow.moves, 'it goes on with the finger still')
     await touch.slide(at(382, 420), at(382, 780), 260, { press: false, lift: false })
-    await wait(350)
-    const fast = await t.state()
+    const fast = await t.rest()
     if (book > 100) assert.ok(fast.page - slow.page > 20, `fast, ${fast.page - slow.page} pages`)
     else assert.ok(fast.page - slow.page > 9, `fast, ${fast.page - slow.page} pages`)
     await touch.slide(at(382, 780), at(382, 640), 1500, { press: false, lift: false })
-    await wait(350)
-    const back = await t.state()
+    const back = await t.rest()
     assert.ok(back.page < fast.page && back.page > slow.page, 'it did not come back a little')
     await touch.up()
     assert.equal((await t.rest()).page, back.page, 'it moved after the finger left')
     // The other side of the book does the same.
     await touch.slide(at(12, 640), at(12, 120), 300)
     assert.ok((await t.rest()).page < back.page)
+    await t.page.evaluate((soon) => void (window.requestAnimationFrame = soon), soon)
+  })
+  if (book > 100) await check(`${said}: the same finger passes as many pages when the pictures come late`, async () => {
+    /** The pages of one quick stretch after a rest, with each picture so many milliseconds late: the page is busy, and is told of the finger once for each. @param {number} late */
+    const passes = async (late) => {
+      await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
+      await t.rest()
+      await t.page.evaluate((late) => {
+        const w = /** @type {any} */ (window)
+        w.busy = late > 0
+        const each = () => {
+          for (const from = performance.now(); performance.now() - from < late;);
+          if (w.busy) requestAnimationFrame(each)
+        }
+        if (w.busy) requestAnimationFrame(each)
+      }, late)
+      await touch.slide(at(382, 380), at(382, 420), 500, { lift: false })
+      const from = await t.rest()
+      await wait(1000)
+      await touch.slide(at(382, 420), at(382, 780), 260, { press: false, lift: false })
+      const to = await t.rest()
+      await touch.up()
+      await t.page.evaluate(() => void (/** @type {any} */ (window).busy = false))
+      return to.page - from.page
+    }
+    const [quick, late] = [await passes(0), await passes(300)]
+    assert.ok(Math.abs(late - quick) <= quick * 0.1, `${quick} pages with quick pictures, and ${late} with late ones`)
   })
   await check(`${said}: closer, a finger moves the page and never turns it`, async () => {
     await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(9))
     const { page } = await t.rest()
-    await touch.tap(200, 380)
-    await wait(70)
-    await touch.tap(202, 384)
+    await touch.twice([200, 380], [202, 384])
     await wait(80)
     s = await t.rest()
     assert.ok(s.size > 2 && !s.bar, 'two taps did not bring it closer')
@@ -168,9 +198,7 @@ async function gestures(t, id, rtl) {
     await touch.tap(385, 400)
     await wait(350)
     assert.equal((await t.rest()).page, page, 'a tap on the side turned it')
-    await touch.tap(200, 300)
-    await wait(70)
-    await touch.tap(200, 300)
+    await touch.twice([200, 300], [200, 300])
     await wait(80)
     assert.equal((await t.rest()).size, 1)
     // Two fingers.
@@ -358,16 +386,33 @@ const PARTS = {
       await check('a controller turns, fans with its triggers, goes closer, opens the bar and closes', async () => {
         await t.page.evaluate(() => {
           const pad = { connected: true, id: 'made up', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
-          Object.assign(window, { pad })
-          navigator.getGamepads = () => /** @type {any} */ ([pad])
+          // A button is let go of here, once the page has seen it down for `holds` milliseconds: from outside a busy machine did it
+          // up to seconds late, and the page, which is right to, took it for one that is held. `seen`: when the page saw it down.
+          const w = /** @type {any} */ (Object.assign(window, { pad, down: -1, seen: [], holds: 0 }))
+          navigator.getGamepads = () => {
+            if (w.down >= 0 && w.seen.at(-1) - w.seen[0] >= w.holds) {
+              pad.buttons[w.down] = { pressed: false, value: 0 }
+              w.down = -1
+            }
+            if (w.down >= 0) w.seen.push(performance.now())
+            return /** @type {any} */ ([pad])
+          }
         })
         await t.open('comic')
         await t.page.evaluate(() => dispatchEvent(new Event('gamepadconnected')))
-        const press = async (/** @type {number} */ i, ms = 60, value = 1) => {
-          await t.page.evaluate((i, value) => { /** @type {any} */ (window).pad.buttons[i] = { pressed: true, value } }, i, value)
-          await wait(ms)
-          await t.page.evaluate((i) => { /** @type {any} */ (window).pad.buttons[i] = { pressed: false, value: 0 } }, i)
+        /** One button, until the page has seen it down for so long: once, or `ms`. Gives how long it was. @param {number} i @param {number} value @param {number} ms */
+        const hold = async (i, value, ms) => {
+          await t.page.evaluate((i, value, holds) => {
+            const w = /** @type {any} */ (Object.assign(window, { seen: [], holds, down: i }))
+            w.pad.buttons[i] = { pressed: true, value }
+          }, i, value, ms)
+          for (let n = 0; n < 400 && await t.page.evaluate(() => /** @type {any} */ (window).down >= 0); n++) await wait(20)
+          const took = await t.page.evaluate(() => /** @type {any} */ (window).seen.at(-1) - /** @type {any} */ (window).seen[0])
           await wait(60)
+          return took
+        }
+        const press = async (/** @type {number} */ i) => {
+          await hold(i, 1, 0)
           return t.rest()
         }
         let s = await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(0)).then(() => wait(50)).then(() => t.rest())
@@ -375,7 +420,14 @@ const PARTS = {
         assert.equal((await press(15)).page, 1)
         assert.equal((await press(5)).page, 3)
         assert.equal((await press(4)).page, 1)
-        s = await press(7, 500, 0.7)
+        /** The right trigger, for so long: how many openings a second. @param {number} value @param {number} ms */
+        const trigger = async (value, ms) => {
+          const from = (await t.rest()).place
+          const took = await hold(7, value, ms)
+          s = await t.rest()
+          return (s.place - from) / took * 1000
+        }
+        await trigger(0.7, 400)
         assert.ok(s.page > 5, `the trigger went to ${s.page}`)
         assert.ok((await press(2)).size > 2)
         assert.equal((await press(1)).size, 1)
@@ -384,10 +436,69 @@ const PARTS = {
         await t.page.evaluate(() => { /** @type {any} */ (window).pad.buttons[1] = { pressed: true, value: 1 } })
         await wait(200)
         assert.equal(await t.state(), undefined)
+        await t.page.evaluate(() => { /** @type {any} */ (window).pad.buttons[1] = { pressed: false, value: 0 } })
+        // As hard and for as long, it goes as far on a machine that draws five pictures a second.
+        const goes = async (/** @type {number} */ ms) => {
+          await t.open('manga')
+          await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().goTo(1))
+          const speed = await trigger(0.35, ms)
+          assert.ok(speed > 5 && s.place < s.openings - 1, `it went by ${speed} a second, to ${s.place} of ${s.openings}`)
+          await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().close())
+          await wait(150)
+          return speed
+        }
+        const quick = await goes(700)
+        // The reader takes it when it opens.
+        await t.page.evaluate(() => {
+          const soon = window.requestAnimationFrame.bind(window)
+          window.requestAnimationFrame = (act) => window.setTimeout(() => soon(act), 200)
+        })
+        const slow = await goes(1400)
+        assert.ok(slow > quick * 0.7, `the trigger takes ${quick.toFixed(1)} openings a second, and with late pictures ${slow.toFixed(1)}`)
       })
       assert.deepEqual(t.wrong, [])
     } finally {
       await t.close()
+    }
+  },
+
+  /** By the end of the gestures all the small pages are there. Of a volume nobody opened before only the first ones are. */
+  async fresh() {
+    for (const [id, rtl] of /** @type {[string, boolean][]} */ ([['comic', false], ['manga', true]])) {
+      const t = await openTrial(FOLDER)
+      try {
+        // The rest do not come until they are let: how fast the machine is has no part in it.
+        await t.page.evaluate(() => {
+          const soon = window.fetch
+          /** @type {Promise<void>} */
+          const come = new Promise((done) => Object.assign(window, { letPages: done }))
+          window.fetch = async (what, how) => {
+            if (Number(/(\d+)\.webp/.exec(String(what))?.[1] ?? 0) > 3) await come
+            return soon(what, how)
+          }
+        })
+        await setLight(t, 0)
+        await t.open(id)
+        const x = rtl ? PHONE.width - 382 : 382
+        await check(`${id}: along the fore-edge of a volume just opened, no page goes by with nothing on it`, async () => {
+          const far = rtl ? 60 : 5
+          let s = await t.state()
+          // As many strokes as it takes: how far one goes depends on how many of its touches come in time.
+          for (let i = 0; i < 20 && s.page <= far; i++) {
+            await t.touch.slide([x, 200], [x, 800], 260)
+            for (let i = 0; i < 400 && (s = await t.state()).moves; i++) await wait(25)
+          }
+          assert.ok(s.page > far, `it went to ${s.page}`)
+          assert.ok(s.memory.small <= 4 && !s.sharp, 'its pages were there already, and this proves nothing')
+          assert.equal(s.blank, 0, 'a page went by with nothing on it')
+          await t.page.evaluate(() => /** @type {any} */ (window).letPages())
+          s = await t.rest()
+          assert.equal(s.blank, 0, 'a page had nothing to show')
+          await has(t, whole(s), id, s.page)
+        })
+      } finally {
+        await t.close()
+      }
     }
   },
 

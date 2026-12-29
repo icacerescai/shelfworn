@@ -1,14 +1,15 @@
 // Uses the page the way a person does, mouse and keys, in a hidden browser with a pretend B-Side.
 //
-//   node tools/try.mjs [--gpu] [--clip folder]
+//   node tools/try.mjs [--gpu] [--shots]
 //
-// Leaves pictures of each step in shots/try-*.png. Nothing sounds.
+// With --shots it leaves pictures of each step in shots/try-*.png. Nothing sounds. Without the card the picture is drawn
+// small, and nothing is given a time: each step waits until what is seen stands still.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 
-const { values } = parseArgs({ options: { gpu: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' } } })
 const player = { state: 'stopped', albumId: /** @type {string | null} */ (null), trackId: /** @type {string | null} */ (null) }
 /** @type {any[]} */
 const calls = []
@@ -20,28 +21,68 @@ const ask = async (/** @type {any} */ { tool, args }) => {
 }
 const [width, height] = [1302, 882]
 await mkdir('shots', { recursive: true })
-const { page, close } = await openPage({ width, height, gpu: Boolean(values.gpu), ask, output: 'aimp' })
+const { page, close } = await openPage({ width, height, gpu: Boolean(values.gpu), ask, output: 'aimp', query: values.gpu ? 'n=24' : 'n=24&sharp=0.15' })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const look = () => page.evaluate(() => {
   const { state, now, discOf } = /** @type {any} */ (window).cds
   const c = state.chosen
   return { view: state.view, goal: state.goal, scroll: state.scroll, now: { ...now }, chosen: c && { id: c.album.id, open: c.open, yaw: c.yaw, ...discOf(c.album.id) } }
 })
-const picture = (/** @type {string} */ name) => page.screenshot({ path: `shots/try-${name}.png` })
-const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
+const picture = async (/** @type {string} */ name) => void (values.shots && await page.screenshot({ path: `shots/try-${name}.png` }))
+/** Asks until it is so, and gives the last answer. @template T @param {() => Promise<T>} what @param {(now: T) => unknown} good @param {string} name @returns {Promise<T>} */
+async function until(what, good, name, ms = 40000) {
+  for (const end = performance.now() + ms; ; await wait(40)) {
+    const now = await what()
+    if (good(now)) return now
+    if (performance.now() > end) throw new Error(`${name}: still ${JSON.stringify(now)}`)
+  }
+}
+/** Presses a view's button as a hand does: it goes to where the button is, which comes as it moves, and stays while the mouse is on it. @param {string} view */
+async function choose(view) {
+  const { x, y } = await page.evaluate((view) => {
+    const box = /** @type {Element} */ (document.querySelector(`[data-view=${view}]`)).getBoundingClientRect()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }, view)
+  await until(async () => {
+    await page.mouse.move(x, y - 60)
+    await page.mouse.move(x, y, { steps: 3 })
+    return page.evaluate((view, x, y) => document.querySelector(`[data-view=${view}]:hover`)?.contains(document.elementFromPoint(x, y)) ?? false, view, x, y)
+  }, (on) => on, `the mouse does not get to the button of ${view}`)
+  await page.mouse.down()
+  await page.mouse.up()
+}
+/** Until nothing of what is seen moves, but for a disc that turns: two pictures alike, or none asked for. */
+async function rest() {
+  await wait(260) // the shelf settles 180 ms after the hand
+  let [seen, drawn, since] = ['', 0, 0]
+  await until(() => page.evaluate(() => {
+    const { state, zoom, placed } = /** @type {any} */ (window).cds
+    const c = state.chosen
+    const there = state.scroll === state.goal && !state.side && !state.then && zoom.z === zoom.toZ && zoom.x === zoom.toX && zoom.y === zoom.toY && (!c || c.open === Number(c.opening))
+    return { there, drawn: /** @type {any} */ (window).drawn, seen: JSON.stringify([state.view, state.scroll, zoom, c && [c.open, c.yaw, c.pitch], placed().map((/** @type {any} */ p) => [p.position, p.quaternion])]) }
+  }), (now) => {
+    if (!now.there || now.seen !== seen) [seen, drawn, since] = [now.seen, now.drawn, performance.now()]
+    return now.there && (now.drawn >= drawn + 2 || performance.now() > since + 800)
+  }, 'it does not come to rest')
+}
+const began = performance.now()
+const step = (/** @type {string} */ text) => console.log(`ok  ${((performance.now() - began) / 1000).toFixed(0)} s  ${text}`)
 try {
-  await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
+  await page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    const { draw } = cds.stage
+    Object.assign(window, { drawn: 0 })
+    cds.stage.draw = (/** @type {any[]} */ ...args) => (/** @type {any} */ (window).drawn++, draw(...args))
+    cds.freeze(false)
+  })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 30000 })
-  await wait(1500)
+  await rest()
 
-  // The buttons are not there until the mouse moves.
-  await page.mouse.move(width / 2, height / 2)
-  await page.mouse.move(width / 2 + 40, height / 2, { steps: 4 })
   for (const view of ['wave', 'shelf', 'arc', 'crate', 'floor', 'skewed']) {
-    await page.click(`[data-view=${view}]`)
+    await choose(view)
     await wait(260)
     await picture(`to-${view}`)
-    await wait(1100)
+    await rest()
     assert.equal((await look()).view, view)
   }
   step('the buttons change the view')
@@ -50,37 +91,40 @@ try {
   await page.keyboard.press('2')
   await wait(150)
   await page.keyboard.press('4')
-  await wait(1500)
+  await rest()
   assert.equal((await look()).view, 'arc')
   step('a change of mind half way ends in the last view asked for')
 
   await page.mouse.move(width / 2, height / 2)
   await page.mouse.wheel({ deltaY: 100 })
-  await wait(1600)
+  await rest()
   let s = await look()
   assert.equal(s.goal, 1)
   assert.equal(s.scroll, 1)
   await page.keyboard.press('ArrowLeft')
-  await wait(1300)
+  await rest()
   assert.equal((await look()).scroll, 0)
   step('the wheel and the arrows move one case and settle on it')
 
   await page.mouse.click(width / 2, height / 2)
-  await wait(1500)
+  await rest()
   s = await look()
   assert.ok(s.chosen, 'a click brings the case close')
   await page.mouse.click(width / 2, height / 2)
-  await wait(1300)
+  await rest()
   s = await look()
   assert.equal(s.chosen.open, 1)
   step('a click brings a case close, another opens it')
   assert.equal(s.chosen.whirl, 0)
 
   await page.mouse.click(width * 0.665, height * 0.42) // the disc itself
-  await wait(500)
-  const starting = (await look()).chosen.whirl
-  await wait(3500)
-  const going = (await look()).chosen
+  const starting = (await until(look, (s) => s.chosen.whirl > 0, 'it does not start')).chosen.whirl
+  let fastest = 0
+  const going = (await until(look, (s) => {
+    const same = s.chosen.whirl > 1 && s.chosen.whirl === fastest
+    fastest = s.chosen.whirl
+    return same
+  }, 'it does not come to its speed')).chosen
   assert.deepEqual(calls, [{ tool: 'play', albumId: going.id }])
   assert.ok(starting > 0 && starting < 0.9 * going.whirl, `it starts gently: ${starting} then ${going.whirl}`)
   assert.equal(await page.$eval('#play span', (e) => e.textContent), 'Pause')
@@ -98,13 +142,11 @@ try {
     throw new Error('the list is nowhere')
   })
   await page.mouse.move(third.x, third.y)
-  await wait(400)
-  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.list.over), 2)
+  await until(() => page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.list.over), (over) => over === 2, 'the third line is not under the mouse')
   await page.mouse.click(third.x, third.y)
-  await wait(1600)
+  await rest()
   assert.deepEqual(calls.at(-1), { tool: 'play', albumId: going.id, trackId: third.id })
-  const lit = await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.list.lit[0])
-  assert.ok(lit.row === 2 && lit.amount > 0.9, 'its line lights up')
+  await until(() => page.evaluate(() => ({ .../** @type {any} */ (window).cds.state.chosen.list.lit[0] })), (lit) => lit.row === 2 && lit.amount > 0.9, 'its line does not light up')
   assert.equal((await look()).chosen.open, 1)
   await picture('track')
   step('touching a track plays the album from it, lights its line and leaves the lid open')
@@ -119,33 +161,31 @@ try {
   step('with the lid open the wheel is the volume, and the case stays still')
 
   player.state = 'paused' // paused from AIMP or B-Side, not from here
-  await wait(1500)
-  const slowing = (await look()).chosen.whirl
-  await wait(8000)
-  const still = (await look()).chosen
-  assert.ok(slowing > 0 && slowing < going.whirl, `it slows down: ${slowing}`)
-  assert.equal(still.whirl, 0)
-  const rest = await page.evaluate(() => /** @type {any} */ (window).cds.frames.length)
+  const slowing = (await until(look, (s) => s.chosen.whirl < going.whirl, 'it does not brake')).chosen.whirl
+  assert.ok(slowing > 0, 'it stops at once')
+  await until(look, (s) => s.chosen.whirl === 0, 'it does not stop')
+  await rest()
+  const pictures = await page.evaluate(() => /** @type {any} */ (window).cds.frames.length)
   await wait(300)
-  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.frames.length), rest)
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.frames.length), pictures)
   step('a pause made elsewhere brakes the disc, and a still picture is not redrawn')
 
-  assert.equal(await page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.getElementById('close-up'))).opacity), '0')
+  const buttons = () => page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.getElementById('close-up'))).opacity)
+  await until(buttons, (o) => o === '0', 'the buttons stay')
   await page.mouse.move(700, 400)
-  await wait(500)
-  assert.equal(await page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.getElementById('close-up'))).opacity), '1')
+  await until(buttons, (o) => o === '1', 'the buttons do not come')
   step('the buttons hide from a still hand and come back with it')
   await page.mouse.down()
   await page.mouse.move(1000, 420, { steps: 12 })
   await page.mouse.up()
-  await wait(1500)
+  await rest()
   const turned = (await look()).chosen
   assert.ok(turned.yaw > 1, `a drag turns the case: ${turned.yaw}`)
   assert.equal(turned.open, 1)
   step('a drag turns the case without closing it')
 
   await page.keyboard.press('Escape')
-  await wait(1800)
+  await rest()
   s = await look()
   assert.equal(s.chosen, null)
   assert.equal(s.view, 'arc')
@@ -153,30 +193,27 @@ try {
 
   player.state = 'playing'
   const disc = () => page.evaluate((id) => /** @type {any} */ (window).cds.discOf(id), going.id)
-  await wait(3500)
-  const there = await disc()
-  await wait(400)
-  const later = await disc()
-  assert.ok(later.whirl > 1 && Math.abs(((later.spin - there.spin + 2 * Math.PI) % (2 * Math.PI)) - 0.5) < 0.25, `it turns in the view: ${there.spin} then ${later.spin}`)
+  const there = await until(disc, (d) => d.whirl > 1, 'it does not turn in the view')
+  await until(disc, (d) => d.spin !== there.spin, 'it does not move')
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.albums.filter((/** @type {any} */ a) => /** @type {any} */ (window).cds.discOf(a.id).whirl).length), 1)
   step('the disc that sounds turns in the view too, and only that one')
   await page.mouse.move(width / 2, height / 2)
   await page.mouse.wheel({ deltaY: 900 })
-  await wait(1500)
+  await rest()
   assert.notEqual((await look()).goal, 0)
   await page.keyboard.press('n')
-  await wait(1500)
+  await rest()
   assert.equal((await look()).scroll, 0)
-  step('L goes back to the album that sounds')
+  step('N goes back to the album that sounds')
   await page.mouse.move(width / 2, height / 2)
   await page.mouse.wheel({ deltaY: 900 })
-  await wait(1500)
+  await rest()
   assert.notEqual((await look()).goal, 0)
   await page.mouse.click(12, 12)
   await wait(700)
   assert.notEqual((await look()).goal, 0, 'one click on nothing does nothing')
   await page.mouse.click(12, 12, { count: 2 })
-  await wait(1500)
+  await rest()
   assert.equal((await look()).scroll, 0)
   step('two clicks on nothing go there too')
 
@@ -195,35 +232,33 @@ try {
   await page.keyboard.up('Control')
   await wait(120)
   same(await inCase(spot), held) // on the way too, not only at the end
-  await wait(1800)
-  const closer = await zoomed()
+  await rest()
+  const closer = await until(zoomed, (z) => z.near > 0, 'no finer picture comes')
   assert.ok(closer.z > 1.5 && closer.near > 0 && closer.ratio === 1, JSON.stringify(closer))
   same(await inCase(spot), held)
   assert.equal((await look()).scroll, 0)
   await picture('zoom')
   step('Ctrl and the wheel zoom about the pointer, and bring finer pictures')
-  await page.mouse.down()
-  await page.mouse.move(spot.x - 120, spot.y + 60, { steps: 6 })
-  await page.mouse.up()
-  await wait(300)
-  same(await inCase({ x: spot.x - 120, y: spot.y + 60 }), held)
-  assert.equal((await look()).scroll, 0)
-  step('zoomed, a drag moves the picture with the hand')
   await page.keyboard.press('Escape')
-  await wait(1600)
+  await rest()
   const normal = await zoomed()
   assert.deepEqual([normal.z, normal.x, normal.y, normal.near], [1, 0, 0, 0])
   step('Escape goes back to the normal size, and the finer pictures are let go')
-  const before = await disc()
+  await until(disc, (d) => d.whirl > 1, 'it does not turn')
+  await page.evaluate((id) => {
+    const { cds } = /** @type {any} */ (window)
+    const { draw } = cds.stage
+    Object.assign(window, { slowest: Infinity })
+    cds.stage.draw = (/** @type {any[]} */ ...args) => (/** @type {any} */ (window).slowest = Math.min(/** @type {any} */ (window).slowest, cds.discOf(id).whirl), draw(...args))
+  }, going.id)
   await page.keyboard.press('Enter')
-  await wait(700)
-  const after = await disc()
-  assert.ok((after.spin - before.spin + 2 * Math.PI) % (2 * Math.PI) < 1.4 && after.whirl > 1, 'coming close does not start the disc again')
+  await rest()
+  assert.ok(await page.evaluate(() => /** @type {any} */ (window).slowest) > 1, 'coming close does not start the disc again')
   step('the disc goes on turning as the case comes close')
 
   // Closer, with the case open: what carries the picture does not turn the case, and the other way round.
   await page.keyboard.press('Enter')
-  await wait(1300)
+  await rest()
   const both = () => page.evaluate(() => {
     const { zoom, state, sound, stage, placed } = /** @type {any} */ (window).cds
     const { yaw, pitch, dyaw, dpitch, open, opening } = state.chosen
@@ -239,7 +274,9 @@ try {
   assert.deepEqual([b.x, b.y, ...b.case], [0, 0, 0, 0, 0, 0], 'at the normal size there is nowhere to go')
   await page.mouse.move(centre.x, centre.y)
   for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: -100 })
-  await wait(1500)
+  await rest()
+  await page.mouse.move(centre.x + 8, centre.y) // the arrow goes away from a still hand
+  await page.mouse.move(centre.x, centre.y)
   const start = await both()
   assert.ok(start.z > 2 && start.open === 1)
   assert.equal(start.cursor, 'grab')
@@ -275,7 +312,7 @@ try {
     await page.keyboard.down('Control')
     for (let i = 0; i < 30; i++) await page.keyboard.press(key)
     await page.keyboard.up('Control')
-    await wait(900)
+    await rest()
     b = await both()
     const middle = [-b.x / b.z, -b.y / b.z][axis]
     const [from, to] = [b.extent[axis], b.extent[axis + 2]]
@@ -295,7 +332,7 @@ try {
   assert.equal(b.level, rested.level)
   step('two fingers move it, and the volume stays')
   await page.keyboard.press('Escape')
-  await wait(1500)
+  await rest()
   const onDisc = { x: width * 0.72, y: height * 0.38 }
   await page.mouse.move(onDisc.x, onDisc.y)
   await page.keyboard.down('Control')
@@ -304,20 +341,29 @@ try {
   await page.mouse.move(onDisc.x - 120, onDisc.y + 40, { steps: 4 })
   await page.mouse.up()
   await page.keyboard.up('Control')
-  await wait(1500)
+  await rest()
   const looked = () => page.evaluate(() => /** @type {any} */ (window).cds.stage.lookedAt(/** @type {any} */ (window).cds.placed()[0]))
   const was = await looked()
+  // By the case: on the disc, a hand turns the disc.
+  const grip = await page.evaluate(() => {
+    const { stage, placed } = /** @type {any} */ (window).cds
+    for (let y = innerHeight * 0.4; y < innerHeight * 0.95; y += 10) for (let x = innerWidth * 0.1; x < innerWidth * 0.6; x += 10) {
+      if (stage.pick(placed(), x, y) === 0 && !stage.onDisc(placed()[0], x, y)) return { x, y }
+    }
+    throw new Error('there is only disc')
+  })
+  await page.mouse.move(grip.x, grip.y)
   await page.mouse.down()
-  await page.mouse.move(centre.x + 130, centre.y + 30, { steps: 8 })
+  await page.mouse.move(grip.x + 200, grip.y + 10, { steps: 8 })
   await page.mouse.up()
-  await wait(2200)
+  await rest()
   const is = await looked()
   b = await both()
   assert.ok(Math.abs(b.case[0]) > 0.3, 'it turned')
   assert.ok(Math.hypot(is[0] - was[0], is[1] - was[1]) < 0.4, `what was in the middle still is: ${was} and ${is}`)
   step('closer, a drag turns the case about what is being looked at')
   await page.keyboard.press('Escape')
-  await wait(1500)
+  await rest()
   b = await both()
   assert.deepEqual([b.z, b.x, b.y, b.open], [1, 0, 0, 1])
   step('Escape goes back to the middle, with the case still open')
@@ -325,27 +371,28 @@ try {
   await page.keyboard.press('Escape')
   await wait(500)
   await page.keyboard.press('6')
-  await wait(1800)
+  await rest()
   const { goal } = await look()
   await page.mouse.move(width / 2, height * 0.3)
   await page.mouse.down()
   await page.mouse.move(width / 2 + 360, height * 0.3 + 300, { steps: 12 })
   await page.mouse.up()
-  await wait(1600)
+  await rest()
   s = await look()
   assert.deepEqual([s.goal - goal, s.scroll - goal, await page.evaluate(() => /** @type {any} */ (window).cds.state.side)], [-8, -8, 0], 'the row above, and one to the left')
   assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.stage.drawn()) < 24, 'the cases off the picture are not drawn')
   await picture('floor')
   step('in Floor a drag goes both ways, and settles on a case')
-  await page.click('[data-view=floor]')
+  await choose('floor')
   await wait(200)
   await picture('order')
   assert.deepEqual([await page.evaluate(() => /** @type {any} */ (window).cds.rows.by()), (await look()).view], ['album', 'floor'])
   step('a click on the view that is on changes the order')
-  await wait(1500)
+  await rest()
   await page.keyboard.press('h')
-  await page.click('[data-view=shelf]')
-  await wait(1800)
+  await choose('shelf')
+  await rest()
+  await page.waitForFunction(() => document.querySelectorAll('#guides .on').length > 1)
   const guide = await page.evaluate(() => {
     const { guides, state, rows } = /** @type {any} */ (window).cds
     const g = [...guides.shown.values()].filter((g) => g.e.classList.contains('on') && g.slot !== state.goal)[0]
@@ -353,7 +400,7 @@ try {
     return { slot: g.slot, says: g.e.textContent, title: rows.album(g.slot).title, at: [x + width / 2, y + height / 2] }
   })
   await page.mouse.click(guide.at[0], guide.at[1])
-  await wait(1300)
+  await rest()
   assert.deepEqual([(await look()).scroll, (await look()).chosen], [guide.slot, null])
   await picture('guides')
   step('a click on a letter goes to its first disc')

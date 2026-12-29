@@ -4,9 +4,11 @@
 //
 //   node tools/android-device.mjs <app.apk> [--discs 500] [--part shelf | music]
 //   node tools/android-device.mjs <app.apk> --part update --over <older.apk>
+//   node tools/android-device.mjs <app.apk> --part folder --over <older.apk> [--other <another app.apk>] [--losing update | moves | again | kept-first | lost-first]
 //
 // `shelf` is what many discs and a hand on the shelf do; `music` all that is heard, for which a few discs are enough.
 // `update` starts with the older one, puts the app over it as a person would, and looks at what it still knows.
+// `folder` goes through what can take the permission of the folder away, and says what Android keeps after each.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -20,13 +22,14 @@ import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { startTurn } from './android-turn.mjs'
 import { zipOf } from './reader/zip.mjs'
 
-const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' }, over: { type: 'string' } } })
+const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' }, over: { type: 'string' }, other: { type: 'string' }, losing: { type: 'string', default: 'all' } } })
 if (!apk) throw new Error('which APK?')
-if (!['all', 'shelf', 'music', 'update'].includes(values.part)) throw new Error('which part?')
-if ((values.part === 'update') !== Boolean(values.over)) throw new Error('--part update and --over go together')
+if (!['all', 'shelf', 'music', 'update', 'folder'].includes(values.part)) throw new Error('which part?')
+if (['update', 'folder'].includes(values.part) !== Boolean(values.over)) throw new Error('--part update or folder and --over go together')
 const SHELF = ['all', 'shelf'].includes(values.part)
 const MUSIC = ['all', 'music'].includes(values.part)
 const UPDATE = values.part === 'update'
+const PERMISSION = values.part === 'folder'
 const APP = values.app
 const FOLDER = 'Music/Shelfworn'
 const SHOTS = fileURLToPath(new URL('../shots/device/', import.meta.url))
@@ -42,6 +45,17 @@ const ok = (/** @type {string} */ text) => {
 }
 const adb = async (/** @type {string[]} */ ...how) => (await run(ADB, how, { timeout: 240000, maxBuffer: 1 << 26, encoding: 'buffer' })).stdout
 const shell = async (/** @type {string} */ what) => String(await adb('shell', what))
+// The emulator that android/telephone.sh turned on may end by itself. It does not come back, and what was asked of it
+// is never answered: it is looked at from beside every wait.
+const machine = Number(await readFile(new URL('../shots/emulator.pid', import.meta.url), 'utf8').catch(() => 0))
+if (machine) setInterval(() => {
+  try {
+    process.kill(machine, 0)
+  } catch {
+    console.error('The emulator ended by itself')
+    process.exit(1)
+  }
+}, 1000).unref()
 /** @template T @param {() => Promise<T | false | null | undefined>} what @param {string} name @returns {Promise<T>} */
 async function until(what, name, ms = 30000) {
   let last
@@ -129,6 +143,12 @@ async function tapOn(/** @type {RegExp} */ text, ms = 20000) {
   await shell(`input tap ${x} ${y}`)
   await wait(900)
 }
+/** Whose the telephone's own files are: it gives the permission of a folder. */
+const PROVIDER = 'com.android.externalstorage'
+/** What Android holds for the app: `kept` stays when the app ends, and one that is not kept goes with it. */
+const grants = async () => (await shell('dumpsys activity permissions')).split('UriPermission{').slice(1)
+  .filter((one) => new RegExp(`targetPkg=${APP.replaceAll('.', '\\.')}\\s`).test(one))
+  .map((one) => ({ uri: /content:\/\/\S+/.exec(one)?.[0] ?? '', kept: /persisted=0x[1-9a-f]/.test(one) }))
 /** What Android itself knows of the music: what its lock screen and a headset go by. */
 async function session() {
   const all = await shell('dumpsys media_session')
@@ -308,14 +328,18 @@ try {
     }
     /** As the app asks for it: the page's own `fetch` does not get to the library, see android/web/calls.js. @param {string} url @param {object} [how] @returns {Promise<{ status: number, text: string }>} */
     const toLibrary = (url, how) => page((/** @type {string} */ url, /** @type {string} */ body) => new Promise((done) => {
-      // The answer goes to whoever asked, and to nobody else.
+      // The answer goes to whoever asked, and to nobody else. As the page does, each question has a name of its own, and it
+      // is said that the answer came: the library keeps it until then, for the same name asked again.
       const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
+      const ask = `check ${Math.random()}`
       answers.onmessage = ({ data }) => {
+        if (data.answer !== ask) return
+        api.postMessage({ came: ask })
         api.close()
         answers.close()
         done({ status: data.status, text: typeof data.body === 'string' ? data.body : '' })
       }
-      api.postMessage({ ask: 'check 1', url, method: body ? 'POST' : 'GET', body })
+      api.postMessage({ ask, url, method: body ? 'POST' : 'GET', body })
     }), url, how ? JSON.stringify(how) : '')
     const asked = async (/** @type {string} */ url, /** @type {object} */ how) => {
       const { status, text } = await toLibrary(url, how)
@@ -384,6 +408,40 @@ try {
     assert.equal(await page(() => Boolean(document.getElementById('tutorial')?.hidden)), true, 'existing users are not forced into the tutorial on update')
     assert.equal(await page(() => Boolean(document.getElementById('help-button'))), true, 'existing users still get the ? help button')
     assert.equal(await page('document.documentElement.lang'), 'es')
+    if (comics) {
+      // Android forgets the permission, as when Files renames the folder: nothing of what the app knows is lost, it says what
+      // happened, and one button and Android's own two put it right for good.
+      await shell(`pm clear ${PROVIDER}`)
+      const again = async () => {
+        await shell(`am force-stop ${APP}`)
+        await wait(1000)
+        await start()
+        await connect()
+        await until(async () => (await state()).shown, 'the shelf', 60000)
+      }
+      await again()
+      assert.deepEqual(await grants(), [])
+      const note = () => page(() => { const on = document.getElementById('note')?.classList.contains('on'); const act = document.getElementById('note-act'); return on && !act?.hidden && { says: document.getElementById('note-says')?.textContent, act: act?.textContent } })
+      const said = await until(note, 'what happened to the folder, and the button')
+      assert.match(said.says, /Android ya no deja leer .*Shelfworn/)
+      assert.equal(said.act, 'Elegirla otra vez')
+      await shot('04b-no-permission')
+      const troubles = async () => [...(await asked('/api/library', {})).folders, ...(await asked('/api/comics', {})).folders].map((f) => f.trouble)
+      await until(async () => (await troubles()).every((trouble) => trouble === 'closed'), 'both to say it')
+      assert.deepEqual([await knows(), await comicsRead()], [known, comics], 'without the permission it forgot something')
+      await page(() => { const w = /** @type {any} */ (window); void w.cds.player.play(w.cds.albums.find((/** @type {any} */ a) => a.artist === '000 Device').id) })
+      await until(async () => /La canción sigue ahí/.test((await note()).says ?? ''), 'why the song does not sound')
+      await shot('04c-no-permission-song')
+      await tap(await middle('#note-act'))
+      await tapOn(/^use this folder$/i) // it opened at the folder itself
+      await tapOn(/^allow$/i)
+      await until(async () => (await troubles()).every((trouble) => trouble === null), 'the folder, read again')
+      assert.ok((await grants()).every(({ kept }) => kept), 'the permission goes when the app ends')
+      await again()
+      assert.equal((await grants()).length, 1, 'the permission went when the app ended')
+      assert.deepEqual([await troubles(), await knows(), await comicsRead()], [[null, null], known, comics])
+      ok('without the permission of its folder it says so and keeps everything, and one button has it chosen again for good')
+    }
     await wait(3000)
     await shot('04-updated')
     // By artist again, for what follows: the disc to listen to comes first there.
@@ -392,6 +450,169 @@ try {
     ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up${comics ? ', and the comics with their folder' : ''}`)
   }
 
+  // --- The permission of the folder, and what can take it away -------------------------------------------------
+  if (PERMISSION) {
+    const said = async (/** @type {string} */ when) => {
+      const all = await grants()
+      console.log(`    ${when}: ${all.map(({ uri, kept }) => `${decodeURIComponent(uri)} ${kept ? 'kept' : 'for now'}`).join(', ') || 'no permission at all'}`)
+      return all
+    }
+    /** Plays the first song, and gives what the page says when it does not sound. */
+    const tries = async (/** @type {string} */ when) => {
+      await until(async () => (await state()).shown, `the shelf, ${when}`, 90000)
+      await page(() => { const w = /** @type {any} */ (window); document.getElementById('note-close')?.click(); return void w.cds.player.play(w.cds.albums.find((/** @type {any} */ a) => a.artist === '000 Device').id) })
+      const says = await until(async () => (await session()).playing ? 'it plays' : page(() => { const note = document.getElementById('note'); return note?.classList.contains('wrong') && document.getElementById('note-says')?.textContent }), `a sound or a word, ${when}`, 20000)
+      console.log(`    ${when}: ${says}`)
+      if (says === 'it plays') await shell('cmd media_session dispatch pause')
+      return says
+    }
+    const again = async () => {
+      await shell(`am force-stop ${APP}`)
+      await wait(1000)
+      await start()
+      await connect()
+    }
+    const reboot = async () => {
+      line?.close()
+      await adb('reboot')
+      await adb('wait-for-device')
+      await until(async () => (await shell('getprop sys.boot_completed')).trim() === '1', 'Android, on again', 240000)
+      await wait(20000)
+      await shell('settings put global hide_error_dialogs 1; svc power stayon true; input keyevent 224; wm dismiss-keyguard')
+      await start()
+      await connect()
+    }
+    /** The same folder is chosen again, as somebody would in the panel. */
+    const chosenAgain = async (/** @type {string} */ when) => {
+      await until(async () => (await state()).shown, `the shelf, ${when}`, 90000)
+      await page(() => /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('#settings button')].find((e) => /music folders|carpetas de música/i.test(e.textContent ?? '')))?.click())
+      await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
+      await wait(1500)
+      await shot('25-panel')
+      await tap(await middle('#choose'))
+      await wait(2500)
+      await shot('26-picker')
+      if (await onScreen(/^use this folder$/i) === null || !(await onScreen(/^(Shelfworn|000 Device)$/))) await tapOn(/^Music$/)
+      if (await onScreen(/^Shelfworn$/) && !(await onScreen(/^000 Device$/))) await tapOn(/^Shelfworn$/)
+      await tapOn(/^use this folder$/i)
+      await tapOn(/^allow$/i)
+      await wait(2000)
+      await said(when)
+      await page(() => /** @type {HTMLElement} */ (document.getElementById('done')).click())
+      await wait(5000)
+      await tries(when)
+    }
+    /** Each can go by itself, and at the same time as the others on another telephone. */
+    const goes = (/** @type {string} */ what) => ['all', what].includes(values.losing)
+    await said('after choosing it')
+    await tries('after choosing it')
+    await wait(12000) // Android writes them down ten seconds after
+    // In the older one, before the update: with its permission kept, and with it lost already.
+    if (values.losing === 'lost-first') {
+      await shell(`pm clear ${PROVIDER}`)
+      await wait(2000)
+      await said('with the permission taken away, before the update')
+      await again()
+    }
+    if (['kept-first', 'lost-first'].includes(values.losing)) {
+      await chosenAgain('chosen again, before the update')
+      await wait(12000)
+    }
+
+    await adb('install', '-r', apk)
+    await said('after the update')
+    await start()
+    await connect()
+    await tries('after the update')
+    if (goes('update')) {
+    await again()
+    await said('closed and opened')
+    await tries('closed and opened')
+    await reboot()
+    await said('after turning the telephone off and on')
+    await tries('after turning the telephone off and on')
+
+    if (values.other) {
+      await adb('install', '-r', values.other)
+      const other = (await shell('pm list packages dev.shelfworn')).split('\n').map((l) => l.replace('package:', '').trim()).find((name) => name && name !== APP)
+      await shell(`pm uninstall ${other}`)
+      await said(`after ${other} came and went`)
+    }
+    await adb('root').catch(() => {})
+    await wait(3000)
+    await adb('wait-for-device')
+    await shell('settings put global auto_time 0; date 010112002020')
+    console.log('    the clock says', (await shell('date')).trim())
+    await reboot()
+    await said('with the clock years behind, off and on')
+    await tries('with the clock years behind')
+    await shell(`date ${new Date().toISOString().replace(/^(\d+)-(\d+)-(\d+)T(\d+):(\d+).*/, '$2$3$4$5$1')}; settings put global auto_time 1`)
+    await said('with the clock right again')
+    }
+    if (goes('moves')) {
+
+    await shell(`cd /sdcard/${FOLDER} && cp -r '001 Formats' '003 Copied' && mv '003 Copied' '000 Device/Moved' && mv '000 Device/Moved' '004 Moved'`)
+    await said('after albums were copied and moved inside it')
+    await shell(`mv /sdcard/${FOLDER} /sdcard/${FOLDER}2`)
+    await said('with the folder renamed by a path')
+    await again()
+    await tries('with the folder renamed by a path')
+    await shell(`mv /sdcard/${FOLDER}2 /sdcard/${FOLDER}`)
+    await again()
+    await said('with its name back')
+    await tries('with its name back')
+
+    // Android's own Files app tells its storage to rename it, and that one takes the permissions of the old name away.
+    try {
+      await shell(`am start -a android.intent.action.VIEW -d 'content://${PROVIDER}.documents/document/primary%3AMusic' -t vnd.android.document/directory`)
+      await wait(4000)
+      await shot('20-files')
+      const { x, y } = await until(() => onScreen(/^Shelfworn$/), 'the folder in Files')
+      await shell(`input swipe ${x} ${y} ${x} ${y} 1200`)
+      await wait(1500)
+      await shot('21-files-held')
+      if (!(await onScreen(/^Rename$/))) await tapOn(/^More options$/)
+      await tapOn(/^Rename$/)
+      await shell('input keyevent 123; input text 9')
+      await wait(3000) // the keyboard comes, and moves what is there
+      await shot('22-files-rename')
+      await tapOn(/^OK$/i)
+      await wait(2000)
+      console.log('    the folders now:', (await shell('ls /sdcard/Music')).trim().split('\n').join(', '))
+      await said('with the folder renamed in Files')
+      await shell(`mv /sdcard/${FOLDER}9 /sdcard/${FOLDER}`)
+    } catch (error) {
+      console.log('    Files did not rename it:', String(error))
+      await shot('23-files-failed')
+    }
+    await again()
+    await tries('after Files renamed it, with its name back')
+
+    }
+    if (goes('again')) {
+    // The same loss, sure to happen: the permissions its storage gave are forgotten.
+    await shell(`pm clear ${PROVIDER}`)
+    await wait(2000)
+    await said('with the permission taken away')
+    await again()
+    await tries('with the permission taken away')
+    await shot('24-no-permission')
+    const status = () => page(() => new Promise((done) => {
+      const [api, answers] = [new BroadcastChannel('api'), new BroadcastChannel('api check')]
+      const ask = `check ${Math.random()}`
+      answers.onmessage = ({ data }) => { if (data.answer !== ask) return; api.postMessage({ came: ask }); api.close(); answers.close(); done(JSON.parse(data.body)) }
+      api.postMessage({ ask, url: '/api/library', method: 'POST', body: '{}' })
+    }))
+    console.log('    the library says:', JSON.stringify((await status()).folders))
+
+    await chosenAgain('with the same folder chosen again')
+    await again()
+    await said('chosen again, then closed and opened')
+    await tries('chosen again, then closed and opened')
+    }
+  }
+
+  if (!PERMISSION) {
   // --- The hand --------------------------------------------------------------------------------------------
   film('film-2-disc', 170)
   const { wide, high } = await page(() => ({ wide: innerWidth * devicePixelRatio, high: innerHeight * devicePixelRatio }))
@@ -668,6 +889,7 @@ try {
       }, `each format (${made})`, 60000)
       ok(`it plays ${[...heard].join(', ')}, one after another`)
     }
+  }
   }
   // --- Another day -----------------------------------------------------------------------------------------
   if (SHELF) {

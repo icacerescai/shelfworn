@@ -1,14 +1,17 @@
 // The lyrics under a finger, in a hidden browser as a telephone, with words made up here: a finger scrolls them and
 // nothing else, timed ones stop following the song meanwhile, and go back after a while, or at once with two taps.
 //
-//   node tools/lyrics-finger.mjs [--gpu] [--shots]
+//   node tools/lyrics-finger.mjs [--gpu] [--shots] [--late 4600]
+//
+// With --late, so many milliseconds go by between a finger's leaving and the next look from here, as on a machine that stalls.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { WAIT } from '../src/verses.js'
 
-const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' }, late: { type: 'string', default: '0' } } })
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const LINES = Array.from({ length: 60 }, (_, i) => `A line made up for this, number ${i}`)
@@ -43,6 +46,23 @@ try {
         rest: JSON.stringify([w.cds.state.goal, c?.album.id, c?.opening, c?.yaw, c?.pitch, w.cds.now.trackId, placed && [...placed.position.toArray(), ...placed.quaternion.toArray()].map((n) => Math.round(n * 1e3))])
       }
     }
+    // What a finger leaves is read as it leaves, and followed from here: a machine that stalls looks after the words went back.
+    w.lifts = []
+    addEventListener('pointerup', (e) => {
+      const from = performance.now()
+      clearInterval(w.following)
+      if (typeof w.next === 'number') w.at = w.next
+      w.next = null
+      const under = document.elementFromPoint(e.clientX, e.clientY)
+      const lift = { ...w.read(), leaves: 0, line: under ? [...document.querySelectorAll('#lyrics p')].indexOf(under) : -1 }
+      w.lifts.push(lift)
+      w.cds.wake()
+      w.following = setInterval(() => {
+        if (Math.abs(w.read().up - lift.up) < 3) return
+        lift.leaves = performance.now() - from
+        clearInterval(w.following)
+      }, 20)
+    })
   })
   const read = () => page.evaluate(() => /** @type {any} */ (window).read())
   const sought = () => page.evaluate(() => /** @type {any} */ (window).sought)
@@ -73,16 +93,30 @@ try {
   const onWords = () => page.evaluate(() => {
     const seen = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#lyrics p'))].filter((p) => Number(p.style.opacity) > 0.3).map((p) => p.getBoundingClientRect()).filter((r) => r.top > 0 && r.bottom < innerHeight)
     const r = seen[seen.length >> 1]
-    return { x: Math.round((r.left + r.right) / 2), y: Math.round((r.top + r.bottom) / 2) }
+    return { x: Math.round((r.left + r.right) / 2), y: Math.round((r.top + r.bottom) / 2), apart: r.top - seen[(seen.length >> 1) - 1].top }
   })
-  /** Moves them, and stays a moment before letting go, so that they are not thrown. @param {number} dy */
-  async function drag(dy) {
-    const from = await onWords()
-    const finger = await page.touchscreen.touchStart(from.x, from.y)
-    for (let i = 1; i <= 6; i++) await finger.move(from.x, from.y + (dy * i) / 6)
+  const cdp = await page.createCDPSession()
+  const lifts = () => page.evaluate(() => /** @type {any} */ (window).lifts)
+  /**
+   * Moves them, and stays a moment before letting go, so that they are not thrown. What it left, as it left.
+   * @param {number} dy @param {{ then?: number, taps?: number }} [how] `then`: where the song is from that moment on;
+   * `taps`: how many come after it. They are sent with its end: a machine that stalls would tap once the words went back.
+   */
+  async function drag(dy, { then, taps = 0 } = {}) {
+    await page.evaluate((then) => void Object.assign(window, { next: then, lifts: [] }), then)
+    const { x, y, apart } = await onWords()
+    const finger = await page.touchscreen.touchStart(x, y)
+    for (let i = 1; i <= 6; i++) await finger.move(x, y + (dy * i) / 6)
     await wait(300)
-    await finger.move(from.x, from.y + dy + 1)
-    await finger.end()
+    await finger.move(x, y + dy + 1)
+    // Lines are evenly apart: near where the finger began there is one again.
+    const there = { x, y: y + ((dy + 1) % apart) }
+    await Promise.all([finger.end(), ...Array.from({ length: taps }, () => [
+      cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [there] }),
+      cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    ]).flat()])
+    await wait(Number(values.late))
+    return (await lifts())[0]
   }
   const near = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) < 3
 
@@ -96,47 +130,48 @@ try {
   const sung = await still()
   await shot('sung')
 
-  await drag(-150)
-  const moved = await read()
+  // A button that makes room for the words leaves whole: its glass is drawn apart, and it must not stay behind, nor take a tap.
+  const glassOf = () => page.evaluate(() => {
+    const { cds } = /** @type {any} */ (window)
+    const all = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views, #media, #close-up button, #fresh, #more, #help-button, #surprise'))]
+    const seen = all.filter((e) => e.getClientRects().length && Number(getComputedStyle(e).opacity) * Number(getComputedStyle(/** @type {Element} */ (e.parentElement)).opacity) > 0.004)
+    return { drawn: cds.glass.draw(), seen: seen.length, dice: seen.some((e) => e.id === 'surprise'), taps: getComputedStyle(/** @type {Element} */ (document.getElementById('surprise'))).pointerEvents }
+  })
+  await wait(700)
+  const glass = await glassOf()
+  assert.deepEqual(glass, { drawn: glass.seen, seen: glass.seen, dice: false, taps: 'none' }, 'a button left its glass behind')
+  step('the button that makes room for the words leaves with its glass, and takes no tap')
+
+  // The song goes on to another line as the finger leaves.
+  const moved = await drag(-150, { then: 38 })
   assert.ok(moved.up > sung.up + 90, `a finger did not move timed words: ${sung.up} to ${moved.up}`)
   assert.equal(moved.rest, sung.rest, 'dragging the words moved something else')
   assert.deepEqual(await sought(), [], 'dragging the words changed the song')
   step('a finger scrolls timed words, and moves neither the case, the shelf nor the song')
   await shot('dragged')
 
-  await at(38)
-  await wait(1500)
-  assert.ok(near((await read()).up, moved.up), 'they followed the song while being looked through')
-  await is(`Math.abs(window.read().up - ${moved.up}) > 30`, 9000)
+  await is('window.lifts[0].leaves > 0', 10500)
+  const { leaves } = (await lifts())[0]
+  assert.ok(leaves > WAIT * 1000 - 100, `they followed the song while being looked through, ${Math.round(leaves)} ms after the finger left`)
   const back = await still()
   assert.ok(back.up > sung.up && back.up < moved.up + 200, `back at ${back.up}`)
   step('they wait while looked through, and after a few seconds without a finger are with the song again')
 
-  const cdp = await page.createCDPSession()
-  /** Two taps, sent together: one after the other, a slow machine puts more between them than a person does. */
-  async function twoTaps(/** @type {{ x: number, y: number }} */ { x, y }) {
-    const says = (/** @type {'touchStart' | 'touchEnd'} */ type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
-    await Promise.all([says('touchStart'), says('touchEnd'), says('touchStart'), says('touchEnd')])
-  }
-
-  await drag(160)
-  const away = await read()
+  const away = await drag(160, { taps: 2 })
   assert.ok(away.up < back.up - 90, `down: ${back.up} to ${away.up}`)
-  const twice = await onWords()
-  const began = performance.now()
-  await twoTaps(twice)
-  await is(`Math.abs(window.read().up - ${back.up}) < 3`, 2500)
-  assert.ok(performance.now() - began < 3500, 'not at once')
+  await is(`window.lifts.length === 3 && window.lifts[2].leaves > 0 && Math.abs(window.read().up - ${back.up}) < 3`, 3500)
+  const tapped = (await lifts())[2]
+  assert.ok(near(tapped.up, away.up), `they went back before the second tap: ${away.up} to ${tapped.up}`)
+  assert.ok(tapped.leaves > 0 && tapped.leaves < WAIT * 500, `not at once: ${Math.round(tapped.leaves)} ms after the second tap`)
   await wait(600)
   assert.deepEqual(await sought(), [], 'two taps changed the song')
   step('two taps go back to the sung line at once, and the song goes on where it was')
 
   await drag(-150)
   const line = await onWords()
-  const meant = await page.evaluate(({ x, y }) => [...document.querySelectorAll('#lyrics p')].indexOf(/** @type {Element} */ (document.elementFromPoint(x, y))), line)
   await page.touchscreen.tap(line.x, line.y)
   await is('window.sought.length === 1')
-  assert.deepEqual(await sought(), [2 + meant * 3])
+  assert.deepEqual(await sought(), [2 + (await lifts())[1].line * 3])
   step('a tap on a line goes to that moment, as before')
 
   // A screen that takes a finger and a mouse: what the finger did last does not eat the mouse's click.
@@ -151,8 +186,7 @@ try {
   await is('window.read().on')
   const aside = await still()
   await shot('landscape')
-  await drag(-80)
-  const gone = await read()
+  const gone = await drag(-80)
   assert.ok(gone.up > aside.up + 30, `beside the case: ${aside.up} to ${gone.up}`)
   assert.equal(gone.rest, aside.rest, 'dragging the words beside the case moved something else')
   step('on its side, with the words beside the case, the same')
@@ -183,6 +217,21 @@ try {
   assert.ok(near((await read()).up, thrown.up), 'words without times went back by themselves')
   step('two thousand lines without times scroll with a finger, go on when thrown, and stay where they are left')
   await shot('plain')
+
+  // Asked for in the menu, which held upright is a sheet over them, they are seen: the sheet goes.
+  const inMenu = async () => {
+    await page.evaluate(() => document.getElementById('more')?.click())
+    await is('document.querySelector("#menu").open')
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu [data-act="lyrics"]')).click())
+  }
+  await inMenu()
+  await is('window.cds.state.chosen.words === 0')
+  assert.ok(await page.$('#menu[open]'), 'the menu went as the words were put away')
+  await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
+  await inMenu()
+  await is('window.read().on')
+  assert.equal(await page.$('#menu[open]'), null, 'the menu stays over the words that were asked for in it')
+  step('asked for in the menu of a phone held upright, the menu makes room for them')
 
   await song('none')
   await is('window.cds.state.chosen.reading === 0')

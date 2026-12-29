@@ -3,7 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
 
-// Real browser check for the Glass Sheet menu, second levels, controller hints, "?" button and 4-step tutorial.
+// Real browser check for the Glass Sheet menu, Settings by controller, controller hints, "?" button and 4-step tutorial.
 // Pass --shots to save desktop (1280x720) and phone (360x800, 320x640, 800x360) captures in both languages.
 const shots = process.argv.includes('--shots')
 if (shots) await mkdir('shots/menu', { recursive: true })
@@ -40,7 +40,10 @@ try {
     await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = false }, i)
     await new Promise((resolve) => setTimeout(resolve, 120))
   }
-  const menuClosed = () => page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open && document.querySelector('#menu .section-tab')?.getAttribute('aria-current') === 'page', { timeout: 10000 })
+  /** The phone's sheet slides in from under the screen: a tap aimed at a tab before it is there falls on what comes after it. */
+  const sheetThere = () => page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.querySelector('#menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 10000 })
+  /** It is closed, and has been told so: what it does then is done. */
+  const menuClosed = () => page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open, { timeout: 10000 }).then(() => new Promise((resolve) => setTimeout(resolve, 60)))
 
   // 1. First-run 4-step tutorial: appears once on a fresh profile, advances on real actions, can be skipped and repeated.
   await page.waitForFunction(() => !/** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden, { timeout: 10000 })
@@ -53,14 +56,14 @@ try {
   assert.equal(await page.$eval('#tutorial', (e) => /** @type {HTMLElement} */ (e).hidden), true, 'Escape skips tutorial')
   assert.equal(await page.evaluate(() => localStorage.getItem('tutorial')), 'skipped')
 
-  // "?" button opens Menu directly to Help; Interactive guide repeats the 4-step tutorial from step 1.
+  // "?" button opens Settings at Controls; Interactive guide repeats the 4-step tutorial from step 1.
   await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
   await page.$eval('#help-button', (e) => /** @type {HTMLElement} */ (e).click())
-  assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
-  assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Help')
-  await page.$eval('#menu [data-act=tutorial]', (e) => /** @type {HTMLElement} */ (e).click())
-  assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
-  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.step()), 0, 'Help repeats tutorial from step 0')
+  assert.equal(await page.$eval('#settings', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
+  assert.equal(await page.$eval('#settings h2', (e) => e.textContent), 'Controls')
+  await page.click('#settings [data-set=tutorial]')
+  assert.equal(await page.$eval('#settings', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.step()), 0, 'Settings repeats tutorial from step 0')
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.step()), 1, 'browsing advances tutorial to step 2')
   await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.done('open'))
@@ -100,37 +103,26 @@ try {
   })
   assert.deepEqual(lyricCheck, { clickable: true, focused: true, activated: true, chosen: [12, 2], plain: false, plainFocus: false })
 
-  // 3. Single fuchsia block per screen: only on open section tab, never on selected choices inside #menu.
+  // 3. Single fuchsia block per screen: none in the menu, and in Settings only on the section that is seen.
+  const fuchsia = (/** @type {string} */ where) => page.$$eval(`${where} *`, (all) => all.filter((e) => { const m = getComputedStyle(e, '::before'); return e.getClientRects().length && m.content !== 'none' && m.visibility === 'visible' && m.backgroundColor === 'rgb(224, 86, 143)' }).length)
   await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
-  const activeStyle = await page.$eval('#menu .section-tab[aria-current=page]', (e) => {
-    const style = getComputedStyle(e)
-    const marker = getComputedStyle(/** @type {Element} */ (e.firstElementChild), '::before')
-    return { background: style.backgroundColor, color: style.color, marker: marker.content, mark: marker.backgroundColor }
-  })
-  assert.equal(activeStyle.background, 'rgba(0, 0, 0, 0)')
-  assert.deepEqual([activeStyle.marker, activeStyle.mark], ['""', 'rgb(224, 86, 143)'])
-  const innerFuchsia = await page.$$eval('#menu .choice button[aria-pressed=true] span', (spans) =>
-    spans.filter((s) => getComputedStyle(s, '::before').backgroundColor === 'rgb(224, 86, 143)').length
-  )
-  assert.equal(innerFuchsia, 0, 'no extra fuchsia blocks on selected choices inside the menu')
+  assert.equal(await fuchsia('#menu'), 0, 'no fuchsia blocks inside the menu')
 
   // Controller vendor labels & hidden closed-menu hints while menu is open.
-  assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), true)
-  assert.equal(await page.$eval('.section-arrow', (e) => e.textContent), '←')
+  assert.equal(await page.$eval('#menu .menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), true)
   for (const [id, expected, right, menuLabel] of [['Vendor: 045e', 'LB', 'RB', '≡'], ['Vendor: 054c', 'L1', 'R1', 'Options'], ['Unknown', 'L', 'R', 'Menu']]) {
     await setPad(id)
-    assert.ok((await page.$eval('.section-arrow', (e) => e.textContent))?.includes(expected))
-    assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), false)
+    assert.equal(await page.$eval('#menu .menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), false)
     assert.equal(await page.$eval('.view-pad-left', (e) => e.textContent), expected)
     assert.equal(await page.$eval('.view-pad-right', (e) => e.textContent), right)
     assert.ok((await page.$eval('.menu-pad-hint', (e) => e.textContent))?.startsWith(`${menuLabel}:`))
     assert.equal(await page.$eval('.view-pad-left', (e) => getComputedStyle(e).display), 'none')
   }
   await setPad(null)
-  assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), true)
+  assert.equal(await page.$eval('#menu .menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), true)
   for (const selector of ['.view-pad-left', '.view-pad-right', '.menu-pad-hint']) assert.equal(await page.$eval(selector, (e) => /** @type {HTMLElement} */ (e).hidden), true)
 
-  // 4. Controller navigation across all 3 sections, Size control, and both Level 2 subviews.
+  // 4. Controller navigation in the menu and in Settings, Size control, and what is further in.
   await setPad('Wireless Controller (Vendor: 054c Product: 0ce6)')
   await pad(9)
   assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
@@ -147,14 +139,12 @@ try {
 
   await pad(9)
   assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
-  // Focused active tab suppresses fuchsia block so white border and fuchsia never clash.
-  const focusedTabMarker = await page.$eval('#menu .section-tab[aria-current=page] span', (e) => getComputedStyle(e, '::before').visibility)
-  assert.equal(focusedTabMarker, 'hidden', 'white focus border hides fuchsia block on focused section tab')
+  await sheetThere()
 
   /** The icon of a button that is only an icon stands in its middle. @param {string} where @param {number} count how many such buttons are in sight */
   const centred = async (where, count) => {
-    await page.waitForFunction(() => /** @type {Element} */ (document.querySelector('#menu')).getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), { timeout: 10000 })
-    const off = await page.$$eval('#menu :is(.tbtn, .round, .jump-btn, .size-step)', (all) => all.filter((e) => e.getClientRects().length).map((e) => {
+    await page.waitForFunction(() => /** @type {Element} */ (document.querySelector('dialog[open]')).getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), { timeout: 10000 })
+    const off = await page.$$eval('dialog[open] :is(.tbtn, .round, .jump-btn, .step)', (all) => all.filter((e) => e.getClientRects().length).map((e) => {
       const [button, icon] = [e, /** @type {Element} */ (e.querySelector('svg'))].map((part) => part.getBoundingClientRect())
       return { act: /** @type {HTMLElement} */ (e).dataset.act, x: icon.x + icon.width / 2 - button.x - button.width / 2, y: icon.y + icon.height / 2 - button.y - button.height / 2 }
     }))
@@ -162,14 +152,10 @@ try {
     assert.deepEqual(off.filter((o) => Math.abs(o.x) > 1 || Math.abs(o.y) > 1), [], `${where}: icons off their button's centre`)
   }
   /** The size readout, and whether Normal size has nothing to do. */
-  const size = () => page.evaluate(() => [document.querySelector('#menu .size-value')?.textContent, /** @type {HTMLButtonElement} */ (document.querySelector('#menu [data-act=normal]')).disabled])
+  const size = () => page.evaluate(() => [document.querySelector('#settings [data-set=size] .step-value')?.textContent, /** @type {HTMLButtonElement} */ (document.querySelector('#settings .step.normal')).disabled])
 
-  await pad(5)
-  assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Look & Video')
-  await pad(4)
-  assert.equal(await page.$eval('#menu .section-tab[aria-current=page]', (e) => e.textContent), 'Collection')
   await pad(13)
-  assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu .main')), 'D-pad down enters Music options')
+  assert.ok(await page.evaluate(() => document.activeElement?.closest('#menu')), 'D-pad down goes into the menu')
   await centred('desktop Music', 8)
   for (const jump of ['first', 'groupBefore', 'groupAfter', 'last']) {
     const label = await page.$eval(`#menu [data-act=${jump}]`, (e) => e.getAttribute('aria-label'))
@@ -178,83 +164,72 @@ try {
     assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true, `${jump} keeps menu open`)
   }
 
-  // Look & Video: Size control (closer, farther below 100%, and normal reset) + Movement sounds + Level 2 Fine-tune.
-  await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[1]).click())
-  assert.equal(await page.$eval('#menu [data-act=farther]', (e) => /** @type {HTMLButtonElement} */ (e).disabled), false, 'Farther is enabled at normal size')
+  // Settings by controller: in from the foot of the menu, the shoulders for the sections, and Circle one step back each time.
+  await page.$eval('#menu .settings-row', (e) => /** @type {HTMLElement} */ (e).focus())
+  await pad(0)
+  const seen = () => page.evaluate(() => ({ open: /** @type {HTMLDialogElement} */ (document.querySelector('#settings')).open, place: document.querySelector('#settings .set-place:not([hidden])')?.getAttribute('data-place'), focus: /** @type {HTMLElement} */ (document.activeElement).dataset.section ?? document.activeElement?.closest('[data-set]')?.getAttribute('data-set') }))
+  assert.deepEqual(await seen(), { open: true, place: 'general', focus: 'general' })
+  assert.equal(await fuchsia('#settings'), 0, 'the white border is not seen with the mark')
+  assert.equal(await page.$eval('#settings .menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), false)
+  assert.ok((await page.$eval('#settings .menu-prompts', (e) => e.textContent))?.includes('L1/R1'))
+  await pad(5)
+  assert.deepEqual(await seen(), { open: true, place: 'appearance', focus: 'appearance' })
+  await pad(4)
+  assert.deepEqual(await seen(), { open: true, place: 'general', focus: 'general' })
+  await pad(5)
+  await pad(15)
+  assert.equal((await seen()).focus, 'skin', 'right goes in from the list')
+  assert.equal(await fuchsia('#settings'), 1, 'one mark, on the section that is seen')
+  const step = (/** @type {string} */ which) => page.click(`#settings [data-set=size] .step.${which}`)
   assert.deepEqual(await size(), ['100%', true], 'a PC is at its normal size')
-  await centred('desktop Look', 2)
-  await page.$eval('#menu [data-act=farther]', (e) => /** @type {HTMLElement} */ (e).click())
+  await centred('desktop Appearance', 3)
+  await step('farther')
   assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ < 1), 'Size - goes farther than normal')
-  await page.$eval('#menu [data-act=normal]', (e) => /** @type {HTMLElement} */ (e).click())
+  await step('normal')
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ), 1, 'Size Normal resets from farther')
-  await page.$eval('#menu [data-act=closer]', (e) => /** @type {HTMLElement} */ (e).click())
+  await step('closer')
   assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ > 1), 'Size + zooms in')
-  await page.$eval('#menu [data-act=normal]', (e) => /** @type {HTMLElement} */ (e).click())
+  await step('normal')
   assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.zoom.toZ), 1, 'Size Normal resets zoom')
 
-  const effectSlider = '#menu .appearance input[type=range]'
+  await page.$eval('#settings [data-set=fine]', (e) => /** @type {HTMLElement} */ (e).focus())
+  await pad(0)
+  assert.equal((await seen()).place, 'fine')
+  await page.click('#settings [data-set=cap] [data-key="30"]')
+  assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key), '30')
+  await pad(1)
+  assert.deepEqual(await seen(), { open: true, place: 'appearance', focus: 'fine' }, 'the first Circle is one step back')
+
+  await page.click('#settings [data-section=sound]')
+  const effectSlider = '#settings [data-set=touchLevel] input'
   await page.$eval(effectSlider, (e) => /** @type {HTMLInputElement} */ (e).focus())
   await pad(14)
   assert.ok(Number(await page.$eval(effectSlider, (e) => /** @type {HTMLInputElement} */ (e).value)) < 1)
   assert.equal(await page.evaluate(() => localStorage.getItem('touch-volume')), await page.$eval(effectSlider, (e) => /** @type {HTMLInputElement} */ (e).value))
   assert.equal(await page.evaluate(() => localStorage.getItem('volume')), null)
-
-  await page.$eval('#menu [data-sub=video]', (e) => /** @type {HTMLElement} */ (e).click())
-  assert.equal(await page.$eval('#menu .video-fine', (e) => /** @type {HTMLElement} */ (e).hidden), false)
-  await page.$eval('#menu .setting[data-setting=cap] button[data-key="30"]', (e) => /** @type {HTMLElement} */ (e).click())
-  assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
-  assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key), '30')
   await pad(1)
-  assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), true, 'first Circle exits Level 2 to Level 1')
-  assert.equal(await page.$eval('#menu .video-fine', (e) => /** @type {HTMLElement} */ (e).hidden), true)
-  await pad(1)
-  assert.equal(await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).open), false, 'second Circle closes menu')
+  assert.equal((await seen()).open, false, 'the second closes it')
   await menuClosed()
 
-  // 5. Desktop captures (1280x720) in EN and ES across all sections, Level 2, controller focus, and "?" shelf.
+  // 5. Desktop captures (1280x720) in EN and ES: the menu and the closed shelf, by keyboard and by controller. Those of Settings are of tools/settings.mjs.
   for (const lang of ['en', 'es']) {
-    await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
-    await page.$$eval('#menu .section-tab', (tabs) => /** @type {HTMLElement} */ (tabs[2]).click())
-    await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.querySelector('#menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 10000 })
-    await page.click(`#menu .menu-help .language [data-key=${lang}]`)
-    assert.ok((await page.$eval('.menu-help .about-line', (e) => e.textContent))?.includes(`Shelfworn ${version}`))
-
+    await page.evaluate((l) => { const { cds } = /** @type {any} */ (window); cds.settings.open('about'); cds.speak(l) }, lang)
+    assert.equal(await page.$eval('#settings [data-set=version] .fact', (e) => e.textContent), version)
+    await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
     for (const mode of ['keyboard', 'dualsense']) {
       await setPad(mode === 'dualsense' ? 'Wireless Controller (Vendor: 054c Product: 0ce6)' : null)
-      for (let i = 0; i < 3; i++) {
-        await page.$$eval('#menu .section-tab', (tabs, n) => /** @type {HTMLElement} */ (tabs[n]).click(), i)
-        await new Promise((resolve) => setTimeout(resolve, 160))
-        if (mode === 'dualsense' && i === 0) await page.$eval('#menu .main .choice button[aria-pressed=true]', (e) => /** @type {HTMLElement} */ (e).focus())
-        const selected = await page.$$eval('#menu .section-tab', (tabs) => tabs.map((e) => ({ current: e.getAttribute('aria-current'), marker: getComputedStyle(/** @type {Element} */ (e.firstElementChild), '::before').backgroundColor })))
-        assert.equal(selected.filter((item) => item.marker === 'rgb(224, 86, 143)' && item.current === 'page').length, 1)
-        assert.ok(selected.filter((item) => item.current !== 'page').every((item) => item.marker !== 'rgb(224, 86, 143)'))
-        assert.equal(await page.$eval('.menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), mode === 'keyboard')
-        if (shots) {
-          await page.evaluate(() => /** @type {any} */ (window).cds.render())
-          await page.screenshot({ path: `shots/menu/desk-${lang}-${['music', 'look', 'help'][i]}-${mode}.png` })
-        }
-        if (shots && mode === 'keyboard' && i === 1) {
-          await page.$eval('#menu [data-sub=video]', (e) => /** @type {HTMLElement} */ (e).click())
-          await new Promise((resolve) => setTimeout(resolve, 120))
-          await page.evaluate(() => /** @type {any} */ (window).cds.render())
-          await page.screenshot({ path: `shots/menu/desk-${lang}-video-l2.png` })
-          await page.$eval('#menu .video-fine .sub-back', (e) => /** @type {HTMLElement} */ (e).click())
-        }
+      await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
+      await sheetThere()
+      assert.equal(await page.$eval('#menu .menu-prompts', (e) => /** @type {HTMLElement} */ (e).hidden), mode === 'keyboard')
+      if (shots) {
+        await page.evaluate(() => /** @type {any} */ (window).cds.render())
+        await page.screenshot({ path: `shots/menu/desk-${lang}-${mode}.png` })
       }
       await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
       await menuClosed()
       await page.evaluate(() => { document.body.classList.remove('quiet'); /** @type {any} */ (window).cds.hud.come(60000); /** @type {any} */ (window).cds.render() })
       await page.waitForFunction(() => Number(getComputedStyle(/** @type {Element} */ (document.querySelector('#more'))).opacity) > 0.98, { timeout: 10000 })
-      if (shots && mode === 'keyboard') {
-        await page.screenshot({ path: `shots/menu/desk-${lang}-closed-help-trigger.png` })
-        if (lang === 'es') {
-          await page.evaluate(() => { /** @type {any} */ (window).cds.tutorial.start({ manual: true, hasDiscs: true, blocked: false }); /** @type {any} */ (window).cds.render() })
-          await new Promise((resolve) => setTimeout(resolve, 120))
-          await page.screenshot({ path: 'shots/menu/es-1280x720-tutorial-step1.png' })
-          await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
-        }
-      }
-      if (mode === 'keyboard') await page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click())
+      if (shots && mode === 'keyboard') await page.screenshot({ path: `shots/menu/desk-${lang}-closed-help-trigger.png` })
     }
   }
 
@@ -276,83 +251,48 @@ try {
     await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
 
     await page.tap('#more')
-    await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.querySelector('#menu')).open)
-    const tabHandles = await page.$$('#menu .section-tab')
-    for (let i = 0; i < 3; i++) {
-      await tabHandles[i].tap()
-      await new Promise((resolve) => setTimeout(resolve, 160))
-      const fit = await page.$eval('#menu', (e) => ({ ov: e.scrollWidth - e.clientWidth, blur: getComputedStyle(e).backdropFilter }))
-      assert.ok(fit.ov <= 1, `phone 360px overflow on ${lang} tab ${i}`)
-      assert.equal(fit.blur, 'none', 'phone menu uses flat smoked glass with no blur')
-      if (i === 0) {
-        const jumpBoxes = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { act: /** @type {HTMLElement} */ (e).dataset.act, w: r.width, h: r.height } }))
-        assert.equal(jumpBoxes.length, 4, 'four shelf jump buttons in Music')
-        assert.ok(jumpBoxes.every((b) => b.w >= 48 && b.h >= 48), `jump targets >= 48px on phone (${JSON.stringify(jumpBoxes)})`)
-        await centred(`phone Music ${lang}`, 8)
-      }
-      if (i === 1) {
-        assert.deepEqual(await size(), [lang === 'es' ? '80 %' : '80%', true], 'a phone held upright is at its normal size, farther than a PC')
-        await centred(`phone Look ${lang}`, 2)
-      }
-      if (shots) {
-        await page.evaluate(() => /** @type {any} */ (window).cds.render())
-        await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-${['music', 'look', 'help'][i]}.png` })
-        if (i === 1) {
-          await page.$eval('#menu [data-sub=video]', (e) => e.scrollIntoView({ block: 'center' }))
-          await page.tap('#menu [data-sub=video]')
-          await new Promise((resolve) => setTimeout(resolve, 120))
-          await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-video-l2.png` })
-          await page.tap('#menu .video-fine .sub-back')
-        }
-        if (i === 2) {
-          await page.$eval('#menu [data-sub=controls]', (e) => e.scrollIntoView({ block: 'center' }))
-          await page.tap('#menu [data-sub=controls]')
-          await new Promise((resolve) => setTimeout(resolve, 120))
-          await page.screenshot({ path: `shots/menu/phone-${lang}-360x800-controls-l2.png` })
-          await page.tap('#menu .help-controls .sub-back')
-        }
-      }
+    await sheetThere()
+    const fit = await page.$eval('#menu', (e) => ({ ov: e.scrollWidth - e.clientWidth, blur: getComputedStyle(e).backdropFilter }))
+    assert.ok(fit.ov <= 1, `phone 360px overflow in ${lang}`)
+    assert.equal(fit.blur, 'none', 'phone menu uses flat smoked glass with no blur')
+    const jumpBoxes = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { act: /** @type {HTMLElement} */ (e).dataset.act, w: r.width, h: r.height } }))
+    assert.equal(jumpBoxes.length, 4, 'four shelf jump buttons')
+    assert.ok(jumpBoxes.every((b) => b.w >= 48 && b.h >= 48), `jump targets >= 48px on phone (${JSON.stringify(jumpBoxes)})`)
+    await centred(`phone menu ${lang}`, 8)
+    if (shots) {
+      await page.evaluate(() => /** @type {any} */ (window).cds.render())
+      await page.screenshot({ path: `shots/menu/phone-${lang}-360x800.png` })
     }
-    await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
+    await page.tap('#menu .settings-row')
+    await page.tap('#settings [data-section=appearance]')
+    assert.deepEqual(await size(), [lang === 'es' ? '80 %' : '80%', true], 'a phone held upright is at its normal size, farther than a PC')
+    await centred(`phone Appearance ${lang}`, 3)
+    await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
     await menuClosed()
   }
   if (shots) {
-    // 320px narrow + 800x360 landscape Music and Look captures in EN and ES.
+    // 320px narrow + 800x360 landscape captures in EN and ES.
     for (const lang of ['en', 'es']) {
       await page.evaluate((l) => /** @type {any} */ (window).cds.speak(l), lang)
       await page.setViewport({ width: 320, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
       await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.hud.come(60000); /** @type {any} */ (window).cds.render() })
       await new Promise((resolve) => setTimeout(resolve, 150))
       await page.tap('#more')
-      await (await page.$$('#menu .section-tab'))[0].tap()
-      await new Promise((resolve) => setTimeout(resolve, 450))
+      await sheetThere()
       const narrowJumps = await page.$$eval('#menu .jump-btn', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height } }))
       assert.ok(narrowJumps.every((b) => b.w >= 48 && b.h >= 48), `320px jump targets >= 48px (${lang}: ${JSON.stringify(narrowJumps)})`)
       await page.evaluate(() => /** @type {any} */ (window).cds.render())
       await page.screenshot({ path: `shots/menu/phone-${lang}-320x640-music.png` })
-      if (lang === 'es') {
-        await (await page.$$('#menu .section-tab'))[1].tap()
-        await new Promise((resolve) => setTimeout(resolve, 200))
-        await page.evaluate(() => /** @type {any} */ (window).cds.render())
-        await page.screenshot({ path: 'shots/menu/phone-es-320x640-look.png' })
-        await (await page.$$('#menu .section-tab'))[0].tap()
-      }
       await page.setViewport({ width: 800, height: 360, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
       await page.evaluate(() => { /** @type {any} */ (window).cds.fit(); /** @type {any} */ (window).cds.render() })
       await new Promise((resolve) => setTimeout(resolve, 450))
       await page.evaluate(() => /** @type {any} */ (window).cds.render())
       await page.screenshot({ path: `shots/menu/phone-${lang}-800x360-landscape-music.png` })
-      if (lang === 'es') {
-        await (await page.$$('#menu .section-tab'))[1].tap()
-        await new Promise((resolve) => setTimeout(resolve, 200))
-        await page.evaluate(() => /** @type {any} */ (window).cds.render())
-        await page.screenshot({ path: 'shots/menu/phone-es-800x360-landscape-look.png' })
-      }
       await page.$eval('#menu', (e) => /** @type {HTMLDialogElement} */ (e).close())
       await menuClosed()
     }
   }
-  console.log('ok  menu sections, second levels, single fuchsia mark, Size control, tutorial and "?" trigger passed')
+  console.log('ok  the menu, Settings by controller, single fuchsia mark, Size control, tutorial and "?" trigger passed')
 } finally {
   await close()
 }

@@ -27,6 +27,19 @@ export const keyOf = (s) =>
 export const pathKey = (p) => win32.normalize(p).normalize('NFC').toLowerCase()
 /** Whether a path is a folder's or of something inside it; both as `pathKey` gives them. @param {string} key @param {string} folder */
 export const isIn = (key, folder) => key === folder || key.startsWith(folder.endsWith('\\') ? folder : `${folder}\\`)
+/** What a place is called in an id, by its `pathKey` without a bar at its end; the deepest first. @typedef {[place: string, name: string][]} Names */
+/** A path as an id is made of it. @param {string} p @param {Names} names */
+export function namedPath(p, names) {
+  const key = pathKey(p)
+  const [place, name] = names.find(([place]) => isIn(key, place)) ?? ['', '']
+  return name + key.slice(place.length)
+}
+/** @type {Names} */
+let called = []
+/** The places of a portable: what is in them keeps its ids, and so its wear and its reading, wherever the portable goes. @param {Names} names */
+export const namePlaces = (names) => { called = names }
+/** A path to make an id of. @param {string} p */
+export const pathId = (p) => namedPath(p, called)
 /** Always the same for the same thing. @param {string} prefix @param {string} text */
 const shortId = (prefix, text) => prefix + createHash('sha1').update(text).digest('base64url').slice(0, 12)
 
@@ -178,7 +191,7 @@ function loose(file, sheet) {
     dir, artist: known(t.artist), albumArtist: known(t.albumArtist), fallback: folder.artist, compilation: Boolean(t.compilation),
     album: album || sheet?.title || folder.album, taggedAlbum: Boolean(album || sheet?.title), year: t.year || sheet?.year || folder.year, name, disc: t.disc || disc || said.disc || 1
   }
-  const id = shortId('t', pathKey(file.path))
+  const id = shortId('t', pathId(file.path))
   if (!sheet) {
     const own = t.title && !unnamed(t.title, t.number ?? null) ? t.title : ''
     const title = own || (unnamed(said.title, said.number) ? t.title : '') || said.title
@@ -191,7 +204,7 @@ function loose(file, sheet) {
     const to = tracks[i + 1]?.start
     return {
       ...common, number, artist: performer || sheet.performer || common.artist, albumArtist: common.albumArtist || sheet.performer,
-      track: { id: shortId('t', `${pathKey(file.path)}#${number}`), title: title || `${number}`, seconds: Math.max(0, (to ?? seconds) - start), codec, file, number, disc: common.disc, named: Boolean(title), taggedTitle: Boolean(title), from: start, ...(to ? { to } : {}) }
+      track: { id: shortId('t', `${pathId(file.path)}#${number}`), title: title || `${number}`, seconds: Math.max(0, (to ?? seconds) - start), codec, file, number, disc: common.disc, named: Boolean(title), taggedTitle: Boolean(title), from: start, ...(to ? { to } : {}) }
     }
   })
 }
@@ -289,7 +302,7 @@ export function buildModel(files) {
         : [...around.sort((a, b) => a.rank - b.rank), ...scans()].filter(({ file }) => discName(file.path) === null && !/\b(?:vinyl|cassette|tape)\b/i.test(win32.basename(file.path))).map(({ file }) => ({ file, picture: null }))[0] ?? null
     const years = list.flatMap((t) => t.year ?? [])
     const disc = {
-      id: shortId('l', `${written(artist)}|${written(album)}|${pathKey(dir)}`),
+      id: shortId('l', `${written(artist)}|${written(album)}|${pathId(dir)}`),
       title: album, artist, year: years.length ? mostOf(years) : null, cover, discPictures, dirs,
       tagged: { artist: taggedArtist, title: list.some((t) => t.taggedAlbum && t.album === album) },
       // On a disc by several, each track says whose it is.

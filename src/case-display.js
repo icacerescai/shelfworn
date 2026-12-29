@@ -4,3 +4,7 @@ export const showDiscGauge = (booklet, open) => !booklet || open > 0.55
 export const showSideSpineLabel = (booklet, sideFacing) => !booklet || sideFacing
 /** @param {boolean} booklet @param {boolean} sideFacing */
 export const showFrontSpineLabel = (booklet, sideFacing) => !booklet || !sideFacing
+/** How deep the case of two discs is, for one of a single disc: the paper of its spine is as much wider. */
+export const DOUBLE_SPINE = (0.89 + 0.92) / 0.89
+/** A spine's paper is this many times as tall as one of a single disc is wide. */
+export const SPINE_TALL = 10.5

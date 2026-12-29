@@ -2,7 +2,8 @@
 // its cause is gone: one for each cause, the newest in sight and the ones before it kept under it.
 
 /**
- * @typedef {{ text: () => string, kind: 'word' | 'done' | 'wrong' | 'stays' }} Notice `word`: a short one, with no time to
+ * @typedef {{ says: () => string, act: () => void }} Remedy what puts it right, for a button
+ * @typedef {{ text: () => string, kind: 'word' | 'done' | 'wrong' | 'stays', remedy?: Remedy | null }} Notice `word`: a short one, with no time to
  * close it; `wrong`: something is, and the person can close it; `stays`: nothing but its cause going takes it away
  */
 
@@ -36,11 +37,11 @@ export function createNotices(show, { later = setTimeout, forget = clearTimeout 
       }, ms)
       draw()
     },
-    /** @param {string} cause said again, it takes the place of what was said of it @param {() => string} text @param {{ stays?: boolean }} [how] */
-    wrong(cause, text, { stays = false } = {}) {
+    /** @param {string} cause said again, it takes the place of what was said of it @param {() => string} text @param {{ stays?: boolean, remedy?: Remedy | null }} [how] */
+    wrong(cause, text, { stays = false, remedy = null } = {}) {
       pass(null)
       wrong.delete(cause)
-      wrong.set(cause, { text, kind: stays ? 'stays' : 'wrong' })
+      wrong.set(cause, { text, kind: stays ? 'stays' : 'wrong', ...(remedy ? { remedy } : {}) })
       draw()
     },
     /** Its cause is gone. @param {string} cause */

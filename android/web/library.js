@@ -26,8 +26,9 @@ async function native(what, how) {
   const { error } = await res.json().catch(() => ({ error: 'failed' }))
   throw trouble(CODES[error] ?? 'EIO', String(how.path))
 }
+const own = store('shelfworn')
 use({
-  store: store('shelfworn'),
+  store: own,
   music: {
     list: async (path) => (await (await native('list', { path })).json()).entries,
     stat: async (path) => (await native('stat', { path })).json(),
@@ -56,7 +57,12 @@ const out = async (url, { headers, signal } = {}) => {
 
 /** The formats this telephone can play. */
 const plays = new Set(new URLSearchParams(location.search).get('formats')?.split(','))
-const opened = keptOnce(() => openLibrary({ data: DATA, find: async () => [] }).then((library) => {
+/**
+ * What the app keeps can be read. When it cannot, as with no space left, nothing is known of the folders: that is a failure
+ * to say, and not a first time, where choosing one folder would give the permission of all the others back.
+ */
+const readable = () => own.get(`${DATA}/settings.json`)
+const opened = keptOnce(() => readable().then(() => openLibrary({ data: DATA, find: async () => [] })).then((library) => {
   void library.refresh().catch(console.error)
   library.watch()
   library.complete(createOnline({ get: out }))
@@ -64,7 +70,7 @@ const opened = keptOnce(() => openLibrary({ data: DATA, find: async () => [] }).
   return library
 }))
 void opened().catch(console.error) // before the page asks
-const comicsOpened = keptOnce(() => openComics({ data: DATA }).then((comics) => {
+const comicsOpened = keptOnce(() => readable().then(() => openComics({ data: DATA })).then((comics) => {
   void comics.refresh()
   return comics
 }))
@@ -112,7 +118,7 @@ async function ofComics(what, id, n, rest, how, search) {
     if (!page) return { status: 404, body: '{"error":"not found"}' }
     return 'bytes' in page ? { body: /** @type {Uint8Array<ArrayBuffer>} */ (page.bytes), type: page.type } : { status: 422, body: JSON.stringify({ error: page.code }) }
   }
-  if (id === 'folders') await comics.setFolders(how.folders)
+  if (id === 'folders') await comics.setFolders(how.folders, how.recovered === true)
   else if (id === 'kind') {
     if (!(await comics.setKind(how.id, how.kind))) return { status: 400, body: '{"error":"invalid kind"}' }
   }
@@ -151,7 +157,7 @@ serve(async ({ url, body }) => {
   if (what !== 'library') return { status: 404, body: '{"error":"not found"}' }
   const how = body ? JSON.parse(body) : {}
   if (id === 'find') return say(await library.find())
-  if (id === 'folders') await library.setFolders(how.folders)
+  if (id === 'folders') await library.setFolders(how.folders, how.recovered === true)
   else if (id === 'refresh') void library.refresh()
   else if (id === 'online') await library.setOnline(how.on === true)
   else if (id === 'connected') library.connected()

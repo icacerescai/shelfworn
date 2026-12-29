@@ -167,7 +167,7 @@ function installPage() {
     ['browse-close', 'button'], ['quit', 'button'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
   ]) new FakeElement(tag, id)
-  for (const id of ['menu', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
+  for (const id of ['menu', 'settings', 'help', 'lookup-consent', 'music', 'stuck']) new FakeDialogElement('dialog', id)
   byId.get('fresh').attrs.set('hidden', '')
   byId.get('close-up').attrs.set('hidden', '')
 
@@ -225,10 +225,10 @@ function installPage() {
     get intervalTicks15s() { return intervalTicks15s },
     get rafCallbacks() { return rafCallbacks },
     get pendingRafs() { return rafs.size },
-    /** Count of pending timers with delay in [500, 15000] ms (room-check timers). */
+    /** Count of pending timers with delay in [500, 15000] ms (room-check timers), but for the look at the picture 2 s after a return. */
     get activeRoomTimers() {
       let n = 0
-      for (const t of timers.values()) if (t.delay >= 500 && t.delay <= 15000) n++
+      for (const t of timers.values()) if (t.delay >= 500 && t.delay <= 15000 && t.delay !== 2000) n++
       return n
     },
     resetCounts() { timers400 = 0; intervalTicks15s = 0; rafCallbacks = 0 },
@@ -288,7 +288,7 @@ test('one pace loop runs only on rest without 400 ms polling, and /api/card is n
                 return {
                   renderer: { getContext: () => ({}), domElement: globalThis.__A4_HOOKS.stageEl, resetState() {} },
                   card: 'NVIDIA GeForce RTX 4070', modest: false,
-                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false,
+                  compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
                   resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,

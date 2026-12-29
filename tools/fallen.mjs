@@ -95,13 +95,12 @@ try {
   await wait(1500)
   const spoke = await page.evaluate(() => document.documentElement.lang)
   await page.evaluate((to) => {
-    document.getElementById('more')?.click()
-    const each = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#menu .language button')])
+    const { settings } = /** @type {any} */ (window).cds
+    settings.open('general')
+    const each = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#settings [data-set=language] button')])
     each[to].click()
-    const guides = /** @type {HTMLElement | null} */ (document.querySelector('#menu [data-act=guides]'))
-    guides?.click()
-    const menu = /** @type {HTMLDialogElement} */ (document.getElementById('menu'))
-    menu.close()
+    ;/** @type {HTMLElement | null} */ (document.querySelector('#settings [data-set=guides]'))?.click()
+    settings.close()
   }, spoke === 'es' ? 0 : 1)
   await wait(600)
   const before = await state()

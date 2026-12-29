@@ -1,6 +1,7 @@
 // Touch gesture state machine for #stage: tap, double-tap, swipe with fling, case orbit,
 // first-touch ring seek, 2-finger pinch-to-zoom & pan, tracklist near-miss guard, and edge-cancel safety.
 // Pure (no DOM globals): node --test checks every state transition.
+import { speedOf } from './spring.js'
 
 export const TAP_SLOP = 12 // CSS px cumulative travel before a touch becomes a drag
 export const DOUBLE_TAP_MS = 300
@@ -10,8 +11,6 @@ export const SECOND_FINGER_GRACE = 120 // ms within which a 2nd finger rolls bac
 export const EDGE_GUARD = 24 // CSS px left/right gutter reserved for Android system Back gesture
 export const EDGE_COMMIT_DIST = 28
 export const EDGE_COMMIT_MS = 120
-export const FLING_MIN_V = 0.35 // px/ms minimum release speed for shelf fling
-export const FLING_WINDOW_MS = 80
 
 /**
  * @typedef {{ id: number, x: number, y: number, time: number }} TouchSample
@@ -51,7 +50,8 @@ export const FLING_WINDOW_MS = 80
  *   orbit: (dx: number, dy: number, dt: number) => void,
  *   stopInertia: () => void,
  *   still?: () => boolean, // the system asks for less motion: no fling
- *   scroll: (amount: number, sideDelta: number, settle: boolean) => void,
+ *   scroll: (amount: number, sideDelta: number) => void,
+ *   letGo: (along: number, down: number) => void, // places and rows a second it had as the finger left it
  *   ringStart: (x: number, y: number) => void,
  *   ringMove: (x: number, y: number) => void,
  *   ringEnd: (commit: boolean) => void,
@@ -97,6 +97,12 @@ export function createTouchGestures(hooks) {
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
   }
 
+  /** How many places along, and rows down, a way of the finger is worth. @param {GestureView} v @param {number} dx @param {number} dy @returns {[number, number]} */
+  function along(v, dx, dy) {
+    const [across, down] = [(dx * v.pull[0] * (v.rows ? 1 : pullScale(v.width))) / v.heavy[0], (dy * v.pull[1]) / v.heavy[1]]
+    return v.rows ? [across, down] : [across + down, 0]
+  }
+
   function resetSingle() {
     activeId = null
     far = 0
@@ -107,23 +113,6 @@ export function createTouchGestures(hooks) {
     rings = false
     snap = null
     trail = []
-  }
-
-  /**
-   * Computes pointer velocity (px/ms) over FLING_WINDOW_MS, falling back to the last two samples
-   * when a slow phone delivers fewer than two moves in 80 ms. Stops if the finger rested > 90 ms.
-   * @param {number} now
-   */
-  function velocity(now) {
-    if (trail.length < 2) return { vx: 0, vy: 0 }
-    const last = trail[trail.length - 1]
-    if (now - last.time > 90) return { vx: 0, vy: 0 }
-    const recent = trail.filter((p) => now - p.time <= FLING_WINDOW_MS)
-    const samples = recent.length >= 2 ? recent : trail.slice(-2)
-    const first = samples[0]
-    const dt = last.time - first.time
-    if (dt < 4) return { vx: 0, vy: 0 }
-    return { vx: (last.x - first.x) / dt, vy: (last.y - first.y) / dt }
   }
 
   /** @param {TouchSample} sample */
@@ -139,13 +128,14 @@ export function createTouchGestures(hooks) {
       edgeDeferred = edge
       snap = hooks.snapshot()
       trail = [{ x, y, time }]
-      if (v.chosen) hooks.stopInertia()
+      hooks.stopInertia()
       ringArmed = Boolean(v.chosen && v.opening && v.open > 0.9 && hooks.onRing(x, y))
       return
     }
     // Second (or later) finger enters pinch/pan: roll back tiny tentative 1-finger move.
     if (pointers.size === 2) {
       const first = [...pointers.values()][0]
+      hooks.stopInertia() // before it goes back to where it was
       if (!pinch && moved && time - first.startTime < SECOND_FINGER_GRACE && far < 24 && snap !== null) {
         hooks.restore(snap)
       }
@@ -155,7 +145,6 @@ export function createTouchGestures(hooks) {
       }
       ringArmed = false
       edgeDeferred = false
-      hooks.stopInertia()
       const p = pair()
       pinch = { x: p.x, y: p.y, dist: p.dist, zooming: false }
       hooks.dragging(true)
@@ -231,10 +220,7 @@ export function createTouchGestures(hooks) {
     if (v.chosen) {
       hooks.orbit(dx, dy, dt)
     } else {
-      const [across, down] = [(dx * v.pull[0] * pullScale(v.width)) / v.heavy[0], (dy * v.pull[1]) / v.heavy[1]]
-      const amount = across + (v.rows ? 0 : down)
-      const sideDelta = v.rows ? down : 0
-      hooks.scroll(amount, sideDelta, false)
+      hooks.scroll(...along(v, dx, dy))
     }
     hooks.wake()
   }
@@ -285,19 +271,9 @@ export function createTouchGestures(hooks) {
       if (v.chosen) {
         if (rested) hooks.stopInertia()
       } else {
-        // Apply shelf momentum fling on quick flicks, or settle immediately if resting. It takes as many discs at any size.
-        const { vx, vy } = velocity(time)
-        if (Math.hypot(vx, vy) >= FLING_MIN_V && !hooks.still?.()) {
-          const scale = pullScale(v.width)
-          const flingMs = 180
-          const fdx = vx * flingMs
-          const fdy = vy * flingMs
-          const amount = Math.max(-4, Math.min(4, fdx * v.pull[0] * scale + (v.rows ? 0 : fdy * v.pull[1])))
-          const sideDelta = v.rows ? Math.max(-1.5, Math.min(1.5, fdy * v.pull[1])) : 0
-          hooks.scroll(amount, sideDelta, true)
-        } else {
-          hooks.scroll(0, 0, true)
-        }
+        // It goes on as fast as the finger left it: the two are one movement.
+        const { vx, vy } = hooks.still?.() ? { vx: 0, vy: 0 } : speedOf(trail, time)
+        hooks.letGo(...along(v, vx * 1000, vy * 1000))
       }
       resetSingle()
       hooks.wake()
@@ -343,8 +319,8 @@ export function createTouchGestures(hooks) {
     if (!had && id !== activeId) return
     if (rings) hooks.ringEnd(false)
     // Revert any edge-started or short cancelled move so OS Back swipe never nudges the shelf or spins a case.
-    if ((edge || !moved) && snap !== null) hooks.restore(snap)
     hooks.stopInertia()
+    if ((edge || !moved) && snap !== null) hooks.restore(snap)
     hooks.dragging(false)
     if (pointers.size === 0) {
       pinch = null

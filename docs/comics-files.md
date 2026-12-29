@@ -10,11 +10,11 @@ JPEG, PNG, WebP, GIF and still AVIF pages are accepted. Animated AVIF pages are 
 
 ## Limits
 
-10,000 entries (or files and folders of a folder), 8 MiB of ZIP directory, 64 MiB a page, 200 to 1 of compression over 1 MiB, 24 folders one inside another, 256 KiB of ComicInfo.xml, 300 characters of each of its values, 16,384 pixels a side and 50 million pixels a page. Reading one page takes up to twice its size in memory; how many are asked for at once is the caller's to bound.
+10,000 entries (or files and folders of a folder), 8 MiB of ZIP directory, 64 MiB a page, 200 to 1 of compression over 1 MiB, 24 folders one inside another, 256 KiB of ComicInfo.xml, 300 characters of each of its values, 16,384 pixels a side and 50 million pixels a page. A volume whose pages cannot be unpacked one by one (a solid CBR over 16 MiB, or a CB7 or compressed CBT over 16 MiB) is unpacked whole the first time a page needs it, and may take 512 MiB unpacked: one that says it takes more is refused when it is listed. Reading one page takes up to twice its size in memory; how many are asked for at once is the caller's to bound.
 
 ## Errors
 
-A `ComicError` with one of these as its `code`: `invalid_zip`, `truncated`, `unsupported_format` (a RAR or 7z), `unsupported_zip` (ZIP64 or split), `unsupported_compression`, `encrypted`, `unsafe_path`, `too_many_entries`, `directory_too_large`, `too_deep`, `page_too_large`, `zip_bomb`, `bad_crc`, `invalid_compression`, `no_pages`, `page_not_found`, `changed` (a folder's file is no longer where it was), `invalid_image`, and, for ComicInfo.xml, `xml_entities`, `invalid_xml`, `metadata_too_large`. What the system says keeps its own code, such as `ENOENT`.
+A `ComicError` with one of these as its `code`: `invalid_zip`, `truncated`, `unsupported_format` (a RAR or 7z), `unsupported_zip` (ZIP64 or split), `unsupported_compression`, `encrypted`, `unsafe_path`, `too_many_entries`, `directory_too_large`, `too_deep`, `page_too_large`, `zip_bomb`, `archive_too_large` (more than there is room for, unpacked), `bad_crc`, `invalid_compression`, `no_pages`, `page_not_found`, `changed` (a folder's file is no longer where it was), `invalid_image`, and, for ComicInfo.xml, `xml_entities`, `invalid_xml`, `metadata_too_large`. What the system says keeps its own code, such as `ENOENT`.
 
 ## Checked
 

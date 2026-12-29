@@ -5,14 +5,16 @@ import { effectivePages, hasSpineName, wearOf } from './metrics.js'
 
 /** @typedef {import('./metrics.js').Volume} Volume */
 /** @typedef {HTMLCanvasElement | OffscreenCanvas} Canvas */
-/** @typedef {{ data: Uint8Array, width: number, height: number }} Pixels */
+/** @typedef {{ data: Uint8Array<ArrayBuffer>, width: number, height: number, risen?: boolean }} Pixels `risen`: its last row comes first, as the card takes it */
 /** @typedef {Canvas | Pixels} Picture */
 /** `flap` and `page`: when they are not as the back and the inside. @typedef {{ spine: Picture, back: Picture, inside: Picture, block: Picture, flap?: Picture, page?: Picture }} Dress */
 
 const css = (/** @type {number[]} */ c) => `rgb(${c.map(Math.round).join(',')})`
 /** @param {number} width @param {number} height */
 function sheet(width, height) {
-  const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) })
+  const [w, h] = [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))]
+  // A worker has no document; what is drawn is the same.
+  const c = /** @type {HTMLCanvasElement} */ (typeof document === 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }))
   return { c, g: /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })) }
 }
 /** @param {number[]} colour */
@@ -218,9 +220,31 @@ export function outsideOf(volume, picture, size, pixels, stapled = size.binding 
     back: isJacket(picture) ? filling(picture, { x: volume.rtl ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper)
   }
 }
-/** The card has them: here each would take as much again, for as long as the volume is made. @param {{ front: Canvas, spine: Canvas, back: Canvas }} outside */
-export function letGo({ front, spine, back }) {
-  for (const c of [front, spine, back]) c.width = c.height = 0
+/** What stands for the cover of a volume that has none to show: its name on a colour of its series. @param {{ series: string, title: string }} volume @param {number} wide */
+export function nameCover({ series, title }, wide) {
+  const { c, g } = sheet(wide, wide * 1.53)
+  g.fillStyle = `hsl(${Math.round(seeded(series)() * 360)} 16% 27%)`
+  g.fillRect(0, 0, c.width, c.height)
+  g.fillStyle = 'rgb(236 229 214)'
+  const size = Math.round(wide * 0.095)
+  g.font = `700 ${size}px ${FACE}`
+  /** @type {string[]} */
+  const lines = ['']
+  for (const word of title.split(/\s+/)) {
+    const longer = `${lines[lines.length - 1]} ${word}`.trim()
+    if (g.measureText(longer).width > wide * 0.8 && lines[lines.length - 1]) lines.push(word)
+    else lines[lines.length - 1] = longer
+  }
+  lines.slice(0, 6).forEach((line, i) => g.fillText(line, wide * 0.1, wide * 0.24 + i * size * 1.18, wide * 0.8))
+  return c
 }
-/** What it has inside and by its edges, and what stays the same however near it is seen. @param {Volume} volume @param {HTMLCanvasElement} flap */
+/** A drawing as plain numbers, the last row first: the card takes them as they are, and in parts. @param {Canvas} c @returns {Pixels} */
+export function risen(c) {
+  const { width, height } = c
+  const { data } = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).getImageData(0, 0, width, height)
+  const [from, to, row] = [new Uint8Array(data.buffer), new Uint8Array(data.length), width * 4]
+  for (let y = 0; y < height; y++) to.set(from.subarray(y * row, (y + 1) * row), (height - 1 - y) * row)
+  return { data: to, width, height, risen: true }
+}
+/** What it has inside and by its edges, and what stays the same however near it is seen. @param {Volume} volume @param {Picture} flap */
 export const insideOf = (volume, flap) => ({ inside: plain([236, 230, 217]), block: blockOf(volume), flap })

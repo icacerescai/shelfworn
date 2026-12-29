@@ -19,7 +19,7 @@ const state = () => page.evaluate(() => {
   return {
     goal: cds?.state.goal, out: Boolean(c), opening: Boolean(c?.opening), open: c?.open ?? 0, over: c?.list?.over ?? -1, list: c?.list?.tracks.length ?? 0,
     dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', focus: at === document.body ? '' : at?.id || at?.closest('#folders label')?.querySelector('span')?.textContent || at?.textContent?.trim() || '',
-    section: document.querySelector('#menu .section-tab[aria-current="page"]')?.textContent?.trim() ?? ''
+    place: document.querySelector('#settings[open] .set-place:not([hidden])')?.getAttribute('data-place') ?? ''
   }
 })
 /** @param {(s: Awaited<ReturnType<typeof state>>) => boolean} good @param {string} what */
@@ -135,13 +135,19 @@ try {
   await knows(true)
 
   // Another track of the disc that sounds, and the key while the page is still reading its songs.
-  // What the page asks its library goes over a BroadcastChannel (android/web/calls.js): the question waits here.
+  // What the page asks its library goes over a BroadcastChannel (android/web/calls.js): the question waits here, however
+  // many times it is asked, as it is each second until it has an answer.
   await page.evaluate(() => {
     const send = BroadcastChannel.prototype.postMessage
+    /** @type {string | null} */
+    let holds = null
     BroadcastChannel.prototype.postMessage = function (/** @type {any} */ data) {
-      if (!data?.url?.startsWith('/api/songs/')) return send.call(this, data)
-      BroadcastChannel.prototype.postMessage = send
-      Object.assign(window, { songs: () => send.call(this, data) })
+      if (!data?.url?.startsWith('/api/songs/') || (holds && holds !== data.ask)) return send.call(this, data)
+      holds = data.ask
+      Object.assign(window, { songs: () => {
+        BroadcastChannel.prototype.postMessage = send
+        send.call(this, data)
+      } })
     }
   })
   await press('ArrowDown')
@@ -219,29 +225,31 @@ try {
   ok('Back goes one step at a time')
 
   await tellPage({ event: 'menu' })
-  const first = await until((s) => s.dialog === 'menu' && s.focus === s.section && s.section !== '', 'the menu, on its section')
-  await press('ArrowRight')
-  await press('Enter')
-  const next = await until((s) => s.section !== first.section, 'OK on a tab shows its section')
-  await press('ArrowDown')
-  await until((s) => s.focus !== next.section && s.dialog === 'menu', 'down into the section')
+  await until((s) => s.dialog === 'menu' && s.focus !== '', 'the menu, with the remote in it')
   await shot('menu')
   assert.equal(await guide(), '', 'opening the menu does not end the guide')
-  // From a second level Back goes to the first, and the app stays in front.
-  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#menu [data-sub="video"]')).click())
-  await page.waitForSelector('#menu .video-fine:not([hidden])')
+  for (let i = 0; i < 24 && !(await page.evaluate(() => document.activeElement?.classList.contains('settings-row'))); i++) await press('ArrowDown')
+  await press('Enter')
+  await until((s) => s.dialog === 'settings', 'the last row of the menu opens Settings')
+  // The arrows and OK alone: to a section, further in, and Back goes one step each time with the app in front.
+  const { narrow } = await page.$eval('#settings', (e) => ({ narrow: e.classList.contains('narrow') }))
+  await press('ArrowDown')
+  await press(narrow ? 'Enter' : 'ArrowRight')
+  await until((s) => s.place === 'appearance', 'its second section')
+  for (let i = 0; i < 24 && !(await page.evaluate(() => document.activeElement?.getAttribute('data-set') === 'fine')); i++) await press('ArrowDown')
+  await press('Enter')
+  await until((s) => s.place === 'fine', 'further in')
+  await shot('settings')
   phone.heard.length = 0
   await tellPage({ event: 'back' })
-  await page.waitForSelector('#menu .video-fine', { hidden: true })
-  await wait(300)
-  assert.equal((await state()).dialog, 'menu', 'Back closed the whole menu')
-  assert.deepEqual(phone.heard, [], 'Back in the second level of the menu left the app')
+  await until((s) => s.place === 'appearance', 'Back goes one step')
+  assert.deepEqual(phone.heard, [], 'Back further in left the app')
   await tellPage({ event: 'menu' })
-  await until((s) => s.dialog === '' && s.focus === '', 'the menu closes, and keeps nothing of the keyboard')
+  await until((s) => s.dialog === '' && s.focus === '', 'the menu key closes it, and it keeps nothing of the keyboard')
   await press('ArrowRight')
   await press('Enter')
   await until((s) => s.out && s.dialog === '', 'OK is for the shelf again')
-  ok('the menu opens, is walked with the arrows, goes back a level at a time, and closes')
+  ok('the menu and Settings open, are walked with the arrows, go back a step at a time, and close')
 
   // Seen again with music on: the next song is nobody's doing, and the guide waits for the person.
   await tellPage({ event: 'back' })

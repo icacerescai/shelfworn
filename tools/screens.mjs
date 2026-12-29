@@ -77,7 +77,7 @@ try {
   step('going to the other screen and back, again and again, ends each time with the right picture')
 
   // A resting picture, to compare: the disc stops where it is.
-  const lost = await page.evaluate(async () => {
+  const lost = await page.evaluate(async (free) => {
     const { cds } = /** @type {any} */ (window)
     const pause = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
     const gl = cds.stage.renderer.getContext()
@@ -90,6 +90,10 @@ try {
     }
     cds.freeze(true)
     await pause(100)
+    // Where the page chooses its quality, one and the same before and after. Where it is fixed the page is left to make
+    // its own buffers again: asking for others here would make them for it, and hide that it had not.
+    const same = () => !free || cds.stage.resize({ sharp: 1.25, samples: 8 })
+    same()
     const a = read()
     const level = cds.quality.level()
     const at = cds.player.position().at
@@ -102,14 +106,13 @@ try {
     await pause(700)
     const coarser = cds.quality.level() - level
     const lowest = level === 4
-    // At the same quality again, for the comparison.
-    const sharp = cds.stage.resize({ sharp: 1.25, samples: 8 })
+    const sharp = same()
     const b = read()
     let off = 0
     for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 3) off++
     cds.freeze(false)
     return { sounded, playing, coarser, lowest, sharp, off: off / a.length, bright: a.reduce((sum, v) => sum + v, 0) / a.length }
-  })
+  }, gpu)
   assert.ok(lost.playing && lost.sounded > 0.5, `the music goes on: ${JSON.stringify(lost)}`)
   assert.ok((lost.coarser === 1 || lost.lowest) && lost.sharp && lost.bright > 5 && lost.off < 0.002, JSON.stringify(lost))
   step('the card taken away and given back: the music goes on and the picture returns as it was')

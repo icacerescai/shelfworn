@@ -2,12 +2,13 @@
 // how the reading goes, and what is wrong with any of them.
 
 import { createDirectionRepeater, watchControllers } from './controller-input.js'
+import { folderSays } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
 import { LANGUAGES, WORDS } from './words.js'
 
 /** @typedef {import('../server/library/library.mjs').Status} Status */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
-/** @typedef {{ path: string, on: boolean, says: string, wrong: boolean }} Line */
+/** @typedef {{ path: string, on: boolean, says: string, wrong: boolean, lost?: boolean, empty?: boolean }} Line `lost`: nobody can go into it now; `empty`: it has no music */
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const dialog = /** @type {HTMLDialogElement} */ ($('music'))
@@ -78,6 +79,8 @@ let lines = []
 let savedFolders = []
 /** Each opening leaves the one before behind. */
 let turn = 0
+/** The turn of an opening that waits for the server with the panel still closed. */
+let coming = 0
 let busy = false
 const firstLanguages = $('first-languages')
 firstLanguages.append(...Object.entries(LANGUAGES).map(([lang, name]) => Object.assign(document.createElement('button'), { type: 'button', lang, textContent: name })))
@@ -118,7 +121,7 @@ let firstHeld = /** @type {boolean[]} */ ([])
 let firstPad = ''
 /** @param {number} time */
 function firstController(time) {
-  if (document.querySelector('#menu .sections')) return false
+  if (document.querySelector('#menu .menu-pages')) return false
   const pad = navigator.getGamepads?.().find((p) => p?.connected)
   const identity = pad ? `${pad.index}:${pad.id}` : ''
   if (identity !== firstPad) { firstPad = identity; firstHeld = []; firstDirections.reset() }
@@ -150,6 +153,20 @@ function firstController(time) {
 }
 watchControllers(firstController)
 
+/**
+ * The button that chooses a lost folder again, where that is what gives the permission: on a telephone. Elsewhere, none.
+ * @param {Words} words @param {string} path @param {boolean} busy @param {(path: string | null) => void} then with the folder chosen, or null when it could not be asked for
+ */
+export function againFor(words, path, busy, then) {
+  if (!('choose_again' in words)) return []
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'solid', disabled: busy, textContent: String(words.choose_again) })
+  button.addEventListener('click', async () => {
+    const got = await ask('/again', { path }).catch(() => null)
+    if (got?.path || !got) then(got?.path ?? null)
+  })
+  return [button]
+}
+
 function draw() {
   $('folders').replaceChildren(...lines.map((line) => {
     const [item, label, box, name, says] = ['li', 'label', 'input', 'span', 'small'].map((tag) => document.createElement(tag))
@@ -162,7 +179,10 @@ function draw() {
     says.textContent = line.says
     says.classList.toggle('wrong', line.wrong)
     label.append(box, name, says)
-    item.append(label)
+    item.append(label, ...(line.lost ? againFor(words, line.path, busy, (path) => {
+      if (path) void follow(++turn, onScreen)
+      else failed(words.failed_picker, () => {})
+    }) : []))
     return item
   }))
   for (const id of ['choose', 'browse', 'path', 'again']) $(id).toggleAttribute('disabled', busy)
@@ -182,7 +202,7 @@ export function offerComics(/** @type {(() => void) | null} */ show) {
 export async function keepTicked() {
   const chosen = lines.filter((l) => l.on).map((l) => l.path)
   if (chosen.length === savedFolders.length && chosen.every((p, i) => p.toLowerCase() === savedFolders[i])) return
-  await ask('/folders', { folders: chosen })
+  await ask('/folders', { folders: chosen, recovered: true })
   savedFolders = chosen.map((p) => p.toLowerCase())
 }
 /** What `#music-retry` does, while what is said is that something failed. @type {(() => void) | null} */
@@ -218,15 +238,39 @@ function add(folder, on = true) {
 function lineOf({ path, trouble, closed, skipped = [] }) {
   const problem = trouble ? words[/** @type {const} */ (`folder_${trouble}`)] : closed ? fill(words.folders_closed, { n: closed }) : ''
   const links = skipped.map((link) => fill(words.folder_link_skipped, { path: link }))
-  return { path, on: true, says: [problem, ...links].filter(Boolean).join(' '), wrong: Boolean(trouble || links.length) }
+  return { path, on: true, says: [problem, ...links].filter(Boolean).join(' '), wrong: Boolean(trouble || links.length), lost: trouble === 'away' || trouble === 'closed', empty: trouble === 'empty' }
 }
 
-/** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<{ phase: string, volumes: number, folders: unknown[] } | null>} */
+/** The comics and books as the server has them; null where there are none of those, or it does not say. @returns {Promise<import('../server/library/comics/shelf.mjs').Status | null>} */
 const comicsTold = () => fetch('/api/comics', { method: 'POST', body: '{}' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-/** The first folders chosen are the whole collection's: comics and books are looked for in them too, unless theirs were chosen apart. @param {string[]} folders */
-async function shareWithComics(folders) {
+/**
+ * What is added here is looked through for comics and books too, as the panel says, beside the folders they have. In the
+ * first panel, with their settings damaged, it asked for the folders again: all that is ticked is the answer, also what was
+ * in the list already.
+ * @param {string[]} added @param {string[]} ticked
+ */
+async function shareWithComics(added, ticked) {
+  const told = added.length || onScreen === null ? await comicsTold() : null
+  if (!told?.folders) return
+  const recovered = onScreen === null && told.recovering === true
+  const more = recovered ? ticked : added
+  if (more.length) await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: [...told.folders.map((f) => f.path), ...more], recovered }) }).catch(() => null)
+}
+/** A folder with no music can have comics or books: then that is what it says, and nothing is wrong with it. @param {number} mine */
+async function sayVolumes(mine) {
+  if (!lines.some((l) => l.empty)) return
   const told = await comicsTold()
-  if (told?.folders?.length === 0) await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders }) }).catch(() => null)
+  if (mine !== turn) return
+  for (const line of lines.filter((l) => l.empty)) {
+    const folder = told?.folders?.find((f) => f.path === line.path)
+    const n = folder?.volumes ?? 0
+    // One with only a book that cannot be read would otherwise seem to have been looked at for nothing.
+    const left = folder ? folderSays(words, { ...folder, trouble: null }) : ''
+    if (!n && !left) continue
+    const volumes = n === 1 ? words.comics_volume : fill(words.comics_volumes, { n })
+    Object.assign(line, { says: n && left ? `${volumes}. ${left}` : left || volumes, wrong: false, empty: false })
+  }
+  draw()
 }
 /** Whether there are comics or books to show, waiting while they are read. @param {number} mine */
 async function comicsFound(mine) {
@@ -264,6 +308,7 @@ async function follow(mine, version, closeIfSame = false) {
       savedFolders = s.folders.map((f) => f.path.toLowerCase())
       lines = s.folders.map(lineOf)
       draw()
+      void sayVolumes(mine)
       $('look').hidden = true
       if (s.discs && s.version !== version) return location.reload()
       if (s.discs && closeIfSame && version !== null) return dialog.close()
@@ -300,6 +345,7 @@ export async function openMusic(to, version) {
   words = to
   onScreen = version
   const mine = ++turn
+  if (!dialog.open) coming = mine
   firstLanguages.hidden = version !== null
   translateMusic()
   $('again').hidden = version === null
@@ -321,10 +367,12 @@ export async function openMusic(to, version) {
   draw()
   if (!dialog.open) {
     dialog.showModal()
+    coming = 0
     // Begin at the labelled heading: Enter must not change language or open a picker.
     if (version === null) $('music-title').focus()
   }
   void followLookups()
+  void sayVolumes(mine)
   if (status.phase === 'looking' || status.phase === 'reading') return follow(mine, version)
   if (status.phase !== 'new') return version === null && say(words.no_music)
   // The first time: what there is, to be confirmed with a click.
@@ -437,9 +485,9 @@ $('done').addEventListener('click', async () => {
     }
   }
   try {
-    const first = !savedFolders.length
-    await ask('/folders', { folders: chosen })
-    if (first && onScreen === null) await shareWithComics(chosen)
+    const added = chosen.filter((p) => !savedFolders.includes(p.toLowerCase()))
+    await ask('/folders', { folders: chosen, recovered: true })
+    await shareWithComics(added, chosen)
   } catch {
     if (mine !== turn) return
     busy = false
@@ -492,4 +540,7 @@ dialog.addEventListener('click', (e) => {
   const out = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom
   if (e.target === dialog && e.detail && out && onScreen !== null) dialog.close()
 })
-dialog.addEventListener('close', () => turn++)
+// The browser says it closed a moment after it did: by then the panel may have been asked for again, and that opening goes on.
+dialog.addEventListener('close', () => {
+  if (!dialog.open && coming !== turn) turn++
+})

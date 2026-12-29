@@ -8,8 +8,9 @@ import { createEar } from './ear.js'
 /**
  * Track starts and the needle are signed frame numbers relative to the selected song.
  * `at` is the requested time in seconds, while the first seek is still in flight.
+ * `hz`: frames in a second of the tape, once it has any.
  * `lost`: its disk went and nothing more will come, so to go on it has to be read again.
- * @typedef {{ tracks: Song[], first: number, at: number, starts: { at: number, index: number, seconds: number }[], played: number, rate: number, scratching: boolean, sounding: boolean, paused: boolean, lost?: boolean }} Tape
+ * @typedef {{ tracks: Song[], first: number, at: number, starts: { at: number, index: number, seconds: number }[], played: number, hz: number, rate: number, scratching: boolean, sounding: boolean, paused: boolean, lost?: boolean }} Tape
  */
 
 const FADE = 0.012 // so stopping and starting never click
@@ -67,11 +68,33 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     else wakeMeter()
   })
 
+  /** The output that is being opened: one at a time, or two would close the same one. @type {Promise<void>} */
+  let opening = Promise.resolve()
+  /** @param {number} rate @param {number} run what it is for: once another is asked for, it does not begin */
+  function outputFor(rate, run) {
+    const opened = opening.then(() => (run === session && out?.context.sampleRate !== rate ? outputAt(rate) : undefined))
+    opening = opened.catch(() => {})
+    return opened
+  }
+
   /** An output that runs at the music's own rate, so nothing is resampled here. @param {number} rate */
   async function outputAt(rate) {
     restMeter()
-    await out?.context.close()
+    const before = out
+    // There is none until the next is ready, and the worker must not begin on one that is closing.
+    out = null
+    ask({ reel: null })
+    await before?.context.close()
     const context = new AudioContext({ sampleRate: rate, latencyHint: 'interactive' })
+    // Its device went or its renderer failed: the browser stops it and nothing starts it again. It is left paused,
+    // not started anew: what was in somebody's headphones must not come out of the speakers by itself.
+    Object.assign(context, {
+      onerror() {
+        if (out?.context !== context || !tape || tape.paused) return
+        void pause()
+        trouble('sound_lost')
+      }
+    })
     await context.audioWorklet.addModule('/src/players/reel.js')
     const node = new AudioWorkletNode(context, 'reel', { numberOfInputs: 0, outputChannelCount: [2] })
     const gain = new GainNode(context, { gain: 0 })
@@ -92,6 +115,8 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       }
     }
     out = { context, node, gain, loud, filter: null, meter: null, connected: false, connectedAt: 0 }
+    // Paused while it opened: a new one runs by itself, and the music would go on unheard.
+    if (tape?.paused) void context.suspend()
     wakeMeter()
     const { port1, port2 } = new MessageChannel()
     node.port.postMessage({ feeder: port1 }, [port1])
@@ -107,7 +132,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
 
   feeder.addEventListener('message', async (/** @type {MessageEvent<import('./feeder.js').Told>} */ { data }) => {
     if (data.session !== session || !tape) return
-    if (data.rate) await outputAt(data.rate)
+    if (data.rate) return outputFor(data.rate, data.session)
     if (data.redo) void run(tape.tracks, current(tape).index, position()?.at, tape.paused)
     if (data.start) {
       const before = current(tape).index
@@ -116,11 +141,11 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       if (current(tape).index !== before) tell()
     }
     if (data.begin !== undefined) {
-      Object.assign(tape, { starts: [], played: data.begin, scratching: false, rate: 1 })
+      Object.assign(tape, { starts: [], played: data.begin, hz: out?.context.sampleRate ?? 0, scratching: false, rate: 1 })
       held = false
       if (tape.paused) return
       await out?.context.resume()
-      void fade(1)
+      if (data.session === session && !tape?.paused) void fade(1)
     }
     if (data.broken) trouble(data.broken, tape.tracks[data.index ?? 0].title, tape.tracks[data.index ?? 0].codec)
     if (data.waits) trouble('away_wait', tape.tracks[current(tape).index].title)
@@ -145,7 +170,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     // Within one album the disc keeps turning over the jump.
     held = false
     const goesOn = Boolean(tape && tape.tracks[current(tape).index].albumId === tracks[first].albumId && tape.sounding && !tape.paused)
-    tape = { tracks, first, at, starts: [], played: 0, rate: 1, scratching: false, sounding: goesOn, paused }
+    tape = { tracks, first, at, starts: [], played: 0, hz: 0, rate: 1, scratching: false, sounding: goesOn, paused }
     tell()
     await fade(0)
     if (mine === session) ask({ run: mine, tracks: wanted(tracks), first, at, ahead: far ? 30 : 12 })
@@ -161,11 +186,11 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
   function position() {
     if (!tape) return null
     const now = current(tape)
-    const began = tape.starts.length > 0 && out
+    const began = tape.starts.length > 0
     return {
-      at: began ? (tape.played - now.at) / began.context.sampleRate : tape.at,
+      at: began ? (tape.played - now.at) / tape.hz : tape.at,
       of: now.seconds, rate: tape.paused ? 0 : tape.rate, scratching: tape.scratching,
-      tapeAt: began ? tape.played / began.context.sampleRate : tape.at, session
+      tapeAt: began ? tape.played / tape.hz : tape.at, session
     }
   }
 
@@ -173,6 +198,26 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
   function release(still = false) {
     if (held) out?.node.port.postMessage({ session, release: true, still })
     held = false
+  }
+
+  async function pause() {
+    if (!tape || tape.paused) return
+    const mine = session
+    const touched = held || tape.scratching
+    // The hand stays where it is until nothing is heard: a disc that was let go would speed up meanwhile.
+    held = false
+    tape.paused = true
+    tell()
+    await fade(0)
+    const stays = Boolean(tape?.paused)
+    if (touched && tape && mine === session) {
+      out?.node.port.postMessage({ session, ...(stays ? { settle: true } : { release: true, still: true }) })
+      if (stays) Object.assign(tape, { scratching: false, rate: 1 })
+    }
+    if (stays) {
+      restMeter()
+      await out?.context.suspend()
+    }
   }
 
   return {
@@ -211,25 +256,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
         ask({ session, follow: wanted(line), after: now })
       } else void run(line, index, position()?.at, tape.paused)
     },
-    async pause() {
-      if (!tape || tape.paused) return
-      const mine = session
-      const touched = held || tape.scratching
-      // The hand stays where it is until nothing is heard: a disc that was let go would speed up meanwhile.
-      held = false
-      tape.paused = true
-      tell()
-      await fade(0)
-      const stays = Boolean(tape?.paused)
-      if (touched && tape && mine === session) {
-        out?.node.port.postMessage({ session, ...(stays ? { settle: true } : { release: true, still: true }) })
-        if (stays) Object.assign(tape, { scratching: false, rate: 1 })
-      }
-      if (stays) {
-        restMeter()
-        await out?.context.suspend()
-      }
-    },
+    pause,
     async resume() {
       if (!tape?.paused) return
       if (tape.lost) return run(tape.tracks, current(tape).index, position()?.at)
@@ -240,11 +267,11 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       tell()
     },
     async skip(by) {
-      if (!tape || !out) return
+      if (!tape) return
       const { tracks, played } = tape
       const now = current(tape)
       // Back goes to the start of this track first, as on any player.
-      const restart = by < 0 && played - now.at > 3 * out.context.sampleRate
+      const restart = by < 0 && played - now.at > 3 * tape.hz
       const next = Math.max(0, restart ? now.index : now.index + by)
       if (next < tracks.length) void run(tracks, next)
     },

@@ -44,25 +44,72 @@ export async function readChunkedRange(fetchSlice, total, begin, end, maxChunk =
   const stop = Math.min(end, total)
   const len = stop - begin
   if (len <= 0) return new Uint8Array(0)
-  if (len <= maxChunk) return (await fetchSlice(begin, len)).bytes
   const out = new Uint8Array(len)
   let filled = 0
   while (filled < len) {
     const want = Math.min(maxChunk, len - filled)
     const { bytes } = await fetchSlice(begin + filled, want)
-    if (!bytes.length) break
+    // pdf.js waits for ever for what is missing of a part.
+    if (bytes.length !== want) throw new Error(`pdf range ${begin + filled}+${want}: ${bytes.length} came`)
     out.set(bytes, filled)
     filled += bytes.length
   }
-  return filled === len ? out : out.subarray(0, filled)
+  return out
 }
 
-/** Opens a pdfjs loading task backed strictly by range requests (no full-file download, no PDF JS). @param {string} id */
-async function openPdfTask(id) {
+/** Parts of a file asked for at once. Of a file that lists its pages one after another pdf.js wants one for each, all together, and Android refuses those that come after a thousand. */
+const AT_ONCE = 6
+
+/** Up to this size a damaged file is looked through whole for its pages: it is all in memory for that. */
+const MOST_MENDED = 200 << 20
+
+/**
+ * Where the file says its table of objects is, as `[from, to)`: the number after the last `startxref`.
+ * @param {string} id @param {number} total @returns {Promise<[number, number]>}
+ */
+async function tableSaid(id, total) {
+  const from = Math.max(0, total - 2048)
+  const { bytes } = await fetchRange(id, from, total - from)
+  const said = [...new TextDecoder('latin1').decode(bytes).matchAll(/startxref\s+(\d+)/g)].at(-1)
+  if (!said) throw new Error('pdf without startxref')
+  const end = from + said.index + said[0].length
+  return [end - said[1].length, end]
+}
+
+/**
+ * Opens a pdfjs loading task backed strictly by range requests (no full-file download, no PDF JS).
+ * pdf.js cannot be told that a part of the file did not come, and whatever needed it would never end: `whole` gives what it
+ * is given, or an error once a part is lost. The task is of no use from then on, which is when `spoilt` is called.
+ * pdf.js looks for the objects by itself when there is no table where the file says, but not when the table is there and is
+ * wrong about some: with `mend` it is told that the table is where there is none.
+ * @param {string} id @param {() => void} [spoilt] @param {boolean} [mend] @param {AbortSignal} [gone] nobody wants it any more: what is not read yet is not read
+ */
+async function openPdfTask(id, spoilt = () => {}, mend = false, gone) {
   const pdfjs = await loadPdfJs()
   const probe = await fetchRange(id, 0, 65536)
   const total = probe.size
   if (!total) throw new Error('empty pdf')
+  if (mend && total > MOST_MENDED) throw new Error('pdf too large to mend')
+  const said = mend ? await tableSaid(id, total) : null
+  gone?.throwIfAborted()
+  /** @param {number} begin @param {Uint8Array} bytes */
+  const given = (begin, bytes) => (said ? bytes.fill(48, Math.max(0, said[0] - begin), Math.max(0, said[1] - begin)) : bytes)
+
+  /** @type {(error: Error) => void} */
+  let lose
+  const lost = /** @type {Promise<never>} */ (new Promise((_, reject) => { lose = reject }))
+  lost.catch(spoilt)
+  const whole = /** @template T @param {Promise<T>} what */ (what) => Promise.race([what, lost])
+
+  /** Those whose turn has not come. @type {(() => Promise<void>)[]} */
+  let waiting = []
+  let busy = 0
+  async function next() {
+    if (busy >= AT_ONCE) return
+    busy++
+    for (let part = waiting.shift(); part; part = waiting.shift()) await part()
+    busy--
+  }
 
   class RangeTransport extends pdfjs.PDFDataRangeTransport {
     /** @param {number} length @param {Uint8Array} initialData */
@@ -71,13 +118,21 @@ async function openPdfTask(id) {
     }
     /** @param {number} begin @param {number} end */
     requestDataRange(begin, end) {
-      void readChunkedRange((from, length) => fetchRange(id, from, length), total, begin, end)
-        .then((bytes) => this.onDataRange(begin, bytes))
-        .catch(() => this.abort())
+      waiting.push(() => readChunkedRange((from, length) => fetchRange(id, from, length), total, begin, end)
+        .then((bytes) => this.onDataRange(begin, given(begin, bytes)))
+        .catch((error) => {
+          waiting = []
+          lose(error)
+        }))
+      void next()
     }
   }
 
-  const transport = new RangeTransport(total, probe.bytes)
+  gone?.addEventListener('abort', () => {
+    waiting = []
+    lose(new Error('pdf closed'))
+  })
+  const transport = new RangeTransport(total, given(0, probe.bytes))
   const task = pdfjs.getDocument({
     range: transport,
     length: total,
@@ -89,8 +144,12 @@ async function openPdfTask(id) {
     wasmUrl: '/vendor/pdfjs/wasm/',
     standardFontDataUrl: '/vendor/pdfjs/standard_fonts/'
   })
-  const doc = await task.promise
-  return { task, doc }
+  try {
+    return { task, doc: await whole(task.promise), whole }
+  } catch (error) {
+    void task.destroy().catch(() => {})
+    throw error
+  }
 }
 
 /** Renders a single PDF page onto a fresh canvas scaled to fit `maxSide` px, returning a WebP/PNG Blob and pixel dimensions. @param {any} doc @param {number} pageNumber1Based @param {number} maxSide */
@@ -133,47 +192,78 @@ async function renderPageBlob(doc, pageNumber1Based, maxSide) {
  * @returns {Promise<{ data: Blob, width: number, height: number }>}
  */
 export async function renderSinglePdfPage(id, pageIndex0Based, maxSide = 1280) {
-  const { task, doc } = await openPdfTask(id)
+  const { task, doc, whole } = await openPdfTask(id)
   try {
-    return await renderPageBlob(doc, pageIndex0Based + 1, maxSide)
+    return await whole(renderPageBlob(doc, pageIndex0Based + 1, maxSide))
   } finally {
     await task.destroy().catch(() => {})
   }
 }
 
+/** Pages whose picture a session keeps, pressed: the ones the volume opens at are asked for again by its reader, and its cover. */
+const KEPT = 3
+
 /**
- * Opens one PDF session for the active reader: renders only the pages requested by `src/reader/pages.js`,
+ * Opens one PDF session for a volume that is out of the shelf, for its cover, the pages it opens at and its reader: pdf.js
+ * looks at every page of some files before it gives any, so a large one is opened once. It renders only the pages requested,
  * one at a time, calling `page.cleanup()` after every page, and destroys the worker when closed.
  * @param {PdfVolume} volume @param {boolean} handheld
  */
 export function createPdfSession(volume, handheld) {
   const maxSide = handheld ? 1600 : 2400
-  /** @type {Promise<{ task: any, doc: any }> | null} */
+  /** @type {ReturnType<typeof openPdfTask> | null} */
   let opened = null
   /** @type {Promise<unknown>} */
   let queue = Promise.resolve()
-  let closed = false
+  /** The person went back, and it is put away. */
+  const closed = new AbortController()
+  /** The last ones asked for, the oldest first. @type {Map<number, Promise<{ data: Blob, width: number, height: number }>>} */
+  const kept = new Map()
+  /** Whether its table of objects is not to be believed, and whether that was tried. */
+  let [mend, tried] = [false, false]
 
-  const get = () => (opened ??= openPdfTask(volume.id))
+  function get() {
+    if (opened) return opened
+    // Once it is of no use, the next page opens another.
+    const mine = opened = openPdfTask(volume.id, () => { if (opened === mine) void leave() }, mend, closed.signal)
+    mine.catch(() => { if (opened === mine) opened = null })
+    return mine
+  }
+  async function leave() {
+    const it = opened
+    opened = null
+    await (await it?.catch(() => null))?.task.destroy().catch(() => {})
+  }
+
+  async function draw(/** @type {number} */ n) {
+    if (closed.signal.aborted) throw new Error('pdf closed')
+    const { doc, whole } = await get()
+    return whole(renderPageBlob(doc, n + 1, maxSide))
+  }
 
   return {
     /** @param {number} n 0-based page index */
     picture(n) {
-      const job = queue.then(async () => {
-        if (closed) throw new Error('pdf closed')
-        const { doc } = await get()
-        return renderPageBlob(doc, n + 1, maxSide)
-      })
-      queue = job.catch(() => {})
+      const was = kept.get(n)
+      if (was) return was
+      const job = queue.then(() => draw(n).catch(async (error) => {
+        // That is how the worker of pdf.js says that what the file has there makes no sense. A table that is wrong about one
+        // object also hides the pages that come after it.
+        if (tried || error?.name !== 'UnknownErrorException') throw error
+        mend = tried = true
+        await leave()
+        await get().catch(() => { mend = false })
+        return draw(n)
+      }))
+      queue = job.catch(() => { if (kept.get(n) === job) kept.delete(n) })
+      kept.set(n, job)
+      if (kept.size > KEPT) kept.delete(/** @type {number} */ (kept.keys().next().value))
       return job
     },
     async close() {
-      closed = true
-      const cur = opened
-      opened = null
-      if (!cur) return
-      const { task } = await cur.catch(() => ({ task: null }))
-      await task?.destroy?.().catch(() => {})
+      closed.abort()
+      kept.clear()
+      await leave()
     }
   }
 }

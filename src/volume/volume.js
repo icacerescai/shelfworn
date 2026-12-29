@@ -21,7 +21,7 @@ import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
  *   setPage: (picture: import('./dress.js').Picture | null) => void,
  *   setInside: (picture: import('./dress.js').Picture | null, page?: boolean) => void,
- *   setCover: (pictures: { front?: import('./dress.js').Picture, spine?: import('./dress.js').Picture, back?: import('./dress.js').Picture }) => void,
+ *   setCover: (pictures: Partial<Record<'front' | 'spine' | 'back', import('./dress.js').Picture | import('three').Texture>>) => void,
  *   resetCover: (parts?: readonly ('front' | 'spine' | 'back')[]) => void,
  *   setFine: (on: boolean) => void,
  *   setHeld: (on: boolean) => void,
@@ -34,13 +34,14 @@ import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
 
 /**
  * Wraps a Canvas, OffscreenCanvas or pixel buffer into an sRGB texture with mipmaps and anisotropy.
- * @param {import('./dress.js').Picture} source
+ * @param {import('./dress.js').Picture | import('three').Texture} source one that is a texture already is taken as it is
  * @param {number} anisotropy
  * @param {(texture: import('three').Texture) => void} [upload]
  */
-function makeTexture(source, anisotropy, upload) {
+export function makeTexture(source, anisotropy, upload) {
+  if ('isTexture' in source) return source
   const tex = 'data' in source
-    ? Object.assign(new DataTexture(source.data, source.width, source.height), { flipY: true, generateMipmaps: Math.max(source.width, source.height) > 1 })
+    ? Object.assign(new DataTexture(source.data, source.width, source.height), { flipY: !source.risen, generateMipmaps: Math.max(source.width, source.height) > 1 })
     : new CanvasTexture(/** @type {HTMLCanvasElement} */ (source))
   tex.colorSpace = SRGBColorSpace
   tex.minFilter = LinearMipmapLinearFilter
@@ -223,7 +224,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     if (disposed) return
     for (const [part, material] of /** @type {const} */ ([['front', frontMat], ['spine', spineMat], ['back', backMat]])) {
       const picture = pictures[part]
-      if (!picture || outside[part].image === picture) continue
+      if (!picture || outside[part] === picture || outside[part].image === picture) continue
       if (outside[part] !== shelf[part]) outside[part].dispose()
       outside[part] = makeTexture(picture, anisotropy, upload)
       material.uniforms.uMap.value = outside[part]
@@ -250,7 +251,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     if (staples) staples.visible = heldNow || fineNow
     for (const m of materials) {
       if (!m.defines || !('uRoom' in m.uniforms) || ('FINE' in m.defines) === on) continue
-      if (on) m.defines.FINE = 1
+      // Ahead of the others, as where they are made: three.js takes the same ones in another order for another program.
+      if (on) m.defines = { FINE: 1, ...m.defines }
       else delete m.defines.FINE
       m.needsUpdate = true
     }

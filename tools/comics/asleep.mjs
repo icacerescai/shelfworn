@@ -146,11 +146,38 @@ const open = async (how = '') => {
   await page.evaluate((as) => as ? sessionStorage.setItem('asleep', as) : sessionStorage.removeItem('asleep'), how)
   await page.goto(`http://127.0.0.1:${it.port}/`)
 }
-const calm = (/** @type {number} */ volumes) => page.waitForFunction((n) => {
-  const { cds } = /** @type {any} */ (window)
-  const s = cds?.comics?.state()
-  return s?.volumes === n && cds.collection === 'comics' && cds.shown() && s.ready && !s.coming
-}, { timeout: 30000 }, volumes)
+/**
+ * Until every cover in reach is on the shelf, and then until the shelf is drawn with them. A volume is made with each picture,
+ * and without a graphics card on a busy machine one took more than half a second: all of the time went in drawing, and none
+ * of it was the app's. So the shelf is not drawn while they are made.
+ * @param {number} volumes
+ */
+async function calm(volumes) {
+  await page.waitForFunction(() => {
+    const w = /** @type {any} */ (window)
+    if (!w.cds?.stage) return false
+    w.drawn = w.cds.stage.draw
+    w.cds.stage.draw = () => {}
+    return true
+  }, { timeout: 30000 })
+  await page.waitForFunction((n) => {
+    const { cds } = /** @type {any} */ (window)
+    const s = cds?.comics?.state()
+    return s?.volumes === n && cds.collection === 'comics' && cds.shown() && s.ready && !s.coming
+  }, { timeout: 30000 }, volumes)
+  // The second picture is asked for once the first is out: by then what they are made of is with the card.
+  await page.evaluate(() => /** @type {Promise<void>} */ (new Promise((done) => {
+    const { cds, drawn } = /** @type {any} */ (window)
+    let left = 2
+    cds.stage.draw = (/** @type {any[]} */ ...what) => {
+      drawn.apply(cds.stage, what)
+      if (--left) return void setTimeout(cds.wake)
+      cds.stage.draw = drawn
+      done()
+    }
+    cds.wake()
+  })))
+}
 const finger = await page.createCDPSession()
 const touch = (/** @type {string} */ type, /** @type {number} */ x, /** @type {number} */ y) => finger.send('Input.dispatchTouchEvent', { type: /** @type {'touchStart'} */ (type), touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
 async function swipe(/** @type {number} */ by) {
@@ -175,8 +202,7 @@ try {
   it.phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
   await page.evaluate(() => {
-    document.getElementById('more')?.click()
-    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-act=comicFolders]'))
+    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
     folders.click()
   })
   await page.waitForSelector('#comics .choose:enabled')
@@ -288,8 +314,11 @@ try {
     await at(shown)
     stuck.step(`start ${starts}, of kind ${n}: the screen is turned on`)
     await page.evaluate(() => /** @type {any} */ (window).emptyCanvases())
-    const before = await state()
+    // The screen can come on before the page has begun, as it did on a slow machine 2.5 s after its start: there is no shelf to ask then.
+    const before = await page.evaluate(() => Boolean(/** @type {any} */ (window).cds)) ? await state() : 'it had not begun'
     await page.evaluate(() => /** @type {any} */ (window).turnOn())
+    // The time that the shelf has to be there counts from when both are so.
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
     await wait(3500)
     const [fills, after] = [await filled(), await state()]
     const ok = fills > whole * 0.4

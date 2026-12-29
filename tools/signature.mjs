@@ -1,5 +1,5 @@
 // The signature as the person sees it: whole every time the app opens, without a stop while everything loads behind it, ended
-// by a press only once there is something to see, and without motion. And how long the app takes to open with it.
+// by a press, and without motion. A press before the shelf is there is tools/signature-skip.mjs. And how long the app takes to open with it.
 // The collection is made up, and the pictures are left in shots/.
 //
 //   node tools/signature.mjs [--gpu]
@@ -77,13 +77,6 @@ try {
   await page.waitForFunction(() => Number(getComputedStyle(document.getElementById('signature') ?? document.body).opacity) < 1 || !document.getElementById('signature'), { polling: 'raf', timeout: 60000 })
   await page.screenshot({ path: 'shots/signature-passage.png' })
   await opening(page)
-
-  // Pressed before there is anything behind it, it goes on.
-  await another(page)
-  await page.waitForFunction(up)
-  assert.equal(await page.evaluate(() => performance.getEntriesByName('signature ready').length), 0)
-  await page.mouse.click(400, 300)
-  playedWhole(await opening(page), 'pressed too soon')
 
   const where = () => page.evaluate(() => {
     const { state } = /** @type {any} */ (window).cds

@@ -1,4 +1,5 @@
-param([Parameter(Mandatory = $true)][string] $Root)
+# -Root: what Shelfworn knows. -Pages: the pages it unpacked for a while, which are only its own.
+param([string] $Root, [string] $Pages)
 
 # Only ordinary directories can be traversed. In particular, do not enumerate a junction.
 function Is-OrdinaryDirectory([string] $Path) {
@@ -8,9 +9,6 @@ function Is-OrdinaryDirectory([string] $Path) {
                (($attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0)
     } catch { return $false }
 }
-
-$rootPath = [IO.Path]::GetFullPath($Root)
-if (-not (Is-OrdinaryDirectory $rootPath)) { exit 0 }
 
 $suffix = '(?:\.(?:[0-9a-f]{12}\.new|[12]\.backup|\d+\.[0-9a-f]{8}\.backup))?'
 function Remove-OwnedFiles([string] $Path, [string] $Pattern) {
@@ -44,6 +42,12 @@ function Remove-ProfileDirectory([string] $Path) {
     } catch { }
 }
 
+if ($Pages) {
+    Remove-ProfileDirectory ([IO.Path]::GetFullPath($Pages))
+    exit 0
+}
+$rootPath = [IO.Path]::GetFullPath($Root)
+if (-not (Is-OrdinaryDirectory $rootPath)) { exit 0 }
 Remove-OwnedFiles $rootPath ("^(?:settings|library|found|comics|comics-index)\.json${suffix}$")
 foreach ($folder in @('covers', 'media', 'lyrics')) {
     $path = [IO.Path]::Combine($rootPath, $folder)

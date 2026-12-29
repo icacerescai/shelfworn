@@ -1,15 +1,20 @@
 // Tactile open-book paginated text reader (EPUB, MOBI, AZW3, FB2):
 // Warm paper texture, center fold, stacked page edges, lamp falloff, night paper mode, language-aware hyphenation,
 // sharp selectable text, footnote/link navigation with return stack, and reading place preserved across reflows.
+import { paintText } from './text-picture.js'
 import { paperIn, TASTES } from './light.js'
+import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
 import { roomOf } from './paint.js'
 import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
 
-/** @typedef {{ size: number, margin: 'narrow' | 'medium' | 'wide', leading: number, font: 'serif' | 'hyper' | 'sans', theme: 'warm' | 'dark' }} TextTastes */
-/** @typedef {{ chapter: number, fraction: number }} TextPlace */
+/** @typedef {import('./text-tastes.js').TextTastes} TextTastes */
+/**
+ * `at`: the letter or picture of the chapter that was first on the page, counted. Whatever the page looks like the next time, it
+ * is the one that has it. `fraction`: which part of the pages that was, for a place that an older version kept, or a page with nothing to count.
+ * @typedef {{ chapter: number, fraction: number, at?: number | null }} TextPlace
+ */
 
-const DEFAULT_TEXT = /** @type {TextTastes} */ ({ size: 19, margin: 'medium', leading: 1.62, font: 'serif', theme: 'warm' })
 const FONTS = {
   serif: '"Literata", Georgia, serif',
   hyper: '"Atkinson Hyperlegible", system-ui, sans-serif',
@@ -18,12 +23,9 @@ const FONTS = {
 const MARGINS = { narrow: 22, medium: 46, wide: 82 }
 const BAR_MS = 4500
 
-const TEXT_WORDS = {
+const READER_WORDS = {
   en: {
-    chapters: 'Chapters', typography: 'Type', close: 'Close', font: 'Font',
-    serif: 'Literata', hyper: 'Atkinson', sans: 'Grotesk',
-    size: 'Letter size', margins: 'Margins', narrow: 'Narrow', medium: 'Medium', wide: 'Wide',
-    paper: 'Paper', warm: 'Warm', dark: 'Night',
+    chapters: 'Chapters', typography: 'Type', close: 'Close',
     light: 'Lamp', sound: 'Sound', music: 'Music', loading: 'Opening…', failed: 'Could not open this chapter.',
     back: '← Back',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Page ${p} of ${n}`,
@@ -31,10 +33,7 @@ const TEXT_WORDS = {
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c} of ${n}`
   },
   es: {
-    chapters: 'Capítulos', typography: 'Letra', close: 'Cerrar', font: 'Fuente',
-    serif: 'Literata', hyper: 'Atkinson', sans: 'Grotesk',
-    size: 'Tamaño', margins: 'Márgenes', narrow: 'Angosto', medium: 'Medio', wide: 'Amplio',
-    paper: 'Papel', warm: 'Cálido', dark: 'Noche',
+    chapters: 'Capítulos', typography: 'Letra', close: 'Cerrar',
     light: 'Lámpara', sound: 'Sonido', music: 'Música', loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.',
     back: '← Volver',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
@@ -43,13 +42,19 @@ const TEXT_WORDS = {
   }
 }
 
-let cssLoaded = false
-function ensureCss() {
-  if (cssLoaded || typeof document === 'undefined') return
-  cssLoaded = true
+/** @type {Promise<void> | null} */
+let styled = null
+/** How it looks, before it is there: without it the page and its bar would be seen as they are laid out, and go to their places. */
+export const styles = () => (styled ??= new Promise((done, wrong) => {
   const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/src/reader/text-reader.css' })
+  link.onload = () => done()
+  link.onerror = () => {
+    styled = null
+    link.remove()
+    wrong(new Error('text-reader.css'))
+  }
   document.head.append(link)
-}
+}))
 
 /** Generates a tiny tileable organic paper-fiber texture as a `blob:` URL (strictly CSP-safe, ~16 KB). @returns {Promise<string | null>} */
 async function createPaperGrainUrl() {
@@ -126,16 +131,20 @@ export function textPageMetrics(viewportWidth, contentWidth, gap) {
  * Opens the paginated text-book reader over `into`, matching the lifecycle contract of `openReader`.
  * @param {Omit<Parameters<typeof import('./reader.js').openReader>[0], 'picture' | 'closed'> & {
  *   keep: ReturnType<typeof import('./keep.js').createKeep>,
- *   closed: (last: import('./reader.js').Last) => void
- * }} how
+ *   closed: (last: import('./reader.js').Last) => void,
+ *   printed?: (last: import('./reader.js').Last) => void,
+ *   comes?: Promise<boolean>,
+ *   pixels?: () => number
+ * }} how `printed`: is given its pages as they will be seen, for the volume to open at them; `comes`: once the volume is open, and this is to be seen, and whether the volume has the same words on; `pixels`: how many to paint for each of the page
  * @returns {ReturnType<typeof import('./reader.js').openReader>}
  */
 export function openTextReader({
   into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {},
-  language = 'en', paper: lent = null, keep, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  language = 'en', paper: lent = null, keep, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
-  ensureCss()
-  const w = TEXT_WORDS[language] ?? TEXT_WORDS.en
+  void styles().catch(() => {})
+  const w = READER_WORDS[language] ?? READER_WORDS.en
+  const says = TEXT_WORDS[language] ?? TEXT_WORDS.en
   const mode = { sound: tastes.sound, light: tastes.light }
   /** @type {TextTastes} */
   const textTastes = { ...DEFAULT_TEXT }
@@ -181,6 +190,9 @@ export function openTextReader({
   })
 
   let ended = false
+  /** Where the pictures of the chapter are, for this page alone. @type {string[]} */
+  const pictures = []
+  let roomFrame = 0
   let rtl = Boolean(volume.rtl)
   let bookLang = ''
   let chaptersCount = 1
@@ -191,8 +203,23 @@ export function openTextReader({
   let colGap = 64
   let isSpread = false
   let targetFraction = 0
+  /** Where the person is in the chapter, as in `TextPlace`. Only they move it: whatever is laid out again only looks for its page. @type {number | null} */
+  let at = null
+  /** What is first on the page as it was last laid out. @type {number | null} */
+  let top = null
+  /** The texts and pictures of the chapter, with how many letters and pictures go before each. @type {{ node: Text | HTMLImageElement, from: number }[]} */
+  let pieces = []
+  let size = 0
+  /** Whether pictures of the chapter are still to come. */
+  let arriving = false
+  /** The screen there was the last time, so that a turned one is told from a frame that only settles. */
+  let screen = ''
   /** Whether what is open is the chapter, and not the wait for it or its failure: only then is there a place to keep. */
   let loaded = false
+  /** Counts the chapters asked for: only the answer of the last one is shown. */
+  let asked = 0
+  /** Whether the last one asked for is still to come. */
+  let coming = false
   /** @type {{ id: string, title: string, chapter: number, href?: string, hash?: string }[]} */
   let toc = []
   /** @type {TextPlace[]} */
@@ -244,45 +271,25 @@ export function openTextReader({
     typePanel.replaceChildren()
     const saveTextTastes = () => {
       void keep.put('text-tastes', { ...textTastes }).catch(() => {})
-      applyStyle(true)
+      applyStyle()
     }
     // Letter size
     const minus = make('button', { type: 'button', textContent: 'A−' })
     const sizeOut = make('span', { textContent: `${textTastes.size} px` })
     const plus = make('button', { type: 'button', textContent: 'A+' })
-    minus.addEventListener('click', () => { textTastes.size = Math.max(14, textTastes.size - 2); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
-    plus.addEventListener('click', () => { textTastes.size = Math.min(30, textTastes.size + 2); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.size }), make('div', { className: 'group' }, minus, sizeOut, plus)))
+    minus.addEventListener('click', () => { textTastes.size = Math.max(TEXT_SIZE.min, textTastes.size - TEXT_SIZE.step); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
+    plus.addEventListener('click', () => { textTastes.size = Math.min(TEXT_SIZE.max, textTastes.size + TEXT_SIZE.step); sizeOut.textContent = `${textTastes.size} px`; saveTextTastes() })
+    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: says.size }), make('div', { className: 'group' }, minus, sizeOut, plus)))
 
-    // Font family
-    const fontGroup = make('div', { className: 'group' })
-    for (const key of /** @type {const} */ (['serif', 'hyper', 'sans'])) {
-      const b = make('button', { type: 'button', textContent: w[key] })
-      b.setAttribute('aria-pressed', String(textTastes.font === key))
-      b.addEventListener('click', () => { textTastes.font = key; buildTypePanel(); saveTextTastes() })
-      fontGroup.append(b)
+    for (const key of /** @type {const} */ (['font', 'margin', 'theme'])) {
+      const group = make('div', { className: 'group' }, ...TEXT_CHOICES[key].map((option) => {
+        const b = make('button', { type: 'button', textContent: says[option] })
+        b.setAttribute('aria-pressed', String(textTastes[key] === option))
+        b.addEventListener('click', () => { Object.assign(textTastes, { [key]: option }); buildTypePanel(); saveTextTastes() })
+        return b
+      }))
+      typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: says[key] }), group))
     }
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.font }), fontGroup))
-
-    // Margins
-    const marginGroup = make('div', { className: 'group' })
-    for (const key of /** @type {const} */ (['narrow', 'medium', 'wide'])) {
-      const b = make('button', { type: 'button', textContent: w[key] })
-      b.setAttribute('aria-pressed', String(textTastes.margin === key))
-      b.addEventListener('click', () => { textTastes.margin = key; buildTypePanel(); saveTextTastes() })
-      marginGroup.append(b)
-    }
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.margins }), marginGroup))
-
-    // Paper mode (Warm / Night dark mode)
-    const themeGroup = make('div', { className: 'group' })
-    for (const key of /** @type {const} */ (['warm', 'dark'])) {
-      const b = make('button', { type: 'button', textContent: w[key] })
-      b.setAttribute('aria-pressed', String(textTastes.theme === key))
-      b.addEventListener('click', () => { textTastes.theme = key; buildTypePanel(); saveTextTastes() })
-      themeGroup.append(b)
-    }
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.paper }), themeGroup))
 
     // Lamp light slider (shared with Shelfworn tastes)
     const lightInput = make('input', { type: 'range', min: '0', max: '20', step: '1', value: String(Math.round(mode.light * 20)) })
@@ -344,10 +351,12 @@ export function openTextReader({
     return Math.max(0, Math.min(1, (chapterIdx + chapFrac) / chaptersCount))
   }
 
+  const placeNow = () => /** @type {TextPlace} */ (at === null ? { chapter: chapterIdx, fraction: targetFraction } : { chapter: chapterIdx, fraction: partOf(pageInChapter), at })
+  const partOf = (/** @type {number} */ page) => (pagesInChapter > 1 ? page / (pagesInChapter - 1) : 0)
+
   function savePlace() {
     if (!loaded) return
-    const fraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
-    void keep.put(`text-place:${volume.id}`, /** @type {TextPlace} */ ({ chapter: chapterIdx, fraction })).catch(() => {})
+    void keep.put(`text-place:${volume.id}`, placeNow()).catch(() => {})
     const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
     left(approx)
   }
@@ -394,12 +403,88 @@ export function openTextReader({
     sweep.classList.add(forward ? 'sweep-next' : 'sweep-prev')
   }
 
-  /** Re-computes column pagination, preserving reading position by fractional anchor when `keepPlace` is true. @param {boolean} [keepPlace] */
-  function layoutColumns(keepPlace = false) {
+  function countPieces() {
+    pieces = []
+    size = 0
+    const all = document.createTreeWalker(flow, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+    for (let node = all.nextNode(); node; node = all.nextNode()) {
+      if (!(node instanceof Text || node instanceof HTMLImageElement)) continue
+      pieces.push({ node, from: size })
+      size += node instanceof Text ? node.length : 1
+    }
+  }
+
+  const range = document.createRange()
+  /** The first letter or picture from the one at `n` on that takes room, and its page; null when there is none. @param {number} n @param {DOMRect} [home] */
+  function pageOf(n, home = flow.getBoundingClientRect()) {
+    let [low, high] = [0, pieces.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (pieces[middle].from <= n) low = middle + 1
+      else high = middle
+    }
+    for (let i = Math.max(0, low - 1); i < pieces.length; i++) {
+      const { node, from } = pieces[i]
+      /** @type {DOMRect | undefined} */
+      let box
+      let inside = 0
+      if (node instanceof Text) {
+        const first = Math.max(0, n - from)
+        inside = first + node.data.slice(first).search(/\S/)
+        if (inside < first) continue // only spaces from there on
+        range.setStart(node, inside)
+        range.setEnd(node, inside + 1)
+        box = range.getClientRects()[0]
+      } else if (n <= from) box = node.getClientRects()[0]
+      if (!box) continue
+      // What sticks out to the side of its column is still of it: half of what is between two is let go by.
+      const along = (rtl ? home.right - box.right : box.left - home.left) + colGap / 2
+      return { at: from + inside, page: Math.max(0, Math.min(pagesInChapter - 1, Math.floor(along / stride))) }
+    }
+    return null
+  }
+
+  /** What is first on a page. @param {number} page */
+  function firstOn(page) {
+    const home = flow.getBoundingClientRect()
+    let [low, high] = [0, size]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if ((pageOf(middle, home)?.page ?? Infinity) >= page) high = middle
+      else low = middle + 1
+    }
+    const found = pageOf(low, home)
+    if (found?.page === page) return found.at
+    // The cells of a table go back up for each column, and then the page is not to be found by halves.
+    for (const { from } of pieces) {
+      const one = pageOf(from, home)
+      if (one?.page === page) return one.at
+    }
+    return null
+  }
+
+  /** The person is on this page now. @param {number} page */
+  function goToPage(page) {
+    pageInChapter = page
+    targetFraction = partOf(page)
+    at = top = firstOn(page)
+  }
+
+  /** The page of the place. */
+  function findPage() {
+    const found = at === null || !loaded ? null : pageOf(at)
+    pageInChapter = found?.page ?? Math.max(0, Math.min(pagesInChapter - 1, Math.round(targetFraction * (pagesInChapter - 1))))
+  }
+
+  /** The words that are seen are the place from now on, where only a part of the chapter was known. */
+  const holdPlace = () => { at ??= top }
+
+  /** Lays the columns out again, and goes to the page that has the place. */
+  function layoutColumns() {
     if (ended) return
-    const prevFrac = keepPlace && pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : targetFraction
     const outer = frame.getBoundingClientRect()
     if (outer.width < 10 || outer.height < 10) return
+    screen = `${root.clientWidth} ${root.clientHeight}`
     isSpread = outer.width >= 760
     sheet.classList.toggle('spread', isSpread)
 
@@ -433,8 +518,8 @@ export function openTextReader({
     const metrics = textPageMetrics(innerW, flow.scrollWidth, colGap)
     stride = metrics.stride
     pagesInChapter = metrics.total
-    pageInChapter = Math.max(0, Math.min(pagesInChapter - 1, Math.round(prevFrac * (pagesInChapter - 1))))
-    targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+    findPage()
+    if (loaded) top = at ?? firstOn(pageInChapter)
     applyTransform()
   }
 
@@ -447,44 +532,91 @@ export function openTextReader({
     const flowRect = flow.getBoundingClientRect()
     const elRect = target.getBoundingClientRect()
     const dx = rtl ? flowRect.right - elRect.right : elRect.left - flowRect.left
-    const pg = Math.max(0, Math.min(pagesInChapter - 1, Math.floor(Math.max(0, dx) / stride)))
-    pageInChapter = pg
-    targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+    goToPage(Math.max(0, Math.min(pagesInChapter - 1, Math.floor(Math.max(0, dx) / stride))))
+    // It is the place itself, and not what goes before it on its page: the pictures to come may part them.
+    const own = pieces.find(({ node }) => target.contains(node) || target.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
+    if (own && pageOf(own.from)?.page === pageInChapter) at = top = own.from
     applyTransform()
     savePlace()
     return true
   }
 
-  function applyStyle(preserve = true) {
+  function applyStyle() {
+    holdPlace()
     applyTheme()
-    layoutColumns(preserve)
+    layoutColumns()
     savePlace()
   }
 
-  /** @param {number} idx @param {number} [fraction] @param {string} [hash] */
-  async function loadChapter(idx, fraction = 0, hash = '') {
+  /** The chapter's pictures, three at a time and in their order. They are asked for with `fetch`, the one way that both the PC's server and the Android app answer. @param {number} mine which chapter asked for them */
+  async function showPictures(mine) {
+    const left = [...flow.querySelectorAll('img')].values()
+    const some = async () => {
+      for (const img of left) {
+        try {
+          const res = await fetch(img.dataset.bookSrc ?? '')
+          const bytes = res.ok ? await res.blob() : null
+          if (ended || mine !== asked) return
+          if (!bytes) continue // its other text stays in its place
+          await new Promise((done) => {
+            img.onload = img.onerror = done
+            pictures.push(img.src = URL.createObjectURL(bytes))
+          })
+          if (ended || mine !== asked) return
+          classifyMonoImage(img)
+          pictureCame()
+        } catch { /* the next ones may come */ }
+      }
+    }
+    arriving = true
+    await Promise.all([some(), some(), some()])
+    if (ended || mine !== asked) return
+    arriving = false
+    layoutColumns()
+    holdPlace()
+    savePlace()
+  }
+
+  /** Makes room for the pictures that came, once for all those of a frame: a long chapter takes long to lay out. */
+  function pictureCame() {
+    roomFrame ||= requestAnimationFrame(() => {
+      roomFrame = 0
+      if (loaded) layoutColumns()
+    })
+  }
+
+  function dropPictures() {
+    for (const url of pictures.splice(0)) URL.revokeObjectURL(url)
+  }
+
+  /** @param {number} idx @param {number} [fraction] @param {string} [hash] @param {number | null} [unit] the place in its words, where it is known */
+  async function loadChapter(idx, fraction = 0, hash = '', unit = null) {
     const clamped = Math.max(0, Math.min(chaptersCount - 1, idx))
+    const mine = ++asked
+    coming = true
     chapterIdx = clamped
     targetFraction = fraction
+    at = unit
+    top = null
     loaded = false
     backBtn.hidden = backStack.length === 0
     flow.textContent = w.loading
+    dropPictures()
     try {
       const res = await fetch(`/api/book/${volume.id}/chapter/${clamped}`)
       if (!res.ok) throw new Error(String(res.status))
       const data = await res.json()
-      if (ended) return
+      if (ended || mine !== asked) return
+      coming = false
       chaptersCount = Math.max(1, Number(data.chapters) || chaptersCount)
       flow.replaceChildren(bookHtml(data.html || '', volume.id))
-      for (const img of flow.querySelectorAll('img')) {
-        if (img.complete) classifyMonoImage(img)
-        else img.addEventListener('load', () => { classifyMonoImage(img); layoutColumns(true) }, { once: true })
-      }
+      countPieces()
+      void showPictures(mine)
       for (const link of flow.querySelectorAll('a[data-book-href]')) {
         link.addEventListener('click', (e) => {
           e.preventDefault()
           const target = link.getAttribute('data-book-href') ?? ''
-          const current = { chapter: chapterIdx, fraction: pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0 }
+          const current = placeNow()
           if (target.startsWith('#')) {
             backStack.push(current)
             if (!jumpToHash(target)) backStack.pop()
@@ -506,22 +638,24 @@ export function openTextReader({
         })
       }
       loaded = true
-      layoutColumns(false)
+      layoutColumns()
       if (hash) jumpToHash(hash)
       renderToc()
       savePlace()
     } catch {
-      if (!ended) flow.textContent = w.failed
+      if (ended || mine !== asked) return
+      coming = false
+      flow.textContent = w.failed
     }
   }
 
   /** @param {number} delta +1 forward, -1 backward */
   function turn(delta) {
-    if (ended) return
+    if (ended || coming) return // the pages it would go by are those of the chapter that was left
+    if (arriving) layoutColumns() // a picture may have moved the words since
     const next = pageInChapter + delta
     if (next >= 0 && next < pagesInChapter) {
-      pageInChapter = next
-      targetFraction = pagesInChapter > 1 ? pageInChapter / (pagesInChapter - 1) : 0
+      goToPage(next)
       paper.turn()
       flashTurn(delta)
       applyTransform()
@@ -543,25 +677,32 @@ export function openTextReader({
     if (ended) return
     savePlace()
     if (!lent) paper.close()
-    // Produce a crisp canvas snapshot of the current book page so the 3D volume closes cleanly into the hand.
-    const rect = sheet.getBoundingClientRect()
-    const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(innerWidth)), height: Math.max(2, Math.round(innerHeight)) })
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      const dark = textTastes.theme === 'dark'
-      const bg = dark ? [28, 26, 23] : paperIn(mode.light).map((v) => Math.round(v * 255))
-      ctx.fillStyle = `rgb(${bg.join(',')})`
-      ctx.fillRect(rect.left, rect.top, rect.width, rect.height)
-      ctx.fillStyle = dark ? '#ddd5c7' : '#24201c'
-      ctx.font = `600 18px ${FONTS[textTastes.font]}`
-      ctx.fillText(volume.title.slice(0, 60), rect.left + 32, rect.top + 56, Math.max(40, rect.width - 64))
-    }
-    const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
     try {
-      closed({ canvas, at: approx, rtl, before: null, after: { x: rect.left, y: rect.top, width: rect.width, height: rect.height } })
+      closed(picture())
     } finally {
       end()
     }
+  }
+
+  /** @returns {import('./reader.js').Last} what is on the screen now, for the volume to wear */
+  function picture() {
+    const rect = sheet.getBoundingClientRect()
+    const k = pixels()
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(2, Math.round(innerWidth * k)), height: Math.max(2, Math.round(innerHeight * k)) })
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.scale(k, k)
+      ctx.fillStyle = root.style.backgroundColor
+      ctx.fillRect(0, 0, innerWidth, innerHeight)
+      ctx.fillStyle = sheet.style.backgroundColor
+      ctx.fillRect(rect.left, rect.top, rect.width, rect.height)
+      paintText(ctx, flow, viewport)
+    }
+    const page = (/** @type {number} */ x, /** @type {number} */ width) => ({ x: x * k, y: rect.top * k, width: width * k, height: rect.height * k })
+    const [left, right] = [page(rect.left, rect.width / 2), page(rect.left + rect.width / 2, rect.width / 2)]
+    const approx = Math.min(Math.max(0, volume.pages - 1), Math.round(bookFraction() * Math.max(1, volume.pages - 1)))
+    const pages = isSpread ? { before: rtl ? right : left, after: rtl ? left : right } : { before: null, after: page(rect.left, rect.width) }
+    return { canvas, at: approx, rtl, seen: root.classList.contains('open'), ...pages }
   }
 
   function end() {
@@ -569,6 +710,8 @@ export function openTextReader({
     ended = true
     if (barTimer) clearTimeout(barTimer)
     if (grainUrl) { URL.revokeObjectURL(grainUrl); grainUrl = null }
+    cancelAnimationFrame(roomFrame)
+    dropPictures()
     quit.abort()
     ro.disconnect()
     root.remove()
@@ -589,11 +732,12 @@ export function openTextReader({
     if (!prev) return
     if (prev.chapter === chapterIdx) {
       targetFraction = prev.fraction
-      pageInChapter = Math.max(0, Math.min(pagesInChapter - 1, Math.round(prev.fraction * (pagesInChapter - 1))))
+      at = top = prev.at ?? null
+      findPage()
       applyTransform()
       savePlace()
     } else {
-      void loadChapter(prev.chapter, prev.fraction)
+      void loadChapter(prev.chapter, prev.fraction, '', prev.at)
     }
   })
 
@@ -643,12 +787,12 @@ export function openTextReader({
       showBar(!barShown)
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault()
-      textTastes.size = Math.min(30, textTastes.size + 2)
-      buildTypePanel(); applyStyle(true)
+      textTastes.size = Math.min(TEXT_SIZE.max, textTastes.size + TEXT_SIZE.step)
+      buildTypePanel(); applyStyle()
     } else if (e.key === '-') {
       e.preventDefault()
-      textTastes.size = Math.max(14, textTastes.size - 2)
-      buildTypePanel(); applyStyle(true)
+      textTastes.size = Math.max(TEXT_SIZE.min, textTastes.size - TEXT_SIZE.step)
+      buildTypePanel(); applyStyle()
     } else if (e.key === 'Home') {
       e.preventDefault()
       void loadChapter(0, 0)
@@ -658,7 +802,10 @@ export function openTextReader({
     }
   }, { capture: true })
 
-  const ro = new ResizeObserver(() => layoutColumns(true))
+  const ro = new ResizeObserver(() => {
+    if (screen !== `${root.clientWidth} ${root.clientHeight}`) holdPlace()
+    layoutColumns()
+  })
   ro.observe(viewport)
 
   // --- Initialize ------------------------------------------------------------------------------------------
@@ -681,8 +828,13 @@ export function openTextReader({
     if (!meta) chaptersCount = Math.max(1, startCh + 1)
     const startFrac = savedPlace && typeof savedPlace.fraction === 'number' ? savedPlace.fraction : 0
     applyTheme()
-    await loadChapter(startCh, startFrac)
+    const startAt = savedPlace && Number.isInteger(savedPlace.at) ? savedPlace.at : null
+    await loadChapter(startCh, startFrac, '', startAt)
+    if (!ended) printed(picture())
+    const worn = await comes
     if (!ended) {
+      // The volume has these very words on, in the same place: they change in one picture, and only the shade of the page comes in.
+      if (worn) root.classList.add('worn')
       root.classList.add('open')
       root.focus({ preventScroll: true })
     }
@@ -690,7 +842,7 @@ export function openTextReader({
 
   return /** @type {any} */ ({
     turn,
-    readTo: (/** @type {boolean} */ to) => { rtl = to; layoutColumns(true) },
+    readTo: (/** @type {boolean} */ to) => { rtl = to; layoutColumns() },
     goTo: (/** @type {number} */ p) => void loadChapter(Math.min(chaptersCount - 1, Math.floor((p / Math.max(1, volume.pages)) * chaptersCount)), 0),
     close: shut,
     end,
