@@ -5,7 +5,7 @@
 //   node tools/comics/apart.mjs [pc|phone]
 import assert from 'node:assert/strict'
 import process from 'node:process'
-import { openApp, wait } from './app.mjs'
+import { comicsCome, openApp, wait } from './app.mjs'
 
 /** @type {string[]} */
 const bad = []
@@ -42,7 +42,7 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
       await page.waitForSelector('#comics .folders input')
       await page.click('#comics > .row .main')
     }
-    await until('cds.comics?.items.length > 20')
+    await comicsCome(page, where, 21)
     const did = () => page.evaluate(() => ({ .../** @type {any} */ (window).did }))
     /** @param {string} what @param {boolean} good @param {string} says */
     const tell = (what, good, says) => {

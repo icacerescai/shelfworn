@@ -106,6 +106,25 @@ export const askComics = (page, what = '') => page.evaluate(async (url) => {
   return { phase, read, total, volumes, version, folders: folders.map((/** @type {{ path: string }} */ { path }) => path) }
 }, `/api/comics${what}`)
 
+/**
+ * Waits for the comics to be on the shelf, and says how long they took. If they do not come, what the library and the page say
+ * then tells one that is still reading from a page that was told and does not show them, and from a folder that was never asked for.
+ * GitHub's machines have taken over 40 s.
+ * @param {import('puppeteer-core').Page} page @param {string} where @param {number} least @param {number} [ms]
+ */
+export async function comicsCome(page, where, least, ms = 60000) {
+  const from = performance.now()
+  await page.waitForFunction((/** @type {number} */ least) => /** @type {any} */ (window).cds.comics?.items.length >= least, { timeout: ms, polling: 50 }, least).catch(async (error) => {
+    const inTime = (/** @type {Promise<unknown>} */ asked) => Promise.race([asked, wait(5000).then(() => 'no answer in 5 s')]).catch(String)
+    const [library, shown] = await Promise.all([inTime(askComics(page)), inTime(page.evaluate(() => ({
+      volumes: /** @type {any} */ (window).cds.comics?.items.length ?? null, says: document.querySelector('#comics .says')?.textContent,
+      open: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), hidden: document.hidden
+    })))])
+    throw new Error(`${where}: of ${least} volumes, these came in ${ms / 1000} s: ${JSON.stringify({ library, page: shown })}`, { cause: error })
+  })
+  console.log(`  ${where}: the comics came in ${((performance.now() - from) / 1000).toFixed(1)} s`)
+}
+
 /** Waits for the page to be there, and for what is in sight to be drawn. @param {App} app @param {number} [most] milliseconds */
 export async function settled({ page }, most = 40000) {
   await page.waitForFunction(() => {
