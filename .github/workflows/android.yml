@@ -1,4 +1,4 @@
-# Only for this branch, which is never merged: four checks that failed with #156, several times, with it and without it.
+# Only for this branch, which is never merged: checks that fail now and then, several times, with #156 and without it.
 name: android
 on:
   workflow_dispatch:
@@ -9,29 +9,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [still, site, covers, media]
+        what: [site, covers, letters, keys]
         state: [with, without]
-        exclude:
-          - { what: still, state: without }
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false, ref: "${{ matrix.state == 'without' && '50e0d9f11c65e20a198f61e2c69ff0db7b8dbe9f' || github.sha }}" }
+        with: { persist-credentials: false, ref: "${{ matrix.state == 'without' && '97b95d821a1f4aa21620a92b75a6922817a7f81f' || 'c03e27d61f03d40afa05cf4a377cca0abe28c56c' }}" }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, path: from }
       - uses: ./.github/actions/ready
-      - uses: ./.github/actions/drawn
-        if: matrix.what == 'media'
       - if: matrix.what == 'site'
         run: npm run web
       - shell: bash
         env: { SOFT: 1 }
         run: |
+          mkdir -p probe shots; cp from/probe/* probe/
+          load=0
           case ${{ matrix.what }} in
-            still) go='node tools/still-why.mjs' n=12 ;;
-            site) go='node web/tools/smoke.mjs' n=5 ;;
-            covers) go='node tools/first-covers.mjs --lookups' n=6 ;;
-            media) go='node tools/media.mjs --only three,old' n=6 ;;
+            site) go='node probe/site.mjs' n=8 ;;
+            covers) go='node probe/covers.mjs --lookups' n=8 load=3 ;;
+            letters) go='node probe/letters.mjs --times 5 --theme light' n=16 load=2 ;;
+            keys) go='node tools/update-card.mjs' n=6 load=2 ;;
           esac
+          for k in $(seq $load); do node -e "const end = Date.now() + 25 * 60000; while (Date.now() < end);" & done
           bad=0
           for i in $(seq $n); do echo "--- $i"; $go > out.txt 2>&1 && r=0 || r=1; tail -60 out.txt; [ $r = 0 ] || { bad=$((bad+1)); echo "FAILED $i"; }; done
           echo "RESULT ${{ matrix.what }} ${{ matrix.state }}: $bad of $n failed"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: "shots-${{ matrix.what }}-${{ matrix.state }}", path: shots/, if-no-files-found: ignore }
