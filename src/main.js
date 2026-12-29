@@ -2793,9 +2793,11 @@ function scrollBy(amount, held = false) {
 /** The most rows that one throw goes over: each is as many cases to make as it holds. */
 const ROWS_THROWN = 4
 const AGAIN = 400 // milliseconds from a hand on it to its throw, for that to add to the last one
-/** A hand comes down: a shelf that goes by stops under it. */
-function catchShelf() {
-  hand.caught = Math.max(Math.abs(state.speed), Math.abs(state.sideSpeed)) > 2
+/** A hand comes down: the case close up, or a shelf that goes by, stops under it. */
+function catchIt() {
+  const c = state.chosen
+  hand.caught = !c && Math.max(Math.abs(state.speed), Math.abs(state.sideSpeed)) > 2
+  if (c) return void (c.dyaw = c.dpitch = 0)
   hand.rolls = false
   state.sideSpeed = 0
   Object.assign(hand, { left: state.thrown === null ? 0 : state.goal - state.scroll, since: performance.now() })
@@ -2912,8 +2914,7 @@ const fingers = createTouchGestures({
   orbit: (dx, dy, dt) => turnCase(dx, dy, dt, Math.min(canvas.clientWidth, canvas.clientHeight)),
   stopInertia() {
     if (inHand()) comics?.hold(true)
-    if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0
-    else catchShelf()
+    catchIt()
   },
   scroll: goAlong,
   letGo,
@@ -3005,8 +3006,7 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId)
   const moves = e.ctrlKey || e.button === 1
   Object.assign(hand, { down: true, moves, rings: !moves && onRing(e.clientX, e.clientY), x: e.clientX, y: e.clientY, far: 0, at: performance.now(), trail: [{ x: e.clientX, y: e.clientY, time: e.timeStamp }] })
-  if (state.chosen) state.chosen.dyaw = state.chosen.dpitch = 0
-  else if (!moves) catchShelf()
+  if (state.chosen || !moves) catchIt()
   if (inHand()) comics?.hold(true)
   if (hand.rings) {
     clearTimeout(landing) // the keys' own jump
