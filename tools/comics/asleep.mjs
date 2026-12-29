@@ -11,7 +11,7 @@ import { freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { COMICS, openPhone } from '../made-phone.mjs'
+import { COMICS, openPhone, SHOW_CHOSEN } from '../made-phone.mjs'
 import { watchStuck } from '../stuck.mjs'
 import { wait } from './app.mjs'
 import { makeComics } from './made.mjs'
@@ -23,7 +23,8 @@ const [BEFORE, AFTER] = [25, 43]
 /**
  * `told`: whether the page knows that nobody sees it, or only gets no pictures; `touched` and `shown`: when, in milliseconds
  * from its start; `added`: whether volumes joined since the last time; `after`: hide once covers are made, empty every 2D canvas, and check returning from the hand, off-screen volumes made before hiding, and newly built page blocks.
- * @type {{ told: boolean, touched: number, shown: number, added: boolean, after?: 'calm' | 'hidden-take' }[]}
+ * `bar`: the finger waits for the bar to be there, so what it asks for has to be done.
+ * @type {{ told: boolean, touched: number, shown: number, added: boolean, after?: 'calm' | 'hidden-take', bar?: true }[]}
  */
 const STARTS = [
   { told: true, touched: 6000, shown: 9000, added: true },
@@ -36,7 +37,8 @@ const STARTS = [
   { told: true, touched: 6000, shown: 9000, added: false },
   { told: false, touched: 0, shown: 0, added: false, after: 'calm' },
   { told: true, touched: 0, shown: 0, added: false, after: 'calm' },
-  { told: true, touched: 0, shown: 0, added: false, after: 'hidden-take' }
+  { told: true, touched: 0, shown: 0, added: false, after: 'hidden-take' },
+  { told: false, touched: 0, shown: 9000, added: true, bar: true }
 ]
 
 const folder = await mkdtemp(join(tmpdir(), 'shelfworn-asleep-'))
@@ -60,7 +62,7 @@ const it = await openPhone({ discs: 30, comics: folder, given: values.page })
 const { page } = it
 const stuck = await watchStuck(page, { pid: it.pid, name: 'asleep', debug: !values['no-debugger'], state: () => {
   const { cds } = /** @type {any} */ (window)
-  return { comics: cds?.comics?.state(), collection: cds?.collection, shown: cds?.shown(), goal: cds?.state.goal, scroll: cds?.state.scroll, hidden: document.hidden, lost: cds?.stage.renderer.getContext().isContextLost() }
+  return { comics: cds?.comics?.state(), collection: cds?.collection, shown: cds?.shown(), goal: cds?.state.goal, scroll: cds?.state.scroll, hidden: document.hidden, folders: [...document.querySelectorAll('#comics[open] :is(.folders li, .says, .row .main)')].map((e) => e.textContent), lost: cds?.stage.renderer.getContext().isContextLost() }
 } })
 // The screen: while it is off the page gets no pictures, and is told so or not. Its 2D canvases can be emptied while hidden, as Android may do.
 await page.evaluateOnNewDocument(() => {
@@ -142,6 +144,17 @@ async function colored(box = { left: 110, top: 340, width: 150, height: 200 }) {
   }
   return n / (info.width * info.height)
 }
+/** The same, once the picture is still: the volumes go to their places little by little, and slower on a busy machine. */
+async function settledFill() {
+  let [last, same] = [await filled(), 0]
+  for (const end = performance.now() + 20000; same < 3 && performance.now() < end;) {
+    await wait(200)
+    const fill = await filled()
+    same = Math.abs(fill - last) < 0.005 ? same + 1 : 0
+    last = fill
+  }
+  return last
+}
 const open = async (how = '') => {
   await page.evaluate((as) => as ? sessionStorage.setItem('asleep', as) : sessionStorage.removeItem('asleep'), how)
   await page.goto(`http://127.0.0.1:${it.port}/`)
@@ -206,9 +219,11 @@ try {
     folders.click()
   })
   await page.waitForSelector('#comics .choose:enabled')
+  // Android's window is another one, and the page is told of the folder when the person comes back from it.
+  it.phone.choosing = 1000
   await page.click('#comics .choose')
-  await page.waitForSelector('#comics .folders input')
-  await page.click('#comics > .row .main')
+  await page.waitForSelector(SHOW_CHOSEN)
+  await page.click(SHOW_CHOSEN)
   // A transition can begin between two browser calls: only ask in the same turn that found it idle.
   await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('comics'), ${BEFORE})`, { timeout: 60000 })
   await calm(BEFORE)
@@ -221,13 +236,12 @@ try {
   /** @type {Record<string, number>} */
   const fillsOf = { [(await state()).view]: whole }
   await page.evaluate(() => /** @type {any} */ (window).cds.show('shelf'))
-  await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.state.view === 'shelf' && !cds.state.then && cds.state.since > 2 && cds.shown() && cds.comics.state().ready }, { timeout: 30000 })
-  await wait(300)
-  fillsOf.shelf = await filled()
+  await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.state.view === 'shelf' && !cds.state.then && cds.shown() && cds.comics.state().ready }, { timeout: 30000 })
+  fillsOf.shelf = await settledFill()
   console.log(`and ${fillsOf.shelf.toFixed(2)} in the view of the shelf`)
   assert.ok(fillsOf.shelf > 0.05, 'there is nothing to compare the shelf with')
   const chosen = [...STARTS.entries()].filter(([n]) => !values.only || Number(values.only) === n)
-  for (const [n, { told, touched, shown, added, after: hideAfter }] of Array.from({ length: Number(values.repeat) }, () => chosen).flat()) {
+  for (const [n, { told, touched, shown, added, after: hideAfter, bar: byBar }] of Array.from({ length: Number(values.repeat) }, () => chosen).flat()) {
     // Each start begins as the first did, in Cascade, even if the preceding one chose another view.
     await page.evaluate(() => localStorage.removeItem('view'))
     if (starts++ || n) {
@@ -312,6 +326,11 @@ try {
     const from = performance.now()
     const at = (/** @type {number} */ ms) => wait(Math.max(0, ms - (performance.now() - from)))
     await at(touched)
+    if (byBar) await page.waitForFunction(() => {
+      const button = document.querySelector('#views [data-view=shelf]')
+      const r = button?.getBoundingClientRect()
+      return r?.width && button?.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    }, { timeout: 30000, polling: 50 })
     const bar = await page.evaluate(() => {
       const r = document.querySelector('#views [data-view=shelf]')?.getBoundingClientRect()
       return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }
@@ -332,7 +351,7 @@ try {
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
     await wait(3500)
     const [fills, after] = [await filled(), await state()]
-    const ok = fills > (fillsOf[after.view] ?? whole) * 0.4
+    const ok = fills > (fillsOf[after.view] ?? whole) * 0.4 && (!byBar || after.view === 'shelf')
     console.log(`${ok ? '  ok ' : ' FAIL'} ${n} ${JSON.stringify(STARTS[n])} fills ${fills.toFixed(2)}, in ${after.view}`)
     if (!ok || process.env.SAYS) {
       await mkdir('shots', { recursive: true })

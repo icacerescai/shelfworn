@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { COMICS, openPhone } from './made-phone.mjs'
+import { COMICS, openPhone, SHOW_CHOSEN } from './made-phone.mjs'
 import { zipOf } from './reader/zip.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' } } })
@@ -117,7 +117,7 @@ async function openComics() {
     await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
     await page.waitForFunction(() => !document.querySelector('#comics .choose')?.hasAttribute('disabled'))
     await page.click('#comics .choose')
-    await page.waitForFunction(() => document.querySelector('#comics .folders input') && !document.querySelector('#comics > .row .main')?.hasAttribute('disabled'))
+    await page.waitForSelector(SHOW_CHOSEN)
     await page.evaluate(() => /** @type {any} */ (window).card.smaller.splice(0))
     await page.click('#comics > .row .main')
     // The scan can finish before its status reaches the dialog. If it reports

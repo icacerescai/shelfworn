@@ -18,7 +18,7 @@ import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { waitForCard } from './card.mjs'
 import { fluidLibrary } from './fluid-library.mjs'
-import { COMICS, openPhone } from './made-phone.mjs'
+import { COMICS, openPhone, SHOW_CHOSEN } from './made-phone.mjs'
 import { watchProcesses } from './processes.mjs'
 
 const { values } = parseArgs({ options: { part: { type: 'string', default: 'open' }, where: { type: 'string', default: 'pc' }, library: { type: 'string', default: 'home' }, root: { type: 'string' }, card: { type: 'string', default: 'fast' }, slow: { type: 'string', default: '1' }, rounds: { type: 'string', default: '1' }, why: { type: 'boolean' } } })
@@ -250,8 +250,8 @@ try {
       await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
       await page.waitForSelector('#comics .choose:enabled')
       await page.click('#comics .choose')
-      await page.waitForSelector('#comics .folders input')
-      await page.click('#comics > .row .main')
+      await page.waitForSelector(SHOW_CHOSEN)
+      await page.click(SHOW_CHOSEN)
       await until('cds.comics?.items.length > 100')
       await run("if (cds.collection !== 'music') cds.showCollection('music')")
       await until("cds.collection === 'music' && cds.shown()")

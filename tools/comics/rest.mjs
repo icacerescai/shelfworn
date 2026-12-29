@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
+import { SHOW_CHOSEN } from '../made-phone.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
 import { makeComics } from './made.mjs'
@@ -74,8 +75,8 @@ try {
           await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
           await page.waitForSelector('#comics .choose:enabled')
           await page.click('#comics .choose')
-          await page.waitForSelector('#comics .folders input')
-          await page.click('#comics > .row .main')
+          await page.waitForSelector(SHOW_CHOSEN)
+          await page.click(SHOW_CHOSEN)
         }
         // GitHub's machines can take long to list a folder: of 200 times, 198 were under 6 s and two took 20 and 24.
         await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length > 20, { timeout: 60000, polling: 50 }).catch(async (error) => {

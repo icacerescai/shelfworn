@@ -14,6 +14,11 @@ import { flacFile, wordsFile } from './made.mjs'
 export const FOLDER = '/Internal storage/Music'
 /** Where its comics are, when it has them. */
 export const COMICS = '/Internal storage/Books'
+/**
+ * The button that shows the comics, once the folder that was chosen is in the list after the music's. That one is there from the
+ * start, so a wait for any folder waits for nothing; and the button goes down as the new one comes in: a click before that misses it.
+ */
+export const SHOW_CHOSEN = '#comics[open]:has(.folders li:nth-child(2)) > .row .main:enabled'
 /** And a third one, when its books are apart. */
 export const NOVELS = '/Internal storage/Novels'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }
@@ -119,6 +124,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     loading: false,
     /** An order to play is taken and then comes to nothing: its song cannot be read, or Android does not let it sound. @type {'unreadable' | 'refused' | null} */
     fails: null,
+    /** How long the person takes to choose a folder in Android's window, in ms. */
+    choosing: 0,
     kept: /** @type {string[]} */ ([]), picker: true, picks: FOLDER, opened: /** @type {string[]} */ ([]), artwork: '', volume: 0.5,
     albumId: /** @type {string | null} */ (null), songs: /** @type {Song[]} */ ([]), index: 0, playing: false, at: 0, since: 0,
     /** The disc: whether it can be reached, whether it is held, and the seconds each movement of the hand was. */
@@ -135,7 +142,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     phone.heard.push(how.do)
     if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, full: phone.full, returned: phone.returned }
     if (how.do === 'full') phone.full = how.on
-    if (how.do === 'choose') return phone.picker ? { path: phone.picks } : { path: null, picker: false }
+    if (how.do === 'choose') return new Promise((resolve) => setTimeout(resolve, phone.choosing, phone.picker ? { path: phone.picks } : { path: null, picker: false }))
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {
       const start = () => {
