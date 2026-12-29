@@ -67,15 +67,11 @@ async function look(phone) {
     if (missing.length) return [`${where}: ${missing.join(', ')}`]
     // Left at a page with one of them, the volume opens at it with the picture on, and not only with its words. The other page here has no volume that opens before it.
     if (phone) {
+      await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().turn(1))
+      await until('comics.reader().state().page === 1')
       await page.evaluate(() => {
         const w = /** @type {any} */ (window)
-        w.cds.comics.reader().turn(1)
         w.cds.comics.reader().back()
-        const { fetch } = w
-        w.fetch = async (/** @type {any[]} */ ...what) => {
-          if (/\/res\//.test(String(what[0]))) await new Promise((done) => setTimeout(done, 150))
-          return fetch(...what)
-        }
         w.worn = 0
         const { drawImage } = CanvasRenderingContext2D.prototype
         CanvasRenderingContext2D.prototype.drawImage = function (/** @type {any[]} */ ...how) {

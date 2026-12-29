@@ -192,8 +192,8 @@ async function look(phone) {
     is(!fast.flashed || fast.longest >= 400, 'a book that opens fast does not flash that it is opening', fast)
     const photos = await page.evaluate(() => /** @type {any} */ (window).photos)
     is(photos.pictures > 0 && !photos.frames, 'none of its photographs is drawn from a video frame, of which the card keeps a copy', photos)
-    // Past those there is something of.
-    hold()
+    // Leafing past those there is something of. What is asked for from here on takes longer to be opened than the leafing and the look.
+    await page.evaluate(() => { /** @type {any} */ (window).lag = 8000 })
     const { blank } = await page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().state())
     for (let i = 0; i < 14; i++) {
       await page.keyboard.press('ArrowRight')
@@ -207,7 +207,7 @@ async function look(phone) {
     const at70 = await sharp(await sharp(await page.screenshot()).extract(middle).toBuffer()).stats()
     const light = Math.round(at70.channels[0].mean)
     is(!bare.ready && bare.blank > blank && light > 110, 'a page that is not there yet is paper, and not a hole in the book', { ...bare, light })
-    letGo()
+    await page.evaluate(() => { /** @type {any} */ (window).lag = 0 })
     await until('s.reader.ready')
     await page.keyboard.press('Home')
     await until('s.reader.page === 0 && !s.reader.moves')
@@ -301,7 +301,7 @@ async function look(phone) {
     await act('back')
     await until("s.holds === 'hand' && s.out?.phase === 'held'")
     await wait(1200)
-    await page.evaluate(() => { /** @type {any} */ (window).lag = 2500 })
+    await page.evaluate(() => { /** @type {any} */ (window).lag = 8000 })
     await act('open')
     await until("s.out?.phase === 'open'")
     await wait(1500)
