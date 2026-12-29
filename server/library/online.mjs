@@ -95,7 +95,7 @@ export function pickMediumImages(images, need = 2, { discs = need, titles = [] }
 /** @typedef {'musicbrainz' | 'archive' | 'lrclib'} Service */
 /**
  * Nothing was learnt, and it is asked again later. With a `why` it is the whole service, and not only this answer:
- * `away`, nobody could be reached; `busy`, it asks to be left alone, for `after` milliseconds at least.
+ * `away`, nobody could be reached; `busy`, it asks to be left alone. Whatever it is, not before `after` milliseconds.
  */
 export class Away extends Error {
   /** @param {string} message @param {{ service?: Service, why?: 'away' | 'busy', after?: number }} [about] */
@@ -112,8 +112,38 @@ export function lost(error, service) {
   const code = /** @type {{ cause?: { code?: string } }} */ (error)?.cause?.code
   return new Away(String(error), service && code && NOBODY.has(code) ? { service, why: 'away' } : {})
 }
-/** Milliseconds a busy service asks for. @param {Response} res */
-export const askedFor = (res) => Math.min(60, Number(res.headers.get('retry-after')) || 2) * 1000
+/** `Thu, 01 Jan 2026 00:03:00 GMT`, how a date is written there: Date.parse alone would find one in almost anything. */
+const HTTP_DATE = /^[A-Z][a-z]{2}, \d\d [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d GMT$/
+/**
+ * Milliseconds a service asks to be left alone for, all of them: it says how many seconds, or until when. Two seconds when it says nothing that makes sense.
+ * A date is counted from the one of its answer, as the clock of this PC can be wrong.
+ * @param {Response} res @param {number} now
+ */
+function askedFor(res, now) {
+  const said = res.headers.get('retry-after')?.trim() ?? ''
+  const ms = HTTP_DATE.test(said) ? Date.parse(said) - (Date.parse(res.headers.get('date') ?? '') || now) : /^\d+$/.test(said) ? Number(said) * 1000 : 0
+  return ms > 0 && Number.isFinite(ms) ? ms : 2000
+}
+/** Until it is asked again: what it asked for, longer each time, and a little more so that not everybody comes back at once. @param {Response} res @param {number} tries @param {number} now */
+export function restOf(res, tries, now) {
+  const ms = askedFor(res, now) * 1.6 ** (tries - 1)
+  return ms + Math.random() * Math.min(ms * 0.3, 10000)
+}
+/** The longest rest that is waited in the line of a service, in milliseconds. In a longer one the question is given back, for what else there is to do to go on. */
+export const HELD = 30000
+/**
+ * Until when each server asked to be left alone. It holds for whoever asks it next, whoever it was said to, and no timer waits for it.
+ * @param {() => number} now
+ */
+export function createRests(now) {
+  /** @type {Map<string, number>} */
+  const until = new Map()
+  return {
+    left: (/** @type {string} */ host) => Math.max(0, (until.get(host) ?? 0) - now()),
+    begin: (/** @type {string} */ host, /** @type {number} */ ms) => void until.set(host, now() + ms),
+    end: (/** @type {string} */ host) => void until.delete(host)
+  }
+}
 
 /**
  * Waits up to `ms`, rejecting with {@link Away} at once if `signal` aborts.
@@ -180,22 +210,26 @@ export function sizesOf(images, url) {
 }
 
 /**
- * @param {{ get?: typeof fetch, wait?: (ms: number) => Promise<void> }} [how]
- * @returns {{ ask: (path: string, signal?: AbortSignal) => Promise<any>, picture: (urls: string[], signal?: AbortSignal) => Promise<Buffer | null>, medium: (release: string, signal?: AbortSignal) => Promise<Buffer | null>, media: (release: string, most?: number, signal?: AbortSignal, info?: { discs?: number, titles?: string[] }) => Promise<(Buffer | null)[]> }}
+ * @param {{ get?: typeof fetch, wait?: (ms: number) => Promise<void>, now?: () => number }} [how]
+ * @returns {{ ask: (path: string, signal?: AbortSignal, refused?: () => void) => Promise<any>, picture: (urls: string[], signal?: AbortSignal) => Promise<Buffer | null>, medium: (release: string, signal?: AbortSignal) => Promise<Buffer | null>, media: (release: string, most?: number, signal?: AbortSignal, info?: { discs?: number, titles?: string[] }) => Promise<(Buffer | null)[]> }}
  */
-export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
+export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()), now = Date.now } = {}) {
   /** Each service at its own pace. @type {Record<'musicbrainz' | 'archive', { last: number, line: ReturnType<typeof createLine> }>} */
   const lanes = { musicbrainz: { last: -Infinity, line: createLine() }, archive: { last: -Infinity, line: createLine() } }
+  const rests = createRests(now)
   /** The pictures that failed once. @type {Set<string>} */
   const slow = new Set()
-  /** Goes where it is sent, as long as it is theirs; or else there is nothing. @param {string} url @param {RequestInit} how @param {Service} service @param {AbortSignal} [signal] @returns {Promise<{ res: Response, moves: number }>} */
+  /** Goes where it is sent, as long as it is theirs; or else there is nothing. @param {string} url @param {RequestInit} how @param {Service} service @param {AbortSignal} [signal] @returns {Promise<{ res: Response, moves: number, host: string }>} `host`: who answered */
   async function follow(url, how, service, signal) {
     if (signal?.aborted) throw new Away('cancelled')
     const start = URL.parse(url)
-    if (!start || !isTheirs(start)) return { res: new Response(null, { status: 404 }), moves: 0 }
+    if (!start || !isTheirs(start)) return { res: new Response(null, { status: 404 }), moves: 0, host: '' }
     url = start.href
     for (let moves = 0; ; moves++) {
       if (signal?.aborted) throw new Away('cancelled')
+      const { host } = new URL(url)
+      const left = rests.left(host)
+      if (left) throw new Away(`${host} is left alone`, { after: left })
       const combined = signal ? AbortSignal.any([AbortSignal.timeout(PATIENCE), signal]) : AbortSignal.timeout(PATIENCE)
       const res = await get(url, { ...how, redirect: 'manual', signal: combined }).catch((error) => { throw lost(error, moves ? undefined : service) })
       if (signal?.aborted) {
@@ -203,31 +237,41 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
         throw new Away('cancelled')
       }
       const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
-      if (!to) return { res, moves }
+      if (!to) return { res, moves, host }
       await res.body?.cancel()
       const next = URL.parse(to, url)
-      if (!next || !isTheirs(next) || moves === MOVES) return { res: new Response(null, { status: 404 }), moves }
+      if (!next || !isTheirs(next) || moves === MOVES) return { res: new Response(null, { status: 404 }), moves, host }
       url = next.href
     }
   }
-  /** All of an answer: the next question to that service goes out once this one is whole. @param {'musicbrainz' | 'archive'} service @param {string} url @param {string} accept @param {AbortSignal} [signal] */
-  const polite = (service, url, accept, signal) => lanes[service].line(async () => {
+  /** All of an answer: the next question to that service goes out once this one is whole. @param {'musicbrainz' | 'archive'} service @param {string} url @param {string} accept @param {AbortSignal} [signal] @param {() => void} [refused] told each time it says that it is busy */
+  const polite = (service, url, accept, signal, refused) => lanes[service].line(async () => {
     const lane = lanes[service]
+    const first = new URL(url).host
     for (let tries = 1; ; tries++) {
-      await waitUnless(wait, Math.max(0, lane.last + PACE - performance.now()), signal)
+      const left = rests.left(first)
+      if (left > HELD) throw new Away(`${first} is left alone`, { service, why: 'busy', after: left })
+      await waitUnless(wait, Math.max(left, lane.last + PACE - performance.now(), 0), signal)
+      rests.end(first)
       lane.last = performance.now()
-      const { res, moves } = await follow(url, { headers: { 'user-agent': AGENT, accept } }, service, signal)
+      const { res, moves, host } = await follow(url, { headers: { 'user-agent': AGENT, accept } }, service, signal)
       lane.last = performance.now()
       if (res.status !== 429 && res.status < 500) return { ok: res.ok, bytes: await upTo(res) }
       await res.body?.cancel()
-      const busy = moves === 0 && (res.status === 429 || res.status === 503)
-      if (tries > (busy ? BUSY : ILL)) throw new Away(`${res.status}`, busy ? { service, why: 'busy', after: askedFor(res) } : {})
-      await waitUnless(wait, askedFor(res) * 1.6 ** (tries - 1), signal)
+      // A 429 is about who asks, whoever says it; a 503 from where it was sent is about that one server.
+      const busy = res.status === 429 || (res.status === 503 && moves === 0)
+      if (busy) refused?.()
+      const rest = restOf(res, tries, now())
+      const who = busy ? first : host
+      rests.begin(who, rest)
+      if (rest > HELD || tries > (busy ? BUSY : ILL)) throw new Away(`${res.status}`, { ...(busy ? { service, why: 'busy' } : {}), after: rest })
+      await waitUnless(wait, rest, signal)
+      rests.end(who)
     }
   })
   return {
-    async ask(path, signal) {
-      const { ok, bytes } = await polite('musicbrainz', `https://musicbrainz.org/ws/2/${path}${path.includes('?') ? '&' : '?'}fmt=json`, 'application/json', signal)
+    async ask(path, signal, refused) {
+      const { ok, bytes } = await polite('musicbrainz', `https://musicbrainz.org/ws/2/${path}${path.includes('?') ? '&' : '?'}fmt=json`, 'application/json', signal, refused)
       if (!ok || !bytes) return {} // a question it does not understand, or something that is no longer there
       try {
         return JSON.parse(String(bytes))
