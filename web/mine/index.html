@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#000000" />
+<title>Shelfworn</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+<link rel="preload" href="/font/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/mine.css" />
+<script type="module" src="/mine.js"></script>
+</head>
+<body>
+<div id="wall" aria-hidden="true"></div>
+<main>
+  <img id="logo" src="/icon.svg" alt="Shelfworn" />
+  <h1 id="title"></h1>
+  <p id="lead"></p>
+  <p id="says" role="status"></p>
+  <progress id="reading" hidden></progress>
+  <p><button id="main" type="button"></button></p>
+  <p id="drop"></p>
+  <p><button id="second" type="button" class="plain" hidden></button></p>
+  <p id="stays"></p>
+  <details><summary id="how"></summary><p id="how-says"></p></details>
+  <p id="counting" hidden><label><input type="checkbox" id="counts" /> <span id="counts-word"></span></label> <small id="counts-says"></small></p>
+  <p><button id="language" type="button" class="plain"></button></p>
+</main>
+<p id="over" hidden></p>
+<input id="folder" type="file" webkitdirectory multiple hidden />
+<input id="files" type="file" multiple hidden />
+<iframe id="app" title="Shelfworn" allow="fullscreen; autoplay; gamepad" hidden></iframe>
+</body>
+</html>
