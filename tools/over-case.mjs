@@ -33,12 +33,12 @@ const innerHeightOf = (/** @type {import('puppeteer-core').Page} */ page) => pag
 /** @param {import('puppeteer-core').Page} page */
 function eyes(page) {
   const until = (/** @type {string} */ what, ms = 60000) => page.waitForFunction(what, { timeout: ms }).catch((error) => { throw new Error(`${what}: ${error.message}`) })
-  /** Whether the die is seen, and whether a finger would find it, once it has come or gone. */
+  /** Whether the die is seen, whether a finger would find it, and whether it takes room in the page, once it has come or gone: an open case is as big as the buttons that are laid out let it be. */
   const die = () => page.evaluate(async () => {
     const e = /** @type {HTMLElement} */ (document.getElementById('surprise'))
     await Promise.all(e.getAnimations().map((a) => a.finished.catch(() => {})))
     const { left, top, width, height } = e.getBoundingClientRect()
-    return { seen: e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), found: width > 0 && document.elementFromPoint(left + width / 2, top + height / 2)?.closest('#surprise') === e }
+    return { laid: getComputedStyle(e).display !== 'none', seen: e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), found: width > 0 && document.elementFromPoint(left + width / 2, top + height / 2)?.closest('#surprise') === e }
   })
   const at = {
     until,
@@ -47,7 +47,7 @@ function eyes(page) {
       await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(60000))
       await new Promise((resolve) => setTimeout(resolve, 400)) // the touch that brings the controls is not for them
       const is = await die()
-      if (is.seen !== there || is.found !== there) bad.push(`${when}: the die ${there ? 'is not there' : 'is there'}: ${JSON.stringify(is)}`)
+      if (is.seen !== there || is.found !== there || is.laid !== there) bad.push(`${when}: the die ${there ? 'is not there' : 'is there'}: ${JSON.stringify(is)}`)
       if (values.shots) await page.screenshot({ path: join(values.shots, `${when.replaceAll(/[^a-z0-9]+/g, '-')}.png`) })
     },
     /** That it goes little by little, and not at once: what the browser ran on it since the last time. @param {string} when */
