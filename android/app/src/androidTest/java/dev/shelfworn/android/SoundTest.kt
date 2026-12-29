@@ -89,6 +89,7 @@ class SoundTest {
             record = AudioRecord(MediaRecorder.AudioSource.REMOTE_SUBMIX, RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT, maxOf(least, RATE * 4))
             assertEquals("the phone lets it listen", AudioRecord.STATE_INITIALIZED, record.state)
             record.startRecording()
+            assertEquals("the phone lets it record now", AudioRecord.RECORDSTATE_RECORDING, record.recordingState)
             instrumentation.uiAutomation.dropShellPermissionIdentity()
             // How loud what is recorded is, is a setting of its own while it is recorded.
             Thread.sleep(300)
@@ -388,8 +389,10 @@ class SoundTest {
         }
         right()
     }
+    /** With the app before one's eyes: Android 11 lets nobody behind it begin to record. */
+    private fun inFront(what: () -> Unit) = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { Thread.sleep(4000); what() }
     /** For whoever listens Android takes the sound another way: to begin and to end that is another route, as a headset is. */
-    @Test fun anotherWayOut() {
+    @Test fun anotherWayOut() = inFront {
         for (phase in listOf(Deck.State.WARM, Deck.State.HELD, Deck.State.LOOSE, Deck.State.SEEKING, Deck.State.NUDGING, Deck.State.MIXING)) {
             start(album, 4, 3000)
             Thread.sleep(500)
@@ -419,7 +422,7 @@ class SoundTest {
         right()
     }
     /** The same with Android's own player and nothing of ours: what is silent here too is not ours. */
-    @Test fun anotherWayOutForAPlainPlayer() {
+    @Test fun anotherWayOutForAPlainPlayer() = inFront {
         val plain = android.media.MediaPlayer()
         plain.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
         plain.setDataSource(context, album[4]); plain.isLooping = true; plain.prepare(); plain.start()
@@ -451,7 +454,7 @@ class SoundTest {
         f.end()
     }
     /** The part of Android that makes the sound ends and starts again, as it does when a driver fails. */
-    @Test fun theSoundOfAndroidStartsAgain() {
+    @Test fun theSoundOfAndroidStartsAgain() = inFront {
         for (disc in listOf(false, true)) repeat(2) { n ->
             start(album, 4, 1500)
             if (disc) { need("the hand takes it") { main { deck.grab() } }; need("held") { deck.state == Deck.State.HELD }; hand(0.3, -2.0); main { deck.release() } }
