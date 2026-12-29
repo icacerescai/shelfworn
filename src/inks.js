@@ -94,7 +94,7 @@ export function inksOf(colour) {
 }
 
 /** What the title and the artist have against the paper of a spine: on a shelf they are small, and seen through more plastic than the sheet. */
-const ON_SPINE = { title: 12, artist: 9.6 }
+const ON_SPINE = { title: 12.8, artist: 10.8 }
 /**
  * The spine, from the pixels of its cover. It is seen among others, so its dark paper has more of the colour than the sheet has, and
  * is a little lighter for a light cover; the artist is in another colour of the cover, if it has one. A grey cover has greys.
