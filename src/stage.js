@@ -705,10 +705,12 @@ export async function createStage(canvas, { light: modest = () => false, phone =
   let pictures = 0
   /** Whether the card refuses the picture, though it is not away. It is only asked now and then: the answer waits for the card. @param {() => void} picture draws one */
   function refuses(picture) {
-    if (lost) return false
+    // The card itself is asked too: the page is told a little after it goes. As it comes back all is drawn again anyway.
+    if (lost || gl.isContextLost()) return false
     while (gl.getError() !== gl.NO_ERROR); // of before
     const before = pictures
     picture()
+    if (gl.isContextLost()) return false
     return pictures === before || gl.getError() !== gl.NO_ERROR
   }
 
