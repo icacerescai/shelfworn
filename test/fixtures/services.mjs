@@ -36,6 +36,10 @@ export function createServices(made) {
     stuck: null,
     /** Not there. @type {RegExp | null} */
     missing: null,
+    /** What is answered with a 503, of the addresses that match. @type {RegExp | null} */
+    refused: null,
+    /** What that 503 asks for in its `Retry-After`. */
+    after: '1',
     /** How many are being answered at each service, and the most there ever were. @type {Record<string, { open: number, most: number }>} */
     open: {},
     /** @type {() => Promise<void>} */
@@ -82,6 +86,7 @@ export function createServices(made) {
     try {
       await now.delay()
       if (now.stuck?.test(url)) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+      if (now.refused?.test(url)) return new Response(null, { status: 503, headers: { 'retry-after': now.after } })
       return now.missing?.test(url) ? new Response(null, { status: 404 }) : answer(url)
     } finally {
       here.open--
