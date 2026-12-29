@@ -3592,20 +3592,33 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     stopPace()
     rest()
+    clearTimeout(looking)
     clearTimeout(shedTimer)
     shedTimer = window.setTimeout(shedHidden, SHED_AFTER)
     return
   }
   clearTimeout(shedTimer)
   shedTimer = 0
-  // The card may have returned while the hidden canvas had no size, without a later resize event.
-  fit()
   wake()
+  lookBack()
   runPace()
   syncRoom()
   if (zoom.toZ >= 1.15) void lookNear()
   void lyrics.follow(now.trackId)
 })
+let looking = 0
+/** A little after the page comes into view, or has started: if the card refuses its picture, the shelf would stay black, and what it is drawn on is made again. Once for each time. */
+function lookBack() {
+  clearTimeout(looking)
+  looking = window.setTimeout(() => {
+    if (document.hidden || frozen || !warmed) return
+    fit()
+    if (!stage.refuses(render)) return
+    stage.renew()
+    fit()
+    wake()
+  }, 2000)
+}
 /** The sounds of the hand, once nothing moves, or soon if something does not stop: a disc that sounds turns all the time. */
 async function bringTouches() {
   const end = performance.now() + 4000
@@ -4196,6 +4209,7 @@ void signature?.over.then(() => {
 reached('can be seen')
 await Promise.race([worn, new Promise((resolve) => setTimeout(resolve, 1500))])
 signature?.ready()
+lookBack()
 // With nothing to show, what is over the shelf comes all the same.
 void waitVisible(8000).then(dress)
 void watchLibrary()

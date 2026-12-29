@@ -1,48 +1,107 @@
-// A phone page started again out of sight, with a made-up collection and software graphics.
+// node tools/black-return.mjs: Android ends the page of an app that is behind, and starts it again there: out of sight, where
+// it has no size. Once it is seen, the shelf is there. And if the card refuses its pictures for whatever reason, what they are
+// drawn on is made again by itself. On a made-up telephone, at the lowest quality, where a page without size has a picture of one pixel.
 import assert from 'node:assert/strict'
+import sharp from 'sharp'
 import { openPhone } from './made-phone.mjs'
 
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
-const { page, phone, port, wrong, close } = await openPhone({ discs: 20 })
+const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
+const { page, phone, port, wrong, close } = await openPhone({ discs: 8 })
+const until = (/** @type {string} */ what) => page.waitForFunction(what, { timeout: 60000 })
+/** How light the shelf is on the screen, between its buttons. */
+async function light() {
+  const { width, height } = /** @type {import('puppeteer-core').Viewport} */ (page.viewport())
+  const scale = Number(await page.evaluate('devicePixelRatio'))
+  const between = { left: 0, top: Math.round(height * 0.2 * scale), width: Math.round(width * scale), height: Math.round(height * 0.45 * scale) }
+  // Cut first and measured after: `stats` looks at the whole of what it is given.
+  const { channels } = await sharp(await sharp(await page.screenshot()).extract(between).toBuffer()).stats()
+  return Math.round(Math.max(...channels.slice(0, 3).map((c) => c.max))) // without how solid it is
+}
+/** @param {number} ms how long it may take @returns {Promise<number>} */
+async function lit(ms) {
+  const end = performance.now() + ms
+  let most = await light()
+  while (most < 60 && performance.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    most = await light()
+  }
+  return most
+}
+
 try {
   await page.evaluateOnNewDocument(() => {
-    let hidden = sessionStorage.getItem('start-hidden') === 'yes'
+    let hidden = sessionStorage.getItem('behind') === 'yes'
+    const w = /** @type {any} */ (window)
     Object.defineProperty(document, 'hidden', { get: () => hidden })
     Object.defineProperty(document, 'visibilityState', { get: () => hidden ? 'hidden' : 'visible' })
-    const w = /** @type {any} */ (window)
-    w.showAgain = () => {
-      hidden = false
-      document.dispatchEvent(new Event('visibilitychange'))
+    for (const [of, side] of /** @type {const} */ ([[Element.prototype, 'clientWidth'], [Element.prototype, 'clientHeight'], [window, 'innerWidth'], [window, 'innerHeight']])) {
+      const { get } = /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(of, side))
+      Object.defineProperty(of, side, { configurable: true, get() { return hidden ? 0 : get?.call(this) } })
     }
-    const gl = /** @type {any} */ (WebGL2RenderingContext.prototype)
-    const getError = gl.getError
-    w.drawErrors = []
-    for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
-      const draw = gl[name]
-      gl[name] = /** @this {WebGL2RenderingContext} */ function (/** @type {any[]} */ ...args) {
-        draw.apply(this, args)
-        const error = getError.call(this)
-        if (error && !this.isContextLost()) w.drawErrors.push({ name, error, stack: new Error().stack })
-      }
+    w.goes = (/** @type {boolean} */ away) => {
+      hidden = away
+      document.dispatchEvent(new Event('visibilitychange'))
+      if (!away) dispatchEvent(new Event('resize'))
     }
   })
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector('#done:enabled')
   await page.tap('#done')
-  await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
-  await page.evaluate(() => { /** @type {any} */ (window).cds.choose(0); sessionStorage.setItem('start-hidden', 'yes') })
+  await until('window.cds?.begun && cds.shown()')
+  // As a telephone that could not keep up has it written down.
+  await page.evaluate(() => {
+    localStorage.setItem('least', /** @type {any} */ (window).cds.stage.card)
+    sessionStorage.setItem('behind', 'yes')
+  })
   phone.returned = true
-  await page.goto(`http://127.0.0.1:${port}/`)
-  await wait(30000)
-  await page.evaluate(() => { const w = /** @type {any} */ (window); w.drawErrors.length = 0; w.showAgain() })
-  await page.waitForFunction(() => { const w = /** @type {any} */ (window); return w.cds?.begun && w.cds.shown() }, { timeout: 60000 })
-  await wait(5000)
-  const found = await page.evaluate(() => { const w = /** @type {any} */ (window); return { errors: w.drawErrors.slice(0, 5), size: [w.cds.stage.renderer.domElement.width, w.cds.stage.renderer.domElement.height] } })
-  console.log(JSON.stringify(found))
-  assert.deepEqual(found.errors, [], 'the graphics must accept each draw after a hidden start')
+  await page.reload()
+  await until('window.cds?.begun')
+  const { x, y } = /** @type {{ x: number, y: number }} */ (await page.evaluate('({ x: cds.stage.size.x, y: cds.stage.size.y })'))
+  assert.deepEqual([x, y], [1, 1], 'it did not start without a size: nothing below would say anything')
+  await page.evaluate('goes(false)')
+  await until('cds.shown() && !document.body.classList.contains("bare")')
+  const seen = await lit(1500)
+  assert.ok(seen >= 60, `the shelf is black: ${seen}`)
+  ok(`a page that started out of sight shows its shelf (${seen})`)
+
+  // --- The card refuses ---------------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    const { renderer } = w.cds.stage
+    const gl = renderer.getContext()
+    const { setRenderTarget } = renderer
+    /** @type {WebGLFramebuffer | null} */
+    let its = null
+    renderer.setRenderTarget = (/** @type {any[]} */ ...how) => {
+      const kept = how[0] && renderer.properties.get(how[0])
+      if (kept?.__useDefaultFramebuffer === false) its = kept.__webglFramebuffer // the one that is ours, not three's
+      return setRenderTarget(...how)
+    }
+    w.cds.render()
+    renderer.setRenderTarget = setRenderTarget
+    gl.deleteFramebuffer(its)
+    w.cds.render()
+    w.made = 0
+    const { createFramebuffer } = gl
+    gl.createFramebuffer = () => {
+      w.made++
+      return createFramebuffer.call(gl)
+    }
+  })
+  const refused = await light()
+  assert.ok(refused < 60, `it was not made to refuse: ${refused}`)
+  await page.evaluate('goes(true)')
+  await page.evaluate('goes(false)')
+  const again = await lit(8000)
+  assert.ok(again >= 60, `the shelf stays black when the card refuses its picture: ${again}`)
+  const { made } = /** @type {{ made: number }} */ (await page.evaluate('({ made })'))
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+  assert.deepEqual(await page.evaluate('({ made })'), { made }, 'it is made again and again')
+  ok(`when the card refuses the picture, it is there again by itself (${refused}, then ${again})`)
   assert.deepEqual(wrong, [])
 } finally {
   await close()
 }
+process.exit()
