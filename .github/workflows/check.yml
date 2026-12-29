@@ -184,9 +184,31 @@ jobs:
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
           jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 5 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
 
-  trial-windows:
+  trial-gate:
     needs: all
     if: github.event_name == 'pull_request' && github.head_ref == 'icacerescai/shelfworn-053' && needs.all.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { checks: read, contents: read }
+    steps:
+      - name: Wait for the three zoom measurements on this commit
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          HEAD: '${{ github.event.pull_request.head.sha }}'
+        shell: bash
+        run: |
+          for ((i=0; i<150; i++)); do
+            checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs?per_page=100" --jq '[.check_runs[] | select(.name == "cost (upright)" or .name == "cost (sideways)" or .name == "cost (pc)")]')
+            if jq -e 'length == 3 and all(.[]; .status == "completed" and .conclusion == "success")' <<< "$checks" > /dev/null; then exit 0; fi
+            if jq -e 'any(.[]; .status == "completed" and .conclusion != "success")' <<< "$checks" > /dev/null; then echo 'A zoom measurement failed'; exit 1; fi
+            sleep 20
+          done
+          echo 'The zoom measurements did not finish in time'
+          exit 1
+
+  trial-windows:
+    needs: trial-gate
+    if: needs.trial-gate.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -207,8 +229,8 @@ jobs:
           retention-days: 14
 
   trial-android:
-    needs: all
-    if: github.event_name == 'pull_request' && github.head_ref == 'icacerescai/shelfworn-053' && needs.all.result == 'success'
+    needs: trial-gate
+    if: needs.trial-gate.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
