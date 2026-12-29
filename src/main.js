@@ -53,6 +53,7 @@ import { createTouchGestures, pullScale } from './touch-gestures.js'
 import { listLayout, rowAt, rowAtTouch } from './tracklist.js'
 import { VIEWS } from './views/index.js'
 import { ENTER, GUIDE } from './views/pose.js'
+import { LINUX } from './places.js'
 import { decadeIn, KEYS, languageFor, LANGUAGES, WORDS } from './words.js'
 import { createWear } from './worn.js'
 
@@ -80,7 +81,7 @@ async function uncovered() {
   const intro = document.getElementById('signature')
   if (intro) await Promise.all(intro.getAnimations().map((animation) => animation.finished.catch(() => {})))
 }
-/** `returned`: in the app of a phone, whether the page is back because the system ended it, and not the person. @typedef {{ output: string, away: boolean, library: boolean, comics?: boolean, lyrics?: boolean, returned?: boolean, about?: { version: string, windows?: string, android?: string } }} Config */
+/** `returned`: in the app of a phone, whether the page is back because the system ended it, and not the person. @typedef {{ output: string, away: boolean, library: boolean, comics?: boolean, lyrics?: boolean, returned?: boolean, about?: { version: string, windows?: string, linux?: string, android?: string } }} Config */
 /** The discs, how this is, and how the collection is: null away from the PC, where its folders cannot be touched. */
 const [albums, config, atFirst] = /** @type {[Album[], Config, import('./library.js').Status | null]} */ (await askUntil(async (signal) => {
   const config = /** @type {Promise<Config>} */ (answer('/api/config', signal))
@@ -2310,10 +2311,10 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     void buttons?.tell(now)
   }
 }, { mode: modeFrom(remember('shuffle')), albums: () => albums.map((a) => a.id) })
-/** The PC's own keys for music stay with whoever has them. */
-const buttons = away ? headset(player, (id) => {
+/** Windows' own keys for music stay with whoever has them. The desktops of Linux keep theirs, and give them only to who says what it plays. */
+const buttons = away || LINUX ? headset(player, (id) => {
   const album = albums.find((a) => a.id === id)
-  return album && { ...album, cover: album.hasCover ? `/api/cover/${id}?size=512` : null }
+  return album && { ...album, cover: album.hasCover ? away ? `/api/cover/${id}?size=512` : `/api/cover/${id}` : null }
 }) : null
 
 if (!player.ownsVolume) player.volume(sound.level)

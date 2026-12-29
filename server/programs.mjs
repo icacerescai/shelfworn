@@ -10,7 +10,7 @@ export function programs(env = process.env) {
     powershell: join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     taskkill: join(windows, 'System32', 'taskkill.exe'),
     /** Where its driver puts it, now and years ago; null without one. */
-    nvidia: [join(windows, 'System32', 'nvidia-smi.exe'), join(env.ProgramFiles || 'C:\\Program Files', 'NVIDIA Corporation', 'NVSMI', 'nvidia-smi.exe')].find((path) => existsSync(path)) ?? null
+    nvidia: (process.platform === 'linux' ? ['/usr/bin/nvidia-smi'] : [join(windows, 'System32', 'nvidia-smi.exe'), join(env.ProgramFiles || 'C:\\Program Files', 'NVIDIA Corporation', 'NVSMI', 'nvidia-smi.exe')]).find((path) => existsSync(path)) ?? null
   }
 }
 export const PROGRAMS = programs()

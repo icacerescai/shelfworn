@@ -1,5 +1,6 @@
 // Every text the page shows, in each language. What is printed on the discs is each album's own.
 
+import { LINUX } from './places.js'
 import { VIEWS } from './views/index.js'
 
 /** @typedef {'en' | 'es'} Language */
@@ -772,7 +773,26 @@ const es = {
 }
 
 /** @type {Record<Language, typeof en>} */
-export const WORDS = { en, es }
+/** What a PC with Linux says another way. */
+const ON_LINUX = {
+  en: {
+    closed: 'its folder does not let itself be read',
+    folder_closed: 'It does not let itself be read. Choose another, or give yourself permission to read it.',
+    folder_shut: '{path} does not let itself be read. What it has is kept here, but will not open',
+    comics_folder_or_write: 'or write where it is, like /home/you/Comics',
+    or_write: 'or write where it is, like /home/you/Music',
+    whole_path: 'Write the whole place, like /home/you/Music.'
+  },
+  es: {
+    closed: 'su carpeta no se deja leer',
+    folder_closed: 'No se deja leer. Elegí otra, o date permiso para leerla.',
+    folder_shut: '{path} no se deja leer. Lo que tiene se guarda acá, pero no se abre',
+    comics_folder_or_write: 'o escribí dónde está, como /home/vos/Cómics',
+    or_write: 'o escribí dónde está, como /home/vos/Música',
+    whole_path: 'Escribí el lugar completo, como /home/vos/Música.'
+  }
+}
+export const WORDS = LINUX ? { en: { ...en, ...ON_LINUX.en }, es: { ...es, ...ON_LINUX.es } } : { en, es }
 /** Each language's name, in itself. @type {Record<Language, string>} */
 export const LANGUAGES = { en: 'English', es: 'Español' }
 

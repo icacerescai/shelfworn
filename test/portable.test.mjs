@@ -261,7 +261,7 @@ const IDS_051 = {
 }
 const READER = Number(/^const READER = (\d+)/m.exec(readFileSync(new URL('../server/library/comics/shelf.mjs', import.meta.url), 'utf8'))?.[1])
 
-test('with nothing installed as a portable, every disc, track and volume has the id it had in 0.5.1', async (t) => {
+test('with nothing installed as a portable, every disc, track and volume has the id it had in 0.5.1', { skip: process.platform === 'linux' && 'one of the folders begins as those of Linux do, and has other ids there' }, async (t) => {
   t.after(() => ownDrive(''))
   const same = async (/** @type {string} */ why) => {
     const { discs, volumes } = await idsOf({ buildModel, openComics, reader: READER })

@@ -1,6 +1,7 @@
 // Where the comics and manga are: a panel with their folders, how the reading of them goes, and what was skipped and why.
 // It is like the music's, and apart from it: neither has to be there for the other.
 import { againFor, fill } from './library.js'
+import { placeKey, wholePlace } from './places.js'
 
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 /** @typedef {import('../server/library/comics/shelf.mjs').Status} Status */
@@ -97,7 +98,7 @@ function createPanel() {
   }
   /** @param {string} folder */
   function put(folder) {
-    const was = lines.find((l) => l.path.toLowerCase() === folder.toLowerCase())
+    const was = lines.find((l) => placeKey(l.path) === placeKey(folder))
     if (was) was.on = true
     else lines.push({ path: folder, on: true, says: '', wrong: false })
     draw()
@@ -180,10 +181,11 @@ function createPanel() {
     choose.focus()
   })
   function written() {
-    const folder = path.value.trim().replace(/^"(.*)"$/, '$1')
+    const said = path.value.trim()
+    const folder = wholePlace(said)
     path.value = ''
-    if (/^([a-z]:|\\\\[^\\/]+[\\/][^\\/]+)/i.test(folder)) put(/^[a-z]:$/i.test(folder) ? `${folder}\\` : folder)
-    else if (folder) says.textContent = words.whole_path
+    if (folder) put(folder)
+    else if (said) says.textContent = words.whole_path
   }
   path.addEventListener('change', written)
   add.addEventListener('submit', (e) => {

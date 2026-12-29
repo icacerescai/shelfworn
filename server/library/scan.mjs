@@ -3,14 +3,18 @@
 import { spawn } from 'node:child_process'
 import { access, readdir, readlink, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join, parse, resolve } from 'node:path'
+import { musicFolders, startingPlaces } from '../linux.mjs'
 import { PROGRAMS } from '../programs.mjs'
-import { isIn, pathKey } from './model.mjs'
+import { isIn, pathKey, rulesOf } from './model.mjs'
 import { isAudio } from './tags.mjs'
 
 /** @typedef {import('./model.mjs').FileRecord} FileRecord */
 
 const IMAGE = /^\.(jpe?g|png|webp)$/i
-const SKIP = /^(\$recycle\.bin|system volume information|windows|program files.*|programdata|appdata|node_modules|\..*)$/i
+const SKIP = /^(\$recycle\.bin|system volume information|windows|program files.*|programdata|appdata|node_modules|lost\+found|\..*)$/i
+/** What Linux makes up as it is asked: there is no end to it, and nobody's files. */
+const MADE_UP = /^\/(proc|sys|dev|run)$/
+const skips = (/** @type {string} */ path) => SKIP.test(basename(path)) || MADE_UP.test(path)
 const AT_ONCE = 8 // folders looked into at the same time
 const DEEP = 24 // folders one inside another
 /** Offline, or to be brought on opening or on reading. */
@@ -71,7 +75,7 @@ export function browseAllowed(where, destination, selected, offered) {
 async function walkLinks(path, read, budget = { left: 40 }, seen = new Set()) {
   if (isFar(path)) return { path, far: path, loop: false }
   let { root: at } = parse(path)
-  const parts = path.slice(at.length).split(/[\\/]+/).filter(Boolean)
+  const parts = path.slice(at.length).split(rulesOf(path).sep === '/' ? /\/+/ : /[\\/]+/).filter(Boolean)
   for (const [i, part] of parts.entries()) {
     at = join(at, part)
     const to = await read(at).catch(() => null) // OneDrive's files look like links and are not
@@ -176,7 +180,7 @@ export async function scanFolder(root, { onFolder = () => {}, stopped = () => fa
     await Promise.all(inside.map(async (entry) => {
       const path = join(dir, entry.name)
       const kind = kindIs(path)
-      if (entry.isDirectory()) return void (SKIP.test(entry.name) || dirs.push(path))
+      if (entry.isDirectory()) return void (skips(path) || dirs.push(path))
       // OneDrive's files and folders look like links: only what they are says it.
       if (!kind && !entry.isSymbolicLink()) return
       if (entry.isSymbolicLink()) {
@@ -192,7 +196,7 @@ export async function scanFolder(root, { onFolder = () => {}, stopped = () => fa
           // A separately chosen root supplies its own files; do not index them twice through this folder link.
           if (target && !isIn(pathKey(target), rootHome) && chosenHomes.some((home) => isIn(pathKey(target), home))) return
         }
-        return void (SKIP.test(entry.name) || links.push(path))
+        return void (skips(path) || links.push(path))
       }
       if (!info?.isFile() || !kind) return
       /** @type {FileRecord} */
@@ -220,12 +224,13 @@ export async function scanFolder(root, { onFolder = () => {}, stopped = () => fa
 
 // --- Where somebody may keep their music ------------------------------------------------------------------
 
-const MUSICAL = '(?i)m[uú]sic|musik|musique|muziek|flac|hi-?res|hi-?fi|lossless|\\bdsd|sacd|discos|\\bcds?\\b|[aá]lbum'
+const MUSICAL = 'm[uú]sic|musik|musique|muziek|flac|hi-?res|hi-?fi|lossless|\\bdsd|sacd|discos|\\bcds?\\b|[aá]lbum'
 
-/** Windows' own music folder, and those at the root of a disk named like one. @returns {Promise<string[]>} */
+/** The system's own music folder, and those at the root of a disk named like one. @returns {Promise<string[]>} */
 export async function likelyFolders() {
+  if (process.platform === 'linux') return musicFolders(new RegExp(MUSICAL, 'i'))
   const { text } = await powershell(`[Environment]::GetFolderPath('MyMusic')
-foreach ($d in [IO.DriveInfo]::GetDrives()) { if ($d.IsReady -and $d.DriveType -ne 'CDRom') { foreach ($f in [IO.Directory]::EnumerateDirectories($d.Name)) { if ([IO.Path]::GetFileName($f) -match '${MUSICAL}') { $f } } } }`, { ms: 8000 })
+foreach ($d in [IO.DriveInfo]::GetDrives()) { if ($d.IsReady -and $d.DriveType -ne 'CDRom') { foreach ($f in [IO.Directory]::EnumerateDirectories($d.Name)) { if ([IO.Path]::GetFileName($f) -match '(?i)${MUSICAL}') { $f } } } }`, { ms: 8000 })
   return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
 }
 
@@ -239,7 +244,7 @@ export async function countDiscs(root, ms = 4000, folders = [root]) {
   const more = await walk(root, async (dir) => {
     const inside = await readdir(dir, { withFileTypes: true }).catch(() => [])
     if (inside.some((e) => !e.isDirectory() && isAudio(e.name))) discs.add(pathKey(/^(cd|dis[ck]|disco|part)[\s._-]*\d/i.test(basename(dir)) ? join(dir, '..') : dir))
-    const all = inside.filter((e) => !SKIP.test(e.name))
+    const all = inside.filter((e) => !skips(join(dir, e.name)))
     const of = (/** @type {typeof all} */ some) => some.map((e) => join(dir, e.name))
     // A link to a folder, or one of OneDrive's, has no kind of file in its name.
     const links = of(all.filter((e) => e.isSymbolicLink() && !extname(e.name)))
@@ -267,20 +272,21 @@ if ($d.ShowDialog($top) -eq 'OK') { $d.SelectedPath }`, { input: `${title}\n`, m
 
 /**
  * The folders inside one, for a window that has no keyboard to write a place: nothing says the drives.
- * @param {string} where an absolute place, or '' for the drives @returns {Promise<{ path: string, parent: string | null, folders: { name: string, path: string }[] }>}
+ * @param {string} where an absolute place, or '' for the drives, which on Linux are the person's own folders and the disks @returns {Promise<{ path: string, parent: string | null, folders: { name: string, path: string }[] }>}
  */
 export async function browseFolders(where) {
   const folder = where.trim()
+  if (!folder && process.platform === 'linux') return { path: '', parent: null, folders: (await startingPlaces()).map((path) => ({ name: basename(path) || path, path })) }
   if (!folder) {
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => `${l}:\\`)
     const here = await Promise.all(letters.map((path) => Promise.race([access(path).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 600))])))
     return { path: '', parent: null, folders: letters.filter((_, i) => here[i]).map((path) => ({ name: path, path })) }
   }
-  if (!/^([a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(folder)) throw new Error('not a whole place')
+  if (rulesOf(folder).sep !== '/' && !/^([a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(folder)) throw new Error('not a whole place')
   const path = resolve(folder)
   const inside = await readdir(path, { withFileTypes: true })
   const up = dirname(path)
-  const folders = inside.filter((e) => (e.isDirectory() || (e.isSymbolicLink() && !extname(e.name))) && !SKIP.test(e.name))
+  const folders = inside.filter((e) => (e.isDirectory() || (e.isSymbolicLink() && !extname(e.name))) && !skips(join(path, e.name)))
     .map((e) => ({ name: e.name, path: join(path, e.name) }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
     .slice(0, 500)

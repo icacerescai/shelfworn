@@ -21,7 +21,7 @@ const BREAKS = [
   // Which version is the latest: no build has it inside.
   [/^updates\/latest\.json$/, []],
   // Workflows that check.yml does not call, and what only they run. installer.yml proves itself on a tag or by hand.
-  [/^\.github\/workflows\/(installer|nightly|published|zoom-cost)\.yml$|^tools\/(checked-on-main|zoom-cost)\.mjs$/, []],
+  [/^\.github\/workflows\/(installer|linux|nightly|published|zoom-cost)\.yml$|^tools\/(checked-on-main|linux|zoom-cost)\.mjs$/, []],
   // Those covers are also the ones of the made-up discs.
   [/^web\/(?!discs\/)/, ['site']],
   [/^android\/web\//, ['page', 'android']],

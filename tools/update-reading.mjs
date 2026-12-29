@@ -36,8 +36,8 @@ async function until(run, what, name, ...args) {
 const reading = () => /** @type {any} */ (window).cds.comics.state().holds === 'reading'
 export const isRead = (/** @type {Run} */ run) => run(reading)
 
-/** From the shelf to some pages into the one there is of that kind. @param {Run} run @param {Shelf} shelf */
-export async function openReading(run, shelf) {
+/** From the shelf to some pages into the one there is of that kind, or the one with that name. @param {Run} run @param {Shelf} shelf */
+export async function openReading(run, shelf, named = shelf === 'comics' ? 'Made Up' : 'Written') {
   await until(run, (/** @type {Shelf} */ to) => {
     const { cds } = /** @type {any} */ (window)
     if (!cds.comics?.state().volumes || cds.state.then) return false
@@ -50,7 +50,7 @@ export async function openReading(run, shelf) {
     const { out } = comics.state()
     if (!out) comics.take(comics.items.find((/** @type {any} */ item) => JSON.stringify(item.volume).includes(name)), 0)
     return out?.phase === 'held'
-  }, 'it in the hand', shelf === 'comics' ? 'Made Up' : 'Written')
+  }, 'it in the hand', named)
   await run(() => void /** @type {any} */ (window).cds.comics.open())
   await until(run, reading, 'its pages')
   await until(run, () => {

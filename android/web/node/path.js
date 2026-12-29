@@ -42,10 +42,10 @@ function make(slash, sep) {
   const resolve = (/** @type {string[]} */ ...parts) => normalize(parts.reduce((at, part) => (slash.test(part[0] ?? '') ? part : `${at}${sep}${part}`), sep)).replace(/(.)[\\/]$/, '$1')
   const isAbsolute = (/** @type {string} */ path) => slash.test(path[0] ?? '')
   const parse = (/** @type {string} */ path) => ({ root: isAbsolute(path) ? path[0] : '' })
-  return { normalize, join, basename, dirname, extname, resolve, isAbsolute, parse }
+  return { sep, normalize, join, basename, dirname, extname, resolve, isAbsolute, parse }
 }
 
-const posix = make(/\//, '/')
+export const posix = make(/\//, '/')
 const windows = make(/[\\/]/, '\\')
 export const { normalize, join, basename, dirname, extname, resolve, isAbsolute, parse } = posix
 export const win32 = {

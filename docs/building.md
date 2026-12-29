@@ -12,6 +12,7 @@ npm start          # the server and a window of the browser
 npm run app        # the program, as it is installed
 npm run installer  # dist/Shelfworn-Setup.exe
 npm run portable   # dist/Shelfworn-Portable.exe, out of what the installer was made of
+npm run linux      # on a Linux: an AppImage and a .deb, a trial that is not published
 ```
 
 `npm run shortcut` makes a shortcut in this folder that does what `npm start` does. With `?n=20` in the address, twenty discs by different artists. The sound can come out of AIMP, through [B-Side](https://github.com/icacerescai/b-side), with `{ "output": "aimp" }` in a `config.json` in this folder.
@@ -59,6 +60,10 @@ Each version ends with these steps. The files are published first, because an ap
 2. With the version's tag checked out and `SHELFWORN_KEY_PASSWORD` set, run `node tools/sign-update.mjs --key <key.pem> --code <versionCode> <folder>`. It writes `updates/latest.json`.
 3. Publish the release.
 4. Take `updates/latest.json` to `main` in a pull request of its own, and merge it once the check `all` has passed. From then on people are asked.
+
+## Linux
+
+A trial, not published yet: [the two files, the paths, and what was decided](linux.md).
 
 ## The Android app
 
