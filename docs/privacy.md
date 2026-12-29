@@ -1,5 +1,7 @@
 # Privacy
 
+This describes Shelfworn 0.5.3 and shelfworn.dev as they are on 29 December 2026.
+
 Shelfworn plays and opens the music, comic and book files on your PC. It never changes them and never uploads them. Nothing is sent to the people who make Shelfworn: no account, no counters, no crash reports. Once a day at most, Shelfworn asks GitHub whether there is a newer version, and [that can be turned off](#new-versions).
 
 On a PC, what it knows of your collection is kept in one folder, called *Shelfworn's folder* from here on. For the installed Shelfworn it is `%LOCALAPPDATA%\Shelfworn`. For the portable, `Shelfworn-Portable.exe`, it is `Shelfworn-data`, beside that file: if it is on a USB stick, it goes with the stick. The two share nothing.
@@ -61,6 +63,12 @@ What is above holds for the app for Android too, with these differences:
 ## Report a problem
 
 *Settings* has *Report a problem*, in *About*. It opens, in your browser, a new GitHub issue with a text already written for you to read, change and send, or not. Nothing leaves until you press the button on GitHub's page, and then GitHub gets what you see there under [its privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). What is in the text: the version of Shelfworn, the version of Windows, the name of your graphics card, whether it draws light or full, how many discs there are and, if a track did not play, its format and why. No folder, file name, disc or anything that says whose PC it is.
+
+## Your own shelf on the site
+
+At `shelfworn.dev/mine/` you can open a folder of your own in the browser. The page reads the files there, on your device. It does not write in the folder, and it does not send the files, their names or their titles to shelfworn.dev or to any other site. The online lookups above are not made there. The site sees what any website sees when a page is opened: your address, the time, and which of the site's own files were asked for.
+
+What the page knows of your shelf is kept in that browser: the names of the folders, and in Chrome and Edge the means to ask for them again; the names, places and tags of your files; covers and the finished pictures of discs; where you left each volume, with small pictures of its pages; your settings; and the unpacked pages of large comics, up to 512 MiB in all. *Forget this shelf*, in the help, deletes all of it but the language. Clearing the site's data in the browser deletes it too. Neither touches your files.
 
 ## This site and downloads
 
