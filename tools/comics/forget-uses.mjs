@@ -36,9 +36,9 @@ for (const where of ['pc', 'phone'].filter((w) => !only || w === only)) {
     const uses = () => page.evaluate(() => JSON.parse(localStorage.getItem('uses') ?? '[]'))
     const front = () => cds('cds.rows.row()[0].id')
 
+    await page.waitForFunction('window.cds?.begun && cds.shown()', { timeout: 90000 })
     if (where === 'phone') {
       // A telephone starts with no folder of comics: it is chosen as a person does.
-      await page.waitForFunction('window.cds?.begun && cds.shown()', { timeout: 90000 })
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click())
       await page.waitForSelector('#comics .choose:enabled')
       await page.click('#comics .choose')
@@ -122,7 +122,8 @@ for (const where of ['pc', 'phone'].filter((w) => !only || w === only)) {
     }
     assert.notEqual(await front(), last)
     const now = await others()
-    assert.deepEqual([now.kept, now.local], [before.kept, before.local])
+    // The app may have written down more of its own meanwhile, as that it told of a file it could not open.
+    assert.deepEqual([{ ...now.kept, ...before.kept }, { ...now.local, ...before.local }], [now.kept, now.local])
     console.log(`ok  ${where}: started again twice, it is still gone, and the rest is still there`)
     assert.deepEqual(it.wrong, [])
   } finally { await it.close() }
