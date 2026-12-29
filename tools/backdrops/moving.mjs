@@ -22,6 +22,8 @@ const part = join(STAGE, 'work/part-lights.mp4')
 try {
   // All of it has been seen once, and each kind is left at the first of its own.
   for (const { medium, name } of [...WAY].reverse()) await goTo(page, { medium, view: 'crate', name, backdrop: values.background })
+  // Their glass is part of the picture, and only goes with them.
+  await page.waitForFunction(() => { const { hud, glass } = /** @type {any} */ (window).cds; return !hud.shown() && !glass.changing() }, { timeout: 30000 })
   await page.evaluate(() => {
     let clock = performance.now()
     /** @type {FrameRequestCallback[]} */
@@ -31,7 +33,7 @@ try {
     window.cancelAnimationFrame = () => void (waiting = [])
     const quiet = new CSSStyleSheet()
     document.adoptedStyleSheets.push(quiet)
-    quiet.replaceSync(':is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #note, #guides) { opacity: 0 !important; transition: none !important }')
+    quiet.replaceSync(':is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #note, #guides, #hint) { opacity: 0 !important; transition: none !important }')
     Object.assign(window, {
       tick(/** @type {number} */ ms) {
         clock += ms
