@@ -422,7 +422,7 @@ test('idle shelf #fresh polling causes zero glass stirs or redraws, and hidden p
                   renderer: globalThis.__A1_HOOKS.renderer,
                   card: 'Test', modest: true,
                   compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
-                  resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
+                  resize: () => true, reshape() {}, canRest: () => false, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,
                   draw(cases) { globalThis.__A1_HOOKS.onStageDraw(); for (const c of cases) c.seen = true }
