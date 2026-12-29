@@ -97,6 +97,8 @@ async function open(which) {
   if (phone && !mine) await waitForCard()
   const app = await openApp({ phone, discs: 2, gpu: mine ? 'integrated' : what !== 'light', folders: [folder], query: `sharp=1${which === 'today' ? '&covers=stiff' : ''}`, ...size })
   const { page } = app
+  // A PC that asks for less movement, as those of the checks do, would have nothing to film.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
   const ev = /** @type {typeof page.evaluate} */ (page.evaluate.bind(page))
   const click = (/** @type {string} */ on) => ev((on) => /** @type {HTMLElement} */ (document.querySelector(on)).click(), on)
   if (phone) {
@@ -255,6 +257,7 @@ if (what === 'film' || what === 'stills' || what === 'light') {
         const steps = light.slice(1).map((v, i) => v - light[i])
         const most = steps.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)
         console.log(`${name}: ${light.length} pictures from the volume to the reader, and from one to the next its light goes by ${most.toFixed(1)} of 255 at most`)
+        assert.ok(light.length > 20, `${name}: the reader took over before it was looked at`)
         assert.ok(Math.abs(most) <= 3, `${name}: a jump of light where the reader takes over: ${steps.map((v) => v.toFixed(1)).join(' ')}`)
         continue
       }

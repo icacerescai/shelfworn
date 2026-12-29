@@ -686,7 +686,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     /** For the checks: what is going on. */
     state: () => ({
       place: stack.place(), page: firstOf(now()), last: lastOf(now()), seen: seenNow(), openings: openings.length, two, drawn, blank, fanning: stack.fanning(), asks: Boolean(asks), moves: Boolean(frame) || awaited !== null, doing: hand.doing(), turned: stack.turned(), edge: stack.sheets().find((s) => Math.abs(s.edge) < 1)?.edge ?? null,
-      size: closer.now.size, x: closer.now.x, y: closer.now.y, rtl: way < 0, bar: bar.shown(), sound: paper.state(), memory: pages.count(), sharp: seenNow().every((n) => Boolean(pages.page(n).tex)), ready: seenNow().every((n) => Boolean(pages.print(n))), bounds: bounds()
+      size: closer.now.size, x: closer.now.x, y: closer.now.y, rtl: way < 0, bar: bar.shown(), sound: paper.state(), memory: pages.count(), sharp: seenNow().every((n) => Boolean(pages.page(n).tex)), ready: !first && seenNow().every((n) => Boolean(pages.print(n))), bounds: bounds()
     })
   }
 }
