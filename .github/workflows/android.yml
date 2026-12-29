@@ -97,7 +97,9 @@ jobs:
       - name: Wait for the telephone
         timeout-minutes: 8
         run: bash android/telephone.sh ready
-      - run: node tools/android-update.mjs stages/android-update
+      - run: |
+          update() { node tools/android-update.mjs stages/android-update; }
+          update || { bash android/telephone.sh again && update; }
       - name: What the machine says, after a failure
         if: ${{ failure() }}
         run: bash android/telephone.sh why
