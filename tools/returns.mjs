@@ -33,7 +33,8 @@ async function anew(returned) {
   await until('window.cds?.begun && cds.comics?.state().warm && cds.shown()')
   await until('!document.body.classList.contains("bare")')
 }
-const reading = () => until('cds.comics.state().holds === "reading" && cds.comics.reader()?.state().ready')
+/** Its page is there and is seen: until then the reader turns nothing. */
+const reading = () => until('cds.comics.state().holds === "reading" && cds.comics.reader()?.state().ready && document.querySelector(".reader.open")')
 const at = () => page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().state().page)
 const which = () => run('cds.comics.state().out?.id')
 /** Long enough for one that opens by itself to be on its way. */
