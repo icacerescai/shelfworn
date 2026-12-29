@@ -25,6 +25,7 @@ async function opens(returned, slow = false) {
 }
 
 try {
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then it neither moves nor sounds
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')

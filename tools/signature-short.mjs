@@ -1,5 +1,5 @@
 // How long the signature stays goes by when the shelf is ready: before its pile has landed, in the middle, or late, when it
-// plays whole. And the same with a tap, with // plays whole. And the same with a tap, with less movement, drawn by the page itself, with no sound, and with the effects off. Its sound goes down
+// plays whole. And the same with a tap, with less movement, drawn by the page itself, with a worker that goes quiet, with no sound, and with the effects off. Its sound goes down
 // with it, and does not cut. The page is made up and has nothing but the signature, so that the shelf is ready when this says.
 // Its sound is made anew from what the page asked of Chrome, and nothing of it is heard here.
 //
@@ -17,6 +17,7 @@ const SLOW = 0.45 // how much later a busy PC may be
 const RATE = 48000
 const QUICKEST = 7 // how much of its loudness it may lose in a second, at the pace it goes down
 const PASS = 0.28 // seconds from the signature to the shelf
+const SPARE = 1.5 // how much longer than it lasts a worker that says nothing is waited for
 const HEARD = 0.003 // fifty decibels under the loudest there is
 
 /** Runs in the page: writes down what is asked of its sound, and when the signature starts to leave. */
@@ -92,15 +93,15 @@ function world() {
 
 /**
  * Opens it, and has the shelf ready `ready` seconds after it began.
- * @param {string} name @param {{ ready: number, busy?: number, tap?: number, calm?: boolean, itself?: boolean, volume?: number, effects?: 'on' | 'off', effectsAt?: number }} how `busy`: until when the shelf that is ready has something to finish; `itself`: no worker draws it
+ * @param {string} name @param {{ ready: number, busy?: number, tap?: number, calm?: boolean, itself?: boolean, quiet?: boolean, volume?: number, effects?: 'on' | 'off', effectsAt?: number }} how `busy`: until when the shelf that is ready has something to finish; `itself`: no worker draws it; `quiet`: the worker ends without a word, a second after it began
  */
-async function plays(name, { ready, busy, tap, calm = false, itself = false, volume = 1, effects = 'on', effectsAt = 1 }) {
+async function plays(name, { ready, busy, tap, calm = false, itself = false, quiet = false, volume = 1, effects = 'on', effectsAt = 1 }) {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }])
   await page.evaluate((kept) => {
     sessionStorage.clear()
     for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, String(value))
   }, { volume, touches: effects, 'touch-volume': effectsAt })
-  await page.goto(`${home}alone${itself ? '?itself' : ''}`)
+  await page.goto(`${home}alone${itself ? '?itself' : quiet ? '?quiet' : ''}`)
   await page.evaluate(async (ready, busy, tap) => {
     const it = /** @type {any} */ (window)
     const { signature } = await import(/** @type {string} */ ('/src/signature.js'))
@@ -115,7 +116,7 @@ async function plays(name, { ready, busy, tap, calm = false, itself = false, vol
       it.tapped = performance.now()
       document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
     })
-    await signature.over
+    await Promise.race([signature.over, new Promise((resolve) => setTimeout(resolve, 12000))])
   }, ready, busy, tap)
   await wait(800) // the last of the sound, and the passage
   const got = await page.evaluate(async () => {
@@ -180,6 +181,13 @@ try {
   await page.evaluateOnNewDocument(() => {
     sessionStorage.removeItem('signed')
     if (location.search === '?itself') /** @type {any} */ (window).Worker = class { constructor() { throw new Error('made up: no worker here') } }
+    if (location.search === '?quiet') /** @type {any} */ (window).Worker = class extends Worker {
+      /** @param {any} what @param {any} [how] */
+      postMessage(what, how) {
+        super.postMessage(what, how)
+        if (what.at !== undefined) setTimeout(() => this.terminate(), 1100)
+      }
+    }
   })
 
   const late = await plays('ready late', { ready: 4.9 })
@@ -236,6 +244,13 @@ try {
   assert.ok(itself.went?.pictures === null && Math.abs(itself.went.early - LANDED) < 0.1, `drawn by the page it was noted as ${JSON.stringify(itself.went)}`)
   leavesAt(await plays('drawn by the page, ready late', { ready: 4.9, itself: true }), WHOLE)
   console.log('ok: and all of it the same when the page draws it itself')
+
+  const quiet = await plays('its worker goes quiet, ready at once', { ready: 0.3, quiet: true })
+  leavesAt(quiet, LANDED + ENDS + SPARE)
+  assert.ok(quiet.went, 'its worker went quiet and nothing notes that it is over')
+  assert.ok(loud(quiet.sound, quiet.left + PASS, 8) < 0.001, 'its worker went quiet and its sound goes on')
+  leavesAt(await plays('its worker goes quiet, ready late', { ready: 4.9, quiet: true }), WHOLE + SPARE)
+  console.log('ok: with a worker that goes quiet it leaves by itself, with no tap')
 
   if (values.to) {
     const gap = new Float32Array(RATE * 1.2)

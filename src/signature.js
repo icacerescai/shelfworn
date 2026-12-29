@@ -12,7 +12,7 @@ const SOUND = 900 // milliseconds the signature waits for its sound: after that 
 const PAINTER = 3000 // and for the worker that draws it: after that the page draws it itself
 const SOON = 100 // from saying when it begins to beginning, so that the picture and the sound both know in time
 const FADES = 0.16 // seconds in which its sound falls to a third when it ends early: it goes down as the picture comes to rest
-const SPARE = 1500 // how much longer than it lasts a busy PC may take to draw it, when the page draws it
+const SPARE = 1500 // how much longer than it lasts it may take to be drawn: after that it leaves as it is
 const [WIDE, TALL, ROUND] = [1400, 420, 90] // the stage of the drawing, in its own units, and the room over and under it
 
 const POINTER = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'auxclick', 'contextmenu']
@@ -79,7 +79,7 @@ function wanted() {
 
 /**
  * Draws it in a worker, so that nothing the page does holds it back. @param {HTMLElement} cover @param {HTMLElement} place where the stage goes
- * @returns {Promise<{ play: (at: number) => Promise<import('./signature-painter.js').Went>, leave: (then: (at: number) => void) => void, stop: () => void }>}
+ * @returns {Promise<{ play: (at: number) => Promise<import('./signature-painter.js').Went>, leave: (then: (at: number) => void) => void, stop: () => void, giveUp: () => void }>}
  */
 async function drawnApart(cover, place) {
   const canvas = document.createElement('canvas')
@@ -100,7 +100,9 @@ async function drawnApart(cover, place) {
     worker.addEventListener('message', ({ data }) => data[what] && done(data[what]))
     worker.addEventListener('error', () => wrong(new Error('the painter of the signature')))
   })
-  const over = said('over')
+  /** It is not waited for any more. @type {() => void} */
+  let giveUp = () => {}
+  const over = Promise.race([said('over'), new Promise((resolve) => { giveUp = () => resolve({ pictures: null, early: null }) })])
   over.catch(() => {})
   try {
     const ready = said('ready')
@@ -126,7 +128,8 @@ async function drawnApart(cover, place) {
       worker.addEventListener('message', ({ data }) => data.leaves !== undefined && then(data.leaves))
       worker.postMessage({ leave: true })
     },
-    stop: () => worker.postMessage({ stop: true })
+    stop: () => worker.postMessage({ stop: true }),
+    giveUp
   }
 }
 
@@ -250,7 +253,7 @@ function open() {
     /** @type {AudioContext | null} */
     let context = null
     try {
-      const { createIntro, loadSounds, mix, duration } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
+      const { createIntro, loadSounds, mix, duration, leavesAt } = await import(/** @type {string} */ ('/brand/shelfworn-intro.js'))
       if (still) return createIntro(place, { version: 'stack', theme: THEME }).skip()
       context = level ? new AudioContext() : null
       const sounding = context && Promise.race([loadSounds(context), new Promise((resolve) => setTimeout(resolve, SOUND, null))]).then((made) => {
@@ -274,8 +277,27 @@ function open() {
         performance.mark('signature begins', { detail: at - performance.timeOrigin })
         const went = apart.play(at)
         begins()
-        void free.then(() => apart.leave((from) => hush(from, FADES)))
-        performance.mark('signature', { detail: await went })
+        let playing = true
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let limit
+        // A worker can end without a word, and nobody should have to tap to get out from under it.
+        const lasts = (/** @type {number} */ seconds) => {
+          clearTimeout(limit)
+          if (playing) limit = setTimeout(() => {
+            console.warn('The painter of the signature went quiet')
+            stop()
+            apart.giveUp()
+          }, at + seconds * 1000 + SPARE - now())
+        }
+        lasts(duration('stack'))
+        void free.then(() => {
+          lasts(duration('stack', leavesAt('stack', (now() - at) / 1000)))
+          apart.leave((from) => hush(from, FADES))
+        })
+        const how = await went
+        playing = false
+        clearTimeout(limit)
+        performance.mark('signature', { detail: how })
         return
       }
       const it = createIntro(place, { version: 'stack', theme: THEME })
