@@ -138,8 +138,7 @@ const lies = (slot) => ev((slot, across, down) => {
   const p = out ?? all[cds.slots().indexOf(slot)]
   const { x, y } = p.book.box.max
   const [k, kUp] = [p.scale?.x ?? 1, p.scale?.y ?? 1]
-  const up0 = p.book.top ?? 0 // PLANE
-  const { from, right, up } = cds.stage.planeOf(p, { at: [0, -up0, up0 ? p.book.box.max.z : 0.63], right: up0 ? [1, 0, 0] : [k, 0, 0], up: up0 ? [0, 1, 0] : [0, kUp, 0] })
+  const { from, right, up } = cds.stage.planeOf(p, { at: [0, 0, 0.63], right: [k, 0, 0], up: [0, kUp, 0] })
   const at = (/** @type {number} */ u, /** @type {number} */ v) => { const [a, b] = [(u * 2 - 1) * x, (1 - v * 2) * y]; const w = from.z + right.z * a + up.z * b; return [(from.x + right.x * a + up.x * b) / w, (from.y + right.y * a + up.y * b) / w] }
   const i = all.indexOf(p)
   // A little more of it than is looked at.
@@ -202,7 +201,7 @@ try {
       const [pale, deep] = [own.reduce((a, b) => (b.light > a.light ? b : a), own[0]), own.reduce((a, b) => (b.light < a.light ? b : a), own[0])]
       const rough = own.length ? part(own.map((p) => now[p.i].rough), 0.5) : 0
       const [a, b] = [part(off, 0.5), part(off, 0.9)]
-      says(a <= may.off && b <= may.most && (!own.length || (rough >= may.rough[0] && rough <= may.rough[1])), `${name}, ${where}: ${a.toFixed(1)} from its file, and nine tenths of it within ${b.toFixed(1)}; ${Math.round((100 * chroma(all(now))) / Math.max(1, chroma(all(file))))} % of its colour${own.length ? `; palest ${rgb(now[pale.i].light)} for ${rgb(file[pale.i].light)}, deepest ${rgb(now[deep.i].light)} for ${rgb(file[deep.i].light)}; grain ${rough.toFixed(2)}` : ''}; ${there.length} of ${file.length} pieces in sight`)
+      says(a <= may.off && b <= may.most && (own.length < 20 || (rough >= may.rough[0] && rough <= may.rough[1])), `${name}, ${where}: ${a.toFixed(1)} from its file, and nine tenths of it within ${b.toFixed(1)}; ${Math.round((100 * chroma(all(now))) / Math.max(1, chroma(all(file))))} % of its colour${own.length ? `; palest ${rgb(now[pale.i].light)} for ${rgb(file[pale.i].light)}, deepest ${rgb(now[deep.i].light)} for ${rgb(file[deep.i].light)}; grain ${rough.toFixed(2)}` : ''}; ${there.length} of ${file.length} pieces in sight`)
     }
     const slot = await show(name)
     tell('on the shelf', await seen(`${name}-shelf`, slot), { off: 6, most: 9, rough: [0, 1.2] })

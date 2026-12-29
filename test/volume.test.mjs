@@ -533,7 +533,7 @@ test('a volume uploads its textures at once and restores its shelf cover and bla
   assert.equal(blockTex.generateMipmaps, true)
 
   const frontMeshes = /** @type {any[]} */ (book.frontPivot.getObjectsByProperty('isMesh', true))
-  const frontMat = frontMeshes.find((m) => m.material.uniforms?.uRim)?.material
+  const frontMat = frontMeshes.find((m) => m.material.uniforms?.uFinish)?.material
   assert.ok(frontMat)
   const shelfFront = frontMat.uniforms.uMap.value
 
