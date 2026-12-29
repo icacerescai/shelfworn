@@ -86,6 +86,15 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     ask({ reel: null })
     await before?.context.close()
     const context = new AudioContext({ sampleRate: rate, latencyHint: 'interactive' })
+    // Its device went or its renderer failed: the browser stops it and nothing starts it again. It is left paused,
+    // not started anew: what was in somebody's headphones must not come out of the speakers by itself.
+    Object.assign(context, {
+      onerror() {
+        if (out?.context !== context || !tape || tape.paused) return
+        void pause()
+        trouble('sound_lost')
+      }
+    })
     await context.audioWorklet.addModule('/src/players/reel.js')
     const node = new AudioWorkletNode(context, 'reel', { numberOfInputs: 0, outputChannelCount: [2] })
     const gain = new GainNode(context, { gain: 0 })
@@ -191,6 +200,26 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     held = false
   }
 
+  async function pause() {
+    if (!tape || tape.paused) return
+    const mine = session
+    const touched = held || tape.scratching
+    // The hand stays where it is until nothing is heard: a disc that was let go would speed up meanwhile.
+    held = false
+    tape.paused = true
+    tell()
+    await fade(0)
+    const stays = Boolean(tape?.paused)
+    if (touched && tape && mine === session) {
+      out?.node.port.postMessage({ session, ...(stays ? { settle: true } : { release: true, still: true }) })
+      if (stays) Object.assign(tape, { scratching: false, rate: 1 })
+    }
+    if (stays) {
+      restMeter()
+      await out?.context.suspend()
+    }
+  }
+
   return {
     grab() {
       if (!out || !tape?.sounding || tape.paused || !tape.starts.length || held) return false
@@ -227,25 +256,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
         ask({ session, follow: wanted(line), after: now })
       } else void run(line, index, position()?.at, tape.paused)
     },
-    async pause() {
-      if (!tape || tape.paused) return
-      const mine = session
-      const touched = held || tape.scratching
-      // The hand stays where it is until nothing is heard: a disc that was let go would speed up meanwhile.
-      held = false
-      tape.paused = true
-      tell()
-      await fade(0)
-      const stays = Boolean(tape?.paused)
-      if (touched && tape && mine === session) {
-        out?.node.port.postMessage({ session, ...(stays ? { settle: true } : { release: true, still: true }) })
-        if (stays) Object.assign(tape, { scratching: false, rate: 1 })
-      }
-      if (stays) {
-        restMeter()
-        await out?.context.suspend()
-      }
-    },
+    pause,
     async resume() {
       if (!tape?.paused) return
       if (tape.lost) return run(tape.tracks, current(tape).index, position()?.at)

@@ -57,7 +57,7 @@ export const PARTS = {
     'node tools/comics/slow-book.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
-  trouble: ['node tools/trouble.mjs'],
+  trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs'],
   more: [
     // Closer than normal the discs still go by, with a finger and with what a PC has.
     'node tools/closer.mjs --only phone',
@@ -90,8 +90,8 @@ export const PARTS = {
     'node tools/comics/apart.mjs',
     'node tools/bare-prints.mjs'
   ],
-  // The shelf is there though the telephone was asleep while it was made.
-  asleep: ['node tools/comics/asleep.mjs']
+  // The shelf is there though the telephone was asleep while it was made, and whole though its volumes came in parts.
+  asleep: ['node tools/comics/asleep.mjs', 'node tools/comics/parts.mjs']
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

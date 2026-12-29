@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { countCard } from '../processes.mjs'
 import { zipOf } from '../reader/zip.mjs'
-import { openApp, wait } from './app.mjs'
+import { comicsCome, openApp, wait } from './app.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '90' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' } } })
 const VOLUMES = Number(values.volumes)
@@ -83,7 +83,7 @@ try {
         await page.waitForSelector('#comics .folders input')
         await page.click('#comics > .row .main')
       }
-      await until(`cds.comics?.items.length === ${VOLUMES}`)
+      await comicsCome(page, where, VOLUMES)
       await cds('cds.tutorial?.skip()')
       const ready = "cds.collection === 'comics' && cds.shown() && cds.comics.state().ready && !cds.comics.state().coming"
       await cds("cds.showCollection('comics')")
