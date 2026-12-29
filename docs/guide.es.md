@@ -35,7 +35,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
 ### Ajustes
 
-*Ajustes*, en el menú, tiene lo demás. En la PC es una ventana sobre el estante, y `Esc` la cierra. En un teléfono ocupa toda la pantalla, y Atrás vuelve un paso. Recorré sus secciones con las flechas, o con L1/R1 (LB/RB) en un gamepad. El botón `?` de la pantalla lo abre en *Controles*.
+*Ajustes*, en el menú, tiene lo demás. En la PC es una ventana sobre el estante, y `Esc` vuelve un paso, como la flecha de arriba. En un teléfono ocupa toda la pantalla, y Atrás vuelve un paso. Recorré sus secciones con las flechas, o con L1/R1 (LB/RB) en un gamepad. El botón `?` de la pantalla lo abre en *Controles*.
 
 | Sección | Qué tiene |
 | --- | --- |
@@ -95,7 +95,7 @@ Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, 
 | `,` `.` | Tema anterior o siguiente |
 | `R` | Un disco, cómic o libro al azar |
 | `X` | Aleatorio: no, este disco, toda la música |
-| `↑` `↓` | Volumen; en Sueltos, la fila de arriba o abajo |
+| `↑` `↓` | Volumen; en Sueltos, otra fila |
 | `M` | Silenciar |
 | `L` | Mostrar u ocultar la letra |
 | `G` | Elegir un verso: `↑` `↓` mueven, `Enter` salta ahí, `Esc` suelta |

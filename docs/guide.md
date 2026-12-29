@@ -35,7 +35,7 @@ Shelfworn opens in the last view you chose. On the first visit it opens in Casca
 
 ### Settings
 
-*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` closes it. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. The `?` button on the screen opens it at *Controls*.
+*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` goes one step back, like the arrow at the top. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. The `?` button on the screen opens it at *Controls*.
 
 | Section | What is in it |
 | --- | --- |
@@ -95,7 +95,7 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 | `,` `.` | Previous or next track |
 | `R` | A disc, comic or book at random |
 | `X` | Shuffle: off, this disc, all music |
-| `↑` `↓` | Volume; in Floor, the row above or below |
+| `↑` `↓` | Volume; in Floor, another row |
 | `M` | Mute |
 | `L` | Show or hide the lyrics |
 | `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
