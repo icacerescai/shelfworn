@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { contrast } from '../src/art.js'
+import { hueOf, inksOf, LIT } from '../src/inks.js'
+
+/** @typedef {[number, number, number]} Rgb */
+/** A picture of these colours, each with its share of it. @param {[Rgb, number][]} parts */
+const picture = (...parts) => parts.flatMap(([c, n]) => Array(n).fill([...c, 255]).flat())
+const inks = (/** @type {Rgb} */ c) => inksOf(hueOf(picture([c, 100])))
+/** Which of its three lights a colour has most and least of. @param {Rgb} c */
+const order = (c) => [c.indexOf(Math.max(...c)), c.indexOf(Math.min(...c))]
+const grey = (/** @type {Rgb} */ c) => Math.max(...c) - Math.min(...c) < 1.5
+
+/** @type {Record<string, Rgb>} */
+const COVERS = {
+  'dark blue': [12, 24, 78], 'dark red': [84, 10, 14], yellow: [250, 214, 30], white: [255, 255, 255], black: [0, 0, 0], grey: [128, 128, 130], blue: [43, 109, 138], red: [214, 40, 40],
+  green: [40, 120, 60], lime: [180, 255, 40], pink: [250, 130, 190], purple: [90, 30, 140], brown: [90, 60, 30], cream: [240, 225, 190], cyan: [0, 230, 240], 'pure blue': [0, 0, 255]
+}
+
+test('every ink reads on the paper of its record, whatever its colour, and also where the light falls most', () => {
+  for (const [name, cover] of Object.entries(COVERS)) {
+    const { paper, ink, on, soft } = inks(cover)
+    const lit = /** @type {Rgb} */ (paper.map((v) => 255 * (1.055 * ((((v / 255 + 0.055) / 1.055) ** 2.4) * LIT) ** (1 / 2.4) - 0.055)))
+    for (const [what, c, least] of /** @type {[string, Rgb, number][]} */ ([['songs', ink, 7], ['the one that plays', on, 10.5], ['numbers', soft, 4.5]])) assert.ok(contrast(c, lit) >= least, `${name}, ${what}: ${contrast(c, lit).toFixed(2)}`)
+    assert.ok(contrast(on, ink) > 1.3 && contrast(ink, soft) > 1.3, `${name}: the three are told apart`)
+    assert.ok(Math.max(...paper) < 48, `${name}: the paper is dark`)
+  }
+})
+
+test('the inks have the hue of the record, and a grey one stays grey', () => {
+  for (const name of ['dark blue', 'dark red', 'yellow', 'green', 'pure blue']) {
+    const { ink, on } = inks(COVERS[name])
+    assert.equal(order(ink)[0], order(COVERS[name])[0], `${name}: ${ink.map(Math.round)}`)
+    assert.ok(Math.max(...ink) - Math.min(...ink) > 25 && !grey(on), `${name} is a colour still: ${ink.map(Math.round)}`)
+  }
+  for (const name of ['white', 'black', 'grey']) for (const c of Object.values(inks(COVERS[name]))) assert.ok(grey(c), `${name}: ${c}`)
+})
+
+test('the hue is that of most of the colour, and a speck of colour does not dye a grey record', () => {
+  const near = (/** @type {Rgb} */ c, /** @type {number[]} */ data) => Math.abs((hueOf(data)?.hue ?? 9) - (hueOf(picture([c, 1]))?.hue ?? 0)) < 0.2
+  assert.ok(near([200, 30, 30], picture([[10, 10, 10], 80], [[200, 30, 30], 15], [[40, 60, 200], 5])), 'red on black, with a little blue')
+  assert.equal(hueOf(picture([[90, 90, 92], 995], [[200, 30, 30], 5])), null)
+  assert.equal(hueOf([200, 30, 30, 0, 90, 90, 90, 255]), null, 'what is not there does not count')
+})
