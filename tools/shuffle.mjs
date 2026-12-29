@@ -420,6 +420,9 @@ try {
       await at.awake()
       assert.equal(await page.$eval('#surprise', (e) => e.checkVisibility()), false, 'with a disc out there is nothing to choose')
       await at.shot('phone-surprise-playing')
+      // The menu is over the shelf, and not over a disc in the hand.
+      await page.evaluate(() => /** @type {any} */ (window).cds.leave())
+      await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen && document.getElementById('more')?.checkVisibility(), { timeout: 20000 })
       await page.tap('#more')
       await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.getElementById('menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 20000 }) // the sheet slides in
       const row = await page.evaluateHandle(() => {

@@ -135,18 +135,18 @@ const rowIn = (/** @type {Awaited<ReturnType<At['now']>>} */ s, /** @type {numbe
 /** A finger from one point to another, and the touch screen. @param {At} at */
 async function touching({ page }) {
   const cdp = await page.createCDPSession()
-  const send = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number} */ x = 0, /** @type {number} */ y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  const send = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number} */ timestamp, /** @type {number} */ x = 0, /** @type {number} */ y = 0) => cdp.send('Input.dispatchTouchEvent', { type, timestamp, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
   return {
-    /** @param {{ x: number, y: number }} from @param {number} dx @param {number} dy @param {{ rests?: boolean, seen?: () => Promise<unknown> }} [how] `rests`: it stops before it leaves */
-    async drag(from, dx, dy, { rests = false, seen } = {}) {
-      await send('touchStart', from.x, from.y)
+    /** @param {{ x: number, y: number }} from @param {number} dx @param {number} dy @param {{ rests?: boolean }} [how] `rests`: it stops before it leaves */
+    async drag(from, dx, dy, { rests = false } = {}) {
+      // By its own clock: a page that takes long for each picture would be told of a finger that crawls.
+      const start = Date.now() / 1000
+      await send('touchStart', start, from.x, from.y)
       for (let n = 1; n <= 12; n++) {
-        await send('touchMove', from.x + (dx * n) / 12, from.y + (dy * n) / 12)
-        if (seen) await seen()
-        else await wait(14)
+        await send('touchMove', start + n * 0.014, from.x + (dx * n) / 12, from.y + (dy * n) / 12)
+        await wait(14)
       }
-      if (rests) await wait(180)
-      await send('touchEnd')
+      await send('touchEnd', start + 12 * 0.014 + (rests ? 0.2 : 0.002))
     },
     tap: (/** @type {{ x: number, y: number }} */ { x, y }) => page.touchscreen.tap(x, y)
   }

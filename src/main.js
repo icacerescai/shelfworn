@@ -1449,7 +1449,9 @@ function seeRoom() {
   if (spared) return
   free = spared = freeNow()
   const again = () => {
-    spared = freeNow()
+    const now = freeNow()
+    if (spared && now.top === spared.top && now.bottom === spared.bottom) return
+    spared = now
     wake()
   }
   const rooms = new ResizeObserver(again)

@@ -188,7 +188,8 @@ try {
         }
       }
       const shut = look === 'classic' ? [{ file: covers[name], half: 5.82, z: 0.497, round: false }] : [{ file: covers[name], half: 5.65, z: 0.16, round: true }]
-      const inside = look === 'classic' ? (['white', 'twin'].includes(name) ? [] : [{ file: art, half: 5.65 * (600 / 596), z: 0.16, round: true }]) : shut
+      // The page of the telephone has no picture of a disc from its folder: there it is plain silver.
+      const inside = look === 'classic' ? (phone || ['white', 'twin'].includes(name) ? [] : [{ file: art, half: 5.65 * (600 / 596), z: 0.16, round: true }]) : shut
       const at = (values.at ?? 'shelf,hand,open').split(',')
       if (at.includes('shelf')) await look1('shelf', shut)
       if (at.some((w) => w !== 'shelf')) {
