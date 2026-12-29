@@ -14,7 +14,7 @@ import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
 import { createTaste } from './reader/taste.js'
 import { DEFAULT_TEXT } from './reader/text-tastes.js'
-import { askOnlineConsent, connected, fill, forVersion, keepTicked, libraryNow, offerComics, openMusic } from './library.js'
+import { askOnlineConsent, connected, fill, forVersion, keepTicked, libraryNow, offerComics, openMusic, shareTicked } from './library.js'
 import { comicsNow, openComicFolders } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
 import { headset } from './players/headset.js'
@@ -116,7 +116,8 @@ if (!albums.length && !toldComics?.volumes) {
   // Nothing to show yet: where the music is comes first, and then the page starts again.
   keepNone()
   $('comics-part').hidden = !config.comics
-  const show = () => {
+  const show = async () => {
+    await shareTicked()
     remember('collection', 'comics')
     location.reload()
   }

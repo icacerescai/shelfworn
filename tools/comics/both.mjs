@@ -1,5 +1,6 @@
 // node tools/comics/both.mjs [phone|pc]: the first panel with music and comics in it. Whichever of its buttons is pressed,
-// what was ticked is kept, what was unticked is not, and nothing is asked of the internet. Made-up files, one hidden
+// what was ticked is kept, what was unticked is not, and nothing is asked of the internet. The music's folder has a comic of its
+// own, for the panel says that those are found too: they are, by whichever way, also with the others in a folder apart. Made-up files, one hidden
 // Chrome at a time, without the graphics card.
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -20,6 +21,12 @@ const root = await mkdtemp(join(tmpdir(), 'shelfworn-both-'))
 const music = join(root, 'Music')
 await mkdir(join(music, 'Ana', 'Uno'), { recursive: true })
 await writeFile(join(music, 'Ana', 'Uno', '1.flac'), flacFile({ artist: 'Ana', album: 'Uno', title: 'One', number: 1 }))
+/** What is with the music, there and in the telephone's. */
+const extra = join(root, 'With the music')
+for (const at of [join(music, 'Comics'), join(extra, 'Comics')]) {
+  await mkdir(at, { recursive: true })
+  await writeFile(join(at, 'Harbour 01.cbz'), zipOf([['001.jpg', JPEG], ['002.jpg', JPEG]]))
+}
 /** A folder whose comics all open, and one with a file of another format: its panel stays, to say so. */
 const [clean, skips] = [join(root, 'Books'), join(root, 'More books')]
 for (const at of [clean, skips]) {
@@ -35,7 +42,7 @@ await writeFile(join(skips, 'Paper Boats 02.cbr'), 'made up: a format that is no
  */
 async function open(where, books, found) {
   if (where === 'phone') {
-    const phone = await openPhone({ discs: 2, comics: books })
+    const phone = await openPhone({ discs: 2, comics: books, beside: extra })
     // As Android does it: a folder that is not among those to keep is given back, and then cannot be read.
     const granted = new Set()
     let kept = /** @type {string[]} */ ([])
@@ -164,12 +171,19 @@ async function bothThere(page) {
   if (await offered() === 'more') await again(page, () => press(page, '#fresh'))
   await page.waitForFunction(() => !document.getElementById('media')?.hidden, { timeout: 30000 })
 }
-/** @param {App} app @param {boolean} musicKept @param {boolean} booksKept */
-async function keptAre(app, musicKept, booksKept) {
+/** @param {App} app @param {boolean} musicKept @param {('music' | 'books')[]} lookedThrough where comics are looked for */
+async function keptAre(app, musicKept, lookedThrough) {
   const saved = await app.saved()
-  assert.deepEqual({ music: saved.music, books: saved.books }, { music: musicKept ? [app.names.music] : [], books: booksKept ? [app.names.books] : [] })
+  assert.deepEqual({ music: saved.music, books: saved.books }, { music: musicKept ? [app.names.music] : [], books: lookedThrough.map((what) => app.names[what]) })
   assert.equal(saved.online, false, 'the lookups were not accepted')
   assert.deepEqual(app.asked(), [], 'nothing was asked of the internet')
+}
+
+/** The comics a person ends up with, once their folders are read. @param {App} app @param {string[]} series */
+async function comicsAre({ page }, series) {
+  const now = () => page.evaluate(() => (/** @type {any} */ (window).cds.comics?.items ?? []).map((/** @type {any} */ item) => item.volume.series).sort())
+  for (const end = Date.now() + 15000; Date.now() < end && (await now()).join() !== series.join(); ) await wait(100)
+  assert.deepEqual(await now(), series)
 }
 
 /** @type {{ name: string, books?: string, only?: 'pc' | 'phone', found?: boolean, does: (app: App, found: boolean) => Promise<void> }[]} */
@@ -178,7 +192,8 @@ const CASES = [
     await tickMusic(app, found)
     await chooseBooks(app)
     await showComics(app)
-    await keptAre(app, true, true)
+    await keptAre(app, true, ['books', 'music'])
+    await comicsAre(app, ['Harbour', 'Paper Boats'])
     await bothThere(app.page)
     // The record of what is asked is a true one: once the person accepts, it has something in it.
     if (app.asked().length) assert.fail('asked before being accepted')
@@ -190,7 +205,8 @@ const CASES = [
     await tickMusic(app, found)
     await chooseBooks(app)
     await showComics(app)
-    await keptAre(app, true, true)
+    await keptAre(app, true, ['books', 'music'])
+    await comicsAre(app, ['Harbour', 'Paper Boats'])
     await bothThere(app.page)
   } },
   { name: 'music unticked, then Show comics', async does(app, found) {
@@ -198,7 +214,8 @@ const CASES = [
     await press(app.page, BOX)
     await chooseBooks(app)
     await showComics(app)
-    await keptAre(app, false, true)
+    await keptAre(app, false, ['books'])
+    await comicsAre(app, ['Paper Boats'])
   } },
   { name: 'comics first, then Show my collection', books: skips, async does(app, found) {
     await tickMusic(app, found)
@@ -206,7 +223,8 @@ const CASES = [
     await showAndClose(app)
     await enabled(app.page, '#done')
     await again(app.page, () => press(app.page, '#done'))
-    await keptAre(app, true, true)
+    await keptAre(app, true, ['books', 'music'])
+    await comicsAre(app, ['Harbour', 'Paper Boats'])
     await bothThere(app.page)
   } },
   { name: 'comics shown, then the music unticked, then Show my collection', books: skips, async does(app, found) {
@@ -216,16 +234,18 @@ const CASES = [
     await press(app.page, BOX)
     await enabled(app.page, '#done') // with nothing ticked it is for the comics, once they are read
     await again(app.page, () => press(app.page, '#done'))
-    await keptAre(app, false, true)
+    await keptAre(app, false, ['books'])
+    await comicsAre(app, ['Paper Boats'])
   } },
   { name: 'comics panel closed halfway, then Show my collection', async does(app, found) {
     await tickMusic(app, found)
     await chooseBooks(app)
     await app.page.keyboard.press('Escape')
     await app.page.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.getElementById('comics')).open))
-    await keptAre(app, false, false) // nothing was confirmed yet
+    await keptAre(app, false, []) // nothing was confirmed yet
     await again(app.page, () => press(app.page, '#done'))
-    await keptAre(app, true, false)
+    await keptAre(app, true, ['music']) // the folder chosen for the comics was never confirmed
+    await comicsAre(app, ['Harbour'])
   } }
 ]
 

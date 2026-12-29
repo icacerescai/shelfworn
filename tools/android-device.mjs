@@ -19,6 +19,7 @@ import { parseArgs, promisify } from 'node:util'
 import sharp from 'sharp'
 import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
+import { lookAt, pressSurely } from './android-press.mjs'
 import { startTurn } from './android-turn.mjs'
 import { zipOf } from './reader/zip.mjs'
 
@@ -292,15 +293,11 @@ try {
     setInterval(() => sessionStorage.setItem('stop', String(Math.round(Math.max(...w.gaps)))), 200)
   })
   if (SHELF) console.log('    milliseconds each, before:', JSON.stringify(await page(times, ...sample(0))))
-  const reading = performance.now()
-  await tap(await middle('#done'))
-  await wait(2500)
-  // On a slow machine a tap can last so long that it selects a word instead.
-  if (await page(() => String(getSelection()))) {
-    await page(() => getSelection()?.removeAllRanges())
-    await tap(await middle('#done'))
-    await wait(2500)
-  }
+  const reading = await pressSurely({
+    look: () => page(lookAt, '#done'), inFront: async () => (await inFront()).includes(`${APP}/`),
+    tap: async (at) => { await page(() => getSelection()?.removeAllRanges()); await tap(at) }
+  })
+  await wait(1500)
   await shot('03-reading')
   let listing = 0
   await until(async () => {

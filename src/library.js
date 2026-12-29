@@ -246,17 +246,19 @@ function lineOf({ path, trouble, closed, skipped = [] }) {
 const comicsTold = () => fetch('/api/comics', { method: 'POST', body: '{}' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
 /**
  * What is added here is looked through for comics and books too, as the panel says, beside the folders they have. In the
- * first panel, with their settings damaged, it asked for the folders again: all that is ticked is the answer, also what was
- * in the list already.
+ * first panel it is all that is ticked, also what was in the list already: it may have been saved on the way to the comics,
+ * or be asked for again because their settings were damaged.
  * @param {string[]} added @param {string[]} ticked
  */
 async function shareWithComics(added, ticked) {
   const told = added.length || onScreen === null ? await comicsTold() : null
   if (!told?.folders) return
   const recovered = onScreen === null && told.recovering === true
-  const more = recovered ? ticked : added
+  const more = onScreen === null ? ticked : added
   if (more.length) await fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: [...told.folders.map((f) => f.path), ...more], recovered }) }).catch(() => null)
 }
+/** The first time, on the way to the comics that were read: those in what is ticked here are found too. */
+export const shareTicked = () => shareWithComics([], lines.filter((l) => l.on).map((l) => l.path))
 /** A folder with no music can have comics or books: then that is what it says, and nothing is wrong with it. @param {number} mine */
 async function sayVolumes(mine) {
   if (!lines.some((l) => l.empty)) return
