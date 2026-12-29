@@ -487,7 +487,7 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #views .view-pad-hint { position: absolute; top: 50%; translate: 0 -50%; padding: 0.25em 0.5em; border-radius: var(--pill); color: var(--bright); font-size: 0.75em; background: var(--flat); pointer-events: none; }
 #views .view-pad-left { right: calc(100% + 0.7em); }
 #views .view-pad-right { left: calc(100% + 0.7em); }
-#more .menu-pad-hint { position: absolute; right: calc(100% + 0.6em); padding: 0.25em 0.5em; border-radius: var(--pill); background: var(--flat); white-space: nowrap; color: var(--bright); font: 400 0.65em var(--letters); pointer-events: none; }
+#more .menu-pad-hint { position: absolute; right: calc(100% + 0.6em); padding: 0.25em 0.5em; border-radius: var(--pill); background: var(--flat); white-space: nowrap; color: var(--bright); font: 400 0.75em var(--letters); pointer-events: none; }
 body.controller-connected #help-button { right: calc(2.6vh + 3.55em + 6.4em); }
 body.controller-connected #surprise { right: calc(2.6vh + 7.1em + 6.4em); }
 body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #media, #close-up, #more, #help-button, #surprise) { opacity: 1; pointer-events: auto; }

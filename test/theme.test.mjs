@@ -119,7 +119,7 @@ test('there are five sizes of letters in a panel, and three weights', async () =
   for (const file of STYLES) {
     const said = saidIn(await styleOf(file)).filter(([of]) => !DRAWN.test(of))
     const sizes = said.filter(([, what, value]) => what === 'font-size' && /^[\d.]+(em|px|rem)$/.test(value) && !/^((0\.75|0\.875|1|1\.25|1\.5)r?em|(12|14|16|20)px)$/.test(value))
-    const weights = said.filter(([, what, value]) => (what === 'font-weight' && !/^(400|540|640|inherit)$/.test(value)) || (what === 'font' && !/^(inherit|(400|540|640) )/.test(value)))
+    const weights = said.filter(([, what, value]) => (what === 'font-weight' && !/^(400|540|640|inherit)$/.test(value)) || (what === 'font' && !/^(inherit|(400|540|640) (?!(?!(0\.75|0\.875|1|1\.25|1\.5)r?em)[\d.]+r?em))/.test(value)))
     assert.deepEqual([...sizes, ...weights].map((it) => it.join(' | ')), [], file)
   }
 })
