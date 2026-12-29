@@ -3586,9 +3586,12 @@ function checkBrowseTutorial() {
 function drawTutorial() {
   if (!tutorialEl) return
   const step = tutorial.step()
-  // It says where the menu is: with a case in the hand it is not there, and this waits until the case is put away.
-  const waits = step === TUTORIAL_STEPS.length - 1 && $('more').hidden && !menu.padLabels()
-  const active = step !== null && !waits
+  const pad = menu.padLabels()
+  const mode = pad ? 'pad' : touched ? 'touch' : 'pointer'
+  const said = (/** @type {string} */ what) => (step === null || !words ? '' : words[/** @type {keyof typeof words} */ (`tutorial_${TUTORIAL_STEPS[step]}_${mode}${what}`)])
+  let text = (collection === 'music' ? '' : said(`_${collection}`)) || said('') || ''
+  // The step that points to the menu's button waits while it is away. A controller and a remote have a button of their own to press.
+  const active = step !== null && !($('more').hidden && text.includes('≡'))
   tutorialEl.hidden = !active
   tutorialEl.classList.toggle('step-menu', active && step === TUTORIAL_STEPS.length - 1)
   document.body.classList.toggle('tutorial-menu', active && step === TUTORIAL_STEPS.length - 1)
@@ -3624,10 +3627,6 @@ function drawTutorial() {
   if (count) count.textContent = `${step + 1} / ${TUTORIAL_STEPS.length}`
   const skipBtn = tutorialEl.querySelector('.tut-skip')
   if (skipBtn) skipBtn.textContent = step === TUTORIAL_STEPS.length - 1 ? words.tutorial_done : words.tutorial_skip
-  const pad = menu.padLabels()
-  const mode = pad ? 'pad' : touched ? 'touch' : 'pointer'
-  const said = (/** @type {string} */ what) => words[/** @type {keyof typeof words} */ (`tutorial_${TUTORIAL_STEPS[step]}_${mode}${what}`)]
-  let text = (collection === 'music' ? '' : said(`_${collection}`)) || said('') || ''
   if (pad) {
     const [play] = pad.extra.split(' ')
     text = text.replaceAll('{accept}', pad.accept).replace('{play}', play).replace('{menu}', pad.menu)

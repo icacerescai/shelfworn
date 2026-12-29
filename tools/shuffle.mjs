@@ -432,7 +432,7 @@ try {
       })
       await wait(400)
       await /** @type {import('puppeteer-core').ElementHandle<Element>} */ (row).tap()
-      assert.equal((await at.look()).mode, 'all')
+      await at.until((s) => s.mode === 'all', 'a finger chooses all the music')
       await wait(300)
       await at.shot('phone-menu')
       step('telephone: a finger takes a disc and shuffles all the music; the button covers no other control')
