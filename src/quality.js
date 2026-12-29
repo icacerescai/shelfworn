@@ -74,6 +74,11 @@ export function finest(need, has, free) {
   return first < 0 ? need.length - 1 : need.lastIndexOf(need[first])
 }
 
+/** What the picture of a shelf that stands still is drawn with, whatever the level: a pixel for each of the screen's, up to the budget. @type {Level} */
+export const STILL = { sharp: 1, samples: 4 }
+/** Whether the card has room for that picture beside the others. @param {number} need its megabytes @param {number | null} free on the card; null when nobody can tell */
+export const canRest = (need, free) => free === null || need <= free - SPARE
+
 /**
  * How many volumes stay made on the card besides those in reach, so that going back over them is at once. Each takes some 5 MB on a
  * PC and half as much on a telephone, whose card has no memory but the telephone's. The ones ahead are brought before they are seen, so these are few.
