@@ -263,13 +263,13 @@ const CHECKS = {
       let s = await now()
       assert.ok(s.most > 10 && !s.more && !s.help, 'with 45 songs it slides, and the buttons are away')
       await shoot('pc-top')
-      const over = await onPage(5, 6)
+      const over = await onPage(2.4, 6) // where even the shortest title has letters: past them it is bare plastic
       await page.mouse.move(over.x, over.y)
       const { volume } = s
       await page.mouse.wheel({ deltaY: 200 })
       s = await until((s) => s.goal > 2 && s.at === s.goal, 'the wheel slides it')
       assert.equal(s.volume, volume, 'over the list the wheel is not the volume')
-      assert.ok(s.over >= 0 && s.rows[s.over].y <= s.at + 6.2 && s.rows[s.over].y + s.rows[s.over].height >= s.at + 5.8, 'the line under the mouse is the one that is lit')
+      assert.ok(s.over >= 0 && s.rows[s.over].y <= s.at + 6.2 && s.rows[s.over].y + s.rows[s.over].height >= s.at + 5.8, `the line under the mouse is the one that is lit: ${s.over}, with the list at ${s.at.toFixed(2)} and the mouse ${over.d.toFixed(2)} from its place`)
       const table = await page.evaluate(() => ({ x: 20, y: innerHeight / 2 }))
       await page.mouse.move(table.x, table.y)
       await page.mouse.wheel({ deltaY: 200 })
