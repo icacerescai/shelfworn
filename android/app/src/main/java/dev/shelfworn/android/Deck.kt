@@ -383,11 +383,11 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
         return true
     }
     fun turn(by: Double, at: Double) { if (state == State.HELD) output!!.voice.turn(by, at) }
-    /** `still`: the hand did not throw it, it was taken away. */
-    fun release(still: Boolean = false) {
+    /** `still`: the hand did not throw it, it was taken away. `rate`: how fast it threw it, if that is known. */
+    fun release(still: Boolean = false, rate: Double = Double.NaN) {
         if (state == State.WAITING) { become(State.WARM); report(true); look() }
         if (state != State.HELD) return
-        output!!.voice.release(still)
+        output!!.voice.release(still, rate)
         become(State.LOOSE)
     }
     /** Lets go of the songs' files too, which a pause keeps open. */

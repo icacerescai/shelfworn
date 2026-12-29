@@ -90,7 +90,7 @@ class Voice(private val outRate: Int) {
     private class Start(val window: PcmWindow, val at: Double) : Order
     private object Grab : Order
     private class Turn(val by: Double, val at: Double) : Order
-    private class Release(val still: Boolean) : Order
+    private class Release(val still: Boolean, val rate: Double) : Order
     private class Fade(val to: Float, val seconds: Double) : Order
     private class Leave(val at: Double, val seconds: Double, val within: Double) : Order
 
@@ -100,8 +100,8 @@ class Voice(private val outRate: Int) {
     fun grab() { orders.add(Grab) }
     /** Seconds of music, signed, and when the hand did it, in milliseconds of any clock. */
     fun turn(by: Double, at: Double) { orders.add(Turn(by, at)) }
-    /** `still`: it is not thrown, however fast it went. */
-    fun release(still: Boolean = false) { orders.add(Release(still)) }
+    /** `still`: it is not thrown, however fast it went. `rate`: how fast the hand went, or else it goes on as fast as it goes at that moment. */
+    fun release(still: Boolean = false, rate: Double = Double.NaN) { orders.add(Release(still, rate)) }
     fun fade(to: Float, seconds: Double) { orders.add(Fade(to, seconds)) }
     /** Goes silent when it comes to this frame, or after `within` seconds if it does not: something else sounds by then. */
     fun leave(frame: Double, seconds: Double, within: Double) { orders.add(Leave(frame, seconds, within)) }
@@ -125,6 +125,7 @@ class Voice(private val outRate: Int) {
     private var cursor = 0.0    // on its way there, at an even pace; `place` follows it closely
     private var pace = 0.0
     private var tail = 0
+    private var thrown = Double.NaN // how fast it is to go before the motor takes over
     private var lastTurn = Double.NaN
     private var open = 0.0      // shut under a still hand
     private var level = 0f
@@ -195,6 +196,11 @@ class Voice(private val outRate: Int) {
                         // It stays under the hand, where it is, until it has stopped.
                         target = cursor
                         tail = -(0.018 * outRate).toInt()
+                    } else if (!order.rate.isNaN()) {
+                        // Its moves come in bursts: at this moment the needle may be racing after one, or waiting for the next.
+                        target = cursor
+                        tail = 0
+                        thrown = order.rate.coerceIn(-MOST, MOST)
                     }
                 }
                 is Fade -> { levelTo = order.to; levelStep = (1 / (order.seconds * outRate)).toFloat(); leaving = Double.POSITIVE_INFINITY }
@@ -206,6 +212,7 @@ class Voice(private val outRate: Int) {
         held = true
         free = false
         tail = 0
+        thrown = Double.NaN
         pace = 0.0
         lastTurn = Double.NaN
         cursor = place
@@ -236,6 +243,9 @@ class Voice(private val outRate: Int) {
                 if (tail < 0) tail++ else if (tail > 0) tail = if (cursor == target) 0 else tail - 1
                 speed = follow * (cursor - place) / step
                 if (abs(speed) < 1e-6 && cursor == target) speed = 0.0
+            } else if (!thrown.isNaN()) {
+                speed += (thrown - speed) * follow
+                if (abs(thrown - speed) < 0.02) thrown = Double.NaN
             } else if (!free) {
                 speed += (1 - speed) * (if (speed < CAUGHT_BACK || speed > CAUGHT_ON) coast else catch)
                 if (speed < 0) speed = max(speed, (low - place) * follow / step)

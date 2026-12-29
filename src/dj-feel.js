@@ -228,7 +228,7 @@ export function createReversalHaptics({ vibrate = null, still = () => false } = 
  * @typedef {{
  *   grab?: () => void,
  *   turn?: (deltaSeconds: number, atMilliseconds: number) => void,
- *   release?: (still?: boolean) => void
+ *   release?: (still: boolean, rate: number) => void
  * }} DeckContract
  * @typedef {{
  *   playing?: boolean,
@@ -434,6 +434,7 @@ export function createTurntable(options = {}) {
    */
   function release(atMs, { flick = true } = {}) {
     if (!grabbing) return state()
+    const thrown = flick && locked
     if (flick) {
       if (locked) speed = releaseVelocity(atMs)
     } else if (locked) {
@@ -443,7 +444,7 @@ export function createTurntable(options = {}) {
     locked = false
     samples = []
     haptics.onRelease()
-    deck?.release?.(!flick)
+    deck?.release?.(!flick, thrown ? speed / nominalSpeed : 0)
     return state()
   }
 
