@@ -181,7 +181,7 @@ export function sizesOf(images, url) {
 
 /**
  * @param {{ get?: typeof fetch, wait?: (ms: number) => Promise<void> }} [how]
- * @returns {{ ask: (path: string, signal?: AbortSignal) => Promise<any>, picture: (urls: string[], signal?: AbortSignal) => Promise<Buffer | null>, medium: (release: string, signal?: AbortSignal) => Promise<Buffer | null>, media: (release: string, most?: number, signal?: AbortSignal, info?: { discs?: number, titles?: string[] }) => Promise<(Buffer | null)[]> }}
+ * @returns {{ ask: (path: string, signal?: AbortSignal, refused?: () => void) => Promise<any>, picture: (urls: string[], signal?: AbortSignal) => Promise<Buffer | null>, medium: (release: string, signal?: AbortSignal) => Promise<Buffer | null>, media: (release: string, most?: number, signal?: AbortSignal, info?: { discs?: number, titles?: string[] }) => Promise<(Buffer | null)[]> }}
  */
 export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve) => void setTimeout(resolve, ms).unref()) } = {}) {
   /** Each service at its own pace. @type {Record<'musicbrainz' | 'archive', { last: number, line: ReturnType<typeof createLine> }>} */
@@ -210,8 +210,8 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
       url = next.href
     }
   }
-  /** All of an answer: the next question to that service goes out once this one is whole. @param {'musicbrainz' | 'archive'} service @param {string} url @param {string} accept @param {AbortSignal} [signal] */
-  const polite = (service, url, accept, signal) => lanes[service].line(async () => {
+  /** All of an answer: the next question to that service goes out once this one is whole. @param {'musicbrainz' | 'archive'} service @param {string} url @param {string} accept @param {AbortSignal} [signal] @param {() => void} [refused] told each time it says that it is busy */
+  const polite = (service, url, accept, signal, refused) => lanes[service].line(async () => {
     const lane = lanes[service]
     for (let tries = 1; ; tries++) {
       await waitUnless(wait, Math.max(0, lane.last + PACE - performance.now()), signal)
@@ -221,13 +221,14 @@ export function createOnline({ get = fetch, wait = (ms) => new Promise((resolve)
       if (res.status !== 429 && res.status < 500) return { ok: res.ok, bytes: await upTo(res) }
       await res.body?.cancel()
       const busy = moves === 0 && (res.status === 429 || res.status === 503)
+      if (busy) refused?.()
       if (tries > (busy ? BUSY : ILL)) throw new Away(`${res.status}`, busy ? { service, why: 'busy', after: askedFor(res) } : {})
       await waitUnless(wait, askedFor(res) * 1.6 ** (tries - 1), signal)
     }
   })
   return {
-    async ask(path, signal) {
-      const { ok, bytes } = await polite('musicbrainz', `https://musicbrainz.org/ws/2/${path}${path.includes('?') ? '&' : '?'}fmt=json`, 'application/json', signal)
+    async ask(path, signal, refused) {
+      const { ok, bytes } = await polite('musicbrainz', `https://musicbrainz.org/ws/2/${path}${path.includes('?') ? '&' : '?'}fmt=json`, 'application/json', signal, refused)
       if (!ok || !bytes) return {} // a question it does not understand, or something that is no longer there
       try {
         return JSON.parse(String(bytes))
