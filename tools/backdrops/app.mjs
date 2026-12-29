@@ -42,9 +42,7 @@ export async function openBoth({ theme, phone = false, gpu = true, query = '', w
     await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 40000 })
     // Its comics, chosen as a person does.
     const press = (/** @type {string} */ what) => it.page.evaluate((what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), what)
-    await press('#more')
-    await wait(300)
-    await press('[data-act=comicFolders]')
+    await press('[data-set=comicFolders]')
     await wait(300)
     await it.page.waitForFunction(() => document.querySelector('#comics[open] .choose:not([disabled])'), { timeout: 15000 })
     await press('#comics .choose')

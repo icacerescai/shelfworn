@@ -122,6 +122,13 @@ async function everything(page, at) {
   }
   const pick = (/** @type {string} */ id, /** @type {string} */ option) => press(`${row(id)} [data-key="${option}"]`)
   await section('appearance')
+  await pick('look_background', 'room')
+  assert.equal(await kept('background'), 'room')
+  await pick('look_background', 'plain')
+  assert.equal(await kept('background'), 'plain')
+  await pick('look_theme', 'light')
+  assert.equal(await kept('theme'), 'light')
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light', 'the page changes at once')
   await pick('skin', 'classic')
   assert.equal(await kept('skin'), 'classic')
   await slide('wornLevel', 1)
@@ -319,6 +326,7 @@ const whole = (name) => over(name === 'phone', async (page, at, app) => {
   const on = (/** @type {string} */ id) => page.$eval(`${at.row(id)} [aria-pressed="true"]`, (e) => /** @type {HTMLElement} */ (e).dataset.key)
   assert.deepEqual([await on('font'), await on('margin'), await on('theme'), await page.$eval(`${at.row('light')} input`, (e) => /** @type {HTMLInputElement} */ (e).value)], ['sans', 'wide', 'dark', '0.2'])
   await at.section('appearance')
+  assert.deepEqual([await on('look_theme'), await on('look_background')], ['light', 'plain'])
   assert.deepEqual([await on('skin'), await page.$eval(at.row('worn'), (e) => e.getAttribute('aria-checked')), await page.$eval(at.row('guides'), (e) => e.getAttribute('aria-checked'))], ['classic', 'false', 'true'])
   step('pc: the next time everything is as it was left')
 })
@@ -333,9 +341,9 @@ const keys = () => over(false, async (page, at) => {
   await page.keyboard.press('ArrowDown')
   assert.deepEqual([(await at.look()).place, (await at.look()).focus], ['appearance', 'appearance'], 'the section follows the list')
   await page.keyboard.press('ArrowRight')
-  assert.equal((await at.look()).focus, 'skin')
+  assert.equal((await at.look()).focus, 'look_theme')
   await page.keyboard.press('ArrowDown')
-  assert.equal((await at.look()).focus, 'worn')
+  assert.equal((await at.look()).focus, 'look_background')
   // Down goes by every row that can be set, one after another.
   for (const id of ['appearance', 'reading', 'about']) {
     await page.focus(`#settings [data-section="${id}"]`)
