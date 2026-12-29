@@ -22,13 +22,8 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
  *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
  * @typedef {'cloud_only' | 'away' | 'closed' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
-<<<<<<< HEAD
- * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'later', songs: number,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[], discs: number, reading?: { read: number, total: number } }[] }} Status
-=======
  * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'busy' | 'later', songs: number,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[] }[] }} Status
->>>>>>> origin/icacerescai/shelfworn-053
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed: number, skipped?: string[], discs: number, reading?: { read: number, total: number } }[] }} Status
  *   `new`: no folders chosen yet; `files`: found so far; `read` of `total`: how many were opened for their names; `version` changes with the discs;
  *   `art`: changes when a cover or a track's name is found; `online`: whether they may be looked for; `asking`: how many discs are still to be asked about, for anything;
  *   `lookups`: whether that goes on, waits for a connection, is refused by MusicBrainz, or failed and is left for a while; `songs`: changes when words come for the song that sounds, which had none
