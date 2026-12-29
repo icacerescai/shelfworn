@@ -82,7 +82,7 @@ async function uncovered() {
   const intro = document.getElementById('signature')
   if (intro) await Promise.all(intro.getAnimations().map((animation) => animation.finished.catch(() => {})))
 }
-/** `returned`: in the app of a phone, whether the page is back because the system ended it, and not the person. @typedef {{ output: string, away: boolean, library: boolean, comics?: boolean, lyrics?: boolean, returned?: boolean, about?: { version: string, windows?: string, android?: string } }} Config */
+/** `returned`: in the app of a phone, whether the page is back because the system ended it, and not the person. `cases`: the most to keep made, where there are other pages beside this one. @typedef {{ cases?: number, output: string, away: boolean, library: boolean, comics?: boolean, lyrics?: boolean, returned?: boolean, about?: { version: string, windows?: string, android?: string } }} Config */
 /** The discs, how this is, and how the collection is: null away from the PC, where its folders cannot be touched. */
 const [albums, config, atFirst] = /** @type {[Album[], Config, import('./library.js').Status | null]} */ (await askUntil(async (signal) => {
   const config = /** @type {Promise<Config>} */ (answer('/api/config', signal))
@@ -161,7 +161,7 @@ const handheld = touched && Math.min(screen.width, screen.height) <= 600
 /** Painters, and prints ordered at once: each has its next one, for the page is busy at times and cannot give it. */
 const PAINTERS = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1))
 const AT_ONCE = PAINTERS * 2
-const KEEP = handheld ? 18 : 72 // skins kept on the graphics card; the ones not seen for longest go first
+const KEEP = Math.min(handheld ? 18 : 72, config.cases ?? Infinity) // skins kept on the graphics card; the ones not seen for longest go first
 const AHEAD = 6 // volumes made before they come into reach: their covers are there when they do
 
 /** The video settings: what was said, and for this card what they come to. */

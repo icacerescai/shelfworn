@@ -1,4 +1,4 @@
-// node web/mine/check.mjs [start|desk|phone|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
+// node web/mine/check.mjs [start|desk|phone|menu|unable]: somebody opens a folder of their own at /mine/ of web/dist, in a hidden Chrome, with a
 // made-up collection. SOFT=1: without a graphics card, as on GitHub. The browser's own windows, to choose a folder and to let it be
 // read again, no tool can answer: what they would give is put in their place, and that is what is NOT proved here.
 import assert from 'node:assert/strict'
@@ -14,7 +14,7 @@ import { MINE } from './says.js'
 const SHOTS = resolve('shots/mine')
 await mkdir(SHOTS, { recursive: true })
 const SLOW = 90000 // milliseconds: without a card each picture takes up to a second and a half
-const parts = ['start', 'desk', 'phone', 'unable'].filter((p) => process.argv.includes(p))
+const parts = ['start', 'desk', 'phone', 'menu', 'unable'].filter((p) => process.argv.includes(p))
 const does = (/** @type {string} */ part) => !parts.length || parts.includes(part)
 const fill = (/** @type {string} */ text, /** @type {Record<string, string>} */ what) => text.replace(/\{(\w+)\}/g, (_, k) => what[k])
 const says = (/** @type {Page} */ page, /** @type {string} */ id) => page.$eval(`#${id}`, (e) => (/** @type {HTMLElement} */ (e).checkVisibility() ? e.textContent?.trim() ?? '' : ''))
@@ -69,6 +69,20 @@ async function standIn(/** @type {Page} */ page) {
       return answers.may === 'no' ? 'denied' : 'granted'
     }
   })
+}
+/** Settings, by its own buttons, at one of its sections. @param {import('puppeteer-core').Frame} app @param {string} section */
+async function openSettings(app, section) {
+  const press = (/** @type {string} */ what) => app.$eval(what, (e) => /** @type {HTMLElement} */ (e).click())
+  if (!(await app.$('#settings[open]'))) {
+    if (!(await app.$('#menu[open]'))) await press('#more')
+    await app.waitForSelector('#menu[open]', { timeout: SLOW })
+    await press('#menu .settings-row')
+    await app.waitForSelector('#settings[open]', { timeout: SLOW })
+  }
+  // With one column, the list comes before each section.
+  if (await app.$('#settings.narrow:not(.listed)')) await press('#settings .set-back')
+  await press(`#settings [data-section="${section}"]`)
+  await app.waitForSelector(`#settings [data-place="${section}"]:not([hidden])`, { timeout: SLOW })
 }
 /** Puts files in that store. @param {Page} page @param {string} name @param {string[]} paths @param {string[]} places */
 async function lay(page, name, paths, places) {
@@ -258,10 +272,10 @@ if (does('desk')) {
     assert.ok(rows.length > 1 && rows.every((w) => w > foot * 0.8), `the rows at the foot of the menu are squeezed: ${rows} of ${foot}`)
     await page.screenshot({ path: join(SHOTS, 'desk-menu.png') })
     await page.keyboard.press('Escape')
-    await app.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('help')).showModal())
-    await app.waitForSelector('#help .in-app button', { visible: true, timeout: SLOW })
-    await page.screenshot({ path: join(SHOTS, 'desk-help.png') })
-    ok('the way back to the made-up shelf is in the menu, and forgetting is in the help')
+    await openSettings(app, 'about')
+    await app.waitForSelector('#settings .in-app button', { visible: true, timeout: SLOW })
+    await page.screenshot({ path: join(SHOTS, 'desk-about.png') })
+    ok('the way back to the made-up shelf is in the menu, and forgetting is in Settings, About')
     const kept = () => page.evaluate(async () => {
       const pages = await (await navigator.storage.getDirectory()).getDirectoryHandle('shelfworn-volume-cache').then(() => ['pages'], () => [])
       return [...(await indexedDB.databases()).map((d) => d.name), ...pages].sort()
@@ -273,7 +287,7 @@ if (does('desk')) {
       await (await navigator.storage.getDirectory()).getDirectoryHandle('shelfworn-volume-cache', { create: true })
       await new Promise((done) => { const q = indexedDB.open('glimpses'); q.onsuccess = () => done(q.result.close()) })
     })
-    await Promise.all([page.waitForNavigation({ timeout: SLOW }), app.$eval('#help .in-app button', (e) => { setTimeout(() => /** @type {HTMLElement} */ (e).click()) }).catch(() => {})])
+    await Promise.all([page.waitForNavigation({ timeout: SLOW }), app.$eval('#settings .in-app button', (e) => { setTimeout(() => /** @type {HTMLElement} */ (e).click()) }).catch(() => {})])
     await until(page, 'main', t.choose)
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), ['language'])
     assert.deepEqual(await kept(), ['mine'], 'something of the shelf is still kept') // the page makes its own again, empty
@@ -319,6 +333,144 @@ if (does('phone')) {
   } catch (error) {
     await page.screenshot({ path: join(SHOTS, 'phone-failed.png') }).catch(() => {})
     console.error(await page.evaluate(() => document.body.innerText).catch(String), v.errors)
+    throw error
+  } finally {
+    await v.close()
+  }
+}
+
+if (does('menu')) for (const screen of /** @type {const} */ (['desk', 'phone'])) {
+  const v = await visit({ path: '/mine/', screen, reduced: true, before: async (page) => {
+    await page.evaluateOnNewDocument(() => { delete (/** @type {any} */ (window)).showDirectoryPicker; Object.assign(window, { asked: [], open: (/** @type {string} */ url) => void /** @type {any} */ (window).asked.push(String(url)) }) })
+  } })
+  const { page } = v
+  try {
+    await page.waitForSelector('#main:enabled', { timeout: SLOW })
+    // A browser without a window may refuse to fill the screen to any page. The page outside the shelf tells which it is.
+    await page.evaluate(() => addEventListener('click', () => {
+      document.documentElement.requestFullscreen().then(() => document.exitFullscreen()).then(() => 'filled', String).then((said) => Object.assign(window, { filling: said }))
+    }, { once: true }))
+    await page.click('h1')
+    const filling = await (await page.waitForFunction(() => /** @type {any} */ (window).filling, { timeout: SLOW })).jsonValue()
+    const [chooser] = await Promise.all([page.waitForFileChooser(), page.click('#main')])
+    await chooser.accept([folder])
+    const app = await onShelf(v, `menu-${screen}-shelf`)
+    // The comics may still be coming, and with them their part of Settings.
+    await app.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length === 6, { timeout: SLOW })
+    await openSettings(app, 'general')
+    const sections = await app.$$eval('#settings [data-section]', (all) => all.filter((e) => !(/** @type {HTMLElement} */ (e).hidden)).map((e) => String(/** @type {HTMLElement} */ (e).dataset.section)))
+    // New versions come with the page: there is nothing to look for.
+    assert.deepEqual(sections, ['general', 'appearance', 'sound', 'reading', 'controls', 'support', 'about'])
+    const seen = []
+    for (const section of sections) {
+      await openSettings(app, section)
+      await page.screenshot({ path: join(SHOTS, `menu-${screen}-${section}.png`) })
+      // Each is used as what it is, and looked at after. What opens a window of its own comes after these.
+      const did = await app.evaluate(async (section) => {
+        const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms))
+        const place = () => /** @type {HTMLElement} */ (document.querySelector('#settings .set-place:not([hidden])'))
+        const out = /** @type {string[]} */ ([])
+        /** @param {HTMLElement} at */
+        const use = async (at) => {
+          for (const row of /** @type {HTMLElement[]} */ ([...at.querySelectorAll('[data-set]')])) {
+            if (!row.checkVisibility()) continue
+            const id = String(row.dataset.set)
+            // A browser fills the screen only for a real press.
+            if (id === 'full') { out.push('own full'); continue }
+            const buttons = /** @type {HTMLButtonElement[]} */ ([...row.querySelectorAll('[data-key]')])
+            const was = buttons.find((b) => b.getAttribute('aria-pressed') === 'true')
+            let works = true
+            if (buttons.length) {
+              for (const b of [...buttons.filter((b) => b !== was), was]) {
+                if (!b) { works = false; continue }
+                b.click()
+                await wait(id === 'language' ? 400 : 60)
+                works &&= b.getAttribute('aria-pressed') === 'true'
+              }
+            } else if (row.getAttribute('role') === 'switch') {
+              for (let n = 0; n < 2; n++) {
+                const on = row.getAttribute('aria-checked')
+                row.click()
+                await wait(60)
+                works &&= row.getAttribute('aria-checked') !== on
+              }
+            } else if (row.querySelector('input')) {
+              const input = /** @type {HTMLInputElement} */ (row.querySelector('input'))
+              const was = input.value
+              for (const to of [input.max, was]) {
+                input.value = to
+                input.dispatchEvent(new Event('input', { bubbles: true }))
+                await wait(60)
+                works &&= input.value === to && !input.disabled
+              }
+            } else if (row.querySelector('.steps')) {
+              const says = () => row.querySelector('.step-value')?.textContent
+              const was = says()
+              for (const [press, back] of [['.closer', '.farther'], ['.farther', '.closer']]) {
+                const b = /** @type {HTMLButtonElement} */ (row.querySelector(press))
+                if (b.disabled) continue
+                b.click()
+                await wait(60)
+                works &&= says() !== was
+                ;/** @type {HTMLButtonElement} */ (row.querySelector(back)).click()
+                await wait(60)
+              }
+            } else if (row instanceof HTMLAnchorElement) works = row.href.startsWith('https://')
+            else if (row.querySelector('.fact')) works = Boolean(row.querySelector('.fact')?.textContent)
+            else if (row.tagName !== 'BUTTON') works = Boolean(row.textContent?.trim())
+            else if (id === 'fine') {
+              row.click()
+              await wait(300)
+              await use(place())
+              ;/** @type {HTMLElement} */ (document.querySelector('#settings .set-back')).click()
+              await wait(300)
+              works = place().dataset.place === section
+            } else out.push(`own ${id}`)
+            out.push(`${works ? 'ok' : 'NO'} ${id}`)
+          }
+        }
+        await use(place())
+        return out
+      }, section)
+      seen.push(...did.map((d) => `${section}: ${d}`))
+      for (const id of did.filter((d) => d.startsWith('own ')).map((d) => d.slice(4))) {
+        await openSettings(app, section)
+        if (id === 'full') {
+          if (filling !== 'filled') {
+            await app.evaluate(() => {
+              document.documentElement.requestFullscreen = () => Element.prototype.requestFullscreen.call(document.documentElement).catch((error) => void Object.assign(window, { refused: `${document.fullscreenEnabled} ${error}` }))
+            })
+            await app.click('#settings [data-set="full"]')
+            const refused = await (await app.waitForFunction(() => /** @type {any} */ (window).refused, { timeout: SLOW })).jsonValue()
+            assert.equal(refused, `true ${filling}`, 'the shelf is refused what the page outside is not')
+            console.log(`full screen: this browser refuses it to the page outside too (${filling}); the shelf asks for it and may`)
+            continue
+          }
+          for (const on of [true, false]) {
+            await app.click('#settings [data-set="full"]')
+            await app.waitForFunction((on) => Boolean(document.fullscreenElement) === on && document.querySelector('#settings [data-set="full"]')?.getAttribute('aria-checked') === String(on), { timeout: SLOW }, on)
+          }
+          seen.push('appearance: ok full')
+          continue
+        }
+        await app.$eval(`#settings [data-set="${id}"]`, (e) => /** @type {HTMLElement} */ (e).click())
+        const shows = /** @type {Record<string, string>} */ ({ folders: '#music[open]', comicFolders: '#comics[open]', tutorial: '#tutorial, .tutorial' })[id]
+        if (id === 'report') assert.match(String(await app.evaluate(() => /** @type {any} */ (window).asked.at(-1))), /^https:\/\/github\.com\/icacerescai\/shelfworn\/issues\/new\?/)
+        else {
+          assert.ok(shows, `${id} is new, and nobody has said what it does here`)
+          await app.waitForSelector(shows, { visible: true, timeout: SLOW })
+          await page.screenshot({ path: join(SHOTS, `menu-${screen}-${id}.png`) })
+          await app.evaluate(() => { for (const e of document.querySelectorAll('dialog[open]')) /** @type {HTMLDialogElement} */ (e).close() })
+        }
+      }
+    }
+    console.log(seen.join('\n'))
+    assert.deepEqual(seen.filter((s) => s.includes(' NO ')), [], 'there is something in Settings that does nothing here')
+    quiet(v)
+    ok(`Settings, ${screen}: each of its ${seen.filter((s) => / ok /.test(s)).length} things does what it says`)
+  } catch (error) {
+    await page.screenshot({ path: join(SHOTS, `menu-${screen}-failed.png`) }).catch(() => {})
+    console.error(v.errors)
     throw error
   } finally {
     await v.close()

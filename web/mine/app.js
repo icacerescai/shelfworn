@@ -7,9 +7,11 @@ import { MINE } from './says.js'
 const { links } = support
 
 const around = /** @type {{ chooseFolder: () => Promise<{ path: string | null }>, forget: () => Promise<void> }} */ (/** @type {any} */ (parent))
-answerHere('/api/config', async () => ({ output: 'direct', away: false, library: true, comics: true, lyrics: true, about: { version: SHELFWORN_VERSION } }))
+// A page in a browser has others beside it: on a computer it keeps a third of the cases, some 9 MB each.
+answerHere('/api/config', async () => ({ cases: 24, output: 'direct', away: false, library: true, comics: true, lyrics: true, about: { version: SHELFWORN_VERSION } }))
 answerHere('/api/library/known', async () => ({ paths: [] }))
 answerHere('/api/library/choose', () => around.chooseFolder())
+Object.assign(window, { shelfworn: { version: SHELFWORN_VERSION } }) // for Settings, About
 await import('../../src/main.js')
 
 const text = () => MINE[/** @type {'en' | 'es'} */ (document.documentElement.lang)] ?? MINE.en
@@ -21,7 +23,7 @@ const make = (tag, how, ...children) => {
 }
 const made = make('a', { className: 'row-action', target: '_top' })
 const part = make('div', { className: 'in-app' })
-/** The way back to the made-up shelf, in the foot of the menu; and one quiet place in the help: the apps, and how to leave nothing here. */
+/** The way back to the made-up shelf, in the foot of the menu; and in Settings, About: the apps, and how to leave nothing here. */
 function write() {
   const t = text()
   Object.assign(made, { href: document.documentElement.lang === 'es' ? '/es/' : '/', textContent: t.made })
@@ -32,4 +34,4 @@ function write() {
 write()
 new MutationObserver(write).observe(document.documentElement, { attributeFilter: ['lang'] })
 document.querySelector('#menu .sheet-foot')?.append(made)
-document.getElementById('help')?.append(part)
+document.querySelector('#settings [data-place="about"]')?.append(part)

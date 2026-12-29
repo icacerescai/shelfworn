@@ -68,7 +68,7 @@ What is above holds for the app for Android too, with these differences:
 
 At `shelfworn.dev/mine/` you can open a folder of your own in the browser. The page reads the files there, on your device. It does not write in the folder, and it does not send the files, their names or their titles to shelfworn.dev or to any other site. The online lookups above are not made there. The site sees what any website sees when a page is opened: your address, the time, and which of the site's own files were asked for.
 
-What the page knows of your shelf is kept in that browser: the names of the folders, and in Chrome and Edge the means to ask for them again; the names, places and tags of your files; covers and the finished pictures of discs; where you left each volume, with small pictures of its pages; your settings; and the unpacked pages of large comics, up to 512 MiB in all. *Forget this shelf*, in the help, deletes all of it but the language. Clearing the site's data in the browser deletes it too. Neither touches your files.
+What the page knows of your shelf is kept in that browser: the names of the folders, and in Chrome and Edge the means to ask for them again; the names, places and tags of your files; covers and the finished pictures of discs; where you left each volume, with small pictures of its pages; your settings; and the unpacked pages of large comics, up to 512 MiB in all. *Forget this shelf*, in *Settings*, in *About*, deletes all of it but the language. Clearing the site's data in the browser deletes it too. Neither touches your files.
 
 ## This site and downloads
 
