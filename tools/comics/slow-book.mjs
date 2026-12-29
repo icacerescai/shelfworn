@@ -138,6 +138,29 @@ async function look(phone) {
         requestAnimationFrame(look)
       }
       look()
+      // The sign waits its time by a clock. With `late`, that time is up just after there is a page to read.
+      const clock = window.setTimeout
+      /** @type {Map<unknown, () => void>} */
+      const signs = new Map()
+      const set = (/** @type {() => void} */ then, /** @type {number | undefined} */ ms, /** @type {unknown[]} */ ...more) => {
+        const id = clock(then, w.late && ms === 400 ? 1e6 : ms, ...more)
+        if (w.late && ms === 400) {
+          signs.set(id, then)
+          w.caught++
+        }
+        return id
+      }
+      const clear = window.clearTimeout
+      Object.assign(window, { setTimeout: set, clearTimeout: (/** @type {number | undefined} */ id) => { signs.delete(id); clear(id) } })
+      new MutationObserver(() => {
+        if (!document.querySelector('.reader.open')) return
+        // A wait ends as the page comes, and not with the last picture without it.
+        if (w.stood) w.longest = Math.max(w.longest, performance.now() - w.stood)
+        w.stood = null
+        if (!w.late) return
+        w.late = false
+        clock(() => { for (const then of signs.values()) then() }, 0)
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] })
     })
 
     // --- One that opens fast ---------------------------------------------------------------------------------
@@ -150,6 +173,21 @@ async function look(phone) {
     const fast = await page.evaluate(() => { const { longest, flashed } = /** @type {any} */ (window); return { longest: Math.round(longest), flashed: Boolean(flashed) } })
     // On a machine where even this one takes long, it is right to say so.
     is(!fast.flashed || fast.longest >= 400, 'a book that opens fast does not flash that it is opening', fast)
+    await act('back')
+    await until("s.holds === 'hand' && s.out?.phase === 'held'")
+    await toShelf()
+    hold()
+    await take()
+    await wait(900)
+    await page.evaluate(() => Object.assign(window, { flashed: false, late: true, caught: 0 }))
+    await act('open')
+    await until("s.holds === 'reading'")
+    await wait(200)
+    letGo()
+    await until("document.querySelector('.reader.open')")
+    await wait(300)
+    const late = await page.evaluate(() => { const { flashed, caught } = /** @type {any} */ (window); return { flashed: Boolean(flashed), caught } })
+    is(!late.flashed && late.caught > 0, 'its time is up just after the page is there, and it does not come over it', late)
     // And here all of them work, or that nothing sounds below would say nothing.
     await clear()
     await page.keyboard.press('ArrowRight')
