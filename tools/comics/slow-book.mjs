@@ -205,13 +205,23 @@ async function look(phone) {
       await wait(60)
     }
     await until('!s.reader.moves')
-    const [bare, size] = [await page.evaluate(() => { const { ready, blank } = /** @type {any} */ (window).cds.comics.reader().state(); return { ready, blank } }), page.viewport()]
+    const size = page.viewport()
     const scale = Number(size?.deviceScaleFactor ?? 1)
     const middle = { left: Math.round(Number(size?.width) * scale * 0.7), top: Math.round(Number(size?.height) * scale * 0.5), width: 4, height: 4 }
-    // Cut first and measured after: `stats` looks at the whole of what it is given.
-    const at70 = await sharp(await sharp(await page.screenshot()).extract(middle).toBuffer()).stats()
-    const light = Math.round(at70.channels[0].mean)
-    is(!bare.ready && bare.blank > blank && light > 110, 'a page that is not there yet is paper, and not a hole in the book', { ...bare, light })
+    const theme = await page.evaluate(() => /** @type {any} */ (window).cds.theme.get())
+    /** @type {Record<string, number>} */
+    const light = {}
+    for (const at of ['dark', 'light']) {
+      await page.evaluate((at) => /** @type {any} */ (window).cds.theme.set(at), at)
+      await wait(700)
+      const picture = await page.screenshot({ path: `${shots}/${phone ? 'phone' : 'pc'}-paper-${at}.png` })
+      // Cut first and measured after: `stats` looks at the whole of what it is given.
+      const at70 = await sharp(await sharp(picture).extract(middle).toBuffer()).stats()
+      light[at] = Math.round(at70.channels[0].mean)
+    }
+    const bare = await page.evaluate(() => { const { ready, blank } = /** @type {any} */ (window).cds.comics.reader().state(); return { ready, blank } })
+    await page.evaluate((theme) => /** @type {any} */ (window).cds.theme.set(theme), theme)
+    is(!bare.ready && bare.blank > blank && Object.values(light).every((light) => light > 110), 'a page that is not there yet is paper in both themes, and not a hole in the book', { ...bare, light })
     await page.evaluate(() => /** @type {any} */ (window).all())
     await until('s.reader.ready')
     await page.keyboard.press('Home')
