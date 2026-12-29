@@ -1363,7 +1363,9 @@ function step(/** @type {number} */ dt) {
   c.pitch = Math.max(-1.35, Math.min(1.35, c.pitch))
   if (c.list) {
     const lights = lightList(c.list, c.album.id, dt)
-    const slides = c.list.slide.step(dt)
+    const was = c.list.slide.at
+    // Its last step too: what is under the mouse is another line, and there is one more picture to light it in.
+    const slides = c.list.slide.step(dt) || c.list.slide.at !== was
     if (slides && pointer === 'mouse' && !keyboard.used && !hand.down) reachFor(trackUnder(mouse.x, mouse.y))
     // Of a case that is still only the letters are drawn again, where they go on the finished picture.
     letters = lights || slides
