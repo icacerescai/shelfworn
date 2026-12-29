@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { onMain, passed } from '../tools/checked-on-main.mjs'
+import { NOT_ON_MAIN, onMain, passed } from '../tools/checked-on-main.mjs'
 import { PARTS } from '../tools/page-checks.mjs'
 
 const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
@@ -43,6 +43,23 @@ test('and only when the whole of it passed', () => {
   for (const conclusion of ['failure', 'skipped', 'cancelled', null]) assert.ok(!passed(run, [...jobs, { name: 'page', conclusion }], 4), String(conclusion))
   assert.ok(!passed(run, jobs.slice(0, 2), 2), 'apk did not run')
   assert.ok(!passed(run, [], 0))
+})
+
+test('what never runs on main is not missed there, and nothing else is let go', () => {
+  // The run of main that 0.5.2 was made of: 35 passed and these three were skipped, and it was taken for a no.
+  const byHand = ['android / folder', 'android / folder-11', 'android / qa'].map((name) => ({ name, conclusion: 'skipped' }))
+  assert.ok(passed(run, [...jobs, ...byHand], 6))
+  assert.ok(!passed(run, [...jobs, ...byHand, { name: 'android / inside', conclusion: 'skipped' }], 7))
+  assert.ok(!passed(run, [...jobs, { name: 'android / qa', conclusion: 'failure' }], 4), 'one that did run has to pass')
+  // Each one is there, and what it waits for never happens in a push to main.
+  const [check, android] = ['check', 'android'].map((name) => read(`.github/workflows/${name}.yml`))
+  const when = (/** @type {string} */ yml, /** @type {string} */ job) => new RegExp(`^ {2}${job}:\\n(?: {4}.*\\n)*? {4}if: (.+)$`, 'm').exec(yml)?.[1] ?? ''
+  for (const name of NOT_ON_MAIN) {
+    const [, job] = /^android \/ (.+)$/.exec(name) ?? []
+    if (job) assert.match(when(android, job), /^\$\{\{ inputs\.(folder|qa) \}\}$/, name)
+    else assert.match(when(check, name), /^github\.event_name == 'pull_request' && |^needs\.trial-gate\.result == 'success'$/, name)
+  }
+  assert.doesNotMatch(/^ {2}android:\n(?: {4}.*\n)+/m.exec(check)?.[0] ?? 'with:', /with:/, 'they are asked for by nobody there')
 })
 
 test('no release without the checks: run on the tag, or already passed on main', () => {
