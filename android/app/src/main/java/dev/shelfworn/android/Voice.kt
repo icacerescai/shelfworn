@@ -90,8 +90,7 @@ class Voice(private val outRate: Int) {
     private class Start(val window: PcmWindow, val at: Double) : Order
     private object Grab : Order
     private class Turn(val by: Double, val at: Double) : Order
-    private class Release(val still: Boolean) : Order
-    private class Nudge(val by: Double) : Order
+    private class Release(val still: Boolean, val rate: Double) : Order
     private class Fade(val to: Float, val seconds: Double) : Order
     private class Leave(val at: Double, val seconds: Double, val within: Double) : Order
 
@@ -101,10 +100,8 @@ class Voice(private val outRate: Int) {
     fun grab() { orders.add(Grab) }
     /** Seconds of music, signed, and when the hand did it, in milliseconds of any clock. */
     fun turn(by: Double, at: Double) { orders.add(Turn(by, at)) }
-    /** `still`: it is not thrown, however fast it went. */
-    fun release(still: Boolean = false) { orders.add(Release(still)) }
-    /** Moves by these seconds without anybody noticing: a little faster or slower for a while. */
-    fun nudge(by: Double) { orders.add(Nudge(by)) }
+    /** `still`: it is not thrown, however fast it went. `rate`: how fast the hand went, or else it goes on as fast as it goes at that moment. */
+    fun release(still: Boolean = false, rate: Double = Double.NaN) { orders.add(Release(still, rate)) }
     fun fade(to: Float, seconds: Double) { orders.add(Fade(to, seconds)) }
     /** Goes silent when it comes to this frame, or after `within` seconds if it does not: something else sounds by then. */
     fun leave(frame: Double, seconds: Double, within: Double) { orders.add(Leave(frame, seconds, within)) }
@@ -113,7 +110,7 @@ class Voice(private val outRate: Int) {
     @Volatile var position = 0.0; private set
     /** Music per second: 1 is normal, 0 is still, less is backwards. */
     @Volatile var rate = 0.0; private set
-    /** Let go, back at normal speed, and with no nudge pending. */
+    /** Let go, and back at normal speed. */
     @Volatile var steady = false; private set
     @Volatile var silent = true; private set
 
@@ -128,6 +125,7 @@ class Voice(private val outRate: Int) {
     private var cursor = 0.0    // on its way there, at an even pace; `place` follows it closely
     private var pace = 0.0
     private var tail = 0
+    private var thrown = Double.NaN // how fast it is to go before the motor takes over
     private var lastTurn = Double.NaN
     private var open = 0.0      // shut under a still hand
     private var level = 0f
@@ -135,12 +133,10 @@ class Voice(private val outRate: Int) {
     private var levelStep = 0f
     private var leaving = Double.POSITIVE_INFINITY
     private var latest = Long.MAX_VALUE
-    private var owed = 0.0
     private val follow = 1 - exp(-1 / (0.003 * outRate))
     private val shutting = 1 / (0.003 * outRate)
     private val coast = 1 - exp(-1 / (COAST * outRate))
     private val catch = 1 - exp(-1 / (CATCH * outRate))
-    private val nudging = 1 - exp(-1 / (0.05 * outRate))
 
     /**
      * What was ordered, and the frame it is for. In a long block come several moves of the hand at once: each keeps its distance
@@ -200,9 +196,13 @@ class Voice(private val outRate: Int) {
                         // It stays under the hand, where it is, until it has stopped.
                         target = cursor
                         tail = -(0.018 * outRate).toInt()
+                    } else if (!order.rate.isNaN()) {
+                        // Its moves come in bursts: at this moment the needle may be racing after one, or waiting for the next.
+                        target = cursor
+                        tail = 0
+                        thrown = order.rate.coerceIn(-MOST, MOST)
                     }
                 }
-                is Nudge -> owed = order.by * outRate * step
                 is Fade -> { levelTo = order.to; levelStep = (1 / (order.seconds * outRate)).toFloat(); leaving = Double.POSITIVE_INFINITY }
                 is Leave -> { leaving = order.at; levelStep = (1 / (order.seconds * outRate)).toFloat(); latest = frame + (order.within * outRate).toLong() }
             }
@@ -211,8 +211,8 @@ class Voice(private val outRate: Int) {
     private fun takeHold() {
         held = true
         free = false
-        owed = 0.0
         tail = 0
+        thrown = Double.NaN
         pace = 0.0
         lastTurn = Double.NaN
         cursor = place
@@ -238,30 +238,29 @@ class Voice(private val outRate: Int) {
         for (i in 0 until frames) {
             if (late.isNotEmpty()) obey(clock + i, low, high)
             read(music, place, speed * step, open * level / 32768, out, i * 2)
-            var extra = 0.0
             if (held || tail != 0) {
                 cursor += (target - cursor).coerceIn(-pace, pace)
                 if (tail < 0) tail++ else if (tail > 0) tail = if (cursor == target) 0 else tail - 1
                 speed = follow * (cursor - place) / step
                 if (abs(speed) < 1e-6 && cursor == target) speed = 0.0
+            } else if (!thrown.isNaN()) {
+                speed += (thrown - speed) * follow
+                if (abs(thrown - speed) < 0.02) thrown = Double.NaN
             } else if (!free) {
                 speed += (1 - speed) * (if (speed < CAUGHT_BACK || speed > CAUGHT_ON) coast else catch)
                 if (speed < 0) speed = max(speed, (low - place) * follow / step)
                 if (abs(1 - speed) < 0.0005) { speed = 1.0; free = true }
-            } else if (owed != 0.0) {
-                extra = (owed * nudging).coerceIn(-NUDGE * step, NUDGE * step)
-                if (abs(owed) < 0.02) { extra = owed; owed = 0.0 } else owed -= extra
             }
             val stopping = abs(speed) < 0.02 || (if (speed < 0) place - low else high - place) <= abs(speed) * step / shutting
             open = (open + if (stopping) -shutting else shutting).coerceIn(0.0, 1.0)
-            place = (place + speed * step + extra).coerceIn(low, high)
+            place = (place + speed * step).coerceIn(low, high)
             if (place >= leaving || (clock + i >= latest && leaving < Double.POSITIVE_INFINITY)) { levelTo = 0f; leaving = Double.POSITIVE_INFINITY }
             if (level != levelTo) level = if (level < levelTo) min(levelTo, level + levelStep) else max(levelTo, level - levelStep)
         }
         clock += frames
         position = place
         rate = speed
-        steady = free && owed == 0.0
+        steady = free
     }
 
     /** Between samples, with what would fold back taken out when it goes fast: as src/players/scratch-sample.js. */
@@ -291,7 +290,6 @@ class Voice(private val outRate: Int) {
         const val CATCH = 0.075
         private const val CAUGHT_BACK = -0.25
         private const val CAUGHT_ON = 1.6
-        private const val NUDGE = 0.015
         const val RADIUS = 12
         private const val FINE = 512
         const val EDGE = 1024L

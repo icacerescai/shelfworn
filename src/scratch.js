@@ -45,11 +45,11 @@ export function bindScratch(canvas, player, now, hooks) {
   /** Whether the disc is for the hand there. A finger is not as fine as the ring round it, and takes that from its inner side too. @param {PointerEvent} e @param {ReturnType<typeof point>} hit */
   const takes = (e, hit) => hit !== null && hit.radius >= HUB_RADIUS && hit.radius < 1 && !(e.pointerType === 'touch' && hit.near)
 
-  /** Only a hand that lifts throws the disc. @param {boolean} [flick] */
-  function drop(flick = false) {
+  /** Only a hand that lifts throws the disc, as fast as it went then: a page that is busy may hear of it later. @param {number} [lifted] when it did */
+  function drop(lifted) {
     if (!held) return
     held = null
-    table.release(performance.now(), { flick })
+    table.release(lifted ?? performance.now(), { flick: lifted !== undefined })
     canvas.classList.remove('dragging')
     hooks.wake()
   }
@@ -101,7 +101,7 @@ export function bindScratch(canvas, player, now, hooks) {
       canvas.addEventListener(event, (e) => {
         if (e.pointerId !== held?.pointerId) return
         e.stopImmediatePropagation()
-        drop(event === 'pointerup')
+        drop(event === 'pointerup' ? e.timeStamp : undefined)
         if (event === 'pointerup' && !moved && start && e.timeStamp - start.timeStamp < tapOf(e).long && now.playing && player.position()?.session === session) hooks.tap()
       }, true)
     }

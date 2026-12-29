@@ -25,10 +25,11 @@ export const GRAB_DEADBAND = 0.006
 export const JITTER_RAD = 0.0035
 /** Exponential time constant for smoothing reported hand angular velocity (seconds). */
 export const TAU_VEL = 0.018
-/** Rolling sample window used to measure release flick velocity (ms). */
+/** Half of how long the hand may rest and still be in the same stroke (ms). */
 export const VEL_WINDOW_MS = 45
-/** Idle time before lift where flick starts tapering (ms) and drops to 0 (ms). */
-export const RELEASE_TAPER_MS = 20
+/** How long before the lift its speed is measured (ms). */
+export const RELEASE_WINDOW_MS = 60
+/** Rest before the lift from which the disc is not thrown (ms). */
 export const RELEASE_STILL_MS = 50
 /** Normalized disc radii (0 = centre, 1 = outer rim). */
 export const CENTRE_SHIELD = 0.06
@@ -228,7 +229,7 @@ export function createReversalHaptics({ vibrate = null, still = () => false } = 
  * @typedef {{
  *   grab?: () => void,
  *   turn?: (deltaSeconds: number, atMilliseconds: number) => void,
- *   release?: (still?: boolean) => void
+ *   release?: (still: boolean, rate: number) => void
  * }} DeckContract
  * @typedef {{
  *   playing?: boolean,
@@ -298,23 +299,24 @@ export function createTurntable(options = {}) {
   const clampSpeed = (/** @type {number} */ w) => Math.max(-maxSpeed, Math.min(maxSpeed, w))
   const targetSpeed = () => (playing ? nominalSpeed : 0)
 
-  /** Measures release angular velocity from the recent sample window, tapering to 0 after a pause. @param {number} atMs */
+  /**
+   * How fast the hand went as it lifted, or 0 if it had stopped. A telephone puts several places of a finger in one event, with
+   * the time of the first and the last place: that place is of a moment before the next event, or before the lift.
+   * @param {number} atMs
+   */
   function releaseVelocity(atMs) {
     if (!locked || samples.length < 2) return 0
-    const idle = Math.max(0, atMs - lastMoveMs)
-    if (idle >= RELEASE_STILL_MS) return 0
-    const taper = idle <= RELEASE_TAPER_MS ? 1 : 1 - (idle - RELEASE_TAPER_MS) / (RELEASE_STILL_MS - RELEASE_TAPER_MS)
-    const last = samples[samples.length - 1]
-    const cutoff = last.time - VEL_WINDOW_MS
-    let first = samples[0]
-    for (let i = samples.length - 2; i >= 0; i--) {
-      first = samples[i]
-      if (samples[i].time <= cutoff) break
-    }
-    const spanSec = (last.time - first.time) / 1000
-    if (spanSec < 0.002) return clampSpeed(speed * taper)
-    const winSpeed = (last.angle - first.angle) / spanSec
-    return clampSpeed(winSpeed * taper)
+    const last = samples.length - 1
+    let longest = 0
+    let i = last
+    do {
+      i--
+      longest = Math.max(longest, samples[i + 1].time - samples[i].time)
+    } while (i > 0 && atMs - samples[i + 1].time < RELEASE_WINDOW_MS)
+    // With events that far apart, that long without one is no rest yet.
+    if (atMs - lastMoveMs >= Math.max(RELEASE_STILL_MS, 1.5 * longest)) return 0
+    const seconds = (atMs - samples[i + 1].time) / 1000
+    return clampSpeed(seconds < 0.002 ? speed : (samples[last].angle - samples[i].angle) / seconds)
   }
 
   /** @returns {TurntableState['phase']} */
@@ -434,6 +436,7 @@ export function createTurntable(options = {}) {
    */
   function release(atMs, { flick = true } = {}) {
     if (!grabbing) return state()
+    const thrown = flick && locked
     if (flick) {
       if (locked) speed = releaseVelocity(atMs)
     } else if (locked) {
@@ -443,7 +446,7 @@ export function createTurntable(options = {}) {
     locked = false
     samples = []
     haptics.onRelease()
-    deck?.release?.(!flick)
+    deck?.release?.(!flick, thrown ? speed / nominalSpeed : 0)
     return state()
   }
 
