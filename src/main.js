@@ -2259,7 +2259,7 @@ function say(text, ms) {
   notices.say(text, ms)
 }
 /** Troubles of the player that are over once music sounds again. */
-const OVER_WHEN_IT_SOUNDS = ['away_wait', 'closed', 'bside_closed', 'no_tracks', 'failed', 'silent'] // `silent`: the website's samples with no music
+const OVER_WHEN_IT_SOUNDS = ['away_wait', 'closed', 'bside_closed', 'no_tracks', 'failed', 'silent', 'sound_lost'] // `silent`: the website's samples with no music
 
 /** Of the last track that did not sound: no name, only what kind of file it is. @type {{ reason: string, codec: string } | null} */
 let lastTrouble = null
