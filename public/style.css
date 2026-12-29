@@ -1,4 +1,6 @@
 @font-face { font-family: "Schibsted Grotesk"; src: url("font/schibsted-grotesk.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+/* And the letters of Polish, Turkish and the like, which only come for a name that has them: the same ones as in src/lettering.js. */
+@font-face { font-family: "Schibsted Grotesk"; src: url("font/schibsted-grotesk-latin-ext.woff2") format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+0100-017E,U+018F,U+0192,U+019D,U+01CD-01CE,U+01E6-01E7,U+01EA-01EB,U+01FA-01FF,U+0218-021B,U+0232-0233,U+0237,U+0259,U+0272,U+02BB-02BC,U+02C6-02C7,U+1E80-1E85,U+1E9E,U+1EA0-1EA1,U+1EB8-1EB9,U+1EBC-1EBD,U+1ECA-1ECD,U+1EE4-1EE5,U+1EF2-1EF3,U+1EF8-1EF9; }
 /* The brand: cream is what is read, ash what matters less, and pink is little and says "this one". */
 /* How long things of the page take, and how: all of it is here, as that of the shelf is in src/spring.js. What comes takes
    `--comes`, what goes is out of the way sooner, a sheet slides, and what is pressed answers at once and lets go softly. */

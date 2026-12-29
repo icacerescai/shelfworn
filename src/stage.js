@@ -18,7 +18,7 @@ import { inksOf } from './inks.js'
 import { CREAM, isLight, lit, onTheme, themed } from './theme.js'
 import { onItsSide, PRINT } from './tracklist.js'
 import { createHaste, createWaking, SOON } from './waking.js'
-import { DOUBLE_SPINE, showDiscGauge, showFrontSpineLabel, showSideSpineLabel } from './case-display.js'
+import { DOUBLE_SPINE, showDiscGauge, showFrontSpineLabel, showSideSpineLabel, SIDE_SPINE } from './case-display.js'
 
 /** Where the disc lies in the model, in centimetres (blender/case.py). */
 const DISC = new Vector2(0.73, 0)
@@ -963,7 +963,7 @@ export async function createStage(canvas, { light: modest = () => false, phone =
     frontPaper.uniforms.uBlank.value = showFrontSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
     sidePaper.uniforms.uBlank.value = showSideSpineLabel(Boolean(c.skin.front), sideFacing) ? 0 : 2
     // The double case is deeper, and its paper as much wider: the lettering is as large as on the single case.
-    sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : 1
+    sidePaper.uniforms.uWide.value = c.double ? DOUBLE_SPINE : SIDE_SPINE
     shared.uSpin.value = twin ? c.spin2 ?? 0 : c.spin
     bare.uniforms.uCard.value = c.skin.front ? 1 : 0
     const solidsScene = worn && model.worn ? (close ? model.worn.solids : model.worn.shelfSolids) : model.solids
