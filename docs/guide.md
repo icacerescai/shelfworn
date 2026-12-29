@@ -2,7 +2,7 @@
 
 ## Get it
 
-For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bits. Nothing else: no account, no administrator.
+For Android, see [below](#on-android). On a PC you need Windows 10 or 11, 64 bits. It installs without administrator rights.
 
 1. [Download the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) and open it.
 2. **The installer is not signed**, so Windows may say *“Windows protected your PC”*. Choose **More info**, and then **Run anyway** if you trust the download.
@@ -138,10 +138,9 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | L3 R3 / left and right stick buttons | Zoom out, zoom in |
 | Right stick | Turn the case; when zoomed, move the picture |
 
-## Your files stay yours
+## Your files and your connection
 
-- It never changes, moves or renames your music.
-- It reports nothing to anybody.
+- It reads your music without changing, moving or renaming it.
 - What it knows of your discs is kept in `%LOCALAPPDATA%\Shelfworn`. With the portable, `Shelfworn-Portable.exe`, it is in `Shelfworn-data`, beside that file, and goes away if you delete that folder. The next time it opens at once, and reads only what changed.
 
 **What it looks for on the internet, if you want.** On a new installation it is off until you turn it on in *Music folders*; when upgrading from 0.1.0, Shelfworn asks before making any online lookup. Then it goes through the whole collection by itself, and through each disc you add later: what you are looking at or playing first, then names and covers, then the art of the discs, then lyrics. It asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for the track names, year and front cover a disc does not have, and for the art printed on each CD, which the *Classic* skin shows (checking other CD editions in the same MusicBrainz release group when the matched edition has none). It goes at the pace those services ask for, so a collection of 45 albums takes some 10 to 25 minutes. With no connection it waits, and goes on when there is one; closing Shelfworn half way loses nothing. *Music folders* says what is left. The privacy policy describes what each request can contain. It uses the answer only when it is sure which disc it is. The same switch also looks for lyrics, with [LRCLIB](https://lrclib.net), but only for a track that has none in its file or in an .lrc beside it: it says the artist, the title, the album and the length of that track. Synced lyrics work like an .lrc. It never replaces what you have, and does not write it in your files. You can switch it off again there. [Privacy](privacy.md). Once a day at most, Shelfworn asks GitHub whether there is a newer version, unless you turn that off in *Settings*, in *Updates*.

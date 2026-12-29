@@ -2,11 +2,11 @@
 
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Cinco archivos de música y cómics se convierten, uno tras otro, en CD, un cómic y un manga."></picture></h1>
 
-<p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app gratis para Windows y Android que convierte tus archivos de música, cómics y libros en un estante 3D de discos y libros que podés agarrar, escuchar y leer. Con una carpeta alcanza para empezar.</p>
+<p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app para Windows y Android que convierte tus archivos de música, cómics y libros en un estante 3D de discos y libros que podés agarrar, escuchar y leer. Con una carpeta alcanza para empezar.</p>
 
 <p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
 
-<p align="center"><sub>Shelfworn es gratis. Si te acompaña, <a href="https://shelfworn-shop.fourthwall.com/">podés apoyarla</a>.</sub></p>
+<p align="center"><sub>Si te acompaña, <a href="https://shelfworn-shop.fourthwall.com/">podés apoyarla</a>.</sub></p>
 
 ## 1. Sacá uno
 
@@ -71,9 +71,9 @@ Conectá un gamepad y funciona: no hay nada que configurar. Options abre el men�
 
 **Android.** [Descargá Shelfworn-Android.apk](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) en tu teléfono, con Android 8 o posterior, y abrilo. Si Android pregunta, permití que tu navegador instale apps. Por ahora se probó en pocos teléfonos reales. [Detalles de instalación](docs/guide.es.md#en-android).
 
-## Tus archivos siguen siendo tuyos
+## Tus archivos y tu conexión
 
-Tus archivos de música, cómics y libros nunca se modifican ni se suben; las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
+Shelfworn lee tus archivos en tu dispositivo, sin modificarlos. Las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
 
 ## Qué reproduce y abre
 

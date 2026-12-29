@@ -2,7 +2,7 @@
 
 ## Cómo conseguirlo
 
-Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u 11, de 64 bits. Nada más: ni cuenta ni administrador.
+Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u 11, de 64 bits. Se instala sin permisos de administrador.
 
 1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
 2. **El instalador no tiene firma**, así que Windows puede decir *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas** si confiás en la descarga.
@@ -138,10 +138,9 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | L3 R3 / botones de las palancas | Alejar, acercar |
 | Palanca derecha | Girar la caja; con zoom, mover la imagen |
 
-## Tus archivos siguen siendo tuyos
+## Tus archivos y tu conexión
 
-- Nunca cambia, mueve ni renombra tu música.
-- No le informa nada a nadie.
+- Lee tu música sin cambiarla, moverla ni renombrarla.
 - Lo que sabe de tus discos se guarda en `%LOCALAPPDATA%\Shelfworn`. Con el portable, `Shelfworn-Portable.exe`, está en `Shelfworn-data`, al lado de ese archivo, y se va si borrás esa carpeta. La próxima vez abre enseguida, y lee solo lo que cambió.
 
 **Qué busca en internet, si querés.** En una instalación nueva viene apagado hasta que lo actives en *Carpetas de música*; al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Entonces recorre toda la colección por su cuenta, y cada disco que agregues después: primero lo que estás mirando o escuchando, después los nombres y las tapas, después el arte de los discos y al final las letras. Les pregunta a [MusicBrainz](https://musicbrainz.org) y a [Cover Art Archive](https://coverartarchive.org) por los nombres de los temas, el año y la tapa que le falten a un disco, y por el arte impreso en cada CD, que se ve con el aspecto *Clásica* (consultando otras ediciones en CD del mismo grupo de lanzamientos de MusicBrainz si la edición encontrada no tiene uno). Va al ritmo que piden esos servicios, así que una colección de 45 álbumes lleva entre 10 y 25 minutos. Si no hay conexión, espera y sigue cuando la haya; si cerrás Shelfworn a la mitad, no se pierde nada. *Carpetas de música* dice cuánto falta. La política de privacidad describe lo que puede contener cada consulta. Usa la respuesta solo cuando está seguro de qué disco es. El mismo interruptor busca también letras, en [LRCLIB](https://lrclib.net), pero solo para un tema que no las tiene en su archivo ni en un .lrc al lado: dice el artista, el título, el álbum y la duración de ese tema. Las letras con tiempos andan como un .lrc. Nunca reemplaza lo que tenés, y no lo escribe en tus archivos. Podés apagarlo ahí mismo. [Privacidad](privacy.md). Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*.
