@@ -79,6 +79,8 @@ try {
           await page.click(SHOW_CHOSEN)
         }
         await comicsCome(page, `${where}: ${name}`, 21)
+        // One of them cannot be read, so the page of the folders stays to say so: the person closes Settings.
+        await page.evaluate(() => { if (/** @type {HTMLDialogElement} */ (document.getElementById('settings')).open) /** @type {HTMLElement} */ (document.querySelector('#settings .set-close')).click() })
         await page.evaluate((to) => /** @type {any} */ (window).cds.showCollection(to), to)
         await until(`cds.collection === '${to}' && cds.comics.state().coming > 0 && window.asked > 0`)
         if (then === 'disc') {

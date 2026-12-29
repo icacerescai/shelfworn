@@ -7,7 +7,7 @@ import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
 import { plugPad, pulsePad, unplugPad } from './pad.mjs'
 
-const { page, close } = await openPage({ width: 1366, height: 768, gpu: false, collection: /** @type {any} */ (pretendCollection(12)), query: 'auto', open: true })
+const { page, close } = await openPage({ width: 1366, height: 480, gpu: false, collection: /** @type {any} */ (pretendCollection(12)), query: 'auto', open: true })
 try {
   await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
   await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
@@ -16,6 +16,7 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 400))
   const initial = await page.$eval('#help', (e) => ({ top: e.getBoundingClientRect().top, scroll: e.scrollTop }))
   assert.ok(initial.top >= 0 && initial.scroll === 0, `the top of the list is cut: ${JSON.stringify(initial)}`)
+  // Lower than the list is long: at 768 all of it is seen at once.
   await page.keyboard.press('PageDown')
   await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('help')).scrollTop > 0, { timeout: 3000 }).catch(() => assert.fail('the keyboard cannot read below the window'))
   await page.$eval('#help', (e) => { e.scrollTop = 0 })

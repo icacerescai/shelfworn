@@ -519,7 +519,7 @@ try {
   })
   await page.waitForSelector('#music[open] #online')
   await page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('online')).click())
-  await page.waitForFunction(() => document.getElementById('asking')?.textContent?.startsWith('Esperando conexión'), { timeout: 15000 })
+  await page.waitForFunction(() => document.getElementById('asking')?.textContent?.startsWith('Sin conexión'), { timeout: 15000 })
   // The library's clock is stopped, so no rest of its own ends: only Android's word can set it going, however slow the machine is.
   const keeper = page.workers().find((worker) => new URL(worker.url()).pathname === '/library.js')
   assert.ok(keeper, 'the library has no worker')

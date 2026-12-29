@@ -380,6 +380,7 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings::backdrop { background: rgb(var(--veil) / 0.3); }
 #settings svg { flex: none; width: 1.25em; height: 1.25em; }
 #settings :focus-visible, body.controller-connected #settings :is(button, input, a):focus { outline: 2px solid var(--cream); outline-offset: -2px; }
+#settings dialog:focus-visible { outline: none; } /* a page of it: what is in it has the keys */
 #settings :is(h1, h2, h3, p) { margin: 0; text-align: left; letter-spacing: 0; }
 
 #settings .set-list { overflow-y: auto; overscroll-behavior: contain; padding: 0.9em 0.7em; background: rgb(var(--shade) / calc(0.22 * var(--deep))); border-right: 1px solid var(--line); scrollbar-width: none; }

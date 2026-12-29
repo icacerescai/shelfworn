@@ -427,7 +427,7 @@ try {
       await until(async () => (await troubles()).every((trouble) => trouble === 'closed'), 'both to say it')
       assert.deepEqual([await knows(), await comicsRead()], [known, comics], 'without the permission it forgot something')
       await page(() => { const w = /** @type {any} */ (window); void w.cds.player.play(w.cds.albums.find((/** @type {any} */ a) => a.artist === '000 Device').id) })
-      await until(async () => /La canción sigue ahí/.test((await note()).says ?? ''), 'why the song does not sound')
+      await until(async () => /Android ya no deja leer su carpeta/.test((await note()).says ?? ''), 'why the song does not sound')
       await shot('04c-no-permission-song')
       await tap(await middle('#note-act'))
       await tapOn(/^use this folder$/i) // it opened at the folder itself
