@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import sharp from 'sharp'
 import { serve } from '../web/tools/serve.mjs'
 
 const { links } = JSON.parse(await readFile(new URL('../web/data/support.json', import.meta.url), 'utf8'))
@@ -43,7 +44,20 @@ test('built search pages expose localized content, metadata and crawlable links'
       assert.ok(image)
       assert.ok((await readFile(new URL(`../web/dist${image}`, import.meta.url))).length > 0)
       assert.ok(html.includes(path === '/' ? 'Your collection, back on the shelf' : 'Tu colección, de vuelta en el estante'))
+      assert.ok(html.includes('<a class="act" href="/discord/">Discord</a>'))
     }
+    const invitation = await (await fetch(`${origin}/discord/`)).text()
+    const to = 'https://discord.gg/RUcyUeeeKd'
+    assert.ok(invitation.includes(`<meta http-equiv="refresh" content="0; url=${to}" />`))
+    assert.ok(invitation.includes(`<a href="${to}">`))
+    assert.ok(!invitation.includes('<script'))
+    assert.ok(invitation.includes('<title>The Shelfworn Discord</title>'))
+    for (const [name, value] of [['property="og:title"', 'The Shelfworn Discord'], ['property="og:description"', 'New versions first, and a say in the next one.'], ['property="og:url"', 'https://shelfworn.dev/discord/'], ['name="twitter:card"', 'summary_large_image']]) assert.ok(invitation.includes(`<meta ${name} content="${value}" />`), name)
+    const cards = [...invitation.matchAll(/(?:og|twitter):image" content="https:\/\/shelfworn\.dev(\/static\/discord\.[A-Z0-9]{8}\.jpg)"/g)].map(([, at]) => at)
+    assert.equal(cards.length, 2)
+    assert.equal(cards[0], cards[1])
+    const { width, height, format } = await sharp(Buffer.from(await (await fetch(`${origin}${cards[0]}`)).arrayBuffer())).metadata()
+    assert.deepEqual({ width, height, format }, { width: 1200, height: 630, format: 'jpeg' })
   } finally {
     server.closeAllConnections()
     await new Promise((resolve) => server.close(resolve))
