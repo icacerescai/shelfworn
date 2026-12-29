@@ -18,7 +18,7 @@ export const ENDLESS = 72
 /**
  * @template {import('./order.js').Named} T @param {T[]} albums @param {import('./order.js').Order} first
  * @param {boolean} [once] each is seen once: a row that is not long enough to go round has two ends
- * @param {(id: string) => number} [used] when each was last used: it is asked as a row is put in order, and not again until the next
+ * @param {(id: string, by: import('./order.js').Order) => number} [used] what each is worth in an order by use: it is asked as a row is put in order, and not again until the next
  */
 export function createRows(albums, first, once = false, used = () => 0) {
   const n = albums.length

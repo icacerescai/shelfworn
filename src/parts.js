@@ -19,8 +19,6 @@ const ICONS = {
   closer: 'M12 6v12M6 12h12', farther: 'M6 12h12',
   normal: 'M5 8V5h3M16 5h3v3M19 16v3h-3M8 19H5v-3M9.5 9.5h5v5h-5z',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', small: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
-  first: 'M19 6l-7 6 7 6M12 12H20M6 5v14', groupBefore: 'M17 6l-6 6 6 6M10 6l-6 6 6 6',
-  groupAfter: 'M7 6l6 6-6 6M14 6l6 6-6 6', last: 'M5 6l7 6-7 6M12 12H4M18 5v14',
   quit: 'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
