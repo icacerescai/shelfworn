@@ -392,7 +392,7 @@ class MainActivity : ComponentActivity() {
                 "ready" -> { player(); deck()?.ready(data.getBoolean("on")); latency?.compare(web); reply(proxy, id, JSONObject()) }
                 "grab" -> { player(); latency?.grab(); if (deck()?.grab() == true) reply(proxy, id, JSONObject()) else fail(proxy, id, "failed") }
                 "turn" -> { val by = data.getDouble("by"); val at = data.getDouble("at"); require(by.isFinite() && at.isFinite()); deck()?.turn(by, at); latency?.turn(at, deck()?.output); reply(proxy, id, JSONObject()) }
-                "release" -> { deck()?.release(data.optBoolean("still")); latency?.release(); reply(proxy, id, JSONObject()) }
+                "release" -> { deck()?.release(data.optBoolean("still"), data.optDouble("rate")); latency?.release(); reply(proxy, id, JSONObject()) }
                 "volume" -> { val level = data.getDouble("level"); require(level in 0.0..1.0); val audio = getSystemService(AUDIO_SERVICE) as AudioManager; audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0); reply(proxy, id, JSONObject()); emit(JSONObject().put("event", "volume").put("level", volume())) }
                 "open" -> { val url = data.getString("url"); require(opensOutside(url)); startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); reply(proxy, id, JSONObject()) }
                 "theme" -> { choose(data.getString("theme")); reply(proxy, id, JSONObject()) }

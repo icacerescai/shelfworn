@@ -117,11 +117,15 @@ export const PARTS = {
     'node tools/comics/print.mjs',
     // The one the keys are on is lit along its edge, and with the mouse it is as it was.
     'node tools/comics/lit.mjs',
-    'node tools/comics/soft.mjs light soft --only comic,novel',
     'node tools/bare-prints.mjs'
   ],
   // The shelf is there though the telephone was asleep while it was made, and whole though its volumes came in parts.
-  asleep: ['node tools/comics/asleep.mjs', 'node tools/comics/parts.mjs']
+  asleep: [
+    'node tools/comics/asleep.mjs',
+    'node tools/comics/parts.mjs',
+    // The light of a page as the reader takes it from the volume: it is here because this part is short, and that of the memory was full.
+    'node tools/comics/soft.mjs light soft --only comic,novel'
+  ]
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
