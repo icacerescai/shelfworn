@@ -16,6 +16,40 @@ const mangaLtr = { id: 'm-2', series: 'PAPER HARBOR', number: 3, title: 'Tide', 
 const comic32 = { id: 'c-1', series: 'ORBITAL DRIFT', number: 14, title: 'Burn', pages: 32, rtl: false, at: 0 }
 const comic60 = { id: 'c-2', series: 'STATIC GARDEN', number: 1, title: 'Bloom', pages: 60, rtl: false, at: 0 }
 
+test('page edges shared by volumes stay alive until the last one is disposed', () => {
+  const owner = {}
+  const block = { data: new Uint8Array(32 * 32 * 4), width: 32, height: 32 }
+  const other = /** @type {any} */ ({ width: 4, height: 4 })
+  const options = (/** @type {object} */ share) => /** @type {any} */ ({ room: new Texture(), frontCover: other, dress: { spine: other, back: other, inside: other, block }, share })
+  const first = createVolumeObject(mangaRtl, options(owner))
+  const second = createVolumeObject(mangaLtr, options(owner))
+  const separate = createVolumeObject(mangaLtr, options({}))
+  const edge = (/** @type {ReturnType<typeof createVolumeObject>} */ volume) => {
+    /** @type {import('three').Texture | null} */
+    let found = null
+    volume.group.traverse((part) => {
+      const material = /** @type {any} */ (part).material
+      const texture = material?.uniforms?.uMap?.value
+      if (texture?.image?.data === block.data) found = texture
+    })
+    assert.ok(found)
+    return /** @type {import('three').Texture} */ (/** @type {unknown} */ (found))
+  }
+  const shared = edge(first)
+  assert.equal(edge(second), shared, 'the same page edges use one texture')
+  assert.notEqual(edge(separate), shared, 'another drawing context has its own texture')
+  let released = 0
+  shared.addEventListener('dispose', () => released++)
+  first.dispose()
+  assert.equal(released, 0, 'the other volume still needs it')
+  second.dispose()
+  assert.equal(released, 1, 'the last volume releases it')
+  const later = createVolumeObject(mangaRtl, options(owner))
+  assert.notEqual(edge(later), shared, 'a later volume gets a fresh texture after the last release')
+  later.dispose()
+  separate.dispose()
+})
+
 test('manga and comic dimensions match physical targets and thickness follows real sheet count', () => {
   const m = metricsOf(mangaRtl)
   assert.equal(m.kind, 'manga')

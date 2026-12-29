@@ -55,9 +55,35 @@ export function makeTexture(source, anisotropy, upload) {
   return tex
 }
 
+/** Page edges with the same pixels share one texture per stage, until the last volume lets go. */
+/** @type {WeakMap<object, WeakMap<object, { texture: import('three').Texture, users: number }>>} */
+const sharedEdges = new WeakMap()
+/** @param {import('./dress.js').Picture} source @param {object | undefined} share @param {number} anisotropy @param {(texture: import('three').Texture) => void} [upload] */
+function pageEdges(source, share, anisotropy, upload) {
+  if (!share) {
+    const texture = makeTexture(source, anisotropy, upload)
+    return { texture, release: () => texture.dispose() }
+  }
+  let byPicture = sharedEdges.get(share)
+  if (!byPicture) sharedEdges.set(share, (byPicture = new WeakMap()))
+  let entry = byPicture.get(source)
+  if (!entry) {
+    entry = { texture: makeTexture(source, anisotropy, upload), users: 0 }
+    byPicture.set(source, entry)
+  } else upload?.(entry.texture)
+  entry.users++
+  const held = entry
+  const cache = byPicture
+  return { texture: held.texture, release: () => {
+    if (--held.users) return
+    cache.delete(source)
+    held.texture.dispose()
+  } }
+}
+
 /**
  * Creates a complete 3D manga volume or stapled comic ready for placement in Shelfworn's 6 views
- * and smooth articulated opening into the reader. Every GPU resource created is released by `dispose()`.
+ * and smooth articulated opening into the reader. `dispose()` releases its resources; shared edges go with their last volume.
  * @param {Volume} volume
  * @param {{
  *   room: import('three').Texture,
@@ -68,11 +94,12 @@ export function makeTexture(source, anisotropy, upload) {
  *   screen?: import('three').Vector2,
  *   dress: import('./dress.js').Dress,
  *   soft?: { stock: import('./soft.js').Stock, hard: boolean } | null,
+ *   share?: object,
  *   upload?: (texture: import('three').Texture) => void
- * }} options `dress`: what the rest of it wears; `soft`: its paper has a tone, and its cover bends unless it is hard; `upload`: sends each texture to the card right away
+ * }} options `dress`: what the rest of it wears; `soft`: its paper has a tone, and its cover bends unless it is hard; `share`: the stage whose page edges can be shared; `upload`: sends each texture to the card right away
  * @returns {VolumeObject}
  */
-export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen, soft = null, upload }) {
+export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen, soft = null, share, upload }) {
   const metrics = metricsOf(volume)
   const group = new Group()
   group.name = `volume:${volume.id}`
@@ -105,7 +132,8 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     back: makeTexture(dress.back, anisotropy, upload)
   }
   const outside = { ...shelf }
-  const blockTex = trackTex(makeTexture(dress.block, anisotropy, upload))
+  const edges = pageEdges(dress.block, share, anisotropy, upload)
+  const blockTex = edges.texture
   const blankPage = trackTex(makeTexture(dress.page ?? dress.inside, anisotropy, upload))
   /** @type {import('three').Texture | null} */
   let pageTex = null
@@ -397,6 +425,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     for (const g of geometries) g.dispose()
     for (const m of materials) m.dispose()
     for (const t of new Set([...textures, ...Object.values(shelf), ...Object.values(outside)])) t.dispose()
+    edges.release()
     pageTex?.dispose()
     insideTex?.dispose()
     group.clear()

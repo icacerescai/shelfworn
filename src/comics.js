@@ -297,7 +297,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       if (!stage().upload(tex)) sent.ok = false
       else if ('isDataTexture' in tex) letGo(/** @type {import('three').DataTexture} */ (tex))
     }
-    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, soft: softness ? { stock: it.stock, hard: it.hard } : null, frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
+    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, soft: softness ? { stock: it.stock, hard: it.hard } : null, share: stage(), frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
       const alone = new Scene()
       alone.matrixWorldAutoUpdate = false
@@ -1260,6 +1260,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     reader: () => reader,
     /** The small cover it wears on the shelf, whatever its file is; who asks for it closes it. */
     coverOf,
+    /** For the checks: the stand-in variants kept after shader preparation. */
+    standIns: () => [...plain.keys()],
     /** For the checks: whether it wears its own cover, and nothing stands in its place. @param {string} id */
     wears: (id) => objects.has(id),
     /** For the checks: how it is bound. @param {string} id */
