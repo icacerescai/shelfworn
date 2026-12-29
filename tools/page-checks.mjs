@@ -59,7 +59,7 @@ export const PARTS = {
     'node tools/comics/slow-book.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
-  trouble: ['node tools/trouble.mjs'],
+  trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs'],
   more: [
     // Closer than normal the discs still go by, with a finger and with what a PC has.
     'node tools/closer.mjs --only phone',
