@@ -42,7 +42,7 @@ export const EDGE_COMMIT_MS = 120
  *   toggleLid: () => void,
  *   hudTap: () => void,
  *   onEdge: (y: number) => boolean,
- *   hudBring: () => void,
+ *   hudBring: () => boolean | void, // whether it also put back to its size what was over them
  *   goToSounding: () => void,
  *   zoomBy: (times: number, nx: number, ny: number) => number, // how much of it was done: it has its limits
  *   zoomNormal: () => void,
@@ -305,8 +305,10 @@ export function createTouchGestures(hooks) {
       if (isDouble) {
         if (v.zoom !== v.normal) hooks.zoomNormal()
         else hooks.goToSounding()
-      } else if (low) hooks.hudBring()
-      else hooks.hudTap()
+      } else if (low) {
+        // A second touch by habit is not the second of two on nothing.
+        if (hooks.hudBring()) missedAt = -Infinity
+      } else hooks.hudTap()
       return
     }
     if (v.chosen) hooks.toggleLid()

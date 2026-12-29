@@ -1467,7 +1467,7 @@ const eased = (t) => t * t * (3 - 2 * t)
 function placeOut(c, fov) {
   const skin = skinOf(c.album) ?? meanwhile(c.album)
   const { open: o, out: k } = c
-  const { tall, roll, y, up, lens } = restIn(aspect(), handheld)
+  const { tall, roll, y, up, lens } = restIn(aspect(), handheld, canvas.clientHeight || undefined)
   const place = withWords({
     position: new Vector3(REST.shut.x, mixed(up, y, o), REST.shut.z + (REST.open.z - REST.shut.z) * o),
     quaternion: new Quaternion().setFromEuler(new Euler(c.pitch + REST.pitch, c.yaw + REST.yaw * (1 - o * 0.55), 0)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * o)),
@@ -1575,7 +1575,7 @@ function arrange() {
     // As far back as it has to be for none to stand in front of it.
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
     const behind = (/** @type {number} */ depth) => Math.max(20, nearest - depth + 14)
-    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restIn(aspect(), handheld).lens) - standBack(fov)) : 0)
+    aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restIn(aspect(), handheld, canvas.clientHeight || undefined).lens) - standBack(fov)) : 0)
   }
   /** @param {(typeof inReach)[number]} each @param {number} [since] */
   function poseOf(each, since) {
@@ -1624,7 +1624,7 @@ function seenNow() {
   const shelf = shelfView()
   const c = state.chosen ?? state.back[0]
   if (!c || !state.near) return shelf
-  const rest = restIn(aspect(), handheld)
+  const rest = restIn(aspect(), handheld, canvas.clientHeight || undefined)
   const { z, x, y } = state.chosen ? zoom : other
   const [k, lens] = [state.near > DARK ? 1 : state.near, mixed(rest.lens, CLOSE_UP, c.reading)]
   // By how much more the narrow window sees, which is what the eye sees change.
@@ -1648,6 +1648,37 @@ function dress() {
   document.body.classList.remove('bare')
   hud.come(greeting)
 }
+/**
+ * Closer than it comes, what is out can reach the buttons of a telephone: those go away while it is under them, and there is
+ * nothing over what is being looked at. The bottom edge brings it back to its size, with all of them: `hudBring`.
+ */
+const BUTTONS = ['more', 'help-button', 'fresh', 'back', 'play', 'read'].map((id) => document.getElementById(id)).filter((e) => e !== null) // the website has not all of them
+/** Pixels: into a button, for it to go, and around it, for it to come back. Without the difference it would come and go at the edge. */
+const REACHES = -3
+const CLEARS = 6
+/** Pixels from one point looked at to the next: a case has no corner so thin that it fits between two. */
+const APART = 14
+function makeRoom() {
+  if (!handheld) return
+  const closer = state.chosen ? zoom.z : inHand() ? comics?.closeness() ?? 1 : 1
+  const out = closer > 1.001 ? placed[state.chosen ? 0 : slots.findIndex((slot) => comics?.isOut(slot))] : undefined
+  for (const e of BUTTONS) e.classList.toggle('aside', Boolean(out && reaches(out, e)))
+  const away = BUTTONS.some((e) => e.classList.contains('aside'))
+  if (away === document.body.classList.contains('covered')) return
+  document.body.classList.toggle('covered', away)
+  tellHint()
+}
+/** @param {Placed} c @param {HTMLElement} e */
+function reaches(c, e) {
+  const { left, top, width, height } = e.getBoundingClientRect()
+  if (!width) return false
+  const more = e.classList.contains('aside') ? CLEARS : REACHES
+  const [w, h] = [width + 2 * more, height + 2 * more]
+  const [across, down] = [Math.ceil(w / APART), Math.ceil(h / APART)]
+  for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (stage.covers(c, left - more + (w * i) / across, top - more + (h * j) / down)) return true
+  return false
+}
+
 /** @param {boolean} [onlyDiscs] when nothing else moved since the last picture */
 function render(onlyDiscs = false) {
   arrange()
@@ -1662,6 +1693,7 @@ function render(onlyDiscs = false) {
     const view = seenNow()
     stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
+  if (!onlyDiscs) makeRoom()
   glass.draw(state.scroll - state.goal)
   if (placed.length && !covered) dress()
   if (onlyDiscs) return
@@ -1973,7 +2005,8 @@ function controls() {
   const die = document.getElementById('surprise')
   die?.setAttribute('aria-label', picks)
   die?.setAttribute('title', picks)
-  die?.toggleAttribute('hidden', !things().length)
+  // It chooses from the shelf: with something out of it there is nothing to choose.
+  die?.toggleAttribute('hidden', !things().length || Boolean(c || comics?.holds()))
   const mine = now.playing && now.albumId === c?.album.id
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
@@ -2652,12 +2685,17 @@ void signature?.over.then(() => {
   tutorial.start({ manual: false, hasDiscs: hasGuide && things().length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
 })
 // On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
+// It is said once more the first time that what is out, made bigger, has them away.
 const hint = document.getElementById('hint')
-if (hint) hint.hidden = !handheld || !things().length || remember('hint') === 'seen'
+const hintKept = () => (document.body.classList.contains('covered') ? 'hint-bigger' : 'hint')
+function tellHint() {
+  if (hint) hint.hidden = !handheld || !things().length || remember(hintKept()) === 'seen'
+}
+tellHint()
 function hintSeen() {
   if (!hint || hint.hidden) return
   hint.hidden = true
-  remember('hint', 'seen')
+  remember(hintKept(), 'seen')
 }
 remember('seen', '1')
 
@@ -2809,13 +2847,16 @@ const fingers = createTouchGestures({
   },
   toggleLid: () => (inHand() ? comics?.open() : toggleLid()),
   hudTap() {
-    if (!hud.shown()) hintSeen()
+    if (!hud.shown() && !document.body.classList.contains('covered')) hintSeen()
     hud.tapped(TOUCH_STAY)
   },
   onEdge: (y) => handheld && y >= $(state.chosen || inHand() ? 'close-up' : 'views').getBoundingClientRect().top,
   hudBring() {
+    const covered = document.body.classList.contains('covered')
     hintSeen()
     hud.come(TOUCH_STAY)
+    if (covered) inHand() ? comics?.closer() : zoomNormal()
+    return covered
   },
   goToSounding: () => goToSounding(),
   zoomBy: (times, x, y) => (inHand() ? comics?.closer(times) ?? 1 : zoomBy(times, x, y, true)),
