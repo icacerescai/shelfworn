@@ -2,8 +2,8 @@
 // from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
 import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector4 } from 'three'
 import { cardOf, createComicGeometry, createMangaGeometry, createShadowGeometry, hingeDepthOf, triangleCount } from './geometry.js'
-import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, grain } from './materials.js'
-import { metricsOf, pageHalfDepthOf, wearOf } from './metrics.js'
+import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, FINISHES, grain } from './materials.js'
+import { metricsOf, pageHalfDepthOf } from './metrics.js'
 import { linesOf, sliced, WHITE } from './soft.js'
 
 /**
@@ -74,7 +74,6 @@ export function makeTexture(source, anisotropy, upload) {
  */
 export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen, soft = null, upload }) {
   const metrics = metricsOf(volume)
-  const wear = wearOf(volume.id)
   const group = new Group()
   group.name = `volume:${volume.id}`
 
@@ -116,16 +115,14 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   frontPivot.name = 'frontPivot'
 
   const isStapled = metrics.binding === 'stapled'
-  // A stapled comic is glossy; the jacket of a manga is soft; a bound book is between both.
-  const gloss = { comic: 0.82, book: 0.55, manga: 0.3 }[metrics.kind]
   const { width, height, thickness, openSign } = metrics
-  const card = { room, gloss, sheen: wear.sheen, openSign, fine, grain: grain(), thick: cardOf(metrics), wearMap: wearTexture, ...(screen ? { screen } : {}) }
+  const card = { finish: FINISHES[metrics.kind], openSign, fine, grain: grain(), board: Boolean(volume.hard), thick: cardOf(metrics), wearMap: wearTexture, ...(screen ? { screen } : {}) }
 
-  const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
-  const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isStapled ? 0 : 1, rim: 1 }))
+  const frontMat = trackMat(createCoverMaterial({ ...card, map: outside.front, size: [width, height], creased: isStapled ? 0 : 1 }))
+  const backMat = trackMat(createCoverMaterial({ ...card, map: outside.back, size: [width, height], creased: isStapled ? 0 : 1 }))
   const spineMat = trackMat(createCoverMaterial({ ...card, map: outside.spine, size: [thickness, height], rounded: true }))
-  const blockMat = trackMat(createPaperMaterial({ room, map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, pageHalfDepthOf(metrics)], openSign, fine, ...(screen ? { screen } : {}) }))
-  const pageMat = trackMat(createPaperMaterial({ room, map: blankPage, gutterSide: metrics.spineSide, openSign, fine, ...(screen ? { screen } : {}) }))
+  const blockMat = trackMat(createPaperMaterial({ map: blockTex, block: [(width - metrics.pageInsetX - 0.04) / 2, height / 2 - metrics.pageInsetY, pageHalfDepthOf(metrics)], openSign, fine, ...(screen ? { screen } : {}) }))
+  const pageMat = trackMat(createPaperMaterial({ map: blankPage, gutterSide: metrics.spineSide, openSign, fine, ...(screen ? { screen } : {}) }))
 
   /** @type {import('three').ShaderMaterial[]} */
   const flexMaterials = [frontMat]
@@ -159,7 +156,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   if (isStapled) {
     const g = createComicGeometry(metrics)
     blankInside = trackTex(makeTexture(dress.inside, anisotropy, upload))
-    const innerMat = trackMat(createPaperMaterial({ room, map: blankInside, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
+    const innerMat = trackMat(createPaperMaterial({ map: blankInside, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const stapleMat = trackMat(createStapleMaterial(room))
     insideMat = innerMat
     flexMaterials.push(innerMat)
@@ -185,7 +182,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     const g = createMangaGeometry(metrics)
     blankInside = trackTex(makeTexture(dress.inside, 1, upload))
     const flapTex = trackTex(makeTexture(dress.flap ?? dress.back, anisotropy, upload))
-    const boardMat = trackMat(createPaperMaterial({ room, map: blankInside, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
+    const boardMat = trackMat(createPaperMaterial({ map: blankInside, gutterSide: -metrics.spineSide, openSign: metrics.openSign }))
     const flapMat = trackMat(createCoverMaterial({ ...card, wearMap: null, map: flapTex, size: [Math.max(0.1, metrics.flapWidth), height] }))
     insideMat = boardMat
     flexMaterials.push(boardMat, flapMat)
@@ -305,7 +302,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     fineNow = on
     if (staples) staples.visible = heldNow || fineNow
     for (const m of materials) {
-      if (!m.defines || !('uRoom' in m.uniforms) || ('FINE' in m.defines) === on) continue
+      if (!m.defines || !('uSize' in m.uniforms) || ('FINE' in m.defines) === on) continue
       // Ahead of the others, as where they are made: three.js takes the same ones in another order for another program.
       if (on) m.defines = { FINE: 1, ...m.defines }
       else delete m.defines.FINE
@@ -352,6 +349,12 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     // The rest lies flatter as it opens: the hinge goes with it, or the cover would come off its spine.
     frontPivot.position.z = hinge + (Math.min(hinge, 0.14) - hinge) * flatness * 0.85
     if (firstPageMesh) firstPageMesh.visible = Math.abs(coverAngle) > 0.004
+    // Boards stand out over the pages, and the reader has its page as large as the volume: it comes to that as it opens.
+    if (firstPageMesh && volume.hard) {
+      const [across, up] = [width / (width - 2 * metrics.pageInsetX), height / (height - 2 * metrics.pageInsetY)].map((k) => 1 + (k - 1) * flatness)
+      firstPageMesh.scale.set(across, up, 1)
+      firstPageMesh.position.x = metrics.hingeX * (1 - across)
+    }
     for (const m of flexMaterials) m.uniforms.uFlex.value = coverFlex
     for (const m of flattenMaterials) {
       if (m.uniforms.uFlatten) m.uniforms.uFlatten.value = flatness
