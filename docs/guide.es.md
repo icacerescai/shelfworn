@@ -31,6 +31,8 @@ El resto de esta guía es sobre la PC.
 
 Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantalla). El menú tiene lo que tocás mientras mirás el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista y el orden. Ordená cómics y libros por serie, autor, título o último leído. *Salir de Shelfworn* aparece en la app de escritorio.
 
+Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
+
 ### Ajustes
 
 *Ajustes*, en el menú, tiene lo demás. En la PC es una ventana sobre el estante, y `Esc` la cierra. En un teléfono ocupa toda la pantalla, y Atrás vuelve un paso. Recorré sus secciones con las flechas, o con L1/R1 (LB/RB) en un gamepad. El botón `?` de la pantalla lo abre en *Controles*.
