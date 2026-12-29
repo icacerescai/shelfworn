@@ -51,10 +51,12 @@ answerHere('/api/library/again', async ({ path }) => {
   if (!got.path) return got
   chosen.add(got.path)
   for (const url of BOTH) {
-    const paths = pathsOf(await toLibrary(url, {}))
+    const said = await toLibrary(url, {})
+    const paths = pathsOf(said)
     if (!paths.includes(path)) continue
+    const now = (/** @type {string} */ p) => (p === path ? got.path : p)
     if (got.path === path) await toLibrary(`${url}/refresh`, {})
-    else await toLibrary(`${url}/folders`, { folders: paths.map((p) => (p === path ? got.path : p)) })
+    else await toLibrary(`${url}/folders`, { folders: paths.map(now), ...(said.only ? { only: Object.fromEntries(Object.entries(said.only).map(([p, kind]) => [now(p), kind])) } : {}) })
   }
   await keepBoth()
   return got

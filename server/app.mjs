@@ -201,7 +201,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         if (req.method !== 'POST') return send(405, { error: 'POST only' })
         const body = await sent(65536)
         if (body === TOO_LARGE) return send(413, { error: 'too large' })
-        if (path === '/api/comics/folders') await comics.setFolders(body.folders, body.recovered === true)
+        if (path === '/api/comics/folders') await comics.setFolders(body.folders, body.recovered === true, body.only)
         else if (path === '/api/comics/kind') {
           if (!comics.setKind || !(await comics.setKind(body.id, body.kind))) return send(400, { error: 'invalid kind' })
         }
