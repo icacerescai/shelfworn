@@ -1,7 +1,7 @@
 // The rule of docs/look.md, as something a page can be asked: what of it is broken on what is seen now. It runs inside the
 // page, so it is one function with nothing from outside. tools/look.mjs goes round every screen and asks it on each.
 
-/** @typedef {{ rule: 'colour' | 'corner' | 'glass' | 'block' | 'chosen' | 'contrast' | 'touch' | 'cut', what: string, is: string }} Broken */
+/** @typedef {{ rule: 'colour' | 'corner' | 'glass' | 'block' | 'chosen' | 'contrast' | 'touch' | 'small' | 'cut', what: string, is: string }} Broken */
 
 /** @param {{ finger: boolean }} how @returns {Broken[]} */
 export function broken({ finger }) {
@@ -196,11 +196,25 @@ export function broken({ finger }) {
       if (e.matches('button') && e.scrollWidth > e.clientWidth + 2) say('cut', e, `${e.scrollWidth} of words in ${e.clientWidth}`)
     }
   }
+  // What the buttons of a controller do is read from a sofa.
+  for (const e of here) {
+    if (!e.matches('#disc-pad-hint, .view-pad-hint, .menu-pad-hint, .menu-prompts')) continue
+    const [size, r] = [px(getComputedStyle(e).fontSize), e.getBoundingClientRect()]
+    if (size < 13) say('small', e, `${size.toFixed(1)} px, and what a controller does has 13 at the least`)
+    let [from, to] = [0, innerWidth]
+    for (let up = e.parentElement; up; up = up.parentElement) {
+      if (getComputedStyle(up).overflowX === 'visible') continue
+      const box = up.getBoundingClientRect()
+      ;[from, to] = [Math.max(from, box.left), Math.min(to, box.right)]
+    }
+    if (r.left < from - 1 || r.right > to + 1) say('cut', e, `it is from ${r.left.toFixed(0)} to ${r.right.toFixed(0)}, and is seen from ${from.toFixed(0)} to ${to.toFixed(0)}`)
+  }
   // What is over the shelf has each its own place.
-  const over = top ? [] : here.filter((e) => e.matches('#views, #media, #more, #help-button, #surprise, #fresh, #close-up button, #note.on, #waits.on, #tutorial'))
+  const over = top ? [] : here.filter((e) => e.matches('#views, #media, #more, #help-button, #surprise, #fresh, #close-up button, #note.on, #waits.on, #tutorial, #disc-pad-hint, .view-pad-hint, .menu-pad-hint'))
   over.forEach((e, i) => {
     const a = e.getBoundingClientRect()
     for (const other of over.slice(i + 1)) {
+      if (e.contains(other) || other.contains(e)) continue
       const b = other.getBoundingClientRect()
       const [wide, high] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)]
       if (wide > 1 && high > 1) say('cut', e, `it is ${wide.toFixed(0)}x${high.toFixed(0)} over ${called(other)}`)

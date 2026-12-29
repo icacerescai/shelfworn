@@ -69,5 +69,6 @@ How it is not used:
 ## Everything else
 
 - With a finger, 44 px at least.
+- What the buttons of a controller do is read from a sofa: 13 px at least, and over no other button. The number of a page, at its foot, can be smaller: it is not to be looked at.
 - The ring of the keyboard is 2 px of the colour of what is read, whole. Round a full pill it goes outside.
 - With the largest letters of the telephone nothing is cut: a bar slides, and buttons go to another line.

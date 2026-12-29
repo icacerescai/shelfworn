@@ -34,6 +34,7 @@ export const PARTS = {
   rule: [
     'node tools/look.mjs --only pc --shots shots/look',
     'node tools/look.mjs --only side --lang en --scenes shelf,menu,settings-appearance,comic,first',
+    'node tools/look.mjs --only tv --scenes shelf,menu,pad --shots shots/look',
     'node tools/look.mjs --only android --shots shots/look'
   ],
   'rule-phone': [

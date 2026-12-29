@@ -1,4 +1,4 @@
-// node tools/look.mjs [--only pc,phone,side,android] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--all]: what docs/look.md
+// node tools/look.mjs [--only pc,phone,side,tv,android] [--scenes menu,book,first] [--lang en|es] [--letters 1.3] [--shots folder] [--all]: what docs/look.md
 // says, asked of every screen there is, in light and dark: the colours, the pill, the solid panels and the block; and that all
 // of it is read, touched and seen when the keyboard gets there. Over a made-up collection, on the processor's own drawing.
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
@@ -16,7 +16,7 @@ import { makeShelves } from './made-shelves.mjs'
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, scenes: { type: 'string' }, lang: { type: 'string' }, letters: { type: 'string' }, shots: { type: 'string' }, all: { type: 'boolean' } } })
 if (values.shots) await mkdir(values.shots, { recursive: true })
-const SIZES = { pc: [1440, 810], phone: [393, 851], side: [851, 393] }
+const SIZES = { pc: [1440, 810], phone: [393, 851], side: [851, 393], tv: [960, 540] } // what a television with Android gives to a page
 const ways = values.only?.split(',') ?? ['pc', 'phone', 'side', 'android']
 const wanted = values.scenes?.split(',')
 const FOUND = { at: 'found', version: '9.9.9', size: 9e7, ask: true, daily: true }
@@ -68,16 +68,16 @@ function eyes(page, way, finger) {
 /** A program behind the page that finds a newer version, and somebody who has been here before. @param {import('puppeteer-core').Page} page */
 const behind = (page) => page.evaluateOnNewDocument((found) => {
   const w = /** @type {any} */ (window)
-  navigator.getGamepads = () => [] // one that is plugged in here would move the shelf
+  navigator.getGamepads = () => (w.testPad ? [w.testPad] : []) // one that is plugged in here would move the shelf
   for (const name of ['tutorial', 'seen']) localStorage.setItem(name, name === 'seen' ? '1' : 'existing')
   sessionStorage.setItem('signed', '1')
   w.shelfworn = { version: '0.0.1', build: null, quit() {}, updates: { listen(/** @type {any} */ hear) { w.hearUpdate = hear }, ask: async (/** @type {string} */ what) => (what === 'skip' ? { ...found, ask: false } : { at: 'idle', daily: true }) } }
 }, FOUND)
 
-/** @param {'pc' | 'phone' | 'side'} way */
+/** @param {'pc' | 'phone' | 'side' | 'tv'} way */
 async function around(way) {
   const [width, height] = SIZES[way]
-  const finger = way !== 'pc'
+  const finger = way !== 'pc' && way !== 'tv'
   const app = await openApp({ width, height, mobile: finger, discs: 14, folders: [await makeShelves()], before: behind })
   const { page } = app
   const look = eyes(page, way, finger)
@@ -134,6 +134,40 @@ async function around(way) {
       await look('menu-end')
       await cds('cds.menu.close()')
       await wait(300)
+    }
+    // With a controller: what its buttons do is said beside what they do it to. The words are the longest there are.
+    if (asked('pad')) {
+      const pad = (/** @type {boolean} */ on) => page.evaluate((on) => {
+        const w = /** @type {any} */ (window)
+        const gamepad = { id: 'Wireless Controller (Vendor: 054c Product: 0ce6)', connected: on, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
+        w.testPad = on ? gamepad : null
+        const event = new Event(on ? 'gamepadconnected' : 'gamepaddisconnected')
+        Object.defineProperty(event, 'gamepad', { value: gamepad })
+        window.dispatchEvent(event)
+      }, on)
+      await pad(true)
+      await wait(300)
+      // On a telephone held upright there is no room for those of the views.
+      const hints = way === 'phone' ? 1 : 3
+      const said = await page.$$eval('.view-pad-hint, .menu-pad-hint', (all) => all.filter((e) => e.checkVisibility()).length)
+      if (said !== hints) throw new Error(`with a controller, ${said} of the ${hints} hints over the shelf are there`)
+      await look('pad', come)
+      await cds('cds.menu.open()')
+      await wait(450)
+      await look('pad-menu')
+      await cds('cds.menu.close()')
+      await cds("cds.showCollection('music')")
+      await wait(400)
+      await cds('cds.choose(1)')
+      await wait(1800)
+      await page.evaluate(() => { const e = document.getElementById('disc-pad-hint'); if (e) e.hidden = false }) // only an album of two discs has it
+      await look('pad-disc', come)
+      await page.evaluate(() => { const e = document.getElementById('disc-pad-hint'); if (e) e.hidden = true })
+      await cds('cds.leave()')
+      await wait(1200)
+      await cds("cds.showCollection('all')")
+      await wait(500)
+      await pad(false)
     }
     if (asked('question')) {
       await page.evaluate((found) => /** @type {any} */ (window).hearUpdate(found), FOUND)
@@ -362,9 +396,9 @@ async function android() {
 }
 
 const SCREENS = values.scenes?.split(',') ?? []
-for (const way of /** @type {('pc' | 'phone' | 'side')[]} */ (ways.filter((w) => w !== 'android'))) {
+for (const way of /** @type {('pc' | 'phone' | 'side' | 'tv')[]} */ (ways.filter((w) => w !== 'android'))) {
   if (!SCREENS.length || SCREENS.some((s) => !s.startsWith('first'))) await around(way)
-  if (!SCREENS.length || SCREENS.some((s) => s.startsWith('first'))) await first(way)
+  if (!SCREENS.length || SCREENS.some((s) => s.startsWith('first'))) if (way !== 'tv') await first(way)
 }
 if (ways.includes('android')) await android()
 const lines = [...wrong].sort(([a], [b]) => a.localeCompare(b))

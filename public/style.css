@@ -69,7 +69,7 @@ button:not([disabled]):active { scale: 0.97; }
 #close-up button { overflow: clip; white-space: nowrap; }
 #close-up button[hidden] { display: none; opacity: 0; width: 0; padding-inline: 0; margin-left: -0.5em; }
 @starting-style { #close-up button:not(#back) { opacity: 0; width: 0; padding-inline: 0; margin-left: -0.5em; } }
-#disc-pad-hint { display: none; position: absolute; bottom: calc(100% + 0.6em); left: 50%; translate: -50% 0; white-space: nowrap; color: var(--cream); font-size: 0.75em; }
+#disc-pad-hint { display: none; position: absolute; bottom: calc(100% + 0.6em); left: 50%; translate: -50% 0; white-space: nowrap; color: var(--cream); font-size: 0.875em; }
 body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up svg { width: 0.8em; height: 0.8em; fill: currentColor; }
 /* The words let a finger through to the discs: only the button that closes them takes it. */
@@ -483,13 +483,13 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
   #settings .set-item, #settings .set-row { min-height: 56px; }
 }
 
-/* Controller hints outside menu */
-#views .view-pad-hint { position: absolute; top: 50%; translate: 0 -50%; padding: 0.25em 0.5em; border-radius: var(--pill); color: var(--bright); font-size: 0.75em; background: var(--flat); pointer-events: none; }
+/* Controller hints outside menu. They are read from a sofa: 13px at the least, and 14 on a television. */
+#views .view-pad-hint { position: absolute; top: 50%; translate: 0 -50%; padding: 0.25em 0.5em; border-radius: var(--pill); color: var(--bright); font-size: 1em; background: var(--flat); pointer-events: none; }
 #views .view-pad-left { right: calc(100% + 0.7em); }
 #views .view-pad-right { left: calc(100% + 0.7em); }
-#more .menu-pad-hint { position: absolute; right: calc(100% + 0.6em); padding: 0.25em 0.5em; border-radius: var(--pill); background: var(--flat); white-space: nowrap; color: var(--bright); font: 400 0.75em var(--letters); pointer-events: none; }
-body.controller-connected #help-button { right: calc(2.6vh + 3.55em + 6.4em); }
-body.controller-connected #surprise { right: calc(2.6vh + 7.1em + 6.4em); }
+#more .menu-pad-hint { position: absolute; right: calc(100% + 0.6em); padding: 0.25em 0.5em; border-radius: var(--pill); background: var(--flat); white-space: nowrap; color: var(--bright); font: 400 0.875em var(--letters); pointer-events: none; }
+body.controller-connected #help-button { right: calc(2.6vh + 3.55em + 7.5em); }
+body.controller-connected #surprise { right: calc(2.6vh + 7.1em + 7.5em); }
 body.controller-connected.quiet:not(.coming):not(:has(dialog[open])) :is(#views, #media, #close-up, #more, #help-button, #surprise) { opacity: 1; pointer-events: auto; }
 body:has(#menu[open]) #views .view-pad-hint { display: none; }
 
@@ -577,9 +577,13 @@ body:has(#comics:modal) #music { opacity: 0; }
   #more, #help-button, #surprise { top: var(--from-top); width: 48px; height: 48px; font-size: 16px; }
   #more { right: calc(var(--pad-right) + 4px); }
   #help-button { right: calc(var(--pad-right) + 58px); }
-  body.controller-connected #help-button { right: calc(var(--pad-right) + 148px); }
+  body.controller-connected #help-button { right: calc(var(--pad-right) + 178px); }
   #surprise { right: calc(var(--pad-right) + 112px); }
-  body.controller-connected #surprise { right: calc(var(--pad-right) + 202px); }
+  body.controller-connected #surprise { right: calc(var(--pad-right) + 232px); }
+  /* The bar of the views slides, and what is beside it is not seen: here they are inside it, at its ends. */
+  #views .view-pad-hint { position: static; flex: none; align-self: center; translate: none; }
+  #views .view-pad-left { order: -1; }
+  #views .view-pad-right { order: 1; }
   #more svg, #help-button svg, #surprise svg { width: 24px; height: 24px; }
 
   #tutorial {
@@ -625,7 +629,8 @@ body:has(#comics:modal) #music { opacity: 0; }
   #menu .chip, #menu .row-action, #menu .now-row { min-height: 48px; }
 
   /* No label under 12 px on phone. */
-  #menu :is(.time, .row-sub, .now-jump, .menu-prompts) { font-size: 12px; }
+  #menu :is(.time, .row-sub, .now-jump) { font-size: 12px; }
+  #menu .menu-prompts { font-size: 14px; }
 
 
   /* The first time, and what is asked. */
@@ -642,6 +647,11 @@ body:has(#comics:modal) #music { opacity: 0; }
      is the note's, and it goes up with the others. */
   body:not(:has(#note.on)) #surprise { top: auto; right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 68px); box-shadow: var(--edge); }
   body:has(#lyrics.stacked.on) #surprise { opacity: 0; pointer-events: none; }
+  /* With a controller: what its menu button does is said under the menu, as beside it there are the media, and gives way to what
+     comes there. L1 and R1 have no room beside the views, and are in Settings. */
+  body.controller-connected #help-button { right: calc(var(--pad-right) + 58px); }
+  #more .menu-pad-hint { top: calc(100% + 8px); right: 0; }
+  body:is(:has(#fresh:not([hidden])), :has(#tutorial:not([hidden])), :has(#note.on)) #more .menu-pad-hint, #views .view-pad-hint { display: none; }
   #fresh { top: calc(var(--pad-top) + 4px); left: calc(var(--pad-left) + 4px); bottom: auto; right: auto; max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px); line-height: 1.25; }
   body:has(#media:not([hidden])) #fresh { top: calc(var(--pad-top) + 60px); max-width: none; }
 }
