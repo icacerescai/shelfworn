@@ -102,7 +102,7 @@ Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, 
 | `N` | Ir al disco que suena |
 | `Shift` + flechas | Girar la caja |
 | `1` a `6` | Cambiar la vista |
-| `S` | Orden: artista, álbum, año |
+| `S` | Orden siguiente |
 | `H` | Mostrar letras y años |
 | `+` `−` `0` | Acercar, alejar, tamaño normal |
 | `Ctrl` + flechas | Mover la imagen |

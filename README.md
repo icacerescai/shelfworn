@@ -40,7 +40,7 @@ EPUB books stand beside them, with a cover made for those without one. Text EPUB
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-en-dark.svg"><img src="docs/readme/4-views-en-light.svg" width="100%" alt="CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor."></picture>
 
-Keys `1` to `6`, or the buttons below. Switch between Music, Comics, Books or All. Sort by artist, album, year, series, author or last used. Press `X` to shuffle a disc or all your music, or `R` (and the die on screen) for a disc, comic or book at random. `−` shows more items at once, and `0` goes back to normal size.
+Keys `1` to `6`, or the buttons below. Switch between Music, Comics, Books or All. Sort by artist, album, year, series, author, last used or most used. Press `X` to shuffle a disc or all your music, or `R` (and the die on screen) for a disc, comic or book at random. `−` shows more items at once, and `0` goes back to normal size.
 
 ## Make it yours
 

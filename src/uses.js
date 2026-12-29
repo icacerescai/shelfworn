@@ -12,6 +12,8 @@ export const LISTENED = 10
 export const DWELT = 3000
 /** No stretch counts for more seconds than this: a PC that slept was not listening. */
 export const STRETCH = 90
+/** Seconds of listening a page is worth, where discs and volumes are on one shelf: about what it takes to read one of a comic. */
+export const PAGE = 30
 /** Seconds of listening that are written down together, while the same goes on. */
 const SAVED = 5
 
@@ -49,6 +51,8 @@ export function createUses({ read, write, now = Date.now, changed = () => {} }) 
     of: (id) => kept.get(id) ?? null,
     /** When it was last used, or 0 when it never was. @param {string} id */
     at: (id) => kept.get(id)?.at ?? 0,
+    /** How much it was used, or 0. @param {string} id */
+    much: (id) => (kept.get(id)?.seconds ?? 0) + (kept.get(id)?.pages ?? 0) * PAGE,
     /** @param {string} id @param {number} seconds */
     listened: (id, seconds) => add(id, seconds, 0),
     /** @param {string} id @param {number} pages */

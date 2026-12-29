@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createListening, createReading, createUses, DWELT, LISTENED, MOST, STRETCH, wornFrom } from '../src/uses.js'
+import { createListening, createReading, createUses, DWELT, LISTENED, MOST, STRETCH, wornFrom, PAGE } from '../src/uses.js'
 import { createWear } from '../src/worn.js'
 import { ordered } from '../src/order.js'
 
@@ -157,4 +157,16 @@ test('turning real pages updates the last-read order and wear, including after r
   restored.use('comic:b', again.of('comic:b'))
   assert.ok(restored.of('comic:b') > 0)
   assert.equal(ordered(titles, 'recent', again.at)[0].id, 'comic:b')
+})
+
+test('how much something was used adds what was listened and what was read, and is kept', () => {
+  let kept = /** @type {string | null} */ (null)
+  const uses = createUses({ read: () => kept, write: (all) => void (kept = all) })
+  assert.equal(uses.much('disc'), 0)
+  uses.listened('disc', 100)
+  uses.listened('disc', 50)
+  uses.turned('comic:a', 6)
+  assert.equal(uses.much('disc'), 150)
+  assert.equal(uses.much('comic:a'), 6 * PAGE)
+  assert.equal(createUses({ read: () => kept, write() {} }).much('disc'), 150)
 })
