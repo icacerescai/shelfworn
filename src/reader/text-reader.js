@@ -843,7 +843,12 @@ export function openTextReader({
     } else if (Math.abs(push) <= 0.08) nextFan = 0
     closer.step(dt, still())
     const transform = closer.now.size === 1 && !closer.now.x && !closer.now.y ? '' : `translate(${closer.now.x}px, ${closer.now.y}px) scale(${closer.now.size})`
-    if (transform !== padTransform) { book.style.transform = transform; padTransform = transform }
+    if (transform !== padTransform) {
+      // About the middle of the screen, as closer.js has it: the camera and the buttons leave the book a little aside of it.
+      book.style.transformOrigin = `${innerWidth / 2 - pageBounds.left}px ${innerHeight / 2 - pageBounds.top}px`
+      book.style.transform = transform
+      padTransform = transform
+    }
   })
 
   zoomBtn.addEventListener('click', () => {

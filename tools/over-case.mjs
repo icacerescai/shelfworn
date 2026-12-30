@@ -234,6 +234,7 @@ function eyes(page) {
       await new Promise((resolve) => setTimeout(resolve, 300))
       await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; if (comics.holds() === 'hand') void comics.back() })
     }
+    await at.until('!cds.comics.state().going') // it comes with the shelf, and not before
     await at.die('the comic put back', true)
     await at.fades('the comic put back')
     assert.deepEqual(app.wrong, [])
