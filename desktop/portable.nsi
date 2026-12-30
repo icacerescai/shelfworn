@@ -40,11 +40,11 @@ LangString opening 3082 "Abriendo Shelfworn"
 LangString openingWhy 1033 "On a slow USB stick it takes a little longer."
 LangString openingWhy 3082 "En una memoria USB lenta tarda un poco más."
 LangString closed 1033 "Shelfworn cannot write in this folder:$\r$\n$EXEDIR$\r$\n$\r$\nIt keeps your settings and your library beside itself. Move it to a folder of yours, or to a USB drive that is not write-protected, and open it again."
-LangString closed 3082 "Shelfworn no puede escribir en esta carpeta:$\r$\n$EXEDIR$\r$\n$\r$\nGuarda tus ajustes y tu biblioteca a su lado. Movelo a una carpeta tuya, o a una memoria USB sin protección contra escritura, y abrilo de nuevo."
+LangString closed 3082 "Shelfworn no puede escribir en esta carpeta:$\r$\n$EXEDIR$\r$\n$\r$\nGuarda tus ajustes y tu biblioteca a su lado. Muévelo a una carpeta tuya, o a una memoria USB sin protección contra escritura, y ábrelo de nuevo."
 LangString noRoom 1033 "Shelfworn could not unpack itself here:$\r$\n$EXEDIR$\r$\n$\r$\nIt needs about 500 MB free the first time."
-LangString noRoom 3082 "Shelfworn no pudo desempaquetarse acá:$\r$\n$EXEDIR$\r$\n$\r$\nNecesita unos 500 MB libres la primera vez."
+LangString noRoom 3082 "Shelfworn no pudo desempaquetarse aquí:$\r$\n$EXEDIR$\r$\n$\r$\nNecesita unos 500 MB libres la primera vez."
 LangString oldOpened 1033 "Shelfworn could not prepare the new version, so the previous version is opening.$\r$\n$\r$\nFree some space and open the portable again to retry."
-LangString oldOpened 3082 "Shelfworn no pudo preparar la versión nueva, así que abre la versión anterior.$\r$\n$\r$\nLiberá espacio y abrí el portable de nuevo para reintentar."
+LangString oldOpened 3082 "Shelfworn no pudo preparar la versión nueva, así que abre la versión anterior.$\r$\n$\r$\nLibera espacio y abre el portable de nuevo para reintentar."
 
 Function Open
   System::Call 'Kernel32::SetEnvironmentVariable(t, t)i ("SHELFWORN_LAUNCHER", "$EXEPATH").r0'
