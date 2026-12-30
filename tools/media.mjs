@@ -1,7 +1,7 @@
 // node tools/media.mjs [--gpu] [--shots folder] [--only part,part]: music, comics and books on one shelf, in a real page
-// on the PC and on a made-up telephone, with a made-up collection. `looks` is the switch and the menu of a telephone, and a
-// book taken at random; `covers` draws the covers made for books; `new`, `three` and `old` walk in as somebody new with one
-// folder, with three, and from 0.5.0 with only music, and count the taps. With `--shots`, `looks` is also every shelf on both.
+// on the PC and on a made-up telephone, with a made-up collection. `looks` goes from one to another and takes a book at
+// random; `covers` draws the covers made for books; `new`, `three` and `old` walk in as somebody new with one folder, with
+// three, and from 0.5.0 with only music, and count the taps to the first disc, comic and book.
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -14,14 +14,11 @@ import { openPage } from './browser.mjs'
 import { makeMusic, openApp, settled, wait } from './comics/app.mjs'
 import { COMICS, NOVELS, openPhone } from './made-phone.mjs'
 import { BOOKS, again, makeShelves } from './made-shelves.mjs'
-import { pretendCollection } from './pretend.mjs'
-import { addFolder } from './folders.mjs'
+import { addFolder, SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = Boolean(values.gpu)
 const only = values.only?.split(',')
-/** Where things are does not need every pixel. */
-const query = gpu || values.shots ? '' : 'sharp=0.3'
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 if (values.shots) await mkdir(values.shots, { recursive: true })
 
@@ -79,7 +76,7 @@ function hands(app, phone) {
       }))
       throw error
     })
-    if (values.shots) await wait(1200)
+    await wait(1200)
   }
   const go = async (/** @type {string} */ medium) => {
     // A shelf change is refused while the preceding transition is finishing.
@@ -143,9 +140,9 @@ const place = await makeShelves()
 
 // The covers made for the books that have none, side by side: as the page draws them.
 await part('covers', async () => {
-  const { page, close } = await openPage({ width: 400, height: 300, gpu, collection: pretendCollection(1), query: 'light', first: true })
+  const app = await openApp({ discs: 1, folders: [place] })
   try {
-    const drawn = await page.evaluate(async (books) => {
+    const drawn = await app.page.evaluate(async (books) => {
       const from = '/src/book-cover.js'
       const { bookCover, lookOf } = await import(from)
       return Promise.all(books.map(async ([author, title]) => ({
@@ -161,15 +158,14 @@ await part('covers', async () => {
     }
     step(`covers: ${drawn.length} books in ${designs.size} designs`)
   } finally {
-    await close()
+    await app.close()
   }
 })
 
 await part('looks', async () => {
-  // On the PC there is only what `new` does there too.
-  for (const phone of values.shots ? [false, true] : [true]) {
+  for (const phone of [false, true]) {
     const where = phone ? 'telephone' : 'PC'
-    const app = await openApp({ phone, discs: 12, folders: [place], gpu, scale: phone && gpu ? 2.75 : 1, query })
+    const app = await openApp({ phone, discs: 12, folders: [place], gpu, scale: phone && gpu ? 2.75 : 1 })
     const { page } = app
     const at = hands(app, phone)
     try {
@@ -180,12 +176,12 @@ await part('looks', async () => {
         cds.tutorial.skip()
       })
       if (phone) {
-        assert.deepEqual(await at.offered(), [], 'with only music there is no switch')
         await addComics(app)
+        await at.go('music')
       }
       await page.waitForFunction(() => document.querySelectorAll('#media:not([hidden]) button:not([hidden])').length === 4, { timeout: 90000 })
       assert.deepEqual(await at.offered(), ['All', 'Music', 'Comics', 'Books'])
-      if (values.shots) for (const medium of ['all', 'music', 'comics', 'books']) {
+      for (const medium of ['all', 'music', 'comics', 'books']) {
         await at.go(medium)
         await at.awake()
         await at.shot(`shelf-${medium}`)
@@ -194,6 +190,8 @@ await part('looks', async () => {
         await at.shotEnd(`menu-${medium}-end`)
         await at.shut()
       }
+      step(`${where}: four words on the switch, each with its shelf and its menu`)
+
       // What the pictures were drawn at: a telephone's own screen has up to three pixels for each of the page's.
       const drawn = await page.evaluate(() => {
         const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('canvas'))
@@ -201,35 +199,36 @@ await part('looks', async () => {
       })
       step(`${where}: drawn with ${JSON.stringify(drawn)}`)
 
+      // The die is the only way to a pick, but for a controller and a television's remote, which cannot reach it.
+      await at.menu()
+      assert.equal(await page.$eval('#menu [data-act=surprise]', (e) => /** @type {HTMLElement} */ (e).hidden), true)
+      await at.shut()
       if (phone) {
         // The narrowest telephone there is to speak of, in both languages: the four words stay on one line, inside.
         await page.setViewport({ width: 360, height: 740, deviceScaleFactor: gpu ? 3 : 1, isMobile: true, hasTouch: true })
-        const speak = (/** @type {string} */ language) => page.evaluate((to) => /** @type {any} */ (window).cds.speak(to), language)
-        const fits = async (/** @type {string} */ language, /** @type {string} */ words) => {
-          const row = await page.evaluate((words) => [...document.querySelectorAll(words)].filter((b) => b.checkVisibility()).map((b) => {
-            const { left, right, top } = b.getBoundingClientRect()
-            return { left, right, top: Math.round(top), cut: b.scrollWidth > b.clientWidth + 1 }
-          }), words)
-          assert.equal(row.length, 4)
-          assert.equal(new Set(row.map((b) => b.top)).size, 1, `${language}: on one line`)
-          assert.ok(row.every((b) => b.left >= 0 && b.right <= 360 && !b.cut), `${language}: ${JSON.stringify(row)}`)
-        }
-        await at.go('all')
         for (const language of ['es', 'en']) {
-          await speak(language)
+          await page.evaluate((to) => /** @type {any} */ (window).cds.speak(to), language)
+          await at.go('all')
           await at.awake()
           await at.shot(`narrow-${language}`)
-          await fits(language, '#media button')
-        }
-        await at.menu()
-        for (const language of ['es', 'en']) {
-          await speak(language)
+          const fits = () => page.evaluate(() => {
+            const shown = (/** @type {string} */ words) => [...document.querySelectorAll(words)].filter((b) => b.checkVisibility())
+            return ['#media button', '#menu .shows button'].map((words) => shown(words).map((b) => {
+              const { left, right, top, height } = b.getBoundingClientRect()
+              return { left, right, top: Math.round(top), height, cut: b.scrollWidth > b.clientWidth + 1 }
+            }))
+          })
+          const onShelf = (await fits())[0]
+          await at.menu()
           await at.shot(`narrow-${language}-menu`)
-          await fits(language, '#menu .shows button')
+          const inMenu = (await fits())[1]
+          await at.shut()
+          for (const row of [onShelf, inMenu]) {
+            assert.equal(row.length, 4)
+            assert.equal(new Set(row.map((b) => b.top)).size, 1, `${language}: on one line`)
+            assert.ok(row.every((b) => b.left >= 0 && b.right <= 360 && !b.cut), `${language}: ${JSON.stringify(row)}`)
+          }
         }
-        // The die is the only way to a pick, but for a controller and a television's remote, which cannot reach it.
-        assert.equal(await page.$eval('#menu [data-act=surprise]', (e) => /** @type {HTMLElement} */ (e).hidden), true)
-        await at.shut()
         step(`${where}: four words fit 360 px in Spanish and in English`)
         await page.setViewport({ width: 393, height: 851, deviceScaleFactor: gpu ? 2.75 : 1, isMobile: true, hasTouch: true })
       }
@@ -240,7 +239,7 @@ await part('looks', async () => {
       if (phone) await at.press('#surprise')
       else await page.keyboard.press('r')
       await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.holds() === 'hand', { timeout: 30000 })
-      if (values.shots) await wait(1800)
+      await wait(1800)
       await at.awake()
       await at.shot('book-in-hand')
       await at.menu()
@@ -286,9 +285,9 @@ async function walkIn(phone, who) {
   /** @type {(folder: string) => void} */
   let next = () => {}
   if (phone) {
-    const it = await openPhone({ discs: DISCS, gpu, scale: gpu ? 2.75 : 1, ...(who === 'new' ? { beside: one } : { comics: apart.comics, books: apart.books }) })
-    await it.page.goto(`http://127.0.0.1:${it.port}/?${query}`)
-    picks = who === 'three' ? [it.phone.picks, COMICS, NOVELS] : [it.phone.picks]
+    const it = await openPhone({ discs: DISCS, gpu, scale: gpu ? 2.75 : 1, ...(who === 'new' ? { beside: one } : { comics: who === 'old' ? old : apart.comics, books: apart.books }) })
+    await it.page.goto(`http://127.0.0.1:${it.port}/`)
+    picks = who === 'three' ? [it.phone.picks, COMICS, NOVELS] : who === 'old' ? [it.phone.picks, COMICS] : [it.phone.picks]
     next = (folder) => { it.phone.picks = folder }
     app = /** @type {App} */ (/** @type {unknown} */ (it))
   } else {
@@ -300,7 +299,7 @@ async function walkIn(phone, who) {
       await library.refresh()
     }
     const comics = await openComics({ data })
-    const it = await openPage({ width: 1440, height: 810, gpu, library, comics, first: true, query: gpu ? '' : `light&${query}`, choose: async () => picks.shift() ?? null })
+    const it = await openPage({ width: 1440, height: 810, gpu, library, comics, first: true, query: gpu ? '' : 'light', choose: async () => picks.shift() ?? null })
     app = /** @type {App} */ (/** @type {unknown} */ (it))
   }
   const { page } = app
@@ -328,6 +327,7 @@ async function walkIn(phone, who) {
       const { cds } = /** @type {any} */ (window)
       return cds.state.scroll === cds.state.goal && !cds.state.then && cds.shown() && (cds.collection === 'music' || cds.comics.state().ready)
     }, { timeout: 90000 })
+    await wait(900)
     const { x, y } = await page.evaluate(() => {
       const { cds } = /** @type {any} */ (window)
       const c = cds.stage.discAt(cds.placed()[cds.slots().indexOf(Math.round(cds.state.goal))])
@@ -335,6 +335,7 @@ async function walkIn(phone, who) {
     })
     taps++
     await (phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+    await wait(900)
   }
   const inHand = (/** @type {'comics' | 'books'} */ shelf) => page.waitForFunction((shelf) => {
     const { cds } = /** @type {any} */ (window)
@@ -348,6 +349,7 @@ async function walkIn(phone, who) {
       const { cds } = /** @type {any} */ (window)
       return !cds.state.chosen && !cds.state.then && !cds.comics?.holds()
     }, { timeout: 30000 })
+    await wait(600)
   }
   /** Nothing is said over the shelf. */
   const quiet = async () => assert.equal(await page.evaluate(() => document.querySelector('dialog[open], #note.on')?.id ?? null), null)
@@ -356,6 +358,17 @@ async function walkIn(phone, who) {
   try {
     if (phone) await page.waitForFunction(() => document.getElementById('music'), { timeout: 30000 })
     if (who === 'old') {
+      if (phone) {
+        // As 0.5.0 left it: the music's folder chosen, and none of comics.
+        await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled), { timeout: 30000 })
+        next(/** @type {string} */ (picks.shift()))
+        await page.click('#choose')
+        await page.waitForSelector(SEE, { timeout: 90000 })
+        await page.click('#done')
+        await begun()
+        await page.evaluate(() => fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: [] }) }))
+        await page.reload()
+      }
       await begun()
       await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
       await wait(1500)
@@ -365,6 +378,7 @@ async function walkIn(phone, who) {
       await at.awake()
       await tap('#more')
       await tap('#menu .settings-row')
+      if (phone) await tap('#settings [data-section=general]')
       assert.equal(await page.$eval('#settings [data-set=folders]', (e) => e.textContent), 'Where is your collection?')
       await at.shot('old-menu')
       await tap('#settings [data-set=folders]')
@@ -396,26 +410,25 @@ async function walkIn(phone, who) {
       await quiet()
     }
     const toShelf = taps
-    /** The comic the shelf is left at. */
-    let left = ''
     if (who === 'new') counted.push(`first disc on the shelf: ${toShelf} taps`)
     else counted.push(`first comic on the shelf: ${toShelf} taps`)
     await page.waitForFunction(() => document.querySelectorAll('#media:not([hidden]) button:not([hidden])').length === 4, { timeout: 90000 })
-    assert.deepEqual(await at.offered(), ['All', 'Music', 'Comics', 'Books'])
 
-    // The first disc, comic and book, each in the hand, counted as from the shelf the person arrived at. Which folders it all
-    // came from changes nothing of this: once for each screen.
-    for (const medium of /** @type {('music' | 'comics' | 'books')[]} */ (who === 'new' ? ['music', 'comics', 'books'] : [])) {
+    // The first disc, comic and book, each in the hand: counted as from the shelf the person arrived at.
+    const arrived = await page.evaluate(() => /** @type {any} */ (window).cds.collection)
+    for (const medium of /** @type {const} */ (['music', 'comics', 'books'])) {
+      if (arrived !== await page.evaluate(() => /** @type {any} */ (window).cds.collection)) await at.go(arrived)
       taps = toShelf
-      if (medium !== 'music') {
+      if (medium !== arrived) {
         await at.awake()
         await tap(`#media [data-medium=${medium}]`)
         await at.on(medium)
       }
       await front()
       if (medium === 'music') {
-        await page.waitForFunction(() => /** @type {any} */ (window).cds.state.near === 1, { timeout: 20000 })
+        await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen, { timeout: 20000 })
         counted.push(`first disc in the hand: ${taps} taps`)
+        await wait(2500)
         if (!(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing))) {
           // A closed case has no play button. Open it before asking to play.
           const point = await page.evaluate(() => {
@@ -436,24 +449,28 @@ async function walkIn(phone, who) {
         counted.push(`first ${medium === 'comics' ? 'comic' : 'book'} in the hand: ${taps} taps`)
       }
       await putBack()
-      if (medium === 'comics') left = await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.state.goal = 3; cds.wake(); return cds.rows.album(3).id })
     }
+    assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing), 'the music goes on')
+    // Each keeps its place. Which folders it all came from changes nothing of this: once for each screen.
     if (who === 'new') {
-      await at.go('all')
+      await at.go('comics')
+      await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.state.goal = 3; cds.wake() })
+      await wait(1500)
+      const left = await page.evaluate(() => /** @type {any} */ (window).cds.rows.album(3).id)
+      await at.go('books')
       await at.go('comics')
       assert.equal(await page.evaluate(() => { const { cds } = /** @type {any} */ (window); return cds.rows.album(Math.round(cds.state.goal)).id }), left, 'it is where it was left')
       assert.ok(await page.evaluate(() => /** @type {any} */ (window).cds.now.playing), 'the music goes on')
     }
     await quiet()
-    step(`${where}: ${counted.join('; ')}${who === 'new' ? '; the music goes on and each medium keeps its place' : ''}`)
+    step(`${where}: ${counted.join('; ')}; the music goes on${who === 'new' ? ' and each medium keeps its place' : ''}`)
   } finally {
     await app.close()
   }
 }
 try {
   for (const who of /** @type {const} */ (['new', 'three', 'old'])) await part(who, async () => {
-    // Somebody with only music on a telephone adds the comics in `looks`.
-    for (const phone of who === 'old' ? [false] : [false, true]) await walkIn(phone, who)
+    for (const phone of [false, true]) await walkIn(phone, who)
   })
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})

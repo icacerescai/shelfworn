@@ -159,7 +159,7 @@ try {
 
   const away = await drag(160, { taps: 2 })
   assert.ok(away.up < back.up - 90, `down: ${back.up} to ${away.up}`)
-  await is(`window.lifts.length === 3 && window.lifts[2].leaves > 0 && Math.abs(window.read().up - ${back.up}) < 3`, 3500)
+  await is(`window.lifts.length === 3 && window.lifts[2].leaves > 0 && Math.abs(window.read().up - ${back.up}) < 3`, 10500) // how soon is measured below, by the page's own clock
   const tapped = (await lifts())[2]
   assert.ok(near(tapped.up, away.up), `they went back before the second tap: ${away.up} to ${tapped.up}`)
   assert.ok(tapped.leaves > 0 && tapped.leaves < WAIT * 500, `not at once: ${Math.round(tapped.leaves)} ms after the second tap`)
