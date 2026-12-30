@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { openApp, settled } from './comics/app.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { addFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, integrated: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = values.integrated ? /** @type {const} */ ('integrated') : Boolean(values.gpu)
@@ -481,13 +482,8 @@ try {
               .catch(() => assert.fail(`${on} could not be pressed in 20 s`))
             await page.click(on)
           }
-          await press('[data-set=comicFolders]')
-          await wait(300)
-          await press('#comics .choose')
-          await wait(300)
-          await press('#comics > .row .main')
-          await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 30000 })
-          await press('#comics > .row .main')
+          await press('[data-set=folders]')
+          await addFolder(page)
         } else {
           await settled(it)
           await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.state().volumes > 0, { timeout: 60000 })

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { FOLDER, openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { shots: { type: 'boolean' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -81,7 +82,7 @@ try {
 
   phone.picker = true
   await press('Enter')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   // The folder can be left out and taken again with OK.
   const box = () => page.$eval('#folders input', (e) => /** @type {HTMLInputElement} */ (e).checked)
   await walk('ArrowUp', FOLDER)

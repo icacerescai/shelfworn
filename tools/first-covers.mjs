@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { shots: { type: 'boolean' }, stages: { type: 'boolean' }, runs: { type: 'string', default: '1' }, page: { type: 'string' }, skin: { type: 'string', default: 'translucent' }, undrawn: { type: 'boolean' }, lookups: { type: 'boolean' }, each: { type: 'boolean' } } })
 if (values.stages) process.env.STAGES = '1' // before the page is built, so that it has its log
@@ -23,7 +24,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   if (values.lookups) await page.$eval('#online', (box) => /** @type {HTMLInputElement} */ (box).click())
   await page.tap('#done')
   await page.waitForFunction(() => Boolean(/** @type {any} */ (window).cds), { timeout: 60000 })

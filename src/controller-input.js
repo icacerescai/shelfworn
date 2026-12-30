@@ -191,10 +191,13 @@ export function spendPress() {
   requestAnimationFrame(() => held.release())
 }
 
+/** What is inside something folded has its place all the same, and cannot take the keys. */
+export const isShown = (/** @type {Element} */ e) => e.getClientRects().length > 0 && !e.closest('details:not([open]) > :not(summary)')
+
 /** Moves the focus to the nearest control of `root` that way. @param {HTMLElement} root @param {'up' | 'down' | 'left' | 'right'} direction @returns {boolean} whether there was one */
 export function focusNext(root, direction) {
-  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], select:not([disabled])')]
-    .filter((e) => e instanceof HTMLElement && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
+  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], select:not([disabled]), summary')]
+    .filter((e) => e instanceof HTMLElement && isShown(e) && getComputedStyle(e).visibility !== 'hidden')
   if (!items.length) return false
   const current = document.activeElement
   if (!(current instanceof HTMLElement) || !items.includes(current)) {

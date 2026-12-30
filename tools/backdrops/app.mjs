@@ -10,6 +10,7 @@ import { openLibrary } from '../../server/library/library.mjs'
 import { ofTheMachine, openPage } from '../browser.mjs'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { makeCollection, namesOf } from './collection.mjs'
+import { addFolder } from '../folders.mjs'
 
 export const STAGE = fileURLToPath(new URL('../../stages/fondos-052/', import.meta.url))
 export const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -35,22 +36,13 @@ export async function openBoth({ theme, phone = false, gpu = true, query = '', w
       const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
       while (get('choose').disabled) await new Promise((then) => setTimeout(then, 50))
       get('choose').click()
-      while (get('done').disabled) await new Promise((then) => setTimeout(then, 50))
+      while (get('done').hidden || get('done').disabled) await new Promise((then) => setTimeout(then, 50))
       get('done').click()
     })
     it.phone.picks = COMICS
     await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 40000 })
     // Its comics, chosen as a person does.
-    const press = (/** @type {string} */ what) => it.page.evaluate((what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), what)
-    await press('[data-set=comicFolders]')
-    await wait(300)
-    await it.page.waitForFunction(() => document.querySelector('#comics[open] .choose:not([disabled])'), { timeout: 15000 })
-    await press('#comics .choose')
-    await it.page.waitForFunction(() => document.querySelectorAll('#comics .folders label').length > 1, { timeout: 15000 }).catch(() => {})
-    await press('#comics > .row .main')
-    await it.page.waitForFunction(() => /\d/.test(document.querySelector('#comics .says')?.textContent ?? ''), { timeout: 20000 })
-    await wait(500)
-    await press('#comics > .row .main')
+    await addFolder(it.page)
     await it.page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.length, { timeout: 20000 })
     await tidyUp(it.page, theme)
     return { page: it.page, close: it.close, wrong: it.wrong }

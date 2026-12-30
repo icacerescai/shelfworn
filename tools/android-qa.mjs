@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
+import { canSee } from './android-press.mjs'
 import { soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { zipOf } from './reader/zip.mjs'
 
@@ -73,9 +74,10 @@ async function page(what, ...args) {
   if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails).slice(0, 500))
   return result.result.value
 }
+// `shown`: and the signature has left, which takes every press while it is over the shelf.
 const state = () => page(() => {
   const { cds } = /** @type {any} */ (window)
-  return { shown: Boolean(cds?.shown()), dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', discs: cds?.albums.length ?? 0, out: Boolean(cds?.state.chosen), collection: cds?.collection, comics: cds?.comics?.state() ?? null, note: document.getElementById('note')?.classList.contains('on') ? document.getElementById('note-says')?.textContent : '' }
+  return { shown: Boolean(cds?.shown()) && !document.getElementById('signature'), dialog: [...document.querySelectorAll('dialog[open]')].at(-1)?.id ?? '', discs: cds?.albums.length ?? 0, out: Boolean(cds?.state.chosen), collection: cds?.collection, comics: cds?.comics?.state() ?? null, note: document.getElementById('note')?.classList.contains('on') ? document.getElementById('note-says')?.textContent : '' }
 })
 const tap = async (/** @type {{ x: number, y: number }} */ { x, y }) => { const k = await page('devicePixelRatio'); await shell(`input tap ${Math.round(x * k)} ${Math.round(y * k)}`) }
 const middle = (/** @type {string} */ selector) => until(() => page((/** @type {string} */ s) => {
@@ -201,6 +203,7 @@ async function first(name = 'QA') {
     if (!again) throw lost
   }
   await until(() => page(() => document.querySelectorAll('#folders input').length === 1), 'the folder in the list')
+  await until(() => page(canSee), 'what the folder has', 420000)
   await page(() => document.getElementById('done')?.click())
   await until(async () => { await connect(); return (await state()).shown }, 'the shelf', 420000)
   await wait(2500)
@@ -310,8 +313,18 @@ try {
     await push(join(root, 'More'), 'More')
     await first()
     const panel = async () => {
-      await page(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
-      await until(async () => (await state()).dialog === 'music', 'the panel of the folders')
+      const pressed = await page(() => {
+        const w = /** @type {any} */ (window)
+        w.failures = []
+        for (const type of ['error', 'unhandledrejection']) addEventListener(type, (e) => w.failures.push(String(/** @type {any} */ (e).reason?.stack ?? /** @type {any} */ (e).message)))
+        ;/** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click()
+        return { page: performance.timeOrigin, begun: w.cds.begun }
+      })
+      await until(async () => (await state()).dialog === 'music', 'the panel of the folders').catch(async (error) => {
+        say(`pressed in ${JSON.stringify(pressed)}, and now ${JSON.stringify(await page(() => ({ page: performance.timeOrigin, begun: /** @type {any} */ (window).cds?.begun, failures: /** @type {any} */ (window).failures, open: [...document.querySelectorAll('dialog[open]')].map((e) => e.id) })))}, ${JSON.stringify(await state())}`)
+        for (const url of ['/api/library', '/api/comics']) say(`${url}: ${JSON.stringify(await Promise.race([library(url), wait(5000).then(() => 'no answer')])).slice(0, 600)}`)
+        throw error
+      })
       await wait(1200)
     }
     const lines = () => page(() => [...document.querySelectorAll('#folders li')].map((e) => e.textContent))
@@ -320,6 +333,7 @@ try {
     await tap(await middle('#choose'))
     await pick('Books')
     await until(async () => (await lines()).length === 2, 'both folders')
+    await until(() => page(canSee), 'what they have', 60000)
     await page(() => document.getElementById('done')?.click())
     await wait(5000)
     const books = await until(async () => { const c = await library('/api/comics'); return c.phase === 'ready' && c }, 'the books')
@@ -354,7 +368,6 @@ try {
 
     // One is taken away, and then all.
     await panel()
-    // The list is made again at each tick.
     const untick = (/** @type {string} */ which) => page((/** @type {string} */ which) => {
       const next = () => /** @type {HTMLInputElement | undefined} */ ([...document.querySelectorAll('#folders li')].find((li) => li.textContent?.includes(which) && li.querySelector('input')?.checked)?.querySelector('input'))
       for (let box = next(); box; box = next()) box.click()
@@ -629,7 +642,7 @@ try {
           await page(() => /** @type {any} */ (window).cds.settings.close())
           await until(async () => !(await state()).dialog, 'Settings, shut')
         }
-        for (const at of ['folders', 'comicFolders']) {
+        for (const at of ['folders']) {
           await page((/** @type {string} */ at) => {
             /** @type {any} */ (window).cds.settings.open('general')
             const row = /** @type {HTMLElement | null} */ (document.querySelector(`#settings [data-set=${at}]`))

@@ -10,6 +10,7 @@ import { openComics } from '../server/library/comics/shelf.mjs'
 import { openPage } from './browser.mjs'
 import { flacFile } from './made.mjs'
 import { makeComics } from './comics/made.mjs'
+import { SEE, writeFolder } from './folders.mjs'
 
 /** @type {[string, number, number, boolean][]} */
 const SCREENS = [['desktop', 1280, 800, false], ['phone', 393, 780, true]]
@@ -31,8 +32,7 @@ for (const [screen, width, height, mobile] of SCREENS) {
         await page.waitForSelector('#music[open]', { timeout: 30000 })
         await page.waitForFunction(() => !/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled, { timeout: 30000 })
         if (medium === 'empty') {
-          assert.equal(await page.$eval('#done', (e) => /** @type {HTMLButtonElement} */ (e).disabled), true)
-          assert.ok(await page.$eval('#to-comics', (e) => e.getClientRects().length > 0), 'comics entry missing')
+          assert.deepEqual(await page.$$eval('#choose, #one-by-one summary, #done, #again, #lookups', (all) => all.map((e) => e.getClientRects().length > 0)), [true, true, false, false, false], 'only the way to choose is there')
           const panel = await page.$eval('#music', (e) => ({ scrollable: e.scrollHeight > e.clientHeight, overflow: getComputedStyle(e).overflowY, visible: e.clientHeight }))
           assert.ok(panel.visible > 0 && (!panel.scrollable || ['auto', 'scroll'].includes(panel.overflow)), JSON.stringify(panel))
           await mkdir('shots/first-matrix', { recursive: true })
@@ -41,27 +41,13 @@ for (const [screen, width, height, mobile] of SCREENS) {
           await page.$eval('#music', (e) => { e.scrollTop = e.scrollHeight })
           await page.screenshot({ path: `shots/first-matrix/${screen}-${language}-bottom.png` })
         } else if (medium === 'music') {
-          await page.type('#path', music)
-          await page.keyboard.press('Enter')
-          await page.waitForFunction(() => !/** @type {HTMLButtonElement} */ (document.getElementById('done')).disabled)
-          await page.click('#done')
+          await writeFolder(page, music)
+          await page.click(SEE)
           await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.albums.length === 1 && !/** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 60000 })
         } else {
-          await page.click('#to-comics')
-          await page.waitForSelector('#comics[open] .add input:not([disabled])')
-          await page.type('#comics .add input', comicFolder)
-          await page.keyboard.press('Enter')
-          await page.waitForFunction(() => !/** @type {HTMLButtonElement} */ (document.querySelector('#comics > .row .main')).disabled)
-          await page.click('#comics > .row .main')
-          await page.waitForFunction(() => document.querySelector('#comics .folders small.wrong')?.textContent && !/** @type {HTMLButtonElement} */ (document.querySelector('#comics > .row .main')).disabled, { timeout: 60000 })
-          // Read, with something left out to be told: the panel stays. It is gone on from there, or left with Escape, and
-          // then the first panel's own button shows what was read.
-          if (language === 'es') {
-            await page.keyboard.press('Escape')
-            await page.waitForFunction(() => !/** @type {HTMLDialogElement} */ (document.getElementById('comics')).open)
-            await page.waitForFunction(() => !/** @type {HTMLButtonElement} */ (document.getElementById('done')).disabled, { timeout: 10000 })
-            await page.click('#done')
-          } else await page.click('#comics > .row .main')
+          await writeFolder(page, comicFolder)
+          await page.waitForSelector('#folders small.wrong', { timeout: 60000 })
+          await page.click(SEE)
           await page.waitForFunction(() => /** @type {any} */ (window).cds?.comics?.items.length === 23 && !/** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 60000 })
           assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.collection), 'comics')
         }

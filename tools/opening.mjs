@@ -10,8 +10,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { COMICS, openPhone, SHOW_CHOSEN } from './made-phone.mjs'
+import { COMICS, openPhone } from './made-phone.mjs'
 import { zipOf } from './reader/zip.mjs'
+import { addFolder, SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' } } })
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -73,7 +74,7 @@ async function open(fall) {
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
     await page.tap('#choose')
-    await page.waitForSelector('#folders input')
+    await page.waitForSelector(SEE, { timeout: 90000 })
     await page.tap('#done')
     const came = await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 }).then(() => true, () => false)
     await wait(500) // a last picture, and what it says
@@ -110,23 +111,11 @@ async function openComics() {
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
     await page.tap('#choose')
-    await page.waitForSelector('#folders input')
+    await page.waitForSelector(SEE, { timeout: 90000 })
     await page.tap('#done')
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
     phone.picks = COMICS
-    await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
-    await page.waitForFunction(() => !document.querySelector('#comics .choose')?.hasAttribute('disabled'))
-    await page.click('#comics .choose')
-    await page.waitForSelector(SHOW_CHOSEN)
-    await page.evaluate(() => /** @type {any} */ (window).card.smaller.splice(0))
-    await page.click('#comics > .row .main')
-    // The scan can finish before its status reaches the dialog. If it reports
-    // anything left out, the dialog stays open until the person acknowledges it.
-    await page.waitForFunction(() => {
-      const dialog = /** @type {HTMLDialogElement} */ (document.getElementById('comics'))
-      return !dialog.open || (/6 volumes/.test(document.querySelector('#comics .says')?.textContent ?? '') && !document.querySelector('#comics > .row .main')?.hasAttribute('disabled'))
-    }, { timeout: 60000 })
-    if (await page.$eval('#comics', (e) => /** @type {HTMLDialogElement} */ (e).open)) await page.click('#comics > .row .main')
+    await addFolder(page, { before: () => page.evaluate(() => /** @type {any} */ (window).card.smaller.splice(0)) })
     await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.collection === 'comics' && cds.shown() }, { timeout: 60000 })
     await wait(500)
     const { errors, smaller } = await page.evaluate(() => /** @type {{ errors: string[], smaller: string[] }} */ (/** @type {any} */ (window).card))

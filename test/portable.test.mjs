@@ -39,6 +39,7 @@ test('on a drive that gets another letter, what is kept follows it, and what is 
   await put('library.json', { reader: 3, files: [{ path: 'E:\\Music\\a.flac', root: 'E:\\Music', tags: { title: 'E:\\ is a letter' } }] })
   await put('comics.json', { folders: ['e:\\Comics'], kinds: { abc: 'book' } })
   await put('comics-index.json', { files: { 'E:\\Comics\\1.cbz': { size: 1 } } })
+  await put('comics-only.json', { only: { 'E:\\Comics': 'book', 'E:\\Comics\\Bolt': 'comic' } })
   let writes = 0
   const write = (/** @type {string} */ path, /** @type {string} */ text) => (path.endsWith('drive.json') || writes++, writeFile(path, text))
 
@@ -50,6 +51,7 @@ test('on a drive that gets another letter, what is kept follows it, and what is 
   assert.deepEqual((await get('library.json')).files, [{ path: 'F:\\Music\\a.flac', root: 'F:\\Music', tags: { title: 'E:\\ is a letter' } }])
   assert.deepEqual(await get('comics.json'), { folders: ['F:\\Comics'], kinds: { abc: 'book' } })
   assert.deepEqual(await get('comics-index.json'), { files: { 'F:\\Comics\\1.cbz': { size: 1 } } })
+  assert.deepEqual(await get('comics-only.json'), { only: { 'F:\\Comics': 'book', 'F:\\Comics\\Bolt': 'comic' } })
   writes = 0
   await followHome(data, 'F:\\', write)
   assert.equal(writes, 0, 'and only once')

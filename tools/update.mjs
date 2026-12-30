@@ -15,6 +15,7 @@ import { openProgram } from './app.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { listOf, publicOf, sealed } from './sign-update.mjs'
 import { isRead, openReading, places, shutReading, writeReading } from './update-reading.mjs'
+import { writeFolder } from './folders.mjs'
 
 const what = process.argv[2]
 assert.ok(what === 'portable' || what === 'setup', 'portable or setup?')
@@ -128,9 +129,7 @@ try {
   it = await open()
   await it.page.waitForSelector('#music[open]', { timeout: 60000 })
   await it.page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled))
-  await it.page.type('#path', music)
-  await it.page.keyboard.press('Enter')
-  await it.page.waitForFunction(() => document.querySelectorAll('#folders label').length > 0)
+  await writeFolder(it.page, music)
   await it.page.click('#done')
   await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.albums?.length === 4, { timeout: 60000 })
   const known = () => /** @type {NonNullable<typeof it>} */ (it).page.evaluate(() => /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id).sort())

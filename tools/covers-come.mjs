@@ -115,8 +115,6 @@ async function phone() {
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]', { timeout: 60000 })
     await page.tap('#choose')
-    await page.waitForSelector('#done:enabled')
-    await page.tap('#done')
     await page.waitForFunction(() => {
       const covers = document.querySelectorAll('.wall canvas').length
       return document.querySelector('#music[open]') && covers >= 4
@@ -124,6 +122,8 @@ async function phone() {
     const n = (await there(page)).covers
     await page.screenshot({ path: `${shots}/the-first-reading.png` })
     ok(`the first reading: ${n} covers behind the panel before the shelf`)
+    await page.waitForSelector('#done:enabled', { timeout: 60000 })
+    await page.tap('#done')
     await page.waitForFunction(() => !document.querySelector('#music[open]') && /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
     await come(page, 'the telephone after its first reading')
     await again(page, true)
@@ -210,26 +210,20 @@ async function word() {
     await page.setViewport(was)
     ok('and in Settings the word is over it, also where Settings is all there is to see')
 
-    await hold('/api/comics')
-    await press('[data-set=comicFolders]')
-    await until("document.querySelector('#comics[open] .says')?.textContent.startsWith('Opening')", 'the panel of the comics takes long and says nothing')
-    await hold(null)
-    await until("document.querySelector('#comics[open] > .row .main:enabled')", 'the panel of the comics does not come to itself')
-    assert.doesNotMatch(await page.$eval('#comics .says', (e) => e.textContent ?? ''), /^Opening/)
-    ok('and the panel of the comics until it knows its folders')
-
+    await press('#settings [data-set=folders]')
+    await until("document.querySelector('#music[open]') && document.querySelector('#done:enabled')", 'the panel of the folders does not come to itself')
     // From the moment it shuts, what it shows takes long.
     await page.evaluate(() => {
-      const panel = /** @type {HTMLDialogElement} */ (document.getElementById('comics'))
+      const panel = /** @type {HTMLDialogElement} */ (document.getElementById('music'))
       panel.close = () => {
         /** @type {any} */ (window).held = '/api/comics'
         HTMLDialogElement.prototype.close.call(panel)
       }
     })
-    await press('#comics > .row .main')
-    await until(`${said} && !document.querySelector('#comics[open]')`, 'the comics take long to come to the shelf and nothing says so')
+    await press('#done')
+    await until(`${said} && !document.querySelector('#music[open]')`, 'the comics take long to come to the shelf and nothing says so')
     await hold(null)
-    await until(`${gone} && window.cds.collection !== 'music'`, 'the word stays with the comics on the shelf')
+    await until(gone, 'the word stays with the comics on the shelf')
     ok('and the comics on their way to the shelf')
 
     // What is quick is never said to take long.

@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { openApp, settled, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const OUT = fileURLToPath(new URL('../../dist/paper', import.meta.url))
 const [name, folder, ...asked] = process.argv.slice(2)
@@ -35,14 +36,7 @@ for (const where of ['pc', 'phone'].filter((w) => on(w, ['phone', 'pc']))) {
   }
   try {
     if (phone) {
-      await ev((/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), '[data-set=comicFolders]')
-      await wait(300)
-      await ev((/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), '#comics .choose')
-      await wait(200)
-      await ev((/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), '#comics > .row .main')
-      await page.waitForFunction(() => /\d/.test(document.querySelector('#comics .says')?.textContent ?? ''), { timeout: 20000 })
-      await wait(600)
-      await ev((/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), '#comics > .row .main')
+      await addFolder(page)
     } else await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.comics?.items.length, { timeout: 30000 })
     await ev(() => {
       const { cds } = /** @type {any} */ (window)

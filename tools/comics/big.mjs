@@ -13,6 +13,7 @@ import sharp from 'sharp'
 import { openComics } from '../../server/library/comics/shelf.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, settled, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const MB = 1e6
 const [VOLUMES, PAGES] = [43, 200]
@@ -115,13 +116,11 @@ try {
     try {
       const { page } = app
       if (phone) {
-        await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
-        await wait(400)
-        await page.click('#comics .choose')
-        await wait(300)
+        await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=folders]')).click() })
+        await page.waitForSelector('#music[open] #choose:enabled')
       }
       const shelf = await reads(async () => {
-        if (phone) await page.click('#comics > .row .main')
+        if (phone) await addFolder(page)
         await page.waitForFunction(() => /** @type {any} */ (window).cds?.comics?.items.length === 1, { timeout: 20000 })
         await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
         await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 9000 })
