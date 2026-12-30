@@ -1582,6 +1582,7 @@ const overlay = document.getElementById('overlay')
 const menuEl = document.getElementById('menu')
 const moreBtn = document.getElementById('more')
 
+self.fonts = document.fonts // loadFaces is for a worker, which has fonts of its own
 await Promise.all([document.fonts.ready, loadFaces()])
 const stage = await createStage(canvas, { light: () => false })
 stage.look({ shine: 'full', shadows: 'off', detail: 0 })
