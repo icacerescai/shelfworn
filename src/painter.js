@@ -4,7 +4,7 @@ import { inksOf, recordHues } from './inks.js'
 import { discLook } from './skin.js'
 import { lettersFor, loadFaces } from './lettering.js'
 import { laps } from './stages.js'
-import { glimpsesOf, keepGlimpse, keeper, keepOnly, readGlimpse, readKept, sumOf } from './kept.js'
+import { glimpsesOf, keepGlimpse, keeper, keepOnly, keepSmall, readGlimpse, readKept, sumOf } from './kept.js'
 import { blankCover, coloursOf, discArtPrint, discPrint, frontPrint, glimpseOf, silverDisc, spineLabel, trackList } from './art.js'
 
 /** @typedef {import('./art.js').Album} Album */
@@ -134,6 +134,7 @@ addEventListener('message', async (/** @type {MessageEvent<{ job: number, album:
   const [print, print2 = null] = prints
   const made = { print, print2, front, spine, native }
   if (keeps && !blind) {
+    if (album.hasCover) await keepSmall(`/api/cover/${album.id}`, image)
     const now = sumOf(made)
     if (now === sum) {
       postMessage({ job, same: true, took, more: of !== undefined })

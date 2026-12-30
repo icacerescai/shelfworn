@@ -259,7 +259,7 @@ async function reopen(asking) {
 }
 
 /** Every base there is of a shelf: this page's, the library's (android/web/library.js), the prints and small covers (src/kept.js), and the places (src/reader/keep.js). */
-const KEPT_IN = ['mine', 'shelfworn', 'prints', 'glimpses', 'shelfworn-reader']
+const KEPT_IN = ['mine', 'shelfworn', 'prints', 'glimpses', 'wall', 'shelfworn-reader']
 Object.assign(window, {
   /** The app's own panel of folders asks for one more. */
   async chooseFolder() {

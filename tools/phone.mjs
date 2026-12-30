@@ -9,6 +9,7 @@ import { openPage } from './browser.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'boolean' } } })
 const NAME = 'the-pc.example.ts.net'
+const MOST = 3 // MB to open 78 discs, with covers of more than one each: they have to come small
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const began = Date.now()
 const { page, close, way } = await openPage({ width: 393, height: 780, scale: values.gpu || values.shots ? 2.75 : 1, gpu: Boolean(values.gpu), query: 'n=all', outside: NAME })
@@ -28,6 +29,7 @@ try {
   await wait(800)
   const page1 = bytes()
   ok(`the collection is on screen after ${seen} ms; ${(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length))} discs: ${page1.toFixed(2)} MB carried (${[...carried].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${(n / 1e6).toFixed(2)}`).join(', ')})`)
+  assert.ok(page1 < MOST, `to open, ${page1.toFixed(2)} MB were carried, and ${MOST} is the most`)
   carried.clear()
   // How many seconds of music the page has ahead, as the one that sounds them says it; and what it said before, for when it stops.
   await page.evaluateOnNewDocument(() => {

@@ -10,6 +10,7 @@
 
 const NAME = 'prints'
 const SMALL = 'glimpses'
+const WALL = 'wall'
 /** Milliseconds until it is taken for one that will not open. Chrome can take many times as long to say that it did, and no print would come meanwhile. */
 const OPENS = 3000
 /** @template T @param {IDBRequest<T>} asked @returns {Promise<T>} */
@@ -52,17 +53,38 @@ export async function keepOnly(ids) {
   const from = await shelf('readwrite')
   for (const id of /** @type {string[]} */ (await answer(from.getAllKeys()))) if (!ids.includes(id)) from.delete(id)
 }
-/** Whose glimpses are kept, once those of any other disc are gone. @param {string[]} ids @returns {Promise<string[]>} */
-export async function glimpsesOf(ids) {
-  const here = new Set(ids)
-  const from = await shelf('readwrite', SMALL)
+/** Which of these are kept in there, once any other is gone. @param {string} name @param {string[]} keys @returns {Promise<string[]>} */
+async function among(name, keys) {
+  const here = new Set(keys)
+  const from = await shelf('readwrite', name)
   const all = /** @type {string[]} */ (await answer(from.getAllKeys()))
-  for (const id of all) if (!here.has(id)) from.delete(id)
-  return all.filter((id) => here.has(id))
+  for (const key of all) if (!here.has(key)) from.delete(key)
+  return all.filter((key) => here.has(key))
 }
+/** Whose glimpses are kept. @param {string[]} ids */
+export const glimpsesOf = (ids) => among(SMALL, ids)
+/** All that there are: only a painter lets go of any. */
+export const glimpsesKept = async () => /** @type {string[]} */ (await answer((await shelf('readonly', SMALL)).getAllKeys()))
 /** @param {string} id @returns {Promise<Packed | undefined>} */
 export const readGlimpse = async (id) => answer((await shelf('readonly', SMALL)).get(id))
 /** @param {string} id @param {Packed} packed */
 export const keepGlimpse = async (id, packed) => answer((await shelf('readwrite', SMALL)).put(packed, id))
+/** Pixels across a cover that is hung while the shelf comes: src/wall.js. */
+export const SIDE = 180
+/**
+ * A cover small, by its address, for the wall of another day: to open whole ones then would cost more than the shelf does.
+ * @param {string} url @param {ImageBitmap | OffscreenCanvas} cover @returns {Promise<Blob>}
+ */
+export async function keepSmall(url, cover) {
+  const c = new OffscreenCanvas(SIDE, Math.max(1, Math.round((cover.height / cover.width) * SIDE)))
+  c.getContext('2d')?.drawImage(cover, 0, 0, c.width, c.height)
+  const small = await c.convertToBlob({ type: 'image/webp', quality: 0.8 })
+  await shelf('readwrite', WALL).then((into) => answer(into.put(small, url))).catch(() => {})
+  return small
+}
+/** @param {string} url @returns {Promise<Blob | undefined>} */
+export const readSmall = async (url) => answer((await shelf('readonly', WALL)).get(url))
+/** Which covers are kept small. @param {string[]} urls */
+export const smallOf = (urls) => among(WALL, urls)
 /** With no discs there is nothing to keep. */
-export const keepNone = () => void [NAME, SMALL].forEach((name) => indexedDB.deleteDatabase(name))
+export const keepNone = () => void [NAME, SMALL, WALL].forEach((name) => indexedDB.deleteDatabase(name))
