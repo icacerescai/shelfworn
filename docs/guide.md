@@ -31,7 +31,7 @@ The rest of this guide is about the PC.
 
 ## The menu
 
-Press `O`, or Options on a gamepad (or press the menu button on the screen). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, and the order. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app.
+Press `O`, or Options on a gamepad (or press the menu button on the screen). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, and the order. Sort music by artist, album, year, last played or most played, and comics and books by series, author, title, last read or most read. *Quit Shelfworn* appears in the desktop app.
 
 Shelfworn opens in the last view you chose. On the first visit it opens in Cascade.
 
@@ -77,6 +77,8 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any of the sev
 **Two case styles**, in *Settings*, in *Appearance*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own official CD art when the Cover Art Archive has it — checking other CD editions of the same album when the matched edition has none, never vinyl, cassettes or DVDs — and is plain silver otherwise (including on a double album whenever which disc an image belongs to is not certain). [More about skins](skins.md).
 
 **Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or, on a gamepad, go down the list of tracks to the second disc.
+
+**Lyrics.** Press `L` while a disc plays, and the words appear beside its closed case, with the line being sung lit. With the lid open, they wait until you close it. They come first from your own files: written inside the song, or in an `.lrc` file of the same name beside it.
 
 ## Controls
 
@@ -160,7 +162,7 @@ The rest is in the menu: previous and next track, the lyrics, shuffle and the re
 
 A track that cannot play is crossed out, and the open case says why.
 
-**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Manga and novels can have cream paper. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
+**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. An EPUB without a cover gets one made for it. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Manga and novels can have cream paper. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
 
 **Which side you read from.** *Reading side*, in *Settings*, in *Reading*, says it for what you have not begun: *Automatic* (what the file or its folder says, and when neither does, Shelfworn asks), *Left to right* or *Right to left*. To change the one you are reading, use the arrow button of the reader's bar, or *Reading side* under *Type* in a text book. Shelfworn remembers it for the whole series. Taps, arrows, swipes, the gamepad and the page turn go with it.
 

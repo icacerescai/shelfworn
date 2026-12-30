@@ -31,7 +31,7 @@ El resto de esta guía es sobre la PC.
 
 ## El menú
 
-Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantalla). El menú tiene lo que tocás mientras mirás el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista y el orden. Ordená cómics y libros por serie, autor, título o último leído. *Salir de Shelfworn* aparece en la app de escritorio.
+Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantalla). El menú tiene lo que tocás mientras mirás el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista y el orden. Ordená la música por artista, álbum, año, último escuchado o más escuchado, y los cómics y libros por serie, autor, título, último leído o más leído. *Salir de Shelfworn* aparece en la app de escritorio.
 
 Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
@@ -77,6 +77,8 @@ Elegí *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambiás cualquiera 
 **Dos estilos de caja**, en *Ajustes*, en *Apariencia*. *Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es el librillo del frente y sus temas están impresos adentro; el disco lleva su propio arte oficial de CD si Cover Art Archive lo tiene — buscando también en otras ediciones en CD del mismo álbum cuando la edición encontrada no lo tiene, nunca vinilos, casetes ni DVD —, y si no es plateado liso (también en un álbum doble cuando no es seguro a qué disco pertenece una imagen). [Más sobre los aspectos](skins.md) (en inglés).
 
 **Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Tocá un disco o un tema de cualquiera, o, con un gamepad, bajá por la lista de temas hasta el segundo disco.
+
+**La letra.** Presioná `L` mientras suena un disco, y la letra aparece junto a su caja cerrada, con el verso que se canta encendido. Con la tapa abierta, espera hasta que la cierres. Sale primero de tus propios archivos: escrita dentro de la canción, o en un archivo `.lrc` con el mismo nombre al lado.
 
 ## Controles
 
@@ -160,7 +162,7 @@ Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleato
 
 El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
 
-**Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los EPUB de texto se abren en un lector con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas, los PDF y los cómics se abren página por página con zoom, luz cálida y sonido del papel. Con un tomo en la mano, el menú permite decir si su serie tiene tapa blanda o dura. El manga y las novelas pueden tener papel crema. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
+**Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Un EPUB sin tapa recibe una hecha para él. Los EPUB de texto se abren en un lector con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas, los PDF y los cómics se abren página por página con zoom, luz cálida y sonido del papel. Con un tomo en la mano, el menú permite decir si su serie tiene tapa blanda o dura. El manga y las novelas pueden tener papel crema. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
 
 **De qué lado se lee.** *Lado de lectura*, en *Ajustes*, en *Lectura*, lo dice para lo que todavía no empezaste: *Automático* (lo que dice el archivo o su carpeta, y cuando ninguno lo dice, Shelfworn pregunta), *De izquierda a derecha* o *De derecha a izquierda*. Para cambiar lo que estás leyendo, usá el botón de la flecha en la barra del lector, o *Lado de lectura* dentro de *Letra* en un libro de texto. Shelfworn lo recuerda para toda la serie. Los toques, las flechas, los deslizamientos, el gamepad y el giro de la página lo siguen.
 
