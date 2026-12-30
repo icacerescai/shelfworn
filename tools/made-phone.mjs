@@ -114,6 +114,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     /** Whether the next page is there because Android ended the last one. */
     returned: false,
     full: false,
+    /** What the page last asked of the screen. */
+    awake: { reading: false, disc: false },
     /** While set, an order to play is done only once it says so: the real one gets the songs ready first, and what comes meanwhile finds what was there before. @type {Promise<unknown> | null} */
     ready: null,
     /** While set, what is asked of the comics' files is only given once it is done: a slow telephone, or a large file. @type {Promise<unknown> | null} */
@@ -144,6 +146,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     phone.heard.push(how.do)
     if (how.do === 'hello') return { version, android: '15 (API 35)', formats: ['FLAC', 'MP3', 'AAC', 'Vorbis', 'Opus', 'WAV'], now: phone.now(), volume: phone.volume, insets: INSETS, full: phone.full, returned: phone.returned }
     if (how.do === 'full') phone.full = how.on
+    if (how.do === 'awake') phone.awake = { reading: how.reading, disc: how.disc }
     if (how.do === 'choose') return new Promise((resolve) => setTimeout(resolve, phone.choosing, phone.picker ? { path: phone.picks } : { path: null, picker: false }))
     if (how.do === 'keep') phone.kept = how.paths
     if (how.do === 'play') {
