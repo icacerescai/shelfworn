@@ -192,9 +192,12 @@ export function createVerses(beside, seek, canSeek) {
       if (!drag || e.pointerId !== drag.id) return
       const { locked, trail } = drag
       drag = null
-      if (tap && !dragged && what === 'pointerup' && trail[0].time - tapped < DOUBLE_TAP) {
-        dragged = true // its click has nothing more to say
-        return follow()
+      if (tap && trail[0].time - tapped < DOUBLE_TAP) {
+        tap = 0 // it was held for this one: if this is no tap, the next is not the second of two
+        if (!dragged && what === 'pointerup') {
+          dragged = true // its click has nothing more to say
+          return follow()
+        }
       }
       const speed = locked && what === 'pointerup' ? speedOf(trail, e.timeStamp) : 0
       if (Math.abs(speed) > 0.3 && !matchMedia('(prefers-reduced-motion: reduce)').matches) throwOn(speed)

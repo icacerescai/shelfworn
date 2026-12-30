@@ -177,6 +177,12 @@ try {
 
   await drag(-150)
   const line = await onWords()
+  // As soon as the first is heard a second finger comes and Android takes it away: the tap after that is not the second of two.
+  await page.evaluate(() => addEventListener('click', (e) => {
+    for (const what of ['pointerdown', 'pointercancel']) e.target?.dispatchEvent(new PointerEvent(what, { bubbles: true, pointerId: 99, pointerType: 'touch', clientX: e.clientX, clientY: e.clientY }))
+  }, { once: true }))
+  await page.touchscreen.tap(line.x, line.y)
+  await wait(400)
   await page.touchscreen.tap(line.x, line.y)
   await is('window.sought.length === 1')
   assert.deepEqual(await sought(), [2 + (await lifts())[1].line * 3])
