@@ -7,7 +7,8 @@ import { createHand, pagesFor, SLOP } from './hand.js'
 import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
 import { clearDesk, createPainter, prepareDesk } from './paint.js'
-import { filled } from '../parts.js'
+import { filled, icon } from '../parts.js'
+import { optionsButton, panelTitle, slider, tasteLines } from './options.js'
 import { onTheme } from '../theme.js'
 import { createPace } from './pace.js'
 import { createPlayButton } from './play-button.js'
@@ -41,13 +42,13 @@ export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
- *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean
- * }} how `limp`: its paper turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
+ *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean
+ * }} how `barred`: told as the bar comes and goes; `limp`: its paper turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
  */
-export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, language = 'en', paper: lent = null, sounds, limp = false, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
-  const words = WORDS[language]
+export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null, language = 'en', paper: lent = null, sounds, limp = false, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
+  let words = WORDS[language]
   /** Which way the next page is: 1 at the right, -1 at the left. Everything that has a side asks this and nothing else. */
   let way = volume.rtl ? -1 : 1
   const make = (/** @type {string} */ tag, /** @type {Record<string, unknown>} */ props = {}, /** @type {Node[]} */ ...inside) => {
@@ -534,8 +535,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   })
 
   // --- The bar ----------------------------------------------------------------------------------------------
-  const bar = createBar({
-    words, language, pages: volume.pages, rtl: volume.rtl, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
+  const makeBar = () => createBar({
+    words, language, pages: volume.pages, rtl: way < 0, barred, menu, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
     go: goTo, close: shut, reads: readTo, gone: settled,
     zoom() {
       bar.go()
@@ -547,6 +548,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       wake()
     }
   })
+  let bar = makeBar()
   root.append(bar.root)
 
   // --- Keys, wheel, controller, remote ----------------------------------------------------------------------
@@ -635,7 +637,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     '+': () => { closer.by(1.35); wake() }, '-': () => { closer.by(1 / 1.35); wake() }, 0: () => { closer.back(); wake() }
   })
   on(window, 'keydown', (e) => {
-    if (e.altKey || e.metaKey || e.ctrlKey) return
+    if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('dialog[open]')) return
     if (first && keys[e.key] !== back) {
       // What is not seen has no use for it, and neither has the shelf under it.
       if (!(e.key in keys)) return
@@ -658,6 +660,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   const repeater = createDirectionRepeater(openingPad)
   const presses = createPresses(openingPad)
   let read = 0
+  /** Whether the menu or Settings was over it: the press that closes them is not for the page. */
+  let behind = false
   const unwatch = watchControllers((time) => {
     const pad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
     if (ended) return false
@@ -671,6 +675,12 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     // so much, for one that was not looked at meanwhile.
     const dt = Math.min(0.5, (time - read) / 1000)
     read = time
+    const covered = document.querySelector('dialog[open]') !== null
+    if (covered || behind) {
+      behind = covered
+      repeater.reset()
+      return
+    }
     if (first) return hit(1) ? back() : undefined
     for (const i of repeater.read(buttons, pad.axes, time)) {
       const where = /** @type {const} */ (['up', 'down', 'left', 'right'])[i - 12]
@@ -685,7 +695,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (hit(2)) music?.toggle()
     if (hit(4)) turn(-way)
     if (hit(5)) turn(way)
-    if (hit(9)) bar.toggle(true)
+    if (hit(9) && !(menu && bar.shown())) bar.toggle(true) // the next one is for the menu, where there is one
     // The triggers are the thumb on the fore-edge: the harder, the faster. Each goes to the side it is on, as L1 and R1.
     const push = way * ((pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0))
     if (Math.abs(push) > 0.08) {
@@ -742,6 +752,24 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   return {
     turn, readTo, goTo, close: shut, end, wake, back,
+    /** Changed from outside it: in Settings, over the page. @param {keyof Tastes} which @param {number} level */
+    taste(which, level) {
+      mode[which] = level
+      bar.tastes()
+      wake()
+    },
+    /** @param {'en' | 'es'} to */
+    speak(to) {
+      if (to === language) return
+      language = to
+      words = WORDS[to]
+      const was = bar
+      was.go()
+      was.end()
+      bar = makeBar()
+      bar.place(firstOf(now()))
+      was.root.replaceWith(bar.root)
+    },
     /** The music is another, or in another state. */
     sings: () => bar.sing(),
     /** Whether what is looked at can be seen, or is said that it cannot be opened. */
@@ -756,9 +784,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
 /**
  * The small bar: the page, the music, the light and the sound, and the way out.
- * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, zoom: () => void, gone: () => void, tasted: (which: keyof Tastes) => void }} how `zoom`: for a controller, which has no button of its own for it
+ * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, zoom: () => void, gone: () => void, tasted: (which: keyof Tastes) => void, barred: (on: boolean) => void, menu: (() => void) | null }} how `menu`: opens the menu of the shelf, where there is one; `zoom`: for a controller, which has no button of its own for it
  */
-function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, gone, tasted }) {
+function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, gone, tasted, barred, menu }) {
   const ICONS = {
     ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6'
   }
@@ -773,18 +801,6 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     } else b.textContent = label
     b.addEventListener('click', act)
     return b
-  }
-  /** @param {string} label @param {number} most @param {number} value @param {(v: number) => void} act */
-  function slider(label, most, value, act) {
-    const s = document.createElement('input')
-    Object.assign(s, { type: 'range', min: 0, max: most, step: 1, ariaLabel: label })
-    s.value = String(value)
-    filled(s)
-    s.addEventListener('input', () => {
-      filled(s)
-      act(Number(s.value))
-    })
-    return s
   }
   const root = document.createElement('div')
   root.className = 'reader-bar'
@@ -811,21 +827,10 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   const tastes = document.createElement('div')
   tastes.className = 'reader-panel reader-tastes'
   tastes.hidden = true
-  for (const [which, label] of /** @type {[keyof Tastes, string][]} */ ([['light', words.light], ['sound', words.sound]])) {
-    const line = document.createElement('label')
-    const value = document.createElement('output')
-    const say = () => { value.textContent = mode[which] ? `${Math.round(mode[which] * 100)}${language === 'es' ? ' %' : '%'}` : words.off }
-    const s = slider(label, 20, mode[which] * 20, (v) => {
-      mode[which] = v / 20
-      say()
-      if (which === 'light') tasted(which)
-    })
-    if (which === 'sound') s.addEventListener('change', () => tasted(which))
-    say()
-    line.append(Object.assign(document.createElement('span'), { textContent: label }), s, value)
-    tastes.append(line)
-  }
-  const look = button(null, words.look, () => {
+  const its = tasteLines(mode, words, language, tasted)
+  tastes.append(panelTitle(words.look), ...its.lines)
+  const look = optionsButton(false, words.look)
+  look.addEventListener('click', () => {
     tastes.hidden = !tastes.hidden
     look.ariaExpanded = String(!tastes.hidden)
   })
@@ -835,7 +840,14 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   nearer.hidden = true
   const line = document.createElement('div')
   line.className = 'reader-line'
-  line.append(button(null, words.close, close), place, direction, ...(song ? [song.button] : []), look, nearer)
+  line.append(button(null, words.close, close), place, direction, look, ...(song ? [song.button] : []), nearer)
+  if (menu) {
+    const opens = button(null, '', menu)
+    opens.className = 'reader-menu'
+    opens.ariaLabel = opens.title = words.menu
+    opens.append(icon('menu'))
+    line.append(opens)
+  }
   const head = document.createElement('p')
   head.className = 'reader-title'
   head.append(Object.assign(document.createElement('span'), { textContent: title }), said)
@@ -851,7 +863,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   let timer = null
   const stay = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => (root.matches(':hover') || (root.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) ? stay() : set(false)), BAR)
+    timer = setTimeout(() => (!tastes.hidden || root.matches(':hover') || (root.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) ? stay() : set(false)), BAR)
   }
   /** @param {boolean} to */
   function set(to) {
@@ -859,6 +871,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     shown = to
     root.inert = !to
     root.classList.toggle('shown', to)
+    barred(to)
     if (to) {
       nearer.hidden = !document.body.classList.contains('controller-connected')
       return show()
@@ -874,6 +887,8 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     root,
     shown: () => shown,
     reads: read,
+    /** They were changed from outside it. */
+    tastes: its.tell,
     sing: () => song?.sing(),
     come() {
       set(true)
@@ -913,6 +928,9 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
       } else return false
       return true
     },
-    end: () => clearTimeout(timer)
+    end() {
+      clearTimeout(timer)
+      barred(false)
+    }
   }
 }

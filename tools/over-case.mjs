@@ -1,5 +1,6 @@
 // With something out of the shelf, what is over it is only what it is used with. The die, which is for choosing from the
-// shelf, fades out as a disc, a comic or a book is taken out and comes back as it is put back, also when it is read; and on
+// shelf, fades out as a disc, a comic or a book is taken out and comes back as it is put back, also when it is read (that it
+// does so with all the others is for tools/together.mjs); and on
 // the screens of telephones no button lies over the case, shut or open, as it comes or made bigger with the fingers. The buttons
 // it reaches then go away, and a touch of the bottom edge puts it back to its size with the menu in sight. As the telephone's
 // own bars go, for the whole screen, an open case takes the room they leave.
@@ -55,19 +56,12 @@ function eyes(page) {
     async fades(when) {
       const ran = await page.evaluate(() => /** @type {any} */ (window).ran.splice(0))
       if (!ran.includes('opacity')) bad.push(`${when}: the die was cut, and did not fade`)
-      if (await page.evaluate(() => { const w = /** @type {any} */ (window), was = w.early; w.early = false; return was })) bad.push(`${when}: the die came while it was still on its way back`)
     },
     // The PC of who runs this may ask for less movement, as GitHub's do: then it goes at once.
     listen: () => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]).then(() => page.evaluate(() => {
       const ran = Object.assign(window, { ran: /** @type {string[]} */ ([]) }).ran
       const die = document.getElementById('surprise')
       die?.addEventListener('transitionrun', (e) => ran.push(e.propertyName))
-      const w = Object.assign(/** @type {any} */ (window), { early: false }), { cds } = w
-      requestAnimationFrame(function look() {
-        const [held, out] = [cds.state.chosen || cds.comics?.holds(), cds.state.back.length || cds.comics?.outAt().length]
-        if (!held && out && die?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) w.early = true
-        requestAnimationFrame(look)
-      })
     })),
     /**
      * Which buttons are over the case: touching its edge is not that, being over what is looked at and touched in it is. Open,
@@ -234,7 +228,7 @@ function eyes(page) {
       await new Promise((resolve) => setTimeout(resolve, 300))
       await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; if (comics.holds() === 'hand') void comics.back() })
     }
-    await at.until('!cds.comics.state().going') // it comes with the shelf, and not before
+    await at.until('!cds.comics.state().going')
     await at.die('the comic put back', true)
     await at.fades('the comic put back')
     assert.deepEqual(app.wrong, [])

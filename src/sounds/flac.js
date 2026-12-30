@@ -97,6 +97,23 @@ export function findFrame(bytes, block) {
 }
 
 /**
+ * How many samples there are up to the end of the last frame in the last bytes of a file, or 0 when none is found. It must
+ * follow another, as `findFrame` has it, or be the only one there is.
+ * @param {Uint8Array} bytes @param {number} block samples in a frame, as the file says
+ */
+export function samplesTo(bytes, block) {
+  const awaited = new Set([0])
+  let samples = 0
+  for (let i = 0; i < bytes.length - HEADER; i++) {
+    const h = bytes[i] === 0xff ? header(bytes, i) : null
+    if (!h) continue
+    if (awaited.has(h.number)) samples = (h.bySample ? h.number : h.number * block) + h.count
+    awaited.add(h.bySample ? h.number + h.count : h.number + 1)
+  }
+  return samples
+}
+
+/**
  * Cuts a FLAC's sound into frames. A frame ends where its checksum closes and the header of the
  * very next frame begins; a look-alike inside the sound passes neither test. One that grows past any
  * frame there can be is the last: what follows is damaged, or is no sound, and it gives null from then on.
