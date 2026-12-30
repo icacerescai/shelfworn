@@ -1,10 +1,10 @@
 name: zoom cost
 
-# What each view costs at normal size and at the farthest, beside what it costs on main, when what draws or frames it
-# changes. It reports and never fails: a runner has no graphics card, so its times only compare one with another.
+# What each view costs at normal size and at the farthest, beside what it costs on main, for who changes what draws or frames
+# it. It reports, and nothing waits for it: a runner has no graphics card, so its times only compare one with another. By hand:
+#
+#   gh workflow run zoom-cost.yml --ref <branch>
 on:
-  pull_request:
-    paths: [src/zoom.js, src/layouts.js, src/stage.js, 'src/views/**', tools/zoom-cost.mjs, .github/workflows/zoom-cost.yml]
   workflow_dispatch:
 
 permissions:
@@ -27,14 +27,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false, ref: '${{ github.event.pull_request.base.sha || ''main'' }}', path: base }
+        with: { persist-credentials: false, ref: main, path: base }
       - uses: ./.github/actions/ready
       - run: npm ci --prefix base
-      # The same measure for both, and the made-up phone that says which browser it is.
+      # The same measure for both, with all that it is made of.
       - name: Measure main
         shell: bash
         run: |
-          cp tools/zoom-cost.mjs tools/made-phone.mjs base/tools/
+          cp -r tools/. base/tools/
           cd base && node tools/zoom-cost.mjs --only ${{ matrix.screen }} --out ../main.json
       - name: Measure this
         run: node tools/zoom-cost.mjs --only ${{ matrix.screen }} --out branch.json

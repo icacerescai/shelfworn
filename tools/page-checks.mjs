@@ -1,6 +1,6 @@
 // The checks of the page that check.yml runs, in parts that each take a runner of their own. To add one, write its command
 // in a part: one that is not too long, as what takes longest is what a pull request waits for. They run one after another
-// and stop at the first that fails. A new part is also named in the matrix of the job `page` of check.yml.
+// and stop at the first that fails.
 //
 //   node tools/page-checks.mjs keys
 import './own-folder.mjs'

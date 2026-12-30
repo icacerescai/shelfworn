@@ -16,8 +16,8 @@ import { pathToFileURL } from 'node:url'
 export const onMain = (runs, sha) =>
   runs.filter((r) => r.head_sha === sha && r.head_branch === 'main' && r.event === 'push').sort((a, b) => b.run_number - a.run_number)[0]
 
-/** What no push to main runs: what is only started by hand on a telephone, and the trial of a pull request. GitHub lists them as skipped. */
-export const NOT_ON_MAIN = new Set(['android / folder', 'android / folder-11', 'android / qa', 'trial-gate', 'trial-windows', 'trial-android'])
+/** What no push to main runs: what is only started by hand on a telephone, and the trial of a version. GitHub lists them as skipped. */
+export const NOT_ON_MAIN = new Set(['android / folder', 'android / folder-11', 'android / qa', 'trial-windows', 'trial-android'])
 
 /**
  * Every job of it passed, none left out but those that never run there, down to the last two: the one that answers for all and the one after it.
