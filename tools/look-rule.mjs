@@ -113,7 +113,7 @@ export function broken({ finger }) {
   if (document.body.classList.contains('glass') && !top) for (const e of here) if (e.matches(GLASS) && read(getComputedStyle(e).backgroundColor)[3] > 0) say('glass', e, 'over the shelf the glass is the only ground')
 
   // --- The block: where one is. The pill: what is chosen ---
-  const MAY = '#views button[aria-pressed="true"], #media button[aria-pressed="true"], #menu .shows button[aria-pressed="true"], .first-choice button[aria-pressed="true"], #settings .set-item[aria-current="page"] .row-title, .text-reader-toc .current'
+  const MAY = '#views button[aria-pressed="true"], #media button[aria-pressed="true"], #menu .shows button[aria-pressed="true"], #first-languages button[aria-pressed="true"], #settings .set-item[aria-current="page"] .row-title, .text-reader-toc .current'
   /** @type {Element[]} */
   const blocks = []
   for (const e of here) {

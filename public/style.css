@@ -234,10 +234,10 @@ body.glass :is(#more, #help-button, #surprise, #close-up) svg { filter: drop-sha
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
 dialog, #note, #tutorial, #waits { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #help-button, #surprise, #menu .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
-:is(#views, #media, .first-choice, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #surprise, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip:not([aria-pressed="true"])):is(:hover, :focus-visible) span { color: var(--bright); }
+:is(#views, #media, #first-languages, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #surprise, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip:not([aria-pressed="true"])):is(:hover, :focus-visible) span { color: var(--bright); }
 /* The block: the book of the logo, 7 degrees and 3.4 times as wide as high, over the beginning of the word. It says where one is and nothing else, and it is
    the mark there is least of, as it tires the eye: what is chosen says it with a full pill. All its rule is in docs/look.md, and tools/look.mjs keeps it. */
-:is(#views, #media, #menu .shows, .first-choice) button[aria-pressed="true"]::before, #settings .set-item[aria-current="page"] .row-title::before, .text-reader-toc .current::before {
+:is(#views, #media, #menu .shows, #first-languages) button[aria-pressed="true"]::before, #settings .set-item[aria-current="page"] .row-title::before, .text-reader-toc .current::before {
   content: ""; position: absolute; width: 1.02em; height: 0.3em; margin: calc(0.5lh - 0.96em) 0 0 0.02em; border-radius: 0.05em; background: var(--pink); transform: rotate(-7deg); pointer-events: none;
 }
 :is(#menu, #settings) .choice:not(.shows) button[aria-pressed="true"] { font-weight: 640; color: var(--night); background: var(--cream); }
@@ -583,10 +583,14 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 .way-back[hidden] { display: none; }
 .way-back svg { width: 1.25em; height: 1.25em; }
 .way-back:is(:hover, :focus-visible) { color: var(--bright); background: rgb(var(--ink) / 0.12); }
-.first-choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25em; }
-.first-choice[hidden] { display: none; }
-#music .first-choice:not([hidden]) + .first-choice { margin-top: -0.5em; }
-.first-choice button { position: relative; min-height: max(2.5em, var(--hit)); font-weight: 540; }
+/* How it looks is no step of the way to the collection: small, and after all of it. */
+.first-looks { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5em 1em; margin-top: 1.5em; padding: 0 calc(0.25em / 0.875); font-size: 0.875em; }
+.first-looks:not(:has(> :not([hidden]))) { display: none; }
+.first-looks p { display: flex; gap: 0.25em; margin: 0; }
+.first-looks p[hidden] { display: none; }
+.first-looks button { position: relative; min-height: max(2.5em, var(--hit)); padding: 0 0.75em; border-radius: var(--pill); font-weight: 540; color: var(--ash); }
+.first-looks button:is(:hover, :focus-visible) { color: var(--bright); }
+#first-themes button[aria-pressed="true"] { font-weight: 640; color: var(--night); background-color: var(--cream); }
 @media (hover: hover) and (pointer: fine) {
   #menu .row-action:hover, #menu .now-row:hover, #menu .tbtn:hover, #settings :is(button.set-row, a.set-row, .step, .set-back, .set-close, .row-action):not([disabled]):hover { background: rgb(var(--ink) / 0.12); }
   /* The pointer on the list is fainter than the section that is chosen. */
@@ -622,6 +626,10 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   /* Beside the case they have no box to cut them: the lines that are not seen take nothing from it. */
   #lyrics.on:not(.stacked) p:not(.seen) { pointer-events: none; }
   #add { gap: 8px; }
+  /* The finger has its 48 px, and the pill is lower than that. */
+  .first-looks p { gap: 0; }
+  .first-looks { justify-content: center; gap: 0 16px; margin-top: 16px; }
+  .first-looks button { min-height: 48px; border: 8px solid transparent; background-clip: padding-box; }
   #choose, #browse { flex: 1 1 120px; min-height: 48px; }
   #path { flex: 1 0 100%; min-height: 48px; padding: 12px 16px; }
 
@@ -756,7 +764,8 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #menu .shows button { min-height: 44px; padding: 8px 8px; }
   #music { padding: 12px 24px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
   #music .logo { width: 1.5em; height: 1.5em; margin-bottom: 0.25em; }
-  .first-choice { margin: 0.25em 0; }
+  .first-looks { flex-wrap: nowrap; gap: 0; margin: 4px 0; }
+  .first-looks button { padding: 0 8px; border-width: 8px 4px; }
   #music-begin { margin: 0.25em 0; }
   #add { margin: 0.25em 0 0.5em; }
   #music > .row { position: sticky; bottom: 0; z-index: 2; margin: 8px -24px 0; padding: 8px 24px calc(8px + var(--safe-bottom)); background: var(--flat); clip-path: inset(0 1px); }
