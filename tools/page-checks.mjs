@@ -134,6 +134,8 @@ export const PARTS = {
     'node tools/comics/print.mjs',
     // The one the keys are on is lit along its edge, and with the mouse it is as it was.
     'node tools/comics/lit.mjs',
+    // On the light page, the shadow of one that shuts goes in with its cover.
+    'node tools/comics/shade.mjs',
     'node tools/bare-prints.mjs',
     // It is here because this part is short.
     'node tools/signature-short.mjs'
@@ -143,7 +145,9 @@ export const PARTS = {
     'node tools/comics/asleep.mjs',
     'node tools/comics/parts.mjs',
     // The light of a page as the reader takes it from the volume: it is here because this part is short, and that of the memory was full.
-    'node tools/comics/soft.mjs light soft --only comic,novel'
+    'node tools/comics/soft.mjs light soft --only comic,novel',
+    // By night the ground is the same with a volume in the hand, open and shut again: here for the same reason.
+    'node tools/comics/ground.mjs'
   ]
 }
 
