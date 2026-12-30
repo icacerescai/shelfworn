@@ -128,7 +128,7 @@ try {
         await wait(600)
       }
       await say('just opened')
-      if (values.views) for (const view of ['wave', 'shelf', 'arc', 'crate', 'floor', 'skewed']) {
+      if (values.views) for (const view of ['wave', 'shelf', 'crate', 'floor', 'skewed']) {
         await cds(`cds.show('${view}')`)
         await wait(2500)
         await until(ready)

@@ -24,9 +24,9 @@ await writeFile(join(comics, 'Zoe Arden - The Orange Ferry.epub'), zipOf(/** @ty
 
 const { page, close, wrong } = await openBoth({ phone, gpu: values.card === 'integrated' ? 'integrated' : true, query: phone ? '' : 'full&sharp=1', theme: values.theme })
 const run = (/** @type {() => void | Promise<void>} */ what) => page.evaluate(what)
-const pink = { medium: 'music', view: 'arc', name: 'Take One Out' }
+const pink = { medium: 'music', view: 'crate', name: 'Take One Out' }
 const open = (/** @type {string} */ medium, /** @type {string} */ name) => async () => {
-  await goTo(page, { medium, view: 'arc', name })
+  await goTo(page, { medium, view: 'crate', name })
   await run(() => {
     const { cds } = /** @type {any} */ (window)
     const slot = Math.round(cds.state.goal)

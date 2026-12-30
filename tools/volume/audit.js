@@ -1,5 +1,5 @@
 // Pure geometric audit of mixed CD cases, manga volumes (RTL & LTR), and comics placed directly
-// into Shelfworn's unmodified six views (src/views/). Measures cutoffs, neighbor interpenetration,
+// into Shelfworn's unmodified five views (src/views/). Measures cutoffs, neighbor interpenetration,
 // and hidden spines at both desktop (1280x720) and portrait phone (360x800).
 import { Box3, Matrix4, Vector3 } from 'three'
 import { lensFor, only, windowOn } from '../../src/layouts.js'
@@ -61,11 +61,11 @@ function worldBox(pose, half) {
 }
 
 /**
- * Audits all six unmodified views from `src/views/` with mixed manga, comics, and CD cases.
+ * Audits all five unmodified views from `src/views/` with mixed manga, comics, and CD cases.
  * @param {{ width: number, height: number, phone: boolean }} viewport
  * @returns {ViewAudit[]}
  */
-export function auditSixViews({ width, height, phone }) {
+export function auditViews({ width, height, phone }) {
   const aspect = width / height
   const label = `${width}x${height}`
   const mangaRtl = metricsOf(SAMPLE_VOLUMES[0])

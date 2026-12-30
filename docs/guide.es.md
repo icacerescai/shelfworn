@@ -103,7 +103,7 @@ Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, 
 | `G` | Elegir un verso: `↑` `↓` mueven, `Enter` salta ahí, `Esc` suelta |
 | `N` | Ir al disco que suena |
 | `Shift` + flechas | Girar la caja |
-| `1` a `6` | Cambiar la vista |
+| `1` a `5` | Cambiar la vista |
 | `S` | Orden siguiente |
 | `H` | Mostrar letras y años |
 | `+` `−` `0` | Acercar, alejar, tamaño normal |

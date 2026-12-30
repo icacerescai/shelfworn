@@ -24,7 +24,7 @@ const PARTS = {
   },
   async views() {
     await wait(800)
-    for (const view of ['shelf', 'floor', 'skewed', 'wave', 'arc', 'crate']) {
+    for (const view of ['shelf', 'floor', 'skewed', 'wave', 'crate']) {
       await page.evaluate((view) => /** @type {any} */ (window).cds.show(view), view)
       await wait(2000)
       await shot(view)

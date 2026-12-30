@@ -1,4 +1,4 @@
-// Interactive & scriptable trial page for Shelfworn's 3D manga volumes, comics, mixed six-view placement,
+// Interactive & scriptable trial page for Shelfworn's 3D manga volumes, comics, mixed five-view placement,
 // take-out & open choreography, and 100-volume long-series group proposal.
 import { BoxGeometry, CanvasTexture, Color, Euler, Group, LinearFilter, Mesh, MeshBasicMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three'
 import { lensFor, only, reachOf, windowOn } from '../../src/layouts.js'
