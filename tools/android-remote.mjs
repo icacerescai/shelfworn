@@ -253,7 +253,7 @@ try {
   await until((s) => s.dialog === 'menu' && s.focus !== '', 'the menu, with the remote in it')
   await shot('menu')
   assert.equal(await guide(), '', 'opening the menu does not end the guide')
-  for (let i = 0; i < 24 && !(await page.evaluate(() => document.activeElement?.classList.contains('settings-row'))); i++) await press('ArrowDown')
+  for (let i = 0; i < 24 && !(await page.evaluate(() => document.activeElement?.classList.contains('settings-row'))); i++) await press(await page.evaluate(() => document.activeElement?.classList.contains('look-btn')) ? 'ArrowRight' : 'ArrowDown') // it is beside light and dark
   await press('Enter')
   await until((s) => s.dialog === 'settings', 'the last row of the menu opens Settings')
   // The arrows and OK alone: to a section, further in, and Back goes one step each time with the app in front.

@@ -30,12 +30,12 @@ test('the browser’s language decides, and English is for everyone else', () =>
   assert.deepEqual(['es', 'es-AR', 'ES-es,en;q=0.5', 'en-US', 'pt-BR', 'est', '', undefined].map(languageFor), ['es', 'es', 'es', 'en', 'en', 'en', 'en', 'en'])
 })
 
-// The Spanish of the app is neutral, for everybody who reads it: elige, and not elegí.
-test('the Spanish speaks with tú', () => {
-  const voseo = /(?<!\p{L})(?:vos|sos|acá|(?:ten|pod|quer|hac|prefer|eleg|segu|cerr|us|toc|mir|necesit|confi)[áéí]s|(?:abr|actualiz|agreg|apret|arrastr|busc|cerr|conect|descarg|eleg|escrib|esper|gir|hac|instal|le|manten|mir|prob|recorr|reintent|revis|sac|toc|us|volv)[áéí](?:l[aeo]s?)?|(?:abri|descarga|elegi|escribi|gira|lee|move|pone|saca|toca)l[ao]s?)(?!\p{L})/giu
+// The Spanish of the app is neutral, for everybody who reads it: elige and not elegí, tarjeta gráfica and not placa de video.
+test('the Spanish is of no one country', () => {
+  const regional = /(?<!\p{L})(?:vos|sos|acá|placas? de video|celular(?:es)?|pendrives?|notebooks?|apr[ie]*t[aeo]\w*|(?:ten|pod|quer|hac|prefer|eleg|segu|cerr|us|toc|mir|necesit|confi)[áéí]s|(?:abr|actualiz|agreg|apret|arrastr|busc|cerr|conect|descarg|eleg|escrib|esper|gir|hac|instal|le|manten|mir|prob|recorr|reintent|revis|sac|toc|us|volv)[áéí](?:l[aeo]s?)?|(?:abri|descarga|elegi|escribi|gira|lee|move|pone|saca|toca)l[ao]s?)(?!\p{L})/giu
   for (const file of ['src/words.js', 'src/updates.js', 'src/reader/words.js', 'android/web/words.js', 'android/app/src/main/res/values-es/strings.xml', 'desktop/installer.nsh', 'desktop/portable.nsi', 'docs/guide.es.md', 'docs/code-signing-policy.md']) {
     // The line breaks of the installer are written as letters.
     const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\$\\[rn]/g, ' ')
-    assert.deepEqual(text.match(voseo) ?? [], [], file)
+    assert.deepEqual(text.match(regional) ?? [], [], file)
   }
 })
