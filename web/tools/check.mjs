@@ -257,8 +257,7 @@ const VISITS = {
     assert.equal(await v.page.evaluate(`window.cds.albums.find(({ id }) => id === 'support').title`), 'Apoyar')
     assert.doesNotMatch(said, /undefined|null/, 'a word is missing')
     assert.doesNotMatch(said.replace(/US\$(?:5|15|30)\b/g, ''), /[$€%]|\d{2}/, 'an unexpected amount or number')
-    const { today, next, further } = support.goals
-    assert.equal(await v.page.$$eval('#support-words li', (all) => all.length), [...today, ...next, ...further].length)
+    assert.equal(await v.page.$$eval('#support-words .cases li', (all) => all.length), support.goals.today.length)
     assert.equal(await v.page.$eval('#giving a.main:not(.side)', (e) => /** @type {HTMLAnchorElement} */ (e).href), new URL(support.links.fourthwall).href)
     assert.ok(await v.page.$eval('#giving .actions a[href="/discord/"]', (e) => e.getBoundingClientRect().bottom < /** @type {HTMLElement} */ (document.getElementById('support-words')).getBoundingClientRect().bottom), 'the Discord has to be looked for')
     assert.deepEqual(await v.page.$$eval('#giving a[href*=sponsors]', (all) => all.map((e) => [/** @type {HTMLAnchorElement} */ (e).href, e.className])), [[support.links.sponsors, 'act']], 'GitHub Sponsors is one small link')
