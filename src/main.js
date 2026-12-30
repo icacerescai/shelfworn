@@ -229,20 +229,22 @@ const notices = createNotices((notice) => {
   }
 })
 /**
- * With a panel open, nothing outside it is in front, nor for the hand: what is said goes with the panel, over it.
+ * With a panel open, nothing outside it is in front, nor for the hand: what is said goes with the panel, over it. So do the
+ * notices, and the word that something opens.
  */
-function placeNote() {
-  const note = $('note')
+function placeSaid() {
   const panel = [...document.querySelectorAll('dialog:modal')].at(-1)
   const over = panel ?? document.body
-  if (note.parentElement === over) return
-  over.append(note)
-  if (panel && 'showPopover' in note) {
-    note.popover = 'manual'
-    note.showPopover()
-  } else note.removeAttribute('popover')
+  for (const said of [$('note'), $('waits')]) {
+    if (said.parentElement === over) continue
+    over.append(said)
+    if (panel && 'showPopover' in said) {
+      said.popover = 'manual'
+      said.showPopover()
+    } else said.removeAttribute('popover')
+  }
 }
-new MutationObserver(placeNote).observe(document.body, { subtree: true, attributeFilter: ['open'] })
+new MutationObserver(placeSaid).observe(document.body, { subtree: true, attributeFilter: ['open'] })
 $('note-close').append(icon('close'))
 $('note-close').addEventListener('click', () => void notices.close())
 /** Without the card there is nothing but black: it is said, and stays said. */
