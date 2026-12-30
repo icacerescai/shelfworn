@@ -33,7 +33,7 @@ try {
   }, values.theme)
   await wait(1200)
   if (values.only.includes('alone')) {
-    await goTo(page, { medium: 'music', view: 'arc', name: COVERS.white, backdrop: 'room' })
+    await goTo(page, { medium: 'music', view: 'crate', name: COVERS.white, backdrop: 'room' })
     await shoot('rest')
     const names = await page.evaluate(() => /** @type {any} */ (window).cds.backdrop.lamps().map((/** @type {any} */ l) => l.light.name))
     for (const name of names) {
@@ -47,7 +47,7 @@ try {
   }
   if (values.only.includes('covers')) for (const [name, title] of Object.entries(COVERS)) {
     if (values.covers && !values.covers.split(',').includes(name)) continue
-    await goTo(page, { medium: title.startsWith('Letters') ? 'books' : 'music', view: 'arc', name: title, backdrop: 'room' })
+    await goTo(page, { medium: title.startsWith('Letters') ? 'books' : 'music', view: 'crate', name: title, backdrop: 'room' })
     await shoot(`with-${name}`)
   }
 } finally {

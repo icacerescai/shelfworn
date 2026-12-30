@@ -55,7 +55,7 @@ try {
   const stop = (where, how, after) => page.evaluate(async (where, how, after) => {
     const { cds } = /** @type {any} */ (window)
     const [album, other] = cds.albums
-    cds.still({ view: where === 'open' ? 'arc' : where, since: 99, scroll: 0, goal: 0 })
+    cds.still({ view: where === 'open' ? 'crate' : where, since: 99, scroll: 0, goal: 0 })
     if (where === 'open') {
       await cds.bringClose(album, { open: 1, opening: true })
       cds.state.since = 99
@@ -80,8 +80,8 @@ try {
     return { off: (off * 180) / Math.PI, back: Math.min(...path) * 100, jolt: Math.max(...path.slice(1).map((v, i) => Math.abs(v - path[i]))) * 100, turned: path.reduce((a, b) => a + b, 0), moves: path.findLastIndex((v) => v !== 0) / 100 }
   }, where, how, after)
   let wrong = 0
-  for (const where of ['skewed', 'wave', 'shelf', 'arc', 'open']) {
-    await page.evaluate((view) => /** @type {any} */ (window).cds.still({ view, since: 99, scroll: 0, goal: 0 }), where === 'open' ? 'arc' : where)
+  for (const where of ['skewed', 'wave', 'shelf', 'crate', 'open']) {
+    await page.evaluate((view) => /** @type {any} */ (window).cds.still({ view, since: 99, scroll: 0, goal: 0 }), where === 'open' ? 'crate' : where)
     await page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
     for (const how of /** @type {const} */ (['end', 'change', 'pause'])) {
       const runs = []

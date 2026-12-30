@@ -1329,6 +1329,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       ready: warm && near.every(({ id }) => objects.has(id) || blind.has(id)), out: out && { id: out.item.id, at: out.at, ...out.state, wears: out.near === 'yes' }
     }),
     reader: () => reader,
+    /** The music is another, or in another state: the bar over what is read says so. */
+    sings: () => reader?.sings(),
     /** The small cover it wears on the shelf, whatever its file is; who asks for it closes it. */
     coverOf,
     /** For the checks: the stand-in variants kept after shader preparation. */

@@ -320,7 +320,7 @@ async function withFinger(view, id) {
 }
 
 const WHEN = ['at once', 'as it opens', 'as it comes', 'read', 'turning', 'last', 'first', 'wide']
-const VIEWS = ['skewed', 'wave', 'shelf', 'arc', 'crate', 'floor']
+const VIEWS = ['skewed', 'wave', 'shelf', 'crate', 'floor']
 let done = 0
 const took = performance.now()
 try {
@@ -341,7 +341,7 @@ try {
   const { w, h } = await page(() => ({ w: innerWidth, h: innerHeight }))
   console.log(await page(() => { const { cds } = /** @type {any} */ (window); return `${cds.stage.card}, ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, level ${cds.quality.level()} of ${cds.levels().length}, ${cds.albums.length} discs, ${JSON.stringify(cds.stage.videoState())}` }))
   if (!values.only) for (const view of ['skewed', 'shelf']) await asTold(view, 'made-up-2')
-  if (!values.only) await withFinger('arc', 'made-up-24')
+  if (!values.only) await withFinger('crate', 'made-up-24')
   for (let run = 1; run <= Number(values.runs); run++) {
     did = [`run ${run}`]
     if (on.adb) on.adb('shell', 'input keyevent KEYCODE_WAKEUP')
