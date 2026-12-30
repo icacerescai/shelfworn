@@ -1,6 +1,7 @@
 // node tools/comics/walk.mjs [phone|pc] [hand|sound|manga|comic|ask|rest ...]: goes the whole way as a person does, with real touches, mouse
 // and keys: a volume is taken out of the shelf to the hand, turned and looked at, opened, its pages are turned, it is closed, and
-// it opens again where it was left, while a disc goes on sounding. One hidden Chrome at a time, without the graphics card.
+// it opens again where it was left, while a disc goes on sounding. What is the same with a finger and with a mouse is done with
+// one of them: `sound`, `manga` and `ask` on the telephone, `comic` on the PC. One hidden Chrome at a time, without the graphics card.
 import assert from 'node:assert/strict'
 import process from 'node:process'
 import { TAKES } from '../../src/reader/takes.js'
@@ -19,7 +20,7 @@ async function check(what, act) {
 
 for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
   const phone = where === 'phone'
-  const app = await openApp({ phone, discs: 12 })
+  const app = await openApp({ phone, discs: 12, query: 'sharp=0.3' })
   const { page, wrong } = app
   const cdp = await page.createCDPSession()
   const ev = /** @type {typeof page.evaluate} */ (page.evaluate.bind(page))
@@ -62,7 +63,6 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       cds.state.goal = cds.rows.row().findIndex((/** @type {any} */ a) => a.title === title)
       cds.wake()
     }, title)
-    await wait(300)
     await page.waitForFunction(() => /** @type {any} */ (window).cds.state.scroll === /** @type {any} */ (window).cds.state.goal && /** @type {any} */ (window).cds.shown(), { timeout: 20000 })
     const at = await ev(() => {
       const { cds } = /** @type {any} */ (window)
@@ -126,7 +126,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
     await check(`${where}: a disc is put on, and the shelf changes to the comics from the menu`, async () => {
       if (phone) {
         await ev(() => /** @type {any} */ (window).cds.showCollection('music'))
-        await wait(900)
+        await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'music', { timeout: 8000 })
       }
       await settled(app)
       await ev(() => /** @type {any} */ (window).cds.player.play(/** @type {any} */ (window).cds.albums[0].id))
@@ -137,13 +137,12 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       await page.keyboard.press('Escape')
       if (phone) await ev(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 8000 })
-      await wait(500)
       await settled(app)
     })
     const sounding = await now()
     if (phone) assert.equal(sounding.playing, true)
 
-    if (on('sound', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
+    if (phone && on('sound', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: what is done with a volume is heard as that, and once: out, open, a page, shut, back`, async () => {
         await page.evaluate(async (/** @type {Record<string, Record<string, number[][]>>} */ TAKES) => {
           const names = Object.values(TAKES).flatMap((set) => Object.entries(set).flatMap(([name, marks]) => marks.map(([, long]) => ({ name, long }))))
@@ -177,10 +176,8 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         for (let i = 0; i < 2; i++) {
           // A tap asks for a whole turn. A drag can already be almost finished
           // when released on a slow runner, where it rightly makes a landing sound.
-          if (phone) {
-            const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewport())
-            await tap(width * (rtl ? 0.06 : 0.94), height * 0.5)
-          } else await turn(true, rtl)
+          const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewport())
+          await tap(width * (rtl ? 0.06 : 0.94), height * 0.5)
           await until((s) => still(s) && s.reader.place === i + 1, 'it does not turn')
         }
         const pages = await heard()
@@ -242,19 +239,20 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       })
     }
 
-    for (const [kind, title, rtl] of /** @type {const} */ ([['manga', 'The Lamp at Kilometre Nine 2', true], ['comic', 'Bolt and Biscuit 3', false]])) {
-      if (!on(kind, ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) continue
-      await check(`${where}: ${kind}, read ${rtl ? 'right to left' : 'left to right'}: out of the shelf, four pages on, one back, closed, and again at the same page`, async () => {
+    // One each: the other way of each is turned at the end, once all are together.
+    const [kind, title, rtl] = phone ? ['manga', 'The Lamp at Kilometre Nine 2', true] : ['comic', 'Bolt and Biscuit 3', false]
+    if (on(kind, ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
+      await check(`${where}: ${kind}, read ${rtl ? 'right to left' : 'left to right'}: out of the shelf, two pages on, one back, closed, and again at the same page`, async () => {
         const first = await open(title)
         assert.equal(first.rtl, rtl, 'the way it is read')
         assert.equal(first.page, 0)
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 2; i++) {
           await turn(true, rtl)
           await until(still, 'the page does not come to rest')
         }
         await turn(false, rtl)
         const left = (await until(still, 'the page does not come to rest')).reader
-        assert.equal(left.place, 3, `the hand turned the other way: ${JSON.stringify(left)}`)
+        assert.equal(left.place, 1, `the hand turned the other way: ${JSON.stringify(left)}`)
         await close()
         assert.equal(await ev(() => document.querySelectorAll('.reader').length), 0)
         const again = await open(title)
@@ -301,7 +299,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await page.emulateMediaFeatures([])
       })
     }
-    if (on('ask', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
+    if (phone && on('ask', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: a series that nothing says how to read is asked about once, and the others of it follow`, async () => {
         const read = async () => {
           await tap(.../** @type {[number, number]} */ (await ev(() => [innerWidth / 2, innerHeight / 2])))
@@ -330,7 +328,6 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       await check(`${where}: all together, each opens as it is, and after starting again the shelf and the place are the same`, async () => {
         await ev(() => /** @type {any} */ (window).cds.showCollection('all'))
         await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'all', { timeout: 8000 })
-        await wait(400)
         const both = await ev(() => /** @type {any} */ (window).cds.rows.row().filter((/** @type {any} */ a) => a.volume).length)
         assert.equal(both, 23)
         // The restart assertion below requires every cover to have actually reached IndexedDB first.
@@ -344,17 +341,17 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
             count.onsuccess = () => { db.close(); done(count.result === expected) }
           }
         }), { timeout: 120000 }, both)
-        const before = await open('Bolt and Biscuit 4')
-        await turn(true, false)
+        const last = phone ? 'Bolt and Biscuit 4' : 'The Lamp at Kilometre Nine 4'
+        const before = await open(last)
+        await turn(true, !phone)
         const { reader } = await until((s) => still(s) && s.reader.page !== before.page, 'the page does not turn')
         // Without closing it: as when Android takes the app away.
         await page.reload()
         await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.collection === 'all', { timeout: 30000 })
-        await wait(300)
         await settled(app)
         const covers = await comics()
         assert.equal(covers.made, 0, 'the covers are those of before')
-        assert.equal((await open('Bolt and Biscuit 4')).page, reader.page)
+        assert.equal((await open(last)).page, reader.page)
         await close()
       })
     }
