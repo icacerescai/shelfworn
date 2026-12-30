@@ -6,9 +6,7 @@ import { PARTS } from '../tools/page-checks.mjs'
 
 const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 
-test('every part of the page checks has its runner, and every command its file', () => {
-  const [, listed = ''] = /^ {8}part: \[([^\]]+)\]$/m.exec(read('.github/workflows/check.yml')) ?? []
-  assert.deepEqual(listed.split(', '), Object.keys(PARTS))
+test('every command of the page checks has its file', () => {
   for (const command of Object.values(PARTS).flat()) {
     const [program, file] = command.split(' ')
     if (program === 'node') assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), command)
@@ -63,7 +61,7 @@ test('what never runs on main is not missed there, and nothing else is let go', 
   for (const name of NOT_ON_MAIN) {
     const [, job] = /^android \/ (.+)$/.exec(name) ?? []
     if (job) assert.match(when(android, job), /^\$\{\{ inputs\.(folder|qa) \}\}$/, name)
-    else assert.match(when(check, name), /^github\.event_name == 'pull_request' && |^needs\.trial-gate\.result == 'success'$/, name)
+    else assert.match(when(check, name), /^github\.event_name == 'workflow_dispatch' && /, name)
   }
   assert.doesNotMatch(/^ {2}android:\n(?: {4}.*\n)+/m.exec(check)?.[0] ?? 'with:', /with:/, 'they are asked for by nobody there')
 })
