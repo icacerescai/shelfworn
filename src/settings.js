@@ -293,7 +293,9 @@ export function createSettings(panel, page) {
     const box = panel.getBoundingClientRect()
     if (e.target === panel && e.detail && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) panel.close()
   })
+  // The browser says it a moment after it shut: by then it may be open again, with what it holds.
   panel.addEventListener('close', () => {
+    if (panel.open) return
     letGo(here)
     page.onSettings?.(null)
   })

@@ -468,6 +468,31 @@ test('what sounds ends while the menu is open: its lines keep their room, so not
   }
 })
 
+test('the folders asked for again as Settings shuts stay open, though the browser says late that it shut', () => {
+  const h = makeHarness()
+  try {
+    /** @type {(string | null)[]} */
+    const told = []
+    const { settings, speak } = h.both({ act: {}, video: {}, onSettings: (/** @type {string | null} */ open) => void told.push(open), now: () => ({ video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true }, order: 'artist', touches: true, reports: true, folders: true, language: 'en' }) })
+    speak(WORDS.en)
+    const held = /** @type {any} */ (new h.FakeElement('dialog', 'music'))
+    held.show = held.showModal
+    h.window.findAll((e) => e.dataset.place === 'folders')[0].querySelector = () => (held.open ? held : null)
+    h.window.close = () => { h.window.open = false } // and the word of it comes later
+    settings.hold('folders', held)
+    held.close()
+    assert.equal(h.window.open, false, 'opened only for them, it shuts with them')
+    settings.hold('folders', held)
+    h.window.dispatchEvent({ type: 'close' })
+    assert.deepEqual([h.window.open, held.open, told.at(-1)], [true, true, 'some'])
+    settings.close()
+    h.window.dispatchEvent({ type: 'close' })
+    assert.deepEqual([held.open, told.at(-1)], [false, null], 'and shut for good, it lets them go')
+  } finally {
+    h.restore()
+  }
+})
+
 test('what is under the medium follows it: its controls and its orders', () => {
   const h = makeHarness()
   try {
