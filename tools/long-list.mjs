@@ -573,6 +573,30 @@ const CHECKS = {
       assert.ok(s.rows.length === 14 && two > one * 1.5, `a title longer than its line does not take two: ${two.toFixed(2)} cm, and the one before it ${one.toFixed(2)}`)
       await shoot('pc-wordy')
       await back()
+      // How long each song is, at the right of its first line: no title comes under it, and where nobody knows there is nothing.
+      const column = await page.evaluate(async (wordy) => {
+        const { trackList } = await import(/** @type {any} */ ('/src/art.js'))
+        const titles = [wordy, 'Harbour', 'Turn On The Lights Before You Leave Tonight', 'Low Tide'], times = ['1:02:33', '3:45', '', '12:00']
+        return [[1408, false], [1024, true]].map(([wide, touch]) => {
+          const { list, layout, lengths, folds } = trackList({ title: 'Rooms', artist: 'Dora Ash' }, titles, wide, [], [4], touch, times)
+          if (folds.n > 1) throw new Error('these are to be painted in one strip')
+          const cm = list.width / 12.46, { data } = list.getContext('2d').getImageData(0, 0, list.width, list.height)
+          return layout.rows.map((/** @type {any} */ r, /** @type {number} */ i) => {
+            const ink = { words: 0, first: 0, under: 0 }
+            for (let y = Math.floor(r.y * cm); y < Math.min(list.height, (r.y + r.height) * cm); y++) for (let x = Math.floor((r.x + r.width - Math.max(...layout.times)) * cm); x < list.width; x++) {
+              const k = (y * list.width + x) * 4
+              if (data[k] > 90 && data[k + 2] < data[k] / 2) ink.words++
+              else if (data[k + 2] > 90) ink[y < (r.y + layout.first) * cm ? 'first' : 'under']++
+            }
+            return { ...ink, tall: Math.round((r.height - layout.first) / layout.more) + 1, free: r.width - Math.max(...layout.times) - lengths[i] }
+          })
+        })
+      }, WORDY)
+      for (const rows of column) {
+        assert.ok(rows.every((/** @type {any} */ r) => r.words === 0 && r.under === 0 && r.free > 0.2), `a title comes under the lengths, or one is not by its first line: ${JSON.stringify(rows)}`)
+        assert.deepEqual(rows.map((/** @type {any} */ r) => r.first > 0), [true, true, false, true], 'the length of a song nobody knows is empty, and the others are there')
+        assert.ok(rows[0].tall > 2 && rows[2].tall > 1, 'no title is cut for them')
+      }
       // The sheet is of the colour of the cover, as the spine beside it, also in the look that shows a disc of another colour.
       const strongest = async (/** @type {string} */ skin) => {
         await page.evaluate((skin) => /** @type {any} */ (window).cds.skin.set(skin), skin)

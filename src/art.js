@@ -448,15 +448,19 @@ export function fitted(title, fits) {
 
 /** How heavy the letters of the list are: a song, its number, which is smaller, the one that plays, and the title. */
 const WEIGHT = { song: 500, number: 600, plays: 800, title: 750 }
+/** Against the letters' size: the numbers and the lengths of the songs, and what is free between a title and its length. */
+const FIGURES = 0.82
+const APART = 0.7
 
 /**
  * What is printed on the sheet inside the lid: the title, the artist and the songs. Not a picture but three masks, for their colours
  * are the shader's: the ink in red, the same songs in heavier letters in green, for the one that plays, and in blue which of the ink is numbers.
  * @param {Album} album @param {string[]} titles @param {number} [w] @param {number[]} [quiet] the ones that cannot sound: paler, and struck out
  * @param {number[]} [discs] how many tracks each CD of a double case has: each goes under its name, and its tracks are numbered from 1 @param {boolean} [touch] spread for a finger
+ * @param {string[]} [times] how long each song is, as it is read; empty where nobody knows
  * @returns {{ list: OffscreenCanvas, lengths: number[], layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }} how far each line reaches, and `told`: from the corner of its line, in centimetres, the middle of the mark that takes its number's place
  */
-export function trackList(album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false) {
+export function trackList(album, titles, w = 1408, quiet = [], discs = [titles.length], touch = false, times = []) {
   const numbers = numbersOn(titles.length, discs)
   // One strip at a time.
   const { c, g } = canvas(1, 1)
@@ -467,24 +471,35 @@ export function trackList(album, titles, w = 1408, quiet = [], discs = [titles.l
   /** Between a song's left and its title: never less than two figures, for the bars are as wide. @param {number} size */
   const marginOf = (size) => {
     if (titles.length < 2) return 0
-    fontAt(size * 0.82, WEIGHT.number)
+    fontAt(size * FIGURES, WEIGHT.number)
     return wide('0'.repeat(Math.max(2, String(Math.max(...numbers)).length))) + size * 0.5 * cm
+  }
+  /** How long the songs are, in smaller letters and with every figure as wide as the widest, so that they stand one under the other. @param {number} size */
+  const timesOf = (size) => {
+    fontAt(size * FIGURES, WEIGHT.number)
+    const figure = Math.max(...Array.from('0123456789', wide))
+    const each = (/** @type {string} */ sign) => (sign === ':' ? wide(sign) : figure)
+    return { each, widths: titles.map((_, i) => Array.from(times[i] ?? '').reduce((all, sign) => all + each(sign), 0)) }
   }
   // Nothing is cut: what is longer than its line goes on in the next. A song is measured as heavy as it gets, so that it breaks at the same words when it plays.
   const { size } = listLayout([], discs, touch)
   const across = (PRINT.width - ROLL.left - ROLL.right) * cm
-  const room = across - marginOf(size)
+  // The titles end before the lengths begin, in every song: they are a column. With none known it takes no room.
+  const column = Math.max(0, ...timesOf(size).widths)
+  const room = across - marginOf(size) - (column && column + size * APART * cm)
   fontAt(size, WEIGHT.plays)
   const songs = titles.map((title) => broken(title, wide, room))
   fontAt(size, WEIGHT.song)
   const artist = broken(album.artist, wide, across)
   fontAt(size * TITLE, WEIGHT.title)
   const title = broken(album.title, wide, across)
-  const layout = listLayout(songs.map((lines) => lines.length), discs, touch, { title: title.length, artist: artist.length })
-  const { rows, heads, first, more } = layout
-  const folds = foldsOf(layout.high, w, touch)
+  const plan = listLayout(songs.map((lines) => lines.length), discs, touch, { title: title.length, artist: artist.length })
+  const { rows, heads, first, more } = plan
+  const folds = foldsOf(plan.high, w, touch)
   cm = folds.width / PRINT.width
   const margin = marginOf(size)
+  const { each, widths } = timesOf(size)
+  const layout = { ...plan, times: widths.map((width) => width / cm) }
   Object.assign(c, { width: folds.width, height: folds.height })
   Object.assign(g, { textBaseline: 'middle', textAlign: 'left' })
   /** @type {number[]} */
@@ -523,8 +538,14 @@ export function trackList(album, titles, w = 1408, quiet = [], discs = [titles.l
       rows.forEach((row, i) => {
         if (!isIn(row)) return
         song(i, WEIGHT.song)
+        fontAt(size * FIGURES, WEIGHT.number)
+        g.fillStyle = quiet.includes(i) ? '#b0b' : '#f0f'
+        let x = (row.x + row.width) * cm - widths[i]
+        for (const sign of times[i] ?? '') {
+          g.fillText(sign, x + (each(sign) - wide(sign)) / 2, (row.y + first / 2) * cm)
+          x += each(sign)
+        }
         if (!margin) return
-        fontAt(size * 0.82, WEIGHT.number)
         g.fillStyle = '#f0f'
         write([String(numbers[i] ?? i + 1)], row.x, row.y + first / 2, 0)
       })
