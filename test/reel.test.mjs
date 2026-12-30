@@ -140,6 +140,21 @@ test('an even hand is heard even, though its movements come late by turns, and g
   }
 })
 
+test('the disc stays as near the hand however often its movements come', () => {
+  for (const apart of [1, 2, 4, 8, 16]) {
+    const { reel, send, render } = tone()
+    send({ grab: true })
+    const from = reel.played
+    const began = currentTime * 1000
+    for (let ms = apart; ms <= 960; ms += apart) {
+      while (currentTime * 1000 < began + ms) render()
+      send({ deltaSeconds: apart / 1000, atMilliseconds: ms })
+    }
+    const behind = 960 - (reel.played - from) * 1000 / hz
+    assert.ok(behind < 45, `a movement every ${apart} ms: ${behind} ms behind`)
+  }
+})
+
 test('a hard backspin crosses two seams, then releases right on the start of a song', () => {
   const { reel, send, move, render } = player()
   const tone = (/** @type {number} */ at, /** @type {number} */ n) => Float32Array.from({ length: n }, (_, i) => 0.4 * Math.sin(2 * Math.PI * (at + i) / period))

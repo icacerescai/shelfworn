@@ -126,13 +126,13 @@ export class Reel extends AudioWorkletProcessor {
     // even hand would sound in jerks. Bound catch-up after a long pause or a stalled page.
     const took = currentTime * 1000 - stamp
     this.soonest = Math.min(this.soonest, took)
-    const apart = Number.isNaN(this.last) ? 8 : Math.min(24, Math.max(4, stamp - this.last))
+    const apart = Number.isNaN(this.last) ? 8 : Math.min(24, Math.max(0, stamp - this.last))
     this.last = stamp
     this.target = this.clamp(this.target + seconds * sampleRate)
     const from = this.path.reduce((sum, { frames }) => sum + frames, 0)
     const until = (apart + LATE + this.soonest - took) * sampleRate / 1000
     // What it lags is made up for little by little.
-    this.path.push({ to: this.target, frames: Math.round(Math.max(0.8 * apart * sampleRate / 1000, until - from)) })
+    this.path.push({ to: this.target, frames: Math.max(1, Math.round(Math.max(0.8 * apart * sampleRate / 1000, until - from))) })
   }
 
   /** The hand's next step, in frames of music. */
