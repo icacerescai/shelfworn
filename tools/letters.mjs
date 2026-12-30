@@ -2,18 +2,19 @@
 // changes and pictures are asked for in which nothing moves: in those the case is not drawn again, and its letters went with it
 // once. Fails if they are ever missing or, with a graphics card, if they are not sharp: without one the canvas keeps the size it has.
 //
-//   node tools/letters.mjs [--times 60] [--theme light] [--card integrated | --gpu]
-//   --theme: the sheet they are on is dark in both
+//   node tools/letters.mjs [--times 5] [--theme dark,light] [--card integrated | --gpu]
+//   --times: in each theme; five go through every level, and two of them ask for more pictures. The sheet is dark in both themes
 import assert from 'node:assert/strict'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openApp, wait } from './comics/app.mjs'
 
-const { values } = parseArgs({ options: { times: { type: 'string', default: '60' }, theme: { type: 'string', default: 'dark' }, card: { type: 'string' }, gpu: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { times: { type: 'string', default: '5' }, theme: { type: 'string', default: 'dark,light' }, card: { type: 'string' }, gpu: { type: 'boolean' } } })
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
-const app = await openApp({ phone: true, discs: 3, gpu, scale: 2 })
+const app = await openApp({ phone: true, discs: 3, folders: [], gpu, scale: 2 })
 const { page } = app
+const themes = values.theme.split(',')
 const times = Number(values.times)
 const LEVELS = [1, 0.8, 0.66, 0.53, 0.45]
 /** Of each look, how much of the way from the ground to the ink is gone in one pixel, where most is; 0 with no ink. @type {number[]} */
@@ -21,18 +22,18 @@ const found = []
 try {
   const ev = /** @type {typeof page.evaluate} */ (page.evaluate.bind(page))
   await page.waitForFunction(() => /** @type {any} */ (window).cds.shown(), { timeout: 60000 })
-  await ev((theme) => {
+  await ev(() => {
     const { cds } = /** @type {any} */ (window)
-    cds.theme.set(theme)
     cds.tutorial.skip()
     document.querySelectorAll('dialog[open]').forEach((d) => /** @type {HTMLDialogElement} */ (d).close())
     cds.choose(Math.round(cds.state.goal))
-  }, values.theme)
+  })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.state.near === 1, { timeout: 60000 })
   await ev(() => /** @type {any} */ (window).cds.toggleLid())
   await page.waitForFunction(() => { const { chosen } = /** @type {any} */ (window).cds.state; return chosen.open === 1 && chosen.list }, { timeout: 60000 })
   await wait(1500)
-  for (let i = 0; i < times; i++) {
+  for (let i = 0; i < times * themes.length; i++) {
+    if (i % times === 0) await ev((theme) => /** @type {any} */ (window).cds.theme.set(theme), themes[i / times])
     // Another level, as when the card is late; and every other time it is asked for more pictures once it is at rest.
     await ev(async (level, more, ms) => {
       const { cds } = /** @type {any} */ (window)
@@ -58,7 +59,7 @@ try {
   await app.close()
 }
 const there = found.filter(Boolean).sort((a, b) => a - b)
-console.log(`looked at ${times} times: missing ${times - there.length}; of the rest the sharpness goes from ${there[0]?.toFixed(2)} to ${there[there.length - 1]?.toFixed(2)}`)
-assert.equal(there.length, times, 'the letters were missing')
+console.log(`looked at ${found.length} times: missing ${found.length - there.length}; of the rest the sharpness goes from ${there[0]?.toFixed(2)} to ${there[there.length - 1]?.toFixed(2)}`)
+assert.equal(there.length, found.length, 'the letters were missing')
 if (gpu) assert.ok(there[0] > 0.45, 'the letters are not sharp')
 process.exit()

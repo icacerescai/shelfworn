@@ -1,9 +1,9 @@
 // What a jewel case lets be seen of what is inside. Four made-up discs, in both looks, on the shelf, in the hand and open: how far
 // each colour of the cover and of the disc is from that of its file, how wide the open case comes, and how high its letters are.
 //
-//   node tools/cases.mjs [--phone] [--look classic,translucent] [--only flat,view,dark,white,twin] [--at shelf,hand,open] [--size 393x873x2.29] [--query <q>] [--shots <folder>] [--theme light] [--turn 0.3,-0.4] [--swing 0.5] [--dressed] [--photo <file>] [--card integrated]
+//   node tools/cases.mjs [--phone] [--look classic,translucent] [--only flat,view,dark,white,twin] [--at shelf,hand,open] [--size 393x873x2.29] [--query <q>] [--shots <folder>] [--theme dark,light] [--turn 0.3,-0.4] [--swing 0.5] [--dressed] [--photo <file>] [--card integrated]
 //   --check: fails if a colour in the hand or open is not its file's, or if turned to -0.8 no window crosses the plastic, or more than one;
-//   --theme: by day; --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
+//   --theme: by day, and with several the case in the hand is looked at in each; --turn: pictures with the case turned so far, in radians; --swing: and open; --dressed: with the page's buttons in the pictures; --photo: a photograph of yours on the cover of the second
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -19,7 +19,8 @@ import { openPhone } from './made-phone.mjs'
 
 const { values } = parseArgs({ options: { phone: { type: 'boolean' }, look: { type: 'string' }, only: { type: 'string' }, at: { type: 'string' }, size: { type: 'string' }, query: { type: 'string' }, shots: { type: 'string' }, turn: { type: 'string' }, theme: { type: 'string', default: 'dark' }, swing: { type: 'string' }, dressed: { type: 'boolean' }, check: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
 const phone = Boolean(values.phone)
-const [width, height, scale] = (values.size ?? (phone ? '393x873x2.29' : '1440x810x1')).split('x').map(Number)
+// A colour takes no fine pixels to be measured.
+const [width, height, scale] = (values.size ?? (phone ? values.check ? '393x873x1' : '393x873x2.29' : '1440x810x1')).split('x').map(Number)
 const gpu = values.card === 'integrated' ? 'integrated' : Boolean(values.gpu)
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -29,6 +30,7 @@ const DISCS = {
   view: { title: 'The Long Bridge', artist: 'Cleo Reed', songs: 45 }, white: { title: 'White Goods', artist: 'Dora Ash', songs: 14 },
   twin: { title: 'Two Winters', artist: 'Edda Lowe', songs: 24, twin: true }
 }
+const names = values.only?.split(',') ?? Object.keys(DISCS)
 const SONGS = [
   'Turn On The Lights Before You Leave Tonight', 'Harbour', 'Nobody Told The Weather (Slow Version)', 'Seven Stairs', 'I Was Only Going Out For Bread', 'Paper Boats', 'What The Neighbours Heard Through The Wall',
   'Low Tide', 'Kilometre Nine', 'A Letter I Never Meant To Send You', 'Tin Roof', 'Everything Is Closed On Sundays (feat. Bea Marlow)', 'Marigold', 'The Last Bus Goes At Twenty Past Eleven', 'Slow Down', 'Orange Peel', 'Half Of The Moon Is Mine', 'Static'
@@ -56,7 +58,8 @@ const discArt = () => sharp(svg(`<clipPath id="c"><circle cx="600" cy="600" r="5
 
 /** @param {string} to @param {Record<string, Buffer>} covers @param {Buffer} art */
 async function makeMusic(to, covers, art) {
-  for (const [name, { title, artist, songs, twin }] of Object.entries(DISCS)) {
+  for (const name of names) {
+    const { title, artist, songs, twin } = DISCS[name]
     const dir = join(to, artist, title)
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, 'cover.png'), covers[name])
@@ -158,11 +161,13 @@ try {
   await begun()
   await ev(() => { const { cds } = /** @type {any} */ (window); cds.tutorial.skip(); document.querySelectorAll('dialog[open]').forEach((d) => /** @type {HTMLDialogElement} */ (d).close()) })
   if (!values.dressed) await ev(() => { const sheet = new CSSStyleSheet(); sheet.replaceSync('body > :not(:has(#stage)):not(#stage) { visibility: hidden !important }'); document.adoptedStyleSheets.push(sheet) })
-  await ev((theme) => /** @type {any} */ (window).cds.theme.set(theme), values.theme)
+  const paint = (/** @type {string} */ theme) => ev((theme) => /** @type {any} */ (window).cds.theme.set(theme), theme)
+  const themes = values.theme.split(',')
+  await paint(themes[0])
   for (const look of (values.look ?? 'classic,translucent').split(',')) {
     await ev((look) => /** @type {any} */ (window).cds.skin.set(look), look)
     await wait(1500)
-    for (const name of (values.only ?? Object.keys(DISCS).join()).split(',')) {
+    for (const name of names) {
       const slot = await ev((title) => { const { cds } = /** @type {any} */ (window); const slot = cds.rows.row().findIndex((/** @type {any} */ a) => a.title === title); cds.state.goal = slot; cds.wake(); return slot }, DISCS[name].title)
       await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.state.scroll === cds.state.goal && cds.shown() }, { timeout: 60000 })
       await wait(500)
@@ -196,12 +201,17 @@ try {
         await ev((slot) => /** @type {any} */ (window).cds.choose(slot), slot)
         await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.state.chosen?.finer && cds.state.near === 1 }, { timeout: 60000 })
         await wait(1500)
-        if (at.includes('hand')) await look1('hand', shut)
-        for (const [n, yaw] of (values.turn ?? '').split(',').filter(Boolean).map(Number).entries()) {
-          await ev((yaw) => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw, pitch: yaw * -0.35 }); cds.wake() }, yaw)
-          await wait(400)
-          await look1(`turned${n + 1}`, shut)
-          await ev(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0 }); cds.wake() })
+        for (const theme of themes) {
+          await paint(theme)
+          await ev(() => new Promise((then) => { requestAnimationFrame(() => requestAnimationFrame(then)) }))
+          tell(theme)
+          if (at.includes('hand')) await look1('hand', shut)
+          for (const [n, yaw] of (values.turn ?? '').split(',').filter(Boolean).map(Number).entries()) {
+            await ev((yaw) => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw, pitch: yaw * -0.35 }); cds.wake() }, yaw)
+            await wait(400)
+            await look1(`turned${n + 1}`, shut)
+            await ev(() => { const { cds } = /** @type {any} */ (window); Object.assign(cds.state.chosen, { yaw: 0, pitch: 0 }); cds.wake() })
+          }
         }
         if (at.includes('open')) {
           await ev(() => /** @type {any} */ (window).cds.toggleLid())
