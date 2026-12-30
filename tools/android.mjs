@@ -107,6 +107,8 @@ try {
   })
   await page.waitForFunction(() => document.body.matches('.quiet'), { timeout: 20000 })
   await wait(700)
+  // It comes little by little, and a machine that stops for a moment is late with it.
+  for (let i = 0; i < 25 && !(await hint()).says; i++) await wait(200)
   const told = await hint()
   assert.match(told.says ?? '', /bottom edge/, 'the first time nothing says how to bring the controls')
   assert.ok(told.inside && told.low >= INSETS.bottom, 'the line is under the bars')

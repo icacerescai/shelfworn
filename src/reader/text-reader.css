@@ -1,7 +1,8 @@
+/* What floats over the book is the page's: the bar and its panels are those of a comic. The book's own paper has its colours, light or dark,
+   whichever the reader chose. */
+@import 'reader.css';
 /* theme */
-/* What floats over the book goes with the page; the book's own paper has its colours, light or dark, whichever the reader chose. */
-.text-reader { --text-read: 242 236 224; --text-lit: 255 255 255; --text-board: rgb(24 21 18); --text-on: #181614; --text-under: 0 0 0; --text-deep: 1; }
-:root[data-theme="light"] .text-reader { --text-read: 28 23 34; --text-lit: 28 23 34; --text-board: rgb(242 232 203); --text-on: #f2e8cb; --text-under: 92 62 20; --text-deep: 0.55; }
+.text-reader { --text-under: var(--shade); --text-deep: var(--deep); --text-night: #000; }
 /* end of theme */
 /* Tactile open-book paginated text reader (EPUB, MOBI, AZW3, FB2).
    Shares Shelfworn's warm paper, grain, center fold, stacked page edges, lamp falloff, and night paper,
@@ -13,6 +14,8 @@
   display: flex;
   flex-direction: column;
   outline: none;
+  color: var(--read);
+  background-color: var(--room);
   user-select: text;
   touch-action: pan-y;
   opacity: 0;
@@ -366,7 +369,7 @@
   align-items: center;
   gap: 12px;
   min-height: 32px;
-  padding: 4px 28px 12px;
+  padding: 4px 32px 12px;
   font-family: "Schibsted Grotesk", system-ui, sans-serif;
   font-size: 12px;
   letter-spacing: 0.01em;
@@ -376,7 +379,7 @@
 .text-reader-foot-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 .text-reader-sheet.spread .text-reader-foot-left {
@@ -401,7 +404,7 @@
   background: transparent;
   color: inherit;
   border-radius: 999px;
-  padding: 2px 9px;
+  padding: 4px 8px;
   font: inherit;
   cursor: pointer;
   flex: 0 0 auto;
@@ -412,109 +415,93 @@
 
 /* Phone adjustments: clean edges & breathing room without wasting width */
 @media (max-width: 680px) {
+  .text-reader-panel {
+    max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 176px);
+  }
   .text-reader-stage {
     padding: max(8px, var(--clear-top)) max(6px, var(--clear-right)) max(8px, var(--clear-bottom)) max(6px, var(--clear-left));
   }
   .text-reader-foot {
-    padding: 4px 16px 10px;
-    font-size: 11.5px;
+    padding: 4px 16px 12px;
+    font-size: 12px;
   }
 }
 
-/* Floating bar (hidden while reading; toggled on tap/Enter like Shelfworn's comic reader) */
+/* Round paper that is dark, it is dark. */
+.text-reader.dark {
+  background-color: var(--text-night);
+}
+
+/* The bar is hidden while one reads: a touch or Enter brings it. */
 .text-reader-bar {
   position: fixed;
   left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2);
   bottom: max(14px, var(--clear-bottom) + 8px);
   transform: translate(-50%, 16px);
-  width: min(94vw - var(--clear-left) - var(--clear-right), 600px);
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--text-board);
-  color: rgb(var(--text-read));
-  box-shadow: 0 14px 38px rgb(var(--text-under) / calc(0.5 * var(--text-deep)));
-  font-family: "Schibsted Grotesk", system-ui, sans-serif;
-  font-size: 13px;
+  width: min(94vw - var(--clear-left) - var(--clear-right), 760px);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s 0.18s;
   z-index: 45;
 }
 .text-reader-bar.shown {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
   transform: translate(-50%, 0);
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
-.text-reader-bar-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 8px;
-}
-.text-reader-bar-head strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.text-reader-bar-head span {
-  flex: 0 0 auto;
-  opacity: 0.78;
-}
-.text-reader-bar-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.text-reader-bar-row input[type="range"] {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-/* Beside the buttons there is no room for it on an upright phone, and the last of them went out of the bar. */
-@media (max-width: 480px) {
-  .text-reader-bar-row { flex-wrap: wrap; }
-  .text-reader-bar-row input[type="range"] { order: -1; flex-basis: 100%; }
-  .text-reader-bar-row button { flex: 1 1 auto; }
-}
-.text-reader-bar button {
-  border: 0;
-  background: rgb(var(--text-lit) / 0.1);
-  color: inherit;
-  border-radius: 8px;
-  padding: 6px 10px;
-  cursor: pointer;
-  font: inherit;
-}
-.text-reader-bar button:hover,
-.text-reader-bar button:focus-visible {
-  background: rgb(var(--text-lit) / 0.22);
-}
-.text-reader-bar button[aria-pressed="true"] {
-  background: rgb(var(--text-read) / 0.94);
-  color: var(--text-on);
-}
-
+/* On a telephone on its side there is no room for all of them: they roll over the line of buttons. */
 .text-reader-panel {
-  margin-bottom: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgb(var(--text-lit) / 0.12);
-  display: grid;
-  gap: 9px;
+  max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 100px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--lit) / 0.3) transparent;
 }
 .text-reader-panel[hidden] {
   display: none;
 }
 .text-reader-opt {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 4px 8px;
+  min-height: max(44px, var(--hit, 0px));
+}
+.text-reader-opt + .text-reader-opt {
+  margin-top: 4px;
+}
+.text-reader-opt > input {
+  width: 46%;
 }
 .text-reader-opt .group {
   display: flex;
-  align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
+  align-items: center;
+  padding: 4px;
+  border-radius: var(--sheet, 28px);
+  box-shadow: inset 0 0 0 1px rgb(var(--lit) / 0.16);
+}
+.text-reader-opt .group span {
+  padding-inline: 8px;
+  font-variant-numeric: tabular-nums;
+}
+/* Two that go one under the other are as wide as each other. */
+.text-reader-opt .group button {
+  flex: 1 0 auto;
+  min-height: max(36px, calc(var(--hit, 0px) - 4px));
+  color: var(--faint);
+  font-weight: 540;
+}
+.text-reader-bar .group button[aria-pressed="true"] {
+  color: var(--on);
+  background: var(--read);
+  font-weight: 640;
+}
+.text-reader-bar .group button:focus-visible {
+  outline-offset: 2px;
 }
 
 .text-reader-toc {
@@ -523,16 +510,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--lit) / 0.3) transparent;
 }
 .text-reader-toc button {
   width: 100%;
+  padding: 12px 16px;
   text-align: left;
-  padding: 7px 10px;
-  background: rgb(var(--text-lit) / 0.06);
 }
 .text-reader-toc button.current {
-  background: rgb(var(--text-read) / 0.24);
-  font-weight: 700;
+  font-weight: 640;
 }

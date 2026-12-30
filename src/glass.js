@@ -13,8 +13,8 @@ const SETTLES = 400 // milliseconds a piece can take to come, go or change
 
 /** How wide the edge is, in the page's pixels; how far it takes what is behind, in edges; how much of the room it gives back. */
 const [DEEP, BEND, SHINE] = [5, 1.5, 1.2]
-/** How much light the middle keeps: of a few words over the discs, and of a panel full of them. */
-const SMOKE = { light: 0.8, dark: 0.48 }
+/** How much of what is behind the middle takes away, by day and by night: with it a word is read over a white cover without its shade too (tools/legible.mjs). */
+const SMOKE = { light: 0.8, dark: 0.6 }
 /** A colour of the page as the card writes it. @param {string} css */
 const flat = (css) => `vec3(${parts(css).map((v) => v.toFixed(4)).join(', ')})`
 

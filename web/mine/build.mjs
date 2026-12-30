@@ -28,8 +28,21 @@ const seams = {
     })
   }
 }
+/** The start page is of the app: its colours and its shapes are those of the app's own page, and are written once. @type {import('esbuild').Plugin} */
+const palettes = {
+  name: 'palettes',
+  setup(b) {
+    b.onResolve({ filter: /^palettes$/ }, () => ({ path: join(ROOT, 'public/style.css'), namespace: 'palettes' }))
+    b.onLoad({ filter: /./, namespace: 'palettes' }, async ({ path }) => {
+      const css = await readFile(path, 'utf8')
+      const [from, to] = [css.indexOf('/* theme */'), css.indexOf('/* end of shapes')]
+      if (from < 0 || to < from) throw new Error('public/style.css no longer says where its colours and shapes are')
+      return { contents: css.slice(from, to), loader: 'css' }
+    })
+  }
+}
 /** An address of the app's own files, at the start of a text of the code or of a page. */
-const OWN = /(["'`(])\/(?=(?:src|font|paper|models|vendor|brand|backdrops)\/|(?:style\.css|icon\.svg|library\.js|app\.html|mine\.css|mine\.js|old\.js)\b)/g
+const OWN = /(["'`(])\/(?=(?:src|font|paper|models|vendor|brand|backdrops)\/|(?:style\.css|icon\.svg|library\.js|app\.html|mine\.css|mine\.js|old\.js|theme-start\.js)\b)/g
 const TEXT = new Set(['.js', '.css', '.html'])
 /** Where the pages are, in each language. */
 export const PLACES = /** @type {const} */ ({ en: '/mine/', es: '/es/mine/' })
@@ -53,7 +66,7 @@ export async function buildMine(site, links) {
   const page = { ...shared, inject: [join(HERE, 'fetch.js')], plugins: [seams], define: { ...shared.define, 'document.cookie': 'globalThis.untold' } }
   const app = (/** @type {string} */ file) => build({ ...page, entryPoints: [join(ROOT, file)], outfile: join(to, file) })
   await Promise.all([
-    build({ ...shared, entryPoints: [join(HERE, 'mine.css')], outfile: join(to, 'mine.css'), external: ['/font/*'] }),
+    build({ ...shared, entryPoints: [join(HERE, 'mine.css')], outfile: join(to, 'mine.css'), external: ['/font/*'], plugins: [palettes] }),
     build({ ...shared, entryPoints: [join(HERE, 'mine.js')], outfile: join(to, 'mine.js'), external: ['./reading.js'] }),
     build({ ...shared, entryPoints: [join(HERE, 'reading.js')], outfile: join(to, 'reading.js') }),
     build({ ...page, entryPoints: [join(HERE, 'app.js')], outfile: join(to, 'src/main.js') }),

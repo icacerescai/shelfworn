@@ -28,7 +28,7 @@ export function createSettings(panel, page) {
   let words
   /** What the buttons of a controller do, here and everywhere. @type {{ goes: string, buttons: import('./keys.js').Buttons } | null} */
   let pad = null
-  const updates = createUpdates({ icon, busy() {
+  const updates = createUpdates({ busy() {
     if (page.now().playing) return 'music'
     if (page.reading?.()) return 'book'
     // Another question, the menu, the tutorial, the drawing of the start, a case in the hand.

@@ -32,8 +32,6 @@ export const WORDS = {
     waits: 'It updates when the music stops and the book is closed.',
     installing: 'Updating…',
     daily: 'Look for new versions once a day',
-    on: 'On',
-    off: 'Off',
     away: 'No answer. Check the connection and try again.',
     refused: 'It is not signed by whoever makes Shelfworn. Nothing was downloaded.',
     older: 'The list of versions is an old one. Try again later.',
@@ -65,8 +63,6 @@ export const WORDS = {
     waits: 'Se actualiza al parar la música y cerrar el libro.',
     installing: 'Actualizando…',
     daily: 'Buscar versiones nuevas una vez al día',
-    on: 'Sí',
-    off: 'No',
     away: 'No hay respuesta. Revisá la conexión y probá de nuevo.',
     refused: 'No está firmada por quien hace Shelfworn. No se descargó nada.',
     older: 'La lista de versiones es vieja. Probá de nuevo más tarde.',
@@ -121,9 +117,9 @@ const UNSEEN = 1000
 const DAILY = 3000 // milliseconds after the page is there: opening goes first
 
 /**
- * @param {{ icon: (name: string) => SVGElement, busy: () => Busy, bridge?: Bridge }} how `busy`: asked each second, and only while something waits for a moment
+ * @param {{ busy: () => Busy, bridge?: Bridge }} how `busy`: asked each second, and only while something waits for a moment
  */
-export function createUpdates({ icon, busy, bridge = /** @type {{ shelfworn?: { updates?: Bridge } }} */ (globalThis).shelfworn?.updates }) {
+export function createUpdates({ busy, bridge = /** @type {{ shelfworn?: { updates?: Bridge } }} */ (globalThis).shelfworn?.updates }) {
   /** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {string} name @param {...Node} inside */
   const make = (tag, name, ...inside) => {
     const e = document.createElement(tag)
@@ -131,9 +127,10 @@ export function createUpdates({ icon, busy, bridge = /** @type {{ shelfworn?: { 
     e.append(...inside)
     return e
   }
-  const [title, sub, dailyName, dailyState] = ['row-title', 'row-sub', '', 'row-state'].map((name) => make('span', name))
-  const row = make('button', 'row-action update-btn', icon('update'), make('span', 'row-text', title, sub))
-  const daily = make('button', 'row-action update-daily', icon('daily'), dailyName, dailyState)
+  const [title, sub, dailyName] = ['row-title', 'row-sub', 'row-title'].map((name) => make('span', name))
+  const row = make('button', 'row-action update-btn', make('span', 'row-text', title, sub))
+  const daily = make('button', 'row-action update-daily', dailyName, make('span', 'switch'))
+  daily.setAttribute('role', 'switch')
   row.hidden = daily.hidden = !bridge
   const none = { rows: [row, daily], draw() {} }
   if (!bridge) return none
@@ -168,8 +165,7 @@ export function createUpdates({ icon, busy, bridge = /** @type {{ shelfworn?: { 
     sub.hidden = !says.sub
     row.setAttribute('aria-disabled', String(!says.on)) // it keeps the focus while it works
     say(dailyName, WORDS[language].daily)
-    say(dailyState, WORDS[language][state.daily === false ? 'off' : 'on'])
-    daily.setAttribute('aria-pressed', String(state.daily !== false))
+    daily.setAttribute('aria-checked', String(state.daily !== false))
     const asks = cardOf(state, language, bridge?.phone)
     if (!asks) return card.close()
     say(heading, asks.title)
