@@ -143,6 +143,7 @@ function seenAt(id, aspect, phone, o = 0) {
 
 test('there are five views, in their order, and who had the one that left opens in the first', () => {
   assert.deepEqual(VIEWS.map((v) => /** @type {Record<string, string>} */ (WORDS.en)[v]), ['Cascade', 'Wave', 'Shelf', 'Crate', 'Floor'])
+  assert.deepEqual(VIEWS.map((v) => /** @type {Record<string, string>} */ (WORDS.es)[v]), ['Cascada', 'Ola', 'Estante', 'Cajón', 'Suelto'])
   assert.equal(viewOf('arc').id, 'skewed')
 })
 

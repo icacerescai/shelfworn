@@ -97,7 +97,7 @@ Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, 
 | `,` `.` | Tema anterior o siguiente |
 | `R` | Un disco, cómic o libro al azar |
 | `X` | Aleatorio: no, este disco, toda la música |
-| `↑` `↓` | Volumen; en Sueltos, otra fila |
+| `↑` `↓` | Volumen; en Suelto, otra fila |
 | `M` | Silenciar |
 | `L` | Mostrar u ocultar la letra |
 | `G` | Elegir un verso: `↑` `↓` mueven, `Enter` salta ahí, `Esc` suelta |
@@ -114,7 +114,7 @@ Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, 
 
 ### Mouse
 
-Hacé clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Hacé clic en un tema, o en el disco, para reproducirlo. Arrastrá una caja para girarla; arrastrá el punto del anillo que rodea al disco para ir a otro momento. Mantené apretado el disco que suena y giralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. En Sueltos podés ir en las dos direcciones: arrastrá en cualquier dirección, girá la rueda para subir o bajar, y mantené `Shift` mientras la girás para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
+Hacé clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Hacé clic en un tema, o en el disco, para reproducirlo. Arrastrá una caja para girarla; arrastrá el punto del anillo que rodea al disco para ir a otro momento. Mantené apretado el disco que suena y giralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. En Suelto podés ir en las dos direcciones: arrastrá en cualquier dirección, girá la rueda para subir o bajar, y mantené `Shift` mientras la girás para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
 
 Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la recorre, y un clic en un verso reproduce desde ahí. A los pocos segundos vuelve al verso que se canta; un doble clic la lleva en el momento. Arrastrá la caja, y giran las dos juntas.
 
@@ -122,7 +122,7 @@ Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la reco
 
 Podés acercarte más que el tamaño normal, o alejarte para ver más discos a la vez. Shelfworn recuerda un tamaño para la colección y otro para la caja que sacaste. Más cerca que lo normal no se guarda.
 
-Por más cerca que estés, arrastrar, la rueda, el touchpad, las flechas y el control recorren los discos como siempre (en Sueltos, en las dos direcciones), y la imagen mantiene a la vista el que está adelante. Para mover la imagen, mantené `Ctrl` y arrastrá.
+Por más cerca que estés, arrastrar, la rueda, el touchpad, las flechas y el control recorren los discos como siempre (en Suelto, en las dos direcciones), y la imagen mantiene a la vista el que está adelante. Para mover la imagen, mantené `Ctrl` y arrastrá.
 
 ### Gamepad
 
@@ -130,7 +130,7 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 
 | Botón | Qué hace |
 | --- | --- |
-| Cruceta o palanca izquierda | Moverse: por los discos (en Sueltos en las dos direcciones), los temas de una caja abierta, los versos al lado de una caja y el menú |
+| Cruceta o palanca izquierda | Moverse: por los discos (en Suelto en las dos direcciones), los temas de una caja abierta, los versos al lado de una caja y el menú |
 | ✕ / A | Elegir |
 | ○ / B | Cancelar o volver |
 | □ / X | Reproducir o pausar |
