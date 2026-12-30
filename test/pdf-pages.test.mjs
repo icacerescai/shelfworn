@@ -109,6 +109,32 @@ for (const [what, lost] of /** @type {const} */ ([['does not come', busy], ['com
   })
 }
 
+test('a page of a PDF comes when nothing on the screen moves, and no picture is asked for after it', { timeout: 60000 }, async () => {
+  // As a phone does it: what is on a canvas becomes a file only while pictures of the screen are being made.
+  const { OffscreenCanvas: canvas } = globalThis
+  let frames = 0
+  /** @type {(() => void) | null} */
+  let shown = null
+  Object.assign(globalThis, {
+    requestAnimationFrame: (/** @type {(time: number) => void} */ then) => setTimeout(() => { frames++; shown?.(); then(performance.now()) }, 5),
+    OffscreenCanvas: function (/** @type {number} */ width, /** @type {number} */ height) {
+      const made = new canvas(width, height)
+      return Object.assign(made, { convertToBlob: () => new Promise((done) => { shown = () => done(new Blob(['a file'])) }) })
+    }
+  })
+  try {
+    answer = whole
+    assert.equal(await comes(open().picture(0), 2000), 'a page')
+    await new Promise((done) => setTimeout(done, 30))
+    const before = frames
+    await new Promise((done) => setTimeout(done, 60))
+    assert.equal(frames, before, 'at rest it asks for no more')
+  } finally {
+    Object.assign(globalThis, { OffscreenCanvas: canvas })
+    Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
+  }
+})
+
 test('the pages that a damaged table of objects lost are found, and the file is opened again for it only once', { timeout: 60000 }, async () => {
   answer = whole
   file = madeUpPdf(250)
