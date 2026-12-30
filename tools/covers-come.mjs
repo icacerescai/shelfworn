@@ -2,6 +2,7 @@
 // read and a word says that it opens: after a press that ended the signature, once the signature has played whole, on a page
 // that starts without it, and behind the panel while the folders are read for the first time. Never over the signature. With
 // less movement asked for they are there too, and only do not move. Once the shelf is there, nothing of it is left.
+// They are small copies from another day, or from the first reading: to open, no cover is asked for whole.
 // The word is also said where a panel or a list takes long, and never where it does not.
 // All made up; what takes long is kept back until this lets it go. The pictures are left in shots/covers-come/.
 //
@@ -26,12 +27,21 @@ function world() {
   if (sessionStorage.getItem('signs')) sessionStorage.removeItem('signed')
   const it = /** @type {any} */ (window)
   const ask = window.fetch
+  // By the page itself: the shelf's own are asked for by its painters. The telephone's page asks its library by a channel.
+  it.whole = []
+  const note = (/** @type {string} */ url) => { if (/^\/api\/(cover|comic)\/[^?]*$/.test(url)) it.whole.push(url) }
+  const say = BroadcastChannel.prototype.postMessage
+  BroadcastChannel.prototype.postMessage = function (/** @type {any} */ said) {
+    if (typeof said?.url === 'string') note(said.url)
+    return say.call(this, said)
+  }
   const kept = new Promise((resolve) => { it.letGo = () => resolve(null) })
   window.fetch = async (what, how) => {
     if ((what instanceof Request ? what.url : String(what)).includes('/models/')) {
       it.listed = true // the stage is asked for once the list is there
       await kept
     }
+    note(String(what))
     return ask(what, how)
   }
 }
@@ -47,10 +57,10 @@ const there = (page) => page.evaluate(() => {
     shelf: Boolean(/** @type {any} */ (window).cds?.begun)
   }
 })
-/** Waits for the covers and the word, with no shelf yet. @param {Page} page @param {string} name @param {boolean} [still] */
-async function come(page, name, still = false) {
+/** Waits for the covers and the word, with no shelf yet. @param {Page} page @param {string} name @param {boolean} [still] @param {number} [least] */
+async function come(page, name, still = false, least = 8) {
   const from = performance.now()
-  await page.waitForFunction(() => document.querySelectorAll('.wall canvas').length >= 8 && document.querySelector('#waits.on'), { polling: 50, timeout: 20000 })
+  await page.waitForFunction((least) => document.querySelectorAll('.wall canvas').length >= least && document.querySelector('#waits.on'), { polling: 50, timeout: 20000 }, least)
     .catch(async () => assert.fail(`${name}: nothing to see while the shelf comes: ${JSON.stringify(await there(page))}`))
   const took = performance.now() - from
   if (still) assert.equal((await there(page)).moving, 0, `${name}: covers move for somebody who asks for less of it`)
@@ -58,6 +68,7 @@ async function come(page, name, still = false) {
   const got = await there(page)
   assert.equal(got.shelf, false, `${name}: the shelf was not kept back, so this proves nothing`)
   assert.match(got.says, /^Opening/, `${name}: it does not say that it opens`)
+  assert.deepEqual(await page.evaluate(() => /** @type {any} */ (window).whole), [], `${name}: covers are asked for whole while it opens`)
   await page.screenshot({ path: `${shots}/${name.replaceAll(' ', '-')}.png` })
   await page.evaluate(() => /** @type {any} */ (window).letGo())
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && !document.getElementById('signature') && !document.querySelector('.wall') && !document.querySelector('#waits.on'), { polling: 50, timeout: 60000 })
@@ -75,8 +86,25 @@ async function again(page, signs) {
 }
 
 async function pc() {
-  const { page, close } = await openPage({ width: 1280, height: 720, gpu: false, query: 'light&sharp=0.6', collection: pretendCollection(60), first: true, signature: true })
+  const { page, close } = await openPage({ width: 1280, height: 720, gpu: false, query: 'light&sharp=0.6', collection: pretendCollection(300), first: true, signature: true })
   try {
+    // The first day there is nothing small yet. The shelf leaves it for the next one.
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 60000 })
+    // It is in the middle of a large collection: those it leaves are not the first of the list.
+    await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze?.(false); cds.state.goal = cds.state.scroll = 150 })
+    const small = () => page.evaluate(() => new Promise((/** @type {(n: number) => void} */ done) => {
+      const asked = indexedDB.open('wall', 1)
+      asked.onupgradeneeded = () => asked.result.createObjectStore('wall')
+      asked.onsuccess = () => {
+        const all = asked.result.transaction('wall').objectStore('wall').count()
+        all.onsuccess = () => { asked.result.close(); done(all.result) }
+      }
+    }))
+    let least = 0
+    for (const end = performance.now() + 60000; least < 8; await wait(300)) {
+      assert.ok(performance.now() < end, 'the shelf leaves no small covers for another day')
+      least = await small()
+    }
     await page.evaluateOnNewDocument(world)
     await movement(page, 'no-preference')
     await again(page, true)
@@ -86,7 +114,7 @@ async function pc() {
     assert.deepEqual([under.signature, under.covers, under.says], [true, 0, ''], 'something is shown over the signature while it plays')
     ok('while the signature plays there is nothing but it')
     await page.mouse.click(640, 360)
-    await come(page, 'the signature ended with a click')
+    await come(page, 'the signature ended with a click', false, least)
 
     await again(page, true)
     await come(page, 'the signature played whole')

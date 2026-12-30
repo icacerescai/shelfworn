@@ -283,7 +283,7 @@ if (does('desk')) {
       return [...(await indexedDB.databases()).map((d) => d.name), ...pages].sort()
     })
     const before = await kept()
-    for (const name of ['mine', 'prints', 'shelfworn', 'shelfworn-reader']) assert.ok(before.includes(name), `${name} is not where the shelf is kept: ${before}`)
+    for (const name of ['mine', 'prints', 'wall', 'shelfworn', 'shelfworn-reader']) assert.ok(before.includes(name), `${name} is not where the shelf is kept: ${before}`)
     // Small covers and the pages of a large comic are not always there: they are put, so that it is seen that they go.
     await page.evaluate(async () => {
       await (await navigator.storage.getDirectory()).getDirectoryHandle('shelfworn-volume-cache', { create: true })
