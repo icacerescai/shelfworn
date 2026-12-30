@@ -9,6 +9,7 @@ import { parseCue, textOf } from '../server/library/cue.mjs'
 import { cleanFolders, openLibrary } from '../server/library/library.mjs'
 import { buildModel, fromFolder } from '../server/library/model.mjs'
 import { countDiscs, farEnd, findFolders, scanFolder } from '../server/library/scan.mjs'
+import { lengthOf } from '../server/library/length.mjs'
 import { readPicture, readTags } from '../server/library/tags.mjs'
 import { programs } from '../server/programs.mjs'
 import { apeFile, dffFile, dsfFile, flacFile, id3Tag, JPEG } from '../tools/made.mjs'
@@ -189,7 +190,10 @@ test('each format says what it is', async () => {
   for (const [name, codec, rate, bits, seconds] of cases) {
     const t = await readTags(join(dir, name))
     assert.deepEqual([t.codec, t.title, t.artist, t.album, t.number, t.year, t.sampleRate, t.bits], [codec, 'Título', 'Ana', 'Uno', 3, 1999, rate, bits], name)
-    assert.ok(Math.abs((t.durationMs ?? 0) / 1000 - Number(seconds)) < 0.01, `${name} lasts ${t.durationMs}`)
+    // A bare MP3 does not say how long it is: its frames are counted apart, and nothing is made up.
+    if (codec === 'MP3') assert.equal(t.durationMs, null)
+    const ms = t.durationMs ?? await lengthOf(join(dir, name))
+    assert.ok(Math.abs((ms ?? 0) / 1000 - Number(seconds)) < 0.01, `${name} lasts ${ms}`)
     assert.ok(t.picture && (await readPicture(join(dir, name), t.picture))?.equals(JPEG), `${name}: its cover`)
   }
   for (const name of ['broken.flac', 'empty.mp3', 'odd.m4a', 'short.dsf']) assert.equal((await readTags(join(dir, name))).title, '', name)

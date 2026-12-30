@@ -269,14 +269,14 @@ async function id3v1(read, size, out) {
   add(out, { title: out.title || t(3, 33), artist: out.artist || t(33, 63), album: out.album || t(63, 93), year: out.year ?? yearIn(t(93, 97)), number: out.number ?? (b[125] === 0 && b[126] ? b[126] : null) })
 }
 
-// --- MP3 and AAC: how long, from their first frame -------------------------------------------------------
+// --- MP3 and AAC: what their first frame says. How long they are, only if it does: length.mjs counts the others -------------------------------------------------------
 
 const RATES = [
   [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], // MPEG 1, layer 3
   [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
 ]
-/** @param {Buffer} b from the first byte after the tags @param {number} size of the sound @param {Tags} out */
-function mp3(b, size, out) {
+/** @param {Buffer} b from the first byte after the tags @param {Tags} out */
+function mp3(b, out) {
   for (let p = 0; p + 60 < b.length; p++) {
     if (b[p] !== 0xff || (b[p + 1] & 0xe6) !== 0xe2) continue // layer 3 only
     const version = (b[p + 1] >> 3) & 3
@@ -286,22 +286,14 @@ function mp3(b, size, out) {
     const x = p + 4 + (version === 3 ? (channels === 1 ? 17 : 32) : channels === 1 ? 9 : 17)
     const sampleRate = rate >> (version === 3 ? 0 : version === 2 ? 1 : 2)
     const frames = /^(Xing|Info)$/.test(b.toString('latin1', x, x + 4)) && b[x + 7] & 1 ? b.readUInt32BE(x + 8) : b.toString('latin1', p + 36, p + 40) === 'VBRI' ? b.readUInt32BE(p + 50) : 0
-    Object.assign(out, { sampleRate, channels, durationMs: Math.round(frames ? (frames * (version === 3 ? 1152 : 576) * 1000) / sampleRate : ((size - p) * 8) / bitrate) })
+    Object.assign(out, { sampleRate, channels, durationMs: frames ? Math.round((frames * (version === 3 ? 1152 : 576) * 1000) / sampleRate) : null })
     return
   }
 }
 const AAC_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
-/** @param {Buffer} b @param {number} size @param {Tags} out */
-function adts(b, size, out) {
-  let [frames, p] = [0, 0]
-  while (p + 7 < b.length && b[p] === 0xff && (b[p + 1] & 0xf6) === 0xf0) {
-    if (!frames) Object.assign(out, { sampleRate: AAC_RATES[(b[p + 2] >> 2) & 15] ?? null, channels: ((b[p + 2] & 1) << 2) | (b[p + 3] >> 6) })
-    const length = ((b[p + 3] & 3) << 11) | (b[p + 4] << 3) | (b[p + 5] >> 5)
-    if (length < 7) break
-    p += length
-    frames++
-  }
-  if (frames && out.sampleRate) out.durationMs = Math.round((((size / p) * frames * 1024) / out.sampleRate) * 1000)
+/** @param {Buffer} b @param {Tags} out */
+function adts(b, out) {
+  if (b.length > 7 && b[0] === 0xff && (b[1] & 0xf6) === 0xf0) Object.assign(out, { sampleRate: AAC_RATES[(b[2] >> 2) & 15] ?? null, channels: ((b[2] & 1) << 2) | (b[3] >> 6) })
 }
 
 // --- MP4: AAC and Apple's lossless ----------------------------------------------------------------------
@@ -349,7 +341,7 @@ async function mp4(read, size, out) {
   if (mvhd) {
     const long = b[mvhd.start] === 1
     const scale = b.readUInt32BE(mvhd.start + (long ? 20 : 12))
-    if (scale) out.durationMs = Math.round(((long ? Number(b.readBigUInt64BE(mvhd.start + 24)) : b.readUInt32BE(mvhd.start + 16)) * 1000) / scale)
+    if (scale) out.durationMs = Math.round(((long ? Number(b.readBigUInt64BE(mvhd.start + 24)) : b.readUInt32BE(mvhd.start + 16)) * 1000) / scale) || null // one in fragments says none
   }
   for (const trak of moov ? boxes(b, moov.start, moov.end).filter((c) => c.type === 'trak') : []) {
     const stsd = inside(b, trak, 'mdia/minf/stbl/stsd')
@@ -606,8 +598,8 @@ export async function readTags(path, asked = {}) {
       const start = await id3(read, 0, out)
       if (!(await flac(read, start, out))) {
         const sound = await read(start, Math.min(HEAD, size - start))
-        if (ext === 'mp3') mp3(sound, size - start, out)
-        else if (ext === 'aac') adts(sound, size - start, out)
+        if (ext === 'mp3') mp3(sound, out)
+        else if (ext === 'aac') adts(sound, out)
         else if (ext === 'ape') await ape(read, out)
         else if (ext === 'wv') await wavpack(read, out)
         if (ext !== 'flac') await apeTag(read, size, out)
