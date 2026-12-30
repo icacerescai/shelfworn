@@ -98,7 +98,7 @@ En inglés:
 - [Escucharlo desde un teléfono](docs/telephone.md), para quien lo abre desde el código
 - [Licencias](docs/licences.md) de las bibliotecas, los sonidos y lo demás
 - [Cómo está hecha la app para Android](docs/android.md)
-- [Notas de la versión](docs/releases/0.5.1.md)
+- [Notas de la versión](docs/releases/0.5.3.md) (en inglés)
 
 <sub>Shelfworn está hecho con agentes de inteligencia artificial. Shelfworn es software libre bajo la [GPL, versión 3 o posterior](LICENSE). Los discos, los nombres y los versos de los dibujos son inventados. La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 y PS2 pertenecen a su dueño, que no tiene nada que ver con Shelfworn.</sub>
 

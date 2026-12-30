@@ -96,7 +96,7 @@ Today it brings music as CDs, and comics, manga and books to Windows and Android
 - [Listen from a telephone](docs/telephone.md), for who runs it from the code
 - [Licences](docs/licences.md) of the libraries, the sounds and the rest
 - [How the app for Android is made](docs/android.md)
-- [Release notes](docs/releases/0.5.1.md)
+- [Release notes](docs/releases/0.5.3.md)
 
 <sub>Shelfworn is made with AI agents. Shelfworn is free software under the [GPL, version 3 or later](LICENSE). The discs, the names and the verses in the drawings are invented. The idea and the composition follow a video by [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 and PS2 belong to their owner, who has nothing to do with Shelfworn.</sub>
 
