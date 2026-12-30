@@ -138,7 +138,7 @@ try {
   step('when the card falls the discs come back')
   // At the third Chromium takes 3D away until the program is opened again.
   await fall()
-  const told = () => it?.page.waitForFunction(() => /graphics card|placa de video/.test(document.querySelector('#note.on')?.textContent ?? ''), { timeout: 30000, polling: 200 })
+  const told = () => it?.page.waitForFunction(() => /graphics card|tarjeta gráfica/.test(document.querySelector('#note.on')?.textContent ?? ''), { timeout: 30000, polling: 200 })
   await told()
   await it.page.reload()
   await told()
