@@ -17,9 +17,9 @@ import { namesOf, openBook } from './volume.mjs'
 /** @typedef {{ id: string, series: string, number: number | null, title: string, pages: number, rtl: boolean | null, mark: string, kind: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean }} Shelved a volume as the shelf has it; `kind` is `'comic'` or `'book'`; `rtl` is null when nothing says which way it is read; `mark` changes with its file */
 /** @typedef {{ name: string, why: 'others' | 'broken' | 'protected' | 'tooLarge' | 'cloud' }} Left */
 /**
- * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number, recovering?: boolean, settingsUnavailable?: boolean,
- *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed?: number, volumes?: number, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number, left?: Left[] }[] }} Status
- *   `left`: the first of the files that were left out, by their place in the folder, and why; `volumes`: how many of a folder are on the shelf, once it was gone through; `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
+ * @typedef {{ phase: 'new' | 'looking' | 'reading' | 'ready', read: number, total: number, volumes: number, version: number, recovering?: boolean, settingsUnavailable?: boolean, only?: Record<string, import('./common.mjs').VolumeKind>,
+ *   folders: { path: string, trouble: 'away' | 'closed' | 'empty' | null, closed?: number, volumes?: number, books?: number, others: number, broken: number, cloud: number, protected?: number, tooLarge?: number, left?: Left[] }[] }} Status
+ *   `left`: the first of the files that were left out, by their place in the folder, and why; `volumes`: how many of a folder are on the shelf, once it was gone through, and `books`, how many of them are books; `only`: the folders given to one kind alone; `others`: files in formats that are not opened yet, and ZIPs with more than pictures; `broken`: files that cannot be read; `cloud`: files not on this device; `protected`: files locked by DRM or a password (never decrypted); `tooLarge`: solid archives exceeding this device's memory budget
  */
 /** What a file said when it was read; `songs`: it is no comic and there are songs beside it, so it is most likely a disc; `old`: another version read it, and it is read again as soon as it can be. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large', songs?: boolean, old?: boolean }} Known */
 
@@ -140,6 +140,10 @@ const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** Series by series, and each in its order; one without a number goes first. @param {Shelved} a @param {Shelved} b */
 const ordered = (a, b) => collator.compare(a.series, b.series) || (a.number ?? -1) - (b.number ?? -1) || collator.compare(a.title, b.title) || (a.id < b.id ? -1 : 1)
 
+/** @param {unknown} said folders and their kind, as they are kept @returns {Map<string, { path: string, kind: import('./common.mjs').VolumeKind }>} */
+const onlyOf = (said) => new Map((said && typeof said === 'object' && !Array.isArray(said) ? Object.entries(said) : []).flatMap(([folder, kind]) =>
+  kind === 'comic' || kind === 'book' ? cleanFolders([folder]).map((path) => /** @type {const} */ ([pathKey(path), { path, kind }])) : []))
+
 /** @param {{ data?: string, scan?: typeof scanFolder, every?: number, stateRead?: (path: string) => Promise<Buffer> }} [how] `every`: milliseconds from keeping what was read to keeping it again, while there is more */
 export async function openComics({ data = dataFolder(), scan = scanFolder, every = 1500, stateRead = (path) => readFile(path) } = {}) {
   const [settings, index] = [join(data, 'comics.json'), join(data, 'comics-index.json')]
@@ -187,7 +191,9 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       ? Object.entries(savedSettings.kinds).filter(([, v]) => v === 'comic' || v === 'book')
       : []
   )
-  const saveSettings = () => settingsBlocked ? Promise.reject(new Error('comics settings unavailable')) : save(settings, { folders, ...(kinds.size ? { kinds: Object.fromEntries(kinds) } : {}), ...(recovering ? { recovering: true } : {}) })
+  /** The folders the person gave to one kind alone, by their key: what is in them is of that kind. The others say it file by file, as always. @type {Map<string, { path: string, kind: import('./common.mjs').VolumeKind }>} */
+  let only = onlyOf(savedSettings?.only)
+  const saveSettings = () => settingsBlocked ? Promise.reject(new Error('comics settings unavailable')) : save(settings, { folders, ...(only.size ? { only: Object.fromEntries([...only.values()].map(({ path, kind }) => [path, kind])) } : {}), ...(kinds.size ? { kinds: Object.fromEntries(kinds) } : {}), ...(recovering ? { recovering: true } : {}) })
   const initialIndex = await load(index)
   let indexBlocked = initialIndex.blocked
   const kept = initialIndex.value
@@ -208,11 +214,17 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   /** @type {Map<string, ReturnType<typeof openBook>>} */
   const open = new Map()
 
+  /** The kind of the nearest folder around it that was given to one. @param {string} path */
+  function givenTo(path) {
+    if (!only.size) return undefined
+    const key = pathKey(path)
+    return [...only].filter(([folder]) => isIn(key, folder)).sort(([a], [b]) => b.length - a.length)[0]?.[1].kind
+  }
   /** @param {string} path @param {Known} it @returns {Shelved | null} */
   const shelved = (path, it) => {
     if (it.trouble || !it.pages) return null
     const id = idOf(path)
-    const kind = kinds.get(id) ?? it.kind ?? (it.book ? 'book' : 'comic')
+    const kind = kinds.get(id) ?? givenTo(path) ?? it.kind ?? (it.book ? 'book' : 'comic')
     return {
       id, series: String(it.series), number: it.number ?? null, title: it.title ?? '', pages: it.pages, rtl: it.rtl ?? null,
       mark: `${it.size}-${it.mtime}`, kind,
@@ -331,7 +343,8 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
       const locked = of.filter((t) => t === 'protected').length
       const huge = of.filter((t) => t === 'too_large').length
       const shown = theirs.filter(({ path }) => !known.get(path)?.trouble).length
-      Object.assign(says, { ...(shown ? { volumes: shown } : {}), others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}), ...(few.length ? { left: few } : {}) })
+      const books = theirs.filter(({ path }) => { const it = known.get(path); return it && shelved(path, it)?.kind === 'book' }).length
+      Object.assign(says, { ...(shown ? { volumes: shown } : {}), ...(books ? { books } : {}), others: Number(says.others) + of.filter((t) => t === 'other').length, broken: of.filter((t) => t === 'broken').length, ...(locked ? { protected: locked } : {}), ...(huge ? { tooLarge: huge } : {}), ...(few.length ? { left: few } : {}) })
     }
     troubles = found
     build(files)
@@ -355,6 +368,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
         settingsBlocked = again.blocked
         if (!settingsBlocked) {
           folders = cleanFolders(again.value?.folders)
+          only = onlyOf(again.value?.only)
           recovering = again.value?.recovering === true
           kinds.clear()
           for (const [id, kind] of Object.entries(again.value?.kinds ?? {})) if (kind === 'comic' || kind === 'book') kinds.set(id, kind)
@@ -397,7 +411,7 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
   return {
     get volumes() { return volumes },
     /** @returns {Status} */
-    status: () => ({ phase, read, total, volumes: volumes.length, version, ...(recovering ? { recovering: true } : {}), ...(settingsBlocked || indexBlocked ? { settingsUnavailable: true } : {}), folders: folders.map((path) => ({ path, trouble: null, others: 0, broken: 0, cloud: 0, ...troubles.get(path) })) }),
+    status: () => ({ phase, read, total, volumes: volumes.length, version, ...(only.size ? { only: Object.fromEntries([...only.values()].map(({ path, kind }) => [path, kind])) } : {}), ...(recovering ? { recovering: true } : {}), ...(settingsBlocked || indexBlocked ? { settingsUnavailable: true } : {}), folders: folders.map((path) => ({ path, trouble: null, others: 0, broken: 0, cloud: 0, ...troubles.get(path) })) }),
     refresh,
     /** Looks again, if it did not just now. */
     glance() {
@@ -405,10 +419,12 @@ export async function openComics({ data = dataFolder(), scan = scanFolder, every
     },
     /** Once nothing is being looked at: for the tools and the checks. */
     settled: async () => { while (going) { const was = going; await was; if (was === going) return } },
-    /** @param {unknown} said @param {boolean} [recovered] */
-    async setFolders(said, recovered = false) {
+    /** @param {unknown} said @param {boolean} [recovered] @param {unknown} [given] the folders given to one kind alone; with nothing said, those that stay keep theirs */
+    async setFolders(said, recovered = false, given = undefined) {
       if (settingsBlocked || indexBlocked) throw new Error('comics state unavailable')
       folders = cleanFolders(said)
+      const chosen = new Set((Array.isArray(said) ? said : []).flatMap((path) => cleanFolders([path]).map(pathKey)))
+      only = new Map([...(given === undefined ? only : onlyOf(given))].filter(([folder]) => chosen.has(folder)))
       troubles = new Map()
       const wasRecovering = recovering
       if (recovered) recovering = false
