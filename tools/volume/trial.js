@@ -4,7 +4,7 @@ import { BoxGeometry, CanvasTexture, Color, Euler, Group, LinearFilter, Mesh, Me
 import { lensFor, only, reachOf, windowOn } from '../../src/layouts.js'
 import { VIEWS } from '../../src/views/index.js'
 import { madeUp, SAMPLE_DISCS, SAMPLE_VOLUMES } from './artwork.js'
-import { auditSixViews } from './audit.js'
+import { auditViews } from './audit.js'
 import { createCoverMaterial } from '../../src/volume/materials.js'
 import { beginClose, beginOpen, createOpenState, evaluateOpenPose, stepOpen } from '../../src/volume/motion.js'
 import { createCompanionDisc, createVolumeStage, loadCaseGlb } from './stage.js'
@@ -297,7 +297,7 @@ function buildSixView() {
     count++
   }
 
-  const audit = auditSixViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone }).find((a) => a.viewId === view.id)
+  const audit = auditViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone }).find((a) => a.viewId === view.id)
   const note = audit && audit.issues.length ? audit.issues.slice(0, 2).join(' · ') : 'No center-slot clipping detected'
   setCaption(
     `View: ${view.id} (unmodified src/views/${view.id}.js · 1:1 cm)`,
@@ -659,7 +659,7 @@ Object.assign(window, {
     },
     audit() {
       const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
-      return auditSixViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone: aspect < 0.8 })
+      return auditViews({ width: canvas.clientWidth, height: canvas.clientHeight, phone: aspect < 0.8 })
     },
     disposeAll() {
       clearScene()
