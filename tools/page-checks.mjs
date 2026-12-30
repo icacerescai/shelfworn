@@ -69,10 +69,7 @@ export const PARTS = {
     // A telephone's page that started out of sight has its shelf once it is seen.
     'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
-    'node tools/comics/slow-book.mjs',
-    // What was counted of the person's use is deleted when they ask, and nothing else.
-    'node tools/comics/forget-uses.mjs pc',
-    'node tools/comics/forget-uses.mjs phone'
+    'node tools/comics/slow-book.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
   trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs'],
@@ -95,7 +92,12 @@ export const PARTS = {
     'node tools/floor.mjs'
   ],
   // What is taken at random.
-  shuffle: ['node tools/shuffle.mjs'],
+  shuffle: [
+    'node tools/shuffle.mjs',
+    // What was counted of the person's use is deleted when they ask, and nothing else: it is here because this part is short.
+    'node tools/comics/forget-uses.mjs pc',
+    'node tools/comics/forget-uses.mjs phone'
+  ],
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [
     'node tools/comics/walk.mjs',
