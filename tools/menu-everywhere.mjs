@@ -221,14 +221,18 @@ async function everywhere(where) {
         button.click()
         const panel = /** @type {HTMLElement} */ ([...document.querySelectorAll('.reader-panel')].find((e) => e.checkVisibility()))
         const { top, bottom } = panel.getBoundingClientRect()
+        const bar = /** @type {HTMLElement} */ (panel.parentElement).getBoundingClientRect()
+        const ends = [...panel.querySelectorAll('.group, output'), ...(innerWidth < 681 ? document.querySelectorAll('.reader-line > input, .reader-title > :last-child') : [])].filter((e) => e.checkVisibility()).map((e) => Math.round(bar.right - e.getBoundingClientRect().right))
+        const starts = [...panel.querySelectorAll('h2, label > span')].map((e) => Math.round(e.getBoundingClientRect().left - bar.left))
         return {
+          margins: [...new Set([...starts, ...ends])],
           at: [...(button.parentElement?.children ?? [])].indexOf(button), hint: button.title, sign: button.textContent || button.querySelector('svg')?.tagName, title: panel.querySelector('h2')?.textContent,
           lines: [...panel.querySelectorAll('label > span')].map((e) => e.textContent), inside: top >= 0 && bottom <= innerHeight
         }
       })
       await wait(300)
       await page.screenshot({ path: `${shots}/${where}-options-${kind.replaceAll(' ', '-')}.png` })
-      assert.deepEqual(got, { at: 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
+      assert.deepEqual(got, { margins: [24], at: 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
       // A choice is left with the focus on it: with the keys the next one is beside it.
       if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.text-reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]')).click())
