@@ -84,9 +84,9 @@ async function everywhere(where) {
     await until("window.cds.collection === 'all' && !window.cds.state.then", 'the shelf does not show all')
     const { width, height } = /** @type {{ width: number, height: number }} */ (page.viewport())
     let side = 0
-    /** As a person brings it: a mouse that moves, or a finger in the middle. */
+    /** As a person brings it: a mouse that moves, or a finger in the middle of a page and at the foot of the shelf. */
     const bring = async (/** @type {boolean} */ reading) => {
-      if (phone) return reading ? page.touchscreen.tap(width / 2, height * 0.45) : page.touchscreen.tap(20, height * 0.5)
+      if (phone) return reading ? page.touchscreen.tap(width / 2, height * 0.45) : page.touchscreen.tap(width / 2, height - 6) // higher up there can be a case, and it would come out
       if (reading) return page.mouse.click(width / 2, height * 0.45)
       side = side ? 0 : 60
       await page.mouse.move(width * 0.2 + side, height * 0.5)
@@ -299,6 +299,11 @@ async function everywhere(where) {
     }
     /** The button of the reading options: the same place, the same name and the same end of the panel in a comic and in a book. @param {string} kind */
     async function options(kind) {
+      // The bar goes by itself after a while, and what is out of sight cannot take the focus.
+      for (let i = 0; i < 4 && !(await button(page)).there; i++) {
+        await bring(true)
+        await wait(500)
+      }
       const got = await page.evaluate(() => {
         const button = /** @type {HTMLButtonElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]'))
         button.click()
