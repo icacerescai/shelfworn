@@ -19,7 +19,7 @@ There is no other colour: not for a warning, not for a wait. What went wrong is 
 
 - **Pill**: everything that is pressed or chosen, whatever its size. A row of a list is the one exception: it is as wide as its card, and has its card's corners.
 - **Sheet**, 28 px: a panel, a notice, a question, the bar of a reader.
-- **Card**, 20 px: what goes together inside a panel, a shade darker or lighter than it. No lines between.
+- **Card**, 20 px: what goes together inside a panel, a shade darker than it. No lines between.
 
 The bar of what is on its way is a thin pill. It fills as what is read is counted, and before that it stays still: a bar that moves without end takes from a slow telephone what it reads with. The words beside it say what is happening.
 

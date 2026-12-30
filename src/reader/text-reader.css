@@ -327,7 +327,7 @@
   text-underline-offset: 0.18em;
 }
 .text-reader.dark .text-reader-flow a[data-book-href] {
-  color: #d9b072;
+  color: #e6c48c;
 }
 .text-reader-flow sup {
   font-size: 0.72em;
@@ -431,6 +431,10 @@
   }
 }
 
+/* What is fainter on light paper is less so on this one: with its lamp all the way up it still has 4.5 to 1. */
+.text-reader.dark :is(.text-reader-foot, .text-reader-flow figcaption, .text-reader-flow blockquote) {
+  opacity: 0.92;
+}
 /* Round paper that is dark, it is dark. */
 .text-reader.dark {
   background-color: var(--text-night);
