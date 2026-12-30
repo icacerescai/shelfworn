@@ -11,22 +11,25 @@
 const NAME = 'prints'
 const SMALL = 'glimpses'
 const WALL = 'wall'
-/** Milliseconds until it is taken for one that will not open. Chrome can take many times as long to say that it did, and no print would come meanwhile. */
+/** Milliseconds that whoever asks first waits for one to open. Chrome can take many times as long, and no print would come meanwhile: the others go on at once, until it does. */
 const OPENS = 3000
 /** @template T @param {IDBRequest<T>} asked @returns {Promise<T>} */
 const answer = (asked) => new Promise((resolve, reject) => {
   asked.onsuccess = () => resolve(asked.result)
   asked.onerror = () => reject(asked.error)
 })
-/** @type {Record<string, Promise<IDBDatabase>>} */
-const opened = {}
-function open(name = NAME) {
-  const asked = indexedDB.open(name, 1)
-  asked.onupgradeneeded = () => asked.result.createObjectStore(name)
-  return Promise.race([answer(asked), new Promise((_, reject) => setTimeout(reject, OPENS, new Error(`${name} does not open`)))])
+/** `opened`: whenever that is; `late`: fails once it was waited for. @type {Record<string, { opened: Promise<IDBDatabase>, late: Promise<never> }>} */
+const bases = {}
+function base(name = NAME) {
+  if (!bases[name]) {
+    const asked = indexedDB.open(name, 1)
+    asked.onupgradeneeded = () => asked.result.createObjectStore(name)
+    bases[name] = { opened: answer(asked), late: new Promise((_, reject) => setTimeout(reject, OPENS, new Error(`${name} does not open`))) }
+  }
+  return Promise.race([bases[name].opened, bases[name].late])
 }
 /** @param {IDBTransactionMode} mode */
-const shelf = async (mode, name = NAME) => (await (opened[name] ??= open(name))).transaction(name, mode).objectStore(name)
+const shelf = async (mode, name = NAME) => (await base(name)).transaction(name, mode).objectStore(name)
 
 /** The same pixels always add up to the same. @param {Prints} prints */
 export function sumOf({ print, print2, front, spine, native }) {
@@ -45,7 +48,7 @@ export async function readKept(give) {
 }
 /** A way to keep one that copies it at once, so that it can be given away right after. @returns {Promise<(id: string, kept: Kept) => void>} */
 export async function keeper() {
-  const db = await (opened[NAME] ??= open())
+  const db = await base()
   return (id, kept) => void db.transaction(NAME, 'readwrite').objectStore(NAME).put(kept, id)
 }
 /** Lets go of all but these. @param {string[]} ids */
@@ -79,7 +82,9 @@ export async function keepSmall(url, cover) {
   const c = new OffscreenCanvas(SIDE, Math.max(1, Math.round((cover.height / cover.width) * SIDE)))
   c.getContext('2d')?.drawImage(cover, 0, 0, c.width, c.height)
   const small = await c.convertToBlob({ type: 'image/webp', quality: 0.8 })
-  await shelf('readwrite', WALL).then((into) => answer(into.put(small, url))).catch(() => {})
+  const keep = (/** @type {IDBDatabase} */ db) => answer(db.transaction(WALL, 'readwrite').objectStore(WALL).put(small, url))
+  // They are small enough to wait for a base that is late, and those of a start are made only once.
+  await base(WALL).then(keep, () => void bases[WALL].opened.then(keep).catch(() => {})).catch(() => {})
   return small
 }
 /** @param {string} url @returns {Promise<Blob | undefined>} */

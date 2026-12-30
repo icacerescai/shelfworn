@@ -138,10 +138,10 @@ export async function comicsCome(page, where, least, ms = 60000) {
   console.log(`  ${where}: the comics came in ${((performance.now() - from) / 1000).toFixed(1)} s`)
 }
 
-/** Waits for the page to be there, and for what is in sight to be drawn. @param {App} app @param {number} [most] milliseconds */
+/** Waits for the page to be there with nothing on its way to it, as another shelf that was asked for, and for what is in sight to be drawn. @param {App} app @param {number} [most] milliseconds */
 export async function settled({ page }, most = 40000) {
   await page.waitForFunction(() => {
     const w = /** @type {any} */ (window)
-    return w.cds?.begun && w.cds.shown()
+    return w.cds?.begun && !w.cds.state.then && w.cds.shown()
   }, { timeout: most })
 }
