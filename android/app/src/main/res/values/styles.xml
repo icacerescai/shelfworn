@@ -13,4 +13,6 @@
     </style>
     <!-- For the picture of a start, which is made before the app runs: values-night has the other. -->
     <style name="AppTheme.System" parent="AppTheme.Light" />
+    <!-- What is there before the app can say its theme. Before Android 12 nothing is: the app comes at once in its own. -->
+    <style name="AppTheme.Start" parent="AppTheme"><item name="android:windowDisablePreview">true</item></style>
 </resources>

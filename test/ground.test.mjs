@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -40,4 +41,21 @@ test('the window is painted from its first moment in the theme that was chosen t
   assert.equal(await readFile(file, 'utf8'), 'system')
   await writeFile(file, 'gone bad')
   assert.equal(createGround(file, windows(false)).colour(), NIGHT)
+})
+
+test('one that was just installed begins in the light, and one that was there goes on as it was', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'ground-'))
+  t.after(() => rm(folder, { recursive: true }))
+  for (const night of [true, false]) {
+    const file = join(folder, `${night}`, 'window', 'theme') // its folder is not there yet either
+    const system = windows(night)
+    const ground = createGround(file, system, true)
+    assert.deepEqual([ground.colour(), ground.theme(), system.themeSource], [CREAM, 'light', 'light'])
+    assert.equal(createGround(file, windows(night)).theme(), 'light', 'the next start is not a new one, and knows it')
+  }
+  const before = join(folder, 'before')
+  const never = createGround(before, windows(false))
+  assert.deepEqual([never.colour(), never.theme(), existsSync(before)], [NIGHT, null, false], 'who never chose is not made to')
+  await writeFile(before, 'dark')
+  assert.equal(createGround(before, windows(false), true).colour(), NIGHT, 'what was chosen counts')
 })

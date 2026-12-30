@@ -8,7 +8,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml" />
 <link rel="preload" href="font/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="style.css" />
-<script src="theme-start.js"></script>
+<script src="theme-start.js" data-first="light"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
 </head>
 <body class="bare">
@@ -45,7 +45,8 @@
 <dialog id="music" aria-labelledby="music-title">
   <img class="logo" src="icon.svg" alt="" />
   <h1 id="music-title" data-word="where_collection" tabindex="-1"></h1>
-  <p id="first-languages" role="group" hidden></p>
+  <p id="first-languages" class="first-choice" role="group" hidden></p>
+  <p id="first-themes" class="first-choice" role="group" hidden></p>
   <p id="music-begin" data-word="collection_says" hidden></p>
   <ul id="folders"></ul>
   <form id="add"><button type="button" class="solid" id="choose" data-word="choose_folder"></button><button type="button" class="solid" id="browse"></button></form>

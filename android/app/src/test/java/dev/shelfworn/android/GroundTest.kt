@@ -12,4 +12,10 @@ class GroundTest {
             assertEquals(!night, isLight("system", night))
         }
     }
+
+    @Test fun aNewOneBeginsLightAndWhoHadItGoesOnAsItWas() {
+        assertEquals("light", startsWith(null, fresh = true))
+        assertEquals(null, startsWith(null, fresh = false))
+        for (kept in THEMES) for (fresh in listOf(true, false)) assertEquals(kept, startsWith(kept, fresh))
+    }
 }

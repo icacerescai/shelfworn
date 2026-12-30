@@ -185,6 +185,10 @@ export async function openPage({ width, height, gpu, query = '', ask = silentDj,
     // It runs in every document, also the blank one a tool reloads by asking for a phone before the page: no storage there.
     try { sessionStorage.setItem('signed', '1') } catch { /* see above */ }
   })
+  // An empty profile is a new installation, which begins in the light: the rest of the tools look at one that was there before.
+  if (!first) await page.evaluateOnNewDocument(() => {
+    try { localStorage.setItem('tools', '1') } catch { /* see above */ }
+  })
   if (hz) await page.evaluateOnNewDocument(atPaceOf, hz)
   page.on('console', (m) => m.type() === 'error' && console.error('page:', m.text()))
   /** @type {Promise<never>} */
