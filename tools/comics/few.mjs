@@ -119,7 +119,7 @@ try {
       await page.screenshot({ path: join(shots, 'phone.png') })
       assert.equal(await hint(), 'Drag to browse')
       await page.evaluate(() => /** @type {any} */ (window).cds.speak('es'))
-      assert.equal(await hint(), 'Arrastrá para recorrer')
+      assert.equal(await hint(), 'Arrastra para recorrer')
       await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.done('browse'))
       assert.match(await hint(), /cómic/)
       await page.evaluate(() => /** @type {any} */ (window).cds.speak('en'))

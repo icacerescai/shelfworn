@@ -6,6 +6,6 @@ See the [privacy policy](privacy.md) and [licences](licences.md).
 
 ## Firma de código
 
-El instalador de Shelfworn no tiene firma. Windows puede mostrar un aviso; elegí **Más información** y después **Ejecutar de todas formas** si confiás en la descarga. El SHA-256 de cada instalador está en sus notas de versión. Más adelante podremos volver a solicitar la firma de código.
+El instalador de Shelfworn no tiene firma. Windows puede mostrar un aviso; elige **Más información** y después **Ejecutar de todas formas** si confías en la descarga. El SHA-256 de cada instalador está en sus notas de versión. Más adelante podremos volver a solicitar la firma de código.
 
-Consultá la [política de privacidad](privacy.md) y las [licencias](licences.md) (en inglés).
+Consulta la [política de privacidad](privacy.md) y las [licencias](licences.md) (en inglés).
