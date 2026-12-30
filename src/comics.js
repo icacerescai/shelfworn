@@ -12,7 +12,7 @@ import { createPaper } from './reader/paper.js'
 import { insideOf, isJacket, nameCover, outsideOf, shapeOf } from './volume/dress.js'
 import { sheetIn } from './volume/geometry.js'
 import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
-import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
+import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
 import { coverFrom, isHard, stepBend, stockOf, straight } from './volume/soft.js'
 import { standing, stepThickness } from './volume/stand.js'
 import { createVolumeObject, makeTexture } from './volume/volume.js'
@@ -1250,7 +1250,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const at = evaluateOpenPose(o.state, { position, quaternion: shelfQuat }, liveMetrics, frame, { pullAxis: mix.crate > 0.5 ? UP : IN_FRONT, reads: own })
       const k = Math.min(1, Math.max(0, o.state.turn))
       const scale = new Vector3(w + (1 + (wide - 1) * o.state.near - w) * k, h + (1 - h) * k, (d + (1 - d) * k) * zFit)
-      return { position: at.position, quaternion: at.quaternion, scale, focus, fade: 1 - o.gone, book: bookOf(it, () => { object.setOpen(at.coverAngle, softness ? 0 : at.coverFlex, at.flatness); object.setBend(bends.get(o) ?? null) }, o) }
+      return { position: at.position, quaternion: at.quaternion, scale, focus, fade: 1 - o.gone, book: bookOf(it, () => { object.setOpen(at.coverAngle, softness ? 0 : at.coverFlex, at.flatness); object.setBend(bends.get(o) ?? null) }, o, at.coverAngle) }
     },
     depth: () => depth,
     /** Where in the row the ones that are out go back to. */
@@ -1346,11 +1346,11 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     if (!out) return false
     return out.asks ? 'asking' : out.reads ? 'moving' : 'hand'
   }
-  /** @param {Made} it @param {() => void} pose what it is like in this place: the same volume may be in more than one @param {Out | null} [o] when it is out @returns {Book} */
-  function bookOf(it, pose, o = null) {
+  /** @param {Made} it @param {() => void} pose what it is like in this place: the same volume may be in more than one @param {Out | null} [o] when it is out @param {number} [coverAngle] @returns {Book} */
+  function bookOf(it, pose, o = null, coverAngle = 0) {
     const bent = Math.abs((o && bends.get(o)?.body) ?? 0) * it.box.max.x * 2
     return {
-      scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : bent > 0.05 ? it.box.clone().expandByVector(new Vector3(0, 0, bent)) : it.box, out: Boolean(o),
+      scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : bent > 0.05 ? it.box.clone().expandByVector(new Vector3(0, 0, bent)) : it.box, across: acrossOf(it.box.max.x, it.object.metrics.spineSide, coverAngle), out: Boolean(o),
       setWear: (much) => it.object.setWear(much),
       setView: (localEye, softPad) => it.object.setView(localEye, softPad),
       setFocus(much) {

@@ -8,7 +8,7 @@ import { VIEWS } from '../src/views/index.js'
 import { auditViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
 import { bindingOf, effectivePages, hasSpineName, kindOf, metricsOf, pageHalfDepthOf, thicknessOf, USUAL_PAGES, wearOf } from '../src/volume/metrics.js'
-import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
+import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
 import { shelfTurn, standing, stepThickness } from '../src/volume/stand.js'
 
 const mangaRtl = { id: 'm-1', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns', pages: 192, rtl: true, at: 0 }
@@ -591,4 +591,12 @@ test('a volume uploads its textures at once and restores its shelf cover and bla
   assert.equal(uploaded.length, beforeNull, 'restoring blank page and inside reuses GPU textures')
 
   book.dispose()
+})
+
+test('a volume goes as far to each side as its cover is, whichever side its spine is on', () => {
+  const near = (/** @type {[number, number]} */ all) => all.map((v) => Math.round(v * 100) / 100)
+  assert.deepEqual(near(acrossOf(5, -1, 0)), [-5, 5], 'shut')
+  assert.deepEqual(near(acrossOf(5, -1, -0.3)), [-5, 5], 'nearly shut, the cover is still over it')
+  assert.deepEqual(near(acrossOf(5, -1, -Math.PI)), [-15, 5], 'open, it is at the other side of the spine')
+  assert.deepEqual(near(acrossOf(5, 1, Math.PI)), [-5, 15], 'and of a manga, at the right')
 })

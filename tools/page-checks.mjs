@@ -133,6 +133,8 @@ export const PARTS = {
     'node tools/comics/print.mjs',
     // The one the keys are on is lit along its edge, and with the mouse it is as it was.
     'node tools/comics/lit.mjs',
+    // On the light page, the shadow of one that shuts goes in with its cover.
+    'node tools/comics/shade.mjs',
     'node tools/bare-prints.mjs',
     // It is here because this part is short.
     'node tools/signature-short.mjs'
