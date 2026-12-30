@@ -1,5 +1,6 @@
 // What is only needed for a folder that is new here: its covers are hung as they are read, until there is a shelf to go to.
 import { ask } from '../../android/web/calls.js'
+import { shelfOf } from '../../src/media.js'
 import { createWall } from '../../src/wall.js'
 
 /** The page this is for. @type {{ say: (text: string) => void, fill: (text: string, what: Record<string, string | number>) => string, words: typeof import('./says.js').MINE.en, call: (url: string, how?: object) => Promise<any>, wall: HTMLElement, bar: HTMLElement, over: AbortSignal, wait: (ms: number) => Promise<unknown>, mark: (name: string) => void }} */
@@ -31,7 +32,7 @@ export const follow = (around) => new Promise((done, failed) => {
     while (!over.aborted) {
       const [music, comics] = await Promise.all([call('/api/library'), call('/api/comics', { version: volumes })])
       if (music.version !== discs && music.discs) for (const a of await call('/api/albums')) if (a.hasCover) cover(a.id, `/api/cover/${a.id}`)
-      for (const v of comics.shelf ?? []) cover(v.id, `/api/comic/${v.id}/0`)
+      for (const v of comics.shelf ?? []) cover(v.id, `/api/comic/${v.id}/0`, shelfOf(v))
       ;[discs, volumes] = [music.version, comics.version]
       const n = music.discs + comics.volumes
       const [read, total] = [music.read + comics.read, music.total + comics.total]

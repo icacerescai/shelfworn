@@ -4,7 +4,7 @@
 import { createDirectionRepeater, isShown, watchControllers } from './controller-input.js'
 import { comicsNow, placeSays } from './comics-folders.js'
 import { PRIVACY } from './links.js'
-import { firstWall } from './meanwhile.js'
+import { firstWall, hangVolume } from './meanwhile.js'
 import { controllerLabels } from './parts.js'
 import { changesOf, placesOf, withPlace } from './places.js'
 import { askUntil, stuckPanel } from './start.js'
@@ -316,7 +316,7 @@ let hung = -1
 /** The first time there is nothing behind the panel: the covers are hung there as they are read. */
 async function hangCovers() {
   const { music, comics } = told
-  for (const v of comics?.shelf ?? []) firstWall().cover(v.id, `/api/comic/${v.id}/0`)
+  for (const v of comics?.shelf ?? []) hangVolume(v)
   if (!music.discs || music.version === hung) return
   hung = music.version
   for (const a of await fetch('/api/albums?n=all').then((r) => r.json())) if (a.hasCover) firstWall().cover(a.id, `/api/cover/${a.id}`)
