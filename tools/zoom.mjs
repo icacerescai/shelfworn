@@ -45,12 +45,14 @@ const tools = (page) => {
     await page.screenshot({ path: `shots/zoom/${name}.png` })
   }
   const shown = () => page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 180000 })
-  return { state, until, rests, shot, shown }
+  /** All at once: one sent from outside waits for a picture, and here they are few. */
+  const keys = (/** @type {string[]} */ ...keys) => page.evaluate((keys) => { for (const key of keys) dispatchEvent(new KeyboardEvent('keydown', { key })) }, keys)
+  return { state, until, rests, shot, shown, keys }
 }
 
 async function telephone() {
   const { page, port, wrong, close } = await openPhone({ discs: 60 })
-  const { state, until, rests, shot, shown } = tools(page)
+  const { state, until, rests, shot, shown, keys } = tools(page)
   const written = (key = 'size') => page.evaluate((key) => localStorage.getItem(key), key)
   const cdp = await page.createCDPSession()
   /**
@@ -92,7 +94,6 @@ async function telephone() {
     await until((s) => s.out && s.near === 1, 'a tap takes a disc out')
   }
   const back = () => page.evaluate(() => /** @type {any} */ (window).cds.stepBack())
-  const key = (/** @type {string} */ key) => page.evaluate((key) => void dispatchEvent(new KeyboardEvent('keydown', { key })), key)
   const turn = (/** @type {boolean} */ sideways) =>
     page.setViewport({ width: sideways ? 851 : 393, height: sideways ? 393 : 851, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
   /** Which of the three size buttons of Settings have nothing to do, after one of them is pressed. @param {string} [press] */
@@ -144,16 +145,16 @@ async function telephone() {
     assert.equal(await written(), String(snatched.toZ), 'a touch that Android took away lost the size')
     ok('a size is written down also when Android takes the fingers away')
 
-    await key('0')
+    await keys('0')
     await until((s) => s.z === UPRIGHT, '0 is normal size')
     await turn(true)
     await until((s) => s.z === 1, 'on its side, normal is 1')
     await turn(false)
     await until((s) => s.z === UPRIGHT, 'upright again')
-    await key('+')
+    await keys('+')
     await until((s) => s.z === 1, 'one step closer')
     await page.waitForFunction(() => localStorage.getItem('size') === '1')
-    await key('0')
+    await keys('0')
     await until((s) => s.z === UPRIGHT, '0 is normal size')
     assert.equal(await written(), '', 'going back to normal did not forget the size')
     ok('a size of 1 that was chosen is kept, and going back to normal forgets it')
@@ -190,7 +191,7 @@ async function telephone() {
     assert.equal((await rests('the case again')).toZ, case_.toZ, 'the case’s size was not remembered')
     // On its side the words of the song go beside the case, and the two fill the window at normal size.
     await turn(true)
-    await page.evaluate(() => void dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })))
+    await keys(' ')
     await page.waitForFunction(() => /** @type {any} */ (window).cds.lyrics.now(), { timeout: 90000 })
     await page.evaluate(() => /** @type {any} */ (window).cds.toggleLyrics())
     await until((s) => s.z === 1, 'with the words beside it, the case is at normal size')
@@ -220,7 +221,7 @@ async function telephone() {
 
 async function computer() {
   const { page, close } = await openPage({ width: 960, height: 540, gpu: false, collection: pretendCollection(60), query: 'light&n=all&sharp=0.3' })
-  const { until, rests, shot, shown } = tools(page)
+  const { until, rests, shot, shown, keys } = tools(page)
   const wheel = (/** @type {number} */ deltaY, times = 1) => page.evaluate((deltaY, times) => {
     for (let i = 0; i < times; i++) dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2 }))
   }, deltaY, times)
@@ -234,38 +235,31 @@ async function computer() {
     await page.waitForFunction(() => { const { zoom } = /** @type {any} */ (window).cds; return zoom.z === zoom.toZ && zoom.z < 0.85 }, { timeout: 60000 })
     await wheel(100, 6)
     await until((s) => s.z === FARTHEST, 'and stop at the farthest')
-    await page.keyboard.press('0')
+    await keys('0')
     await until((s) => s.z === 1, '0 is normal size')
     // A touchpad sends many small steps, each too small to leave normal size by itself.
     await wheel(1, 30)
     await until((s) => s.z === s.toZ && s.z < 0.8, 'two fingers on the touchpad go farther')
-    await page.keyboard.press('0')
+    await keys('0')
     await until((s) => s.z === 1, 'normal again')
-    await page.keyboard.press('-')
-    await page.keyboard.press('-')
+    await keys('-', '-')
     await until((s) => s.z === s.toZ && Math.abs(s.z - 0.64) < 0.001 && s.x === 0, 'the minus key goes farther, about the middle')
-    await page.keyboard.press('+')
-    await page.keyboard.press('+')
-    await page.keyboard.press('+')
+    await keys('+', '+', '+')
     await until((s) => s.z === s.toZ && s.z === 1.25, 'the plus key comes back, stops at normal and goes on closer')
-    await page.keyboard.press('0')
+    await keys('0')
     await until((s) => s.z === 1, 'normal again')
     // Another view at once, before the hand has rested: the size goes along.
-    await page.evaluate(() => {
-      for (const key of ['-', '2']) dispatchEvent(new KeyboardEvent('keydown', { key }))
-    })
+    await keys('-', '2')
     await wait(600)
     await until((s) => s.z === s.toZ && Math.abs(s.z - 0.8) < 0.001, 'a view taken at once keeps the size')
-    await page.keyboard.press('1')
-    await page.keyboard.press('0')
+    await keys('1', '0')
     await until((s) => s.z === 1, 'normal again')
-    await page.keyboard.press('-')
-    await page.keyboard.press('-')
+    await keys('-', '-')
     const mine = (await until((s) => s.z === s.toZ && s.z < 0.7, 'farther, to stay')).z
     await wait(400) // the hand rests, and it is the person's own
     await shot('pc-farther')
     // In one go: they pass by normal size, and one that is stayed at for a moment is taken for the person's own.
-    await Promise.all(Array.from({ length: 4 }, () => page.keyboard.press('+')))
+    await keys('+', '+', '+', '+')
     await until((s) => s.z === s.toZ && s.z > 1.3, 'closer, to look')
     await page.keyboard.press('Escape')
     await until((s) => s.z === mine, 'Escape goes back to the person’s own size')

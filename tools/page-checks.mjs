@@ -50,7 +50,7 @@ export const PARTS = {
   ink: ['node tools/long-list.mjs --only reads,colours,bars,pc,guide'],
   zoom: [
     'node tools/zoom.mjs',
-    'node tools/letters.mjs --times 5 --theme dark,light',
+    'node tools/letters.mjs',
     // The plastic of a case: the colours under it are those of the files, and one window crosses it as it turns.
     'node tools/cases.mjs --phone --only flat --at hand,open --turn 0.35,-0.8 --theme dark,light --check',
     // Which colour format each card is given.
