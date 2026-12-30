@@ -6,6 +6,7 @@ import process from 'node:process'
 import { TAKES } from '../../src/reader/takes.js'
 import { openApp, settled, wait } from './app.mjs'
 import { addFolder, SEE } from '../folders.mjs'
+import { plugPad, unplugPad } from '../pad.mjs'
 
 const asked = process.argv.slice(2)
 const on = (/** @type {string} */ what, /** @type {string[]} */ of) => !asked.some((a) => of.includes(a)) || asked.includes(what)
@@ -214,6 +215,25 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         const turned = (await facing()).yaw - from.yaw
         assert.ok(turned > 1, `it turns with the hand: ${turned}`)
         assert.equal((await comics()).holds, 'hand', 'a drag does not open it')
+        if (!phone) {
+          // A pad's right stick looks around it too, up as much as sideways, and the volume stays.
+          await plugPad(page, 'Vendor: 054c')
+          const loud = () => ev(() => /** @type {any} */ (window).cds.sound.level)
+          const push = async (/** @type {number} */ across, /** @type {number} */ down) => {
+            await ev((across, down) => { /** @type {any} */ (window).fakePad.axes.splice(2, 2, across, down) }, across, down)
+            await wait(200)
+            await ev(() => { /** @type {any} */ (window).fakePad.axes.fill(0) })
+            await wait(120)
+            return facing()
+          }
+          const [was, level] = [await facing(), await loud()]
+          const above = await push(0, -0.9)
+          assert.ok(above.pitch > was.pitch && above.yaw === was.yaw, `up looks from above: ${JSON.stringify([was, above])}`)
+          const aside = await push(-0.9, 0)
+          assert.ok(aside.yaw < above.yaw && aside.pitch === above.pitch, `sideways: ${JSON.stringify([above, aside])}`)
+          assert.equal(await loud(), level, 'and the volume was never touched')
+          await unplugPad(page)
+        }
         if (phone) {
           await send('touchStart', [[width * 0.4, y], [width * 0.6, y]])
           for (let i = 1; i <= 6; i++) await send('touchMove', [[width * (0.4 - i * 0.04), y], [width * (0.6 + i * 0.04), y]])

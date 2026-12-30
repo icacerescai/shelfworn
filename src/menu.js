@@ -11,7 +11,7 @@ import { VIEWS } from './views/index.js'
  * How things are. `covers`: what was said of those of the series in the hand, null with none there; `cream`: whether manga and novels have such paper; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `text`: how the letters of a book are; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track; `speaks`: whether the language is chosen here.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, cream?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, side?: import('./reading-side.js').Side, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move' | 'unopened'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, paper?: (cream: boolean) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, dt: number) => void, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme' | 'look_background', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, paper?: (cream: boolean) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, inHand?: () => boolean, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme' | 'look_background', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -301,7 +301,7 @@ export function createMenu(opener, panel, page, settings) {
 
   // Standard gamepad mapping, the same everywhere: the left stick and the D-pad move, Cross chooses, Circle goes back, Options is
   // the menu, the shoulders change the view (in Settings, the section), the triggers what the shelf shows, Square plays or
-  // pauses, and the right stick is the volume, or sideways turns what is in the hand. The rest is in the menu.
+  // pauses, and the right stick is the volume, or looks around what is in the hand. The rest is in the menu.
   const presses = createPresses()
   const rightStick = createRightStick()
   const directions = createDirectionRepeater()
@@ -359,17 +359,18 @@ export function createMenu(opener, panel, page, settings) {
     const { down, hit: went } = presses.read(pad)
     const moved = directions.read(down, pad?.axes ?? [], time)
     const hit = (/** @type {number} */ i) => i >= 12 && i <= 15 ? moved.includes(i) : went(i)
+    const reading = page.reading?.()
+    const dialog = [.../** @type {NodeListOf<HTMLDialogElement>} */ (document.querySelectorAll('dialog[open]'))].at(-1)
     // Of a pad that says it is not the standard one, the fourth axis may be a trigger that rests at one end.
-    const right = rightStick.read(pad?.axes?.[2] ?? 0, pad?.mapping === '' ? 0 : pad?.axes?.[3] ?? 0, time)
-    if (moved.length || down.some((_, i) => went(i)) || right.turn || right.volume) page.did?.()
+    const right = rightStick.read(pad?.axes?.[2] ?? 0, pad?.mapping === '' ? 0 : pad?.axes?.[3] ?? 0, time, !reading && !dialog && Boolean(page.inHand?.()))
+    if (moved.length || down.some((_, i) => went(i)) || right.x || right.y || right.volume) page.did?.()
     // Here and only here, over the reader too: a push of the stick is one step.
     if (right.volume) {
       page.volumeBy?.(right.volume)
       if (panel.open) draw()
     }
     // The reader has the rest of the controller while it is there.
-    if (page.reading?.()) return
-    const dialog = [.../** @type {NodeListOf<HTMLDialogElement>} */ (document.querySelectorAll('dialog[open]'))].at(-1)
+    if (reading) return
     if (dialog) {
       const views = (/** @type {number} */ by) => { page.changeView(by); draw() }
       const own = dialog === panel ? { steer, scrolls: () => content, turn: views } : dialog === settings.panel ? settings : null
@@ -404,7 +405,7 @@ export function createMenu(opener, panel, page, settings) {
       else if (hit(0)) { if (line) page.lyricsChoose(); else page.gamepad('choose') }
       else if (hit(1)) { if (line) line.blur(); else page.gamepad('back') }
       else if (hit(2)) page.gamepad('play')
-      if (right.turn && dt) page.camera(right.turn, dt)
+      if ((right.x || right.y) && dt) page.camera(right.x, right.y, dt)
     }
   }
   watchControllers(pollGamepad)
