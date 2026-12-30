@@ -1,8 +1,9 @@
 // The covers of what is being read, small, hung on a wall as they come: something to see until there is a shelf. It is behind
 // what says how the reading goes, in the app as in the page of the web where somebody opens a folder of their own (web/mine/).
 
+import { SIDE } from './kept.js'
+
 const TILES = 40
-const SIDE = 180 // pixels
 const HANDS = 3 // covers made at once
 
 /** @typedef {{ cover: (id: string, url: string) => void, enough: () => void, kept: () => Promise<Blob[]> }} Wall */

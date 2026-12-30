@@ -116,9 +116,13 @@ if (config.comics && (!albums.length || wished() !== 'music')) {
     await new Promise((resolve) => setTimeout(resolve, 150))
   } while (!albums.length || performance.now() - from < 2500)
 }
-signature?.brings([
-  ...albums.filter((a) => a.hasCover).map(({ id }) => ({ id, url: `/api/cover/${id}` })),
-  ...(toldComics?.shelf ?? []).map(({ id }) => ({ id, url: `/api/comic/${id}/0` }))
+const readerKeep = createKeep()
+/** Covers that are carried to a telephone away from the PC, which keeps none: a screenful, at the size that its shelf asks for. */
+const CARRIED = 12
+const withCover = albums.filter((a) => a.hasCover)
+signature?.brings(away ? withCover.slice(0, CARRIED).map(({ id }) => ({ id, url: `/api/cover/${id}?size=512`, carried: true })) : [
+  ...withCover.map(({ id }) => ({ id, url: `/api/cover/${id}` })),
+  ...(toldComics?.shelf ?? []).map(({ id, mark }) => ({ id, url: `/api/comic/${id}/0`, small: () => readerKeep.cover(id, mark).catch(() => null) }))
 ])
 if (!albums.length && !toldComics?.volumes) {
   document.body.classList.remove('bare')
@@ -4318,7 +4322,6 @@ function drawMedia() {
   }
 }
 
-const readerKeep = createKeep()
 /** How a page is lit and how its paper sounds, and how the letters of a book are: the reader's own settings, read and kept where it keeps them. */
 const [tastes, textTastes] = [createTaste(readerKeep, 'tastes', TASTES, () => settings.draw()), createTaste(readerKeep, 'text-tastes', DEFAULT_TEXT, () => settings.draw())]
 function readTastes() {
