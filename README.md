@@ -1,14 +1,14 @@
 <p align="center"><img src="docs/readme/flag-gb.svg" height="13" alt=""> <b>English</b> &nbsp;·&nbsp; <a href="README.es.md"><img src="docs/readme/flag-py.svg" height="13" alt=""> Español</a></p>
 
-<h1 align="center"><img src="docs/readme/logo.svg" width="100%" alt="Shelfworn, a 3D shelf for your music, comics, manga and books. Five files turn, one after another, into CDs, a comic and a manga."></h1>
+<h1 align="center"><img src="docs/readme/logo.svg" width="100%" alt="Shelfworn, a music player, comic and manga reader and ebook reader on a 3D shelf. FLAC and MP3 files turn into CDs, CBZ and CBR files into a comic and a manga, and EPUB and PDF files into books."></h1>
 
 <p align="center"><b>Your collection, back on the shelf</b></p>
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn with CDs, manga and books laid out together. A CD case comes forward, opens on its track list and plays, with the disc turning. It goes back, and a manga comes forward and opens on its pages."></picture></p>
 
-<p align="center">Shelfworn is a free, open-source music player and a reader of comics, manga and EPUB books for Windows and Android. It puts your own files on a 3D shelf: albums are CD cases you open and play, and books are volumes you pick up and read.</p>
+<p align="center">Shelfworn is a music player, a comic and manga reader, and an ebook reader for Windows and Android. It is free, open source, and works offline with your own files. On its 3D shelf, your FLAC and MP3 albums are CD cases you open and play. Your CBZ comics and manga, and your EPUB books, are volumes you pick up and read.</p>
 
-## Download
+## Download for Windows and Android
 
 - **Windows 10 or 11, 64-bit.** [Get the installer](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe), or [the portable version](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe), one file that needs no installing. They are not signed, so Windows may show a warning. [What to do then](docs/guide.md#get-it).
 - **Android 8 or newer.** [Get the APK](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk) on your phone and open it. It has been tried on few real phones. [How to install it](docs/guide.md#on-android).
@@ -18,15 +18,15 @@
 
 With a keyboard, a mouse, a touch screen or a gamepad.
 
-### Take one out
+### Choose one
 
 Go along your collection, pick a case and turn it in your hand.
 
 <img src="docs/readme/take-en.svg" width="100%" alt="Cases go by in a pile. One is chosen: it comes close, alone, and is turned to see its spine.">
 
-### Open it and play it
+### Play
 
-Choose a track, or drag round the disc to move through the song.
+Open the case and choose a track, or drag round the disc to move through the song.
 
 <img src="docs/readme/open-en.svg" width="100%" alt="The case opens like a book: its six tracks on the left, the disc on the right. A click on the second track lights it and the disc turns. The pointer takes the bead on the ring round the disc and moves the song along.">
 
@@ -36,7 +36,7 @@ They come from your files, and the line being sung is lit.
 
 <img src="docs/readme/lyrics-en.svg" width="100%" alt="A closed case with the words of the song floating at its left, with nothing behind them. The line that is sung is lit. The case and the words turn together, as one thing.">
 
-### Read comics, manga and books
+### Comics, manga and books
 
 Left to right or right to left. In an EPUB you choose the letters and the paper.
 
@@ -46,7 +46,7 @@ Left to right or right to left. In an EPUB you choose the letters and the paper.
 
 See music, comics and books together, or one kind at a time.
 
-<img src="docs/readme/views-en.svg" width="100%" alt="CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Crate and Floor.">
+<img src="docs/readme/views-en.svg" width="100%" alt="CDs, comics, manga and books go from one view to another: Cascade, Wave, Shelf, Crate and Floor.">
 
 ### Two kinds of case
 
@@ -64,7 +64,7 @@ An album with a CD 1 and a CD 2 opens to show both.
 
 Or leave it out. It is your shelf.
 
-<img src="docs/readme/back-en.svg" width="100%" alt="A shelf of CD and manga spines, with a gap. The case in the hand turns, goes into the gap and stands with the rest.">
+<img src="docs/readme/back-en.svg" width="100%" alt="A shelf of CD, manga and book spines, with a gap. The case in the hand turns, goes into the gap and stands with the rest.">
 
 ### Dark mode
 
@@ -72,7 +72,7 @@ Choose light or dark in the settings, or follow your system.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-dark-still.webp"><img src="docs/readme/shelf-dark.webp" width="100%" alt="The same shelf in dark mode. A CD case comes forward, opens and plays, and then a manga comes forward and opens on its pages."></picture>
 
-## Music, comics, manga and books it opens
+## Music, comic and ebook formats
 
 - **Music.** FLAC, WAV, AIFF, ALAC, MP3, AAC, Ogg Vorbis, Opus.
 - **Comics and manga.** CBZ, CBR, CB7, CBT, ZIP, PDF, folders of images.

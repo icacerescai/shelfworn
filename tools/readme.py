@@ -252,13 +252,13 @@ def hub(p):
             f'<circle r="6.6" fill="{p.c["hole"]}" stroke="{p.c["rim"]}" stroke-opacity=".6" stroke-width=".8"/>')
 
 
-def disc(p, a, spin=''):
-    """The disc on its tray, round (CX, CY)."""
+def disc(p, a, spin='', middle=True):
+    """The disc on its tray, round (CX, CY). middle: with its hole."""
     if SHEEN not in p.defs:
         p.defs.append(SHEEN)
     art = p.define(f'a-{a}', lambda: ALBUMS[a][0])
     return (f'<g transform="translate({CX} {CY})"><g{spin}><g clip-path="url(#cd)"><g transform="translate(-56.5 -56.5)">{art}</g></g></g>'
-            f'<circle r="56.5" fill="url(#sheen)" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/>{hub(p)}</g>')
+            f'<circle r="56.5" fill="url(#sheen)" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/>{hub(p) if middle else ""}</g>')
 
 
 def spine(p, a, lang, w):
@@ -315,6 +315,16 @@ MANGA_SIZE = (110, 158, 22)
 COMIC_SIZE = (124, 176, 6.5)
 
 BOOKS = {
+    'lamp': {
+        'kind': 'novel', 'size': (110, 158, 20), 'bg': '#1D3F3B', 'ink': '#D9BE84', 'names': {'en': 'THE LAMPLIGHTER', 'es': 'EL FAROLERO'},
+        'art': ('<path d="M0 0h110v158H0z" fill="#1D3F3B"/><path d="M7 7h96v144H7z" fill="none" stroke="#D9BE84" stroke-width="1.6"/>'
+                '<path d="M26 24h58v6H26zM36 36h38v4H36zM55 58L34 98H76zM52 98h6v30h-6zM38 128h34v5H38z" fill="#D9BE84"/>')
+    },
+    'moth': {
+        'kind': 'novel', 'size': (110, 158, 20), 'bg': '#7A2F45', 'ink': '#F2E3C4', 'names': {'en': 'MOTH SEASON', 'es': 'ESTACIÓN DE POLILLAS'},
+        'art': ('<path d="M0 0h110v158H0z" fill="#7A2F45"/><circle cx="55" cy="84" r="33" fill="#F2B45E"/><path d="M53 66C32 44 16 60 24 80c4 11 16 14 29 8zM57 66c21-22 37-6 29 14-4 11-16 14-29 8z" fill="#F2E3C4"/>'
+                '<path d="M53 60h4v40h-4z" fill="#2E1220"/><path d="M20 20h70v6H20zM34 32h42v4H34zM38 138h34v4H38z" fill="#F2E3C4"/>')
+    },
     'lantern': {
         'kind': 'manga', 'size': MANGA_SIZE, 'bg': '#19353C', 'ink': '#F6EFE0', 'accent': '#E8684A', 'paper': '#EFE8D8',
         'num': '1', 'names': {'en': 'KIRI NO MACHI', 'es': 'KIRI NO MACHI'},
@@ -381,6 +391,11 @@ def book_spine(b, lang):
         return (f'<path d="M0 0h{bd}v{bh}H0z" fill="{info["bg"]}"/><path d="M0 0h{bd}v24H0z" fill="{info["accent"]}"/>'
                 f'<path d="M0 0h{bd}v{bh}H0z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1"/>')
     title = info['names'][lang or 'en']
+    if info['kind'] == 'novel':
+        sz = min(10, 112 / width(title, 1, 700))
+        return (f'<path d="M0 0h{bd}v{bh}H0z" fill="{info["bg"]}"/><path d="M0 9h{bd}v2H0zM0 147h{bd}v2H0z" fill="{info["ink"]}"/>'
+                f'<g transform="translate({bd / 2 - sz * .34:.1f} 20) rotate(90)">{text(title, 0, 0, sz, 700, info["ink"])}</g>'
+                f'<path d="M0 0h{bd}v{bh}H0z" fill="none" stroke="#fff" stroke-opacity=".28"/>')
     sz = min(9.5, 68 / max(1, width(title, 1, 700)))
     return (f'<path d="M0 0h{bd}v{bh}H0z" fill="{info["paper"]}"/><path d="M0 0h{bd}v10H0z" fill="{info["accent"]}"/>'
             f'<rect x="2.4" y="15" width="{bd - 4.8:.1f}" height="14" rx="1" fill="{info["bg"]}"/>'
@@ -419,7 +434,7 @@ def book_box(p, b, pose, lang=None, opacity=None):
     bw, bh, bd = info['size']
     rim = f'<rect x=".8" y=".8" width="{bw - 1.6}" height="{bh - 1.6}" rx="1.6" fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="1.6"/>'
     gloss = f'<path d="M2 0H{bw * .42:.1f}L10 {bh}H2z" fill="#fff" opacity="{.10 if info["kind"] == "comic" else .05}"/>'
-    crease = f'<path d="M6.5 2V{bh - 2}" stroke="#000" stroke-opacity=".22" stroke-width="1.4"/>' if info['kind'] == 'manga' else ''
+    crease = f'<path d="M6.5 2V{bh - 2}" stroke="#000" stroke-opacity=".22" stroke-width="1.4"/>' if info['kind'] != 'comic' else ''
     looks = {
         'left': lambda: p.define(f'bs-{b}-{lang or "n"}', lambda: book_spine(b, lang)),
         'right': lambda: p.define(f'bp-r-{b}', lambda: book_pages(bd, bh, True)),
@@ -496,7 +511,7 @@ def blend(a, b, k):
 
 # ---------------------------------------------------------------- 0. the name, and what it does
 def hero():
-    p = Picture(1000, 344, 16, 5.02, 'Shelfworn. Five music and comic files turn, one after another, into CDs, a comic and a manga.', 'light', True)
+    p = Picture(1000, 344, 16, 5.57, 'Shelfworn. FLAC and MP3 files turn into CDs, CBZ and CBR files into a comic and a manga, and EPUB and PDF files into books.', 'light', True)
     p.add('<g transform="translate(120 24)">')
     mark = (ROOT / 'web/static/wordmark.svg').read_text(encoding='utf8')
     paths = [line.strip() for line in mark.splitlines() if '<path' in line]
@@ -506,13 +521,13 @@ def hero():
     p.add('<g transform="translate(104 2) scale(.54)">')
     p.add(f'<g{p.move("matrix", lambda t: (1, 0, 0, 1, 10 * up(t), -14 * up(t)))}>{paths[0]}</g>')
     p.add(*(s.replace(CREAM, p.c['ink']) for s in paths[1:]), '</g>')
-    # Three music files -> CDs, two .cbz files -> a stapled comic and a thick manga volume.
-    hero_items = [('.flac', 'cd', 'jumps'), ('.cbz', 'book', 'orbital'), ('.mp3', 'cd', 'lighthouse'), ('.cbz', 'book', 'lantern'), ('.ogg', 'cd', 'shelf')]
+    # What it is for, two of each: music, comics and manga, books.
+    hero_items = [('.flac', 'cd', 'jumps'), ('.mp3', 'cd', 'lighthouse'), ('.cbz', 'book', 'orbital'), ('.cbr', 'book', 'lantern'), ('.epub', 'book', 'lamp'), ('.pdf', 'book', 'moth')]
     for i, (kind, media, item_id) in enumerate(hero_items):
-        x, y, go, home = 80 + i * 150, 222, 1.6 + i * 1.15, 13.6 + i * .25  # one at a time, so that between two of them nothing is half turned
+        x, y, go, home = -6 + i * 140 + i // 2 * 36, 222, 1.6 + i, 13.6 + i * .25  # one at a time, so that between two of them nothing is half turned
 
         def done(t, go=go, home=home):
-            return ease(t, go, go + 1.1) - ease(t, home, home + 1.1)
+            return ease(t, go, go + .95) - ease(t, home, home + 1.1)
 
         def page(t, done=done, x=x, y=y):
             return max(.002, math.cos(math.pi * min(.5, done(t)))), 0, 0, 1, x, y - 14 * math.sin(math.pi * done(t))
@@ -526,10 +541,15 @@ def hero():
         def pose(t, done=done, x=x, base_y=base_y, scale_k=scale_k, i=i):
             s, snake, a = done(t), ease(t, 8, 9) - ease(t, 11.8, 12.8), (t - 8) * TAU / 2.4 - i * 1.1
             return (x, base_y - 14 * math.sin(math.pi * s) + 14 * snake * math.sin(a), scale_k, turn(12 - 8 * snake * math.cos(a), 28 + 62 * clamp(2 - 2 * s), -7 * snake * math.cos(a)))
-        p.add(f'<g{p.move("opacity", lambda t, done=done: (1 if done(t) < .5 else 0,))}><g{p.move("matrix", page)}>'
-              f'<path d="M-40-62H24L48-38V54a8 8 0 0 1-8 8H-40a8 8 0 0 1-8-8V-54a8 8 0 0 1 8-8z" fill="{p.c["panel"]}" stroke="{p.c["soft"]}" stroke-width="2"/>'
-              f'<path d="M24-62V-38H48" fill="none" stroke="{p.c["soft"]}" stroke-width="2"/><path d="M-28-28H6M-28-12H18" stroke="{p.c["line"]}" stroke-width="5" stroke-linecap="round"/>'
-              f'<g{p.move("opacity", letters)}>{text(kind, 0, 33, 31, 700, p.c["ink"], "middle")}</g></g></g>')
+        name = f'<g{p.move("opacity", letters)}>{text(kind, 0, 33, 31, 700, p.c["ink"], "middle")}</g>'
+        if media == 'book' and BOOKS[item_id]['kind'] == 'novel':  # its file is a book already, shut, with its back at the left
+            file = (f'<path d="M-40-62H42a6 6 0 0 1 6 6V62H-38a10 10 0 0 1-10-10V-54a8 8 0 0 1 8-8z" fill="{p.c["panel"]}" stroke="{p.c["soft"]}" stroke-width="2"/>'
+                    f'<path d="M48 45H-38a8.5 8.5 0 0 0 0 17M-36-62V45" fill="none" stroke="{p.c["soft"]}" stroke-width="2"/><path d="M-20-38H32M-20-24H14" stroke="{p.c["line"]}" stroke-width="5" stroke-linecap="round"/>'
+                    f'<g transform="translate(6 -8) scale(.86)">{name}</g>')
+        else:
+            file = (f'<path d="M-40-62H24L48-38V54a8 8 0 0 1-8 8H-40a8 8 0 0 1-8-8V-54a8 8 0 0 1 8-8z" fill="{p.c["panel"]}" stroke="{p.c["soft"]}" stroke-width="2"/>'
+                    f'<path d="M24-62V-38H48" fill="none" stroke="{p.c["soft"]}" stroke-width="2"/><path d="M-28-28H6M-28-12H18" stroke="{p.c["line"]}" stroke-width="5" stroke-linecap="round"/>{name}')
+        p.add(f'<g{p.move("opacity", lambda t, done=done: (1 if done(t) < .5 else 0,))}><g{p.move("matrix", page)}>{file}</g></g>')
         vis = lambda t, done=done: 1 if done(t) >= .5 else 0  # noqa: E731
         p.add(book_box(p, item_id, pose, None, vis) if media == 'book' else box(p, item_id, pose, None, vis))
     p.add('</g>')
@@ -537,7 +557,7 @@ def hero():
 
 
 # ---------------------------------------------------------------- the views, as in src/views/
-NAMES = {'en': ['Cascade', 'Wave', 'Shelf', 'Crate', 'Floor'], 'es': ['Cascada', 'Ola', 'Estante', 'Cajón', 'Sueltos']}
+NAMES = {'en': ['Cascade', 'Wave', 'Shelf', 'Crate', 'Floor'], 'es': ['Cascada', 'Ola', 'Estante', 'Cajón', 'Suelto']}
 WAVE = ([-20.5, -11.4, -6.6, -2.5, 1.6, 3.9, 7.4, 10.4, 13.2], [20.5, 13.6, 8.7, 5.2, 1.9, -4.4, -6.9, -10.2, -13.6], [-41, -42, -42.2, -42.9, -45.3, -49, -54, -58, -62],
         [-40, -39, -38, -36, -39, -44, -42, -40, -40], [-36, -36, -36, -36, -40, -42, -40, -38, -38], [-44, -28, -11, 5, 26, 46, 62, 76, 90])
 
@@ -702,7 +722,7 @@ def opened(theme, lang):
 
 # ---------------------------------------------------------------- 3. the words beside the shut case: one object, that turns as one
 VERSES = {'en': ['Paint a name on the bow,', 'leave the harbour to rain.', 'Every lamp on the hill', 'counts us home again.', '', 'Take the long way round', 'to the lighthouse, slow.', 'Someone left the light on', 'so the boats would know.'],
-          'es': ['Pintale un nombre a la proa,', 'dejale el puerto a la lluvia.', 'Cada lámpara de la loma', 'nos cuenta a la vuelta.', '', 'Vamos por el camino largo', 'hasta el faro, despacio.', 'Alguien dejó la luz prendida', 'para que vuelvan los barcos.']}
+          'es': ['Píntale un nombre a la proa,', 'déjale el puerto a la lluvia.', 'Cada lámpara de la loma', 'nos cuenta a la vuelta.', '', 'Vamos por el camino largo', 'hasta el faro, despacio.', 'Alguien dejó la luz prendida', 'para que vuelvan los barcos.']}
 ROOM = {'left': -276, 'top': 91, 'width': 184, 'height': 174}  # of src/verses.js, in millimetres from the middle of the case
 PIVOT, NEAR = 102.5, 1.98
 
@@ -916,14 +936,14 @@ def read(theme, lang):
 # ---------------------------------------------------------------- 4. five ways to see them
 MIXED_VIEWS = [
     ('cd', 'rain'), ('book', 'lantern'), ('cd', 'jumps'), ('book', 'orbital'), ('cd', 'bus'),
-    ('cd', 'lighthouse'), ('book', 'kiln'), ('cd', 'salt'), ('book', 'canyon'), ('cd', 'garden'), ('book', 'tram')
+    ('cd', 'lighthouse'), ('book', 'kiln'), ('cd', 'salt'), ('book', 'canyon'), ('cd', 'garden'), ('book', 'lamp')
 ]
 
 
 def views(theme, lang):
     each = 2.8
-    p = Picture(760, 420, round(each * 5, 1), each * 3 + 1, {'en': 'CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Crate and Floor.',
-                                                           'es': 'CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Cajón y Sueltos.'}[lang], theme, True)
+    p = Picture(760, 420, round(each * 5, 1), each * 3 + 1, {'en': 'CDs, comics, manga and books go from one view to another: Cascade, Wave, Shelf, Crate and Floor.',
+                                                           'es': 'CD, cómics, mangas y libros pasan de una vista a otra: Cascada, Ola, Estante, Cajón y Suelto.'}[lang], theme, True)
     p.near = .9
     for o in range(5, -6, -1):  # the farthest first
         media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]
@@ -946,12 +966,12 @@ def views(theme, lang):
 
 
 # ---------------------------------------------------------------- 6. back on the shelf
-BACK_BOOKS = {-7: 'tram', -4: 'lantern', -2: 'kiln', 2: 'tram', 4: 'lantern', 7: 'kiln'}
+BACK_BOOKS = {-7: 'tram', -4: 'lantern', -2: 'kiln', 2: 'tram', 4: 'lamp', 7: 'kiln'}
 
 
 def back(theme, lang):
-    p = Picture(760, 270, 9, .4, {'en': 'A shelf of CD and manga spines, with a gap. The case in the hand turns, goes into the gap and stands with the rest.',
-                                  'es': 'Un estante de lomos de CD y manga, con un hueco. La caja que está en la mano gira, entra en el hueco y queda con las demás.'}[lang], theme, True)
+    p = Picture(760, 270, 9, .4, {'en': 'A shelf of CD, manga and book spines, with a gap. The case in the hand turns, goes into the gap and stands with the rest.',
+                                  'es': 'Un estante de lomos de CD, mangas y libros, con un hueco. La caja que está en la mano gira, entra en el hueco y queda con las demás.'}[lang], theme, True)
     p.near = .6
 
     def low(o, down, k=1.):
@@ -1002,7 +1022,7 @@ SKINS = {'en': ['Translucent', 'Classic'], 'es': ['Translúcida', 'Clásica']}
 
 def skins(theme, lang):
     p = Picture(760, 390, 14, 1.5, {'en': 'Two cases of the same album, turning: the Translucent one, with the cover printed on the disc, and the Classic one, a jewel case with its booklet in front and a black card behind.',
-                                    'es': 'Dos cajas del mismo álbum, girando: la Translúcida, con la tapa impresa en el disco, y la Clásica, una caja de CD con su librillo al frente y una tarjeta negra atrás.'}[lang], theme, True)
+                                    'es': 'Dos cajas del mismo álbum, girando: la Translúcida, con la portada impresa en el disco, y la Clásica, una caja de CD con su librillo al frente y una tarjeta negra atrás.'}[lang], theme, True)
     p.near = .6
 
     def yaw(t):
@@ -1023,7 +1043,7 @@ def skins(theme, lang):
         name = SKINS[lang][i]
         w = width(name, 26) + 56
         if p.light:
-            p.add(f'<g{p.move("matrix", lambda t, pose=pose: face("front", (*pose(t)[:3], turn(0, 24 * math.sin(t * TAU / 7), 0)), True))}>{shade(p, W, H)}</g>')
+            p.add(f'<g{p.move("matrix", lambda t, pose=pose: face("front", (*pose(t)[:3], turn(0, (yaw(t) + 90) % 180 - 90, 0)), True))}>{shade(p, W, H)}</g>')
         p.add(box(p, 'lighthouse', pose, lang, None, None, skin), text(name, x, 347, 26, 600, p.c['ink'], 'middle'))
         p.add(f'<g{p.move("opacity", chosen(i))}><rect x="{x - w / 2:.1f}" y="313" width="{w:.1f}" height="50" rx="25" fill="{p.c["ink"]}"/>{text(name, x, 347, 26, 600, p.c["page"], "middle")}</g>')
     p.save(f'skins-{lang}')
@@ -1035,10 +1055,10 @@ TWO = {'en': [['Harbour Rain', 'Every Lamp', 'Low Tide'], ['Night Bus', 'Last St
 
 
 def double(theme, lang):
-    p = Picture(760, 400, 18, 5.2, {'en': 'A case of two discs. The lid opens, and the first tray swings out with its disc, so both discs are seen. The list has the tracks of CD 1 and of CD 2. A click on the second disc plays it, and a click on a track of the first plays that one.',
+    p = Picture(760, 440, 18, 4.6, {'en': 'A case of two discs. The lid opens, and the first tray swings out with its disc, so both discs are seen. The list has the tracks of CD 1 and of CD 2. A click on the second disc plays it, and a click on a track of the first plays that one.',
                                     'es': 'Una caja de dos discos. La tapa se abre, y la primera bandeja sale con su disco, así que se ven los dos. La lista tiene los temas del CD 1 y del CD 2. Un clic en el segundo disco lo reproduce, y un clic en un tema del primero reproduce ese.'}[lang], theme, True)
     open_, click, change, shut_ = .8, 5.6, 10.6, 15.2
-    top, hinge = 45, 14  # the tray hangs from the spine
+    top, hinge = 65, 14  # the tray hangs from the spine
 
     def lid(t):
         return ease(t, open_, open_ + 1.6) - ease(t, shut_, shut_ + 1.6)
@@ -1051,7 +1071,7 @@ def double(theme, lang):
         return mix(.33, .5, ease(t, click, click + .7) - ease(t, change, change + .7)) * out * out * (3 - 2 * out)
 
     def hand(t):
-        rest, disc2, track = (610, 430), (694, top + 60 * BIG), (232, top + 53 * BIG)
+        rest, disc2, track = (610, 470), (694, top + 60 * BIG), (232, top + 53 * BIG)
         if t < click + .6:
             return mix(rest, disc2, ease(t, 3.9, 5.3))
         return mix(disc2, track, ease(t, 8.6, 10.2)) if t < change + .6 else mix(track, rest, ease(t, change + .8, change + 2.4))
@@ -1064,10 +1084,38 @@ def double(theme, lang):
         c, d = max(.002, -math.cos(math.pi * lid(t))), math.sin(math.pi * lid(t))
         return c * BIG, -d * .16 * BIG, 0, BIG, left(t) - c * W * BIG, top + d * .16 * BIG * W
 
-    def swung(t):  # it comes towards the viewer, so it is seen larger as it goes
-        c, d = math.cos(math.pi * leaf(t)), math.sin(math.pi * leaf(t))
-        tall = 1 + .2 * d
-        return max(.012, c * (1 + .5 * d)) * BIG, 0, 0, tall * BIG, left(t) + hinge * BIG, top + 62 * BIG * (1 - tall)
+    def see(t, u, v=0.):
+        """A point of the first tray, u from the hinge and v from the middle, as the program shows it: what is near is larger. The eye is a little to the left."""
+        angle = math.pi * leaf(t)
+        near = 520 / (520 - u * math.sin(angle))
+        return left(t) + (hinge - 32 + (32 + u * math.cos(angle)) * near) * BIG, top + (62 + v * near) * BIG
+
+    def there(u, v=0.):
+        """Something small on the tray, round that point."""
+        def at(t):
+            (x, y), (ax, ay), (bx, by) = see(t, u, v), see(t, u + .5, v), see(t, u, v + .5)
+            return (ax - x) * 2, (ay - y) * 2, (bx - x) * 2, (by - y) * 2, x, y
+        return at
+
+    def spread(a, b, c):
+        """The half of a square with those three corners."""
+        def at(t):
+            (x, y), (ax, ay), (bx, by) = see(t, *a), see(t, *b), see(t, *c)
+            return ax - x, ay - y, bx - x, by - y, x, y
+        return at
+
+    def along_(a, b):
+        def at(t):
+            (x, y), (bx, by) = see(t, *a), see(t, *b)
+            return bx - x, by - y, y - by, bx - x, x, y
+        return at
+
+    def lies(t):
+        """A disc seen so is an ellipse, and its hole is not in the middle of it."""
+        u = CX - hinge
+        (a, y), (b, _) = see(t, u - 56.5), see(t, u + 56.5)
+        tall = max(see(t, u + 56.5 * math.cos(i / 24), 56.5 * math.sin(i / 24))[1] for i in range(20, 56)) - y
+        return (b - a) / 113, 0, 0, tall / 56.5, (a + b) / 2, y
 
     def plays(a, b):
         return lambda t: clamp((t - a) * 5) * (1 - clamp((t - b) * 5))
@@ -1086,7 +1134,15 @@ def double(theme, lang):
             else:
                 out += listed(i + 1, s, 14, at, 8.8)
     p.add(f'<g{p.move("opacity", lambda t: (1 if lid(t) >= .5 else 0,))}><g{p.move("matrix", wide)}>{out}{rim(p)}</g></g>')
-    p.add(f'<g{p.move("matrix", swung)}><g transform="translate({-hinge} 0)"><rect x="{hinge}" y="1" width="{W - hinge - 1}" height="{H - 2}" rx="2.5" fill="#fff" fill-opacity=".07" stroke="{p.c["rim"]}" stroke-opacity=".3"/>{corners(p)}{disc(p, "lighthouse", spin1)}</g></g>')
+    far, end = 1, W - hinge - 1
+    corners_ = (far, -61), (end, -61), (end, 61), (far, 61)
+    half = '<path d="M0 0L1 0L0 1z" fill="#fff"/>'
+    p.add(f'<g opacity="{.07 if not p.light else .2}"><g{p.move("matrix", spread(corners_[0], corners_[1], corners_[3]))}>{half}</g><g{p.move("matrix", spread(corners_[2], corners_[3], corners_[1]))}>{half}</g></g>')
+    line = f'<path d="M0 0H1" stroke="{p.c["rim"]}" stroke-opacity="{p.c["rims"]}" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>'
+    p.add(*(f'<g{p.move("matrix", along_(a, b))}>{line}</g>' for a, b in zip(corners_[:3], corners_[1:])))
+    p.add(*(f'<g{p.move("matrix", there(x - hinge, y - 62))}><circle r="9.5" fill="none" stroke="{p.c["mark"]}" stroke-opacity="{p.c["marks"]}" stroke-width="1.4"/></g>' for x in (25, 131.5) for y in (11, 113)))
+    p.add(f'<g{p.move("matrix", lambda t: (*lies(t)[:4], lies(t)[4] + 5 * math.sin(math.pi * leaf(t)), lies(t)[5]))}><circle r="56.5" fill="#B9B3BF"/></g>')  # its edge
+    p.add(f'<g{p.move("matrix", lies)}><g transform="translate({-CX} {-CY})">{disc(p, "lighthouse", spin1, False)}</g></g><g{p.move("matrix", there(CX - hinge))}>{hub(p)}</g>')
     p.add(f'<g{p.move("opacity", lambda t: (1 if lid(t) < .5 else 0,))}><g{p.move("matrix", shut)}><rect width="{W}" height="{H}" rx="2.5" fill="#fff" fill-opacity=".05"/>{plastic(p)}</g></g>')
     p.add(f'<g{p.move("matrix", lambda t: (1, 0, 0, 1, *hand(t)))}><path d="M0 0L0 25L6 19.5L10 29L15 27L11 17.5L19 17z" fill="#fff" stroke="#15111A" stroke-width="1.6" stroke-linejoin="round"/></g>')
     p.save(f'double-{lang}')
