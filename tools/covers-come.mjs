@@ -105,7 +105,8 @@ async function pc() {
   const { page, close } = await openPage({ width: 1280, height: 720, gpu: false, query: 'light&sharp=0.6', collection: pretendCollection(300), first: true, signature: true })
   try {
     // The first day there is nothing small yet. The shelf leaves it for the next one.
-    await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 60000 })
+    // It leaves those of where it opens, which it knows from its first picture: that is after it has begun, and asks for their prints.
+    await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds?.begun && cds.skins.size > 0 }, { timeout: 60000 })
     // It is in the middle of a large collection: those it leaves are not the first of the list.
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze?.(false); cds.state.goal = cds.state.scroll = 150 })
     const small = () => page.evaluate(() => new Promise((/** @type {(n: number) => void} */ done) => {
