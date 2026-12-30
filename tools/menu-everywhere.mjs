@@ -178,6 +178,7 @@ async function everywhere(where) {
       await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
       if (await page.evaluate(() => /** @type {any} */ (window).cds.comics.holds() === 'reading' && document.body.classList.contains('reading'))) await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
       await until("!['reading', 'moving'].includes(window.cds.comics.holds())", `${kind} does not close`)
+      if (await page.evaluate(() => /** @type {any} */ (window).cds.comics.holds() === 'hand')) await wait(1200) // in the hand it learns the pages it was left at: a book of text has none to be asked for
       await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; if (comics.holds() === 'hand') comics.back() })
       await until('!window.cds.comics.holds() && !window.cds.comics.outAt().length', `${kind} does not go back`)
     }

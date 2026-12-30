@@ -42,12 +42,12 @@ export const expectBook = (soon) => (soon ? prepareDesk(smooth()) : clearDesk())
  * @param {{
  *   into: HTMLElement, volume: Volume, picture: (id: string, n: number) => Promise<import('./pages.js').Picture>, worker: () => Worker,
  *   left?: (at: number) => void, closed?: (last: Last) => void, music?: Music | null, smalls?: import('./pages.js').Smalls | null,
- *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, stock?: import('../volume/soft.js').Stock | null
- * }} how `barred`: told as the bar comes and goes; `stock`: the paper it is printed on, which turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
+ *   turned?: (rtl: boolean) => void, unsure?: boolean, tastes?: Tastes, tasted?: (tastes: Tastes) => void, barred?: (on: boolean) => void, menu?: (() => void) | null, language?: 'en' | 'es', paper?: ReturnType<typeof createPaper> | null, sounds?: (sound: import('./paper.js').Sound) => Promise<{ data: Float32Array, rate: number }>, still?: () => boolean, limp?: boolean
+ * }} how `barred`: told as the bar comes and goes; `limp`: its paper turns as soft paper does; `picture`: asks for a page; `left`: told the page each time it changes, to be kept; `still`: less movement was asked for;
  *   `turned`: the person said which way this one is read, to be remembered for its whole series; `unsure`: nothing says which
  *   way it is, so it is asked over the first page, without keeping anyone from reading
  */
-export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null, language = 'en', paper: lent = null, sounds, stock = null, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
+export function openReader({ into, volume, picture, worker, left = () => {}, closed = () => {}, music = null, smalls = null, turned = () => {}, unsure = false, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null, language = 'en', paper: lent = null, sounds, limp = false, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   let words = WORDS[language]
   /** Which way the next page is: 1 at the right, -1 at the left. Everything that has a side asks this and nothing else. */
   let way = volume.rtl ? -1 : 1
@@ -223,7 +223,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       const front = sideOf(sides[i].front, false, at)
       const back = two ? sideOf(sides[i].back, true, at) : null
       // Soft paper that goes over by itself does not go all at once: one corner is first. Lying down it is straight.
-      const tilt = stock ? sheet.tilt + LIMP * Math.max(0, sheet.along - 0.42) * (1 - sheet.edge * sheet.edge) : sheet.tilt
+      const tilt = limp ? sheet.tilt + LIMP * Math.max(0, sheet.along - 0.42) * (1 - sheet.edge * sheet.edge) : sheet.tilt
       leaves.push({ ...sheet, tilt, front, back, through: !two, order: -Math.abs(sheet.index + 0.5 - place) * 0.0012 })
     })
     const { extras, part } = pace.now()
@@ -238,7 +238,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const leftCount = openings.length - 1 - place
     const gutter = m.binding === 'stapled' ? 0.28 + Math.min(0.24, m.thickness * 1.1) : Math.min(1.2, 0.65 + m.thickness * 0.28)
     painter.draw({
-      leaves, ...at, way, two, thick: [thick(readCount), thick(leftCount)], sheets: [Math.ceil(readCount), Math.ceil(leftCount)], gutter, closer: closer.now, light: mode.light, stock, dots, extras: extras || !moves, part: moves ? part : 1,
+      leaves, ...at, way, two, thick: [thick(readCount), thick(leftCount)], sheets: [Math.ceil(readCount), Math.ceil(leftCount)], gutter, closer: closer.now, light: mode.light, dots, extras: extras || !moves, part: moves ? part : 1,
       clip: two ? null : way > 0 ? [seenAt(at.spine), canvas.width] : [0, seenAt(at.spine)]
     })
     drawn++

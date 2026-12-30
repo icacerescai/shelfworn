@@ -13,7 +13,7 @@ import { insideOf, isJacket, nameCover, outsideOf, shapeOf } from './volume/dres
 import { sheetIn } from './volume/geometry.js'
 import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
 import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
-import { coverFrom, isHard, stepBend, stockOf, straight } from './volume/soft.js'
+import { coverFrom, isHard, stepBend, straight } from './volume/soft.js'
 import { standing, stepThickness } from './volume/stand.js'
 import { createVolumeObject, makeTexture } from './volume/volume.js'
 import { createWaits } from './waits.js'
@@ -32,10 +32,10 @@ import { createWaits } from './waits.js'
  * One that is out of the row, or on its way. `at`: the page it opens at; `held`: a hand is turning it now; `reads`: it was asked to open, each time another; `ready`: all
  * that the reader needs is there; `known`: the page it opens at and the print of its pages are on their way, or there; `near`: it wears the cover made for the hand;
  * `print`: the pages it is open at, for its paper; `fit`: of a book of text, where in the window its reader has them, by parts of it from the middle.
- * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null, toned: boolean }, fit: import('./volume/motion.js').Fit | null, gone: number, printed: boolean, shuts: boolean, lands: boolean, comes: (worn: boolean) => void, file: import('./book-open.js').BookFile | null, seen: boolean }} Out `gone`: how much less it is seen, as another comes to the hand; `printed`: of a book of text, that it has the words of its reader on; `shuts`, `lands`: it has been heard to shut, and to go back in; `file`: of a PDF, open while it is out; `seen`: its reader has a page to read
+ * @typedef {{ item: Item, slot: number, state: import('./volume/motion.js').OpenState, at: number, two: boolean, held: boolean, reads: object | null, ready: boolean, asks: boolean, known: Promise<void> | null, near: 'no' | 'coming' | 'yes', print: { before: HTMLCanvasElement | null, after: HTMLCanvasElement | null }, fit: import('./volume/motion.js').Fit | null, gone: number, printed: boolean, shuts: boolean, lands: boolean, comes: (worn: boolean) => void, file: import('./book-open.js').BookFile | null, seen: boolean }} Out `gone`: how much less it is seen, as another comes to the hand; `printed`: of a book of text, that it has the words of its reader on; `shuts`, `lands`: it has been heard to shut, and to go back in; `file`: of a PDF, open while it is out; `seen`: its reader has a page to read
  */
 
-/** All that one is made of, once it has been drawn. @typedef {{ item: Item, body: import('./volume/metrics.js').Volume & { rtl: boolean, hard: boolean, stock: import('./volume/soft.js').Stock }, outside: Outside, marks?: import('./worn.js').VolumeWearPixels }} Dressed */
+/** All that one is made of, once it has been drawn. @typedef {{ item: Item, body: import('./volume/metrics.js').Volume & { rtl: boolean, hard: boolean }, outside: Outside, marks?: import('./worn.js').VolumeWearPixels }} Dressed */
 /** @typedef {Record<'front' | 'spine' | 'back' | 'paper', import('./volume/dress.js').Picture>} Outside */
 
 /** A bound volume with a square glued spine from so many pages on. */
@@ -85,8 +85,6 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   let side = sideFrom(await keep.get('side').catch(() => null))
   /** What the person said of the covers of a series. @type {Map<string, import('./volume/soft.js').Cover>} */
   const covers = await keep.all('binding:').catch(() => new Map())
-  /** Whether the paper of manga and novels is cream. */
-  let cream = (await keep.get('cream').catch(() => null)) === true
   /** @type {Item[]} */
   let items = []
   const WIDE = handheld ? 360 : 512 // pixels across a cover
@@ -233,7 +231,6 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   /** Whether it is bound in boards. @param {Shelved} volume */
   const hardOf = (volume) => softness && isHard({ ...volume, kind: kindOf(volume, rtlOf(volume)), book: isBook(volume) }, boundAs(volume))
   /** What it is printed on. @param {Shelved} volume */
-  const paperFor = (volume) => stockOf({ ...volume, kind: kindOf(volume, rtlOf(volume)), book: isBook(volume) }, cream)
   /** Whether it was made for the other way, another cover or another page count. @param {Item} item */
   const isStale = (item) => {
     const made = objects.get(item.id)
@@ -268,7 +265,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const rtl = rtlOf(volume)
     // A text book is known by its title: that is what its spine says.
     const series = volume.mode === 'text' ? volume.title || volume.series : volume.series
-    return { ...volume, series, rtl: Boolean(rtl), at: 0, kind: kindOf(volume, rtl), shape: shapeOf(cover), ...(isJacket(cover) ? { left: isLeft(volume) } : {}), hard: hardOf(volume), stock: paperFor(volume) }
+    return { ...volume, series, rtl: Boolean(rtl), at: 0, kind: kindOf(volume, rtl), shape: shapeOf(cover), ...(isJacket(cover) ? { left: isLeft(volume) } : {}), hard: hardOf(volume) }
   }
   /**
    * What it wears outside, drawn away from the page: a cover and a back as large as these hold back every picture they are drawn in.
@@ -341,7 +338,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       if (!stage().upload(tex)) sent.ok = false
       else if ('isDataTexture' in tex) letGo(/** @type {import('three').DataTexture} */ (tex))
     }
-    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, soft: softness ? { stock: it.stock, hard: it.hard } : null, share: stage(), frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
+    const object = createVolumeObject(it, { room: stage().room, anisotropy: stage().anisotropy, fine, screen: stage().size, wearPixels: marks, soft: softness ? { hard: it.hard } : null, share: stage(), frontCover: outside.front, dress: { ...inside, spine: outside.spine, back: outside.back }, upload })
     const [scene, shadow] = [object.group, object.shadow].map((thing) => {
       const alone = new Scene()
       alone.matrixWorldAutoUpdate = false
@@ -566,7 +563,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const o = out
       o.near = 'no'
       o.known = null
-      o.print = { before: null, after: null, toned: false }
+      o.print = { before: null, after: null }
       void fit(o.item).then(() => {
         if (over(o)) return
         objects.get(o.item.id)?.object.setFine(true)
@@ -770,8 +767,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   function wear(o) {
     const it = objects.get(o.item.id)
     if (!it) return
-    it.object.setPage(o.print.after, o.print.toned)
-    it.object.setInside(o.print.before, Boolean(o.print.before), o.print.toned)
+    it.object.setPage(o.print.after)
+    it.object.setInside(o.print.before, Boolean(o.print.before))
   }
 
   /** Whether something that was asked for a volume is no longer wanted. @param {Out} o @param {object | null} [reads] */
@@ -812,7 +809,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const place = await keep.get(`place:${volume.id}`).catch(() => 0)
     o.at = startOf({ at: Number(place ?? 0), pages: volume.pages })
     o.two = innerWidth > innerHeight * TWO
-    if (o.at === 0) return
+    if (o.at === 0 || volume.mode === 'text') return // the pages of a book of text are drawn by its reader, and are no pictures in its file
     const all = openingsOf(volume.pages, { two: o.two, from: o.at })
     const { before, after } = all[openingWith(all, o.at)]
     const { light } = tastes
@@ -822,7 +819,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       o.known = null
       return
     }
-    o.print = { before: b, after: a, toned: false }
+    o.print = { before: b, after: a }
     wear(o)
   }
 
@@ -832,7 +829,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const again = back.find((o) => o.slot === slot && o.item.id === item.id)
     back = back.filter((o) => o !== again)
     /** @type {Out} */
-    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null, toned: false }, fit: null, gone: 0, printed: false, shuts: true, lands: false, comes: () => {}, file: null, seen: false }
+    const mine = again ?? { item, slot, state: createOpenState(false), at: 0, two: false, held: false, reads: null, ready: false, asks: false, known: null, near: 'no', print: { before: null, after: null }, fit: null, gone: 0, printed: false, shuts: true, lands: false, comes: () => {}, file: null, seen: false }
     out = mine
     beginTake(mine.state)
     mine.lands = false
@@ -951,7 +948,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     const paper = o?.item.volume.mode === 'text' ? objects.get(o.item.id)?.object.metrics : null
     const { x, y, width, height } = paper ? sheetIn(paper) : { x: 0, y: 0, width: 1, height: 1 }
     const next = after && { x: after.x + x * after.width, y: after.y + y * after.height, width: width * after.width, height: height * after.height }
-    return { before: cut(before), after: cut(next), toned: true }
+    return { before: cut(before), after: cut(next) }
   }
   /** Where the pages of a book of text are, for the volume to be just there. @param {Out} o @param {import('./reader/reader.js').Last} last */
   function fitOf(o, { canvas, before, after }) {
@@ -986,7 +983,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       volume, file: o.file ??= bookFileOf(volume, handheld), openPages: openReader, keep, says: waits.say,
       options: {
         into: document.body, worker: newWorker, language: language(), still, tastes, paper, smalls: keep.smalls(volume.id, volume.mark), music: music(),
-        stock: softness ? paperFor(volume) : null,
+        limp: softness,
         volume: { ...volume, title: o.item.title, rtl: Boolean(rtl), kind: kindOf(volume, rtl), hard: hardOf(volume), at: o.at },
         left: (at) => void keep.put(`place:${volume.id}`, at).catch(() => {}),
         turned: (rtl) => setWay(volume.series, rtl),
@@ -1117,7 +1114,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     back = back.filter((o) => {
       if (o.state.phase !== 'shelf') return true
       // Shut: what it was open at is let go, and it wears what the shelf's do.
-      o.print = { before: null, after: null, toned: false }
+      o.print = { before: null, after: null }
       wear(o)
       const it = objects.get(o.item.id)
       it?.object.resetCover()
@@ -1205,16 +1202,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     speak: () => reader?.speak(language()),
     covers: (/** @type {Item} */ item) => boundAs(item.volume),
     setCovers,
-    cream: () => cream,
     side: () => side,
     setSide,
-    /** Whether the paper of manga and novels is cream, from now on. @param {boolean} on */
-    setCream(on) {
-      cream = on
-      void keep.put('cream', on).catch(() => {})
-      for (const { id, volume } of items) objects.get(id)?.object.setStock(paperFor(volume))
-      wake()
-    },
     /** The window as it is seen now. @param {Eye} now */
     look: (now) => { eye = now },
     /** How far the shelf is from the eye, from 0 to 1, for the one that is out. */

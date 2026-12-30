@@ -1,5 +1,5 @@
 // node tools/comics/bound.mjs: the covers of a series, as the person says them in the menu with one of its volumes in the hand. It is made again
-// at once, it is as it was said once the page is loaded again, and automatic brings it back. The same with cream paper. Made-up volumes.
+// at once, it is as it was said once the page is loaded again, and automatic brings it back. Made-up volumes.
 // Pictures of the menu and of the volume, in dist/bound. SHELFWORN_CARD=integrated leaves the fast card alone.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -62,18 +62,10 @@ try {
   await page.screenshot({ path: `${OUT}/menu-hard.png` })
   await menu(false)
   await page.screenshot({ path: `${OUT}/hand-hard.png` })
-  await press('#more:not([hidden]), #close-up:not([hidden]) #row-menu') // with a volume in the hand it is beside Back
-  await press('#menu .settings-row')
-  await press('#settings [data-section="reading"]')
-  await press('#settings [data-set="cream"]')
-  assert.equal(await ev(() => /** @type {any} */ (window).cds.comics.cream()), true)
-  assert.equal(await ev(() => document.querySelector('#settings [data-set="cream"]')?.getAttribute('aria-checked')), 'true')
-  await page.screenshot({ path: `${OUT}/settings-cream.png` })
   await wait(400)
 
   await page.reload()
   await ready()
-  assert.equal(await ev(() => /** @type {any} */ (window).cds.comics.cream()), true, 'paper is as it was left')
   await take('Bolt and Biscuit 2')
   assert.deepEqual([(await bound()).hard, (await bound()).binding], [true, 'glued'], 'the series is as it was said, in another of its volumes')
   await menu(true)

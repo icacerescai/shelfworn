@@ -4,7 +4,7 @@ import { Mesh, ShaderMaterial, Texture } from 'three'
 import { createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
 import { metricsOf } from '../src/volume/metrics.js'
 import { beginOpen, beginShut, beginTake, createOpenState, stepOpen, turnBy } from '../src/volume/motion.js'
-import { cardAt, coverFrom, giveOf, isHard, linesOf, sliced, stepBend, stockOf, straight, WHITE } from '../src/volume/soft.js'
+import { cardAt, coverFrom, giveOf, isHard, linesOf, sliced, stepBend, straight } from '../src/volume/soft.js'
 import { createVolumeObject } from '../src/volume/volume.js'
 
 const comic = { id: 'c-1', series: 'ORBITAL DRIFT', number: 14, title: 'Burn', pages: 32, rtl: false, at: 0, kind: /** @type {const} */ ('comic') }
@@ -12,12 +12,10 @@ const manga = { id: 'm-1', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns'
 const picture = () => ({ data: new Uint8Array(4), width: 1, height: 1 })
 /** @param {typeof comic | typeof manga} volume @param {Parameters<typeof createVolumeObject>[1]['soft']} [soft] */
 const made = (volume, soft) => createVolumeObject(volume, { room: new Texture(), frontCover: picture(), dress: { spine: picture(), back: picture(), inside: picture(), block: picture() }, soft })
-const white = WHITE
 
 test('to be compared, none bends, and a volume is made as it was', () => {
   const it = made(comic)
   it.setBend({ ...straight(), cover: 0.5, body: 0.3 })
-  it.setStock(stockOf({ kind: 'manga' }, true))
   it.group.traverse((o) => {
     if (o instanceof Mesh && o.material instanceof ShaderMaterial) assert.ok(!('SOFT' in (o.material.defines ?? {})) && !o.material.uniforms.uBow)
   })
@@ -49,33 +47,6 @@ test('none is stapled and of boards at once, and boards are thicker', () => {
     assert.equal(hard.staples.length, 0)
     assert.ok(hard.thickness > soft.thickness)
   }
-})
-
-test('paper is cream only when it was asked for, and never that of a comic', () => {
-  for (const volume of [{ kind: 'manga' }, { kind: 'book', mode: 'text' }, { kind: 'book', mode: 'pdf', book: true }]) {
-    assert.deepEqual(stockOf(volume, false), WHITE)
-    assert.ok(stockOf(volume, true).tone[2] < 0.95)
-  }
-  assert.deepEqual(stockOf({ kind: 'book', mode: 'pdf' }, true), WHITE)
-})
-
-test('a page that comes from the reader is cream already, and is not made so twice', () => {
-  const cream = stockOf({ kind: 'manga' }, true)
-  const it = made(manga, { stock: cream, hard: false })
-  const tones = () => {
-    /** @type {number[]} */
-    const all = []
-    it.group.traverse((o) => { if (o instanceof Mesh && o.material instanceof ShaderMaterial && o.material.uniforms.uStock) all.push(o.material.uniforms.uStock.value.z) })
-    return all
-  }
-  assert.ok(tones().every((v) => v === cream.tone[2]))
-  it.setPage(picture(), true)
-  assert.ok(tones().includes(1) && tones().includes(cream.tone[2]))
-  it.setPage(picture())
-  assert.ok(tones().every((v) => v === cream.tone[2]))
-  it.setStock(WHITE)
-  assert.ok(tones().every((v) => v === 1))
-  it.dispose()
 })
 
 test('card does not stretch, and turns by its spine more than by its edge', () => {
@@ -160,7 +131,7 @@ test('cut for bending, a shape is the same, and all its pieces have their corner
 })
 
 test('it is only heavier while it is out, boards never bend, and nothing of it is left behind', () => {
-  const it = made(comic, { stock: white, hard: false })
+  const it = made(comic, { hard: false })
   const count = () => {
     let all = 0
     it.group.traverse((o) => { if (o instanceof Mesh) all += triangleCount(o.geometry) })
@@ -174,7 +145,7 @@ test('it is only heavier while it is out, boards never bend, and nothing of it i
   it.setBend(null)
   assert.equal(count(), before)
   assert.ok(gone >= 5)
-  const hard = made(comic, { stock: white, hard: true })
+  const hard = made(comic, { hard: true })
   hard.setBend({ ...straight(), body: 0.2, cover: 0.4 })
   hard.group.traverse((o) => { if (o instanceof Mesh && o.material.uniforms.uBow) assert.equal(o.material.uniforms.uBow.value.x, 0) })
 })
