@@ -14,6 +14,7 @@ import { Away } from './online.mjs'
 import { PLAYS } from './same.mjs'
 import { findFolders, isShut, isStray, scanFolder, whyNot } from './scan.mjs'
 import { readLyrics, readPicture, readTags } from './tags.mjs'
+import { lengthOf } from './length.mjs'
 import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
 
 /**
@@ -50,6 +51,7 @@ const PARTING = 5000 // the longest that closing the app waits for the last of i
 const SHARE = 20 // and never more than one part in so many of the time goes to that
 const ANSWERED = 16 // discs whose answers from MusicBrainz are kept while something of theirs fails: some have a hundred editions
 const BREATH = 150 // milliseconds between two songs whose own files are looked in
+const CALM = 5000 // after the collection was gone through, until songs that do not say how long they are begin to be counted: the covers go first
 
 export const dataFolder = (env = process.env) => env.SHELFWORN_DATA || join(env.LOCALAPPDATA || env.HOME || '.', 'Shelfworn')
 
@@ -166,6 +168,7 @@ function cleanRecord(f) {
   if (!f || typeof f !== 'object' || Array.isArray(f) || typeof f.root !== 'string' || typeof f.path !== 'string' || !['audio', 'image', 'cue'].includes(f.kind) || !Number.isFinite(f.size) || f.size < 0 || !Number.isFinite(f.mtime)) return null
   const out = { ...f }
   for (const key of ['cloud', 'sure', 'unread', 'artRead']) if (key in out && typeof out[key] !== 'boolean') delete out[key]
+  if ('length' in out && out.length !== 'doubt' && out.length !== 'none') delete out.length
   if (f.tags !== undefined) {
     if (!f.tags || typeof f.tags !== 'object' || Array.isArray(f.tags)) delete out.tags
     else {
@@ -216,10 +219,10 @@ function cleanAnswer(a) {
 }
 
 /**
- * @param {{ data?: string, before?: string, scan?: typeof scanFolder, find?: typeof findFolders, read?: typeof readTags, stateRead?: (path: string) => Promise<string>, stateBackup?: (path: string) => Promise<void> }} [how]
- *   `before`: an index of B-Side's, whose folders are taken when none were ever chosen
+ * @param {{ data?: string, before?: string, scan?: typeof scanFolder, find?: typeof findFolders, read?: typeof readTags, count?: typeof lengthOf, calm?: number, stateRead?: (path: string) => Promise<string>, stateBackup?: (path: string) => Promise<void> }} [how]
+ *   `before`: an index of B-Side's, whose folders are taken when none were ever chosen; `calm`: milliseconds, see `CALM`
  */
-export async function openLibrary({ data = dataFolder(), before, scan = scanFolder, find = findFolders, read = readTags, stateRead = (path) => readFile(path, 'utf8'), stateBackup = backup } = {}) {
+export async function openLibrary({ data = dataFolder(), before, scan = scanFolder, find = findFolders, read = readTags, count: countLength = lengthOf, calm = CALM, stateRead = (path) => readFile(path, 'utf8'), stateBackup = backup } = {}) {
   const [SETTINGS, INDEX, FOUND, COVERS, MEDIA, SUNG] = ['settings.json', 'library.json', 'found.json', 'covers', 'media', 'lyrics'].map((name) => join(data, name))
   await mkdir(data, { recursive: true })
   const protectedFiles = new Set()
@@ -262,6 +265,8 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   let files = (kept?.reader === READER || kept?.reader === 2) && Array.isArray(kept.files)
     ? cleaned.filter((/** @type {FileRecord} */ f) => wanted().has(pathKey(f.root))).map((/** @type {FileRecord} */ f) => kept.reader === 2 && f.kind === 'audio' && !f.cloud ? { ...f, unread: true } : f)
     : []
+  // Until 0.5.3 an MP3 or a bare AAC that did not say how long it is was estimated from its start, and nothing tells which were.
+  if (kept?.lengths !== true) for (const f of files) if (f.tags?.durationMs && (f.tags.codec === 'MP3' || /\.aac$/i.test(f.path))) f.length = 'doubt'
   /** By folder, what is wrong with it. @type {Map<string, { trouble: Status['folders'][number]['trouble'], closed: number, skipped?: string[] }>} */
   let troubles = new Map()
   /** @type {Status['phase']} */
@@ -359,7 +364,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     late.owed = false
     clearTimeout(later)
     try {
-      await saveState(INDEX, { reader: READER, files })
+      await saveState(INDEX, { reader: READER, lengths: true, files })
       Object.assign(late, { notBefore: 0, rest: REST })
     } catch (error) {
       Object.assign(late, { notBefore: performance.now() + late.rest, rest: Math.min(LONGEST, late.rest * 2) })
@@ -401,12 +406,15 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         delete f.unread
         return
       }
+      const had = f.tags?.durationMs
       const { cue, ...tags } = await read(f.path)
       // Only what is said is kept: there can be tens of thousands.
       f.tags = Object.fromEntries(Object.entries(tags).filter(([, v]) => v !== '' && v !== null && v !== false))
       f.artRead = true
       if (cue) f.sheet = parseCue(cue)
       delete f.unread
+      if (f.tags.durationMs) delete f.length
+      else if (had) f.tags.durationMs = had // it was counted, or is still in doubt
     } catch {
       // In use, or its disk is gone: another time.
     }
@@ -496,8 +504,67 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       phase = 'ready'
       far = new Map()
       turns.again()
+      void countLengths().catch(console.error)
       wakeComplete()
     }
+  }
+
+  /** The files whose length is to be counted, and those of them that somebody is looking at. @type {Set<FileRecord>} */
+  const uncounted = new Set()
+  /** @type {Set<FileRecord>} */
+  const looked = new Set()
+  let counting = false
+  /** Whether how long it lasts is not known, and its sound can tell. @param {FileRecord} f */
+  const isUncounted = (f) => f.kind === 'audio' && !f.cloud && !f.unread && !f.tags?.broken && PLAYS.has(f.tags?.codec ?? '') && (f.length === 'doubt' || (!f.length && !f.tags?.durationMs))
+  /**
+   * Counts how long the songs last that do not say it, one by one and without haste: a bare one is read whole for it.
+   * What comes is kept, so each is counted once.
+   */
+  async function countLengths() {
+    uncounted.clear()
+    for (const f of files) if (isUncounted(f)) uncounted.add(f)
+    if (counting || !uncounted.size) return
+    counting = true
+    try {
+      const rest = (/** @type {number} */ ms) => new Promise((resolve) => { setTimeout(resolve, ms).unref?.() })
+      await rest(calm)
+      let news = false
+      let shown = -Infinity
+      const show = () => {
+        const from = performance.now()
+        build()
+        art++ // an open case asks for its songs again
+        owe()
+        news = false
+        shown = performance.now() + (performance.now() - from) * 10 // never more than a tenth of the time
+      }
+      while (uncounted.size) {
+        const [f] = looked.size ? looked : uncounted
+        looked.delete(f)
+        if (!uncounted.has(f)) continue
+        const from = performance.now()
+        try {
+          if (!(await place(f)).missing) {
+            // Most of those in doubt do say it, at their start.
+            const durationMs = (f.length === 'doubt' ? (await read(f.path)).durationMs : null) || await countLength(f.path)
+            f.tags = { ...f.tags, durationMs }
+            if (durationMs) delete f.length
+            else f.length = 'none'
+            news = true
+          }
+        } catch {
+          // In use, or its disk is gone: another time.
+        }
+        uncounted.delete(f)
+        if (news && performance.now() - shown > SHOWN) show()
+        await rest(Math.min(calm, Math.max(BREATH / 10, performance.now() - from))) // half of the time is for everybody else
+      }
+      if (news) show()
+    } finally {
+      counting = false
+      looked.clear()
+    }
+    wakeComplete()
   }
 
   /** The bytes' own path, or why they must not be asked for: opening a file that is only in the cloud would download it. @param {FileRecord} f @returns {Promise<{ size: number, missing: string | null }>} */
@@ -647,7 +714,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     const left = { names: 0, art: 0, lyrics: 0 }
     let [asking, due] = [0, Infinity]
     if (online && phase === 'ready' && lookups) for (const d of own.values()) {
-      if (d.tracks.some((t) => t.file.unread)) continue
+      if (d.tracks.some((t) => t.file.unread || uncounted.has(t.file))) continue
       const was = answers.get(d.id)
       const missing = lacks(d)
       const isDue = (/** @type {number} */ when) => {
@@ -1026,7 +1093,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       return type ? { bytes, type } : null
     },
     /** An album's tracks, in the disc's order. @param {string} id @returns {Track[]} */
-    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => ({ id: t.id, title: t.title, seconds: t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...(t.from === undefined ? {} : { from: t.from, to: t.to }) })),
+    tracks: (id) => (discs.get(id)?.tracks ?? []).map((t) => (uncounted.has(t.file) && looked.add(t.file), { id: t.id, title: t.title, seconds: t.file.length === 'doubt' ? 0 : t.seconds, codec: t.codec, disc: t.disc, number: t.number, trouble: troubleOf(t), ...(t.from === undefined ? {} : { from: t.from, to: t.to }) })),
     /** Where a track is, its size and its kind, or why it cannot sound. Only ids of the collection have a place. @param {string} id */
     async audio(id) {
       const track = tracks.get(id)

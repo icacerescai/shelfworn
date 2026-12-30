@@ -2373,34 +2373,12 @@ async function makeContactSheet() {
 }
 
 /**
- * Renders the updated support.webp replacement (3 solid today, 3 outlined next, 3 dotted further)
- * and updated no-WebGL launch screenshots into dist/marca/web/.
+ * Renders updated no-WebGL launch screenshots into dist/marca/web/.
  * @param {import('puppeteer-core').Browser} browser
  */
 async function renderWebExtras(browser) {
   await mkdir(WEB_OUT_DIR, { recursive: true })
-  // 1. Updated web/discs/covers/support.webp replacement: 3 today (CDs, Comics, Android), 3 next, 3 further
-  const S = 900
-  const C = S / 2
-  const polar = (/** @type {number} */ r, /** @type {number} */ deg) =>
-    [C + r * Math.cos((deg * Math.PI) / 180), C + r * Math.sin((deg * Math.PI) / 180)].map((v) => v.toFixed(1)).join(' ')
-  const wedges = Array.from({ length: 9 }, (_, i) => {
-    const [a, b] = [-87 + i * 40, -87 + i * 40 + 34]
-    const arc = (/** @type {number} */ r, /** @type {number} */ w, /** @type {string} */ c) =>
-      `<path d="M${polar(r, a)}A${r} ${r} 0 0 1 ${polar(r, b)}" fill="none" stroke="${c}" stroke-width="${w}"/>`
-    if (i < 3) return arc(300, 190, '#241A30')
-    const far = i >= 6
-    return `<g${far ? ' opacity=".45" stroke-dasharray="5 13"' : ''}>${arc(210, far ? 4 : 7, '#241A30')}${arc(390, far ? 4 : 7, '#241A30')}<path d="M${polar(210, a)}L${polar(390, a)}M${polar(210, b)}L${polar(390, b)}" stroke="#241A30" stroke-width="${far ? 4 : 7}"/></g>`
-  }).join('')
-  const paper = '<filter id="paper" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 .9 0 0 0 -.28"/></filter>'
-  const supportPage = await browser.newPage()
-  await supportPage.setViewport({ width: S, height: S, deviceScaleFactor: 1 })
-  await supportPage.setContent(`<style>body{margin:0}svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><rect width="${S}" height="${S}" fill="#F5EBDD"/>${wedges}${paper}<rect width="${S}" height="${S}" filter="url(#paper)" opacity=".2" style="mix-blend-mode:multiply"/></svg>`)
-  await supportPage.screenshot({ path: /** @type {`${string}.webp`} */ (join(WEB_OUT_DIR, 'support.webp')), type: 'webp', quality: 84 })
-  await supportPage.close()
-  console.log('dist/marca/web/support.webp (900x900)')
-
-  // 2. Updated docs/launch-screenshots/1440.png and 390.png replacements (current 0.5.0 Download page copy with comics & manga)
+  // Updated docs/launch-screenshots/1440.png and 390.png replacements (current 0.5.0 Download page copy with comics & manga)
   const { SAYS } = await import('../app/words.js')
   const supportData = JSON.parse(await readFile(join(ROOT, 'web', 'data', 'support.json'), 'utf8'))
   const w = SAYS.en
@@ -2449,7 +2427,6 @@ async function renderWebExtras(browser) {
         <p>${w.credit_idea} <a href="#">yi.xiang</a>.</p>
         <p>${w.credit_data} <a href="#">MusicBrainz</a>, <a href="#">Cover Art Archive</a>, <a href="#">LRCLIB</a>.</p>
         <p>${w.credit_ai}</p>
-        <p>${w.not_sony}</p>
       </div>
     </main>
   </body></html>`
@@ -2474,7 +2451,6 @@ async function makeWebContactSheet() {
     [join(WEB_OUT_DIR, 'readme-back.jpg'), 'README Back (replaces 6-back)'],
     [join(WEB_OUT_DIR, 'readme-menu-en.jpg'), 'README Menu EN (replaces 7-menu-en)'],
     [join(WEB_OUT_DIR, 'readme-menu-es.jpg'), 'README Menu ES (replaces 7-menu-es)'],
-    [join(WEB_OUT_DIR, 'support.webp'), 'Website Support Cover (3/3/3)'],
     [join(WEB_OUT_DIR, 'launch-1440.png'), 'Website Fallback 1440 (0.5.0 copy)'],
     [join(WEB_OUT_DIR, 'launch-390.png'), 'Website Fallback 390 (0.5.0 copy)']
   ]

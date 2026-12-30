@@ -38,10 +38,10 @@ import { discsOf, firstOfDisc } from './discs.js'
 import { getSkin, needsRedraw, onSkinChange, setSkin } from './skin.js'
 import { effectsLevel, effectsOn } from './effects.js'
 import { createGlass } from './glass.js'
-import { createReopen } from './reopen.js'
+import { createReopen, placeIn } from './reopen.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
 import { createMenu } from './menu.js'
-import { icon } from './parts.js'
+import { clock as lasting, icon } from './parts.js'
 import { createSettings } from './settings.js'
 import { createTutorial, isExistingUser, STEPS as TUTORIAL_STEPS } from './tutorial.js'
 import { stand, touch } from './standing.js'
@@ -387,7 +387,7 @@ const paint = painters.order
 /** How many pixels across a list is painted: never fewer than the lid has on the screen. */
 const listWide = () => (canvas.clientWidth * devicePixelRatio < (handheld ? 1165 : 2800) ? 1024 : 1408)
 /** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], inks: import('./inks.js').Inks, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }>} */
-const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld, skin: getSkin() })
+const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), times: tracks.map((t) => (t.seconds >= 1 ? lasting(t.seconds) : '')), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld, skin: getSkin() })
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
 
@@ -1458,7 +1458,7 @@ function controlsTop() {
 function freeNow() {
   const high = canvas.clientHeight || 1
   const bar = parseFloat(document.documentElement.style.getPropertyValue('--android-inset-top')) || 0
-  const over = Math.max(bar, ...['more', 'help-button'].map((id) => $(id)).filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom)) // one that is leaving is still there, and counts no more
+  const over = Math.max(bar, wordsOut ? corner : 0, ...['more', 'help-button'].map((id) => $(id)).filter((e) => e && !e.hidden).map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom)) // one that is leaving is still there, and counts no more
   const under = Math.min(high, controlsTop())
   return { top: over / high, bottom: under / high, ...(touched ? { across: 0.9, air: 8 / high } : { across: 0.72, air: 0.04 }) }
 }
@@ -1738,7 +1738,7 @@ function dress() {
  * Closer than it comes, what is out can reach the buttons of a telephone: those go away while it is under them, and there is
  * nothing over what is being looked at. The bottom edge brings it back to its size, with all of them: `hudBring`.
  */
-const BUTTONS = ['more', 'help-button', 'fresh', 'back', 'play', 'read'].map((id) => document.getElementById(id)).filter((e) => e !== null) // the website has not all of them
+const BUTTONS = ['more', 'help-button', 'fresh', 'back', 'play', 'read', 'row-menu'].map((id) => document.getElementById(id)).filter((e) => e !== null) // the website has not all of them
 /** Pixels: into a button, for it to go, and around it, for it to come back. Without the difference it would come and go at the edge. */
 const REACHES = -3
 const CLEARS = 6
@@ -2087,10 +2087,11 @@ function controls() {
   sayList()
   const c = state.chosen
   const volume = inHand()
+  const out = isOut()
   // Others came: they are shown, whatever brought them.
   if ($('close-up').hidden && (c || volume)) hud.come(FIRST)
-  else if ($('views').hidden !== Boolean(c) || $('play').hidden === Boolean(c?.opening)) hud.come()
-  $('views').hidden = Boolean(c || volume)
+  else if ($('views').hidden !== out || $('play').hidden === Boolean(c?.opening)) hud.come()
+  $('views').hidden = out
   $('close-up').hidden = !(c || volume)
   $('play').hidden = !c?.opening
   $('read').hidden = !volume
@@ -2103,8 +2104,7 @@ function controls() {
   const die = document.getElementById('surprise')
   die?.setAttribute('aria-label', picks)
   die?.setAttribute('title', picks)
-  // It chooses from the shelf: with something out of it, or still on its way back, there is nothing to choose.
-  die?.toggleAttribute('hidden', !things().length || Boolean(c || state.back.length || comics?.holds() || comics?.outAt().length))
+  die?.toggleAttribute('hidden', out || !things().length)
   const mine = c !== null && plays(c.album.id)
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
@@ -2112,19 +2112,29 @@ function controls() {
   if (!running) document.title = caption
 }
 
+/**
+ * Whether something is out of the shelf. It is the one rule of all that is over it, the views, the media, the menu, the help and
+ * the die: they go together as something is taken out, and come back together as it is let go, while it is still on its way.
+ * A die pressed by then waits for it: stepPick.
+ */
+const isOut = () => Boolean(state.chosen || comics?.holds())
+
 /** Whether the words of a song were beside the case, as the buttons were last told. */
 let wordsOut = false
+/** How they were the last time, and how far down the menu's reaches in its corner: beside the words of a song a case stays under there. */
+let [buttonsWere, corner] = ['', 0]
 /**
- * With something in the hand the help and the menu leave, and a case takes their room: O, ? and the controller's own button still open
- * them. The menu stays while it has what a finger finds nowhere else: how a volume is bound, and the way to put a song's words away.
+ * With something in the hand the help and the menu leave their corners, and a case takes their room. The menu is then in the row
+ * under it, with Back, and ? still opens the help.
  */
 function buttonsAway() {
+  const held = isOut()
+  const are = `${held} ${wordsOut}`
+  if (are === buttonsWere) return
+  buttonsWere = are
   const more = document.getElementById('more')
-  const held = Boolean(state.chosen || inHand())
-  document.getElementById('help-button')?.toggleAttribute('hidden', held)
-  const away = held && !inHand() && !wordsOut
-  if (!more || more.hidden === away) return
-  more.hidden = away
+  if (more && !more.hidden) corner = more.getBoundingClientRect().bottom
+  for (const e of [more, document.getElementById('help-button')]) e?.toggleAttribute('hidden', held)
   if (spared) spared = freeNow()
   drawTutorial()
 }
@@ -3500,12 +3510,16 @@ const panels = {
   lyricsFocus: (direction) => verses.focus(direction),
   lyricsChoose: () => verses.activate(),
   reading: () => comics?.holds() === 'reading',
+  barred: () => document.body.classList.contains('reader-bar-on'),
   idle: () => !state.then && !comics?.holds() && !hand.down && performance.now() - lastDid > BUSY_FOR,
   did,
   show: (what) => showCollection(/** @type {Collection} */ (what)),
   view: show,
   taste,
-  text: (change) => textTastes.change(change),
+  text(change) {
+    textTastes.change(change)
+    comics?.text(change)
+  },
   skin: setSkin,
   wear: keepWorn,
   bind(cover) {
@@ -3575,6 +3589,8 @@ const panels = {
       hud.come()
     }
   },
+  /** Kept while it is there: where the system ends the page under it, the page that comes back opens it at the same place. */
+  placed: config.returned === undefined ? undefined : (at) => void remember('settings-at', at ? JSON.stringify(at) : ''),
   onOpen: () => void tutorial.done('menu'),
   onSettings(open) {
     underSettings = open
@@ -3585,6 +3601,7 @@ const panels = {
       return
     }
     if (unopened) remember('unopened-told', String(unopened))
+    if (underReader) return
     render() // at once: it is seen again in this same moment
     wake()
   },
@@ -3601,6 +3618,7 @@ const panels = {
   speak(to) {
     remember('language', to)
     speak(/** @type {import('./words.js').Language} */ (to))
+    comics?.speak()
   },
   video: videoPage,
   looks: away ? undefined : {
@@ -3624,6 +3642,11 @@ const panels = {
 }
 const settings = createSettings(/** @type {HTMLDialogElement} */ ($('settings')), panels)
 const menu = createMenu($('more'), /** @type {HTMLDialogElement} */ ($('menu')), panels, settings)
+const rowMenu = document.getElementById('row-menu')
+if (rowMenu) {
+  rowMenu.append(icon('menu'))
+  rowMenu.addEventListener('click', () => menu.open())
+}
 $('menu').addEventListener('close', () => document.body.classList.remove('menu-instant'))
 
 const surpriseButton = document.getElementById('surprise')
@@ -3661,7 +3684,7 @@ function drawTutorial() {
   const mode = pad ? 'pad' : touched ? 'touch' : 'pointer'
   const said = (/** @type {string} */ what) => (step === null || !words ? '' : words[/** @type {keyof typeof words} */ (`tutorial_${TUTORIAL_STEPS[step]}_${mode}${what}`)])
   let text = (collection === 'music' ? '' : said(`_${collection}`)) || said('') || ''
-  // The step that points to the menu's button waits while it is away. A controller and a remote have a button of their own to press.
+  // The step that points to the menu's button in its corner waits while it is away. A controller and a remote have a button of their own to press.
   const active = step !== null && !($('more').hidden && text.includes('≡'))
   tutorialEl.hidden = !active
   tutorialEl.classList.toggle('step-menu', active && step === TUTORIAL_STEPS.length - 1)
@@ -3730,11 +3753,13 @@ addEventListener('keydown', (e) => {
 const WITH_A_VOLUME = ['m', 'x', ',', '.', 'f', 'MediaPlayPause', 'MediaTrackNext', 'MediaTrackPrevious']
 /** And in the hand these too: there Space plays the music, as beside a case. */
 const AND_IN_HAND = [' ', 'o', '?', 'Tab']
+/** Over its pages the menu is there too. */
+const AND_READING = ['o']
 addEventListener('keydown', (e) => {
   const held = comics?.holds()
   if (!held || held === 'asking' || document.querySelector('dialog[open]')) return
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
-  if (!e.ctrlKey && !e.altKey && !e.metaKey && [...WITH_A_VOLUME, ...held === 'hand' ? AND_IN_HAND : []].includes(key)) return
+  if (!e.ctrlKey && !e.altKey && !e.metaKey && [...WITH_A_VOLUME, ...held === 'hand' ? AND_IN_HAND : held === 'reading' ? AND_READING : []].includes(key)) return
   if (held === 'hand') {
     if (e.target instanceof HTMLButtonElement && e.key === 'Enter') return
     e.stopPropagation()
@@ -4092,6 +4117,7 @@ async function bringComics(shelf) {
         const its = () => albums.find((a) => a.id === (player.coming?.()?.albumId ?? now.albumId))
         return its() ? { playing: () => plays(), title: () => { const album = its(); return album ? `${album.title} · ${album.artist}` : '' }, toggle: playOrPause } : null
       },
+      menu: () => menu.open(),
       moved() {
         controls()
         reopen?.reads(document.body.classList.contains('reading') ? rows.album(comics?.outAt()[0] ?? -1)?.id ?? null : null)
@@ -4570,11 +4596,15 @@ state.since = 60
 zoomRest(true)
 menu.draw()
 wake()
+// And Settings where it was, if the system ended the page under it.
+const settingsWere = config.returned ? placeIn(remember('settings-at')) : null
+remember('settings-at', '')
 const left = reopen?.start() ?? null
 if (left && rows.placeOf(left) >= 0) {
   state.goal = state.scroll = rows.placeOf(left)
   void goBackTo(left)
 }
+if (settingsWere) settings.open(settingsWere.id ?? undefined, settingsWere.top)
 begun = true
 signature?.seen()
 void signature?.over.then(() => {

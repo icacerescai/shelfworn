@@ -1,12 +1,12 @@
 // node web/tools/gracias-check.mjs [--shots <dir>] [--unit-only]:
-// Verifies the post-download support message and the Thank You / Gracias lofi disc:
-// 1. Unit checks: thanks.json is empty, no coffee copy, cleanName/cleanThanks strip control chars, cap length, keep only name/date, preserve XSS strings as plain text.
+// Verifies Support, the post-download support message and the Thank You / Gracias lofi disc:
+// 1. Unit checks: where the support links go, the amounts, the disc's words, no coffee copy.
 // 2. Browser checks (PC 1440x900, phones 393x851 & 360x640, EN & ES, 100% & 200%, reduced motion & no-3D flat mode):
 //    - Pressing Download starts the download at once (not defaultPrevented) and reveals the warm support message inside the open Download lid.
 //    - Pressing No thanks closes it and it does not return on another Download click or language switch during that visit.
-//    - Clicking a support option immediately opens the Thank You / Gracias lofi disc, shows the honest welcome line (no payment-received claim), and plays the lofi track.
+//    - Choosing to support opens the shop and nothing else: the message closes, the case stays and no music starts.
 //    - Closed Thank You disc displays its lofi cover cleanly with #thanks-words inert.
-//    - Open Thank You disc renders 0 (real), 1, 12, and 80 clearly fake test names strictly as plain text (XSS-safe), with no amounts/ranks, strictly inside the open 3D lid.
+//    - Open Thank You disc renders Isa's note and its one track, strictly inside the open 3D lid.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -14,7 +14,6 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { cleanName, cleanThanks, MAX_NAME } from '../app/thanks.js'
 import { SAYS } from '../app/words.js'
 import { visit } from './visit.mjs'
 
@@ -33,9 +32,6 @@ function assertNoGame() {
 // --- 1. Unit checks (always safe to run) -----------------------------------------------------------
 
 async function runUnitChecks() {
-  const thanksRaw = JSON.parse(await readFile(new URL('../data/thanks.json', import.meta.url), 'utf8'))
-  assert.deepEqual(thanksRaw, [], 'web/data/thanks.json must ship empty with zero invented supporters')
-
   const supportRaw = JSON.parse(await readFile(new URL('../data/support.json', import.meta.url), 'utf8'))
   assert.equal(supportRaw.links?.fourthwall, 'https://shelfworn-shop.fourthwall.com', 'published Fourthwall destination')
   assert.match(String(supportRaw.links?.sponsors ?? ''), /^https:\/\//, 'support.json links.sponsors must be https')
@@ -57,45 +53,7 @@ async function runUnitChecks() {
   assert.equal(SAYS.en.thanks_first, 'For everyone who still keeps their records')
   assert.equal(SAYS.es.thanks_first, 'Para quienes todavía guardan sus discos')
 
-  // Plain-text sanitization & length limit.
-  assert.equal(cleanName('  \u0000\u202eTest\t\nName\ufeff  '), 'Test Name')
-  assert.equal(cleanName('   \u0007\u200b  '), '')
-  assert.equal(cleanName(42), '')
-  const xss = '<img src=x onerror="window.__xss=1">'
-  assert.equal(cleanName(xss), xss, 'HTML-like input is kept as literal text, never stripped silently into broken markup or executed')
-  const long = 'A'.repeat(120)
-  const capped = cleanName(long)
-  assert.equal([...capped].length, MAX_NAME)
-  assert.ok(capped.endsWith('…'))
-
-  const cleaned = cleanThanks([
-    { name: 'Test Person 01', date: '2026-04-12', amount: 30, rank: 1, extra: 'drop' },
-    { name: xss, date: 'bad-date' },
-    { name: '   ', date: '2026-04-12' },
-    null,
-    'nope'
-  ])
-  assert.equal(cleaned.length, 2)
-  assert.deepEqual(Object.keys(cleaned[0]).sort(), ['date', 'name'])
-  assert.equal(cleaned[0].name, 'Test Person 01')
-  assert.equal(cleaned[0].date, '2026-04-12')
-  assert.equal(cleaned[1].name, xss)
-  assert.equal(cleaned[1].date, '')
   console.log('ok  gracias-check unit tests')
-}
-
-/** Clearly fake test names — used strictly inside browser tests, never in web/data/thanks.json. @param {number} count */
-function fakeNames(count) {
-  const rows = [
-    { name: 'Test Supporter 01 (fake)', date: '2026-04-01', amount: 999, rank: 777 },
-    { name: '<img src=x onerror="window.__xss=1">', date: '2026-04-02' },
-    { name: 'Test Supporter With An Extraordinarily Long Fictional Display Name Beyond Limit', date: '2026-04-03' }
-  ]
-  while (rows.length < count) {
-    const n = String(rows.length + 1).padStart(2, '0')
-    rows.push({ name: `Test Supporter ${n} (fake)`, date: '2026-04-04' })
-  }
-  return rows.slice(0, count)
 }
 
 /** Measures that an open lid page (#support-words, #download-words or #thanks-words) stays strictly inside INNER_LID. @param {import('puppeteer-core').Page} page @param {'support' | 'download' | 'thanks'} id @param {'top' | 'mid' | 'end'} pos */
@@ -183,6 +141,13 @@ async function enterShelf(v, cfg) {
   await v.wait(700)
 }
 
+/** After choosing to support: what is open, what sounds, and whether the message is still there. @param {import('puppeteer-core').Page} page */
+const afterChoosing = (page) => page.evaluate(() => {
+  const { cds } = /** @type {any} */ (window)
+  return { open: cds.state.chosen?.album.id ?? null, playing: Boolean(cds.now?.playing), message: document.getElementById('after-download')?.hidden ? 'closed' : 'open' }
+})
+const STAYED = { open: 'download', playing: false, message: 'closed' }
+
 /** Installs a bubble-phase listener on document that logs external link clicks AFTER the app handles them, confirming nothing prevented the link and stopping HeadlessChrome from opening external tabs. @param {import('puppeteer-core').Page} page */
 async function trapExternalLinks(page) {
   await page.evaluate(() => {
@@ -218,7 +183,7 @@ async function runBrowserChecks() {
     { name: 'phone-360x640', screen: /** @type {const} */ ('phone'), width: 360, height: 640, dpr: 2, mobile: true }
   ]
 
-  // A. Download-at-once + post-download warm message + dismiss-for-visit + immediate thank-you + closed cover + live 0-supporter disc.
+  // A. Download-at-once + post-download warm message + dismiss-for-visit + closed cover + the disc.
   for (const cfg of DEVICES) {
     for (const lang of /** @type {const} */ (['en', 'es'])) {
       const v = await visit({ screen: cfg.screen, path: lang === 'es' ? '/es/' : '/', language: lang === 'es' ? 'es-AR' : 'en-US', reduced: true })
@@ -320,18 +285,16 @@ async function runBrowserChecks() {
         await v.wait(450)
 
         const closedState = await v.page.evaluate(() => ({
-          inert: document.getElementById('thanks-words')?.hasAttribute('inert'),
-          welcomeHidden: document.getElementById('thanks-welcome')?.hidden
+          inert: document.getElementById('thanks-words')?.hasAttribute('inert')
         }))
         if (!closedState.inert) failures.push(`${cfg.name} ${lang}: #thanks-words should stay inert while cover is closed`)
-        if (!closedState.welcomeHidden) failures.push(`${cfg.name} ${lang}: #thanks-welcome should stay hidden on manual browse`)
-        checks += 2
+        checks++
 
         if (values.shots && ((cfg.name === 'pc-1440x900' && lang === 'en') || (cfg.name === 'phone-393x851' && lang === 'es'))) {
           await v.page.screenshot({ path: join(values.shots, `${cfg.name}-${lang}-thanks-cover.png`) })
         }
 
-        // Open the closed `thanks` lid manually -> shows live 0-supporter keepsake tracklist cleanly inside lid.
+        // Open the closed `thanks` lid manually -> shows the note and its one track cleanly inside lid.
         await v.page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
         await v.page.waitForFunction(() => {
           const { cds } = /** @type {any} */ (window)
@@ -342,19 +305,17 @@ async function runBrowserChecks() {
         const emptyState = await v.page.evaluate(() => ({
           inert: document.getElementById('thanks-words')?.hasAttribute('inert'),
           items: [...document.querySelectorAll('#thanks-list .thanks-row')].map((el) => el.textContent?.trim()),
-          next: document.getElementById('thanks-next')?.textContent?.trim() ?? '',
           note: document.querySelector('.isa-note')?.textContent ?? '',
           sign: document.querySelector('.isa-note .isa-note-sign')?.textContent ?? ''
         }))
         if (emptyState.inert) failures.push(`${cfg.name} ${lang}: #thanks-words stayed inert after opening lid`)
         if (emptyState.items.length !== 1 || emptyState.items[0] !== SAYS[lang].thanks_first) {
-          failures.push(`${cfg.name} ${lang}: unexpected empty thanks list: ${JSON.stringify(emptyState.items)}`)
+          failures.push(`${cfg.name} ${lang}: unexpected track list: ${JSON.stringify(emptyState.items)}`)
         }
-        if (!emptyState.next) failures.push(`${cfg.name} ${lang}: missing quiet next-track line`)
         if (!emptyState.note.includes(SAYS[lang].isa_note_p1) || !emptyState.note.includes(SAYS[lang].isa_note_p2) || emptyState.sign !== SAYS[lang].isa_note_sign) failures.push(`${cfg.name} ${lang}: public note or its signature missing`)
         const emptyBounds = await checkLidBounds(v.page, 'thanks', 'top')
-        if (emptyBounds.length) failures.push(`${cfg.name} ${lang} thanks-0 bounds: ${emptyBounds.join(' | ')}`)
-        checks += 4
+        if (emptyBounds.length) failures.push(`${cfg.name} ${lang} thanks bounds: ${emptyBounds.join(' | ')}`)
+        checks += 3
 
         if (values.shots && (cfg.name === 'pc-1440x900' || cfg.name === 'phone-393x851')) {
           await v.page.screenshot({ path: join(values.shots, `${cfg.name}-${lang}-thanks-open.png`) })
@@ -385,7 +346,7 @@ async function runBrowserChecks() {
     }
   }
 
-  // B. Immediate Thank-You flow (clicking $15 chip from post-download card opens & plays Thank You lofi disc immediately).
+  // B. Choosing an amount opens the shop and leaves the visitor where they were.
   for (const cfg of DEVICES.slice(0, 2)) {
     const lang = cfg.name === 'pc-1440x900' ? 'en' : 'es'
     const v = await visit({ screen: cfg.screen, path: lang === 'es' ? '/es/' : '/', language: lang === 'es' ? 'es-AR' : 'en-US', reduced: true })
@@ -401,39 +362,18 @@ async function runBrowserChecks() {
       await v.page.click('#get a.main')
       await v.wait(200)
       await v.page.click('#after-download .after-amounts a.after-chip:nth-of-type(2)')
-      await v.page.waitForFunction(() => {
-        const { cds } = /** @type {any} */ (window)
-        return cds.state.chosen?.album.id === 'thanks' && cds.state.chosen.open > 0.99 && !cds.state.then
-      }, { timeout: 25000 })
-      await v.wait(500)
+      await v.wait(2000) // long enough for a case to fly off, if one did
 
-      const imm = await v.page.evaluate(() => {
-        const { cds } = /** @type {any} */ (window)
-        const clicks = /** @type {any[]} */ (/** @type {any} */ (window).__externalClicks)
-        const welcome = document.getElementById('thanks-welcome')
-        return {
-          lastClick: clicks.at(-1),
-          welcomeHidden: welcome?.hidden,
-          welcomeText: welcome?.textContent?.trim() ?? '',
-          albumId: cds.now?.albumId ?? null,
-          playing: Boolean(cds.now?.playing),
-          playPressed: document.getElementById('thanks-play')?.getAttribute('aria-pressed')
-        }
-      })
-      if (!imm.lastClick || imm.lastClick.defaultPrevented || imm.lastClick.href !== 'https://shelfworn-shop.fourthwall.com/') {
-        failures.push(`${cfg.name} ${lang} immediate: $15 chip link did not open cleanly (${JSON.stringify(imm.lastClick)})`)
+      const lastClick = await v.page.evaluate(() => /** @type {any} */ (window).__externalClicks.at(-1))
+      if (!lastClick || lastClick.defaultPrevented || lastClick.href !== 'https://shelfworn-shop.fourthwall.com/') {
+        failures.push(`${cfg.name} ${lang} chip: $15 link did not open cleanly (${JSON.stringify(lastClick)})`)
       }
-      if (imm.welcomeHidden || !imm.welcomeText) failures.push(`${cfg.name} ${lang} immediate: #thanks-welcome did not appear`)
-      if (/\b(received|confirmed|recibido|confirmado|pago recibido)\b/i.test(imm.welcomeText)) {
-        failures.push(`${cfg.name} ${lang} immediate: welcome text falsely claims payment received: "${imm.welcomeText}"`)
-      }
-      if (imm.albumId !== 'thanks') failures.push(`${cfg.name} ${lang} immediate: lofi disc did not start playing (albumId=${imm.albumId}, playing=${imm.playing})`)
-      const immBounds = await checkLidBounds(v.page, 'thanks', 'top')
-      if (immBounds.length) failures.push(`${cfg.name} ${lang} immediate bounds: ${immBounds.join(' | ')}`)
-      checks += 5
+      const stayed = await afterChoosing(v.page)
+      if (JSON.stringify(stayed) !== JSON.stringify(STAYED)) failures.push(`${cfg.name} ${lang} chip: expected ${JSON.stringify(STAYED)}, got ${JSON.stringify(stayed)}`)
+      checks += 2
 
       if (values.shots) {
-        await v.page.screenshot({ path: join(values.shots, `${cfg.name}-${lang}-thanks-immediate.png`) })
+        await v.page.screenshot({ path: join(values.shots, `${cfg.name}-${lang}-after-chip.png`) })
       }
       if (v.errors.length) failures.push(`${cfg.name} ${lang} B errors: ${v.errors.join('; ')}`)
     } finally {
@@ -441,114 +381,8 @@ async function runBrowserChecks() {
     }
   }
 
-  // C. Fake supporter lists (1, 12, and 80 clearly fake test names) with XSS injection test + scroll bounds.
-  for (const count of [1, 12, 80]) {
-    const payload = JSON.stringify(fakeNames(count))
-    for (const cfg of DEVICES.slice(0, 2)) {
-      const lang = cfg.name === 'pc-1440x900' ? 'en' : 'es'
-      const v = await visit({
-        screen: cfg.screen,
-        path: lang === 'es' ? '/es/' : '/',
-        language: lang === 'es' ? 'es-AR' : 'en-US',
-        reduced: true,
-        before: async (page) => {
-          await page.setRequestInterception(true)
-          page.on('request', (req) => {
-            if (new URL(req.url()).pathname === '/api/thanks') {
-              void req.respond({ status: 200, contentType: 'application/json; charset=utf-8', body: payload })
-            } else {
-              void req.continue()
-            }
-          })
-        }
-      })
-      try {
-        await enterShelf(v, cfg)
-        await v.page.evaluate(() => {
-          const { cds } = /** @type {any} */ (window)
-          cds.choose(cds.rows.placeOf('thanks'))
-        })
-        await v.page.waitForFunction(() => {
-          const { cds } = /** @type {any} */ (window)
-          return cds.state.chosen?.album.id === 'thanks' && !cds.state.then
-        }, { timeout: 20000 })
-        await v.page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
-        await v.page.waitForFunction((expected) => {
-          const { cds } = /** @type {any} */ (window)
-          const rows = document.querySelectorAll('#thanks-list .thanks-row').length
-          return cds.state.chosen?.album.id === 'thanks' && cds.state.chosen.open > 0.99 && !cds.state.then && rows === expected
-        }, { timeout: 20000 }, count + 1)
-        await v.wait(350)
-
-        const safety = await v.page.evaluate(() => ({
-          xssFired: Boolean(/** @type {any} */ (window).__xss),
-          injectedElements: document.querySelectorAll('#thanks-list img, #thanks-list script, #thanks-list iframe').length,
-          rows: [...document.querySelectorAll('#thanks-list .thanks-row')].map((el) => el.textContent ?? ''),
-          maxScroll: Math.max(0, /** @type {HTMLElement} */ (document.getElementById('thanks-words')).scrollHeight - /** @type {HTMLElement} */ (document.getElementById('thanks-words')).clientHeight)
-        }))
-        if (safety.xssFired || safety.injectedElements > 0) {
-          failures.push(`${cfg.name} ${lang} fake-${count}: XSS NOT blocked!`)
-        }
-        if (count >= 2 && !safety.rows.some((r) => r.includes('<img src=x onerror="window.__xss=1">'))) {
-          failures.push(`${cfg.name} ${lang} fake-${count}: literal XSS text was not rendered safely as plain text`)
-        }
-        if (count >= 3) {
-          const longRow = safety.rows[3] ?? ''
-          if ([...longRow].length > MAX_NAME || !longRow.endsWith('…')) {
-            failures.push(`${cfg.name} ${lang} fake-${count}: long name not capped cleanly: "${longRow}"`)
-          }
-        }
-        if (safety.rows.some((r) => /\b(999|777)\b|\$\d/.test(r))) {
-          failures.push(`${cfg.name} ${lang} fake-${count}: amount leaked into supporter row`)
-        }
-        checks += 4
-
-        const stops = /** @type {const} */ ([['top', 0], ['mid', Math.round(safety.maxScroll / 2)], ['end', safety.maxScroll]])
-        for (const [where, y] of stops) {
-          await v.page.evaluate((top) => {
-            const el = /** @type {HTMLElement} */ (document.getElementById('thanks-words'))
-            el.scrollTop = top
-            const { cds } = /** @type {any} */ (window)
-            cds.wake()
-            cds.render()
-          }, y)
-          await v.wait(180)
-          const b = await checkLidBounds(v.page, 'thanks', where)
-          if (b.length) failures.push(`${cfg.name} ${lang} fake-${count} ${where}: ${b.join(' | ')}`)
-          checks++
-          if (values.shots && (count === 12 || count === 80) && where === 'top') {
-            await v.page.screenshot({ path: join(values.shots, `${cfg.name}-${lang}-thanks-${count}fake.png`) })
-          }
-          if (values.shots && count === 80 && where === 'end' && cfg.name === 'phone-393x851') {
-            await v.page.screenshot({ path: join(values.shots, `${cfg.name}-${lang}-thanks-80fake-end.png`) })
-          }
-        }
-
-        if (v.errors.length) failures.push(`${cfg.name} ${lang} fake-${count} errors: ${v.errors.join('; ')}`)
-      } finally {
-        await v.close()
-      }
-    }
-  }
-
-  // D. No-3D flat mode check (with XSS fake names, download-at-once, dismiss, and immediate thank-you).
-  const flatPayload = JSON.stringify(fakeNames(3))
-  const flat = await visit({
-    screen: 'phone',
-    path: '/es/',
-    language: 'es-AR',
-    webgl: false,
-    before: async (page) => {
-      await page.setRequestInterception(true)
-      page.on('request', (req) => {
-        if (new URL(req.url()).pathname === '/api/thanks') {
-          void req.respond({ status: 200, contentType: 'application/json; charset=utf-8', body: flatPayload })
-        } else {
-          void req.continue()
-        }
-      })
-    }
-  })
+  // D. No-3D flat mode check (the disc's note and track, download-at-once, then choosing to support).
+  const flat = await visit({ screen: 'phone', path: '/es/', language: 'es-AR', webgl: false })
   try {
     await flat.page.waitForSelector('body.flat .plain-thanks', { timeout: 25000 })
     await trapExternalLinks(flat.page)
@@ -556,20 +390,16 @@ async function runBrowserChecks() {
     await flat.wait(150)
     const flatCheck = await flat.page.evaluate(() => ({
       afterVisible: !document.getElementById('after-download')?.hidden,
-      xss: Boolean(/** @type {any} */ (window).__xss),
-      injected: document.querySelectorAll('.plain-thanks img[src=x], .plain-thanks script').length,
       thanksText: document.querySelector('.plain-thanks')?.textContent ?? '',
       sign: document.querySelector('.plain-isa-note .isa-note-sign')?.textContent ?? ''
     }))
     if (!flatCheck.afterVisible) failures.push('flat: #after-download did not appear')
     if (!flatCheck.thanksText.includes(SAYS.es.isa_note_p1) || !flatCheck.thanksText.includes(SAYS.es.isa_note_p2) || flatCheck.sign !== SAYS.es.isa_note_sign) failures.push('flat: public note or its signature missing')
-    if (flatCheck.xss || flatCheck.injected > 0) failures.push('flat: XSS not blocked')
-    if (!flatCheck.thanksText.includes('Para quienes todavía guardan sus discos')) failures.push('flat: missing Spanish dedication track')
-    if (!flatCheck.thanksText.includes('<img src=x onerror="window.__xss=1">')) failures.push('flat: missing literal plain-text name')
+    if (!flatCheck.thanksText.includes(SAYS.es.thanks_first)) failures.push('flat: missing Spanish dedication track')
     await flat.page.click('#after-download a.after-chip')
     await flat.wait(200)
-    const flatWelcome = await flat.page.evaluate(() => !document.querySelector('.plain-thanks-welcome')?.hasAttribute('hidden'))
-    if (!flatWelcome) failures.push('flat: immediate thank-you welcome did not appear on support click')
+    if (!(await flat.page.evaluate(() => document.getElementById('after-download')?.hidden))) failures.push('flat: #after-download stayed after choosing to support')
+    if (await flat.page.$('#plain [aria-pressed=true]')) failures.push('flat: music started on a support click')
     checks += 5
     const flatErrors = flat.errors.filter((e) => !/WebGL/i.test(e))
     if (flatErrors.length) failures.push(`flat errors: ${flatErrors.join('; ')}`)
@@ -675,34 +505,16 @@ async function runBrowserChecks() {
           await v.page.screenshot({ path: join(values.shots, `${cfg.name}-${lang}-download-fourthwall.png`) })
         }
 
-        // 3. Clicking Fourthwall main button triggers the same immediate honest Thank You lofi disc.
+        // 3. The Fourthwall main button opens the shop and leaves the visitor where they were.
         await v.page.click('#after-download a.after-main')
-        await v.page.waitForFunction(() => {
-          const { cds } = /** @type {any} */ (window)
-          return cds.state.chosen?.album.id === 'thanks' && cds.state.chosen.open > 0.99 && !cds.state.then
-        }, { timeout: 25000 })
-        await v.wait(400)
-        const fwImm = await v.page.evaluate(() => {
-          const { cds } = /** @type {any} */ (window)
-          const clicks = /** @type {any[]} */ (/** @type {any} */ (window).__externalClicks)
-          const welcome = document.getElementById('thanks-welcome')
-          return {
-            lastClick: clicks.at(-1),
-            welcomeHidden: welcome?.hidden,
-            welcomeText: welcome?.textContent?.trim() ?? '',
-            albumId: cds.now?.albumId ?? null
-          }
-        })
-        if (!fwImm.lastClick || fwImm.lastClick.defaultPrevented || fwImm.lastClick.href !== `${fwUrl}/`) {
-          if (!fwImm.lastClick || fwImm.lastClick.defaultPrevented || !fwImm.lastClick.href.startsWith(fwUrl)) {
-            failures.push(`${cfg.name} ${lang} fourthwall immediate click wrong: ${JSON.stringify(fwImm.lastClick)}`)
-          }
+        await v.wait(2000)
+        const lastClick = await v.page.evaluate(() => /** @type {any} */ (window).__externalClicks.at(-1))
+        if (!lastClick || lastClick.defaultPrevented || !lastClick.href.startsWith(fwUrl)) {
+          failures.push(`${cfg.name} ${lang} fourthwall main click wrong: ${JSON.stringify(lastClick)}`)
         }
-        if (fwImm.welcomeHidden || !fwImm.welcomeText || /\b(received|confirmed|recibido|confirmado)\b/i.test(fwImm.welcomeText)) {
-          failures.push(`${cfg.name} ${lang} fourthwall immediate welcome wrong: "${fwImm.welcomeText}"`)
-        }
-        if (fwImm.albumId !== 'thanks') failures.push(`${cfg.name} ${lang} fourthwall immediate lofi disc did not play`)
-        checks += 3
+        const stayed = await afterChoosing(v.page)
+        if (JSON.stringify(stayed) !== JSON.stringify(STAYED)) failures.push(`${cfg.name} ${lang} fourthwall main: expected ${JSON.stringify(STAYED)}, got ${JSON.stringify(stayed)}`)
+        checks += 2
 
         if (v.errors.length) failures.push(`${cfg.name} ${lang} E errors: ${v.errors.join('; ')}`)
       } finally {

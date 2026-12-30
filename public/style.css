@@ -74,6 +74,9 @@ button:not([disabled]):active { scale: 0.97; }
 #disc-pad-hint { display: none; position: absolute; bottom: calc(100% + 0.6em); left: 50%; translate: -50% 0; white-space: nowrap; color: var(--cream); font-size: 0.875em; }
 body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up svg { width: 0.8em; height: 0.8em; fill: currentColor; }
+/* The menu, which is in its corner on the shelf, is in this row with something in the hand: as tall as the others and as wide as tall. */
+#close-up #row-menu { justify-content: center; width: 3em; padding: 0; }
+#close-up #row-menu svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 /* The words let a finger through to the discs: only the button that closes them takes it. */
 #note { position: fixed; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: min(34em, calc(100vw - 2rem)); margin: 0; padding: 0.5em 1em; font: 400 var(--ui) / 1.3 var(--letters); text-align: center; overflow-wrap: anywhere; color: var(--cream); opacity: 0; transition: opacity var(--comes); pointer-events: none; }
 /* Over a panel the browser has a place and a look of its own for it: it keeps these. Under a window in the middle there is only the foot of the page. */
@@ -234,6 +237,8 @@ body.glass :is(#more, #help-button, #surprise, #close-up) svg { filter: drop-sha
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
 dialog, #note, #tutorial, #waits { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #help-button, #surprise, #menu .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
+/* And what is over the shelf goes as fast as the bars beside it. */
+body :is(#fresh, #more, #help-button, #surprise)[hidden] { transition-duration: var(--goes); }
 :is(#views, #media, #first-languages, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #surprise, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip:not([aria-pressed="true"])):is(:hover, :focus-visible) span { color: var(--bright); }
 /* The block: the book of the logo, 7 degrees and 3.4 times as wide as high, over the beginning of the word. It says where one is and nothing else, and it is
    the mark there is least of, as it tires the eye: what is chosen says it with a full pill. All its rule is in docs/look.md, and tools/look.mjs keeps it. */
@@ -661,6 +666,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #views button { flex: 1 0 auto; min-width: 44px; min-height: 48px; padding: 12px clamp(4px, 6.4vw - 18px, 12px); font-weight: 540; scroll-snap-align: center; }
   #close-up { gap: 8px; font-size: 16px; }
   #close-up button { min-width: 88px; min-height: 48px; padding: 12px 16px; }
+  #close-up #row-menu { min-width: 48px; width: 48px; padding: 0; }
   #fresh { right: calc(var(--pad-right) + 4px); bottom: calc(var(--pad-bottom) + 4px); min-height: 48px; padding: 12px 16px; font-size: 14px; }
   #note { bottom: calc(var(--pad-bottom) + 68px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 24px); font-size: 14px; }
   #note-close { width: 48px; height: 48px; }

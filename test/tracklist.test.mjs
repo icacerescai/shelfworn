@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { broken, foldsOf, listLayout, onItsSide, PRINT, rowAt, rowAtTouch } from '../src/tracklist.js'
+import { clock } from '../src/parts.js'
 
 test('every line has its own place on the lid, however many tracks there are', () => {
   for (let n = 1; n <= 99; n++) {
@@ -102,4 +103,16 @@ test('a list as long as may be goes in a picture that any card takes', () => {
     assert.ok(n * width <= 4096 && height <= 4096 && n * tall >= high - 1e-6 && pad > 0, `${high} cm: ${n} of ${width} x ${height}`)
     assert.ok(n * width * height <= (touch ? 6e6 : 12e6) * 1.15, `${high} cm: ${n * width * height} pixels`)
   }
+})
+
+test('how long a song is takes the mouse to its line, and where nobody knows there is only plastic', () => {
+  const layout = { ...listLayout([2, 1, 1]), times: [0.9, 0, 1.4] }
+  const lengths = [9, 2, 2]
+  const at = (/** @type {number} */ i, /** @type {number} */ inside) => { const r = layout.rows[i]; return rowAt(layout, lengths, { x: r.x + r.width - inside, y: r.y + 0.2 }) }
+  assert.deepEqual([at(0, 0.5), at(1, 0.5), at(2, 0.5)], [0, -1, 2])
+  assert.equal(at(2, 3), -1, 'between the title and its length')
+})
+
+test('a time is read in minutes, and in hours from one on', () => {
+  assert.deepEqual([5, 225.9, 599, 3599.9, 3600, 3753, 36061].map(clock), ['0:05', '3:45', '9:59', '59:59', '1:00:00', '1:02:33', '10:01:01'])
 })

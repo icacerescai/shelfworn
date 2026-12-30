@@ -33,9 +33,9 @@ export async function makeMusic(to, discs, playable = false) {
 }
 
 /**
- * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page before it is asked for
+ * @param {{ phone?: boolean, mobile?: boolean, discs?: number, playable?: boolean, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page before it is asked for
  */
-export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false, before = async () => {} } = {}) {
+export async function openApp({ phone = false, mobile = false, discs = 24, playable = false, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false, before = async () => {} } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
   const places = folders ?? [await makeComics()]
   const tidy = () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
@@ -66,7 +66,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
     })
     return { ...it, close: () => it.close().then(tidy), comics: null }
   }
-  await makeMusic(join(root, 'Music'), discs)
+  await makeMusic(join(root, 'Music'), discs, playable)
   const library = await openLibrary({ data: join(root, 'data'), before: '' })
   await library.setFolders([join(root, 'Music')])
   await library.refresh()

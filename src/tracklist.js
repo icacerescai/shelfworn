@@ -11,7 +11,7 @@ export const PRINT = { width: 12.46, height: 12.1 }
 export const onItsSide = ({ x, y }) => ({ x: (PRINT.width - PRINT.height) / 2 + y, y: (PRINT.height + PRINT.width) / 2 - x })
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} Row
- * @typedef {{ rows: Row[], size: number, first: number, more: number, heads: Row[], title: Row, artist: Row, high: number }} Layout `size` is the height of the letters' box; `first`, `more`: that of a song's first line and of each one after it; `heads`: where each disc's name goes, when there is more than one disc; `title`, `artist`: whose record it is, over the songs; `high`: all of it, which is more than the lid when it slides
+ * @typedef {{ rows: Row[], size: number, first: number, more: number, heads: Row[], title: Row, artist: Row, high: number, times?: number[] }} Layout `times`: how wide each song's length is, at the right of its first line; `size` is the height of the letters' box; `first`, `more`: that of a song's first line and of each one after it; `heads`: where each disc's name goes, when there is more than one disc; `title`, `artist`: whose record it is, over the songs; `high`: all of it, which is more than the lid when it slides
  */
 
 /**
@@ -139,12 +139,13 @@ export function foldsOf(high, wide, touch) {
 }
 
 /**
- * The line at a point, or -1. Only as far as its words go: the bare plastic is still the lid.
+ * The line at a point, or -1. Only where its words are, or how long it is: the bare plastic is still the lid.
  * @param {Layout} layout @param {number[]} lengths how far each line's words reach @param {{ x: number, y: number } | null} at
  */
-export function rowAt({ rows }, lengths, at) {
+export function rowAt({ rows, times = [] }, lengths, at) {
   if (!at) return -1
-  return rows.findIndex((r, i) => at.x > r.x - 0.3 && at.x < r.x + Math.min(r.width, lengths[i]) + 0.3 && at.y >= r.y && at.y < r.y + r.height)
+  const isOn = (/** @type {number} */ from, /** @type {number} */ to) => at.x > from - 0.3 && at.x < to + 0.3
+  return rows.findIndex((r, i) => (isOn(r.x, r.x + Math.min(r.width, lengths[i])) || (times[i] > 0 && isOn(r.x + r.width - times[i], r.x + r.width))) && at.y >= r.y && at.y < r.y + r.height)
 }
 
 /**
