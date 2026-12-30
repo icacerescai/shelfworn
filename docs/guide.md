@@ -164,7 +164,7 @@ The rest is in the menu: previous and next track, the lyrics, shuffle and the re
 
 A track that cannot play is crossed out, and the open case says why.
 
-**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. An EPUB without a cover gets one made for it. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Manga and novels can have cream paper. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
+**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. An EPUB without a cover gets one made for it. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
 
 **Which side you read from.** *Reading side*, in *Settings*, in *Reading*, says it for what you have not begun: *Automatic* (what the file or its folder says, and when neither does, Shelfworn asks), *Left to right* or *Right to left*. To change the one you are reading, use the arrow button of the reader's bar, or *Reading side* under *Type* in a text book. Shelfworn remembers it for the whole series. Taps, arrows, swipes, the gamepad and the page turn go with it.
 

@@ -10,7 +10,7 @@ const THERE = {
   general: ['language', 'unopened', 'left', 'folders', 'forgetUses'],
   appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
   sound: ['touches', 'opening', 'touchLevel'],
-  reading: ['side', 'light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],
+  reading: ['side', 'light', 'sound', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
   updates: ['updates'],
   support: ['support'],
@@ -102,7 +102,6 @@ test('each row says how it is, and asks the page for the change', () => {
     ['light', 0.1, 0.35, ['taste', 'light', 0.1]],
     ['sound', 0, 0.6, ['taste', 'sound', 0]],
     ['side', 'rtl', 'auto', ['side', 'rtl']],
-    ['cream', true, false, ['paper', true]],
     ['font', 'sans', 'serif', ['text', { font: 'sans' }]],
     ['margin', 'wide', 'medium', ['text', { margin: 'wide' }]],
     ['theme', 'dark', 'warm', ['text', { theme: 'dark' }]]

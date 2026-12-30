@@ -61,7 +61,7 @@ That catalogue has hardly any single stapled issues, and the margin for comics i
 
 Covers are matt with a fine grain on every book and manga, and of bare paper on every comic; nothing on them shines. They are lit as in a bright room with no lamp in it, so each colour is the one its file has, and the spine and the back have the colour of the front. The grain is for near: on the shelf it is as wide as a pixel, and is not drawn.
 
-Paper is as it was drawn. With cream paper, an option in Settings, under Reading, that is off at first, what is bare or black in manga and novels has a cream tone, in the hand and in the reader; colours are left alone, and comics never have it. With less movement asked for nothing bends. `?covers=stiff` leaves every cover as it was before, to compare.
+Paper is as it was drawn, in the hand and in the reader. With less movement asked for nothing bends. `?covers=stiff` leaves every cover as it was before, to compare.
 
 ## Checked
 
@@ -75,10 +75,10 @@ node tools/comics/rest.mjs [pc|phone]                     # covers that come aft
 node tools/comics/apart.mjs [pc|phone]                    # what would hold back the picture: volumes drawn by the page and not away from it, and programs made as one is taken out
 node tools/comics/looks.mjs <name> <folder> [phone|pc] [shelf|hand|open]  # pictures from the same places, in dist/paper
 node tools/comics/held.mjs [--seed 1] [--runs 40] [--lying] [--page folder] [--serial id]  # read and brought back to the hand, over and over: the volume is always seen
-node tools/comics/soft.mjs <stills|film|cost|same> [today|soft|cream|hard]  # covers that bend beside those that do not, on a clock of its own
+node tools/comics/soft.mjs <stills|film|cost|same> [today|soft|hard]  # covers that bend beside those that do not, on a clock of its own
 node tools/comics/print.mjs [--phone] [--only …] [--shots]  # how far the colours of a cover are from its file, on the shelf and in the hand, its back and its spine, and its grain
 node tools/comics/soft.mjs light soft --only comic,novel   # that the page keeps its light as the reader takes it from the volume
-node tools/comics/bound.mjs                             # the covers of a series said in the menu, at once and after the page is loaded again, and cream paper
+node tools/comics/bound.mjs                             # the covers of a series said in the menu, at once and after the page is loaded again
 node tools/comics/big.mjs                               # 43 volumes of 500 MB: how much of them is read
 node tools/comics/weight.mjs                            # 25 of 630 MB with real pages, and some that go wrong: what comes first, going on after being closed, and the memory. 1.4 GB of the disk while it runs
 node tools/comics/kept.mjs [pc|phone]                   # 90 volumes gone over and one read: how many stay on the card, with a ceiling, and whether any is seen without its cover
