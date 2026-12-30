@@ -19,7 +19,7 @@
     "android:web": "node android/web/build.mjs",
     "typecheck": "tsc -p .",
     "lint": "eslint .",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --import ./tools/own-folder.mjs --test \"test/*.test.mjs\"",
     "test:installer": "node tools/test-installer.mjs",
     "check": "npm run typecheck && npm run lint && npm test",
     "bench:weak": "node tools/weak.mjs",
@@ -58,6 +58,9 @@
   },
   "overrides": {
     "tar": "^8.1.10",
-    "semver@~7.7.3": "^7.8.6"
+    "semver@~7.7.3": "^7.8.6",
+    "minimatch@^9.0.3": "11.0.10",
+    "minimatch@^10.2.5": "11.0.10",
+    "@isaacs/nonrecursive-glob-match": "1.1.0"
   }
 }

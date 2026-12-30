@@ -7,7 +7,7 @@ Para Android, mirá [más abajo](#en-android). En una PC necesitás Windows 10 u
 1. [Descargá el instalador](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe) y abrilo.
 2. **El instalador no tiene firma**, así que Windows puede decir *«Windows protegió su PC»*. Elegí **Más información** y después **Ejecutar de todas formas** si confiás en la descarga.
 3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
-4. Muestra las carpetas donde encontró música. Marcá las tuyas, o tocá *Elegir una carpeta…* y elegí otra. Con un gamepad, *Explorar…* muestra la lista de unidades y carpetas. Con una carpeta alcanza: Shelfworn encuentra tu música, cómics y libros ahí, o podés agregar carpetas aparte. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marqués ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
+4. Pregunta dónde está tu colección. Tocá *Elegir una carpeta…*: con una alcanza. Shelfworn encuentra la música, los cómics y los libros que hay ahí, y dice cuánto hay de cada cosa. Después tocá *Ver la colección*, o agregá otra carpeta. Con un gamepad, el botón muestra una lista de unidades y carpetas. *Elegir una por una* deja una carpeta solo para música, para cómics o para libros, y ahí también podés escribir un lugar como `\\nas\music`. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marqués ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
 
 **Sin instalarlo:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) es el mismo Shelfworn en un solo archivo. Ponelo en una carpeta propia, o en un pendrive, y abrilo. La primera vez tarda unos segundos más, y desde un pendrive lento unos minutos. Lo que sabe queda en `Shelfworn-data`, al lado.
 
@@ -23,7 +23,7 @@ Necesitás Android 8 o posterior. Por ahora se probó en pocos teléfonos reales
 2. Si Android pregunta, permití que tu navegador instale apps, y volvé.
 3. Abrí Shelfworn y elegí una carpeta. Con una para tu música, cómics y libros alcanza. Lee solo las carpetas que elegís. Buscar cosas en internet viene apagado salvo que lo actives. Si lo activás, también usa datos móviles.
 
-Tocá una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Tocá el borde de abajo de la pantalla para traer los botones. Arrastrá con un dedo para recorrer el estante, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen. Los botones que alcanza una caja agrandada se van, y un toque en el borde de abajo la devuelve a su tamaño con todos ellos. En un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en *Ajustes*, en *Controles*. Para actualizar, abrí el archivo nuevo: tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
+Tocá una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Tocá el borde de abajo de la pantalla para traer los botones. Arrastrá con un dedo para recorrer el estante, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen. Los botones que alcanza una caja agrandada se van, y un toque en el borde de abajo la devuelve a su tamaño con todos ellos. En un teléfono en vertical la colección empieza un poco más chica. Arrastrá la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en *Ajustes*, en *Controles*. Desde la 0.5.2, Shelfworn te ofrece cada versión nueva y Android te pide que confirmes. Desde una anterior, abrí el archivo nuevo una vez. En los dos casos, tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
 
 **En una TV con Android** alcanza con el control remoto. Las flechas recorren el estante, OK saca un elemento, lo abre y reproduce o lee, y Atrás vuelve un paso. Con OK apretado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu colección.
 
@@ -41,10 +41,10 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
 | Sección | Qué tiene |
 | --- | --- |
-| **General** | El idioma, English o Español. *Carpetas de música*, con las búsquedas en internet, y *Carpetas de cómics y libros*. Los archivos que no se pudieron abrir, cuando hay. |
+| **General** | El idioma, English o Español. *¿Dónde está tu colección?*, con tus carpetas y las búsquedas en internet. *Actualizar*, ahí, vuelve a leer las carpetas. Los archivos que no se pudieron abrir, cuando hay. |
 | **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. *Fondo*: *Liso* o *Cuarto*, un cuarto fuera de foco detrás del estante que toma el color de la tapa que está adelante. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el celular saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Sonido** | *Efectos de sonido* sí o no, los de la apertura y los de moverse, y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
-| **Lectura** | La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tenés cómics o libros. |
+| **Lectura** | *Lado de lectura*, para lo que todavía no empezaste. La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tenés cómics o libros. |
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
 | **Actualizaciones** | *Buscar una versión nueva*, y *Buscar versiones nuevas una vez al día*, sí o no. |
 | **Apoyar** | Un enlace para apoyar Shelfworn. |
@@ -76,12 +76,12 @@ Elegí *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambiás cualquiera 
 
 **Dos estilos de caja**, en *Ajustes*, en *Apariencia*. *Translúcida* es la caja transparente, con la tapa impresa en el disco. *Clásica* es una caja de CD: la tapa es el librillo del frente y sus temas están impresos adentro; el disco lleva su propio arte oficial de CD si Cover Art Archive lo tiene — buscando también en otras ediciones en CD del mismo álbum cuando la edición encontrada no lo tiene, nunca vinilos, casetes ni DVD —, y si no es plateado liso (también en un álbum doble cuando no es seguro a qué disco pertenece una imagen). [Más sobre los aspectos](skins.md) (en inglés).
 
-**Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Tocá un disco o un tema de cualquiera, o cambiá de disco con L2/R2 (LT/RT) en un gamepad.
+**Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Tocá un disco o un tema de cualquiera, o, con un gamepad, bajá por la lista de temas hasta el segundo disco.
 
 ## Controles
 
 Todo se puede hacer con el teclado, el mouse o un gamepad. La misma lista está en *Ajustes*, en *Controles*, y `?` la muestra.
-Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, Re Pág y Av Pág, o la cruceta o palanca derecha del gamepad.
+Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, Re Pág y Av Pág, o la cruceta del gamepad.
 
 ### Teclado
 
@@ -128,24 +128,24 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 
 | Botón | Qué hace |
 | --- | --- |
-| Cruceta o palanca izquierda | Recorrer los discos (en Sueltos, en las dos direcciones); elegir temas, o moverse en la letra y el menú |
+| Cruceta o palanca izquierda | Moverse: por los discos (en Sueltos en las dos direcciones), los temas de una caja abierta, los versos al lado de una caja y el menú |
 | ✕ / A | Elegir |
-| ○ / B | Volver |
+| ○ / B | Cancelar o volver |
 | □ / X | Reproducir o pausar |
-| △ / Y | Mostrar u ocultar la letra |
-| L1 R1 / LB RB | Cambiar la vista, o la sección en *Ajustes* |
-| L2 R2 / LT RT | Tema anterior o siguiente; con una caja de dos discos abierta y el aleatorio en No, cambiar de CD |
-| Options / ≡ | Abrir el menú |
-| Create / View | Elegir un verso |
-| L3 R3 / botones de las palancas | Alejar, acercar |
-| Palanca derecha | Girar la caja; con zoom, mover la imagen |
+| Options / ≡ | Abrir el menú; en el lector, su barra |
+| L1 R1 / LB RB | Cambiar la vista; en *Ajustes*, la sección; al leer, la página |
+| L2 R2 / LT RT | Cambiar entre Todo, Música, Cómics y Libros; al leer, pasar páginas de corrido |
+| Palanca derecha, arriba y abajo | Volumen |
+| Palanca derecha, a los lados | Girar la caja o el tomo que sacaste |
+
+Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. El tamaño de la imagen está en *Ajustes*, en *Apariencia*, y en un lector *Acercar* es un botón de su barra. Un empujón en diagonal de la palanca derecha hace una sola cosa: la dirección que gana se mantiene hasta que la palanca descansa. △ / Y, Create / View y los botones de las palancas no hacen nada.
 
 ## Tus archivos y tu conexión
 
 - Lee tu música sin cambiarla, moverla ni renombrarla.
 - Lo que sabe de tus discos se guarda en `%LOCALAPPDATA%\Shelfworn`. Con el portable, `Shelfworn-Portable.exe`, está en `Shelfworn-data`, al lado de ese archivo, y se va si borrás esa carpeta. La próxima vez abre enseguida, y lee solo lo que cambió.
 
-**Qué busca en internet, si querés.** En una instalación nueva viene apagado hasta que lo actives en *Carpetas de música*; al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Entonces recorre toda la colección por su cuenta, y cada disco que agregues después: primero lo que estás mirando o escuchando, después los nombres y las tapas, después el arte de los discos y al final las letras. Les pregunta a [MusicBrainz](https://musicbrainz.org) y a [Cover Art Archive](https://coverartarchive.org) por los nombres de los temas, el año y la tapa que le falten a un disco, y por el arte impreso en cada CD, que se ve con el aspecto *Clásica* (consultando otras ediciones en CD del mismo grupo de lanzamientos de MusicBrainz si la edición encontrada no tiene uno). Va al ritmo que piden esos servicios, así que una colección de 45 álbumes lleva entre 10 y 25 minutos. Si no hay conexión, espera y sigue cuando la haya; si cerrás Shelfworn a la mitad, no se pierde nada. *Carpetas de música* dice cuánto falta. La política de privacidad describe lo que puede contener cada consulta. Usa la respuesta solo cuando está seguro de qué disco es. El mismo interruptor busca también letras, en [LRCLIB](https://lrclib.net), pero solo para un tema que no las tiene en su archivo ni en un .lrc al lado: dice el artista, el título, el álbum y la duración de ese tema. Las letras con tiempos andan como un .lrc. Nunca reemplaza lo que tenés, y no lo escribe en tus archivos. Podés apagarlo ahí mismo. [Privacidad](privacy.md). Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*.
+**Qué busca en internet, si querés.** En una instalación nueva viene apagado hasta que lo actives en *Ajustes*, en *General*, en *¿Dónde está tu colección?*; al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Entonces recorre toda la colección por su cuenta, y cada disco que agregues después: primero lo que estás mirando o escuchando, después los nombres y las tapas, después el arte de los discos y al final las letras. Les pregunta a [MusicBrainz](https://musicbrainz.org) y a [Cover Art Archive](https://coverartarchive.org) por los nombres de los temas, el año y la tapa que le falten a un disco, y por el arte impreso en cada CD, que se ve con el aspecto *Clásica* (consultando otras ediciones en CD del mismo grupo de lanzamientos de MusicBrainz si la edición encontrada no tiene uno). Va al ritmo que piden esos servicios, así que una colección de 45 álbumes lleva entre 10 y 25 minutos. Si no hay conexión, espera y sigue cuando la haya; si cerrás Shelfworn a la mitad, no se pierde nada. *Carpetas de música* dice cuánto falta. La política de privacidad describe lo que puede contener cada consulta. Usa la respuesta solo cuando está seguro de qué disco es. El mismo interruptor busca también letras, en [LRCLIB](https://lrclib.net), pero solo para un tema que no las tiene en su archivo ni en un .lrc al lado: dice el artista, el título, el álbum y la duración de ese tema. Las letras con tiempos andan como un .lrc. Nunca reemplaza lo que tenés, y no lo escribe en tus archivos. Podés apagarlo ahí mismo. [Privacidad](privacy.md). Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*.
 
 ## Qué reproduce
 
@@ -161,6 +161,8 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
 
 **Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los EPUB de texto se abren en un lector con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas, los PDF y los cómics se abren página por página con zoom, luz cálida y sonido del papel. Con un tomo en la mano, el menú permite decir si su serie tiene tapa blanda o dura. El manga y las novelas pueden tener papel crema. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
+
+**De qué lado se lee.** *Lado de lectura*, en *Ajustes*, en *Lectura*, lo dice para lo que todavía no empezaste: *Automático* (lo que dice el archivo o su carpeta, y cuando ninguno lo dice, Shelfworn pregunta), *De izquierda a derecha* o *De derecha a izquierda*. Para cambiar lo que estás leyendo, usá el botón de la flecha en la barra del lector, o *Lado de lectura* dentro de *Letra* en un libro de texto. Shelfworn lo recuerda para toda la serie. Los toques, las flechas, los deslizamientos, el gamepad y el giro de la página lo siguen.
 
 <details>
 <summary><b>Cómo sabe qué disco es cada uno</b></summary>

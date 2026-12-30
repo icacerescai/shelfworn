@@ -5,6 +5,7 @@
 //   node tools/signature-return.mjs
 import assert from 'node:assert/strict'
 import { openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { page, phone, port, wrong, close } = await openPhone({ discs: 2 })
 
@@ -29,7 +30,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#done:enabled')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await page.waitForFunction('window.cds?.begun && cds.shown()', { timeout: 60000 })
   await page.evaluateOnNewDocument(() => {

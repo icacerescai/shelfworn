@@ -39,15 +39,16 @@ const GREY = 0.025
 const WAYS = 36
 /** A mark of colour on a grey record is less than this much of it. */
 const LEAST = 0.015
+/** @typedef {{ hue: number, chroma: number, light: number }} Colour */
 /**
- * The hue most of a picture's colour is in, and how strong it is there. Null for a grey one.
- * @param {ArrayLike<number>} data RGBA @returns {{ hue: number, chroma: number } | null}
+ * The hues a picture's colour is in, how strong and how light it is there, and how much of it there is, from most to least. None for a grey one.
+ * @param {ArrayLike<number>} data RGBA @returns {(Colour & { much: number })[]}
  */
-export function hueOf(data) {
-  const ways = Array.from({ length: WAYS }, () => ({ n: 0, a: 0, b: 0, c: 0 }))
+function huesOf(data) {
+  const ways = Array.from({ length: WAYS }, () => ({ n: 0, a: 0, b: 0, c: 0, l: 0 }))
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 128) continue
-    const [, a, b] = toLab([data[i], data[i + 1], data[i + 2]])
+    const [l, a, b] = toLab([data[i], data[i + 1], data[i + 2]])
     const c = Math.hypot(a, b)
     if (c < GREY) continue
     const way = ways[Math.floor((Math.atan2(b, a) / (Math.PI * 2) + 1) * WAYS) % WAYS]
@@ -55,27 +56,66 @@ export function hueOf(data) {
     way.a += a * c
     way.b += b * c
     way.c += c
+    way.l += l
   }
   // With its two neighbours: one colour of a picture is seldom all in one.
-  const [best] = ways.map((_, i) => [-1, 0, 1].map((by) => ways[(i + by + WAYS) % WAYS]).reduce((p, q) => ({ n: p.n + q.n, a: p.a + q.a, b: p.b + q.b, c: p.c + q.c }))).sort((p, q) => q.c - p.c)
-  return best.n < (data.length / 4) * LEAST ? null : { hue: Math.atan2(best.b, best.a), chroma: Math.hypot(best.a, best.b) / best.c }
+  return ways.map((_, i) => [-1, 0, 1].map((by) => ways[(i + by + WAYS) % WAYS]).reduce((p, q) => ({ n: p.n + q.n, a: p.a + q.a, b: p.b + q.b, c: p.c + q.c, l: p.l + q.l })))
+    .filter(({ n }) => n >= (data.length / 4) * LEAST).sort((p, q) => q.c - p.c)
+    .map(({ n, a, b, c, l }) => ({ hue: Math.atan2(b, a), chroma: Math.hypot(a, b) / c, light: l / n, much: c }))
 }
+/** The least light of a hue with that much against a paper. @param {Rgb} paper as light @param {number} against @param {number} strong @param {number} hue @returns {Rgb} */
+function inkOn(paper, against, strong, hue) {
+  const lit = lightOf(paper)
+  let [lo, hi] = [PAPER, 1]
+  for (let n = 0; n < 20; n++) {
+    const mid = (lo + hi) / 2
+    if ((lightOf(shown(mid, strong, hue)) + 0.05) / (lit + 0.05) < against) lo = mid
+    else hi = mid
+  }
+  return shown(hi, strong, hue)
+}
+const file = (/** @type {Rgb} */ c) => /** @type {Rgb} */ (c.map(toFile))
 
 /** The paper and the inks for a record of that colour; with none they are greys. @param {{ hue: number, chroma: number } | null} colour @returns {Inks} */
 export function inksOf(colour) {
   const { hue, chroma } = colour ?? { hue: 0, chroma: 0 }
   const paper = shown(PAPER, Math.min(0.02, chroma * 0.18), hue)
-  const lit = lightOf(paper) * LIT
-  /** The least light with that much against the paper. @param {number} against @param {number} strong @returns {Rgb} */
-  const ink = (against, strong) => {
-    let [lo, hi] = [PAPER, 1]
-    for (let n = 0; n < 20; n++) {
-      const mid = (lo + hi) / 2
-      if ((lightOf(shown(mid, strong, hue)) + 0.05) / (lit + 0.05) < against) lo = mid
-      else hi = mid
-    }
-    return shown(hi, strong, hue)
-  }
-  const file = (/** @type {Rgb} */ c) => /** @type {Rgb} */ (c.map(toFile))
-  return { paper: file(paper), ink: file(ink(AGAINST.ink, Math.min(0.12, chroma * 0.95))), on: file(ink(AGAINST.on, Math.min(0.1, chroma * 0.75))), soft: file(ink(AGAINST.soft, Math.min(0.1, chroma * 0.8))) }
+  const lit = /** @type {Rgb} */ (paper.map((v) => v * LIT))
+  const ink = (/** @type {number} */ against, /** @type {number} */ strong) => file(inkOn(lit, against, strong, hue))
+  return { paper: file(paper), ink: ink(AGAINST.ink, Math.min(0.12, chroma * 0.95)), on: ink(AGAINST.on, Math.min(0.1, chroma * 0.75)), soft: ink(AGAINST.soft, Math.min(0.1, chroma * 0.8)) }
+}
+
+/** What the title and the artist have against the paper of a spine: on a shelf they are small, and seen through more plastic than the sheet. */
+const ON_SPINE = { title: 12.8, artist: 11.2 }
+/** How far round two hues are from one another. @param {number} a @param {number} b */
+const between = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+/** Another colour of a cover is at least this far round from its main one, and has this much of the weight of that one. */
+const APART = 0.9
+const BESIDE = 0.06
+/** Pale, a colour is nearly white: made dark it would be a brown or a slate that the cover has nowhere. */
+const pale = (/** @type {Colour} */ { chroma, light }) => chroma < 0.1 && light > 0.75
+/** Yellow and orange made dark are an olive. A cover that has a red or a brown too gives that. */
+const [RED, ORANGE, YELLOW] = [-0.4, 1.05, 2]
+/** The colour of a record: what its spine and its sheet are of, `main`, and the one of the artist's name on the spine. @param {ArrayLike<number>} data RGBA @returns {{ main: Colour, other: Colour }} */
+export function recordHues(data) {
+  const all = huesOf(data)
+  const enough = all.filter(({ much }) => much > all[0].much * BESIDE)
+  const first = all[0] ?? { hue: 0, chroma: 0, light: 0 }
+  let main = first
+  if (pale(main)) main = enough.find((one) => !pale(one) && one.chroma > main.chroma * 1.2) ?? { ...main, chroma: main.chroma * 0.2 }
+  if (main.hue > ORANGE && main.hue < YELLOW) main = enough.find(({ hue }) => hue > RED && hue < ORANGE) ?? main
+  // What it has most of is still on it, in the name of the artist.
+  return { main, other: main.hue === first.hue ? enough.find(({ hue }) => between(hue, main.hue) > APART) ?? main : first }
+}
+/**
+ * The spine, from the pixels of its cover. It is seen among others, so its dark paper has more of the colour than the sheet has, and
+ * is a little lighter for a light cover; the artist is in another colour of the cover, if it has one. A grey cover has greys.
+ * @param {ArrayLike<number>} data RGBA @returns {{ paper: Rgb, title: Rgb, artist: Rgb }}
+ */
+export function spineInks(data) {
+  const { main, other } = recordHues(data)
+  let light = 0
+  for (let i = 0; i < data.length; i += 4) light += toLab([data[i], data[i + 1], data[i + 2]])[0]
+  const paper = shown(0.21 + 0.1 * (light / (data.length / 4)), Math.min(0.1, main.chroma * 0.6), main.hue)
+  return { paper: file(paper), title: file(inkOn(paper, ON_SPINE.title, Math.min(0.06, main.chroma * 0.5), main.hue)), artist: file(inkOn(paper, ON_SPINE.artist, Math.min(0.13, other.chroma), other.hue)) }
 }

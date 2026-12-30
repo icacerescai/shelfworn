@@ -15,5 +15,8 @@ export async function fetch(what, how = {}) {
   return new Response(reply.body, { status: reply.status, headers: { 'content-type': reply.type ?? 'application/json', ...(reply.headers ?? {}) } })
 }
 
+// What reads the folders starts again with the page, and the screen of the collection has to know.
+Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, inPage: true } })
+
 /** The PC's server stops with its last window. Here there is none to stop. */
 export class EventSource {}

@@ -1,5 +1,6 @@
 // Headless capture script for tools/volume/trial.html using SwiftShader (NO GPU, one page at a time, low memory).
 // Serves repo files over 127.0.0.1 and writes PNG captures at 1280x720 and 360x800 into shots/volume/.
+import '../own-folder.mjs'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

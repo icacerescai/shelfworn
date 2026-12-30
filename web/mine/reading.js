@@ -1,49 +1,15 @@
 // What is only needed for a folder that is new here: its covers are hung as they are read, until there is a shelf to go to.
 import { ask } from '../../android/web/calls.js'
+import { createWall } from '../../src/wall.js'
 
 /** The page this is for. @type {{ say: (text: string) => void, fill: (text: string, what: Record<string, string | number>) => string, words: typeof import('./says.js').MINE.en, call: (url: string, how?: object) => Promise<any>, wall: HTMLElement, bar: HTMLElement, over: AbortSignal, wait: (ms: number) => Promise<unknown>, mark: (name: string) => void }} */
 let page
-const TILES = 40
 const SCREENFUL = 12 // things on the shelf: with these there is something to go in to
 const LONG = 6000 // milliseconds of reading: a collection that takes more is gone in to with the discs there are
-const SIDE = 180 // pixels
-/** @type {Set<string>} */
-const hung = new Set()
-/** @type {(() => Promise<void>)[]} */
-const toHang = []
-let hands = 0
-/** @param {Blob} blob */
-async function hang(blob) {
-  const image = await createImageBitmap(blob, { resizeWidth: SIDE, resizeQuality: 'medium' })
-  const tile = document.createElement('canvas')
-  ;[tile.width, tile.height] = [SIDE, Math.min(image.height, SIDE * 1.5)]
-  tile.getContext('2d')?.drawImage(image, 0, 0)
-  image.close()
-  page.wall.append(tile)
-}
-async function hangNext() {
-  if (hands >= 3) return
-  hands++
-  for (let next; (next = toHang.shift());) await next().catch(() => {})
-  hands--
-}
-/** @param {string} id @param {string} url */
-function cover(id, url) {
-  if (hung.has(id) || hung.size >= TILES) return
-  hung.add(id)
-  toHang.push(async () => {
-    const { status, body, type } = await ask(url, 'GET', '')
-    if (status !== 200) return
-    await hang(new Blob([body], { type }))
-    if (performance.getEntriesByName('first cover').length) return
-    requestAnimationFrame(() => page.mark('first cover'))
-  })
-  void hangNext()
-}
-/** The first covers, small, to be there at once the next time. */
-async function keepCovers() {
-  const tiles = [.../** @type {NodeListOf<HTMLCanvasElement>} */ (document.querySelectorAll('#wall canvas'))].slice(0, 40)
-  return Promise.all(tiles.map((c) => new Promise((/** @type {(b: Blob) => void} */ done) => c.toBlob((b) => b && done(b), 'image/webp', 0.8))))
+/** @param {string} url */
+async function read(url) {
+  const { status, body, type } = await ask(url, 'GET', '')
+  return status === 200 ? new Blob([body], { type }) : null
 }
 
 /**
@@ -51,12 +17,13 @@ async function keepCovers() {
  * later, but for discs it has a button that starts it again: so it waits for all the music, unless it is long, and not for the rest.
  * Covers go on being hung until `over`.
  * @param {typeof page} around
- * @returns {Promise<{ n: number, music: boolean, comics: boolean, why: 'none' | 'unread' | 'denied', covers: typeof keepCovers }>} `why`: with nothing, what happened
+ * @returns {Promise<{ n: number, music: boolean, comics: boolean, why: 'none' | 'unread' | 'denied', covers: () => Promise<Blob[]> }>} `why`: with nothing, what happened
  */
 export const follow = (around) => new Promise((done, failed) => {
   page = around
   const { say, fill, words, call, over, wait } = around
   const bar = /** @type {HTMLProgressElement} */ (around.bar)
+  const { cover, kept } = createWall(around.wall, read, () => requestAnimationFrame(() => page.mark('first cover')))
   let [discs, volumes] = [-1, -1]
   const from = performance.now()
   bar.hidden = false
@@ -78,7 +45,7 @@ export const follow = (around) => new Promise((done, failed) => {
       if (ready || (!looking && n >= SCREENFUL && discsAreIn)) {
         const shut = [...music.folders, ...comics.folders].some((f) => f.trouble === 'closed' || f.trouble === 'away')
         const some = music.total > 0 || comics.folders.some((/** @type {Record<string, number>} */ f) => f.broken || f.protected || f.tooLarge || f.cloud)
-        done({ n, music: Boolean(music.discs || (!ready && music.total)), comics: Boolean(comics.volumes || (!ready && comics.total)), why: shut ? 'denied' : some ? 'unread' : 'none', covers: keepCovers })
+        done({ n, music: Boolean(music.discs || (!ready && music.total)), comics: Boolean(comics.volumes || (!ready && comics.total)), why: shut ? 'denied' : some ? 'unread' : 'none', covers: kept })
       }
       if (ready) return page.mark('whole read')
       await wait(120)

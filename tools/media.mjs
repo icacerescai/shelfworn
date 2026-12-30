@@ -15,6 +15,7 @@ import { makeMusic, openApp, settled, wait } from './comics/app.mjs'
 import { COMICS, NOVELS, openPhone } from './made-phone.mjs'
 import { BOOKS, again, makeShelves } from './made-shelves.mjs'
 import { pretendCollection } from './pretend.mjs'
+import { addFolder } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { type: 'string' }, only: { type: 'string' } } })
 const gpu = Boolean(values.gpu)
@@ -128,16 +129,13 @@ async function addComics(app) {
   const { page } = app
   const at = hands(app, true)
   await at.settings('general')
-  await at.press('#settings [data-set=comicFolders]')
-  await at.press('#comics .choose')
-  await at.press('#comics > .row .main')
-  await page.waitForFunction(() => /\d+ volumes/.test(document.querySelector('#comics .says')?.textContent ?? ''), { timeout: 60000 })
-  if (await page.$eval('#comics', (e) => /** @type {HTMLDialogElement} */ (e).open)) await at.press('#comics > .row .main')
+  await at.press('#settings [data-set=folders]')
+  await addFolder(page)
   // Closing the panel starts a shelf transition asynchronously. Wait for it
   // before asking for Music, or that request can overtake the pending Comics.
   await page.waitForFunction(() => {
     const { cds } = /** @type {any} */ (window)
-    return !(/** @type {HTMLDialogElement} */ (document.getElementById('comics')).open) && cds.collection === 'comics' && !cds.state.then && cds.shown()
+    return !(/** @type {HTMLDialogElement} */ (document.getElementById('music')).open) && cds.collection === 'comics' && !cds.state.then && cds.shown()
   }, { timeout: 90000 })
 }
 
@@ -318,6 +316,11 @@ async function walkIn(phone, who) {
     if (phone) next(/** @type {string} */ (picks.shift()))
     await tap(selector)
   }
+  /** So many folders are in the list, and all of them were read. */
+  const read = async (/** @type {number} */ n) => {
+    await page.waitForFunction((n) => document.querySelectorAll('#folders li').length === n, { timeout: 30000 }, n)
+    await page.waitForSelector('#again[aria-disabled=false]', { timeout: 60000 })
+  }
   const begun = () => page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.shown(), { timeout: 90000 })
   /** A tap on what is in front, where it is drawn. */
   const front = async () => {
@@ -362,11 +365,13 @@ async function walkIn(phone, who) {
       await at.awake()
       await tap('#more')
       await tap('#menu .settings-row')
-      assert.equal(await page.$eval('#settings [data-set=comicFolders]', (e) => e.textContent), 'Add comics or books…')
+      assert.equal(await page.$eval('#settings [data-set=folders]', (e) => e.textContent), 'Where is your collection?')
       await at.shot('old-menu')
-      await tap('#settings [data-set=comicFolders]')
-      await choose('#comics .choose')
-      await tap('#comics > .row .main')
+      await tap('#settings [data-set=folders]')
+      await page.waitForSelector('#music[open] #choose:enabled')
+      await choose('#choose')
+      await read(2)
+      await tap('#done')
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 90000 })
     } else {
       await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled), { timeout: 30000 })
@@ -374,12 +379,17 @@ async function walkIn(phone, who) {
       await at.shot(`${who}-first-run`)
       await choose('#choose')
       if (who === 'three') {
-        await tap('#to-comics')
-        await choose('#comics .choose')
-        await choose('#comics .choose')
-        await tap('#comics > .row .main')
-        await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.collection === 'comics', { timeout: 90000 })
-      } else await tap('#done')
+        await read(1)
+        await choose('#choose')
+        await read(2)
+        await choose('#choose')
+        await read(3)
+        await tap('#done')
+        await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.collection === 'all', { timeout: 90000 })
+      } else {
+        await read(1)
+        await tap('#done')
+      }
       await begun()
       await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.skip())
       await wait(1000)

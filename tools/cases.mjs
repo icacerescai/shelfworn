@@ -109,7 +109,7 @@ async function open() {
       const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
       while (get('choose').disabled) await new Promise((then) => setTimeout(then, 50))
       get('choose').click()
-      while (get('done').disabled) await new Promise((then) => setTimeout(then, 50))
+      while (get('done').hidden || get('done').disabled) await new Promise((then) => setTimeout(then, 50))
       get('done').click()
     })
     return it

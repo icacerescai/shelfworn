@@ -321,6 +321,37 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     assert.equal(phone.videoState().solo, false)
     assert.equal(phone.videoState().soloSamples, 0)
 
+    // A shelf on a PC is drawn with the pixels of the level while it moves, and with all of them once it has stood still.
+    card = 'Test GPU'
+    const pc = await createStage(canvas, { light: () => false })
+    assert.equal(pc.resize({ sharp: 0.62, samples: 2 }), true)
+    assert.equal(pc.canRest(), true)
+    let wide = 0
+    let cases = 0
+    const shelf = (/** @type {number} */ x, /** @type {boolean} */ rests, /** @type {any[] | undefined} */ turned = undefined) => {
+      cases = 0
+      g.__STAGE_HOOKS.onRender = (/** @type {import('three').Scene} */ scene) => scene.traverse((o) => {
+        const m = /** @type {any} */ (/** @type {import('three').Mesh} */ (o).material)
+        if (m?.uniforms?.uSize) [wide, cases] = [m.uniforms.uSize.value.x, cases + 1]
+      })
+      pc.draw(moved(x), { ...view, rests }, turned)
+      delete g.__STAGE_HOOKS.onRender
+      return { wide, solo: pc.videoState().solo }
+    }
+    shelf(0, false)
+    assert.deepEqual(shelf(1, false), { wide: 794, solo: false }, 'it moves with the pixels of its level')
+    assert.deepEqual(shelf(1, true, []), { wide: 1280, solo: true }, 'and stands still with all of them, drawn whole though no disc turned')
+    assert.ok(cases > 0)
+    assert.equal(pc.light(), false, 'nothing more is asked for')
+    shelf(1, true, [])
+    assert.equal(cases, 0, 'when only discs turn, only they are drawn again')
+    assert.deepEqual(shelf(2, false), { wide: 794, solo: false }, 'it moves again as before')
+    assert.equal(pc.videoState().soloSamples, 0, 'and gives back what the still picture took')
+    pc.resize({ sharp: 1, samples: 8 })
+    assert.equal(pc.canRest(), false, 'at a fine level there is nothing to gain')
+    phone.resize({ sharp: 0.42, samples: 0, clear: true })
+    assert.equal(phone.canRest(), false, 'a phone keeps its memory')
+
     // Without a card Chrome never gives back what a canvas took before it changed its size: from the first volume in the hand on, it keeps one.
     for (const [name, sizes] of /** @type {const} */ ([['Test GPU', 3], ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)', 1]])) {
       card = name

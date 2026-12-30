@@ -113,7 +113,7 @@ try {
     await page.evaluate((n) => { /** @type {any} */ (window).testButtons[n].pressed = false }, i)
     await new Promise((resolve) => setTimeout(resolve, 150))
   }
-  await press(8)
+  await press(13)
   await press(13)
   await press(12)
   const selectedLine = await page.evaluate(() => [...document.querySelectorAll('#lyrics p')].indexOf(/** @type {HTMLParagraphElement} */ (document.activeElement)))

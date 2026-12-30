@@ -25,7 +25,7 @@ const en = {
   app_windows: 'Shelfworn for Windows', app_android: 'Shelfworn for Android',
   app: {
     closed: 'the browser does not let its folder be read',
-    searching: 'Choose a folder.', found_none: 'Choose a folder.', format: 'this browser cannot play {format}',
+    format: 'this browser cannot play {format}',
     folder_closed: 'The browser does not let it be read. Choose it again.', folder_gone: '{path} is not open in this tab. Its discs will not play', folder_shut: 'The browser does not let {path} be read'
   }
 }
@@ -55,7 +55,7 @@ const es = {
   app_windows: 'Shelfworn para Windows', app_android: 'Shelfworn para Android',
   app: {
     closed: 'el navegador no deja leer su carpeta',
-    searching: 'Elegí una carpeta.', found_none: 'Elegí una carpeta.', format: 'este navegador no puede reproducir {format}',
+    format: 'este navegador no puede reproducir {format}',
     folder_closed: 'El navegador no deja leerla. Elegila otra vez.', folder_gone: '{path} no está abierta en esta pestaña. Sus discos no suenan', folder_shut: 'El navegador no deja leer {path}'
   }
 }
