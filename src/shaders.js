@@ -872,7 +872,7 @@ void main() {
 const GRAIN = /* glsl */ `
 float grain() { return (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; }`
 
-/** Last pass: the edges of the picture go soft and milky, over a near-black room with a blue heart. */
+/** Last pass: the edges of the picture go soft and milky. A black room, the one of the site, has a blue heart; a ground with a colour of its own is left as it is. */
 export const FINISH = {
   vertexShader: FULL,
   fragmentShader: /* glsl */ `
@@ -922,9 +922,9 @@ void main() {
   col = mix(col, col * 0.85 + 0.05, mist * cover);
 #endif
   col = mix(uGround, col, uFade);
-  vec2 q = (whole * 0.5 + 0.5 - vec2(0.5, 0.54)) / vec2(0.42, 0.36);
 #ifndef LIGHT
-  col += vec3(0.00004, 0.00010, 0.0017) * exp(-dot(q, q) * 1.6);
+  vec2 q = (whole * 0.5 + 0.5 - vec2(0.5, 0.54)) / vec2(0.42, 0.36);
+  if (uGround == vec3(0.0)) col += vec3(0.00004, 0.00010, 0.0017) * exp(-dot(q, q) * 1.6);
 #endif
   gl_FragColor = vec4(toScreen(col) + grain(), 1.0);
 }`
