@@ -56,6 +56,13 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+      # The one that every `walk` opens, and that somebody signs and publishes.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Shelfworn-unchecked-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
       - uses: ./.github/actions/gradle-keep
         if: ${{ always() && steps.gradle.outputs.key }}
         with: { key: '${{ steps.gradle.outputs.key }}' }
@@ -159,8 +166,10 @@ jobs:
           retention-days: 14
 
   # The app itself, as people will have it but for the key, which is of this run only and goes nowhere: from the first folder,
-  # with many discs, and all that is heard, with a few. And put over the version people have.
+  # with many discs, and all that is heard, with a few. And put over the version people have. It is the one that `build` made:
+  # when each made its own, all asked for Gradle's libraries at once, and their servers refused some.
   walk:
+    needs: build
     if: ${{ !inputs.fine && !inputs.folder && !inputs.qa }}
     strategy:
       fail-fast: false
@@ -183,13 +192,8 @@ jobs:
         timeout-minutes: 6
         run: bash android/telephone.sh start
       - uses: ./.github/actions/ready
-      - uses: ./.github/actions/gradle
-      # Its lint is that of the job `build`, over the same files.
-      - name: Build
-        working-directory: android
-        run: ./gradlew --console=plain :app:assembleRelease -x lintVitalRelease
-      - name: What the APK for people is
-        run: node tools/android-apk.mjs android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: Shelfworn-unchecked-apk, path: made }
       - name: Wait for the telephone
         timeout-minutes: 8
         run: bash android/telephone.sh ready
@@ -200,11 +204,12 @@ jobs:
       - name: The app itself
         env: { PUBLISHED: '${{ steps.published.outputs.path }}' }
         run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
           key="$RUNNER_TEMP/throwaway.p12" pass=$(openssl rand -hex 16)
           "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storetype PKCS12 -storepass "$pass" -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
           apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           sign() { "$apksigner" sign --ks "$key" --ks-pass "pass:$pass" --out "$2" "$1"; }
-          sign android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/release.apk"
+          sign made/app-release-unsigned.apk "$RUNNER_TEMP/release.apk"
           # Android only puts an app over another with the same key: the published one gets the key of this run too.
           if [ ${{ matrix.part }} = update ]; then
             "$apksigner" verify --print-certs "$PUBLISHED"
@@ -216,14 +221,6 @@ jobs:
       - name: What the machine says, after a failure
         if: ${{ failure() }}
         run: bash android/telephone.sh why
-      # The very one that was opened here.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: matrix.part == 'shelf'
-        with:
-          name: Shelfworn-unchecked-apk
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:
