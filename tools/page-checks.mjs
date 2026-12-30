@@ -46,7 +46,9 @@ export const PARTS = {
   'rule-phone': [
     'node tools/look.mjs --only phone --shots shots/look',
     'node tools/look.mjs --only phone --letters 1.3 --scenes shelf,menu,settings,question,first',
-    'node tools/look.mjs --only phone --letters 2 --scenes shelf,menu,settings-appearance'
+    'node tools/look.mjs --only phone --letters 2 --scenes shelf,menu,settings-appearance',
+    // What is heard as somebody goes about the app: it is here because this part is short.
+    'node tools/touches.mjs'
   ],
   hand: [
     'node tools/scratch.mjs',
@@ -70,8 +72,8 @@ export const PARTS = {
     // The app for Android, in a browser: it is here because this part is short.
     'node tools/android.mjs --shots'
   ],
-  // A mouse, with the music in AIMP. And what there is to see while the shelf comes, which is here because this part is short.
-  mouse: ['node tools/try.mjs', 'node tools/covers-come.mjs'],
+  // A mouse, with the music in AIMP. And what there is to see while the shelf comes, with the signature over it: those are here because this part is short.
+  mouse: ['node tools/try.mjs', 'node tools/covers-come.mjs', 'node tools/signature.mjs'],
   // The window goes to another screen or loses its card, and a telephone comes from outside: the music goes on.
   // And a book opens where it was shut, and says so when it takes long: those are here because this part is short.
   away: [

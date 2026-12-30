@@ -67,7 +67,7 @@ try {
   await wait(1500)
   for (const [what, act] of /** @type {[string, () => Promise<unknown>][]} */ ([
     ['another view', () => page.keyboard.press('2')], ['another view, by its button', press('#views button:nth-child(3)')], ['another order', () => page.keyboard.press('s')],
-    ['the menu', press('#more')], ['closing the menu', () => page.keyboard.press('Escape')], ['the help', () => page.keyboard.type('?')], ['closing the help', () => page.keyboard.press('Escape')]
+    ['the menu', press('#more')], ['closing the menu', () => page.keyboard.press('Escape')], ['the help', () => page.keyboard.type('?')], ['closing the help', () => page.keyboard.type('?')] // Escape, in a window as narrow as this one, goes back to the list first
   ])) assert.equal((await after(act)).length, 1, what)
   step('putting it back, another view, another order, and the menu and the help are one sound each')
 
