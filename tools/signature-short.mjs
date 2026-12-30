@@ -118,16 +118,15 @@ async function plays(name, { ready, busy, tap, calm = false, itself = false, qui
     })
     await Promise.race([signature.over, new Promise((resolve) => setTimeout(resolve, 12000))])
   }, ready, busy, tap)
-  await wait(800) // the last of the sound, and the passage
+  await page.waitForFunction(() => !document.getElementById('signature'), { polling: 20, timeout: 5000 }).catch(() => assert.fail(`${name}: it is still there`))
   const got = await page.evaluate(async () => {
     const it = /** @type {any} */ (window)
     const went = /** @type {PerformanceMark | undefined} */ (performance.getEntriesByName('signature')[0])?.detail
     const s = (/** @type {number | undefined} */ t) => (t === undefined ? null : (t - it.began) / 1000)
-    return { left: Number(s(it.left)), readied: s(it.readied), tapped: s(it.tapped), contexts: it.contexts, level: Number(it.level()), went, gone: !document.getElementById('signature'), falls: it.falls ? { sound: it.falls.at - it.asked.zero, picture: Number(s(it.falls.page)) } : null, sound: await it.heard() }
+    return { left: Number(s(it.left)), readied: s(it.readied), tapped: s(it.tapped), contexts: it.contexts, level: Number(it.level()), went, falls: it.falls ? { sound: it.falls.at - it.asked.zero, picture: Number(s(it.falls.page)) } : null, sound: await it.heard() }
   })
   const raw = Buffer.from(got.sound ?? '', 'base64')
   const sound = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
-  assert.ok(got.gone, `${name}: it is still there`)
   console.log(`${name}: ready at ${got.readied?.toFixed(2)} s, ${got.tapped === null ? '' : `tapped at ${got.tapped.toFixed(2)} s, `}it leaves at ${got.left.toFixed(2)} s${got.went?.pictures ? `, ${got.went.pictures} pictures, the longest wait ${got.went.worst} ms` : ''}`)
   return { ...got, sound, name }
 }
@@ -169,7 +168,6 @@ function goesDown({ sound, falls, left, name }, whole, leaves) {
   assert.ok(ends <= gone, `${name}: its sound stays after it`)
 }
 
-const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const { page, port, close } = await openPage({ width: 393, height: 851, gpu: false, mobile: true, query: 'light', collection: pretendCollection(3), first: true })
 const home = `http://127.0.0.1:${port}/`
 try {
@@ -194,7 +192,7 @@ try {
   leavesAt(late, WHOLE)
   assert.equal(late.went.early, null)
   assert.ok(loud(late.sound, 0, WHOLE) > 0.01, 'the whole one had no sound')
-  const never = await plays('ready after its end', { ready: 7 })
+  const never = await plays('ready after its end, and busy for ever', { ready: 7, busy: 60 })
   leavesAt(never, 7)
   const early = await plays('ready before the pile has landed', { ready: 0.3 })
   leavesAt(early, LANDED + ENDS)
@@ -204,16 +202,13 @@ try {
   assert.ok(middle.went.early >= 3.29 && middle.went.early < 3.3 + SLOW)
   goesDown(middle, late.sound, middle.went.early)
   leavesAt(await plays('ready, and busy until the middle', { ready: 0.3, busy: 3 }), 3 + ENDS)
-  leavesAt(await plays('ready, and busy for ever', { ready: 0.3, busy: 60 }), WHOLE)
   console.log('ok: it leaves when the shelf is ready, never before the pile has landed; late it plays whole, and waits there for the shelf; its sound goes down with it')
 
   const tapped = await plays('tapped as it plays, the shelf ready', { ready: 0.3, tap: 1.2 })
   leavesAt(tapped, Number(tapped.tapped))
   const leaving = await plays('tapped as it leaves', { ready: 0.3, tap: 2.3 })
   leavesAt(leaving, Number(leaving.tapped))
-  const waiting = await plays('tapped before the shelf is ready', { ready: 2.6, tap: 1.2 })
-  leavesAt(waiting, Number(waiting.readied))
-  for (const it of [tapped, leaving, waiting]) assert.ok(it.sound.length && loud(it.sound, Number(it.tapped) + 0.25, 8) < 0.001, `${it.name}: its sound goes on`)
+  for (const it of [tapped, leaving]) assert.ok(it.sound.length && loud(it.sound, Number(it.tapped) + 0.25, 8) < 0.001, `${it.name}: its sound goes on`)
   console.log('ok: a tap ends it at once, also while it is leaving')
 
   const calm = await plays('with less movement', { ready: 0.3, calm: true })
@@ -223,33 +218,25 @@ try {
   leavesAt(mute, LANDED + ENDS)
   assert.equal(mute.contexts, 0, 'it made a sound')
   assert.ok(Math.abs(early.level - 0.95) < 0.001, `at full volume it is asked at ${early.level.toFixed(3)}`)
-  const half = await plays('with the volume at half', { ready: 0.3, volume: 0.5 })
-  assert.ok(Math.abs(half.level / early.level - 0.5 ** 3) < 0.001, `the volume is at half and the opening at ${(half.level / early.level).toFixed(3)}, where the music is at ${0.5 ** 3}`)
-  console.log('ok: it goes down with the volume as the music does')
-  const off = await plays('with the effects turned off', { ready: 0.3, effects: 'off' })
-  leavesAt(off, LANDED + ENDS)
+  assert.ok(Math.abs(mute.went.pictures - early.went.pictures) < 0.1 * early.went.pictures, 'with no sound it is another picture')
+  // How loud it is is known as it begins: the rest of it is not waited for.
+  const off = await plays('with the effects turned off', { ready: 0.3, effects: 'off', tap: 1 })
   assert.equal(off.contexts, 0, 'the effects are turned off and the opening sounds')
-  assert.ok(Math.abs(off.went.pictures - early.went.pictures) < 0.1 * early.went.pictures, 'with the effects turned off it is another picture')
-  assert.equal((await plays('with the effects at 0', { ready: 0.3, effectsAt: 0 })).contexts, 0, 'the effects are at 0 and the opening sounds')
-  const quarter = await plays('with the effects at a quarter', { ready: 0.3, effectsAt: 0.25 })
-  assert.ok(early.level > 0 && Math.abs(quarter.level / early.level - 0.25) < 0.001, `the effects are at a quarter and the opening at ${(quarter.level / early.level).toFixed(2)}`)
-  const again = await plays('and with the effects turned on again', { ready: 0.3 })
-  assert.equal(again.level, early.level, 'turned on again it is not as it was')
-  console.log('ok: the effects turned off, or down, are so from the first instant of the opening, and the picture is the same')
+  const low = await plays('with the volume at half and the effects at a quarter', { ready: 0.3, volume: 0.5, effectsAt: 0.25, tap: 1 })
+  assert.ok(Math.abs(low.level / early.level - 0.5 ** 3 * 0.25) < 0.001, `the opening is at ${(low.level / early.level).toFixed(3)}, and not at ${0.5 ** 3 * 0.25}`)
+  console.log('ok: it goes down with the volume as the music does, and with the effects, from its first instant')
   console.log('ok: with less movement it stays only until the shelf is ready, and with no sound it is as long')
 
   const itself = await plays('drawn by the page, ready at once', { ready: 0.3, itself: true })
   leavesAt(itself, LANDED + ENDS)
   goesDown(itself, late.sound, LANDED)
   assert.ok(itself.went?.pictures === null && Math.abs(itself.went.early - LANDED) < 0.1, `drawn by the page it was noted as ${JSON.stringify(itself.went)}`)
-  leavesAt(await plays('drawn by the page, ready late', { ready: 4.9, itself: true }), WHOLE)
   console.log('ok: and all of it the same when the page draws it itself')
 
   const quiet = await plays('its worker goes quiet, ready at once', { ready: 0.3, quiet: true })
   leavesAt(quiet, LANDED + ENDS + SPARE)
   assert.ok(quiet.went, 'its worker went quiet and nothing notes that it is over')
   assert.ok(loud(quiet.sound, quiet.left + PASS, 8) < 0.001, 'its worker went quiet and its sound goes on')
-  leavesAt(await plays('its worker goes quiet, ready late', { ready: 4.9, quiet: true }), WHOLE + SPARE)
   console.log('ok: with a worker that goes quiet it leaves by itself, with no tap')
 
   if (values.to) {

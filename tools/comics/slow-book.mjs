@@ -23,7 +23,7 @@ const wrong = []
 /** @param {boolean} phone */
 async function look(phone) {
   const where = phone ? 'telephone' : 'PC'
-  const app = await openApp({ phone, discs: 3, folders: [root] })
+  const app = await openApp({ phone, discs: 3, folders: [root], query: 'sharp=0.3' })
   const { page } = app
   const cdp = await page.createCDPSession()
   const is = (/** @type {boolean} */ good, /** @type {string} */ what, /** @type {unknown} */ said) => {
@@ -124,9 +124,7 @@ async function look(phone) {
         if (!this.loop) w.turned++
         return start.call(this, when, from)
       }
-      // What is opened away from the page takes so many milliseconds more to be asked for.
-      w.lag = 0
-      // And of its pages only so many are opened, however fast the machine, until all of them are let go.
+      // Of its pages only so many are opened, however fast the machine, until all of them are let go.
       w.few = Infinity
       /** @type {(() => void)[]} */
       const stay = []
@@ -135,7 +133,6 @@ async function look(phone) {
       Worker.prototype.postMessage = function (/** @type {any[]} */ ...what) {
         const send = () => postMessage.apply(this, /** @type {any} */ (what))
         if (what[0]?.job && what[0].data && w.few-- <= 0) stay.push(send)
-        else if (w.lag) clock(send, w.lag)
         else send()
       }
       // What the photographs of its pages are drawn from.
@@ -315,13 +312,13 @@ async function look(phone) {
     await act('back')
     await until("s.holds === 'hand' && s.out?.phase === 'held'")
     await wait(1200)
-    await page.evaluate(() => { /** @type {any} */ (window).lag = 8000 })
+    await page.evaluate(() => { /** @type {any} */ (window).few = 0 })
     await act('open')
     await until("s.out?.phase === 'open'")
     await wait(1500)
     const worn = { ...await said(), seen: await page.evaluate(() => Boolean(document.querySelector('.reader.open'))) }
     is(!worn.text && !worn.seen, 'once the volume is open at that page, it is not said over it', worn)
-    await page.evaluate(() => { /** @type {any} */ (window).lag = 0 })
+    await page.evaluate(() => /** @type {any} */ (window).all())
     await until("document.querySelector('.reader.open')")
     await act('back')
     await until("s.holds === 'hand' && s.out?.phase === 'held'")

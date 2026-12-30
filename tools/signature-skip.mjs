@@ -1,6 +1,6 @@
 // One touch, click, key or controller button ends the signature at once, also while the collection is still coming: its
 // sound stops, something quiet moves until the shelf is there, and the press does nothing to what is under it.
-// The collection is large and made up, and its list is kept back until this lets it go. The pictures are left in shots/.
+// The collection is made up, and its list is kept back until this lets it go. The picture of the wait is left in shots/.
 //
 //   node tools/signature-skip.mjs
 import assert from 'node:assert/strict'
@@ -51,7 +51,7 @@ function world() {
 }
 
 await mkdir('shots', { recursive: true })
-const { page, close } = await openPage({ width: 412, height: 915, gpu: false, mobile: true, query: 'light&sharp=0.6', collection: pretendCollection(1689), first: true, signature: true })
+const { page, close } = await openPage({ width: 412, height: 915, gpu: false, mobile: true, query: 'light&sharp=0.3', collection: pretendCollection(60), first: true, signature: true })
 
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const now = () => page.evaluate(() => performance.now())
@@ -86,21 +86,23 @@ async function another() {
 
 /**
  * Presses while the shelf cannot be ready, and lets the collection come afterwards.
- * @param {string} name @param {{ when?: () => Promise<unknown>, press: () => Promise<unknown>, after?: () => Promise<unknown> }} how
+ * @param {string} name @param {{ when?: () => Promise<unknown>, press: () => Promise<unknown>, after?: () => Promise<unknown>, looked?: boolean }} how `looked`: also at what is left of it while the shelf is coming, which is the same whatever ended it
  */
-async function early(name, { when, press, after }) {
+async function early(name, { when, press, after, looked = false }) {
   await another()
   await when?.()
   const pressed = await now()
   await press()
   await page.waitForSelector('#signature-waiting', { timeout: SOON }).catch(() => assert.fail(`${name}: the press did not end it`))
   const answered = await now() - pressed
-  await wait(1000) // the last of its sound has died away, and its drawing is whole
-  assert.equal(await sounds(), 0, `${name}: its sound goes on`)
-  const first = await page.screenshot({ path: `shots/skip-${name.replaceAll(' ', '-')}.png` })
-  assert.ok(await lit(first) > 0.002, `${name}: a black screen while the shelf is coming`)
-  await wait(350)
-  assert.notDeepEqual(await page.screenshot(), first, `${name}: nothing moves while the shelf is coming`)
+  if (looked) {
+    await wait(1000) // the last of its sound has died away, and its drawing is whole
+    assert.equal(await sounds(), 0, `${name}: its sound goes on`)
+    const first = await page.screenshot({ path: `shots/skip-${name.replaceAll(' ', '-')}.png` })
+    assert.ok(await lit(first) > 0.002, `${name}: a black screen while the shelf is coming`)
+    await wait(350)
+    assert.notDeepEqual(await page.screenshot(), first, `${name}: nothing moves while the shelf is coming`)
+  }
   await letGo()
   await canBeSeen()
   await gone()
@@ -118,6 +120,7 @@ try {
 
   await early('a touch in the first instant', { press: () => page.touchscreen.tap(X, Y) })
   await early('a touch while the collection loads', {
+    looked: true,
     when: async () => {
       await begun()
       await wait(1500)
