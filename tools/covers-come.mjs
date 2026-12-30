@@ -39,6 +39,7 @@ function world() {
   const say = BroadcastChannel.prototype.postMessage
   BroadcastChannel.prototype.postMessage = function (/** @type {any} */ said) {
     if (typeof said?.url === 'string') note(said.url)
+    if (/^\/api\/comics(\?|$)/.test(said?.url)) it.comicsAsked ??= performance.now()
     return say.call(this, said)
   }
   // What there is as the guide comes, in the same moment.
@@ -49,7 +50,7 @@ function world() {
   const kept = new Promise((resolve) => { it.letGo = () => resolve(null) })
   window.fetch = async (what, how) => {
     if ((what instanceof Request ? what.url : String(what)).includes('/models/')) {
-      it.listed = true // the stage is asked for once the list is there
+      it.listed ??= performance.now() // the stage is asked for once the list is there
       await kept
     }
     note(String(what))
@@ -228,6 +229,16 @@ async function mixed() {
     }
     ok(`${where}: ${JSON.stringify(got)}`)
   }
+  /** The list is there, with the volumes. When these take longer than the app waits for them it opens with the music, and only discs are hung: then it is opened once more. */
+  async function listed() {
+    for (let times = 0; times < 4; times++) {
+      if (times) await again(page, false)
+      await page.waitForFunction(() => !document.querySelector('#music[open]') && /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
+      const waited = await page.evaluate(() => { const w = /** @type {any} */ (window); return w.listed - w.comicsAsked })
+      assert.ok(waited > 0, 'the app did not ask for the comics')
+      if (waited < 2500) return
+    }
+  }
   try {
     await page.evaluateOnNewDocument(world)
     await movement(page, 'no-preference')
@@ -239,7 +250,7 @@ async function mixed() {
     await page.waitForSelector('#done:enabled', { timeout: 60000 })
     await has('everything behind the first panel', 34)
     await page.tap('#done')
-    await page.waitForFunction(() => !document.querySelector('#music[open]') && /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
+    await listed()
     // Those that were behind the panel, though a disc whose songs were not read yet was hung by another name.
     await has('everything on the way to the shelf', 34)
     // As the shelf leaves it in time.
@@ -261,7 +272,7 @@ async function mixed() {
       db.close()
     })
     await again(page, false)
-    await page.waitForFunction(() => /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
+    await listed()
     await has('everything another day', 34)
     // And the next day it is another wall: other covers, or the same in other places.
     const order = () => page.evaluate(() => /** @type {HTMLCanvasElement[]} */ ([...document.querySelectorAll('.wall canvas')]).map((e) => [e.height, ...(e.getContext('2d')?.getImageData(90, 90, 1, 1).data ?? [])].join()))
