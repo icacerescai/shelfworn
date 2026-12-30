@@ -418,6 +418,10 @@
   .text-reader-panel {
     max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 176px);
   }
+  /* Three choices beside their name, in Spanish too, down to 360 px. */
+  .text-reader-bar .group button {
+    padding: 0 8px;
+  }
   .text-reader-stage {
     padding: max(8px, var(--clear-top)) max(6px, var(--clear-right)) max(8px, var(--clear-bottom)) max(6px, var(--clear-left));
   }

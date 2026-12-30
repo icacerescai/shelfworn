@@ -24,6 +24,8 @@ const folders = [join(await makeComics(), 'Comics', 'Salt Lantern')] // three vo
  * @param {Kept} now @param {Kept} before
  */
 function same(now, before) {
+  // Where Settings is open is told as it opens and closes: it is of this moment, and not of the person.
+  for (const its of [now, before]) delete its.local['settings-at']
   assert.deepEqual({ local: { ...now.local, ...before.local }, kept: { ...now.kept, ...before.kept }, cookie: before.cookie }, { local: now.local, kept: now.kept, cookie: now.cookie }, 'something else that is kept was touched')
   assert.deepEqual(before.smalls.filter((key) => !now.smalls.includes(key)), [], 'a cover or a mark that is kept went')
 }
