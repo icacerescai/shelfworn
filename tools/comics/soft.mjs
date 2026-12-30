@@ -96,7 +96,7 @@ async function open(which) {
   // The phone page is opened by another way, that neither reads SHELFWORN_CARD nor waits for the fast card.
   const mine = process.env.SHELFWORN_CARD === 'integrated'
   if (phone && !mine) await waitForCard()
-  const app = await openApp({ phone, discs: 2, gpu: mine ? 'integrated' : what !== 'light', folders: [folder], query: `sharp=${what === 'light' ? 0.3 : 1}${which === 'today' ? '&covers=stiff' : ''}`, ...size })
+  const app = await openApp({ phone, discs: 2, gpu: mine ? 'integrated' : what !== 'light', folders: [folder], query: `sharp=1${which === 'today' ? '&covers=stiff' : ''}`, ...size })
   const { page } = app
   // A PC that asks for less movement, as those of the checks do, would have nothing to film.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
@@ -163,8 +163,7 @@ async function open(which) {
    * @param {string} name @param {number} slot @param {(moment: string) => Promise<unknown>} each
    */
   async function journey(name, slot, each) {
-    // Of its light only what goes from the volume to the reader is looked at: what comes before has the same time in a third of the moments.
-    const go = async (/** @type {string} */ moment, /** @type {number} */ times) => { for (let i = 0; i < times; i += what === 'light' && moment !== 'read' ? 3 : 1) await each(moment) }
+    const go = async (/** @type {string} */ moment, /** @type {number} */ times) => { for (let i = 0; i < times; i++) await each(moment) }
     await go('shelf', 8)
     await ev((slot) => /** @type {any} */ (window).cds.choose(slot), slot)
     await go('take', 62)
@@ -182,7 +181,6 @@ async function open(which) {
     await until((s) => (name === 'novel' ? s.reader : s.reader?.ready && s.reader.sharp), true)
     await wait(300)
     await go('read', 16)
-    if (what === 'light') return
     for (let k = 0; k < 2; k++) {
       await ev(() => /** @type {any} */ (window).cds.comics.reader().turn(1))
       await go('turn', 34)
@@ -237,7 +235,7 @@ if (what === 'film' || what === 'stills' || what === 'light') {
       const seen = {}
       let n = 0
       await it.journey(name, slots[name], async (moment) => {
-        await it.ev((ms) => /** @type {any} */ (window).tick(ms), (what === 'light' && !['open', 'read'].includes(moment) ? 3 : 1) * 1000 / 60)
+        await it.ev(() => /** @type {any} */ (window).tick(1000 / 60))
         const k = seen[moment] = (seen[moment] ?? 0) + 1
         if (what === 'light') {
           if ((moment !== 'open' || k < 44) && moment !== 'read') return
