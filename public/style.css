@@ -229,7 +229,7 @@ body.glass :is(#more, #help-button, #surprise, #close-up) svg { filter: drop-sha
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
 dialog, #note, #tutorial, #waits { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #help-button, #surprise, #menu .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
-:is(#views, #media, #first-languages, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #surprise, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip):is(:hover, :focus-visible, [aria-pressed="true"]) span { color: var(--bright); }
+:is(#views, #media, #first-languages, #menu .choice) button[aria-pressed="true"], :is(#views button, #close-up button, #fresh:not([disabled]), #more, #help-button, #surprise, #menu .choice button):is(:hover, :focus-visible), #menu :is(.row-action, .chip:not([aria-pressed="true"])):is(:hover, :focus-visible) span { color: var(--bright); }
 /* The block: the book of the logo, 7 degrees and 3.4 times as wide as high, over the beginning of the word. It says where one is and nothing else, and it is
    the mark there is least of, as it tires the eye: what is chosen says it with a full pill. All its rule is in docs/look.md, and tools/look.mjs keeps it. */
 :is(#views, #media, #menu .shows, #first-languages) button[aria-pressed="true"]::before, #settings .set-item[aria-current="page"] .row-title::before, .text-reader-toc .current::before {
@@ -318,7 +318,8 @@ body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:
 
 #menu .chip { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.5em 0.75em; font-size: 0.875em; color: var(--ash); background: rgb(var(--ink) / 0.07); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); }
 #menu .chip svg { width: 1em; height: 1em; }
-#menu .chip[aria-pressed="true"] { color: var(--night); font-weight: 640; background: var(--cream); box-shadow: none; }
+#menu .chip[aria-pressed="true"], #menu .chip[aria-pressed="true"] span { color: var(--night); }
+#menu .chip[aria-pressed="true"] { font-weight: 640; background: var(--cream); box-shadow: none; }
 
 #menu .round { flex: none; width: 2.5em; height: 2.5em; padding: 0; display: grid; place-items: center; margin-left: -0.25em; }
 #menu .round svg { width: 1.25em; height: 1.25em; }
