@@ -319,7 +319,7 @@ async function hangCovers() {
   for (const v of comics?.shelf ?? []) hangVolume(v)
   if (!music.discs || music.version === hung) return
   hung = music.version
-  for (const a of await fetch('/api/albums?n=all').then((r) => r.json())) if (a.hasCover) firstWall().cover(a.id, `/api/cover/${a.id}`)
+  for (const a of await fetch('/api/albums?n=all').then((r) => r.json())) if (a.hasCover) firstWall().cover(a.was ?? a.id, `/api/cover/${a.id}`) // once, though its name changes as its songs are read
 }
 
 /** Follows the reading until it ends. @param {number} mine @returns {Promise<boolean>} whether it did, and nothing else was asked meanwhile */

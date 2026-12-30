@@ -280,7 +280,7 @@ export function createMenu(opener, panel, page, settings) {
   let byKeys = false
   function open() {
     if (panel.open) return
-    byKeys = document.activeElement?.matches(':focus-visible') ?? false
+    byKeys = document.activeElement?.matches?.(':focus-visible') ?? false
     draw()
     content.scrollTop = 0
     panel.showModal()
@@ -428,7 +428,7 @@ export function createMenu(opener, panel, page, settings) {
     freshObserver?.disconnect()
     seeking = false
     const from = document.activeElement
-    if (!byKeys && from instanceof HTMLButtonElement) from.blur() // the next Space is for the disc, and it goes as the rest does, also when Escape closed what a click opened
+    if (!byKeys && from?.tagName === 'BUTTON') /** @type {HTMLElement} */ (from).blur() // the next Space is for the disc, and it goes as the rest does, also when Escape closed what a click opened
   })
 
   return {

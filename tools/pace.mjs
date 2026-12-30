@@ -25,7 +25,7 @@ try {
       const slow = f.flatMap((v, i) => (v > 25 ? [`#${i}:${v.toFixed(0)}`] : []))
       rows.push(`${name.padEnd(14)} ${String(f.length).padStart(4)} frames, median ${sorted[f.length >> 1]?.toFixed(1)} ms, over 25 ms: ${slow.join(' ') || 'none'}`)
     }
-    for (const v of ['wave', 'shelf', 'arc', 'skewed', 'shelf', 'wave']) await watch(`to ${v}`, () => cds.show(v), 1400)
+    for (const v of ['wave', 'shelf', 'skewed', 'shelf', 'wave']) await watch(`to ${v}`, () => cds.show(v), 1400)
     await watch('scroll 12', () => ((cds.state.goal += 12), cds.wake()), 1800)
     await watch('choose', () => cds.choose(cds.state.goal), 1600)
     await watch('open the lid', () => cds.toggleLid(), 1200)

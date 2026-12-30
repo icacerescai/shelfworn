@@ -6,19 +6,25 @@ On the PC, if another program briefly holds a folder while a large archive is un
 
 With discs, comics or books, the menu and the switch over the shelf show Music, Comics, Books, or All. A volume that landed on the wrong side can be moved between Comics and Books from the menu. Without comics or books nothing of this is there, and the shelf is drawn as before.
 
-A shelf with volumes on it shows each one once, and has two ends, until there are so many (72) that going round shows none twice. Discs by themselves go round always.
+The shelf goes round, whatever is on it and however few there are.
 
 ## Which way it is read
 
 The first of these that says so:
 
-1. What the person said, for the whole series, in the question, in the reader's bar or in the *Type* panel of a text book.
+1. What the person said, for the whole series, in the question, in the reader's bar or in the reading options of a text book.
 2. *Reading side*, in *Settings*, when it says one side. A series that was begun before it changed keeps the side it had.
 3. The file, in its ComicInfo.xml. One that says it is not manga says left to right; one that says nothing does not.
 4. A folder above it called Manga, or Comics or Cómics. One name with both, such as "Comic Manga", decides nothing.
 5. The person, asked once for the series when one of its volumes is taken out.
 
 The direction decides the side of the spine, so in Shelf a manga stands turned round, with its spine to the front.
+
+A first page wider than it is tall is the whole jacket. Its front is the half that the side says, when the person said it in 1 or 2. Until then the halves are compared with the covers of up to twelve other volumes of the series (`frontIsLeft` in `src/reading-side.js`), and the one that looks like them is the front. With fewer than six, or when both are as alike, it is as the volume is read.
+
+## In what order
+
+A series goes by its name, and in it by the number of each volume. ComicInfo.xml says both, or else the name of the file: `Lamp 02 - The Oil`, `Lamp - Vol. #2 - Cap. 011 - 021`, or `Chapter 2` in a folder called Lamp. A Roman number is one only after a word such as Part, Parte or Vol.: `Parte IX` comes after `Parte V`.
 
 ## What is read, and what is kept
 

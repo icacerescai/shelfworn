@@ -11,8 +11,8 @@ const phone = positionals.includes('phone')
 const PAIRS = /** @type {const} */ ([['dark', 'plain'], ['dark', 'room'], ['light', 'plain'], ['light', 'room']])
 const BOOK = phone ? 'Violet Hours' : 'Letters to a Bridge'
 const SCENES = /** @type {const} */ ([
-  { id: 'disc', medium: 'music', view: 'arc', name: 'Take One Out' }, { id: 'comic', medium: 'comics', view: 'crate', name: 'Rain on Pier Four' },
-  { id: 'book', medium: 'books', view: 'shelf', name: BOOK }, { id: 'open', medium: 'music', view: 'arc', name: 'Greenhouse' },
+  { id: 'disc', medium: 'music', view: 'crate', name: 'Take One Out' }, { id: 'comic', medium: 'comics', view: 'crate', name: 'Rain on Pier Four' },
+  { id: 'book', medium: 'books', view: 'shelf', name: BOOK }, { id: 'open', medium: 'music', view: 'crate', name: 'Greenhouse' },
   { id: 'hand', medium: 'books', view: 'shelf', name: BOOK }, { id: 'hand-comic', medium: 'comics', view: 'crate', name: 'Rain on Pier Four' },
   { id: 'reading', medium: 'books', view: 'shelf', name: BOOK }, { id: 'reading-comic', medium: 'comics', view: 'crate', name: 'Rain on Pier Four' }
 ])

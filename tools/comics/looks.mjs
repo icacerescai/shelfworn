@@ -49,7 +49,7 @@ for (const where of ['pc', 'phone'].filter((w) => on(w, ['phone', 'pc']))) {
     await settled(app)
 
     if (on('shelf', ['shelf', 'hand', 'open'])) {
-      for (const [collection, views] of /** @type {const} */ ([['comics', ['skewed', 'shelf', 'crate', 'floor', 'wave', 'arc']], ['all', ['shelf', 'skewed']]])) {
+      for (const [collection, views] of /** @type {const} */ ([['comics', ['skewed', 'shelf', 'crate', 'floor', 'wave']], ['all', ['shelf', 'skewed']]])) {
         await ev((/** @type {string} */ to) => /** @type {any} */ (window).cds.showCollection(to), collection)
         await wait(900)
         for (const view of views) {

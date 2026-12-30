@@ -103,7 +103,7 @@ Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, 
 | `G` | Elegir un verso: `↑` `↓` mueven, `Enter` salta ahí, `Esc` suelta |
 | `N` | Ir al disco que suena |
 | `Shift` + flechas | Girar la caja |
-| `1` a `6` | Cambiar la vista |
+| `1` a `5` | Cambiar la vista |
 | `S` | Orden siguiente |
 | `H` | Mostrar letras y años |
 | `+` `−` `0` | Acercar, alejar, tamaño normal |
@@ -162,7 +162,7 @@ El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
 
 **Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los EPUB de texto se abren en un lector con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas, los PDF y los cómics se abren página por página con zoom, luz cálida y sonido del papel. Con un tomo en la mano, el menú permite decir si su serie tiene tapa blanda o dura. El manga y las novelas pueden tener papel crema. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
 
-**De qué lado se lee.** *Lado de lectura*, en *Ajustes*, en *Lectura*, lo dice para lo que todavía no empezaste: *Automático* (lo que dice el archivo o su carpeta, y cuando ninguno lo dice, Shelfworn pregunta), *De izquierda a derecha* o *De derecha a izquierda*. Para cambiar lo que estás leyendo, usá el botón de la flecha en la barra del lector, o *Lado de lectura* dentro de *Letra* en un libro de texto. Shelfworn lo recuerda para toda la serie. Los toques, las flechas, los deslizamientos, el gamepad y el giro de la página lo siguen.
+**De qué lado se lee.** *Lado de lectura*, en *Ajustes*, en *Lectura*, lo dice para lo que todavía no empezaste: *Automático* (lo que dice el archivo o su carpeta, y cuando ninguno lo dice, Shelfworn pregunta), *De izquierda a derecha* o *De derecha a izquierda*. Para cambiar lo que estás leyendo, usá el botón de la flecha en la barra del lector, o *Lado de lectura* en las opciones de lectura (**Aa**) de un libro de texto. Shelfworn lo recuerda para toda la serie. Los toques, las flechas, los deslizamientos, el gamepad y el giro de la página lo siguen.
 
 <details>
 <summary><b>Cómo sabe qué disco es cada uno</b></summary>

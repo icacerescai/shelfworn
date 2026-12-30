@@ -115,7 +115,7 @@ async function sees(what, looks, rest) {
 try {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
   await page.evaluate(() => Object.assign(window, { same: true }))
-  await goTo(page, { medium: 'music', view: 'arc', name: 'Take One Out' })
+  await goTo(page, { medium: 'music', view: 'crate', name: 'Take One Out' })
   await wait(500)
   await sees('who never chose, in a light system', 'dark', { theme: 'dark', background: 'plain', kept: [null, null] })
   for (const [theme, background] of [['dark', 'plain'], ['dark', 'room'], ['light', 'room'], ['light', 'plain'], ['dark', 'plain']]) {
@@ -161,7 +161,7 @@ try {
   const system = (/** @type {string} */ value) => page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value }])
   noFlash('the system goes dark', await watch(() => system('dark'), 1200))
   await sees('the system is dark', 'dark', { theme: 'system' })
-  await goTo(page, { medium: 'comics', view: 'arc', name: 'Bloom Circuit' })
+  await goTo(page, { medium: 'comics', view: 'crate', name: 'Bloom Circuit' })
   await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.choose(cds.state.goal) })
   await wait(1600)
   await page.keyboard.press('Enter')

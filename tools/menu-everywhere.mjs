@@ -95,15 +95,20 @@ async function everywhere(where) {
     /** @param {string} name @param {boolean} [reading] */
     async function has(name, reading = false) {
       const was = await place(page)
-      let got = await button(page)
-      for (let i = 0; i < 4 && !got.there; i++) {
-        await bring(reading)
-        await wait(500)
-        got = await button(page)
+      const seen = async () => {
+        let got = await button(page)
+        for (let i = 0; i < 4 && !got.there; i++) {
+          await bring(reading)
+          await wait(500)
+          got = await button(page)
+        }
+        return got
       }
+      let got = await seen()
       assert.ok(got.there, `${where}, ${name}: there is no button of the menu: ${JSON.stringify(got)}`)
       assert.deepEqual([got.which, got.alone, got.row, got.over], [reading ? 'reader' : name === 'the shelf' ? 'more' : 'row-menu', true, true, false], `${where}, ${name}: it is not where it should: ${JSON.stringify(got)}`)
       await page.screenshot({ path: `${shots}/${where}-${name.replaceAll(' ', '-')}.png` })
+      got = await seen() // a slow picture is long enough for it to go by itself
       if (phone) await page.touchscreen.tap(got.x, got.y)
       else await page.mouse.click(got.x, got.y)
       await until("document.querySelector('#menu[open]')", `${name}: it does not open the menu`)
@@ -154,6 +159,7 @@ async function everywhere(where) {
       assert.equal((await button(page)).there, false, `${where}, ${kind}: a page turned by a key brings the button over it`)
       await has(`${kind} being read`, true)
       if (phone) await fits(kind)
+      await options(kind)
       if (!phone) await page.mouse.move(width * 0.2, height * 0.3) // on the bar, a mouse holds it
       await goes(`${kind} being read`)
       if (kind === 'a comic' ? !phone : phone) await settingsOver(kind)
@@ -179,15 +185,42 @@ async function everywhere(where) {
           const line = /** @type {HTMLElement} */ (document.querySelector('.reader-bar .reader-line, .text-reader-bar .reader-line'))
           const bar = /** @type {HTMLElement} */ (line.parentElement).getBoundingClientRect()
           const all = [...line.children].filter((e) => e.checkVisibility()).map((e) => ({ of: e.className || e.tagName, says: e.textContent, ...e.getBoundingClientRect().toJSON() }))
-          return { rows: new Set(all.map((r) => Math.round(r.y + r.height / 2))).size, out: all.filter((r) => r.left < bar.left || r.right > bar.right).map((r) => r.says || r.of) }
+          const names = [...line.children].filter((e) => e.tagName === 'BUTTON' && e.checkVisibility()).map((e) => e.ariaLabel || e.textContent)
+          return { names, rows: new Set(all.map((r) => Math.round(r.y + r.height / 2))).size, out: all.filter((r) => r.left < bar.left || r.right > bar.right).map((r) => r.says || r.of) }
         })
         await page.screenshot({ path: `${shots}/${where}-${kind.replaceAll(' ', '-')}-bar-${language}-${across}.png` })
-        assert.deepEqual(got, { rows: 2, out: [] }, `${where}, ${kind}: the bar at ${across} px in ${language}`)
+        const spanish = language === 'es'
+        const [{ names, ...room }, book] = [got, kind !== 'a comic']
+        assert.deepEqual(names.map((name) => name.split('. ')[0]), [
+          spanish ? 'Cerrar' : 'Close', book ? (spanish ? 'Capítulos' : 'Chapters') : names[1], spanish ? 'Opciones de lectura' : 'Reading options',
+          spanish ? 'Pausar la música' : 'Pause the music', spanish ? 'Menú' : 'Menu'
+        ], `${where}, ${kind}: what the bar has in ${language}`)
+        assert.deepEqual(room, { rows: 2, out: [] }, `${where}, ${kind}: the bar at ${across} px in ${language}`)
       }
       await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.speak('en'); cds.comics.speak() })
       await page.setViewport({ width, height, isMobile: true, hasTouch: true })
       await wait(500)
       ok(`${where}, ${kind}: the bar fits in both languages, down to 360 px`)
+    }
+    /** The button of the reading options: the same place, the same name and the same end of the panel in a comic and in a book. @param {string} kind */
+    async function options(kind) {
+      const got = await page.evaluate(() => {
+        const button = /** @type {HTMLButtonElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]'))
+        button.click()
+        const panel = /** @type {HTMLElement} */ ([...document.querySelectorAll('.reader-panel')].find((e) => e.checkVisibility()))
+        const { top, bottom } = panel.getBoundingClientRect()
+        return {
+          at: [...(button.parentElement?.children ?? [])].indexOf(button), hint: button.title, sign: button.textContent || button.querySelector('svg')?.tagName, title: panel.querySelector('h2')?.textContent,
+          lines: [...panel.querySelectorAll('label > span')].map((e) => e.textContent), inside: top >= 0 && bottom <= innerHeight
+        }
+      })
+      await wait(300)
+      await page.screenshot({ path: `${shots}/${where}-options-${kind.replaceAll(' ', '-')}.png` })
+      assert.deepEqual(got, { at: 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
+      // A choice is left with the focus on it: with the keys the next one is beside it.
+      if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.text-reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
+      await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]')).click())
+      ok(`${where}, ${kind}: the reading options are one button and one panel`)
     }
     /** From the page to Settings and back, a step for each Back, with what is changed there seen on the page. @param {string} kind */
     async function settingsOver(kind) {

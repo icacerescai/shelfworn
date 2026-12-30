@@ -40,7 +40,7 @@ Los libros EPUB están junto a ellos, con una tapa hecha para los que no la trae
 
 ## Seis maneras de ver tu estante
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-es-dark.svg"><img src="docs/readme/4-views-es-light.svg" width="100%" alt="CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Arco, Cajón y Sueltos."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/4-views-es-dark.svg"><img src="docs/readme/4-views-es-light.svg" width="100%" alt="CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Cajón y Sueltos."></picture>
 
 Teclas `1` a `6`, o los botones de abajo. Pasá entre Música, Cómics, Libros o Todo. Ordenalos por artista, álbum, año, serie, autor, último uso o más usado. Presioná `X` para poner en aleatorio un disco o toda tu música, o `R` (y el dado en pantalla) para sacar un disco, cómic o libro al azar. `−` muestra más elementos a la vez, y `0` vuelve al tamaño normal.
 

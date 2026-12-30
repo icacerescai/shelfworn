@@ -210,12 +210,14 @@ async function mixed() {
   })
   /** @param {string} where @param {number} discs how many of them there are at the least */
   async function has(where, discs) {
-    await page.waitForFunction((n) => /** @type {HTMLCanvasElement[]} */ ([...document.querySelectorAll('.wall canvas')]).filter((e) => e.height > e.width).length >= n, { polling: 50, timeout: 15000 }, VOLUMES)
-      .catch(async () => assert.fail(`${where}: comics and books are missing among the covers: ${JSON.stringify(await seen())}`))
-    await wait(500)
+    // Each comes when it is read, late on a slow machine.
+    await page.waitForFunction((volumes, discs) => {
+      const all = /** @type {HTMLCanvasElement[]} */ ([...document.querySelectorAll('.wall canvas')])
+      const tall = all.filter((e) => e.height > e.width).length
+      return tall === volumes && all.length - tall >= discs
+    }, { polling: 50, timeout: 15000 }, VOLUMES, discs)
+      .catch(async () => assert.fail(`${where}: of ${VOLUMES} volumes and at least ${discs} discs there are ${JSON.stringify(await seen())}`))
     const got = await seen()
-    assert.equal(got.volumes, VOLUMES, `${where}: ${JSON.stringify(got)}`)
-    assert.ok(got.covers - got.volumes >= discs, `${where}: the discs are gone from among them: ${JSON.stringify(got)}`)
     assert.ok(got.volumesInSight >= 2, `${where}: they are where nobody sees them: ${JSON.stringify(got)}`)
     for (const theme of ['light', 'dark']) {
       await page.evaluate((theme) => { if (theme === 'light') document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme }, theme)
@@ -236,8 +238,8 @@ async function mixed() {
     await has('everything behind the first panel', 34)
     await page.tap('#done')
     await page.waitForFunction(() => !document.querySelector('#music[open]') && /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
-    // A disc whose songs were not read yet was hung by another name, and its small copy is not found by this one.
-    await has('everything on the way to the shelf', 8)
+    // Those that were behind the panel, though a disc whose songs were not read yet was hung by another name.
+    await has('everything on the way to the shelf', 34)
     // As the shelf leaves it in time.
     await page.evaluate(() => /** @type {any} */ (window).letGo())
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { polling: 50, timeout: 60000 })

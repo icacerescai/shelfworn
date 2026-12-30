@@ -119,6 +119,15 @@ test('a disc keeps its ids whatever is known of it later', () => {
   assert.equal(buildModel([audio('Ana\\Uno\\01 - First.flac', { title: 'First', year: 1990 })])[0].id, id)
 })
 
+test('a disc says what it was called until its songs were read, for what was kept by that name', () => {
+  const [first] = buildModel([audio('Ana\\Uno\\1.flac'), image('Ana\\Uno\\cover.jpg')])
+  const [read] = buildModel([audio('Ana\\Uno\\1.flac', { artist: 'Anna', album: 'One' }), image('Ana\\Uno\\cover.jpg')])
+  assert.notEqual(read.id, first.id)
+  assert.equal(read.was, first.id)
+  assert.equal(first.was, undefined)
+  assert.equal(buildModel([audio('Ana\\Uno\\1.flac', { artist: 'Ana', album: 'Uno' })])[0].was, undefined, 'it was always called so')
+})
+
 test('the cover: the file named so, the one inside the music, or any there is', () => {
   const inside = { offset: 1, length: 2 }
   const cover = (/** @type {import('../server/library/model.mjs').FileRecord[]} */ ...files) => {

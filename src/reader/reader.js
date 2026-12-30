@@ -8,8 +8,10 @@ import { TASTES } from './light.js'
 import { createPages, roomFor } from './pages.js'
 import { clearDesk, createPainter, prepareDesk } from './paint.js'
 import { filled, icon } from '../parts.js'
+import { optionsButton, panelTitle, slider, tasteLines } from './options.js'
 import { onTheme } from '../theme.js'
 import { createPace } from './pace.js'
+import { createPlayButton } from './play-button.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST, stackFrameTime } from './stack.js'
 import { fill, WORDS } from './words.js'
@@ -768,6 +770,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       bar.place(firstOf(now()))
       was.root.replaceWith(bar.root)
     },
+    /** The music is another, or in another state. */
+    sings: () => bar.sing(),
     /** Whether what is looked at can be seen, or is said that it cannot be opened. */
     there: () => !first && seenNow().every((n) => pages.print(n) || pages.failed(n)),
     /** For the checks: what is going on. */
@@ -784,7 +788,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
  */
 function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, gone, tasted, barred, menu }) {
   const ICONS = {
-    ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13'
+    ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6'
   }
   const draw = (/** @type {keyof typeof ICONS} */ name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`
   /** With no drawing it says its word. @param {keyof typeof ICONS | null} icon @param {string} label @param {() => void} act */
@@ -798,18 +802,6 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     b.addEventListener('click', act)
     return b
   }
-  /** @param {string} label @param {number} most @param {number} value @param {(v: number) => void} act */
-  function slider(label, most, value, act) {
-    const s = document.createElement('input')
-    Object.assign(s, { type: 'range', min: 0, max: most, step: 1, ariaLabel: label })
-    s.value = String(value)
-    filled(s)
-    s.addEventListener('input', () => {
-      filled(s)
-      act(Number(s.value))
-    })
-    return s
-  }
   const root = document.createElement('div')
   root.className = 'reader-bar'
   root.setAttribute('role', 'toolbar')
@@ -820,16 +812,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   place.addEventListener('change', () => go(Number(place.value)))
   const said = document.createElement('span')
   said.className = 'reader-place'
-  const playing = music && button('play', words.play, () => {
-    music.toggle()
-    sing()
-  })
-  function sing() {
-    if (!music || !playing) return
-    const on = music.playing()
-    playing.innerHTML = draw(on ? 'pause' : 'play')
-    playing.ariaLabel = playing.title = `${on ? words.pause : words.play}. ${music.title()}`
-  }
+  const song = music && createPlayButton(music, words)
   /** The arrow goes where the reading does; a touch turns it round. */
   const direction = button('ltr', '', () => reads(!rtl))
   direction.className = 'reader-direction'
@@ -841,31 +824,13 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     place.dir = rtl ? 'rtl' : 'ltr'
   }
   read(rtl)
-  /** @type {(() => void)[]} */
-  const levels = []
   const tastes = document.createElement('div')
   tastes.className = 'reader-panel reader-tastes'
   tastes.hidden = true
-  for (const [which, label] of /** @type {[keyof Tastes, string][]} */ ([['light', words.light], ['sound', words.sound]])) {
-    const line = document.createElement('label')
-    const value = document.createElement('output')
-    const say = () => { value.textContent = mode[which] ? `${Math.round(mode[which] * 100)}${language === 'es' ? ' %' : '%'}` : words.off }
-    const s = slider(label, 20, mode[which] * 20, (v) => {
-      mode[which] = v / 20
-      say()
-      if (which === 'light') tasted(which)
-    })
-    if (which === 'sound') s.addEventListener('change', () => tasted(which))
-    say()
-    levels.push(() => {
-      s.value = String(mode[which] * 20)
-      filled(s)
-      say()
-    })
-    line.append(Object.assign(document.createElement('span'), { textContent: label }), s, value)
-    tastes.append(line)
-  }
-  const look = button(null, words.look, () => {
+  const its = tasteLines(mode, words, language, tasted)
+  tastes.append(panelTitle(words.look), ...its.lines)
+  const look = optionsButton(false, words.look)
+  look.addEventListener('click', () => {
     tastes.hidden = !tastes.hidden
     look.ariaExpanded = String(!tastes.hidden)
   })
@@ -875,7 +840,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   nearer.hidden = true
   const line = document.createElement('div')
   line.className = 'reader-line'
-  line.append(button(null, words.close, close), place, direction, ...(playing ? [playing] : []), look, nearer)
+  line.append(button(null, words.close, close), place, direction, look, ...(song ? [song.button] : []), nearer)
   if (menu) {
     const opens = button(null, '', menu)
     opens.className = 'reader-menu'
@@ -909,8 +874,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     barred(to)
     if (to) {
       nearer.hidden = !document.body.classList.contains('controller-connected')
-      show()
-      return sing()
+      return show()
     }
     clearTimeout(timer)
     gone()
@@ -924,7 +888,8 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     shown: () => shown,
     reads: read,
     /** They were changed from outside it. */
-    tastes: () => { for (const each of levels) each() },
+    tastes: its.tell,
+    sing: () => song?.sing(),
     come() {
       set(true)
       stay()
@@ -936,7 +901,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
       set(!shown)
       if (!shown) return
       stay()
-      if (byKey) (playing || look).focus()
+      if (byKey) (song?.button ?? look).focus()
     },
     /** @param {number} page */
     place(page) {

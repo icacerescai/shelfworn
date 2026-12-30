@@ -9,9 +9,9 @@ import { openPage } from './browser.mjs'
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' } } })
 const { page, close } = await openPage({ width: 1302, height: 882, gpu: Boolean(values.gpu), query: 'n=20' })
 try {
-  for (const view of ['skewed', 'wave', 'shelf', 'arc', 'close', 'open']) {
+  for (const view of ['skewed', 'wave', 'shelf', 'crate', 'close', 'open']) {
     const near = view === 'close' || view === 'open'
-    await page.evaluate((view) => /** @type {any} */ (window).cds.still({ view, since: 99 }), near ? 'arc' : view)
+    await page.evaluate((view) => /** @type {any} */ (window).cds.still({ view, since: 99 }), near ? 'crate' : view)
     await page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
     const out = await page.evaluate((near, open) => {
       const { cds } = /** @type {any} */ (window)

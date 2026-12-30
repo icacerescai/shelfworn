@@ -103,7 +103,7 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 | `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
 | `N` | Find the disc that is playing |
 | `Shift` + arrows | Turn the case |
-| `1` to `6` | Change the view |
+| `1` to `5` | Change the view |
 | `S` | Next order |
 | `H` | Show letters and years |
 | `+` `−` `0` | Zoom in, zoom out, normal size |
@@ -162,7 +162,7 @@ A track that cannot play is crossed out, and the open case says why.
 
 **Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Manga and novels can have cream paper. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
 
-**Which side you read from.** *Reading side*, in *Settings*, in *Reading*, says it for what you have not begun: *Automatic* (what the file or its folder says, and when neither does, Shelfworn asks), *Left to right* or *Right to left*. To change the one you are reading, use the arrow button of the reader's bar, or *Reading side* under *Type* in a text book. Shelfworn remembers it for the whole series. Taps, arrows, swipes, the gamepad and the page turn go with it.
+**Which side you read from.** *Reading side*, in *Settings*, in *Reading*, says it for what you have not begun: *Automatic* (what the file or its folder says, and when neither does, Shelfworn asks), *Left to right* or *Right to left*. To change the one you are reading, use the arrow button of the reader's bar, or *Reading side* in the reading options (**Aa**) of a text book. Shelfworn remembers it for the whole series. Taps, arrows, swipes, the gamepad and the page turn go with it.
 
 <details>
 <summary><b>How it knows which disc is which</b></summary>
