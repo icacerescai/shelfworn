@@ -29,22 +29,18 @@ try {
   await comicsCome(page, 'here', 2)
   await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
   await page.keyboard.press('Escape')
-  await settled(it)
+  // Until the music has gone, what is asked of the shelf is answered for it.
+  await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window), s = cds.comics.state(); return cds.collection === 'comics' && s.ready && !s.coming }, { timeout: 40000 })
   const mouse = async () => {
     await page.evaluate(() => void dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 300, pointerType: 'mouse', isPrimary: true })))
   }
   /** @param {string} name */
   const seen = async (name) => {
-    // It has come to rest when nothing is drawn for a while. Two pictures the same do not say so: where each takes long, they are the same one.
-    await page.evaluate(async () => {
-      const pictures = () => /** @type {any} */ (window).cds.stage.renderer.info.render.frame
-      const until = performance.now() + 30000
-      for (let last = pictures(), calm = 0; calm < 10;) {
-        if (performance.now() > until) throw new Error('it has not come to rest in 30 s')
-        await new Promise(requestAnimationFrame)
-        calm = pictures() === last ? calm + 1 : 0
-        last = pictures()
-      }
+    // Three seconds of its clock, by hand: by its pictures nobody knows that it has come to rest, for some come more than a second after the last one.
+    await page.evaluate(() => {
+      const { cds } = /** @type {any} */ (window)
+      cds.freeze(true)
+      for (let i = 0; i < 30; i++) cds.advance(0.1)
     })
     const png = await page.screenshot({ clip: { x: 340, y: 40, width: 600, height: 560 } })
     if (shots) await writeFile(join(shots, `${name}.png`), png)
@@ -60,6 +56,7 @@ try {
     const lit = await seen(`${what}-on`)
     await mouse()
     const after = await seen(`${what}-after`)
+    await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
     let [apart, other] = [0, 0]
     for (let i = 0; i < lit.length; i += 3) {
       const ratio = light(lit, i) / light(before, i)
