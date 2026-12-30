@@ -46,6 +46,13 @@ async function look(phone) {
     await until('window.cds.shown() && s.ready && !s.coming')
     await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items[0], 0) })
     await until("s.out?.phase === 'held'")
+    // One of them does not open the first time, and on the PC another is refused once, as by a server that is busy: they are asked for again.
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window), src = /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')), asked = window.fetch
+      Object.assign(w, { spoilt: 0, refused: 0 })
+      Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(/** @type {string} */ url) { src.set?.call(this, this.dataset.bookSrc?.endsWith('plain.png') && !w.spoilt++ ? 'data:image/png,no' : url) } })
+      window.fetch = (what, how) => (String(what).endsWith('light.webp') && !w.refused++ ? Promise.resolve(new Response('', { status: 503 })) : asked(what, how))
+    })
     await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
     await until("s.holds === 'reading'")
     await page.waitForFunction(() => document.querySelector('.text-reader-flow')?.textContent?.includes('Before it'), { timeout: 15000 })

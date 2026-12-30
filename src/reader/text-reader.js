@@ -582,24 +582,31 @@ export function openTextReader({
     savePlace()
   }
 
-  /** The chapter's pictures, three at a time and in their order. They are asked for with `fetch`, the one way that both the PC's server and the Android app answer. @param {number} mine which chapter asked for them */
-  async function showPictures(mine) {
-    const left = [...flow.querySelectorAll('img')].values()
+  /** The chapter's pictures, three at a time and in their order. They are asked for with `fetch`, the one way that both the PC's server and the Android app answer. One that does not come, as from a server that is busy, is asked for again after a while, and then once more. @param {number} mine which chapter asked for them @param {HTMLImageElement[]} [all] @param {number[]} [again] milliseconds to wait before each other time */
+  async function showPictures(mine, all = [...flow.querySelectorAll('img')], again = [1000, 5000]) {
+    const left = all.values()
+    /** @type {HTMLImageElement[]} */
+    const missed = []
     const some = async () => {
       for (const img of left) {
         try {
           const res = await fetch(img.dataset.bookSrc ?? '')
           const bytes = res.ok ? await res.blob() : null
           if (ended || mine !== asked) return
-          if (!bytes) continue // its other text stays in its place
-          await new Promise((done) => {
-            img.onload = img.onerror = done
+          if (!bytes) {
+            missed.push(img) // its other text stays in its place
+            continue
+          }
+          const opened = await new Promise((done) => {
+            img.onload = () => done(true)
+            img.onerror = () => done(false)
             pictures.push(img.src = URL.createObjectURL(bytes))
           })
           if (ended || mine !== asked) return
+          if (!opened) missed.push(img)
           classifyMonoImage(img)
           pictureCame()
-        } catch { /* the next ones may come */ }
+        } catch { missed.push(img) }
       }
     }
     arriving = true
@@ -609,6 +616,9 @@ export function openTextReader({
     layoutColumns()
     holdPlace()
     savePlace()
+    if (!missed.length || !again.length) return
+    await new Promise((done) => setTimeout(done, again[0]))
+    if (!ended && mine === asked) await showPictures(mine, missed, again.slice(1))
   }
 
   /** Makes room for the pictures that came, once for all those of a frame: a long chapter takes long to lay out. */
