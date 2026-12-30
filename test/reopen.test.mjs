@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createReopen } from '../src/reopen.js'
+import { createReopen, placeIn } from '../src/reopen.js'
 
 /** A phone's memory, and a page that starts on it. */
 function phone() {
@@ -54,4 +54,10 @@ test('shut and opened by the person, it counts anew', () => {
 
 test('what is not ours is let be', () => {
   for (const kept of ['', '{', '3', '{"id":4}']) assert.equal(createReopen({ returned: true, read: () => kept, write() {} }).start(), null)
+})
+
+test('Settings is found where it was, and nothing that is not a place of it is', () => {
+  assert.deepEqual(placeIn('{"id":"sound","top":40}'), { id: 'sound', top: 40 })
+  assert.deepEqual(placeIn('{"id":null,"top":0}'), { id: null, top: 0 }, 'the list of a telephone')
+  for (const not of ['', null, undefined, '{', '7', '{"id":3,"top":0}', '{"id":"sound"}']) assert.equal(placeIn(not), null)
 })

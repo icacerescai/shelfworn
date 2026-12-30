@@ -12,7 +12,7 @@ The shelf goes round, whatever is on it and however few there are.
 
 The first of these that says so:
 
-1. What the person said, for the whole series, in the question, in the reader's bar or in the *Type* panel of a text book.
+1. What the person said, for the whole series, in the question, in the reader's bar or in the reading options of a text book.
 2. *Reading side*, in *Settings*, when it says one side. A series that was begun before it changed keeps the side it had.
 3. The file, in its ComicInfo.xml. One that says it is not manga says left to right; one that says nothing does not.
 4. A folder above it called Manga, or Comics or Cómics. One name with both, such as "Comic Manga", decides nothing.

@@ -80,8 +80,11 @@ export function createSettings(panel, page) {
     return { name, hint, e: make('span', 'row-text', name, ...(row.hint ? [hint] : [])), draw(/** @type {At} */ at) {
       say(name, row.name(at))
       if (!row.hint) return
-      say(hint, row.hint(at))
-      hint.hidden = !hint.textContent
+      const says = row.hint(at)
+      // One that has no more to say leaves its room as it is: what a finger is on does not move from under it.
+      if (!says && hint.textContent && panel.open) hint.style.minHeight = `${hint.offsetHeight}px`
+      say(hint, says)
+      hint.hidden = !says && !hint.style.minHeight
     } }
   }
   /** What it does is for the page, and all of it is drawn again. @param {(at: At) => void} how */
@@ -289,9 +292,11 @@ export function createSettings(panel, page) {
     panel.classList.toggle('narrow', narrow.matches)
     panel.classList.toggle('listed', to === null)
     for (const [id, { e }] of places) e.hidden = id !== to
+    for (const hint of /** @type {NodeListOf<HTMLElement>} */ (pages.querySelectorAll('.row-sub[style]'))) hint.style.minHeight = ''
     draw()
     if (to === null) list.scrollTop = left.get(null) ?? 0
     else pages.scrollTop = way === 'out' ? left.get(to) ?? 0 : 0
+    placed()
     const deeper = narrow.matches || Boolean((to && places.get(to)?.from) || (from && places.get(from)?.from))
     panel.classList.remove('goes-in', 'goes-out')
     if (!way || !deeper) return
@@ -301,6 +306,13 @@ export function createSettings(panel, page) {
     if (way === 'in') back.focus({ preventScroll: true })
     else places.get(String(from))?.opener.focus({ preventScroll: true })
   }
+  const placed = () => { if (panel.open) page.placed?.({ id: here, top: Math.round((here === null ? list : pages).scrollTop) }) }
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let rolling
+  for (const e of [list, pages]) e.addEventListener('scroll', () => {
+    clearTimeout(rolling)
+    rolling = setTimeout(placed, 200)
+  }, { passive: true })
   /** One step back. @returns {boolean} whether there was one inside */
   function goBack() {
     const from = here === null ? null : places.get(here)?.from ?? null
@@ -321,6 +333,7 @@ export function createSettings(panel, page) {
   panel.addEventListener('close', () => {
     if (panel.open) return
     letGo(here)
+    page.placed?.(null)
     page.onSettings?.(null)
   })
   narrow.addEventListener('change', () => {
@@ -384,12 +397,13 @@ export function createSettings(panel, page) {
 
   return {
     panel,
-    /** At one of its sections, or at its beginning. @param {string} [section] */
-    open(section) {
+    /** At one of its sections, or at its beginning. @param {string} [section] @param {number} [top] how far it is rolled */
+    open(section, top = 0) {
       if (panel.open) return
       left.clear()
       panel.showModal()
-      go(section ?? first(), null)
+      go(section && places.has(section) ? section : first(), null)
+      if (top) this.scrolls().scrollTop = top
       page.onSettings?.(narrow.matches ? 'all' : 'some')
       if (isTouchOnly()) return void (/** @type {HTMLElement | null} */ (document.activeElement))?.blur()
       const to = here !== null && narrow.matches ? back : items.find(({ id, e }) => (here === null ? !e.hidden : id === here))?.e

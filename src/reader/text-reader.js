@@ -4,8 +4,9 @@
 import { paintText } from './text-picture.js'
 import { paperIn, TASTES } from './light.js'
 import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
-import { filled } from '../parts.js'
+import { filled, icon } from '../parts.js'
 import { NIGHT, onTheme } from '../theme.js'
+import { optionsButton, panelTitle, tasteLines } from './options.js'
 import { createPaper } from './paper.js'
 import { createPlayButton } from './play-button.js'
 import { bookAnchor, bookHtml } from './book-html.js'
@@ -30,17 +31,15 @@ const BAR_MS = 4500
 
 const READER_WORDS = {
   en: {
-    chapters: 'Chapters', typography: 'Type', close: 'Close',
-    light: 'Lamp', sound: 'Sound', loading: 'Opening…', failed: 'Could not open this chapter.',
-    back: '← Back', side: 'Reading side', zoom: 'Zoom',
+    chapters: 'Chapters',
+    loading: 'Opening…', failed: 'Could not open this chapter.', back: '← Back', side: 'Reading side',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Page ${p} of ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c} of ${n}`
   },
   es: {
-    chapters: 'Capítulos', typography: 'Letra', close: 'Cerrar',
-    light: 'Lámpara', sound: 'Sonido', loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.',
-    back: '← Volver', side: 'Lado de lectura', zoom: 'Acercar',
+    chapters: 'Capítulos',
+    loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.', back: '← Volver', side: 'Lado de lectura',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c} de ${n}`
@@ -144,12 +143,12 @@ export function textPageMetrics(viewportWidth, contentWidth, gap) {
  * @returns {ReturnType<typeof import('./reader.js').openReader>}
  */
 export function openTextReader({
-  into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {},
+  into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {}, barred = () => {}, menu = null,
   language = 'en', paper: lent = null, keep, turned = () => {}, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
   void styles().catch(() => {})
-  const w = READER_WORDS[language] ?? READER_WORDS.en
-  const says = TEXT_WORDS[language] ?? TEXT_WORDS.en
+  let w = READER_WORDS[language] ?? READER_WORDS.en
+  let says = TEXT_WORDS[language] ?? TEXT_WORDS.en
   const mode = { sound: tastes.sound, light: tastes.light }
   /** @type {TextTastes} */
   const textTastes = { ...DEFAULT_TEXT }
@@ -201,7 +200,7 @@ export function openTextReader({
   // Two things: the side the pages go to, which is for the person to say, and the way its letters are written, which is the file's.
   let rtl = Boolean(volume.rtl)
   let script = rtl
-  const reads = READS[language] ?? READS.en
+  let reads = READS[language] ?? READS.en
   let bookLang = ''
   let chaptersCount = 1
   let chapterIdx = 0
@@ -242,13 +241,16 @@ export function openTextReader({
   const typePanel = make('div', { className: 'reader-panel text-reader-panel', hidden: true })
 
   const slider = make('input', { type: 'range', min: '0', max: '0', step: '1', value: '0' })
-  const closeBtn = make('button', { type: 'button', textContent: w.close })
+  const closeBtn = make('button', { type: 'button', textContent: reads.close })
   const tocBtn = make('button', { type: 'button', textContent: w.chapters })
-  const typeBtn = make('button', { type: 'button', textContent: w.typography })
-  const song = music ? createPlayButton(music, READS[language]) : null
+  const typeBtn = optionsButton(true, reads.look)
+  /** What the button of the music says: another language changes it in its place. */
+  const playWords = { ...reads }
+  const song = music ? createPlayButton(music, playWords) : null
   // A finger and a mouse have the size of the letters: only a controller needs it here.
-  const zoomBtn = make('button', { type: 'button', textContent: w.zoom, hidden: true })
-  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(song ? [song.button] : []), zoomBtn)
+  const zoomBtn = make('button', { type: 'button', textContent: reads.zoom, hidden: true })
+  const menuBtn = menu ? make('button', { type: 'button', className: 'reader-menu', ariaLabel: reads.menu, title: reads.menu }, icon('menu')) : null
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(song ? [song.button] : []), zoomBtn, ...(menuBtn ? [menuBtn] : []))
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)
@@ -266,6 +268,7 @@ export function openTextReader({
   const showBar = (/** @type {boolean} */ on) => {
     barShown = on
     bar.classList.toggle('shown', on)
+    barred(on)
     if (on) {
       zoomBtn.hidden = !document.body.classList.contains('controller-connected')
       slider.max = String(Math.max(0, chaptersCount - 1))
@@ -285,7 +288,7 @@ export function openTextReader({
   }
 
   function buildTypePanel() {
-    typePanel.replaceChildren()
+    typePanel.replaceChildren(panelTitle(reads.look))
     // Letter size
     const minus = make('button', { type: 'button', textContent: 'A−' })
     const sizeOut = make('span', { textContent: `${textTastes.size} px` })
@@ -298,7 +301,11 @@ export function openTextReader({
       const group = make('div', { className: 'group' }, ...TEXT_CHOICES[key].map((option) => {
         const b = make('button', { type: 'button', textContent: says[option] })
         b.setAttribute('aria-pressed', String(textTastes[key] === option))
-        b.addEventListener('click', () => { Object.assign(textTastes, { [key]: option }); buildTypePanel(); saveTextTastes() })
+        b.addEventListener('click', () => {
+          Object.assign(textTastes, { [key]: option })
+          for (const other of group.children) other.setAttribute('aria-pressed', String(other === b)) // not made again: the focus is on it
+          saveTextTastes()
+        })
         return b
       }))
       typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: says[key] }), group))
@@ -315,16 +322,10 @@ export function openTextReader({
     })
     typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.side }), make('div', { className: 'group' }, ...sides)))
 
-    // Lamp light slider (shared with Shelfworn tastes)
-    const lightInput = make('input', { type: 'range', min: '0', max: '20', step: '1', value: String(Math.round(mode.light * 20)) })
-    filled(lightInput)
-    lightInput.addEventListener('input', () => {
-      filled(lightInput)
-      mode.light = Number(lightInput.value) / 20
-      applyTheme()
+    typePanel.append(...tasteLines(mode, reads, language, (which) => {
+      if (which === 'light') applyTheme()
       tasted({ ...mode })
-    })
-    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.light }), lightInput))
+    }).lines)
   }
 
   /** Read the other way from now on: the words stay, and all that has a side changes to the other one. @param {boolean} to */
@@ -805,6 +806,8 @@ export function openTextReader({
   let lastPadTime = 0
   let nextFan = 0
   let padTransform = ''
+  /** Whether the menu or Settings was over it: the press that closes them is not for the page. */
+  let under = false
   function barKey(/** @type {string} */ key) {
     const all = /** @type {HTMLElement[]} */ ([...bar.querySelectorAll('button, input')].filter((e) => e.getClientRects().length))
     const i = all.indexOf(/** @type {HTMLElement} */ (document.activeElement))
@@ -832,6 +835,8 @@ export function openTextReader({
     const pad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
     const { down: buttons, hit } = presses.read(pad)
     if (!pad) { padId = ''; repeater.reset(); lastPadTime = 0; nextFan = 0; return }
+    const covered = document.querySelector('dialog[open]') !== null
+    if (covered || under) { under = covered; repeater.reset(); lastPadTime = 0; return }
     if (pad.id !== padId) { repeater.reset(); padId = pad.id }
     const dt = Math.min(0.05, Math.max(0, (time - (lastPadTime || time)) / 1000))
     lastPadTime = time
@@ -846,7 +851,7 @@ export function openTextReader({
     if (hit(2)) music?.toggle()
     if (hit(4)) turn(rtl ? 1 : -1)
     if (hit(5)) turn(rtl ? -1 : 1)
-    if (hit(9)) togglePadBar()
+    if (hit(9) && !(menu && barShown)) togglePadBar() // the next one is for the menu, where there is one
     const push = (rtl ? -1 : 1) * ((pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0))
     if (Math.abs(push) > 0.08 && time >= nextFan) {
       turn(Math.sign(push))
@@ -869,6 +874,7 @@ export function openTextReader({
     closer.twice(innerWidth / 2, innerHeight / 2)
   })
   closeBtn.addEventListener('click', shut)
+  menuBtn?.addEventListener('click', () => menu?.())
   /** One of the two panels, or none. @param {HTMLElement | null} panel */
   const openPanel = (panel) => {
     for (const [button, its] of /** @type {const} */ ([[tocBtn, tocPanel], [typeBtn, typePanel]])) {
@@ -925,7 +931,7 @@ export function openTextReader({
   }, { passive: false })
 
   on(window, 'keydown', (e) => {
-    if (e.altKey || e.metaKey || e.ctrlKey) return
+    if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('dialog[open]')) return
     if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') {
       e.preventDefault()
       if (barShown) showBar(false)
@@ -1010,6 +1016,29 @@ export function openTextReader({
     close: shut,
     end,
     wake: () => {},
+    /** Changed from outside it: in Settings, over the page. @param {'light' | 'sound'} which @param {number} level */
+    taste(which, level) {
+      mode[which] = level
+      buildTypePanel()
+      applyTheme()
+    },
+    /** @param {Partial<TextTastes>} change */
+    text(change) {
+      Object.assign(textTastes, change)
+      buildTypePanel()
+      applyStyle()
+    },
+    /** @param {'en' | 'es'} to */
+    speak(to) {
+      ;[w, says, reads] = [READER_WORDS[to], TEXT_WORDS[to], READS[to]]
+      for (const [e, text] of /** @type {const} */ ([[backBtn, w.back], [closeBtn, reads.close], [tocBtn, w.chapters], [zoomBtn, reads.zoom]])) e.textContent = text
+      typeBtn.ariaLabel = typeBtn.title = reads.look
+      if (menuBtn) menuBtn.ariaLabel = menuBtn.title = reads.menu
+      Object.assign(playWords, reads)
+      song?.sing()
+      buildTypePanel()
+      updateFooter()
+    },
     sings: () => song?.sing(),
     back: () => (barShown ? showBar(false) : shut()),
     state: () => ({ place: chapterIdx, page: pageInChapter, last: pagesInChapter - 1, seen: [pageInChapter], openings: pagesInChapter, two: isSpread, drawn: 1, blank: 0, fanning: false, asks: false, moves: false, doing: 'idle', turned: pageInChapter, edge: null, ...closer.now, rtl, bar: barShown, sound: paper.state(), memory: { sharp: 0, small: 0, pixels: 0 }, sharp: true, ready: true, bounds: { left: 0, right: innerWidth, top: 0, bottom: innerHeight } })
