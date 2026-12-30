@@ -23,6 +23,13 @@ export async function plugPad(page, id) {
   }, id)
 }
 
+/** Waits until the page has read the pad again, as it is now: a push held for a time of its own is missed when a picture takes longer. @param {import('puppeteer-core').Page} page */
+export async function readPad(page) {
+  const read = await page.evaluate(() => /** @type {any} */ (window).padPolls)
+  // A reading asks more than once: this many are at least one whole reading.
+  await page.waitForFunction((read) => /** @type {any} */ (window).padPolls > read + 3, { timeout: 30000 }, read)
+}
+
 /** Takes it away, and waits until the page has read that there is none. @param {import('puppeteer-core').Page} page */
 export async function unplugPad(page) {
   const read = await page.evaluate(() => {
