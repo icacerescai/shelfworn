@@ -76,6 +76,16 @@ const behind = (page) => page.evaluateOnNewDocument((found) => {
   w.shelfworn = { version: '0.0.1', build: null, quit() {}, updates: { listen(/** @type {any} */ hear) { w.hearUpdate = hear }, ask: async (/** @type {string} */ what) => (what === 'skip' ? { ...found, ask: false } : { at: 'idle', daily: true }) } }
 }, FOUND)
 
+/** Another collection, and all of it there. It goes dark first, and that takes from half a second to some on a busy PC. @param {import('puppeteer-core').Page} page @param {'all' | 'music'} to */
+async function collection(page, to) {
+  await page.waitForFunction((to) => {
+    const { cds } = /** @type {any} */ (window)
+    cds.showCollection(to)
+    const row = cds.rows.row()
+    return row.length > 0 && !cds.state.then && !cds.state.chosen && row.some((/** @type {any} */ i) => i.volume) === (to === 'all')
+  }, { timeout: 60000, polling: 100 }, to)
+}
+
 /** A volume to the hand from its own place in the row, as when it is pressed. Runs in the page. @param {string} title */
 function take(title) {
   const { cds } = /** @type {any} */ (window)
@@ -103,8 +113,8 @@ async function around(way) {
       if (finger) for (const [side, px] of [['top', 32], ['bottom', 24]]) document.documentElement.style.setProperty(`--android-inset-${side}`, `${px}px`)
       cds.speak(lang)
       cds.tutorial.skip()
-      cds.showCollection('all')
     }, values.lang ?? 'es', finger)
+    await collection(page, 'all')
     await wait(900)
     await settled(app)
 
@@ -175,7 +185,7 @@ async function around(way) {
       await wait(450)
       await look('pad-menu')
       await cds('cds.menu.close()')
-      await cds("cds.showCollection('music')")
+      await collection(page, 'music')
       await wait(400)
       await cds('cds.choose(1)')
       await wait(1800)
@@ -184,7 +194,7 @@ async function around(way) {
       await page.evaluate(() => { const e = document.getElementById('disc-pad-hint'); if (e) e.hidden = true })
       await cds('cds.leave()')
       await wait(1200)
-      await cds("cds.showCollection('all')")
+      await collection(page, 'all')
       await wait(500)
       await pad(false)
     }
@@ -268,18 +278,19 @@ async function around(way) {
 
     // --- A disc in the hand, a comic and a book ---
     if (asked('disc')) {
-      await cds("cds.showCollection('music')")
+      await collection(page, 'music')
       await wait(400)
       await cds('cds.choose(1)')
       await wait(1800)
       await look('disc', come)
       await cds('cds.leave()')
       await wait(1200)
-      await cds("cds.showCollection('all')")
+      await collection(page, 'all')
       await wait(500)
     }
     for (const [what, title] of [['comic', 'Salt Lantern'], ['book', 'Orchard']]) {
       if (!asked(what)) continue
+      await page.waitForFunction(() => !(/** @type {any} */ (window).cds.comics.state().holds), { timeout: 40000 }) // the one before is in its place
       await page.evaluate(take, title)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
       await wait(500)
@@ -408,7 +419,7 @@ async function android() {
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.some((/** @type {any} */ i) => i.volume.series === 'Paper Boats'), { timeout: 60000 })
     await cds('cds.settings.close()')
     await wait(500)
-    await cds("cds.showCollection('all')")
+    await collection(page, 'all')
     await page.waitForFunction(() => /** @type {any} */ (window).cds.rows.row().some((/** @type {any} */ i) => i.volume?.series === 'Paper Boats'), { timeout: 30000 })
     await page.evaluate(take, 'Paper Boats')
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
