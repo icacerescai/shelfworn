@@ -19,7 +19,7 @@ import { writeFolder } from './folders.mjs'
 
 const what = process.argv[2]
 assert.ok(what === 'portable' || what === 'setup', 'portable or setup?')
-const [OLD, NEW] = ['0.5.1', '9.9.9']
+const [OLD, NEW] = ['0.5.2', '9.9.9']
 const PORT = 47890
 const step = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))

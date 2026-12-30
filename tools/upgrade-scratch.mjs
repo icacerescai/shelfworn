@@ -10,6 +10,7 @@ import { aroundDisc, discNow } from './hand.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { zipOf } from './reader/zip.mjs'
 import { writeFolder } from './folders.mjs'
+import { opensWhereLeft, readSome, writeReading } from './update-reading.mjs'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'only on a disposable GitHub Actions runner')
 assert.ok(process.env.LOCALAPPDATA && process.env.RUNNER_TEMP)
@@ -19,9 +20,12 @@ const music = join(process.env.RUNNER_TEMP, 'shelfworn-upgrade-music')
 const data = join(process.env.LOCALAPPDATA, 'Shelfworn')
 const snapshot = join(process.env.RUNNER_TEMP, 'shelfworn-songs.json')
 const seconds = 20
-/** 0.5 is the first of them with comics: their folder, apart from the music's, and how worn things look. And a disc whose cover is inside its song. */
+/** 0.5 is the first of them with comics: their folder, apart from the music's, how worn things look, and what was listened to. And a disc whose cover is inside its song. */
 const comics = join(process.env.RUNNER_TEMP, 'shelfworn-upgrade-comics')
-const withComics = phase === 'before' ? from.startsWith('0.5.') : 'comics' in JSON.parse(await readFile(snapshot, 'utf8'))
+const was = phase === 'after' ? JSON.parse(await readFile(snapshot, 'utf8')) : null
+const withComics = was ? 'comics' in was : from.startsWith('0.5.')
+/** And from 0.5.1 on there are books. */
+const withBooks = was ? 'reading' in was : withComics && from !== '0.5.0'
 if (phase === 'before') {
   await mkdir(join(music, 'Album'), { recursive: true })
   await writeFile(join(music, 'Album', '01 First.wav'), wavFile(seconds, 220, 48000))
@@ -31,11 +35,14 @@ if (phase === 'before') {
     await mkdir(comics, { recursive: true })
     await mkdir(join(music, 'Covered'), { recursive: true })
     await writeFile(join(music, 'Covered', '01.flac'), flacFile({ title: 'Covered', artist: 'Upgrade Cover', album: 'Covered', number: 1, year: 2001, picture: page }))
-    await writeFile(join(comics, 'Made Up 01.cbz'), zipOf([['001.jpg', page], ['002.jpg', page], ['003.jpg', page]]))
+    if (withBooks) await writeReading(comics)
+    else await writeFile(join(comics, 'Made Up 01.cbz'), zipOf([['001.jpg', page], ['002.jpg', page], ['003.jpg', page]]))
   }
 }
 const app = await openProgram({ program, flags: ['--disable-gpu', '--enable-unsafe-swiftshader'] })
 const { page } = app
+/** @type {import('./update-reading.mjs').Run} */
+const inPage = (what, ...args) => page.evaluate(/** @type {any} */ (what), ...args)
 let album = ''
 /** The comics' folders and what is in them, once they are read, and how worn things are. */
 async function comicsRead() {
@@ -84,9 +91,15 @@ try {
     const covered = await cover()
     assert.ok(covered.hasCover && covered.ok && covered.bytes > 0, `the cover inside the song: ${JSON.stringify(covered)}`)
     assert.deepEqual(await cover(), covered)
-    Object.assign(songs, { comics: shelf, covered })
+    const listened = await page.evaluate((id, first) => {
+      const { uses } = /** @type {any} */ (window).cds
+      if (first) uses.listened(id, 77)
+      return uses.of(id)
+    }, songs.album, phase === 'before')
+    assert.equal(listened?.seconds, 77, 'what was listened to')
+    Object.assign(songs, { comics: shelf, covered, listened })
     assert.deepEqual(shelf.folders.map((/** @type {string} */ path) => path.toLowerCase()), [comics.toLowerCase()])
-    assert.equal(shelf.volumes.length, 1)
+    assert.equal(shelf.volumes.length, withBooks ? 2 : 1)
     assert.deepEqual(shelf.worn, { on: true, level: 1 })
   }
   assert.equal(songs.folder.toLowerCase(), music.toLowerCase())
@@ -100,9 +113,10 @@ try {
   assert.notEqual(songs.ids[0], songs.ids[1])
   console.log('ok installed', config.about.version, songs)
   album = songs.album
-  if (phase === 'before') await writeFile(snapshot, JSON.stringify(songs))
+  if (!was) await writeFile(snapshot, JSON.stringify({ ...songs, ...(withBooks ? { reading: await readSome(inPage) } : {}) }))
   else {
-    assert.deepEqual(songs, JSON.parse(await readFile(snapshot, 'utf8')))
+    const { reading, ...known } = was
+    assert.deepEqual(songs, known)
     const kept = await page.evaluate(async () => {
       const { cds } = /** @type {any} */ (window)
       const disc = cds.albums.find((/** @type {any} */ a) => a.title !== 'Covered')
@@ -156,6 +170,10 @@ try {
       return cds.now.playing && !p.scratching && p.rate === 1 && p.at > at
     }, {}, held.at)
     console.log('ok playback resumes after scratching back and forth across the track boundary')
+    if (reading) {
+      await opensWhereLeft(inPage, reading)
+      console.log('ok the comic and the book open where they were left')
+    }
   }
 } finally {
   await app.close()
