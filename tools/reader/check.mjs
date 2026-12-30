@@ -283,6 +283,36 @@ const PARTS = {
         assert.ok(s.rtl, 'it was forgotten')
         await t.page.evaluate(() => /** @type {any} */ (window).trial.reader().readTo(false))
       })
+      await check('closer, each edge of the page comes whole into what the telephone and the bar leave', async () => {
+        const [top, right, bottom, left] = [30, 12, 48, 20]
+        const { width, height } = PHONE
+        await t.page.evaluate((safe) => { for (const [side, px] of Object.entries(safe)) document.documentElement.style.setProperty(`--safe-${side}`, `${px}px`) }, { top, right, bottom, left })
+        await t.touch.twice([200, 380], [202, 384])
+        await wait(80)
+        await t.rest()
+        const seen = async () => {
+          const { size, x, y, bounds: b } = await t.rest()
+          const at = (/** @type {number} */ v, /** @type {number} */ all, /** @type {number} */ aside) => (v - all / 2) * size + all / 2 + aside
+          return { left: at(b.left, width, x), right: at(b.right, width, x), top: at(b.top, height, y), bottom: at(b.bottom, height, y) }
+        }
+        /** @param {[number, number]} from @param {[number, number]} to */
+        const drag = async (from, to) => { for (let i = 0; i < 4; i++) await t.touch.slide(from, to, 60); return seen() }
+        const near = (/** @type {number} */ is, /** @type {number} */ to, /** @type {string} */ what) => assert.ok(Math.abs(is - to) < 1.5, `${what} stops at ${is.toFixed(0)}, and not at ${to.toFixed(0)}`)
+        const first = await drag([100, 200], [300, 600])
+        near(first.top, top, 'the top')
+        near(first.left, left, 'the left')
+        const last = await drag([300, 600], [100, 200])
+        near(last.bottom, height - bottom, 'the bottom')
+        near(last.right, width - right, 'the right')
+        await t.touch.tap(196, 400)
+        await wait(400)
+        const bar = await t.page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-bar')).getBoundingClientRect().top)
+        near((await drag([200, 500], [200, 200])).bottom, bar, 'over the bar, the bottom')
+        await t.page.evaluate(() => { /** @type {any} */ (window).trial.reader().back(); document.documentElement.removeAttribute('style') })
+        near((await seen()).bottom, height, 'with nothing over it, the bottom')
+        await t.page.keyboard.press('0')
+        await t.rest()
+      })
       await check('with the light off the page has its own colours, and with it on it is warmer and dimmer', async () => {
         const middle = async () => {
           const s = await t.rest()

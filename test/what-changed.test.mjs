@@ -1,45 +1,56 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { GROUPS, groupsFor } from '../tools/what-changed.mjs'
+import { PARTS } from '../tools/page-checks.mjs'
+import { GROUPS, planFor, waits } from '../tools/what-changed.mjs'
 
 const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const groupsFor = (/** @type {string[]} */ files) => planFor(files).groups
 
 test('a change runs what it can break', () => {
-  assert.deepEqual(groupsFor(['docs/guide.md', 'README.md', 'test/hud.test.mjs', 'updates/latest.json']), [])
+  assert.deepEqual(groupsFor(['docs/guide.md', 'README.md', 'CONTRIBUTING.md', 'test/hud.test.mjs', 'updates/latest.json']), [])
   assert.deepEqual(groupsFor(['.github/workflows/installer.yml', 'tools/checked-on-main.mjs', 'tools/zoom-cost.mjs']), [])
   assert.deepEqual(groupsFor(['web/index.html']), ['site'])
   assert.deepEqual(groupsFor(['eslint.config.js', '.gitignore']), [])
   assert.deepEqual(groupsFor(['android/app/src/main/java/dev/shelfworn/android/Deck.kt']), ['android'])
   assert.deepEqual(groupsFor(['android/web/build.mjs']), ['page', 'android'])
   assert.deepEqual(groupsFor(['desktop/main.mjs', 'docs/guide.md']), ['program', 'upgrade'])
+  for (const file of ['src/main.js', 'public/style.css', 'server/app.mjs']) assert.deepEqual(planFor([file]), { groups: ['page', 'program', 'site'], parts: Object.keys(PARTS) }, file)
 })
 
 test('when in doubt it runs everything', () => {
-  for (const file of ['src/main.js', 'public/style.css', 'server/app.mjs', 'package.json', 'package-lock.json', 'tsconfig.json', 'electron-builder.yml', '.github/workflows/check.yml', 'web/discs/covers/01.webp', 'tools/browser.mjs', 'test/tone.flac', 'something/new.txt']) assert.deepEqual(groupsFor(['docs/guide.md', file]), GROUPS, file)
-  assert.deepEqual(groupsFor([]), GROUPS)
+  for (const file of ['package.json', 'package-lock.json', 'tsconfig.json', '.github/actions/ready/action.yml', 'web/discs/covers/01.webp', 'test/tone.flac', 'something/new.txt']) assert.deepEqual(planFor(['docs/guide.md', file]), { groups: GROUPS, parts: Object.keys(PARTS) }, file)
+  assert.deepEqual(planFor([]), { groups: GROUPS, parts: Object.keys(PARTS) })
 })
 
 test('a change to a check runs that check', () => {
-  // Every tool the jobs run, and what each of those is made of.
-  for (const [path, ran] of /** @type {const} */ ([['.github/workflows/check.yml', ''], ['.github/workflows/android.yml', 'android']])) {
-    /** @type {[string, string][]} */
-    const left = []
+  assert.deepEqual(planFor(['tools/comics/kept.mjs']), { groups: ['page'], parts: ['memory'] })
+  assert.deepEqual(planFor(['tools/zoom.mjs', 'tools/trouble.mjs']).parts, ['zoom', 'trouble'])
+  assert.deepEqual(planFor(['tools/browser.mjs']).parts, Object.keys(PARTS), 'what they share is part of each')
+  assert.deepEqual(groupsFor(['tools/portable-corrupt.mjs']), ['upgrade'])
+  assert.deepEqual(groupsFor(['tools/published.json']), ['upgrade', 'android'])
+  assert.deepEqual(groupsFor(['tools/shoot.mjs']), [], 'nobody runs it here')
+  // Every tool that a job names, whatever the job.
+  for (const [path, of] of /** @type {const} */ ([['check', { site: 'site', program: 'program', upgrade: 'upgrade', portable: 'upgrade' }], ['android', { build: 'android', inside: 'android', native: 'android', walk: 'android', qa: 'android' }]])) {
     let job = ''
-    for (const line of read(path).split(/\r?\n/)) {
-      job = /^ {2}(\w[\w-]*):$/.exec(line)?.[1] ?? job
-      for (const [tool] of line.replaceAll('\\', '/').matchAll(/(?<!web\/)\btools\/[\w-]+\.(?:mjs|ps1)/g)) left.push([tool, ran || job.split('-')[0]])
-    }
-    assert.ok(left.length > 2, path)
     const seen = new Set()
-    for (const [tool, group] of left) {
-      if (!GROUPS.includes(/** @type {any} */ (group)) || seen.has(tool + group)) continue
-      seen.add(tool + group)
-      assert.ok(groupsFor([tool]).includes(/** @type {any} */ (group)), `${tool} is part of ${group}`)
-      for (const [, name] of read(tool).matchAll(/['"\s]\.?\/?(?:tools\/)?([\w-]+\.mjs)['"\s]/g)) {
-        try { read(`tools/${name}`) } catch { continue }
-        left.push([`tools/${name}`, group])
+    for (const line of read(`.github/workflows/${path}.yml`).split(/\r?\n/).filter((line) => !/^\s*#/.test(line))) {
+      job = /^ {2}(\w[\w-]*):$/.exec(line)?.[1] ?? job
+      const group = /** @type {Record<string, any>} */ (of)[job]
+      for (const [tool] of line.replaceAll('\\', '/').matchAll(/\b(?:tools|web)\/[\w./-]+\.(?:mjs|ps1)/g)) if (group) {
+        seen.add(job)
+        assert.ok(groupsFor([tool]).includes(group), `${tool} is part of ${group}`)
       }
     }
+    assert.deepEqual([...seen], Object.keys(of), path)
   }
+})
+
+test('a change is not put to the same test in its own pull request, in the one that joins it and in that of the version', () => {
+  const version = 'icacerescai/shelfworn-053'
+  assert.ok(!waits(version, 'icacerescai/shelfworn-053-con-176'), 'it comes into the version')
+  assert.ok(!waits('main', 'somebody/fix'))
+  assert.ok(!waits('main', 'icacerescai/shelfworn-052'), 'nothing goes into main without its checks')
+  assert.ok(waits('icacerescai/shelfworn-053-tapas', 'icacerescai/shelfworn-053-cancion'), 'it goes on top of another change')
+  assert.ok(waits('icacerescai/shelfworn-052', version), 'its complete run is asked for')
 })

@@ -105,7 +105,13 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       if (n < 0 || seenNow().includes(n) || moves) wake()
     }
   })
-  const closer = createCloser(() => ({ width: canvas.width, height: canvas.height, page: bounds() }))
+  /** What the telephone has over each side, in pixels of the page. */
+  let clear = { left: 0, top: 0, right: 0, bottom: 0 }
+  const closer = createCloser(() => {
+    const low = bar.shown() ? bar.root : asks
+    const bottom = low ? Math.max(clear.bottom, height - low.offsetTop) : clear.bottom
+    return { width: canvas.width, height: canvas.height, page: bounds(), over: { left: clear.left * dots, top: clear.top * dots, right: clear.right * dots, bottom: bottom * dots } }
+  })
 
   const now = () => openings[stack.place()]
   const seenNow = () => [now().before, now().after].filter((n) => n !== null)
@@ -322,9 +328,17 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     want()
   }
   let stale = false
+  function settled() {
+    if (!closer.closer()) return
+    closer.settle()
+    wake()
+  }
   function measure() {
     const box = root.getBoundingClientRect()
     if (!box.width || !box.height) return
+    const { paddingLeft, paddingTop, paddingRight, paddingBottom } = getComputedStyle(root)
+    clear = { left: parseFloat(paddingLeft), top: parseFloat(paddingTop), right: parseFloat(paddingRight), bottom: parseFloat(paddingBottom) }
+    settled()
     const density = Math.min(3, devicePixelRatio || 1)
     if (box.width === width && box.height === height && density === dots) return
     ;[width, height, dots] = [box.width, box.height, density]
@@ -484,6 +498,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       wake()
     },
     drag(dx, dy) {
+      bar.stay() // it does not go from over the page while the page is moved
       closer.drag(dx * dots, dy * dots)
       wake()
     },
@@ -505,7 +520,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   // --- The bar ----------------------------------------------------------------------------------------------
   const bar = createBar({
     words, language, pages: volume.pages, rtl: volume.rtl, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
-    go: goTo, close: shut, reads: readTo,
+    go: goTo, close: shut, reads: readTo, gone: settled,
     zoom() {
       bar.go()
       nearer()
@@ -723,9 +738,9 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
 /**
  * The small bar: the page, the music, the light and the sound, and the way out.
- * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, zoom: () => void, tasted: (which: keyof Tastes) => void }} how `zoom`: for a controller, which has no button of its own for it
+ * @param {{ words: typeof WORDS.en, language: 'en' | 'es', pages: number, rtl: boolean, music: Music | null, mode: Tastes, title: string, go: (page: number) => void, close: () => void, reads: (rtl: boolean) => void, zoom: () => void, gone: () => void, tasted: (which: keyof Tastes) => void }} how `zoom`: for a controller, which has no button of its own for it
  */
-function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, tasted }) {
+function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, gone, tasted }) {
   const ICONS = {
     ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13'
   }
@@ -841,6 +856,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
       return sing()
     }
     clearTimeout(timer)
+    gone()
     tastes.hidden = true
     look.ariaExpanded = 'false'
     ;/** @type {HTMLElement | null} */ (root.closest('.reader'))?.focus({ preventScroll: true })
@@ -855,6 +871,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
       stay()
     },
     go: () => set(false),
+    stay: () => { if (shown) stay() },
     /** @param {boolean} [byKey] then its first button has the focus */
     toggle(byKey = false) {
       set(!shown)

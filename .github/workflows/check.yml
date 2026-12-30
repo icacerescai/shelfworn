@@ -1,7 +1,9 @@
 name: checks
 
-# A pull request runs what its files can break, which tools/what-changed.mjs says. All of it runs on main, and once more for a
-# version's tag, where installer.yml asks for it.
+# A pull request runs what its files can break, which tools/what-changed.mjs says. All of it runs on main, for a version's tag,
+# where installer.yml asks for it, and once on the branch of a version, when somebody asks for it:
+#
+#   gh workflow run check.yml --ref icacerescai/shelfworn-053
 on:
   pull_request:
   push:
@@ -12,10 +14,10 @@ on:
 permissions:
   contents: read
 
-# Of a pull request only its last state counts.
+# Only the last state counts, but on main every one.
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   plan:
@@ -27,6 +29,7 @@ jobs:
       site: ${{ steps.plan.outputs.site }}
       upgrade: ${{ steps.plan.outputs.upgrade }}
       android: ${{ steps.plan.outputs.android }}
+      parts: ${{ steps.plan.outputs.parts }}
     steps:
       # A pull request is checked as it would be once merged: the commit before that one is what it goes on top of.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -34,6 +37,7 @@ jobs:
       # With a shell named, a failure before the pipe counts too.
       - id: plan
         shell: bash
+        env: { BASE: '${{ github.base_ref }}', HEAD: '${{ github.head_ref }}' }
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
@@ -69,28 +73,13 @@ jobs:
       - run: npm run web
       - run: node web/tools/smoke.mjs
         env: { SOFT: '1' }
-
-  # A person's own folder on the site's shelf, with a made-up one: web/mine/check.mjs.
-  own:
-    needs: plan
-    if: needs.plan.outputs.site == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        visitor: [start, desk, phone, unable]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
-      - uses: ./.github/actions/ready
-      - run: npm run web
-      - run: node web/mine/check.mjs ${{ matrix.visitor }}
+      # A person's own folder on the site's shelf, with a made-up one.
+      - run: node web/mine/check.mjs
         env: { SOFT: '1' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:
-          name: own-shelf-captures-${{ matrix.visitor }}
+          name: own-shelf-captures
           path: shots/mine/
           if-no-files-found: ignore
           retention-days: 7
@@ -103,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [keys, looks, rule, rule-phone, hand, list, ink, zoom, mouse, away, trouble, more, settings, shelves, folders, shuffle, reading, memory, asleep]
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -199,7 +188,7 @@ jobs:
 
   # One answer for all of it. What was left out is what the plan left out.
   all:
-    needs: [plan, quick, site, own, page, program, upgrade, portable, android]
+    needs: [plan, quick, site, page, program, upgrade, portable, android]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -210,31 +199,10 @@ jobs:
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
           jq -e '([.plan.outputs[] | select(. == "true" or . == "false")] | length) == 5 and .quick.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
 
-  trial-gate:
-    needs: all
-    if: github.event_name == 'pull_request' && github.head_ref == 'icacerescai/shelfworn-053' && needs.all.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions: { checks: read, contents: read }
-    steps:
-      - name: Wait for the three zoom measurements on this commit
-        env:
-          GH_TOKEN: '${{ github.token }}'
-          HEAD: '${{ github.event.pull_request.head.sha }}'
-        shell: bash
-        run: |
-          for ((i=0; i<150; i++)); do
-            checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs?per_page=100" --jq '[.check_runs[] | select(.name == "cost (upright)" or .name == "cost (sideways)" or .name == "cost (pc)")]')
-            if jq -e 'length == 3 and all(.[]; .status == "completed" and .conclusion == "success")' <<< "$checks" > /dev/null; then exit 0; fi
-            if jq -e 'any(.[]; .status == "completed" and .conclusion != "success")' <<< "$checks" > /dev/null; then echo 'A zoom measurement failed'; exit 1; fi
-            sleep 20
-          done
-          echo 'The zoom measurements did not finish in time'
-          exit 1
-
+  # To try 0.5.3 before it is one: only once its complete run is right.
   trial-windows:
-    needs: trial-gate
-    if: needs.trial-gate.result == 'success'
+    needs: all
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-053'
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -260,8 +228,8 @@ jobs:
           retention-days: 14
 
   trial-android:
-    needs: trial-gate
-    if: needs.trial-gate.result == 'success'
+    needs: all
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/icacerescai/shelfworn-053'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
