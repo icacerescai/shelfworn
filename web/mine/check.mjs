@@ -265,6 +265,9 @@ if (does('desk')) {
     assert.equal(await counted(), 0, 'the count came back')
     ok('what was listened to and read is deleted once asked, and the shelf is still there')
 
+    // The buttons leave by themselves, and come back for a mouse that travels: one that is there at once would press the shelf.
+    await page.mouse.move(640, 360)
+    await page.mouse.move(1000, 200, { steps: 4 })
     await app.click('#more')
     await app.waitForSelector('#menu a[target="_top"]', { visible: true, timeout: SLOW })
     assert.equal(await app.$eval('#menu a[target="_top"]', (e) => e.getAttribute('href')), '/')
