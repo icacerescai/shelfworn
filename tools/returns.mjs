@@ -36,10 +36,11 @@ await page.evaluateOnNewDocument(() => {
 async function anew(returned) {
   phone.returned = returned
   await page.reload()
-  // With a volume open over it again, what is left of the shelf is made once it is closed: on a slow PC that is some of it.
-  await until('window.cds?.begun && cds.comics?.state().warm && (cds.shown() || cds.comics.state().holds === "reading")')
+  await until('window.cds?.begun && cds.comics?.state().warm')
   await until('!document.body.classList.contains("bare")')
 }
+/** The shelf is whole, with volumes on it: before it is known which ones it shows, none is missing either. */
+const shelf = () => until('cds.shown() && cds.comics.state().objects > 0')
 /** Its page is there and is seen: until then the reader turns nothing. */
 const reading = () => until('cds.comics.state().holds === "reading" && cds.comics.reader()?.state().ready && document.querySelector(".reader.open")')
 const at = () => page.evaluate(() => /** @type {any} */ (window).cds.comics.reader().state().page)
@@ -48,6 +49,13 @@ const which = () => run('cds.comics.state().out?.id')
 const still = async () => {
   await new Promise((resolve) => setTimeout(resolve, 2500))
   assert.equal(await run('cds.comics.state().holds'), false, 'a volume opened by itself')
+}
+/** @param {unknown} id */
+async function open(id) {
+  await run('cds.comics.take(cds.comics.items.find((i) => i.id === ' + JSON.stringify(id) + '), Math.round(cds.state.goal))')
+  await until('cds.comics.state().out?.phase === "held"')
+  await run('void cds.comics.open()')
+  await reading()
 }
 
 try {
@@ -79,22 +87,18 @@ try {
   ok(`the volume that was open is open again, at its page, ${place}`)
 
   await anew(true)
+  await shelf()
   await still()
   ok('when the page ends again under it, the shelf comes back')
 
-  await run('cds.comics.take(cds.comics.items.find((i) => i.id === ' + JSON.stringify(book) + '), Math.round(cds.state.goal))')
-  await until('cds.comics.state().out?.phase === "held"')
-  await run('void cds.comics.open()')
-  await reading()
+  await open(book)
   await anew(false)
+  await shelf()
   await still()
   ok('and so does it when the person closed the app')
 
   // Behind a book that opened by itself only some of the shelf is made, so the shelf is asked for once the book is shut.
-  await run('cds.comics.take(cds.comics.items.find((i) => i.id === ' + JSON.stringify(book) + '), Math.round(cds.state.goal))')
-  await until('cds.comics.state().out?.phase === "held"')
-  await run('void cds.comics.open()')
-  await reading()
+  await open(book)
   await anew(true)
   await reading()
   await until('!cds.comics.reader().state().moves')
@@ -103,8 +107,9 @@ try {
     await run('void cds.stepBack()')
     await until('cds.comics.state().holds !== "moving"')
   }
+  await shelf()
   // Made is not seen: the picture has to have it too.
-  await until('cds.comics.state().holds === false && cds.shown() && cds.stage.drawn() > 1')
+  await until('cds.comics.state().holds === false && cds.stage.drawn() > 1')
   ok('and once the book that opened by itself is shut, the whole shelf is there')
   assert.deepEqual(wrong, [])
 } finally {
