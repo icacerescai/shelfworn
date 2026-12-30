@@ -29,6 +29,8 @@ const BREAKS = [
   [/^updates\/latest\.json$/, []],
   // Workflows that check.yml does not call. installer.yml proves itself on a tag or by hand.
   [/^\.github\/workflows\/(installer|nightly|published|zoom-cost)\.yml$/, []],
+  // What is only run here, with the tests of this very file.
+  [/^tools\/(what-changed|changed)\.mjs$/, []],
   [/^\.github\/workflows\/check\.yml$/, ['page', 'program', 'site', 'upgrade']],
   [/^\.github\/workflows\/android\.yml$/, ['android']],
   [/^(src|public|server)\//, ['page', 'program', 'site']],

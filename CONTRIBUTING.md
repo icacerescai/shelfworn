@@ -39,6 +39,7 @@ It needs Node 24. The tools that use a browser look for Chrome where Windows ins
 
 ```
 npm install
+npm run changed    # while you work: types, style, tests and the page, in two minutes
 npm run check      # types, style and tests: for every change
 ```
 
