@@ -6,7 +6,7 @@ export const THEMES = /** @type {const} */ (['system', 'light', 'dark'])
 /** The ground of the page by night; and by day old white plastic, panels, lines, ink and the second ink: those of style.css, for what is drawn. */
 export const NIGHT = '#15111a', CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#4d4146'
 
-/** What was kept says, or dark: who never chose has it as it always was. @param {string | null} [kept] @returns {Theme} */
+/** What was kept says, or dark: who had it before 0.5.3 and never chose has it as it always was. A new one is given the light one as it starts: public/theme-start.js. @param {string | null} [kept] @returns {Theme} */
 export const themeFrom = (kept) => THEMES.find((t) => t === kept) ?? 'dark'
 
 /** @param {string} css @returns {[number, number, number]} from 0 to 1, as the page has it */

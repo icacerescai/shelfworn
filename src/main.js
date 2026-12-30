@@ -124,6 +124,7 @@ signature?.brings(away ? withCover.slice(0, CARRIED).map(({ id }) => ({ id, url:
   ...withCover.map(({ id, was }) => ({ id, url: `/api/cover/${id}`, was: was && `/api/cover/${was}` })),
   ...(toldComics?.shelf ?? []).map((volume) => ({ id: volume.id, url: `/api/comic/${volume.id}/0`, kind: shelfOf(volume), small: () => readerKeep.cover(volume.id, volume.mark).catch(() => null) }))
 ])
+tellWindow()
 if (!albums.length && !toldComics?.volumes) {
   document.body.classList.remove('bare')
   // Nothing to show yet: where the collection is comes first, and then the page starts again.
@@ -319,7 +320,6 @@ onTheme(() => wake())
 function tellWindow() {
   if (remember('theme')) /** @type {{ shelfworn?: { ground?: (theme: string) => void } }} */ (window).shelfworn?.ground?.(themeChosen())
 }
-tellWindow()
 /** @param {string} address */
 const coverAt = async (address) => {
   const answer = await fetch(address)

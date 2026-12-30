@@ -37,6 +37,8 @@ const DATA = PORTABLE && !process.env.SHELFWORN_DATA ? PORTABLE.data : BUILD && 
 const HIDDEN = Boolean(process.env.SHELFWORN_HIDDEN)
 
 app.setAppUserModelId(BUILD ? 'dev.shelfworn.test' : PORTABLE ? 'dev.shelfworn.portable' : 'dev.shelfworn.app')
+/** Nothing was ever kept: it was just installed. It is asked before Electron makes its folder. */
+const FRESH = !['window', 'settings.json', 'comics.json'].some((name) => existsSync(join(DATA, name)))
 app.setPath('userData', join(DATA, 'window'))
 /** On a USB stick or over a network, as its launcher says. A stick takes up to a second for each small write, and Chromium's caches are most of them: the music waited behind. From a disk of the PC they stay, because the reader moves better with them. */
 const SLOW = Boolean(PORTABLE && process.env.SHELFWORN_SLOW)
@@ -50,7 +52,8 @@ Menu.setApplicationMenu(null)
 ipcMain.on('shelfworn:version', (event) => { event.returnValue = appVersion(app) })
 ipcMain.on('shelfworn:build', (event) => { event.returnValue = BUILD })
 ipcMain.on('shelfworn:quit', () => app.quit())
-const ground = createGround(join(DATA, 'window', 'theme'), nativeTheme)
+const ground = createGround(join(DATA, 'window', 'theme'), nativeTheme, FRESH)
+ipcMain.on('shelfworn:theme:now', (event) => { event.returnValue = ground.theme() })
 const paint = () => { if (window && !window.isDestroyed()) window.setBackgroundColor(ground.colour()) }
 ipcMain.on('shelfworn:theme', (_, theme) => { if (ground.choose(theme)) paint() })
 nativeTheme.on('updated', paint)
