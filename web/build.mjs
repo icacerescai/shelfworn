@@ -97,6 +97,8 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/reader/reader.css', readerStyle],
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
+  ['/static/discord.jpg', await readFile(join(WEB, 'static/discord.jpg'))],
+  ['/discord.js', await readFile(join(WEB, 'app/discord.js'))],
   ['/static/icon-180.png', await readFile(join(WEB, 'static/icon-180.png'))],
   ['/static/icono-32.svg', await readFile(join(WEB, 'static/icono-32.svg'))]
 ])) assets.set(path, { bytes, to: signed(path, bytes).replace(/\.glb$/, '.bin'), used: false })
@@ -194,6 +196,10 @@ await Promise.all([
   readFile(join(WEB, '404.html'), 'utf8').then((page) => writeFile(join(DIST, '404.html'), readdress(page))),
   writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`),
   writeFile(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc></url>\n  <url><loc>${SITE}/es/</loc></url>\n</urlset>\n`),
+  readFile(join(WEB, 'discord.html'), 'utf8').then(async (page) => {
+    await mkdir(join(DIST, 'discord'))
+    await writeFile(join(DIST, 'discord/index.html'), readdress(page).replaceAll('{{here}}', SITE))
+  }),
   cp(join(WEB, 'data/support.json'), join(DIST, 'support.json')),
   Promise.all(['web/CREDITS.md', 'node_modules/three/LICENSE', 'licenses/fsr1.txt'].map((file) => readFile(join(ROOT, file), 'utf8'))).then(([ours, three, stretch]) => writeFile(join(DIST, 'credits.txt'), `${ours}\n\nthree.js\n\n${three}\n\nFidelityFX Super Resolution 1\n\n${stretch}`))
 ])

@@ -14,11 +14,6 @@ import { flacFile, wordsFile } from './made.mjs'
 export const FOLDER = '/Internal storage/Music'
 /** Where its comics are, when it has them. */
 export const COMICS = '/Internal storage/Books'
-/**
- * The button that shows the comics, once the folder that was chosen is in the list after the music's. That one is there from the
- * start, so a wait for any folder waits for nothing; and the button goes down as the new one comes in: a click before that misses it.
- */
-export const SHOW_CHOSEN = '#comics[open]:has(.folders li:nth-child(2)) > .row .main:enabled'
 /** And a third one, when its books are apart. */
 export const NOVELS = '/Internal storage/Novels'
 export const INSETS = { top: 32, right: 0, bottom: 24, left: 0 }

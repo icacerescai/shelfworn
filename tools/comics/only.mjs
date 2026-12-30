@@ -11,6 +11,7 @@ import { openPage } from '../browser.mjs'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { wait } from './app.mjs'
 import { makeComics } from './made.mjs'
+import { addFolder, SEE, writeFolder } from '../folders.mjs'
 
 /** How many small covers the page keeps for the next start. @returns {Promise<number>} */
 const kept = () => new Promise((done) => {
@@ -43,21 +44,13 @@ for (const where of ['phone', 'pc'].filter((w) => !asked.length || asked.include
     await wait(400)
     await page.screenshot({ path: join(shots, `first-${where}.png`) })
     if (phone) phone.phone.picks = COMICS
-    await page.click('#to-comics')
-    await page.waitForFunction(() => /** @type {HTMLDialogElement | null} */ (document.getElementById('comics'))?.open && !document.querySelector('#comics .choose[disabled]'))
-    if (phone) await page.click('#comics .choose')
-    else {
-      await page.type('#comics input[type=text], #comics input:not([type])', place)
-      await page.keyboard.press('Enter')
-    }
-    await page.waitForFunction(() => /** @type {HTMLButtonElement | null} */ (document.querySelector('#comics > .row .main'))?.disabled === false, { timeout: 15000 })
-    const main = '#comics > .row .main'
-    await page.click(main)
-    // One file was skipped: the panel stays until that is read, and is asked again.
-    await page.waitForFunction(() => document.querySelector('#comics .folders small.wrong')?.textContent && document.querySelector('#comics > .row .main:not([disabled])'), { timeout: 15000 })
+    if (phone) await addFolder(page, { go: false })
+    else await writeFolder(page, place)
+    // One file was skipped, and it is said before going on.
+    await page.waitForSelector('#folders small.wrong', { timeout: 15000 })
     await wait(300)
     await page.screenshot({ path: join(shots, `folders-${where}.png`) })
-    await page.click(main)
+    await page.click(SEE)
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.comics?.state().objects > 0 && /** @type {any} */ (window).cds.shown(), { timeout: 30000 })
     await wait(800)
     assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.collection), 'comics')

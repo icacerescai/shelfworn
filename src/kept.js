@@ -1,6 +1,6 @@
 // The prints of the discs that are seen as the app opens, kept from one day to the next: they are on their cases at once,
 // while the covers are read again. And the glimpses of src/glimpses.js, of every album, small and packed.
-// Only a painter comes here. Where nothing can be kept, all is as on the first day.
+// Only a painter writes here. Where nothing can be kept, all is as on the first day.
 
 /** @typedef {import('./painter.js').Pixels} Pixels */
 /** @typedef {{ print: Pixels, print2: Pixels | null, front: Pixels | null, spine: Pixels | null, native: number }} Prints */

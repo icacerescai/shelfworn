@@ -157,9 +157,9 @@ try {
     assert.deepEqual(result.status.folders[0].skipped, [outsideLink], 'the excluded link is reported')
     await page.evaluate(async (version) => {
       const libraryModule = String('/src/library.js'), wordsModule = String('/src/words.js')
-      const { openMusic } = await import(libraryModule)
+      const { openCollection } = await import(libraryModule)
       const { WORDS } = await import(wordsModule)
-      await openMusic(WORDS.es, version)
+      await openCollection(WORDS.es, version)
     }, result.status.version)
     await page.waitForSelector('#music[open]', { timeout: 30000 })
     assert.ok((await page.$eval('#folders', (e) => e.textContent ?? '')).includes(outsideLink), 'Music folders shows the excluded link')

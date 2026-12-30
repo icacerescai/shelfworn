@@ -273,7 +273,7 @@ const nothing = { albums, tracks: () => [], audio: async () => null, cover: asyn
 test('who comes from outside does not become this PC by saying so', async () => {
   /** @type {any[]} */
   const done = []
-  const library = /** @type {any} */ ({ status: () => ({ folders: ['secret'] }), find: async () => done.push('find'), refresh: async () => done.push('refresh'), setFolders: async () => done.push('folders'), setOnline: async () => done.push('online') })
+  const library = /** @type {any} */ ({ status: () => ({ folders: ['secret'] }), find: async () => done.push('find'), again: () => done.push('refresh'), setFolders: async () => done.push('folders'), setOnline: async () => done.push('online') })
   await withServer([nothing, { outside: 'the-pc.example.ts.net', library, ask: async (call) => (done.push(call), { status: 200, body: {} }) }], async () => {
     for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, 'localhost:47800', 'the-pc.example.ts.net']) {
       for (const path of ['/api/library', '/api/library/folders', '/api/library/refresh', '/api/dj/play', '/api/card', '/api/something-new']) {
@@ -288,7 +288,7 @@ test('who comes from outside does not become this PC by saying so', async () => 
 test('the folders and AIMP are only for the page this very server sent', async () => {
   /** @type {any[]} */
   const done = []
-  const library = /** @type {any} */ ({ status: () => ({ folders: ['secret'] }), find: async () => (done.push('find'), []), refresh: async () => done.push('refresh'), setFolders: async () => done.push('folders'), setOnline: async () => done.push('online') })
+  const library = /** @type {any} */ ({ status: () => ({ folders: ['secret'] }), find: async () => (done.push('find'), []), again: () => done.push('refresh'), setFolders: async () => done.push('folders'), setOnline: async () => done.push('online') })
   await withServer([nothing, { library, ask: async (call) => (done.push(call.tool), { status: 200, body: {} }) }], async () => {
     const here = `127.0.0.1:${port}`
     const ask = async (/** @type {Record<string, string>} */ headers) => {

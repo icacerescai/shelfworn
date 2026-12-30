@@ -57,3 +57,9 @@ export async function pressSurely({ look, inFront, tap, say = console.log, every
   }
   throw new Error('the button takes no tap')
 }
+
+/** Runs in the page: what was chosen is read, and there is something of it to see. The versions before 0.5.3 read it once they are told to go on. */
+export const canSee = () => {
+  const done = /** @type {HTMLButtonElement | null} */ (document.getElementById('done'))
+  return Boolean(done?.getClientRects().length) && !done?.disabled && document.getElementById('again')?.getAttribute('aria-disabled') !== 'true'
+}

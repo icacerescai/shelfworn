@@ -1,9 +1,10 @@
 // node tools/black-return.mjs: Android ends the page of an app that is behind, and starts it again there: out of sight, where
 // it has no size. Once it is seen, the shelf is there. And if the card refuses its pictures for whatever reason, what they are
-// drawn on is made again by itself. On a made-up telephone, at the lowest quality, where a page without size has a picture of one pixel.
+// drawn on is made again by itself. A card that falls as the page looks at its picture has not refused it. On a made-up telephone, at the lowest quality, where a page without size has a picture of one pixel.
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const { page, phone, port, wrong, close } = await openPhone({ discs: 8 })
@@ -47,7 +48,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#done:enabled')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await until('window.cds?.begun && cds.shown()')
   // As a telephone that could not keep up has it written down.
@@ -113,6 +114,45 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 3000))
   assert.deepEqual(await page.evaluate('({ made })'), { made }, 'it is made again and again')
   ok(`when the card refuses the picture, it is there again by itself (${refused}, then ${again})`)
+
+  // --- The card falls ---------------------------------------------------------------------------------------
+  // The page is only told a little later. Its own return draws again: what it is drawn on is not made twice.
+  for (const when of ['before the picture', 'during the picture']) {
+    await page.evaluate((before) => {
+      const w = /** @type {any} */ (window)
+      const { stage } = w.cds
+      const { refuses, renew } = stage
+      const card = stage.renderer.getContext().getExtension('WEBGL_lose_context')
+      w.fell = null
+      const saw = { pictures: 0, renewed: 0 }
+      stage.renew = () => {
+        saw.renewed++
+        renew()
+      }
+      stage.refuses = (/** @type {() => void} */ picture) => {
+        if (before) card.loseContext()
+        const said = refuses(() => {
+          saw.pictures++
+          picture()
+          if (!before) card.loseContext()
+        })
+        // Once whoever asked has done what it does with the answer.
+        setTimeout(() => {
+          Object.assign(stage, { refuses, renew })
+          w.fell = saw
+          card.restoreContext()
+        }, 200)
+        return said
+      }
+    }, when === 'before the picture')
+    await page.evaluate('goes(true)')
+    await page.evaluate('goes(false)')
+    await until('fell')
+    assert.deepEqual(await page.evaluate('fell'), { pictures: when === 'before the picture' ? 0 : 1, renewed: 0 }, `the card fell ${when}: it is not drawn on once it is gone, and nothing is made again`)
+    const back = await lit(20000)
+    assert.ok(back >= 60, `the shelf is black after the card fell ${when}: ${back}`)
+    ok(`a card that falls ${when} is not one that refuses it, and the shelf is back (${back})`)
+  }
   assert.deepEqual(wrong, [])
 } finally {
   await close()

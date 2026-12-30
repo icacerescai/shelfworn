@@ -2,6 +2,7 @@
 // front covers from tools/volume/artwork.js and 15 art-directed interior sample pages (5 per volume)
 // with three distinct worlds/casts, guaranteed non-overlapping balloons/faces/SFX, and phone-legible lettering.
 // Uses software rendering only (never GPU).
+import '../../tools/own-folder.mjs'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

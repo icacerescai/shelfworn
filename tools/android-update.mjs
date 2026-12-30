@@ -5,6 +5,7 @@
 //   node tools/android-update.mjs <folder>               with older.apk, newer.apk and other.apk in it, this one of another certificate
 //
 // The two are debug builds, which only look where this says. .github/workflows/android.yml says how they are made.
+import './own-folder.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createPrivateKey, generateKeyPairSync } from 'node:crypto'
@@ -14,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { NAMES } from '../desktop/update-list.mjs'
+import { canSee } from './android-press.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { listOf, publicOf, sealed } from './sign-update.mjs'
 import { isRead, openReading, places, shutReading, writeReading } from './update-reading.mjs'
@@ -214,7 +216,7 @@ try {
   await tapOn(/^use this folder$/i)
   await tapOn(/^allow$/i)
   await until(() => page(() => document.querySelectorAll('#folders input').length === 1), 'the folder in the list')
-  await wait(500)
+  await until(() => page(canSee), 'what the folder has', 120000)
   await press('#done')
   await wait(2500)
   await connect()

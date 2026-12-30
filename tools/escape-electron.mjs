@@ -102,11 +102,9 @@ try {
     assert.equal(await page.$eval('#settings [data-set=full]', (e) => e.getAttribute('aria-checked') ?? e.getAttribute('aria-pressed')), 'true', 'the switch does not say it')
     await back(nothing, 'Settings')
     await settings('general')
-    for (const [button, panel] of [['folders', 'music'], ['comicFolders', 'comics']]) {
-      await click(`#settings [data-set=${button}]`)
-      await until((now) => now.dialog.includes(panel), `${panel} does not open`)
-      await back((now) => now.dialog === 'settings', `the folders of ${panel}`)
-    }
+    await click('#settings [data-set=folders]')
+    await until((now) => now.dialog.includes('music'), 'the screen of the collection does not open')
+    await back((now) => now.dialog === 'settings', 'the screen of the collection')
     await back(nothing, 'Settings')
 
     await press('+')

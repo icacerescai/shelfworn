@@ -55,15 +55,15 @@ Presioná `O` (u Options en un gamepad) para abrir el menú: lo que suena, la vi
 
 ## Dos discos, una caja
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/9-double-es-dark.svg"><img src="docs/readme/9-double-es-light.svg" width="100%" alt="Una caja de dos discos. Se abre como cualquier otra, con una lista de temas por disco. La primera bandeja se despliega, y se ven los dos discos a la vez. Un clic en el segundo disco lo reproduce, y la tecla L2 del control pasa al primero."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/9-double-es-dark.svg"><img src="docs/readme/9-double-es-light.svg" width="100%" alt="Una caja de dos discos. Se abre como cualquier otra, con una lista de temas por disco. La primera bandeja se despliega, y se ven los dos discos a la vez. Un clic en el segundo disco lo reproduce, y la cruceta del control sube por la lista hasta el primero."></picture>
 
-Un álbum con un `CD1` y un `CD2` es una sola caja, con una lista de temas por disco. Al abrirla, la segunda bandeja se despliega y se ven los dos discos a la vez. Hacé clic en el que quieras, o cambiá con L2 y R2 en un gamepad.
+Un álbum con un `CD1` y un `CD2` es una sola caja, con una lista de temas por disco. Al abrirla, la segunda bandeja se despliega y se ven los dos discos a la vez. Hacé clic en el que quieras, o con un gamepad bajá por la lista hasta el segundo.
 
 ## Jugalo desde el sillón
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-pad-es-dark.svg"><img src="docs/readme/10-pad-es-light.svg" width="100%" alt="Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian el tema o el CD, la cruceta recorre, los botones de la derecha eligen, vuelven, reproducen o pausan y muestran la letra, y las palancas giran la caja y hacen zoom."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-pad-es-dark.svg"><img src="docs/readme/10-pad-es-light.svg" width="100%" alt="Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian entre todo, música, cómics y libros, la cruceta y la palanca izquierda mueven, los botones de la derecha eligen, vuelven y reproducen o pausan, y la palanca derecha es el volumen, o a los lados gira la caja."></picture>
 
-Conectá un gamepad y funciona: no hay nada que configurar. Options abre el menú, y los botones se nombran como en tu control (Sony o Xbox). [Todos los botones y teclas](docs/guide.es.md#controles).
+Conectá un gamepad y funciona: no hay nada que configurar. Son pocos botones: Options abre el menú, y el resto está ahí. Se nombran como en tu control (Sony o Xbox). [Todos los botones y teclas](docs/guide.es.md#controles).
 
 ## Cómo conseguirlo
 

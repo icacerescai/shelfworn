@@ -5,6 +5,7 @@ import { bookFileOf, bookPictureOf, openBookReader } from './book-open.js'
 import { fill } from './library.js'
 import { openingsOf, openingWith, startOf } from './reader/book.js'
 import { createKeep } from './reader/keep.js'
+import { begunWays, sideFrom, wayOf } from './reading-side.js'
 import { paperIn, TASTES } from './reader/light.js'
 import { createOpener } from './reader/opener.js'
 import { createPaper } from './reader/paper.js'
@@ -80,6 +81,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   const keep = createKeep()
   /** Which way the person said that a series is read. @type {Map<string, boolean>} */
   const said = await keep.all('rtl:').catch(() => new Map())
+  /** The side wanted for what is neither chosen nor begun. */
+  let side = sideFrom(await keep.get('side').catch(() => null))
   /** What the person said of the covers of a series. @type {Map<string, import('./volume/soft.js').Cover>} */
   const covers = await keep.all('binding:').catch(() => new Map())
   /** Whether the paper of manga and novels is cream. */
@@ -92,8 +95,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   const CALM = 400 // milliseconds without the shelf moving until the rest is seen to
   const LATE = handheld ? 700 : 250 // milliseconds without its cover until its name stands in its place
 
-  /** Which way it is read: what the person said of its series, or else what its file or its folder says; null when nobody knows. @param {Shelved} volume */
-  const rtlOf = (volume) => said.get(volume.series) ?? volume.rtl ?? null
+  /** Which way it is read: what the person said of its series, or else the side wanted for new ones, or else what its file or its folder says; null when nobody knows. @param {Shelved} volume */
+  const rtlOf = (volume) => wayOf(volume, said, side)
 
   // --- Covers ------------------------------------------------------------------------------------------------
   const opener = createOpener(newWorker)
@@ -674,9 +677,26 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   /** From now on a series is read this way: its volumes are made again, with the spine at the other side. @param {string} series @param {boolean} rtl */
   function setWay(series, rtl) {
     if (said.get(series) === rtl) return
+    holdWay(series, rtl)
+    // The others are made again as they are seen.
+    if (out && isStale(out.item)) void fit(out.item)
+    turned()
+  }
+  /** @param {string} series @param {boolean} rtl */
+  function holdWay(series, rtl) {
     said.set(series, rtl)
     void keep.put(`rtl:${series}`, rtl).catch(() => {})
-    // The others are made again as they are seen.
+  }
+
+  /** The side for new ones, from now on. Those already begun stay as they were read. @param {import('./reading-side.js').Side} to */
+  async function setSide(to) {
+    if (to === side) return
+    const [was, chosen] = [side, new Map(said)]
+    side = to
+    void keep.put('side', to).catch(() => {})
+    // A place is kept of each that was opened.
+    const begun = await keep.all('place:').catch(() => new Map())
+    for (const [series, rtl] of begunWays(items.map((i) => i.volume), begun, chosen, was)) if (!said.has(series)) holdWay(series, rtl)
     if (out && isStale(out.item)) void fit(out.item)
     turned()
   }
@@ -816,6 +836,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         if (rtl === null) return stays()
         setWay(volume.series, rtl)
       }
+      // One begun by the side wanted for new ones keeps it, though that one changes.
+      if (side !== 'auto' && !said.has(volume.series)) holdWay(volume.series, side === 'rtl')
       // Before it opens: to the side it is read to, and with its own cover.
       if (isStale(o.item) || !objects.has(o.item.id)) {
         await fit(o.item)
@@ -1133,6 +1155,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     covers: (/** @type {Item} */ item) => boundAs(item.volume),
     setCovers,
     cream: () => cream,
+    side: () => side,
+    setSide,
     /** Whether the paper of manga and novels is cream, from now on. @param {boolean} on */
     setCream(on) {
       cream = on

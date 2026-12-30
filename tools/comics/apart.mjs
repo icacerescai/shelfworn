@@ -5,8 +5,8 @@
 //   node tools/comics/apart.mjs [pc|phone]
 import assert from 'node:assert/strict'
 import process from 'node:process'
-import { SHOW_CHOSEN } from '../made-phone.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 /** @type {string[]} */
 const bad = []
@@ -37,11 +37,7 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
       w.cds.freeze(false)
     })
     if (where === 'phone') {
-      await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
-      await page.waitForSelector('#comics .choose:enabled')
-      await page.click('#comics .choose')
-      await page.waitForSelector(SHOW_CHOSEN)
-      await page.click(SHOW_CHOSEN)
+      await addFolder(page)
     }
     await comicsCome(page, where, 21)
     // One of them cannot be read, so the page of the folders stays to say so: the person closes Settings.
