@@ -80,4 +80,4 @@ The one to sign and publish is `Shelfworn-release-unsigned-apk`, of the `checks`
 
 ## The pictures of the README
 
-`tools/readme.py` draws them, in each language, in light and in dark, and writes `docs/readme/`. It needs Python with `fonttools`, `brotli` and `uharfbuzz`. The views use the numbers of `src/views/`.
+`tools/readme.py` draws the logo and what the program does, in each language, and writes `docs/readme/*.svg`. It needs Python with `fonttools`, `brotli` and `uharfbuzz`. The views use the numbers of `src/views/`. After a change in how the program looks, see that the drawings still say the truth.

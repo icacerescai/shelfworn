@@ -252,11 +252,13 @@ if (does('desk')) {
 
     const counted = () => page.evaluate(() => JSON.parse(localStorage.getItem('uses') ?? '[]').length)
     await app.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.uses.listened('made-up', 600); cds.settings.open('general') })
-    assert.equal(await counted(), 1)
+    // Where all is slow, the disc that was played has sounded long enough to be counted too.
+    const uses = await counted()
+    assert.ok(uses > 0, 'what was listened to is not counted')
     await app.waitForSelector('#settings [data-set=forgetUses]', { visible: true, timeout: SLOW })
     await app.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=forgetUses]')).click())
     await app.waitForSelector('#forget-uses[open]', { visible: true, timeout: SLOW })
-    assert.equal(await counted(), 1, 'it was deleted before the answer')
+    assert.equal(await counted(), uses, 'it was deleted before the answer')
     await app.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#forget-uses button:not(.main)')).click())
     await app.waitForSelector('#forget-uses[open]', { hidden: true, timeout: SLOW })
     assert.equal(await counted(), 0, 'what was listened to is still counted')

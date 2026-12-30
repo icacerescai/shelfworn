@@ -1,5 +1,5 @@
-// node web/tools/clean-brand.mjs [--only=a,b,c,a-light,x,youtube,facebook,tiktok,readme] [--share] [--thumbs] [--gpu]
-// Renders clean 0.5.0 brand share cards (1200x630), social covers, the light brand study, and the text-free README picture
+// node web/tools/clean-brand.mjs [--only=a,b,c,a-light,x,youtube,facebook,tiktok] [--share] [--thumbs] [--gpu]
+// Renders clean 0.5.0 brand share cards (1200x630), social covers, and the light brand study
 // using Shelfworn's real 3D stage (src/stage.js), real CD jewel case model (/models/case.glb),
 // real 3D volumes (src/volume/), real wear (src/worn.js), made-up covers, and real vector wordmark.
 import '../../tools/own-folder.mjs'
@@ -444,57 +444,6 @@ const SHOTS = {
 
   // Light brand study: exact composition of Direction A on flat, even #e6d6ab aged-plastic cream.
   'a-light': makeLightStudy('a-light.jpg', '#e6d6ab'),
-
-  // Text-free README picture (docs/readme/comics.jpg): CD jewel case, thick bound manga, and open manga revealing inked pages.
-  readme: {
-    file: 'comics.jpg',
-    outPath: join(ROOT, 'docs', 'readme', 'comics.jpg'),
-    width: 1200,
-    height: 630,
-    fov: 27,
-    close: 0.38,
-    bend: 1.0,
-    backdrop: {
-      center: [0.0095, 0.0075, 0.0145],
-      edge: [0.0014, 0.0011, 0.0024],
-      pool: [0.50, 0.50],
-      radius: [0.64, 0.72],
-      grain: 0.003,
-      shadows: [
-        { x: 0.28, y: 0.56, rx: 0.14, ry: 0.22, strength: 0.42 },
-        { x: 0.54, y: 0.53, rx: 0.13, ry: 0.28, strength: 0.45 },
-        { x: 0.77, y: 0.53, rx: 0.14, ry: 0.28, strength: 0.44 }
-      ]
-    },
-    items: [
-      {
-        kind: 'volume',
-        id: 'manga-kiri-01',
-        pos: [14.85, -0.1, -55.8],
-        rot: [-0.07, 0.24, -0.015],
-        wear: 0.28,
-        open: 0.54
-      },
-      {
-        kind: 'volume',
-        id: 'manga-solar-07',
-        pos: [1.65, 0.05, -53.0],
-        rot: [-0.07, -0.36, -0.015],
-        wear: 0.44,
-        open: 0
-      },
-      {
-        kind: 'cd',
-        id: 'take-one-out',
-        pos: [-10.95, -0.7, -50.3],
-        rot: [-0.05, 0.30, 0.02],
-        wear: 0.46,
-        open: 0,
-        spin: 0.08
-      }
-    ],
-    overlay: null
-  },
 
   // --- Best direction (A) adapted as social covers ---
 
@@ -1582,6 +1531,7 @@ const overlay = document.getElementById('overlay')
 const menuEl = document.getElementById('menu')
 const moreBtn = document.getElementById('more')
 
+self.fonts = document.fonts // loadFaces is for a worker, which has fonts of its own
 await Promise.all([document.fonts.ready, loadFaces()])
 const stage = await createStage(canvas, { light: () => false })
 stage.look({ shine: 'full', shadows: 'off', detail: 0 })
@@ -2337,7 +2287,7 @@ const requested = sheetOnly
   : onlyArg
     ? onlyArg.slice('--only='.length).split(',').filter(Boolean)
     : writeShare
-      ? ['a', 'readme', 'discord']
+      ? ['a', 'discord']
       : renderWeb
         ? Object.keys(WEB_SHOTS)
         : [
@@ -2345,8 +2295,7 @@ const requested = sheetOnly
             'x', 'youtube', 'facebook', 'tiktok',
             'github', 'reddit', 'vertical-cover', 'vertical-cover-en',
             'carousel-1', 'carousel-2', 'carousel-3', 'carousel-4', 'carousel-5', 'carousel-6',
-            'carousel-en-1', 'carousel-en-2', 'carousel-en-3', 'carousel-en-4', 'carousel-en-5', 'carousel-en-6',
-            'readme'
+            'carousel-en-1', 'carousel-en-2', 'carousel-en-3', 'carousel-en-4', 'carousel-en-5', 'carousel-en-6'
           ]
 const makeThumbs = args.includes('--thumbs')
 const useGpu = args.includes('--gpu')

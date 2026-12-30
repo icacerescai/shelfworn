@@ -86,19 +86,22 @@ try {
           await until(`cds.collection === '${then}'`)
         }
         await page.evaluate(() => /** @type {any} */ (window).letThrough())
-        // Here each picture takes the processor a while: what matters is that they end.
+        // Here each picture takes the processor a while: what matters is that they end. Nor does it rest between two covers that are
+        // slow to be read: the music waits for all of those left behind.
         let still = 0
         const end = performance.now() + 9000
-        for (let was = -1; still < 3 && performance.now() < end;) {
+        const state = () => page.evaluate(() => { const { coming, objects } = /** @type {any} */ (window).cds.comics.state(); return { coming, objects } })
+        let left = await state()
+        for (let was = -1; (still < 3 || (then === 'music' && left.coming)) && performance.now() < end;) {
           await wait(400)
           const now = Number(await page.evaluate(() => /** @type {any} */ (window).pictures))
           still = now === was ? still + 1 : 0
           was = now
+          left = await state()
         }
-        const left = await page.evaluate(() => { const { coming, objects } = /** @type {any} */ (window).cds.comics.state(); return { coming, objects } })
-        const good = still === 3 && (then !== 'music' || left.coming === 0)
+        const good = still >= 3 && (then !== 'music' || left.coming === 0)
         if (!good) bad.push(`${where}: ${name}`)
-        console.log(`${good ? '  ok ' : 'BAD  '}${where}: ${name}: ${still === 3 ? 'it rests' : 'it never stops drawing'}, ${left.coming} covers on their way or waiting, ${left.objects} volumes made`)
+        console.log(`${good ? '  ok ' : 'BAD  '}${where}: ${name}: ${still >= 3 ? 'it rests' : 'it never stops drawing'}, ${left.coming} covers on their way or waiting, ${left.objects} volumes made`)
         assert.deepEqual(app.wrong, [])
       } finally { await app.close() }
     }
