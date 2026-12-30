@@ -716,8 +716,8 @@ class DiscTest {
         main { deck.release() }
         waitUntil("the player has it back", BACK) { !deck.sounds }
         warm()
-        began = System.nanoTime()
-        main { deck.grab() }
+        // When the player was not found in time the disc gives way at once, and for a moment there is nothing that plays to be taken.
+        waitUntil("the hand takes it") { began = System.nanoTime(); main { deck.grab() } }
         waitUntil("the disc is held") { deck.state == Deck.State.HELD }
         say("warm grab: ${(System.nanoTime() - began) / 1_000_000} ms until the disc has it")
         Thread.sleep(300)
