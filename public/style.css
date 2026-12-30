@@ -10,10 +10,10 @@
    before its first picture (theme-start.js). Three numbers are a colour to be given with how much of it. */
 :root {
   color-scheme: dark; accent-color: auto;
-  --page: #000; --night: #15111a; --cream: #f5ebdd; --bright: #fff; --ash: #b9afa6; --pink: #e0568f;
+  --page: #15111a; --night: #15111a; --cream: #f5ebdd; --bright: #fff; --ash: #b9afa6; --pink: #e0568f;
   --ink: 245 235 221; --pure: 255 255 255; --rim: rgb(245 235 221 / 0.14); /* what is read, as lines and washes */
   --panel: 17 14 21; --veil: 9 7 12; --thin: 1; /* what is under it, and how much of what is behind shows through, against dark */
-  --flat: #1a161f; --ash-flat: #cbc1b7; /* a window with nothing seen through it */
+  --flat: #211c28; --ash-flat: #cbc1b7; /* a window with nothing seen through it */
   --halo: 14 11 18; --shade: 0 0 0; --deep: 1; /* round the letters, and under what floats */
 }
 /* Old white plastic. Dark letters on light are drawn thinner than light ones on dark: a little more weight makes up for it. */
@@ -449,17 +449,27 @@ body.controller-connected #choose, body:not(.controller-connected) #browse { dis
 #settings [aria-checked="true"] .switch::after { translate: 1.25em 0; background: var(--night); }
 
 /* What draws itself: the keys, and new versions. */
-#settings :is(.set-own.gestures, .set-own.pad, .set-own.keys) { padding: 1em; }
-#settings .keys section { margin: 0; }
-#settings .keys section + section { margin-top: 1.5em; }
-#settings .keys h2 { margin: 0 0 0.5em; font-size: 0.875em; color: var(--ash); }
-#settings .keys dl { display: grid; grid-template-columns: 8em 1fr; gap: 0.5em 1em; margin: 0; font-size: 1em; }
-#settings .keys dd { margin: 0; }
-#settings .gestures dl { grid-template-columns: 1fr 1fr; }
-#settings .gestures dd { color: var(--ash); }
-#settings.narrow .gestures dl { grid-template-columns: 1fr; gap: 0; }
-#settings.narrow .gestures dd:not(:last-child) { margin-bottom: 0.75em; }
-#settings .keys kbd:first-child { margin-left: 0; }
+#settings .set-own.pad { padding: 1em; }
+#settings .set-own.pad section { margin: 0; }
+#settings .set-own.pad section + section { margin-top: 1.5em; }
+#settings .set-own.pad h2 { margin: 0 0 0.5em; font-size: 0.875em; color: var(--ash); }
+#settings .set-own.pad dl { display: grid; grid-template-columns: 8em 1fr; gap: 0.5em 1em; margin: 0; font-size: 1em; }
+#settings .set-own.pad dd { margin: 0; }
+/* What it is weighs, and what it does is under it or beside it, in the second ink: they are told apart before they are read. */
+#settings .set-group:has(> :is(.set-own.gestures, .set-own.keys, .set-own.left)) { background: none; }
+#settings .set-own section:first-child .set-title { margin-top: 0.5em; }
+#settings .set-own .set-group { margin: 0; padding: 0.5em 0; list-style: none; }
+#settings .set-own.left .set-row { min-height: 0; padding: 0.5em 1em; line-height: 1.35; }
+#settings .told { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0 1em; align-items: baseline; padding: 0.5em 1em; line-height: 1.35; }
+#settings .told :is(dt, dd) { margin: 0; min-width: 0; }
+#settings .told dt { font-weight: 640; color: var(--cream); }
+#settings .told small { display: block; font-size: 0.875em; color: var(--ash); }
+#settings .told kbd { background: rgb(var(--ink) / 0.1); box-shadow: none; }
+#settings .gestures .told { grid-template-columns: 1fr 1fr; }
+#settings .gestures .told dd { color: var(--ash); }
+#settings.narrow .gestures .told { grid-template-columns: minmax(0, 1fr); }
+#settings.narrow .gestures .told dd { font-size: 0.875em; }
+#settings .set-own.pad kbd:first-child { margin-left: 0; }
 #settings .row-action { width: 100%; display: flex; align-items: center; gap: 0.75em; min-height: max(3em, var(--hit)); padding: 0.5em 1em; border-radius: var(--card); text-align: left; }
 #settings .row-action > span:nth-of-type(1) { flex: 1; min-width: 0; }
 #settings .menu-prompts { grid-column: 1 / -1; margin: 0; padding: 0.5em 1em; border-top: 1px solid var(--line); font-size: 0.875em; }

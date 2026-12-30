@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { FAINT, INK, CREAM, isLight, lit, onTheme, PANEL, setTheme, systemSays, themed, themeFrom } from '../src/theme.js'
+import { FAINT, INK, CREAM, isLight, lit, NIGHT, onTheme, PANEL, setTheme, systemSays, themed, themeFrom } from '../src/theme.js'
 
 test('it is dark for who never chose, and for what is not known', () => {
   for (const said of [null, undefined, '', 'Light', 'auto']) assert.equal(themeFrom(said), 'dark')
@@ -43,13 +43,22 @@ test('what the telephone says of itself counts for who follows it, and for nobod
   setTheme('dark')
 })
 
-test('cream comes out of the last pass as it is written', async () => {
+test('the ground of each theme comes out of the last pass as it is written', async () => {
   // The roll-off is the finish pass's own: were it to change there, this would tell.
   const shaders = await readFile(new URL('../src/shaders.js', import.meta.url), 'utf8')
   assert.match(shaders, /0\.75 \+ 0\.25 \*/)
   const page = (/** @type {number} */ v) => 1.055 * (v > 0.75 ? 0.75 + 0.25 * (1 - Math.exp(-(v - 0.75) * 2.2)) : v) ** (1 / 2.4) - 0.055
-  const [r, g, b] = lit(CREAM).map((v) => Math.round(page(v) * 255))
-  assert.deepEqual([r, g, b], [230, 214, 171])
+  const out = (/** @type {string} */ css) => lit(css).map((v) => Math.round(page(v) * 255))
+  assert.deepEqual([out(CREAM), out(NIGHT)], [[230, 214, 171], [21, 17, 26]])
+})
+
+test('whoever paints the ground of the page paints the same one', async () => {
+  const read = (/** @type {string} */ file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8')
+  const [css, android, page, mine] = await Promise.all(['public/style.css', 'android/app/src/main/res/values/colors.xml', 'public/index.html', 'web/mine/index.html'].map(read))
+  const pages = [...css.matchAll(/--page: (#[0-9a-f]+)/g)].map(([, colour]) => colour)
+  assert.deepEqual(pages, [NIGHT, CREAM])
+  assert.deepEqual([...android.matchAll(/>(#[0-9a-f]+)</g)].map(([, colour]) => colour), [NIGHT, CREAM], 'what Android shows before the page')
+  for (const html of [page, mine]) assert.match(html, new RegExp(`name="theme-color" content="${NIGHT}"`))
 })
 
 test('both inks read on the cream and on the panels', () => {

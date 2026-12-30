@@ -3,8 +3,8 @@
 
 /** @typedef {'system' | 'light' | 'dark'} Theme */
 export const THEMES = /** @type {const} */ (['system', 'light', 'dark'])
-/** Old white plastic, panels, lines, ink and the second ink: those of style.css, for what is drawn. */
-export const CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#4d4146'
+/** The ground of the page by night; and by day old white plastic, panels, lines, ink and the second ink: those of style.css, for what is drawn. */
+export const NIGHT = '#15111a', CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#4d4146'
 
 /** What was kept says, or dark: who never chose has it as it always was. @param {string | null} [kept] @returns {Theme} */
 export const themeFrom = (kept) => THEMES.find((t) => t === kept) ?? 'dark'
@@ -37,7 +37,7 @@ export function setTheme(theme) {
   if (typeof document !== 'undefined') {
     if (light) document.documentElement.dataset.theme = 'light'
     else delete document.documentElement.dataset.theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? CREAM : '#000000') // the bar of a browser
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? CREAM : NIGHT) // the bar of a browser
   }
   for (const hear of [...told]) hear(light)
 }

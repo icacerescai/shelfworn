@@ -14,7 +14,7 @@ export const renewed = { draw() {} }
 
 /** @type {typeof createAppStage} */
 export async function createStage(canvas, how) {
-  const stage = await createAppStage(canvas, { ...how, light: () => phone }).catch((error) => {
+  const stage = await createAppStage(canvas, { ...how, night: '#000000', light: () => phone }).catch((error) => {
     without.lost(error)
     throw error
   })

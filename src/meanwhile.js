@@ -2,6 +2,7 @@
 // that it does. Under the signature neither is wanted: only once it is over, or where it does not play.
 import { glimpsesKept, keepSmall, readGlimpse, readSmall, SIDE, smallOf } from './kept.js'
 import { shelfOf } from './media.js'
+import { shuffled } from './shuffle.js'
 import { createWaits } from './waits.js'
 import { createWall } from './wall.js'
 
@@ -69,7 +70,7 @@ export function createMeanwhile() {
       word = says
       show()
     },
-    /** What is on its way: only those that are here small are hung, wherever in the list they are. @param {Cover[]} all */
+    /** What is on its way: only those that are here small are hung, wherever in the list they are, and others in another order at each opening. @param {Cover[]} all */
     async brings(all) {
       if (!all.length) return
       // Two discs of one folder had one name between them: whose the cover was is not known.
@@ -83,7 +84,7 @@ export function createMeanwhile() {
       }
       for (const was of twice) renamed.delete(was)
       const here = all.every((cover) => cover.carried) ? null : new Set((await Promise.all([smallOf(all.map((cover) => cover.url), renamed), glimpsesKept()].map((some) => some.catch(() => [])))).flat())
-      covers = new Map(all.filter(({ id, url, small }) => !here || small || here.has(url) || here.has(id)).map((cover) => [cover.url, cover]))
+      covers = new Map(shuffled(all.filter(({ id, url, small }) => !here || small || here.has(url) || here.has(id))).map((cover) => [cover.url, cover]))
       show()
     },
     /** Nothing else is seen from here on. @param {HTMLElement} room */
