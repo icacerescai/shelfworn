@@ -36,7 +36,7 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     // Light and dark are one press away, in the app's menu. The site comes light, where an empty picture would not show.
     const light = () => v.page.evaluate(() => document.documentElement.dataset.theme === 'light')
     assert.equal(await light(), true, 'the site does not come light')
-    await v.page.click('#more')
+    await v.page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click()) // the app may have put its buttons away by now, as nothing moves
     await v.page.waitForSelector('#menu[open] .look-btn', { visible: true, timeout: 30000 })
     await v.page.click('#menu .look-btn')
     assert.equal(await light(), false, 'the button of the menu does not turn the light off')
