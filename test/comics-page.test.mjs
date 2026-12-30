@@ -6,7 +6,7 @@ import { WORDS } from '../src/words.js'
 /** @type {any} */
 const any = new Proxy(function () {}, { get: (_, key) => (key === Symbol.iterator ? [][Symbol.iterator].bind([]) : key === Symbol.toPrimitive ? () => '' : any), set: () => true, apply: () => any })
 Object.assign(globalThis, { document: any, window: any, requestAnimationFrame: () => 0 })
-const { folderSays } = await import('../src/comics-folders.js')
+const { folderSays, leftOut } = await import('../src/comics-folders.js')
 const { itemOf, kindOf } = await import('../src/comics.js')
 
 const volume = { id: 'a', series: 'Night Tram', number: /** @type {number | null} */ (3), title: 'Last Car', pages: 180, rtl: /** @type {boolean | null} */ (true), at: 0, mark: '1', kind: /** @type {'comic' | 'book'} */ ('comic') }
@@ -30,6 +30,20 @@ test('its shape goes by the direction and the pages, and one that does not say i
   assert.equal(kindOf(volume, false), 'book')
   assert.equal(kindOf({ ...volume, pages: 0 }, true), 'manga')
   assert.equal(kindOf({ ...volume, pages: 0 }, false), 'comic')
+})
+
+test('what could not be opened is told by its reason, of all the folders together, and what is not named is counted', () => {
+  const folder = { path: 'C:/x', trouble: null, others: 0, broken: 0, cloud: 0 }
+  assert.deepEqual(leftOut([folder]), [])
+  const broken = /** @type {const} */ ('broken'), others = /** @type {const} */ ('others')
+  assert.deepEqual(leftOut([
+    { ...folder, broken: 1, others: 1, left: [{ name: 'Books/One.pdf', why: broken }, { name: 'Two.mobi', why: others }] },
+    { ...folder, path: 'D:/y', broken: 9, tooLarge: 1, left: [{ name: 'Three.cbz', why: broken }] }
+  ]), [
+    { why: 'broken', names: ['Books/One.pdf', 'Three.cbz'], more: 8 },
+    { why: 'others', names: ['Two.mobi'], more: 0 },
+    { why: 'tooLarge', names: [], more: 1 }
+  ])
 })
 
 test('what was left out of a folder is said in a line, in both languages, and nothing when nothing was', () => {

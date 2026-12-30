@@ -15,7 +15,7 @@ import { TASTES } from './reader/light.js'
 import { createTaste } from './reader/taste.js'
 import { DEFAULT_TEXT } from './reader/text-tastes.js'
 import { askOnlineConsent, connected, fill, findAgain, forVersion, libraryNow, openCollection } from './library.js'
-import { comicsNow } from './comics-folders.js'
+import { comicsNow, leftOut } from './comics-folders.js'
 import { askUntil, stuckPanel } from './start.js'
 import { headset } from './players/headset.js'
 import { createPlayer } from './players/player.js'
@@ -306,7 +306,7 @@ stage.look(values)
 document.body.classList.toggle('simple-glass', values.glass === 'simple')
 const beams = createBeams(stage.renderer)
 const glass = createGlass(stage.renderer, () => again(), { clear: light })
-/** What is behind the shelf, when it is not the page's own colour. @type {import('./backdrop.js').Shown | null} */
+/** What is behind the shelf, when it is not the page's own colour. In 0.5.3 nobody is offered one, and what was chosen in a trial is not read: only the tools put it there. @type {import('./backdrop.js').Shown | null} */
 let backdrop = null
 /** @param {import('./backdrop.js').BackgroundId} id */
 function setBackground(id) {
@@ -314,7 +314,6 @@ function setBackground(id) {
   backdrop?.dispose()
   backdrop = id === 'plain' ? null : createBackdrop({ id, stage, full: stage.full, wake: () => wake() })
 }
-setBackground(away ? 'plain' : backgroundFrom(remember('background')))
 onTheme(() => wake())
 /** The program around the page has the ground to paint before the page is there: it is told what was chosen, once something was. */
 function tellWindow() {
@@ -3582,7 +3581,6 @@ const panels = {
       menu.close()
       void moveVolume()
     },
-    unopened: () => collectionFolders(),
     forgetUses: () => askForget(words, () => forgetting.all()),
     report: () => void report(),
     tutorial() {
@@ -3609,6 +3607,8 @@ const panels = {
   },
   seek: (at) => void player.seek(at).then(wake),
   volume: setVolume,
+  openingSound: away ? undefined : (on) => void remember('opening-sound', on ? 'on' : 'off'),
+  left: () => leftFiles,
   touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
   order: (by) => orderBy(/** @type {import('./order.js').Order} */ (by)),
   shuffle: (to) => setShuffle(modeFrom(to)),
@@ -3625,14 +3625,6 @@ const panels = {
         setTheme(themeFrom(theme))
         tellWindow()
       }
-    },
-    look_background: {
-      now: () => backdrop?.id ?? 'plain',
-      set(id) {
-        remember('background', id)
-        setBackground(backgroundFrom(id))
-        wake()
-      }
     }
   },
   now() {
@@ -3640,7 +3632,7 @@ const panels = {
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, side: comics?.side() ?? 'auto', unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -4217,6 +4209,8 @@ let awaited = wished() === collection ? null : wished()
 let moved = null
 /** Files of comics and books that could not be opened: how many there are, and how many the person has been told of. */
 let unopened = 0
+/** And which they are, by why. @type {ReturnType<typeof leftOut>} */
+let leftFiles = []
 const toTell = () => (unopened > Number(remember('unopened-told') ?? 0) ? unopened : 0)
 let comicsRecoveryTold = false
 /** The last volumes that were told of, on their way to the shelf: the first time their code has to come too. */
@@ -4229,7 +4223,8 @@ async function takeComics(told) {
   }
   if (told.phase === 'ready') {
     tellFolders(told.folders, 'comics')
-    unopened = told.folders.reduce((n, f) => n + f.others + f.broken + f.cloud + (f.protected ?? 0) + (f.tooLarge ?? 0), 0)
+    leftFiles = leftOut(told.folders)
+    unopened = leftFiles.reduce((n, { names, more }) => n + names.length + more, 0)
     // Fewer than were told: the ones that fail from now on are news.
     if (unopened < Number(remember('unopened-told') ?? 0)) remember('unopened-told', String(unopened))
   }

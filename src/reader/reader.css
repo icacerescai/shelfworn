@@ -1,7 +1,7 @@
 /* theme */
 /* The colours of the page (public/style.css), and those it has by night where there is no such page: the trial on the site. */
 .reader, .text-reader {
-  --read: var(--cream, #f5ebdd); --faint: var(--ash-flat, #cbc1b7); --lit: var(--ink, 245 235 221); --board: var(--flat, #1a161f); --on: var(--night, #15111a); --room: var(--page, #000);
+  --read: var(--cream, #f5ebdd); --faint: var(--ash-flat, #cbc1b7); --lit: var(--ink, 245 235 221); --board: var(--flat, #211c28); --on: var(--night, #15111a); --room: var(--page, #15111a);
   --float: var(--edge, inset 0 0 0 1px rgb(245 235 221 / 0.14)), 0 12px 32px rgb(var(--shade, 0 0 0) / calc(0.32 * var(--deep, 1)));
 }
 /* end of theme */

@@ -1,7 +1,7 @@
 // What the window is painted with before the page is there, and which of its two looks Windows gives to its frame. The page keeps the
 // theme in its own storage, which nobody can read before the window opens: so it says it here too, and one word of it is kept.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { CREAM, THEMES } from '../src/theme.js'
+import { CREAM, NIGHT, THEMES } from '../src/theme.js'
 
 /**
  * @param {string} file where the word is kept
@@ -31,6 +31,6 @@ export function createGround(file, system) {
       }
       return true
     },
-    colour: () => (theme && !system.shouldUseDarkColors ? CREAM : '#000000')
+    colour: () => (theme && !system.shouldUseDarkColors ? CREAM : NIGHT)
   }
 }

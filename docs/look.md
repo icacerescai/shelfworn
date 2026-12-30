@@ -6,8 +6,8 @@ The shelf is what is looked at. What is over it is little, quiet and always the 
 
 | | Dark | Light |
 |---|---|---|
-| Page, round the shelf and round a book | `#000000` | `#e6d6ab` |
-| Panels | `#1a161f` | `#f2e8cb` |
+| Page, round the shelf and round a book | `#15111a` | `#e6d6ab` |
+| Panels | `#211c28` | `#f2e8cb` |
 | What is read, and what is chosen | `#f5ebdd` | `#1c1722` |
 | What matters less | `#cbc1b7` | `#4d4146` |
 | Line round what floats | the cream, at 14 % | `#c9b683` |

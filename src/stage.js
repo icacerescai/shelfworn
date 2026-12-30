@@ -15,7 +15,7 @@ import { fineness, isSoftware, mixesBadly, shownOf } from './quality.js'
 import { bevelsOf, onEdges } from './bevels.js'
 import { ROOM, BEFORE, BLUR, FINISH, GLASS, HALF, RIBBON, SHADE, SOLID, STRETCH } from './shaders.js'
 import { inksOf } from './inks.js'
-import { CREAM, isLight, lit, onTheme, themed } from './theme.js'
+import { CREAM, isLight, lit, NIGHT, onTheme, themed } from './theme.js'
 import { onItsSide, PRINT } from './tracklist.js'
 import { createHaste, createWaking, SOON } from './waking.js'
 import { DOUBLE_SPINE, showDiscGauge, showFrontSpineLabel, showSideSpineLabel, SIDE_SPINE } from './case-display.js'
@@ -113,12 +113,12 @@ export function maskTexture(image, anisotropy) {
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ light?: (card: string) => boolean, phone?: boolean, taken?: () => void, given?: () => void, doubles?: boolean }} [how] `phone`: whether its card draws in tiles, and goes through all of them again for each copy made in the middle of a picture; `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back; `doubles`: whether there are cases of two discs to draw
+ * @param {{ night?: string, light?: (card: string) => boolean, phone?: boolean, taken?: () => void, given?: () => void, doubles?: boolean }} [how] `night`: its ground when the page is dark; `phone`: whether its card draws in tiles, and goes through all of them again for each copy made in the middle of a picture; `light`: whether to draw for the levels of LIGHT, given what draws; `taken`, `given`: when the graphics card is taken away from the page, and when it is back; `doubles`: whether there are cases of two discs to draw
  */
-export async function createStage(canvas, { light: modest = () => false, phone = false, taken, given, doubles = false } = {}) {
+export async function createStage(canvas, { night: byNight = NIGHT, light: modest = () => false, phone = false, taken, given, doubles = false } = {}) {
   /** What is where nothing is drawn. */
   const ground = new Vector3()
-  const grounded = () => void ground.set(.../** @type {[number, number, number]} */ (isLight() ? lit(CREAM) : [0, 0, 0]))
+  const grounded = () => void ground.set(...lit(isLight() ? CREAM : byNight))
   grounded()
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' })
   renderer.autoClear = false

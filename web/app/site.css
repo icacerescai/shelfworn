@@ -3,6 +3,7 @@
 
 @font-face { font-family: 'Schibsted Grotesk'; src: url('/static/font/schibsted-grotesk.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 :root {
+  --page: #000; /* the site is black all over: its shades go into it */
   --cream: #f5ebdd; --pink: #e0568f; --ash: #b9afa6; --line: #352d3d;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
