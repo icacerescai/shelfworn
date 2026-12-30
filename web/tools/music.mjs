@@ -1,6 +1,7 @@
 // node web/tools/music.mjs: brings the samples' music from where it was published and makes it small for
 // mobile data, into web/discs/audio. It is not kept in git. Needs ffmpeg. What is already there is not asked for again.
 // A track much quieter than the rest is raised as far as its peaks allow, in the file's own header: the sound is not encoded again.
+import '../../tools/own-folder.mjs'
 import { execFile } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

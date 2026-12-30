@@ -1,4 +1,6 @@
 @font-face { font-family: "Schibsted Grotesk"; src: url("font/schibsted-grotesk.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+/* And the letters of Polish, Turkish and the like, which only come for a name that has them: the same ones as in src/lettering.js. */
+@font-face { font-family: "Schibsted Grotesk"; src: url("font/schibsted-grotesk-latin-ext.woff2") format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+0100-017E,U+018F,U+0192,U+019D,U+01CD-01CE,U+01E6-01E7,U+01EA-01EB,U+01FA-01FF,U+0218-021B,U+0232-0233,U+0237,U+0259,U+0272,U+02BB-02BC,U+02C6-02C7,U+1E80-1E85,U+1E9E,U+1EA0-1EA1,U+1EB8-1EB9,U+1EBC-1EBD,U+1ECA-1ECD,U+1EE4-1EE5,U+1EF2-1EF3,U+1EF8-1EF9; }
 /* The brand: cream is what is read, ash what matters less, and pink is little and says "this one". */
 /* How long things of the page take, and how: all of it is here, as that of the shelf is in src/spring.js. What comes takes
    `--comes`, what goes is out of the way sooner, a sheet slides, and what is pressed answers at once and lets go softly. */
@@ -171,7 +173,7 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
 .one small { display: block; font-size: 0.875em; color: var(--ash); }
 /* A path with no room for it is cut in the middle: how it begins gives way, and its last folder is always read. */
 .path { display: flex; min-width: 0; white-space: pre; }
-.path > :first-child { min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+.path > :first-child { overflow: hidden; text-overflow: ellipsis; }
 .path > :last-child { flex: none; }
 #folders li:has(> button:not([hidden])) { padding-bottom: 0.75em; }
 #folders li > button { margin-left: 3em; }
@@ -183,7 +185,7 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
 #lookups summary { width: fit-content; padding: 0.25em 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
 #lookups details p { margin: 0.25em 0 0.5em; }
 #lookups a { color: inherit; }
-:is(#lookups, .one-by-one) :is(summary, a):focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+#lookups :is(summary, a):focus-visible, .one-by-one > summary:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 .one-by-one > summary:focus-visible { outline-offset: -2px; }
 #add { display: flex; gap: 0.5em; margin: 0.5em 0 0; }
 #path { flex: 1 1 18em; min-width: min(16em, 100%); padding: 0.5em 1em; border: 1px solid rgb(var(--ink) / 0.35); border-radius: var(--pill); font: inherit; color: var(--cream); background: rgb(var(--pure) / 0.07); }
@@ -737,7 +739,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   #first-languages { margin: 0.25em 0; }
   #music-begin { margin: 0.25em 0; }
   #add { margin: 0.25em 0 0.5em; }
-  #music > .row { position: sticky; bottom: 0; z-index: 2; margin: 8px -24px 0; padding: 8px 24px calc(8px + var(--safe-bottom)); background: var(--flat); clip-path: inset(0 1px 1px); }
+  #music > .row { position: sticky; bottom: 0; z-index: 2; margin: 8px -24px 0; padding: 8px 24px calc(8px + var(--safe-bottom)); background: var(--flat); clip-path: inset(0 1px); }
 }
 
 /* --- Comics and manga --- */

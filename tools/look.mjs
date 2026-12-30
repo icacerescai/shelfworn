@@ -57,12 +57,12 @@ function eyes(page, way, finger) {
         wrong.set(line, (wrong.get(line) ?? new Set()).add(`${way} ${what} ${theme}`))
       }
       screens++
+      if (values.shots) await page.screenshot({ path: join(values.shots, `${way}-${what}-${theme}.png`) })
       // The keyboard, once: its ring is of the same ink in both.
       if (theme === 'light' && !values.letters) {
         await page.keyboard.press('Shift')
         for (const line of await page.evaluate(unringed)) wrong.set(`keyboard ${line}`, (wrong.get(`keyboard ${line}`) ?? new Set()).add(`${way} ${what}`))
       }
-      if (values.shots) await page.screenshot({ path: join(values.shots, `${way}-${what}-${theme}.png`) })
     }
   }
 }
@@ -121,6 +121,15 @@ async function around(way) {
   const look = eyes(page, way, finger)
   const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
   const come = () => cds('cds.hud.come(60000)')
+  /** One is plugged in, or taken away. */
+  const pad = (/** @type {boolean} */ on) => page.evaluate((on) => {
+    const w = /** @type {any} */ (window)
+    const gamepad = { id: 'Wireless Controller (Vendor: 054c Product: 0ce6)', connected: on, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
+    w.testPad = on ? gamepad : null
+    const event = new Event(on ? 'gamepadconnected' : 'gamepaddisconnected')
+    Object.defineProperty(event, 'gamepad', { value: gamepad })
+    window.dispatchEvent(event)
+  }, on)
   const asked = (/** @type {string[]} */ ...names) => !wanted || wanted.some((w) => names.some((name) => name.startsWith(w) || w.startsWith(name)))
   try {
     await settled(app)
@@ -183,14 +192,6 @@ async function around(way) {
     }
     // With a controller: what its buttons do is said beside what they do it to. The words are the longest there are.
     if (asked('pad')) {
-      const pad = (/** @type {boolean} */ on) => page.evaluate((on) => {
-        const w = /** @type {any} */ (window)
-        const gamepad = { id: 'Wireless Controller (Vendor: 054c Product: 0ce6)', connected: on, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
-        w.testPad = on ? gamepad : null
-        const event = new Event(on ? 'gamepadconnected' : 'gamepaddisconnected')
-        Object.defineProperty(event, 'gamepad', { value: gamepad })
-        window.dispatchEvent(event)
-      }, on)
       await pad(true)
       await wait(300)
       // On a telephone held upright there is no room for those of the views.
@@ -305,7 +306,7 @@ async function around(way) {
       await wait(500)
     }
     for (const [what, title] of [['comic', 'Salt Lantern'], ['book', 'Orchard']]) {
-      if (!asked(what)) continue
+      if (!asked(what, `pad-${what}`)) continue
       await page.waitForFunction(() => !(/** @type {any} */ (window).cds.comics.state().holds), { timeout: 40000 }) // the one before is in its place
       await page.evaluate(take, title)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
@@ -324,6 +325,17 @@ async function around(way) {
         await page.$eval(bar, (e) => e.dispatchEvent(new Event('pointerdown', { bubbles: true })))
       }
       await look(what, shown)
+      // With a controller the bar has one button more.
+      if (asked(`pad-${what}`)) {
+        await pad(true)
+        // It is there from the next time the bar comes.
+        const press = () => (finger ? page.touchscreen.tap(width / 2, height / 2) : page.mouse.click(width / 2, height / 2))
+        for (let i = 0; i < 6 && (await page.$eval(bar, (e) => e.matches('.shown'))); i++) await press().then(() => wait(500))
+        await shown()
+        if (!(await page.$$eval(`${bar} button`, (all, says) => all.some((b) => b.checkVisibility() && says.includes(b.textContent ?? '')), ['Zoom', 'Acercar']))) throw new Error(`with a controller, the bar of a ${what} has no zoom`)
+        await look(`pad-${what}`, shown)
+        await pad(false)
+      }
       const buttons = await page.$$eval(`${bar} button`, (all) => all.length)
       for (let i = 1; i < buttons; i++) {
         // Each button that opens a panel, and the panel.

@@ -22,7 +22,7 @@ import { createPlayer } from './players/player.js'
 import { shuffledPlayer } from './players/shuffled.js'
 import { createBag, MODES, modeFrom, runTo } from './shuffle.js'
 import { inMedium, media, mediumFor, shelfOf } from './media.js'
-import { createQuality, finest, isModest, LIGHT, needs, PHONE, volumesKept } from './quality.js'
+import { canRest, createQuality, finest, isModest, LIGHT, needs, PHONE, STILL, volumesKept } from './quality.js'
 import { bindScratch } from './scratch.js'
 import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
@@ -1773,7 +1773,7 @@ function render(onlyDiscs = false) {
     const alone = state.near > DARK
     const open = (state.chosen ?? state.back[0])?.open ?? 0
     const view = seenNow()
-    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   if (!onlyDiscs) uncover()
   glass.draw(state.scroll - state.goal)
@@ -1898,6 +1898,15 @@ let paceTurn = 0
 let roomTimer = 0
 let lastRoom = 0
 let shedTimer = 0
+/** Since when all stands still, but for the discs that turn; 0 while anything moves. */
+let stillSince = 0
+/** Milliseconds of that before the shelf is drawn finer than it moves: between two turns of a wheel it is not. */
+const SETTLES = 350
+let settling = 0
+/** Whether the shelf is drawn as what stands still. */
+let standing = false
+/** The person's own quality is kept to, and `?sharp=` always draws the same. */
+const mayRest = () => !fixed && video.preset === 'auto' && stage.canRest() && canRest(needs(canvas.clientWidth, canvas.clientHeight, devicePixelRatio, [STILL])[0], roomLeft)
 /** When the last whole picture was drawn, if it was the one before. */
 let lastWhole = 0
 /** Milliseconds the page itself took for the last picture, and from how many on it may be the one that is late, and not the card. */
@@ -1929,14 +1938,26 @@ function frame(/** @type {number} */ t) {
   touches.look({ id: state.chosen?.album.id ?? null, opened: Boolean(state.chosen?.opening), goal: state.goal, busy: hand.down || keyboard.repeats, thing: rows.album(Math.round(state.goal)) })
   if (!moving && document.title !== caption) document.title = caption
   const turnsBehind = lookBehind(dt)
+  // New buffers wipe the canvas: they are made before the picture, or the screen would be given an empty one. So slow that it stands
+  // still by itself: at once.
+  if (owed && (!moving || t - owed > 1000 || (owed < Infinity && lastWhole && t - lastWhole > 100))) {
+    owed = 0
+    fit()
+  }
   calm = moving || turnsBehind || discs === 'changing' ? 0 : calm + 1
+  stillSince = calm ? stillSince || t : 0
+  // While a disc turns that picture goes on being drawn, in part: the processor's own graphics are late with it.
+  // The controls that come back once it stops are drawn for a moment more, over the shelf as it was: it is drawn finer once, after
+  // them, and not with each of theirs. If it is finer already it stays so, or it would blur each time one of them goes.
+  standing = calm > 0 && t - stillSince >= SETTLES && (standing || !glass.changing()) && (discs === 'still' || !isModest(stage.card)) && mayRest()
   syncRoom()
   const from = performance.now()
   render(calm > 2)
   stage.feed(MOVING)
   // Only whole pictures say what the card can do, and not the first after a rest.
   const was = quality.level()
-  if (!owed && lastWhole && calm <= 2 && !(handheld && worked > WORKS && t - lastWhole < worked * 2.2) && quality.frame(t - lastWhole, t)) {
+  // What it takes to draw what stands still says nothing of how it moves.
+  if (!owed && !standing && lastWhole && calm <= 2 && !(handheld && worked > WORKS && t - lastWhole < worked * 2.2) && quality.frame(t - lastWhole, t)) {
     owed = quality.level() < was ? t + finerWaits : t
     // The next one up is tried now and then, and holds for as long as nothing hard is asked: it is no proof.
     const above = levels.length - 1 - quality.level()
@@ -1945,21 +1966,18 @@ function frame(/** @type {number} */ t) {
   // On a phone it is often the page that is late, with many cases to tell the card about: fewer pixels would only be uglier.
   worked = performance.now() - from
   if (handheld) makeReady()
-  // So slow that it stands still by itself: at once.
-  let emptied = false
-  if (owed && (!moving || t - owed > 1000 || (owed < Infinity && lastWhole && t - lastWhole > 100))) {
-    owed = 0
-    fit()
-    emptied = true // new buffers have no picture: one more, though all is still
-  }
-  lastWhole = calm <= 2 ? t : 0
+  lastWhole = calm <= 2 && !standing ? t : 0
   const turning = discs !== 'still' || (now.playing && Boolean(now.albumId) && placed.some((p) => p.seen && p.album === now.albumId))
-  slowly = turnsBehind && !emptied && !moving && !letters && !turning && !stage.light() && !glass.changing()
+  const owes = owed > 0 && !moving // nothing else would ask for the picture that they come with
+  slowly = turnsBehind && !owes && !moving && !letters && !turning && !stage.light() && !glass.changing()
   if (slowly) lastWhole = 0 // it waits on purpose: it says nothing of the card
-  const more = (emptied || moving || letters || turnsBehind || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
+  const more = (owes || moving || letters || turnsBehind || stage.light() || (turning && !underSettings) || glass.changing()) && !document.hidden && !frozen && !underReader && underSettings !== 'all'
   if (covered) behind(more)
   else if (more) next = requestAnimationFrame(frame)
-  else rest()
+  else {
+    rest()
+    if (!standing && mayRest()) settling = window.setTimeout(again, SETTLES + 20) // a picture's own clock is a little behind this one
+  }
 }
 /** Whether the card is still at the last picture under the signature, and whether another was asked for meanwhile. */
 let [behindAt, behindMore] = [false, false]
@@ -1991,6 +2009,7 @@ function wake() {
 function again() {
   if (!warmed || running || frozen || underReader || underSettings === 'all' || document.hidden) return
   if (behindAt) return void (behindMore = true)
+  clearTimeout(settling)
   running = true
   stopPace()
   syncRoom()
@@ -2080,7 +2099,7 @@ function controls() {
   die?.setAttribute('title', picks)
   // It chooses from the shelf: with something out of it there is nothing to choose.
   die?.toggleAttribute('hidden', !things().length || Boolean(c || comics?.holds()))
-  const mine = now.playing && now.albumId === c?.album.id
+  const mine = c !== null && plays(c.album.id)
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
   caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? 'Shelfworn'
@@ -2457,6 +2476,12 @@ async function report() {
   return address
 }
 
+const songWaits = createWaits(() => words.comics_opening)
+/** Whether a press on the button is to stop: that disc sounds, or was asked for and is on its way. Without one, whatever does. */
+function plays(albumId = player.coming?.()?.albumId ?? now.albumId) {
+  const coming = player.coming?.()
+  return coming?.albumId === albumId ? !coming?.held : now.playing && now.albumId === albumId
+}
 const player = shuffledPlayer((listener) => createPlayer(output, listener, { far: away }), {
   trouble(what, about, codec = '') {
     if (codec) lastTrouble = { reason: what, codec }
@@ -2465,6 +2490,12 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     const text = () => words[/** @type {keyof typeof words} */ (known)].replace('{format}', codec)
     const shut = known === 'closed' ? [...folders.away].find(([, why]) => why === 'closed')?.[0] : undefined
     notices.wrong(`player ${known}`, () => (about ? `${about}: ${text()}` : text()), { remedy: shut ? remedyFor(shut) : null })
+  },
+  waits() {
+    const coming = player.coming?.()
+    songWaits.wait(Boolean(coming && !coming.held))
+    controls()
+    menu.draw()
   },
   heard(level) {
     if (level) sound.level = level
@@ -2664,7 +2695,7 @@ function playOrPause() {
   const albumId = state.chosen?.album.id ?? coming?.albumId ?? now.albumId ?? (volumeOf(front) ? null : front.id)
   if (!albumId) return // nothing sounded yet, and a volume does not
   const asked = coming?.albumId === albumId ? coming : null
-  const pauses = asked ? !asked.held : now.playing && albumId === now.albumId
+  const pauses = plays(albumId)
   if (!pauses) touches.did('play')
   if (!asked && albumId !== now.albumId) void player.play(albumId)
   else void (pauses ? player.pause() : player.resume())
@@ -3490,10 +3521,11 @@ const panels = {
     if (item) comics?.setCovers(item.volume.series, cover)
   },
   paper: (cream) => comics?.setCream(cream),
+  side: (to) => void comics?.setSide(to),
   gamepad(action) {
     const turns = inHand() ? TURNS[action] : undefined
     if (turns) return comics?.push(...turns)
-    if (comics?.holds() && action !== 'back' && !(inHand() && action === 'choose') && !['play', 'previous', 'next'].includes(action)) return
+    if (comics?.holds() && action !== 'back' && !(inHand() && action === 'choose') && action !== 'play') return
     keyboard.used = keyboard.here = true
     if (action === 'choose') enter()
     else if (action === 'back') {
@@ -3503,32 +3535,22 @@ const panels = {
     else if (action === 'up' || action === 'down') {
       if (readOn(action === 'up' ? -1 : 1)) { /* the words take the direction */ }
       else if (state.chosen?.opening) nextTrack(action === 'up' ? -1 : 1)
-      else if (!walk(action === 'up' ? -1 : 1)) setVolume(sound.level + (action === 'up' ? 0.05 : -0.05))
+      // Where there are no rows to go over, they go into the lines of the lyrics that follow the song, if they are there.
+      else if (!walk(action === 'up' ? -1 : 1)) verses.focus(0)
     } else if (action === 'play') playOrPause()
-    else if (action === 'lyrics') toggleLyrics()
-    else if (action === 'previous' || action === 'next') {
-      const c = state.chosen
-      const discs = c?.opening && c.list ? discsOf(c.list.tracks) : []
-      if (c?.list && discs.length === 2 && player.shuffle() === 'off') {
-        const current = now.albumId === c.album.id ? playingDisc() : 0
-        const next = Math.max(0, Math.min(1, current + (action === 'previous' ? -1 : 1)))
-        if (next !== current) {
-          const row = discs[next].from
-          reachFor(row)
-          playTrack(c.album.id, c.list.tracks[row].id)
-        }
-      } else skip(action === 'previous' ? -1 : 1)
-    }
     wake()
   },
-  camera(x, y, dt) {
-    if (inHand()) return comics?.nudge(x * dt * 2.2, y * dt * 1.6)
-    // A picture that is close has no case to turn: the stick moves it, as Ctrl and the arrows do.
-    if (!state.chosen) return void (zoom.toZ > 1 && moveZoom(-x * dt * 1.4, y * dt * 1.4, true))
+  camera(x, dt) {
+    if (inHand()) return comics?.nudge(x * dt * 2.2, 0)
+    if (!state.chosen) return
     pinHere()
     state.chosen.yaw += x * dt * 2.2
-    state.chosen.pitch = Math.max(-1.35, Math.min(1.35, state.chosen.pitch + y * dt * 1.6))
     wake()
+  },
+  volumeBy: (by) => setVolume(sound.level + by * 0.05),
+  changeMedium(by) {
+    const there = mediaNow()
+    if (there.length > 1) showCollection(there[(there.indexOf(going ?? collection) + by + there.length) % there.length])
   },
   act: {
     before: KEY[','].act, play: playOrPause, after: KEY['.'].act, locate: () => goToSounding(), mute: KEY.m.act,
@@ -3607,8 +3629,8 @@ const panels = {
     const album = albums.find((a) => a.id === now.albumId)
     return {
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
-      playing: now.playing, sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), cream: comics?.cream() ?? false, side: comics?.side() ?? 'auto', unopened: toTell(), touches: remember('touches') !== 'off', touchLevel: Math.max(0, Math.min(1, Number(remember('touch-volume') ?? 1) || 0)), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -3689,10 +3711,7 @@ function drawTutorial() {
   if (count) count.textContent = `${step + 1} / ${TUTORIAL_STEPS.length}`
   const skipBtn = tutorialEl.querySelector('.tut-skip')
   if (skipBtn) skipBtn.textContent = step === TUTORIAL_STEPS.length - 1 ? words.tutorial_done : words.tutorial_skip
-  if (pad) {
-    const [play] = pad.extra.split(' ')
-    text = text.replaceAll('{accept}', pad.accept).replace('{play}', play).replace('{menu}', pad.menu)
-  }
+  if (pad) text = text.replace(/\{(\w+)\}/g, (all, key) => /** @type {Record<string, string>} */ (pad)[key] ?? all)
   const msg = tutorialEl.querySelector('.tut-msg')
   if (msg) msg.textContent = text
 }
@@ -4084,7 +4103,7 @@ async function bringComics(shelf) {
       stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
       music() {
         const album = albums.find((a) => a.id === now.albumId)
-        return album ? { playing: () => now.playing, title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null
+        return album ? { playing: () => plays(), title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null
       },
       moved() {
         controls()

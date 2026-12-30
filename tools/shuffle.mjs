@@ -424,6 +424,9 @@ try {
       // The menu is over the shelf, and not over a disc in the hand.
       await page.evaluate(() => /** @type {any} */ (window).cds.leave())
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen && document.getElementById('more')?.checkVisibility(), { timeout: 20000 })
+      // When a song ends the player leaves the menu, and what is under it goes up by a hundred pixels: from under this finger, once.
+      await page.evaluate(() => /** @type {any} */ (window).cds.player.pause())
+      await at.until((s) => !s.playing, 'it is paused')
       await page.tap('#more')
       await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.getElementById('menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 20000 }) // the sheet slides in
       const row = await page.evaluateHandle(() => {

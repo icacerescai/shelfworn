@@ -415,6 +415,9 @@
 
 /* Phone adjustments: clean edges & breathing room without wasting width */
 @media (max-width: 680px) {
+  .text-reader-panel {
+    max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 176px);
+  }
   .text-reader-stage {
     padding: max(8px, var(--clear-top)) max(6px, var(--clear-right)) max(8px, var(--clear-bottom)) max(6px, var(--clear-left));
   }
@@ -449,6 +452,13 @@
   transform: translate(-50%, 0);
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
+/* On a telephone on its side there is no room for all of them: they roll over the line of buttons. */
+.text-reader-panel {
+  max-height: calc(100vh - var(--clear-top) - var(--clear-bottom) - 100px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--lit) / 0.3) transparent;
+}
 .text-reader-panel[hidden] {
   display: none;
 }
@@ -478,7 +488,9 @@
   padding-inline: 8px;
   font-variant-numeric: tabular-nums;
 }
+/* Two that go one under the other are as wide as each other. */
 .text-reader-opt .group button {
+  flex: 1 0 auto;
   min-height: max(36px, calc(var(--hit, 0px) - 4px));
   color: var(--faint);
   font-weight: 540;

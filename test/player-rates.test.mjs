@@ -118,10 +118,12 @@ test('what was asked for last is what sounds, whatever was asked for while an ou
     if (!reel?.given || reel.session !== player.position()?.session) return 'silence'
     return volume?.gain.to === 1 ? sampleRate : 'turned down'
   }
+  /** Until it is so, and not for some milliseconds: on a busy machine each turn of all this takes what it takes. What never comes is said by whoever asks. @param {() => boolean} so */
+  const until = async (so) => { for (const from = performance.now(); performance.now() - from < 5000 && !so();) await wait(10) }
   /** @param {string} id @param {string} [what] */
   const ends = async (id, what = 'what sounds') => {
     const expected = RATES[Number(id.at(-1))]
-    for (let i = 0; i < 40 && !(now.trackId === id && sounds() === expected); i++) await wait(10)
+    await until(() => now.trackId === id && sounds() === expected)
     assert.deepEqual([now.trackId, sounds(), errors], [id, expected, []], what)
     // And it stays so: nothing that was left behind comes later.
     await wait(60)
@@ -164,7 +166,7 @@ test('what was asked for last is what sounds, whatever was asked for while an ou
       await t.test(`paused ${gap} ms after next, and played`, async () => {
         await on()
         await player.skip(1); await then(); await player.pause()
-        await wait(200)
+        await until(() => sounds() === 'suspended')
         assert.equal(sounds(), 'suspended', 'nothing runs on unheard')
         await player.resume()
         await ends('a1')

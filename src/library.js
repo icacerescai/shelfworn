@@ -5,6 +5,7 @@ import { createDirectionRepeater, isShown, watchControllers } from './controller
 import { comicsNow, placeSays } from './comics-folders.js'
 import { PRIVACY } from './links.js'
 import { firstWall } from './meanwhile.js'
+import { controllerLabels } from './parts.js'
 import { changesOf, placesOf, withPlace } from './places.js'
 import { askUntil, stuckPanel } from './start.js'
 import { saysWhile } from './waits.js'
@@ -77,7 +78,7 @@ export function lookupsSay(words, { online, phase, discs: all, asking, left, loo
 
 /** @typedef {import('./places.js').Place} Place */
 /** @typedef {import('./places.js').What} What */
-/** @typedef {{ music: Status, comics: import('./comics-folders.js').Status | null }} Told what the server says of the folders; `comics`: null where there are none of those */
+/** @typedef {{ music: Status, comics: import('./comics-folders.js').Told | null }} Told what the server says of the folders; `comics`: null where there are none of those */
 /** @type {Words} */
 let words
 /** @type {Told} */
@@ -165,8 +166,8 @@ function firstController(time) {
   if (pad && document.activeElement === $('choose') && walks()) $('browse').focus()
   firstHint.hidden = !pad || !words
   if (pad && words) {
-    const sony = /054c/i.test(pad.id), xbox = /045e/i.test(pad.id)
-    firstHint.textContent = words.menu_pad_hint.replace('{accept}', sony ? '✕' : xbox ? 'A' : '1').replace('{back}', sony ? '○' : xbox ? 'B' : '2')
+    const { accept, back } = controllerLabels(pad.id)
+    firstHint.textContent = words.menu_pad_hint.replace('{accept}', accept).replace('{back}', back)
   }
   const pressed = pad ? pad.buttons.map((b) => b.pressed) : []
   const directions = firstDirections.read(pressed, pad?.axes ?? [], time)
@@ -310,9 +311,19 @@ async function save(places, recovered = false) {
   if (told.comics && (comics || (recovered && told.comics.recovering))) await askComics('/folders', { ...(comics ?? { folders: was.comics, only: was.only ?? {} }), recovered })
 }
 
+/** The discs whose covers were asked for, by their version. */
+let hung = -1
+/** The first time there is nothing behind the panel: the covers are hung there as they are read. */
+async function hangCovers() {
+  const { music, comics } = told
+  for (const v of comics?.shelf ?? []) firstWall().cover(v.id, `/api/comic/${v.id}/0`)
+  if (!music.discs || music.version === hung) return
+  hung = music.version
+  for (const a of await fetch('/api/albums?n=all').then((r) => r.json())) if (a.hasCover) firstWall().cover(a.id, `/api/cover/${a.id}`)
+}
+
 /** Follows the reading until it ends. @param {number} mine @returns {Promise<boolean>} whether it did, and nothing else was asked meanwhile */
 async function follow(mine) {
-  if (onScreen === null) void hangCovers(mine).catch(() => {})
   for (;;) {
     try {
       const now = await both()
@@ -323,24 +334,12 @@ async function follow(mine) {
       return false
     }
     draw()
+    if (onScreen === null) void hangCovers().catch(() => {})
     if (!reading()) {
       say(told.comics?.settingsUnavailable ? words.comics_unavailable : something() || !placesNow().length ? '' : words.no_music)
       return true
     }
     say(words.reading_folders)
-    await wait(300)
-  }
-}
-
-/** The first time there is nothing behind the panel: the covers are hung there as they are read. @param {number} mine */
-async function hangCovers(mine) {
-  let [discs, volumes] = [-1, -1]
-  while (mine === turn && dialog.open) {
-    const [music, comics] = await Promise.all([libraryNow(), comicsNow(volumes).catch(() => null)])
-    if (music.version !== discs && music.discs) for (const a of await fetch('/api/albums?n=all').then((r) => r.json())) if (a.hasCover) firstWall().cover(a.id, `/api/cover/${a.id}`)
-    for (const v of comics?.shelf ?? []) firstWall().cover(v.id, `/api/comic/${v.id}/0`)
-    ;[discs, volumes] = [music.version, comics?.version ?? volumes]
-    if (![music, comics].some((s) => s?.phase === 'looking' || s?.phase === 'reading')) return
     await wait(300)
   }
 }

@@ -33,7 +33,9 @@ npm run portable   # dist/Shelfworn-Portable.exe, out of what the installer was 
 
 `npm run check` runs types, style and the tests of `test/`; `npm run test:installer` makes a test installer apart from the program, and is not part of it. The files in `tools/` use the app as a person would, in a hidden browser and without sound, and each says at its top what it looks at. `tools/install.ps1` does the same with the installer, on a Windows where it never was; GitHub runs it for each version. For a pull request GitHub runs what its files can break, as `tools/what-changed.mjs` says; on `main`, and for a version's tag, it runs everything, and there is no draft release without it. What they leave in `shots/` and `stages/` is ignored by git, because it can show covers.
 
-`npm audit --omit=dev` has to find nothing: that is what the program is made of. Among the tools that make it, what is left is moderate and has no repair that electron-builder 26 accepts: `glob` and `minimatch` can be slow, or miss, with a pattern made to harm them, and here the only patterns are those of `electron-builder.yml`. Their repair is in the trial versions of electron-builder 27. `overrides` in `package.json` brings `tar` and `semver` up to date before electron-builder does; they can go then too.
+What the tests and the tools leave in the temporary folder goes when they end, also when they fail: `tools/own-folder.mjs` gives each run a folder of its own in there and removes only that one. With `KEEP=1` it stays, and its path is said.
+
+`npm audit` has to find nothing, neither in what the program is made of nor among the tools that make it. `overrides` in `package.json` brings `tar`, `semver` and `minimatch` up to date before electron-builder does; they can go once it does.
 
 ## The portable
 

@@ -9,6 +9,7 @@
 // `shelf` is what many discs and a hand on the shelf do; `music` all that is heard, for which a few discs are enough.
 // `update` starts with the older one, puts the app over it as a person would, and looks at what it still knows.
 // `folder` goes through what can take the permission of the folder away, and says what Android keeps after each.
+import './own-folder.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'

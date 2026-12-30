@@ -5,6 +5,7 @@
 //   node tools/android-update.mjs <folder>               with older.apk, newer.apk and other.apk in it, this one of another certificate
 //
 // The two are debug builds, which only look where this says. .github/workflows/android.yml says how they are made.
+import './own-folder.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createPrivateKey, generateKeyPairSync } from 'node:crypto'

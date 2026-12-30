@@ -10,12 +10,13 @@ let keeper = null
  * Keeps the controller from all who watch it until `release`, and calls `skip` at each press. A button that
  * is down at the release is kept until it is let go.
  * @param {() => void} skip @param {Parameters<typeof watchControllers>[1]} [environment]
+ * @param {(pads: ArrayLike<Gamepad | null>) => ArrayLike<Gamepad | null>} [of] those whose buttons count
  */
-export function holdControllers(skip, environment) {
+export function holdControllers(skip, environment, of = (pads) => pads) {
   let held = true
   let down = false
   keeper = (pads) => {
-    const pressed = Array.from(pads).some((pad) => pad?.buttons.some((button) => button.pressed))
+    const pressed = Array.from(of(pads)).some((pad) => pad?.buttons.some((button) => button.pressed))
     if (held && pressed && !down) skip()
     down = pressed && (held || down)
     if (!held && !down) keeper = null
@@ -83,24 +84,31 @@ export function watchControllers(read, environment = {}) {
   return stop
 }
 
-export function createDirectionRepeater() {
+/** Which of up, down, left and right the D-pad or the left stick asks for. @param {readonly boolean[]} buttons @param {readonly number[]} axes */
+function directionsOf(buttons, axes) {
+  const x = axes[0] ?? 0
+  const y = axes[1] ?? 0
+  const axisX = Math.abs(x) >= DEAD && Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0
+  const axisY = Math.abs(y) >= DEAD && Math.abs(y) > Math.abs(x) ? Math.sign(y) : 0
+  const down = [Boolean(buttons[12]) || axisY < 0, Boolean(buttons[13]) || axisY > 0, Boolean(buttons[14]) || axisX < 0, Boolean(buttons[15]) || axisX > 0]
+  // Opposing directions cancel, including when different devices of input disagree.
+  if (down[0] && down[1]) down[0] = down[1] = false
+  if (down[2] && down[3]) down[2] = down[3] = false
+  return down
+}
+
+/** @param {Gamepad | null} [there] a pad whose directions of now are not news: each has to be let go first */
+export function createDirectionRepeater(there = null) {
   /** @type {Map<number, number>} */
   const due = new Map()
+  if (there) directionsOf(there.buttons.map((b) => b.pressed), there.axes).forEach((active, offset) => { if (active) due.set(offset + 12, Infinity) })
   return {
     reset() { due.clear() },
     /** @param {readonly boolean[]} buttons @param {readonly number[]} axes @param {number} time */
     read(buttons, axes, time) {
-      const x = axes[0] ?? 0
-      const y = axes[1] ?? 0
-      const axisX = Math.abs(x) >= DEAD && Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0
-      const axisY = Math.abs(y) >= DEAD && Math.abs(y) > Math.abs(x) ? Math.sign(y) : 0
-      const down = [Boolean(buttons[12]) || axisY < 0, Boolean(buttons[13]) || axisY > 0, Boolean(buttons[14]) || axisX < 0, Boolean(buttons[15]) || axisX > 0]
-      // Opposing directions cancel, including when different devices of input disagree.
-      if (down[0] && down[1]) down[0] = down[1] = false
-      if (down[2] && down[3]) down[2] = down[3] = false
       /** @type {number[]} */
       const fired = []
-      down.forEach((active, offset) => {
+      directionsOf(buttons, axes).forEach((active, offset) => {
         const index = offset + 12
         if (!active) return void due.delete(index)
         const next = due.get(index)
@@ -110,6 +118,77 @@ export function createDirectionRepeater() {
       return fired
     }
   }
+}
+
+/** L2 and R2 are sliders: down past half way, up near the end of the way back, so that a finger that rests on one presses once. */
+const [PRESSED, LET_GO] = [0.5, 0.2]
+/** @param {Gamepad['buttons']} buttons @param {readonly boolean[]} was */
+const buttonsDown = (buttons, was) => Array.from(buttons, (b, i) => (i !== 6 && i !== 7 ? b.pressed : (b.value || Number(b.pressed)) > (was[i] ? LET_GO : PRESSED)))
+const whose = (/** @type {Gamepad | null | undefined} */ pad) => (pad ? `${pad.index}:${pad.id}` : '')
+
+/**
+ * Which buttons of the pad are down, and which of them went down since the last reading. One press is one, also when another
+ * pad takes over: what that one already holds was pressed before it was listened to.
+ * @param {Gamepad | null} [there] a pad whose buttons of now are not news, as the one that opened what starts reading
+ */
+export function createPresses(there = null) {
+  let pad = whose(there)
+  let down = there ? buttonsDown(there.buttons, []) : []
+  return {
+    /** @param {Gamepad | null | undefined} now */
+    read(now) {
+      const mine = whose(now)
+      const next = now ? buttonsDown(now.buttons, mine === pad ? down : []) : []
+      // With none before, the press that made the browser tell of it counts.
+      const before = mine === pad ? down : pad ? next : []
+      ;[pad, down] = [mine, next]
+      return { down: next, hit: (/** @type {number} */ i) => Boolean(next[i] && !before[i]) }
+    }
+  }
+}
+
+/** How far the right stick goes before it is for turning or the volume, where its turning starts, and where it is at rest
+ * again: further out than that, as a worn one does not come all the way back. */
+const [ENGAGED, STARTS, RESTS] = [0.4, 0.22, 0.3]
+
+/**
+ * The right stick: sideways it turns, up and down it is the volume, by steps with the cadence of the D-pad. Whichever way it
+ * went first has it until it rests, so that a clumsy push does not do both.
+ */
+export function createRightStick() {
+  /** @type {'x' | 'y' | ''} */
+  let axis = ''
+  let [way, due] = [0, 0]
+  const reset = () => { ;[axis, way, due] = ['', 0, 0] }
+  return {
+    reset,
+    /** @param {number} x @param {number} y @param {number} time @returns {{ turn: number, volume: -1 | 0 | 1 }} `turn` from -1 to 1 */
+    read(x, y, time) {
+      const far = Math.max(Math.abs(x), Math.abs(y))
+      if (far < RESTS) reset()
+      else if (!axis && far >= ENGAGED) axis = Math.abs(x) >= Math.abs(y) ? 'x' : 'y'
+      if (axis === 'x') return { turn: Math.abs(x) < STARTS ? 0 : Math.sign(x) * (Math.abs(x) - STARTS) / (1 - STARTS), volume: 0 }
+      // It goes on until it is well back, so that a hand that trembles at the edge pushes once.
+      if (axis !== 'y' || Math.abs(y) < (way ? ENGAGED : DEAD)) {
+        way = 0
+        return { turn: 0, volume: 0 }
+      }
+      const to = y < 0 ? 1 : -1
+      if (to === way && time < due) return { turn: 0, volume: 0 }
+      due = time + (to === way ? INTERVAL : DELAY)
+      way = to
+      return { turn: 0, volume: to }
+    }
+  }
+}
+
+/** The press that is at work now is nobody else's: it is kept from all who watch the pad until it is let go. */
+export function spendPress() {
+  // Only the one that is listened to: what lies on a second pad would keep the first from all.
+  const listened = (/** @type {ArrayLike<Gamepad | null>} */ pads) => [Array.from(pads).find((pad) => pad?.connected) ?? null]
+  if (!listened(navigator.getGamepads?.() ?? [])[0]?.buttons.some((button) => button.pressed)) return
+  const held = holdControllers(() => {}, undefined, listened)
+  requestAnimationFrame(() => held.release())
 }
 
 /** What is inside something folded has its place all the same, and cannot take the keys. */

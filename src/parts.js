@@ -3,9 +3,10 @@ import { focusNext } from './controller-input.js'
 
 /** @param {string} id */
 export function controllerLabels(id) {
-  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', accept: '✕', back: '○', extra: '□ △', menu: 'Options', view: 'Create', stickLeft: 'L3', stickRight: 'R3' }
-  if (/045e/i.test(id)) return { left: 'LB', right: 'RB', accept: 'A', back: 'B', extra: 'X Y', menu: '≡', view: 'View', stickLeft: 'LS', stickRight: 'RS' }
-  return { left: 'L', right: 'R', accept: '1', back: '2', extra: '3 4', menu: 'Menu', view: '9', stickLeft: 'L3', stickRight: 'R3' }
+  if (/054c/i.test(id)) return { left: 'L1', right: 'R1', before: 'L2', after: 'R2', accept: '✕', back: '○', play: '□', menu: 'Options' }
+  // Windows says of an Xbox pad that it is one, or how it speaks, and not who made it.
+  if (/045e|xbox|xinput/i.test(id)) return { left: 'LB', right: 'RB', before: 'LT', after: 'RT', accept: 'A', back: 'B', play: 'X', menu: '≡' }
+  return { left: 'L', right: 'R', before: 'L2', after: 'R2', accept: '1', back: '2', play: '3', menu: 'Menu' }
 }
 
 /** Drawn here, in a square of 24. @type {Record<string, string>} */

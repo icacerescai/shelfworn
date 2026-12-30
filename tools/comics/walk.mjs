@@ -295,6 +295,37 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await page.emulateMediaFeatures([])
       })
     }
+    if (!phone && on('side', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
+      await check(`${where}: the side wanted in Settings is that of what is not begun, and the button of the reader changes it for a series`, async () => {
+        const wanted = async (/** @type {string} */ side) => {
+          await ev(() => /** @type {any} */ (window).cds.settings.open('reading'))
+          await page.click(`#settings [data-set=side] [data-key=${side}]`)
+          await ev(() => /** @type {any} */ (window).cds.settings.close())
+          await wait(300)
+        }
+        const goesOn = async (/** @type {boolean} */ rtl) => {
+          const from = (await until(still, 'the page does not come to rest')).reader.place
+          await turn(true, rtl)
+          await until((s) => still(s) && s.reader.place === from + 1, `the arrow of its side does not go on, read ${rtl ? 'right to left' : 'left to right'}`)
+        }
+        assert.equal((await open('Bolt and Biscuit 3')).rtl, false)
+        await goesOn(false)
+        await close()
+        await wanted('rtl')
+        assert.equal((await open('Bolt and Biscuit 3')).rtl, false, 'one that was begun stays as it was read')
+        await close()
+        assert.equal((await open('Salt Lantern 1')).rtl, true, 'one not begun follows')
+        await goesOn(true)
+        await ev(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > :nth-child(3)')).click())
+        await until((s) => still(s) && s.reader.rtl === false, 'the button of the bar does not change the side')
+        await goesOn(false)
+        await close()
+        assert.equal((await open('Salt Lantern 2')).rtl, false, 'and its series keeps what was chosen there')
+        await close()
+        await wanted('auto')
+      })
+    }
+
     if (on('ask', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: a series that nothing says how to read is asked about once, and the others of it follow`, async () => {
         const read = async () => {

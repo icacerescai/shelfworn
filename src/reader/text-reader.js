@@ -8,8 +8,9 @@ import { filled } from '../parts.js'
 import { onTheme } from '../theme.js'
 import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
-import { createDirectionRepeater, holdControllers, watchControllers } from '../controller-input.js'
+import { createDirectionRepeater, createPresses, spendPress, watchControllers } from '../controller-input.js'
 import { createCloser } from './closer.js'
+import { WORDS as READS } from './words.js'
 
 /** @typedef {import('./text-tastes.js').TextTastes} TextTastes */
 /**
@@ -30,7 +31,7 @@ const READER_WORDS = {
   en: {
     chapters: 'Chapters', typography: 'Type', close: 'Close',
     light: 'Lamp', sound: 'Sound', music: 'Music', loading: 'Opening…', failed: 'Could not open this chapter.',
-    back: '← Back',
+    back: '← Back', side: 'Reading side', zoom: 'Zoom',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Page ${p} of ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c} of ${n}`
@@ -38,7 +39,7 @@ const READER_WORDS = {
   es: {
     chapters: 'Capítulos', typography: 'Letra', close: 'Cerrar',
     light: 'Lámpara', sound: 'Sonido', music: 'Música', loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.',
-    back: '← Volver',
+    back: '← Volver', side: 'Lado de lectura', zoom: 'Acercar',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c}/${n}`,
     chLong: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c} de ${n}`
@@ -143,7 +144,7 @@ export function textPageMetrics(viewportWidth, contentWidth, gap) {
  */
 export function openTextReader({
   into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {},
-  language = 'en', paper: lent = null, keep, stock = null, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  language = 'en', paper: lent = null, keep, turned = () => {}, stock = null, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
   void styles().catch(() => {})
   const w = READER_WORDS[language] ?? READER_WORDS.en
@@ -198,7 +199,10 @@ export function openTextReader({
   /** Where the pictures of the chapter are, for this page alone. @type {string[]} */
   const pictures = []
   let roomFrame = 0
+  // Two things: the side the pages go to, which is for the person to say, and the way its letters are written, which is the file's.
   let rtl = Boolean(volume.rtl)
+  let script = rtl
+  const reads = READS[language] ?? READS.en
   let bookLang = ''
   let chaptersCount = 1
   let chapterIdx = 0
@@ -243,7 +247,9 @@ export function openTextReader({
   const tocBtn = make('button', { type: 'button', textContent: w.chapters })
   const typeBtn = make('button', { type: 'button', textContent: w.typography })
   const musicBtn = music ? make('button', { type: 'button', textContent: w.music }) : null
-  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(musicBtn ? [musicBtn] : []))
+  // A finger and a mouse have the size of the letters: only a controller needs it here.
+  const zoomBtn = make('button', { type: 'button', textContent: w.zoom, hidden: true })
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(musicBtn ? [musicBtn] : []), zoomBtn)
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)
@@ -262,6 +268,7 @@ export function openTextReader({
     barShown = on
     bar.classList.toggle('shown', on)
     if (on) {
+      zoomBtn.hidden = !document.body.classList.contains('controller-connected')
       slider.max = String(Math.max(0, chaptersCount - 1))
       slider.value = String(chapterIdx)
       filled(slider)
@@ -297,6 +304,17 @@ export function openTextReader({
       typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: says[key] }), group))
     }
 
+    const sides = [false, true].map((to) => {
+      const b = make('button', { type: 'button', textContent: to ? reads.rtl : reads.ltr })
+      b.setAttribute('aria-pressed', String(rtl === to))
+      b.addEventListener('click', () => {
+        readTo(to)
+        for (const other of sides) other.setAttribute('aria-pressed', String(other === b))
+      })
+      return b
+    })
+    typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.side }), make('div', { className: 'group' }, ...sides)))
+
     // Lamp light slider (shared with Shelfworn tastes)
     const lightInput = make('input', { type: 'range', min: '0', max: '20', step: '1', value: String(Math.round(mode.light * 20)) })
     filled(lightInput)
@@ -307,6 +325,15 @@ export function openTextReader({
       tasted({ ...mode })
     })
     typePanel.append(make('div', { className: 'text-reader-opt' }, make('span', { textContent: w.light }), lightInput))
+  }
+
+  /** Read the other way from now on: the words stay, and all that has a side changes to the other one. @param {boolean} to */
+  function readTo(to) {
+    holdPlace()
+    rtl = to
+    layoutColumns()
+    savePlace()
+    turned(to)
   }
 
   function renderToc() {
@@ -521,6 +548,7 @@ export function openTextReader({
     flow.style.lineHeight = String(textTastes.leading)
     flow.style.direction = rtl ? 'rtl' : 'ltr'
     flow.style.transform = 'none'
+    slider.dir = rtl ? 'rtl' : 'ltr'
 
     const metrics = textPageMetrics(innerW, flow.scrollWidth, colGap)
     stride = metrics.stride
@@ -634,7 +662,8 @@ export function openTextReader({
       if (ended || mine !== asked) return
       coming = false
       chaptersCount = Math.max(1, Number(data.chapters) || chaptersCount)
-      flow.replaceChildren(bookHtml(data.html || '', volume.id))
+      // The columns go to the side it is read to; inside them the letters go as the book writes them.
+      flow.replaceChildren(make('div', { dir: script ? 'rtl' : 'ltr' }, bookHtml(data.html || '', volume.id)))
       countPieces()
       void showPictures(mine)
       for (const link of flow.querySelectorAll('a[data-book-href]')) {
@@ -700,6 +729,7 @@ export function openTextReader({
 
   function shut() {
     if (ended) return
+    spendPress() // the one that closes it is not for the shelf under it too
     savePlace()
     if (!lent) paper.close()
     closer.back(true)
@@ -753,10 +783,9 @@ export function openTextReader({
   // The same buttons as the picture reader; the bar keeps focus until it is dismissed.
   let pageBounds = book.getBoundingClientRect()
   const closer = createCloser(() => ({ width: innerWidth, height: innerHeight, page: pageBounds }))
-  const repeater = createDirectionRepeater()
   const openingPad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
-  /** @type {boolean[]} */
-  let pressed = openingPad?.buttons.map((button) => button.pressed) ?? []
+  const repeater = createDirectionRepeater(openingPad)
+  const presses = createPresses(openingPad)
   let padId = openingPad?.id ?? ''
   let lastPadTime = 0
   let nextFan = 0
@@ -767,7 +796,7 @@ export function openTextReader({
     const focused = all[i]
     stayBar()
     if (focused instanceof HTMLInputElement && (key === 'ArrowLeft' || key === 'ArrowRight')) {
-      focused.value = String(Number(focused.value) + (key === 'ArrowRight' ? 1 : -1))
+      focused.value = String(Number(focused.value) + ((key === 'ArrowRight') === (focused.dir !== 'rtl') ? 1 : -1))
       focused.dispatchEvent(new Event('change', { bubbles: true }))
     } else if (key.startsWith('Arrow')) {
       all[(i + (key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1) + all.length) % all.length]?.focus()
@@ -781,20 +810,14 @@ export function openTextReader({
   function padBack() {
     if (barShown) { showBar(false); root.focus({ preventScroll: true }) }
     else if (closer.closer()) closer.back()
-    else {
-      // Keep the closing press from reaching the shelf until it has been released.
-      const held = holdControllers(() => {})
-      requestAnimationFrame(() => held.release())
-      shut()
-    }
+    else shut()
   }
   const unwatch = watchControllers((time) => {
     if (ended) return false
     const pad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
-    if (!pad) { pressed = []; padId = ''; repeater.reset(); lastPadTime = 0; nextFan = 0; return }
-    if (pad.id !== padId) { pressed = []; repeater.reset(); padId = pad.id }
-    const buttons = pad.buttons.map((b) => b.pressed)
-    const hit = (/** @type {number} */ i) => buttons[i] && !pressed[i]
+    const { down: buttons, hit } = presses.read(pad)
+    if (!pad) { padId = ''; repeater.reset(); lastPadTime = 0; nextFan = 0; return }
+    if (pad.id !== padId) { repeater.reset(); padId = pad.id }
     const dt = Math.min(0.05, Math.max(0, (time - (lastPadTime || time)) / 1000))
     lastPadTime = time
     for (const i of repeater.read(buttons, pad.axes, time)) {
@@ -803,29 +826,28 @@ export function openTextReader({
       else if (closer.closer()) closer.move(direction === 'left' ? innerWidth * 0.22 : direction === 'right' ? -innerWidth * 0.22 : 0, direction === 'up' ? innerHeight * 0.22 : direction === 'down' ? -innerHeight * 0.22 : 0)
       else turn(direction === 'up' ? -1 : direction === 'down' ? 1 : (direction === 'right') !== rtl ? 1 : -1)
     }
-    if (hit(0)) barShown ? barKey('Enter') : togglePadBar()
+    if (hit(0) && barShown) barKey('Enter')
     if (hit(1)) padBack()
-    if (hit(2) || hit(11)) {
-      if (!closer.closer()) pageBounds = book.getBoundingClientRect()
-      closer.twice(innerWidth / 2, innerHeight / 2)
-    }
-    if (hit(3)) music?.toggle()
+    if (hit(2)) music?.toggle()
     if (hit(4)) turn(rtl ? 1 : -1)
     if (hit(5)) turn(rtl ? -1 : 1)
     if (hit(9)) togglePadBar()
-    const push = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0)
+    const push = (rtl ? -1 : 1) * ((pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0))
     if (Math.abs(push) > 0.08 && time >= nextFan) {
       turn(Math.sign(push))
       nextFan = time + 400 - Math.abs(push) * 200
     } else if (Math.abs(push) <= 0.08) nextFan = 0
-    const [x, y] = [pad.axes[2] ?? 0, pad.axes[3] ?? 0]
-    if (closer.closer() && Math.hypot(x, y) > 0.18) closer.move(-x * innerWidth * dt * 1.3, -y * innerHeight * dt * 1.3)
     closer.step(dt, still())
     const transform = closer.now.size === 1 && !closer.now.x && !closer.now.y ? '' : `translate(${closer.now.x}px, ${closer.now.y}px) scale(${closer.now.size})`
     if (transform !== padTransform) { book.style.transform = transform; padTransform = transform }
-    pressed = buttons
   })
 
+  zoomBtn.addEventListener('click', () => {
+    showBar(false)
+    root.focus({ preventScroll: true })
+    if (!closer.closer()) pageBounds = book.getBoundingClientRect()
+    closer.twice(innerWidth / 2, innerHeight / 2)
+  })
   closeBtn.addEventListener('click', shut)
   /** One of the two panels, or none. @param {HTMLElement | null} panel */
   const openPanel = (panel) => {
@@ -932,7 +954,7 @@ export function openTextReader({
     if (meta) {
       chaptersCount = Math.max(1, Number(meta.chapters) || 1)
       toc = Array.isArray(meta.toc) ? meta.toc : []
-      rtl = Boolean(meta.rtl)
+      script = Boolean(meta.rtl)
       bookLang = normalizeLang(meta.language)
     }
     const savedPlace = /** @type {TextPlace | null} */ (await keep.get(`text-place:${volume.id}`).catch(() => null))
@@ -959,7 +981,7 @@ export function openTextReader({
 
   return /** @type {any} */ ({
     turn,
-    readTo: (/** @type {boolean} */ to) => { rtl = to; layoutColumns() },
+    readTo,
     goTo: (/** @type {number} */ p) => void loadChapter(Math.min(chaptersCount - 1, Math.floor((p / Math.max(1, volume.pages)) * chaptersCount)), 0),
     close: shut,
     end,

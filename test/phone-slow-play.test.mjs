@@ -15,6 +15,7 @@ test('a slow native play survives next and a shuffle change', async () => {
   let slow = false
   /** @type {(() => void) | null} */ let finish = null
   /** @type {string[]} */ const trouble = []
+  /** What is on its way, each time the page is told that it is another. @type {string[]} */ const shown = []
   /** @type {any} */ const android = {
     postMessage(/** @type {string} */ text) {
       const msg = JSON.parse(text)
@@ -52,9 +53,19 @@ test('a slow native play survives next and a shuffle change', async () => {
     const tracks = Array.from({ length: 12 }, (_, i) => ({ id: `a${i}`, title: `Track ${i}`, path: `/m/${i}`, seconds: 60, albumId: 'a', album: 'Disc', artist: 'Artist' }))
     library.serve(async (/** @type {{ url: string }} */ { url }) => url.startsWith('/api/songs/') ? { body: JSON.stringify(tracks) } : { status: 404, body: '{}' })
     const { createPlayer } = await import('../android/web/player.js')
-    const player = shuffledPlayer((on) => createPlayer('android', on), { changed() {}, trouble: (what) => trouble.push(what) }, { albums: () => ['a'], random: () => 0 })
-    await player.play('a')
+    const player = shuffledPlayer((on) => createPlayer('android', on), { changed() {}, waits: () => shown.push(player.coming?.() ? (player.coming?.()?.held ? 'held' : 'coming') : 'nothing'), trouble: (what) => trouble.push(what) }, { albums: () => ['a'], random: () => 0 })
+    await player.play('a'); await settle()
+    assert.deepEqual(shown, ['coming', 'nothing'])
     slow = true
+    shown.length = 0
+    const held = player.play('a', 'a2')
+    assert.deepEqual(shown, ['coming'], 'the page is told at once, before Android answers')
+    await until(() => Boolean(finish))
+    await player.pause(); await player.resume()
+    assert.deepEqual(shown, ['coming', 'held', 'coming'])
+    const come = /** @type {() => void} */ (/** @type {unknown} */ (finish)); finish = null; come()
+    await held; await settle()
+    assert.deepEqual(shown, ['coming', 'held', 'coming', 'nothing'])
     const first = player.play('a', 'a3')
     await until(() => Boolean(finish))
     const beforeSkip = orders.length

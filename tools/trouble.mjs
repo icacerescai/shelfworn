@@ -556,6 +556,21 @@ async function focusMark() {
     /** How much the case in front is lit, once it changes no more. */
     const lit = async () => {
       await wait(900)
+      // A busy machine is still changing it then: it is waited for until fifteen turns of the screen leave it as it was.
+      await page.evaluate(() => new Promise((/** @type {(value: null) => void} */ still, no) => {
+        const now = () => JSON.stringify(/** @type {any} */ (window).cds.placed().map((/** @type {{ focus?: number }} */ p) => p.focus ?? 0))
+        const until = performance.now() + 20000
+        let [was, same] = [now(), 0]
+        const turn = () => {
+          const is = now()
+          same = is === was ? same + 1 : 0
+          was = is
+          if (same >= 15) still(null)
+          else if (performance.now() > until) no(new Error('the light of the shelf does not come to rest'))
+          else requestAnimationFrame(turn)
+        }
+        requestAnimationFrame(turn)
+      }))
       return Math.round(100 * await page.evaluate(() => {
         const { cds } = /** @type {any} */ (window)
         assertNoFrame()

@@ -193,6 +193,10 @@ export function broken({ finger }) {
       let slides = false
       for (let up = e.parentElement; up && !slides; up = up.parentElement) slides = /auto|scroll/.test(getComputedStyle(up).overflowX) && up.scrollWidth > up.clientWidth + 1 && !up.matches('dialog, .menu-pages, .set-pages')
       if (!slides && (r.right > innerWidth + 1 || r.left < -1)) say('cut', e, 'it goes out of the screen')
+      // What rolls is seen by rolling it.
+      let rolls = false
+      for (let up = e.parentElement; up && !rolls; up = up.parentElement) rolls = /auto|scroll/.test(getComputedStyle(up).overflowY) && up.scrollHeight > up.clientHeight + 1
+      if (!rolls && r.height && (r.top < -1 || r.bottom > innerHeight + 1)) say('cut', e, 'it goes over or under the screen')
       if (e.matches('button') && e.scrollWidth > e.clientWidth + 2) say('cut', e, `${e.scrollWidth} of words in ${e.clientWidth}`)
     }
   }

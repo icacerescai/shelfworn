@@ -1,6 +1,7 @@
 // Stands in for what brings a telephone to the PC: HTTPS on one side, the server's own HTTP on the
 // other, and the name it was called by kept. Its certificate is made for the occasion (with openssl,
 // which comes with Git) and thrown away.
+import './own-folder.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'

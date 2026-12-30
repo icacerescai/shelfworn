@@ -4,10 +4,11 @@ import { CHOICES, KEYS, NAMES } from './video.js'
 import { SKINS, getSkin } from './skin.js'
 import { THEMES } from './theme.js'
 import { BACKGROUNDS } from './backdrop.js'
-import { CREDIT, GITHUB, PRIVACY, SUPPORT } from './links.js'
+import { CREDIT, DISCORD, GITHUB, PRIVACY, SUPPORT } from './links.js'
 import { TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './reader/text-tastes.js'
 import { WORDS as READS } from './reader/words.js'
 import { pct } from './parts.js'
+import { sideFrom, SIDES } from './reading-side.js'
 
 /**
  * What a row is drawn and asked with. `pad`: how a controller is used, or nothing without one; `updates`: somebody brings new versions;
@@ -113,6 +114,9 @@ export const SECTIONS = [
   ] }] },
   { id: 'reading', icon: 'book', groups: [
     { rows: [
+      { kind: 'choice', id: 'side', name: word('set_side'), hint: word('set_side_hint'), options: SIDES, says: (at, to) => word(`side_${to}`)(at), value: ({ now }) => now.side ?? 'auto', set: ({ page }, to) => page.side?.(sideFrom(to)), shown: has('comics', 'books') }
+    ] },
+    { rows: [
       ...tastes.map((r) => ({ ...r, shown: has('comics', 'books') })),
       { kind: 'switch', id: 'cream', name: word('menu_cream'), value: ({ now }) => Boolean(now.cream), set: ({ page }, on) => page.paper?.(on), shown: has('comics', 'books') }
     ] },
@@ -150,6 +154,7 @@ export const SECTIONS = [
       { kind: 'link', id: 'credit', name: word('menu_credit'), href: () => CREDIT }
     ] },
     { rows: [
+      { kind: 'link', id: 'discord', name: () => 'Discord', href: () => DISCORD },
       { kind: 'link', id: 'github', name: () => 'GitHub', href: () => GITHUB },
       { kind: 'link', id: 'privacy', name: word('menu_privacy'), href: () => PRIVACY },
       { kind: 'action', id: 'report', name: word('menu_report'), act: ({ page }) => page.act.report(), shown: ({ now }) => now.reports }
