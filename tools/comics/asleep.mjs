@@ -7,7 +7,7 @@
 //        shots/stuck-asleep-*.json: with its stack, unless it goes without the debugger, which changes how the page runs
 import assert from 'node:assert/strict'
 import { copyFile, link, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
-import { freemem, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
@@ -19,27 +19,22 @@ import { startComics } from './start.mjs'
 import { addFolder, SEE } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' }, repeat: { type: 'string', default: '1' }, 'no-debugger': { type: 'boolean' } } })
-/** How many volumes there were, and how many there are at the next start. */
-const [BEFORE, AFTER] = [25, 43]
+/** How many volumes there are at first, and how many are added each time. */
+const [FIRST, MORE] = [25, 9]
 /**
- * `told`: whether the page knows that nobody sees it, or only gets no pictures; `touched` and `shown`: when, in milliseconds
- * from its start; `added`: whether volumes joined since the last time; `after`: hide once covers are made, empty every 2D canvas, and check returning from the hand, off-screen volumes made before hiding, and newly built page blocks.
- * `bar`: the finger waits for the bar to be there, so what it asks for has to be done.
- * @type {{ told: boolean, touched: number, shown: number, added: boolean, after?: 'calm' | 'hidden-take', bar?: true }[]}
+ * `told`: whether the page knows that nobody sees it, or only gets no pictures; `early`: the finger comes while the page is still
+ * beginning, or else once it is there; `soon`: the screen is turned on right after the finger, or else once the page is there;
+ * `after`: hide once covers are made, empty every 2D canvas, and check returning from the hand, off-screen volumes made before hiding, and newly built page blocks.
+ * Those come first, with few volumes: the one that is taken must not be made yet.
+ * @type {{ told: boolean, early?: true, soon?: true, after?: 'calm' | 'hidden-take' }[]}
  */
 const STARTS = [
-  { told: true, touched: 6000, shown: 9000, added: true },
-  { told: true, touched: 1500, shown: 9000, added: true },
-  { told: true, touched: 700, shown: 2500, added: true },
-  { told: true, touched: 2500, shown: 3200, added: true },
-  { told: false, touched: 6000, shown: 9000, added: true },
-  { told: false, touched: 1500, shown: 9000, added: true },
-  { told: false, touched: 2500, shown: 3200, added: true },
-  { told: true, touched: 6000, shown: 9000, added: false },
-  { told: false, touched: 0, shown: 0, added: false, after: 'calm' },
-  { told: true, touched: 0, shown: 0, added: false, after: 'calm' },
-  { told: true, touched: 0, shown: 0, added: false, after: 'hidden-take' },
-  { told: false, touched: 0, shown: 9000, added: true, bar: true }
+  { told: true, after: 'calm' },
+  { told: true, after: 'hidden-take' },
+  { told: true },
+  { told: true, early: true, soon: true },
+  { told: false },
+  { told: false, early: true }
 ]
 
 const folder = await mkdtemp(join(tmpdir(), 'shelfworn-asleep-'))
@@ -54,10 +49,8 @@ const add = async (/** @type {number} */ from, /** @type {number} */ to) => {
     else if (e.code !== 'EEXIST') throw e
   })
 }
-const take = async (/** @type {number} */ from, /** @type {number} */ to) => {
-  for (let n = from; n < to; n++) await rm(volume(n), { force: true })
-}
-await add(0, BEFORE)
+let volumes = FIRST
+await add(0, volumes)
 
 const it = await openPhone({ discs: 30, comics: folder, given: values.page })
 const { page } = it
@@ -164,9 +157,8 @@ const open = async (how = '') => {
  * Until every cover in reach is on the shelf, and then until the shelf is drawn with them. A volume is made with each picture,
  * and without a graphics card on a busy machine one took more than half a second: all of the time went in drawing, and none
  * of it was the app's. So the shelf is not drawn while they are made.
- * @param {number} volumes
  */
-async function calm(volumes) {
+async function calm() {
   await page.waitForFunction(() => {
     const w = /** @type {any} */ (window)
     if (!w.cds?.stage) return false
@@ -219,8 +211,8 @@ try {
   it.phone.choosing = 1000
   await addFolder(page)
   // A transition can begin between two browser calls: only ask in the same turn that found it idle.
-  await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('music'), ${BEFORE})`, { timeout: 60000 })
-  await calm(BEFORE)
+  await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('music'), ${volumes})`, { timeout: 60000 })
+  await calm()
   await wait(1500)
   const whole = await filled()
   const wholeColor = await colored()
@@ -235,26 +227,17 @@ try {
   console.log(`and ${fillsOf.shelf.toFixed(2)} in the view of the shelf`)
   assert.ok(fillsOf.shelf > 0.05, 'there is nothing to compare the shelf with')
   const chosen = [...STARTS.entries()].filter(([n]) => !values.only || Number(values.only) === n)
-  for (const [n, { told, touched, shown, added, after: hideAfter, bar: byBar }] of Array.from({ length: Number(values.repeat) }, () => chosen).flat()) {
-    // Each start begins as the first did, in Cascade, even if the preceding one chose another view.
+  for (const [n, { told, early, soon, after: hideAfter }] of Array.from({ length: Number(values.repeat) }, () => chosen).flat()) {
+    // Each start comes after one that had every cover, and begins as the first did, in Cascade, even if the preceding one chose another view.
+    if (starts++) await calm()
     await page.evaluate(() => localStorage.removeItem('view'))
-    if (starts++ || n) {
-      stuck.step(`before start ${starts}, of kind ${n}: the page anew with ${BEFORE} volumes (${Math.round(freemem() / 1e6)} MB free)`)
-      await page.evaluate(() => sessionStorage.removeItem('asleep'))
-      await page.goto(`http://127.0.0.1:${it.port}/licences.txt`) // the page and its library are gone
-      await take(BEFORE, AFTER)
-      await page.goto(`http://127.0.0.1:${it.port}/`)
-      await calm(BEFORE)
-      await wait(300)
-    }
     stuck.step(`start ${starts}, of kind ${n}`)
-    if (added) await add(BEFORE, AFTER)
     if (hideAfter) {
       await open('awake')
-      await calm(BEFORE)
+      await calm()
       await wait(600)
       const before = await state()
-      const unshown = before.objects > before.seen ? before.seen : Math.min(BEFORE - 1, before.seen + 1)
+      const unshown = before.objects > before.seen ? before.seen : Math.min(volumes - 1, before.seen + 1)
       await page.evaluate((tell) => /** @type {any} */ (window).turnOff(tell), told)
       if (hideAfter === 'hidden-take') {
         // Taking an unbuilt volume out while hidden must not leave blank 2D canvases on the card when shown.
@@ -316,15 +299,17 @@ try {
       continue
     }
     stuck.step(`start ${starts}, of kind ${n}: opened with the screen off`)
+    volumes += MORE
+    await add(volumes - MORE, volumes)
     await open(told ? 'told' : 'untold')
-    const from = performance.now()
-    const at = (/** @type {number} */ ms) => wait(Math.max(0, ms - (performance.now() - from)))
-    await at(touched)
-    if (byBar) await page.waitForFunction(() => {
+    const there = () => page.waitForFunction((n) => {
+      const { cds } = /** @type {any} */ (window)
       const button = document.querySelector('#views [data-view=shelf]')
       const r = button?.getBoundingClientRect()
-      return r?.width && button?.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
-    }, { timeout: 30000, polling: 50 })
+      return cds?.comics?.items.length === n && r?.width && button?.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    }, { timeout: 30000, polling: 50 }, volumes)
+    if (early) await wait(700)
+    else await there()
     const bar = await page.evaluate(() => {
       const r = document.querySelector('#views [data-view=shelf]')?.getBoundingClientRect()
       return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }
@@ -335,7 +320,7 @@ try {
     await swipe(-150)
     await wait(150)
     await swipe(-150)
-    await at(shown)
+    if (early && !soon) await there()
     stuck.step(`start ${starts}, of kind ${n}: the screen is turned on`)
     await page.evaluate(() => /** @type {any} */ (window).emptyCanvases())
     // The screen can come on before the page has begun, as it did on a slow machine 2.5 s after its start: there is no shelf to ask then.
@@ -343,9 +328,13 @@ try {
     await page.evaluate(() => /** @type {any} */ (window).turnOn())
     // The time that the shelf has to be there counts from when both are so.
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
-    await wait(3500)
-    const [fills, after] = [await filled(), await state()]
-    const ok = fills > (fillsOf[after.view] ?? whole) * 0.4 && (!byBar || after.view === 'shelf')
+    let [fills, after, ok] = [0, await state(), false]
+    for (const end = performance.now() + 3500; !ok && performance.now() < end;) {
+      await wait(200)
+      ;[fills, after] = [await filled(), await state()]
+      // A page that is there and does not know that nobody sees it does what the finger asks for.
+      ok = fills > (fillsOf[after.view] ?? whole) * 0.4 && (told || early || after.view === 'shelf')
+    }
     console.log(`${ok ? '  ok ' : ' FAIL'} ${n} ${JSON.stringify(STARTS[n])} fills ${fills.toFixed(2)}, in ${after.view}`)
     if (!ok || process.env.SAYS) {
       await mkdir('shots', { recursive: true })

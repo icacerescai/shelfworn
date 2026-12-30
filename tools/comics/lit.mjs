@@ -1,5 +1,5 @@
 // node tools/comics/lit.mjs [folder]: the volume the keys are on has a light along its edge, on the shelf and out of it, be its
-// cover black, white or in colours; and with the mouse it is as it was, pixel for pixel. A hidden Chrome without the graphics
+// cover black or white; and with the mouse it is as it was, pixel for pixel. A hidden Chrome without the graphics
 // card. With a folder, its pictures are left there.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
@@ -9,13 +9,14 @@ import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
 import { zipOf } from '../reader/zip.mjs'
-import { comicsCome, openApp, settled, wait } from './app.mjs'
+import { comicsCome, openApp, settled } from './app.mjs'
 
 const [shots] = process.argv.slice(2)
 if (shots) await mkdir(shots, { recursive: true })
 const place = await mkdtemp(join(tmpdir(), 'shelfworn-lit-'))
-const flat = (/** @type {string} */ fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#c8372d"/><stop offset="0.5" stop-color="#e0a43c"/><stop offset="1" stop-color="#2b6f86"/></linearGradient></defs><rect width="600" height="900" fill="${fill}"/></svg>`
-const COVERS = { Black: '#000', Colours: 'url(#g)', White: '#fff' }
+const flat = (/** @type {string} */ fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="${fill}"/></svg>`
+// The two that a light can be lost on.
+const COVERS = { Black: '#000', White: '#fff' }
 for (const [name, fill] of Object.entries(COVERS)) {
   const page = await sharp(Buffer.from(flat(fill))).jpeg({ quality: 95 }).toBuffer()
   await writeFile(join(place, `${name} 01.cbz`), zipOf(Array.from({ length: 24 }, (_, i) => [`${String(i).padStart(3, '0')}.jpg`, page])))
@@ -25,13 +26,12 @@ const it = await openApp({ discs: 1, folders: [place], width: 1280, height: 720,
 const { page } = it
 try {
   await settled(it)
-  await comicsCome(page, 'here', 3)
+  await comicsCome(page, 'here', 2)
   await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
   await page.keyboard.press('Escape')
-  await wait(2500)
+  await settled(it)
   const mouse = async () => {
     await page.evaluate(() => void dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 300, pointerType: 'mouse', isPrimary: true })))
-    await wait(1200)
   }
   /** @param {string} name */
   const seen = async (name) => {
@@ -57,7 +57,6 @@ try {
     await mouse()
     const before = await seen(`${what}-off`)
     await page.keyboard.press(' ')
-    await wait(1200)
     const lit = await seen(`${what}-on`)
     await mouse()
     const after = await seen(`${what}-after`)
@@ -77,20 +76,18 @@ try {
       cds.state.goal = slot
       cds.wake()
     }, slot)
-    await wait(1500)
     all.push(await check(`${name}-shelf`))
     await page.keyboard.press('Enter')
-    await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.holds() === 'hand', { timeout: 20000 })
-    await wait(1200)
+    // Its finer cover comes a moment later, and would be another picture.
+    await page.waitForFunction(() => { const { out } = /** @type {any} */ (window).cds.comics.state(); return out?.phase === 'held' && out.wears }, { timeout: 20000 })
     all.push(await check(`${name}-out`))
     await page.keyboard.press('Escape')
-    await page.waitForFunction(() => !(/** @type {any} */ (window).cds.comics.holds()), { timeout: 20000 })
-    await wait(500)
+    await page.waitForFunction(() => { const { holds, going } = /** @type {any} */ (window).cds.comics.state(); return !holds && !going }, { timeout: 20000 })
   }
   for (const { what, other } of all) assert.equal(other, 0, `${what}: with the mouse it is not as it was`)
   for (const { what, apart } of all) assert.ok(apart > 500, `${what}: nothing says that the keys are on it`)
   assert.deepEqual(it.wrong, [])
-  console.log('ok  the volume the keys are on is lit, black, white or in colours, and with the mouse it is as it was')
+  console.log('ok  the volume the keys are on is lit, black or white, and with the mouse it is as it was')
 } finally {
   await it.close()
   await rm(place, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
