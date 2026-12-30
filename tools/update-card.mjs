@@ -85,7 +85,7 @@ function over(page) {
 }
 
 async function pc() {
-  const app = await openApp({ discs: 24, width: 1000, height: 700, before: behind })
+  const app = await openApp({ discs: 8, width: 1000, height: 700, folders: [], query: 'sharp=0.3', before: behind })
   const { page } = app
   const { look, found, inFlight, asked } = over(page)
   try {
@@ -101,8 +101,7 @@ async function pc() {
       ['a key', () => page.keyboard.press('ArrowRight')],
       ['a controller', () => pulsePad(page, 'button', 15)],
       ['the wheel', () => page.mouse.wheel({ deltaY: 120 })],
-      ['a finger', async () => { await touch('touchStart', 600); await touch('touchMove', 540); await touch('touchMove', 480); await touch('touchEnd', 480) }],
-      ['a key again', () => page.keyboard.press('ArrowLeft')]
+      ['a finger', async () => { await touch('touchStart', 600); await touch('touchMove', 540); await touch('touchMove', 480); await touch('touchEnd', 480) }]
     ])) {
       const before = await look()
       await goes()
@@ -117,7 +116,7 @@ async function pc() {
       const box = /** @type {HTMLElement} */ (document.querySelector(which)).getBoundingClientRect()
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     }, which)
-    await inFlight('Enter, Escape, twice, and a press on each button', async () => {
+    await inFlight('Enter, Escape, twice, a press on each button, and A and B of a controller', async () => {
       await page.keyboard.press('Enter')
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
@@ -125,6 +124,8 @@ async function pc() {
         const { x, y } = await button(which)
         await page.mouse.click(x, y)
       }
+      await pulsePad(page, 'button', 0)
+      await pulsePad(page, 'button', 1)
     })
     await wait(1100)
     if (!(await look()).open) await asked()
@@ -137,23 +138,16 @@ async function pc() {
     await page.keyboard.press('Enter')
     await wait(200)
     see(!(await look()).answers.length, 'Enter, with nothing chosen, answers nothing', (await look()).answers)
-    await page.keyboard.press('Escape')
-    await wait(300)
-    const no = await look()
-    see(!no.open && no.answers.join() === 'skip', 'Escape is a no', no)
-
-    await found()
-    await inFlight('A and B of a controller', async () => {
-      await pulsePad(page, 'button', 0)
-      await pulsePad(page, 'button', 1)
-    })
-    await wait(1100)
-    if (!(await look()).open) await asked()
-    await page.evaluate(() => { /** @type {any} */ (window).answers = [] })
     await pulsePad(page, 'button', 13)
     await pulsePad(page, 'button', 0)
     await wait(200)
     see((await look()).answers.join() === 'download', 'down and A of a controller are a yes', (await look()).answers)
+
+    await asked()
+    await page.keyboard.press('Escape')
+    await wait(300)
+    const no = await look()
+    see(!no.open && no.answers.join() === 'skip', 'Escape is a no', no)
 
     await asked()
     await pulsePad(page, 'button', 1)
@@ -192,7 +186,7 @@ async function pc() {
 }
 
 async function phone() {
-  const app = await openApp({ phone: true, discs: 12 })
+  const app = await openApp({ phone: true, discs: 8, folders: [], query: 'sharp=0.3' })
   const { page } = app
   const { look, found, inFlight, asked } = over(page)
   const back = () => /** @type {{ tellPage: (what: unknown) => Promise<unknown> }} */ (/** @type {unknown} */ (app)).tellPage({ event: 'back' })

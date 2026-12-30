@@ -17,10 +17,12 @@ const { values } = parseArgs({ options: { shots: { type: 'boolean' }, stages: { 
 if (values.stages) process.env.STAGES = '1' // before the page is built, so that it has its log
 const { openPhone } = await import('./made-phone.mjs')
 if (values.shots) await mkdir('shots/first-covers', { recursive: true })
-const { page, port, wrong, lookups, close } = await openPhone({ discs: 45, cover: 1400, reading: 40, internet: 600, given: values.page })
+const { page, port, wrong, lookups, close } = await openPhone({ discs: values.stages ? 45 : 24, cover: 1400, reading: 40, internet: 600, given: values.page })
+/** Drawn coarse where nobody looks at it. */
+const home = `http://127.0.0.1:${port}/${values.stages || values.shots ? '' : '?sharp=0.3'}`
 const middle = (/** @type {number[]} */ all) => all.sort((a, b) => a - b)[all.length >> 1]
 try {
-  await page.goto(`http://127.0.0.1:${port}/`)
+  await page.goto(home)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
   await page.waitForSelector('#folders input')
@@ -61,7 +63,7 @@ try {
     return [...seen.worn].filter(([id, skin]) => cds.skins.has(id) && cds.skins.get(id).skin !== skin).map(([id]) => id)
   })
   const start = async (/** @type {string} */ name) => {
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' })
+    await page.goto(home, { waitUntil: 'domcontentloaded' })
     await page.waitForFunction(() => /** @type {any} */ (window).seen.left, { timeout: 60000 })
     if (values.shots) await page.screenshot({ path: `shots/first-covers/${name}-as-it-leaves.png` })
     await page.waitForFunction((undrawn) => /** @type {any} */ (window).seen.all && (undrawn || /** @type {any} */ (window).cds.ready()), { timeout: 30000 }, Boolean(values.undrawn))

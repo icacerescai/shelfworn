@@ -66,7 +66,7 @@ async function pressPlay() {
 const pressBack = () => tellPage({ event: 'back' })
 
 try {
-  await page.goto(`http://127.0.0.1:${port}/`)
+  await page.goto(`http://127.0.0.1:${port}/${values.gpu ? '' : '?sharp=0.3'}`)
   await page.waitForSelector('#music[open]')
   await page.waitForFunction(() => document.getElementById('music-says')?.textContent === 'Choose a folder.')
   assert.deepEqual(await page.$$eval('#path, #browse, #quit', (all) => all.map((e) => e.getClientRects().length)), [0, 0, 0])
