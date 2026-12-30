@@ -262,7 +262,7 @@ async function foldersStuck(/** @type {'en' | 'es'} */ language = 'en', /** @typ
     await says(page, '#stuck-says', words.failed_reading)
     await says(page, '#stuck-leave', words.back)
     // It lies over the discs, so nothing of them is seen through it.
-    assert.equal(await page.$eval('#stuck', (e) => getComputedStyle(e).backgroundColor), 'rgb(26, 22, 31)', 'something is seen through what is said')
+    assert.equal(await page.$eval('#stuck', (e) => getComputedStyle(e).backgroundColor), 'rgb(33, 28, 40)', 'something is seen through what is said')
     await shot(page, 'folders-unread')
     await page.click('#stuck-leave')
     await page.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: SOON })
