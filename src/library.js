@@ -482,7 +482,9 @@ $('done').addEventListener('click', async () => {
     return
   }
   try { told = await saysWhile(words.comics_opening, both()) } catch { return failed(words.failed_reading, again) }
-  if (something() && !(onScreen === null && mustEnd())) goOn()
+  // The question itself can begin another look at the comics, and Done is not there while it lasts: nobody could go on.
+  if (onScreen === null && mustEnd() && !(await follow(++turn))) return
+  if (something()) goOn()
   else draw()
 })
 
