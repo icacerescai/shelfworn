@@ -16,11 +16,9 @@
 
 ## Música, cómics, manga y libros que abre
 
-| | |
-| --- | --- |
-| **Música** | FLAC, WAV, AIFF, ALAC, MP3, AAC, Ogg Vorbis, Opus |
-| **Cómics y manga** | CBZ, CBR, CB7, CBT, ZIP, PDF, carpetas de imágenes |
-| **Libros** | EPUB, PDF |
+- **Música.** FLAC, WAV, AIFF, ALAC, MP3, AAC, Ogg Vorbis, Opus.
+- **Cómics y manga.** CBZ, CBR, CB7, CBT, ZIP, PDF, carpetas de imágenes.
+- **Libros.** EPUB, PDF.
 
 Elegí una carpeta, y Shelfworn encuentra lo que hay en ella. Lee tus archivos sin modificarlos. Los archivos con DRM o contraseña no se abren, y los de Kindle tampoco. [Más sobre los formatos](docs/guide.es.md#qué-reproduce).
 

@@ -16,11 +16,9 @@
 
 ## Music, comics, manga and books it opens
 
-| | |
-| --- | --- |
-| **Music** | FLAC, WAV, AIFF, ALAC, MP3, AAC, Ogg Vorbis, Opus |
-| **Comics and manga** | CBZ, CBR, CB7, CBT, ZIP, PDF, folders of images |
-| **Books** | EPUB, PDF |
+- **Music.** FLAC, WAV, AIFF, ALAC, MP3, AAC, Ogg Vorbis, Opus.
+- **Comics and manga.** CBZ, CBR, CB7, CBT, ZIP, PDF, folders of images.
+- **Books.** EPUB, PDF.
 
 Choose one folder, and Shelfworn finds what is in it. It reads your files without changing them. Files with DRM or a password do not open, and neither do Kindle files. [More about formats](docs/guide.md#what-it-plays).
 
