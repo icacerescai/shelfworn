@@ -1,12 +1,14 @@
 <p align="center"><a href="README.md"><img src="docs/readme/flag-gb.svg" height="13" alt=""> English</a> &nbsp;·&nbsp; <img src="docs/readme/flag-py.svg" height="13" alt=""> <b>Español</b></p>
 
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn. Cinco archivos de música y cómics se convierten, uno tras otro, en CD, un cómic y un manga."></picture></h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/0-shelfworn-dark.svg"><img src="docs/readme/0-shelfworn-light.svg" width="100%" alt="Shelfworn, un estante 3D para tu música, cómics, manga y libros. Cinco archivos se convierten, uno tras otro, en CD, un cómic y un manga."></picture></h1>
 
-<p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app para Windows y Android que convierte tus archivos de música, cómics y libros en un estante 3D de discos y libros que podés agarrar, escuchar y leer. Con una carpeta alcanza para empezar.</p>
+<p align="center"><b>Tu colección, de vuelta en el estante</b><br>Shelfworn es una app de código abierto para Windows y Android que convierte tus propios archivos de música, cómics, manga y libros en un estante 3D: cajas de CD que abrís y escuchás, y tomos que agarrás y leés. Con una carpeta alcanza para empezar.</p>
 
-<p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
+<p align="center"><a href="https://shelfworn.dev/es/"><b>Probala en tu navegador en shelfworn.dev</b></a> &nbsp;·&nbsp; <a href="https://shelfworn.dev/discord"><b>Entrá al Discord</b></a></p>
 
-<p align="center"><sub>Si te acompaña, <a href="https://shelfworn-shop.fourthwall.com/">podés apoyarla</a>.</sub></p>
+<p align="center">Gratis. <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe"><b>Descargar para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe"><b>Portable para Windows</b></a> &nbsp;·&nbsp; <a href="https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk"><b>Descargar para Android</b></a></p>
+
+<p align="center"><sub>Si Shelfworn te acompaña, <a href="https://shelfworn-shop.fourthwall.com/">podés apoyarla</a>.</sub></p>
 
 ## 1. Sacá uno
 
@@ -73,7 +75,7 @@ Conectá un gamepad y funciona: no hay nada que configurar. Son pocos botones: O
 
 ## Tus archivos y tu conexión
 
-Shelfworn lee tus archivos en tu dispositivo, sin modificarlos. Las búsquedas opcionales de nombres, tapas, arte de los discos y letras vienen apagadas en una instalación nueva hasta que las actives. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
+Shelfworn lee tu música, tus cómics y tus libros sin modificarlos. Buscar nombres, tapas, arte de los discos y letras en internet es opcional, y viene apagado en una instalación nueva hasta que lo actives. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet. Una vez al día como máximo, Shelfworn le pregunta a GitHub si hay una versión nueva, salvo que lo apagues en *Ajustes*, en *Actualizaciones*. [Qué mandan las búsquedas](docs/privacy.md#online-lookups-musicbrainz-the-cover-art-archive-and-lrclib) (en inglés).
 
 ## Qué reproduce y abre
 
@@ -96,7 +98,7 @@ En inglés:
 - [Escucharlo desde un teléfono](docs/telephone.md), para quien lo abre desde el código
 - [Licencias](docs/licences.md) de las bibliotecas, los sonidos y lo demás
 - [Cómo está hecha la app para Android](docs/android.md)
-- [Notas de la versión](docs/releases/0.5.1.md)
+- [Notas de la versión](docs/releases/0.5.3.md) (en inglés)
 
 <sub>Shelfworn está hecho con agentes de inteligencia artificial. Shelfworn es software libre bajo la [GPL, versión 3 o posterior](LICENSE). Los discos, los nombres y los versos de los dibujos son inventados. La idea y la composición siguen un video de [yi.xiang](https://x.com/yixiang6688/status/2127591909258584370). PS1 y PS2 pertenecen a su dueño, que no tiene nada que ver con Shelfworn.</sub>
 

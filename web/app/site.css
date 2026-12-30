@@ -15,6 +15,10 @@ body { color: var(--cream); font: 400 1rem/1.5 'Schibsted Grotesk', system-ui, s
 .no-script a { color: var(--cream); }
 body:has(.no-script) { overflow: auto; }
 body:has(.no-script) #door { display: none; }
+/* The one main heading: what Shelfworn is, for who reads the page and does not see it. Without scripts it is seen. */
+#what { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body:has(.no-script) #what { position: relative; z-index: 10; width: auto; height: auto; max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem 0; box-sizing: border-box; clip-path: none; white-space: normal; }
+body:has(.no-script) .no-script { padding-top: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 ::selection { color: #241a30; background: var(--cream); }
 button { color: var(--ash); transition: color 0.2s, opacity 0.16s; touch-action: manipulation; }
@@ -108,7 +112,7 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page { --case: min(86vw, 160vh); --in: clamp(1.1rem, 3vw, 3.4rem); --fade-top: 16px; --fade-bottom: 26px; position: fixed; z-index: 1; left: var(--lid-left, calc(50vw - var(--case) / 2 + var(--in))); top: var(--lid-top, calc(51% - 0.23 * var(--case) + 1.25rem)); font-size: clamp(1rem, calc(0.012 * var(--case)), 1.6rem); width: var(--lid-width, min(33em, calc(0.488 * var(--case) - 2 * var(--in)))); height: var(--lid-height, calc(0.463 * var(--case) - 2.5rem)); box-sizing: border-box; padding: var(--fade-top) clamp(0.75rem, 2.4vw, 1.8rem) 2.4rem; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; scrollbar-width: none; -webkit-mask: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); mask: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); }
 .page:not([inert]) { visibility: visible; opacity: 1; transition: opacity 0.7s 0.45s; }
 .page:focus-visible { outline: 2px solid var(--cream); outline-offset: -3px; border-radius: 6px; }
-.page h1 { margin: 0 0 0.4em; font-size: 2.3em; font-weight: 600; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: break-word; }
+.page .title { display: block; margin: 0 0 0.4em; font-size: 2.3em; font-weight: 600; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: break-word; }
 .page p { margin: 0 0 1em; color: var(--ash); text-wrap: pretty; overflow-wrap: break-word; }
 .page h2 { display: flex; align-items: center; gap: 0.6em; margin: 1.9em 0 0.35em; font-size: 1.28em; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: break-word; }
 .page ol, .page ul { margin: 1.4em 0; padding: 0; list-style: none; }
@@ -167,7 +171,8 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 
 /* The Thank You / Gracias keepsake lofi disc lid and Isa's warm printed-note insert (no raw signature asset). */
 .thanks-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5em 0.8em; margin: 0 0 0.75em; }
-.thanks-head h1 { margin: 0; }
+.thanks-head .title { margin: 0; }
+#help .title { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream); text-align: center; letter-spacing: -0.03em; }
 .thanks-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; }
 .thanks-btn { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.9em; border: 0; border-radius: 0.45em; background: var(--cream); color: #241a30; font: 600 max(0.9375rem, 0.9em)/1.2 inherit; cursor: pointer; }
 .thanks-btn:hover { background: var(--cream); color: #241a30; opacity: 0.9; }
@@ -207,6 +212,7 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page .free-cue { flex: none; width: 0.95em; height: 0.95em; fill: none; stroke: var(--ash); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.16s, transform 0.16s; }
 .page .free-action:hover .free-cue { stroke: var(--cream); }
 .page .foot-support[hidden] { display: none; }
+.page .get-discord { font-size: max(0.9375rem, 0.92em); }
 
 @media (max-width: 22rem) { #further li { font-size: 0.76em; } }
 @media (max-width: 30rem) {
@@ -223,7 +229,10 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
   #more { width: 44px; height: 44px; font-size: 16px; }
   /* Portrait phone: the open case stays in view and the words scroll strictly inside its lid's inner edges. */
   .page { --p-lid: min(85vw, 62vh); --fade-top: 14px; --fade-bottom: 24px; left: var(--lid-left, calc(50vw - var(--p-lid) / 2)); top: var(--lid-top, calc(100vh - var(--p-lid) - 22px)); width: var(--lid-width, var(--p-lid)); height: var(--lid-height, var(--p-lid)); font-size: 1rem; padding: var(--fade-top) min(0.85rem, 14px) 2.25rem; }
-  .page h1 { font-size: 1.5rem; }
+  .page .title { font-size: 1.5rem; }
+  /* Before the buttons, or it would be under the edge of the lid. */
+  #get { display: flex; flex-direction: column; }
+  .page .get-discord { order: -1; margin-bottom: 0.6em; }
   .page ol, .page ul { margin: 1.1rem 0; }
   .page li { gap: 0.25rem 0.8rem; padding: 0.55rem 0; }
   .page .cases li { grid-template-columns: min(4.2rem, 24%) 1fr; gap: 0 min(0.85rem, 12px); padding: min(0.8rem, 12px) min(0.85rem, 12px) min(0.85rem, 13px) min(1.3rem, 20px); }
