@@ -161,6 +161,34 @@ try {
     }
   })
   const look = () => page.evaluate(() => /** @type {any} */ (window).look())
+  // After WAIT the words go back to the song, also while a busy machine keeps this script from looking at where they were
+  // left. So that wait begins only when it is what is looked at. How long it is, tools/lyrics-finger.mjs says.
+  await page.evaluate((ms) => {
+    const w = /** @type {any} */ (window)
+    const { setTimeout: begin, clearTimeout: end } = w
+    /** @type {(() => void) | null} */
+    let kept = null
+    let begun = 0
+    let keeps = false
+    w.setTimeout = (/** @type {() => void} */ f, /** @type {number} */ after, /** @type {any[]} */ ...rest) => {
+      if (!keeps || after !== ms) return begin(f, after, ...rest)
+      kept = f
+      return -1
+    }
+    w.clearTimeout = (/** @type {number} */ id) => {
+      if (id !== -1) return end(id)
+      kept = null
+      end(begun)
+    }
+    w.keepWaits = (/** @type {boolean} */ on) => {
+      keeps = on
+      if (!on && kept) begun = begin(kept, ms)
+      kept = null
+    }
+  }, WAIT * 1000)
+  const keepWaits = (/** @type {boolean} */ on) => page.evaluate((on) => void /** @type {any} */ (window).keepWaits(on), on)
+  /** They have slid to their place: fingers take them from where they are seen. */
+  const slid = () => is(`!document.querySelector('#lyrics > div').getAnimations().length`)
   /** What the mouse did on the words, and nothing else. @param {string} what @param {() => Promise<unknown>} act @param {(by: number) => boolean} right */
   async function moves(what, act, right) {
     const was = await look()
@@ -180,21 +208,26 @@ try {
     await moves(`${what}, and on`, () => wheel(way * 240, 3), (by) => by === 0)
   }
 
+  await keepWaits(true)
   await at(90)
-  await wait(900)
+  await is(`window.read()?.lit === ${JSON.stringify(LINES[29])}`)
+  await slid()
   const sung = (await look()).up
   await moves('the wheel', () => wheel(120), (by) => by === 120)
-  await wait(700) // the notch has slid to its place: fingers take them from where they are seen
+  await slid()
   await moves('two fingers on a touchpad', () => wheel(7, 10), (by) => Math.abs(by - 70) <= 2)
   await moves('a drag', () => drag(WORDS, 20, 90), (by) => Math.abs(by + 90) <= 2)
   await at(99) // the song goes on, and they wait
   await wait(200)
   const waits = (await look()).up
   assert.ok(waits > sung + 80, `they did not stay where they were taken: ${sung}, ${waits}`)
+  await keepWaits(false)
   await page.waitForFunction((up) => Math.abs(/** @type {any} */ (window).look().up - up) > 3, { timeout: (WAIT + 6) * 1000, polling: 50 }, waits)
   assert.equal((await read()).lit, LINES[32], 'they went back to another line')
+  await keepWaits(true)
   await toTheEnd('up to the first line', -1)
   await toTheEnd('down to the last line', 1)
+  await keepWaits(false)
   step('on them the wheel, a touchpad and a drag of the mouse move them and nothing else, also at their ends; they go back to the song by themselves')
 
   await page.keyboard.press('Escape') // nothing of them is chosen yet: it is the case that goes
@@ -219,7 +252,7 @@ try {
   const top = await page.evaluate(() => /** @type {any} */ (window).read().place)
   await wheel(240)
   await is(`window.read().place !== ${JSON.stringify(top)}`)
-  await wait(700)
+  await slid()
   await moves('a drag, without times', () => drag(WORDS, 20, 60), (by) => Math.abs(by + 60) <= 2)
   await page.keyboard.press('PageUp')
   await is(`window.read().place === ${JSON.stringify(top)}`)
