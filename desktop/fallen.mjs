@@ -15,7 +15,7 @@ const SAYS = {
 export function fallenPage(address, locale, ground = NIGHT) {
   const lang = locale.startsWith('es') ? 'es' : 'en'
   const { text, again } = SAYS[lang]
-  const [ink, on] = ground === CREAM ? ['#1c1722', '#f2e8cb'] : ['#f5ebdd', '#15111a']
+  const [ink, on] = ground === CREAM ? ['#1c1722', '#f2e8cb'] : ['#f5ebdd', NIGHT]
   return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html lang="${lang}"><title>Shelfworn</title><style>
 body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:28px;background:${ground};color:${ink};font:18px/1.5 system-ui,sans-serif;text-align:center}
 p{max-width:30em;margin:0 24px}a{padding:12px 28px;border-radius:99px;background:${ink};color:${on};text-decoration:none;font-weight:600}a:focus-visible{outline:3px solid #e4589b;outline-offset:4px}

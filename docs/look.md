@@ -6,11 +6,11 @@ The shelf is what is looked at. What is over it is little, quiet and always the 
 
 | | Dark | Light |
 |---|---|---|
-| Page, round the shelf and round a book | `#15111a` | `#e6d6ab` |
-| Panels | `#211c28` | `#f2e8cb` |
+| Page, round the shelf and round a book | `#3b3435` | `#e6d6ab` |
+| Panels | `#4a4242` | `#f2e8cb` |
 | What is read, and what is chosen | `#f5ebdd` | `#1c1722` |
-| What matters less | `#cbc1b7` | `#4d4146` |
-| Line round what floats | the cream, at 14 % | `#c9b683` |
+| What matters less | `#cfc6bc` | `#4d4146` |
+| Line round what floats | `#7e7272` | `#c9b683` |
 | The block | `#e0568f` | `#e0568f` |
 
 There is no other colour: not for a warning, not for a wait. What went wrong is said with words and more weight. The colours have their names at the top of `public/style.css`, and everywhere else only the names are written. The paper of a book, the covers and the 3D are not the page's, and this does not speak of them.

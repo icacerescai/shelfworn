@@ -361,10 +361,11 @@ export function openTextReader({
     root.style.setProperty('--text-night', NIGHT) // round dark paper it is night, also by day
     if (dark) {
       const warmLift = Math.round(mode.light * 10)
-      const bg = `rgb(${26 + warmLift}, ${24 + Math.round(warmLift * 0.7)}, ${22 + Math.round(warmLift * 0.4)})`
+      // Ash as the night round it, and a little lighter: it lies on it.
+      const bg = `rgb(${71 + warmLift}, ${63 + Math.round(warmLift * 0.7)}, ${64 + Math.round(warmLift * 0.4)})`
       sheet.style.backgroundColor = bg
       flow.style.backgroundColor = bg
-      edgeL.style.backgroundColor = `rgb(${32 + warmLift}, ${29 + Math.round(warmLift * 0.7)}, ${26 + Math.round(warmLift * 0.4)})`
+      edgeL.style.backgroundColor = `rgb(${81 + warmLift}, ${72 + Math.round(warmLift * 0.7)}, ${72 + Math.round(warmLift * 0.4)})`
       edgeR.style.backgroundColor = edgeL.style.backgroundColor
       sheet.style.color = `rgb(${222 - Math.round(mode.light * 8)}, ${214 - Math.round(mode.light * 10)}, ${198 - Math.round(mode.light * 14)})`
       return

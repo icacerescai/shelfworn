@@ -102,7 +102,7 @@ async function openLook() {
   await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-section="appearance"]')).click())
   await wait(300)
 }
-const PAGE = { dark: { attribute: 'dark', bar: '#15111a', page: 'rgb(21, 17, 26)' }, light: { attribute: 'light', bar: '#e6d6ab', page: 'rgb(230, 214, 171)' } }
+const PAGE = { dark: { attribute: 'dark', bar: '#3b3435', page: 'rgb(59, 52, 53)' }, light: { attribute: 'light', bar: '#e6d6ab', page: 'rgb(230, 214, 171)' } }
 /** @param {string} what @param {'dark' | 'light'} looks @param {object} rest */
 async function sees(what, looks, rest) {
   const { attribute, bar, page: ground, same, ...others } = await is()
