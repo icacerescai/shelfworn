@@ -1322,6 +1322,7 @@ function stepOut(dt) {
   if (state.back.some((b) => !b.out)) {
     for (const b of state.back) if (!b.out) letBe(b)
     state.back = state.back.filter((b) => b.out)
+    if (!c && !state.back.length) controls()
   }
   return moving
 }
@@ -2097,8 +2098,8 @@ function controls() {
   const die = document.getElementById('surprise')
   die?.setAttribute('aria-label', picks)
   die?.setAttribute('title', picks)
-  // It chooses from the shelf: with something out of it there is nothing to choose.
-  die?.toggleAttribute('hidden', !things().length || Boolean(c || comics?.holds()))
+  // It chooses from the shelf: with something out of it, or still on its way back, there is nothing to choose.
+  die?.toggleAttribute('hidden', !things().length || Boolean(c || state.back.length || comics?.holds() || comics?.outAt().length))
   const mine = c !== null && plays(c.album.id)
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
