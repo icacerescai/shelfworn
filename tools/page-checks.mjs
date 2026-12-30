@@ -22,6 +22,7 @@ export const PARTS = {
     'node tools/menu-live-video.mjs',
     'node tools/clearance.mjs',
     'node tools/still.mjs',
+    'node tools/full-screen.mjs',
     'node tools/contrast.mjs',
     'node tools/sliders.mjs',
     'node tools/fling.mjs',
