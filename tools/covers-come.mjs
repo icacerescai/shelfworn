@@ -2,6 +2,7 @@
 // read and a word says that it opens: after a press that ended the signature, once the signature has played whole, on a page
 // that starts without it, and behind the panel while the folders are read for the first time. Never over the signature. With
 // less movement asked for they are there too, and only do not move. Once the shelf is there, nothing of it is left.
+// The word is over what is left of the signature, and the guide of the first time waits for the shelf.
 // They are small copies from another day, or from the first reading: to open, no cover is asked for whole.
 // The word is also said where a panel or a list takes long, and never where it does not.
 // All made up; what takes long is kept back until this lets it go. The pictures are left in shots/covers-come/.
@@ -35,6 +36,11 @@ function world() {
     if (typeof said?.url === 'string') note(said.url)
     return say.call(this, said)
   }
+  // What there is as the guide comes, in the same moment.
+  new MutationObserver(() => {
+    const guide = document.getElementById('tutorial')
+    if (guide && !guide.hidden) it.guideOver ??= document.querySelector('.wall:not(.gone)') ? 'covers' : 'shelf'
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden'] })
   const kept = new Promise((resolve) => { it.letGo = () => resolve(null) })
   window.fetch = async (what, how) => {
     if ((what instanceof Request ? what.url : String(what)).includes('/models/')) {
@@ -49,7 +55,11 @@ function world() {
 /** @param {Page} page */
 const there = (page) => page.evaluate(() => {
   const waits = document.querySelector('#waits.on')
+  const over = document.getElementById('signature')
+  const height = (/** @type {Element | null} */ e) => Number(e && getComputedStyle(e).zIndex)
   return {
+    // The word is seen, and the dots that said the same are not.
+    seen: !over || (height(waits) > height(over) && Number(getComputedStyle(/** @type {Element} */ (document.getElementById('signature-waiting'))).opacity) < 0.01),
     covers: document.querySelectorAll('.wall canvas').length,
     moving: document.getAnimations().filter((a) => /** @type {KeyframeEffect} */ (a.effect).target?.closest('.wall')).length,
     says: waits?.textContent ?? '',
@@ -68,6 +78,7 @@ async function come(page, name, still = false, least = 8) {
   const got = await there(page)
   assert.equal(got.shelf, false, `${name}: the shelf was not kept back, so this proves nothing`)
   assert.match(got.says, /^Opening/, `${name}: it does not say that it opens`)
+  assert.ok(got.seen, `${name}: what says that it opens is under the signature`)
   assert.deepEqual(await page.evaluate(() => /** @type {any} */ (window).whole), [], `${name}: covers are asked for whole while it opens`)
   await page.screenshot({ path: `${shots}/${name.replaceAll(' ', '-')}.png` })
   await page.evaluate(() => /** @type {any} */ (window).letGo())
@@ -119,8 +130,13 @@ async function pc() {
     await again(page, true)
     await come(page, 'the signature played whole')
 
+    // As the first time, once the folders are chosen: with nothing kept of anybody, the guide comes too.
+    await page.evaluate(() => localStorage.clear())
     await again(page, false)
     await come(page, 'a page without the signature')
+    await page.waitForSelector('#tutorial:not([hidden])', { timeout: 10000 }).catch(() => assert.fail('the guide does not come with the shelf'))
+    assert.equal(await page.evaluate(() => /** @type {any} */ (window).guideOver), 'shelf', 'the guide of the first time comes over the covers, with no shelf yet')
+    ok('the guide of the first time waits for the shelf')
 
     await movement(page, 'reduce')
     await page.evaluate(() => localStorage.setItem('theme', 'light'))

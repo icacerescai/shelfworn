@@ -2832,7 +2832,6 @@ const existingUser = isExistingUser(remember)
 if (remember('tutorial') === null && existingUser) remember('tutorial', 'existing')
 void signature?.over.then(() => {
   hud.come(greeting) // there is nothing to find under the signature
-  tutorial.start({ manual: false, hasDiscs: hasGuide && things().length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
 })
 // On a phone a line says how to bring them, while they are away, until it has been done once. The site's page has none.
 // It is said once more the first time that what is out, made bigger, has them away.
@@ -4596,6 +4595,7 @@ void signature?.over.then(() => {
   reached('signature left')
   state.since = restful.matches ? 60 : 0
   wake()
+  tutorial.start({ manual: false, hasDiscs: hasGuide && things().length > 0, blocked: Boolean(document.querySelector('dialog[open]')) })
   void bringTouches()
 })
 reached('can be seen')

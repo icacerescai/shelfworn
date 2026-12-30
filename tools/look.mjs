@@ -90,7 +90,7 @@ async function collection(page, to) {
 function madeUpPaths() {
   const all = ['D:\\Shelf', '\\\\nas\\Everything that was kept from the old house\\Comics and manga', 'E:\\Books']
   const names = [...document.querySelectorAll('#folders label > span')]
-  names.forEach((e, i) => { e.textContent = all[(i + 1) % all.length] })
+  names.forEach((e, i) => e.replaceChildren(...all[(i + 1) % all.length].split(/(?<=\\)/).map((part) => Object.assign(document.createElement('span'), { textContent: part }))))
   for (const small of document.querySelectorAll('.one small')) {
     const line = small.firstElementChild
     if (!line) continue

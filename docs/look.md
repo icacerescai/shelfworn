@@ -75,4 +75,4 @@ How it is not used:
 - The ring of the keyboard is 2 px of the colour of what is read, whole. Round a full pill it goes outside.
 - With the largest letters of the telephone nothing is cut: a bar slides, and buttons go to another line.
 - A panel is never higher than the screen: what does not fit rolls.
-- Paths go one on each line. One that does not fit is cut in the middle, and its last folder is read.
+- Paths go one on each line. One that does not fit is cut in the middle, and its last folder is read. In the list of folders they are read whole: they have the width of the row, with what there is under them, and break at the slashes.
