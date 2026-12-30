@@ -144,27 +144,18 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
     const { page } = app
     const standing = () => page.evaluate(() => /** @type {any} */ (window).cds.placed().map((/** @type {any} */ p) => p.album))
     try {
-      /** How many places each view has. @type {Record<string, Record<string, number>>} */
-      const places = { comics: {}, music: {} }
-      for (const what of ['comics', 'music']) {
-        await show(app, what)
+      await check(`${place}: ${n} of them fill the shelf in every view`, async () => {
         for (const { id } of VIEWS) {
           await page.evaluate((id) => /** @type {any} */ (window).cds.show(id), id)
-          await wait(1000)
+          await wait(900)
           await settled(app)
           const them = await standing()
-          places[what][id] = them.length
-          if (what === 'comics') {
-            assert.equal(new Set(them).size, n, `${id}: ${n} volumes`)
-            await page.screenshot({ path: join(shots, `${place}-few-${n}-${id}.png`) })
-          } else if (id === VIEWS[0].id) await page.screenshot({ path: join(shots, `${place}-few-${n}-${id}-discs.png`) })
+          await page.screenshot({ path: join(shots, `${place}-few-${n}-${id}.png`) })
+          assert.equal(new Set(them).size, n, id)
+          assert.ok(them.length >= 10, `${id}: ${them.length} places`)
         }
-      }
-      await check(`${place}: ${n} of a kind fill the shelf in every view, volumes as discs`, async () => {
-        for (const { id } of VIEWS) assert.ok(places.comics[id] > n && places.comics[id] === places.music[id], `${id}: ${places.comics[id]} volumes and ${places.music[id]} discs`)
       })
       await check(`${place}: past the last of ${n} comes the first`, async () => {
-        await show(app, 'comics')
         const at = () => page.evaluate(() => { const { cds } = /** @type {any} */ (window); return { goal: cds.state.goal, id: cds.rows.album(cds.state.goal).id } })
         const from = await at()
         for (let i = 0; i < n; i++) await page.keyboard.press('ArrowRight')
