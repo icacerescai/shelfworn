@@ -9,7 +9,6 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { FILES } from '../src/lettering.js'
 import { gainOf } from './app/loudness.js'
-import { cleanThanks } from './app/thanks.js'
 import { SAYS } from './app/words.js'
 import { buildMine, PLACES } from './mine/build.mjs'
 
@@ -169,7 +168,6 @@ for (const vol of comicDefs) {
   comicsApi.push({ id: vol.id, series: vol.series, number: vol.number, title: vol.title, author: vol.author, pages: vol.pages, rtl: vol.rtl, kind: vol.kind, mark: `${vol.mark}-${coverName.slice(-13, -5)}`, cover: coverName, samplePages: pageUrls })
 }
 await json('comics', comicsApi)
-await json('thanks', cleanThanks(await read('thanks.json').catch(() => [])))
 await json('config', { output: 'direct', away: true })
 await json('card', { free: null })
 /** A sampler has tracks of other discs: each file is copied once. @type {Map<string, { file: string, gain: number }>} */

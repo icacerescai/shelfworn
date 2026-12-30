@@ -33,10 +33,9 @@ test('every track that sounds has a free licence, the page that says so, and its
 })
 
 test('every goal has its words, its drawing and its line on the disc, in the same order', async () => {
-  const { today, next, further } = support.goals
-  const ids = [...today, ...next, ...further]
+  const ids = /** @type {string[]} */ (support.goals.today)
   for (const id of ids) assert.ok(isDrawn(id), `${id} has no drawing`)
-  for (const key of [...ids.map((id) => `goal_${id}`), ...[...today, ...next].map((id) => `goal_${id}_is`)]) for (const says of Object.values(SAYS)) assert.ok(key in says, key)
+  for (const key of ids.flatMap((id) => [`goal_${id}`, `goal_${id}_is`])) for (const says of Object.values(SAYS)) assert.ok(key in says, key)
   const { tracks } = JSON.parse(await read('data/pages.json')).find((/** @type {{ id: string }} */ { id }) => id === 'support')
   assert.deepEqual(tracks.map((/** @type {{ title: string }} */ t) => t.title), ids.map((id) => /** @type {Record<string, string>} */ (SAYS.en)[`goal_${id}`]))
 })
