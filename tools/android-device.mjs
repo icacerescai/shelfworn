@@ -22,7 +22,7 @@ import { aroundDisc, discNow } from './hand.mjs'
 import { JPEG, soundingFlac, wavFile, wordsFile } from './made.mjs'
 import { canSee, lookAt, pressSurely } from './android-press.mjs'
 import { startTurn } from './android-turn.mjs'
-import { zipOf } from './reader/zip.mjs'
+import { opensWhereLeft, readSome, writeReading } from './update-reading.mjs'
 
 const { values, positionals: [apk] } = parseArgs({ allowPositionals: true, options: { discs: { type: 'string', default: '500' }, app: { type: 'string', default: 'dev.shelfworn.app.debug' }, part: { type: 'string', default: 'all' }, over: { type: 'string' }, other: { type: 'string' }, losing: { type: 'string', default: 'all' } } })
 if (!apk) throw new Error('which APK?')
@@ -232,10 +232,9 @@ try {
   if (UPDATE) {
     // In the same folder: Android's own panel is gone through once.
     const paper = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#c8b89a' } }).jpeg().toBuffer()
-    await mkdir(join(music, 'Comics'))
     await mkdir(join(music, '002 Covered'))
     await writeFile(join(music, '002 Covered', '01.flac'), soundingFlac(tone, { title: 'Covered', artist: '002 Covered', album: 'Covered', number: 1, year: 2003, picture: paper }))
-    await writeFile(join(music, 'Comics', 'Made Up 01.cbz'), zipOf([['001.jpg', paper], ['002.jpg', paper], ['003.jpg', paper]]))
+    await writeReading(join(music, 'Comics'))
   }
   await shell(`rm -rf /sdcard/${FOLDER}; mkdir -p /sdcard/Music`)
   await adb('push', '-q', music, '/sdcard/Music/')
@@ -358,7 +357,7 @@ try {
         worn: await page(() => localStorage.getItem('worn'))
       }
     }, 'the comics to be read', 120000)
-    const knows = () => page(() => ({ discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id), language: localStorage.getItem('language'), touches: localStorage.getItem('touch-volume'), order: /** @type {any} */ (window).cds.rows.by() }))
+    const knows = () => page(() => ({ discs: /** @type {any} */ (window).cds.albums.map((/** @type {any} */ a) => a.id), language: localStorage.getItem('language'), touches: localStorage.getItem('touch-volume'), order: /** @type {any} */ (window).cds.rows.by(), listened: /** @type {any} */ (window).cds.uses?.of(/** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.title === 'Covered').id) ?? null }))
     await page(() => { localStorage.setItem('language', 'es'); localStorage.setItem('touch-volume', '0.25'); localStorage.setItem('order', 'year') })
     // What lookups had saved for a disc without a cover, without asking anybody.
     const looked = await page(async (/** @type {number[]} */ jpeg) => {
@@ -378,9 +377,11 @@ try {
       return id
     }, [...JPEG])
     const older = await installed()
-    // 0.5 is the first of them with comics: their folder, and how worn things look.
+    // 0.5 is the first of them with comics: their folder, how worn things look, and what was listened to. And from 0.5.1 on there are books.
     const withComics = older.name?.startsWith('0.5.')
+    const withBooks = withComics && older.name !== '0.5.0'
     if (withComics) {
+      if (!withBooks) await shell(`rm /sdcard/${FOLDER}/Comics/Written.epub`)
       await page(() => localStorage.setItem('worn', '{"on":true,"level":1}'))
       const { folders } = await asked('/api/library', {})
       assert.equal((await asked('/api/comics/folders', { folders: folders.map((/** @type {any} */ f) => f.path) })).folders.length, 1)
@@ -390,7 +391,12 @@ try {
     const covered = await cover()
     assert.equal(covered.hasCover, true, 'the cover inside the song is not seen by the older one')
     const comics = withComics ? await comicsRead() : null
-    if (comics) assert.equal(comics.volumes.length, 1)
+    if (comics) {
+      assert.equal(comics.volumes.length, withBooks ? 2 : 1)
+      await page((/** @type {string} */ id) => /** @type {any} */ (window).cds.uses.listened(id, 77), covered.id)
+      assert.equal((await knows()).listened?.seconds, 77)
+    }
+    const left = withBooks ? await readSome(page) : null
     const known = { ...await knows(), order: 'year' }
     await shell('input keyevent 3')
     await wait(8000) // Chromium writes down what a page keeps every few seconds
@@ -406,6 +412,10 @@ try {
     assert.deepEqual(await cover(), covered, 'the cover inside the song is not as it was')
     assert.equal((await toLibrary(`/api/cover/${covered.id}`)).status, 200, 'the cover inside the song is gone')
     if (comics) assert.deepEqual(await comicsRead(), comics, 'the comics, their folder or the wear are not as they were')
+    if (left) {
+      await opensWhereLeft(page, left)
+      ok('the comic and the book open where they were left')
+    }
     assert.equal(await page((/** @type {string} */ id) => /** @type {any} */ (window).cds.albums.find((/** @type {any} */ a) => a.id === id)?.hasCover, looked), true, 'what was looked up is forgotten')
     assert.equal((await toLibrary(`/api/cover/${looked}`)).status, 200, 'the cover that was looked up is gone')
     assert.equal((await state()).dialog, '', 'it asks for something again')
@@ -451,7 +461,7 @@ try {
     // By artist again, for what follows: the disc to listen to comes first there.
     await page("void (() => { for (let i = 0; i < 5 && cds.rows.by() !== 'artist'; i++) cds.nextOrder() })()")
     await until(async () => (await page('cds.rows.by()')) === 'artist' && (await state()).shown, 'the shelf by artist', 60000)
-    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up${comics ? ', and the comics with their folder' : ''}`)
+    ok(`${newer.name} (${newer.code}) over ${older.name} (${older.code}) keeps the folder, its ${known.discs.length} discs, the settings and what was looked up${comics ? ', and the comics with their folder and what was listened to' : ''}`)
   }
 
   // --- The permission of the folder, and what can take it away -------------------------------------------------

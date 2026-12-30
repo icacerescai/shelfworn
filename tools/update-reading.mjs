@@ -1,5 +1,5 @@
-// What the checks of an update read meanwhile: a comic and a book, made up, opened in the app through its own page. For
-// tools/update.mjs and tools/android-update.mjs.
+// What the checks of an update read: a comic and a book, made up, opened in the app through its own page. For tools/update.mjs
+// and tools/android-update.mjs, and for those that put it over a published one: tools/upgrade-scratch.mjs and tools/android-device.mjs.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -36,8 +36,8 @@ async function until(run, what, name, ...args) {
 const reading = () => /** @type {any} */ (window).cds.comics.state().holds === 'reading'
 export const isRead = (/** @type {Run} */ run) => run(reading)
 
-/** From the shelf to some pages into the one there is of that kind. @param {Run} run @param {Shelf} shelf */
-export async function openReading(run, shelf) {
+/** From the shelf to some pages into the one there is of that kind. @param {Run} run @param {Shelf} shelf @param {number} [pages] with none, it stays where it opens */
+export async function openReading(run, shelf, pages = 3) {
   await until(run, (/** @type {Shelf} */ to) => {
     const { cds } = /** @type {any} */ (window)
     if (!cds.comics?.state().volumes || cds.state.then) return false
@@ -57,7 +57,7 @@ export async function openReading(run, shelf) {
     const { reader } = /** @type {any} */ (window).cds.comics.state()
     return document.querySelector('.text-reader') || reader?.ready
   }, 'its pages ready')
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < pages; i++) {
     await run(() => void (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true })))
     await new Promise((resolve) => setTimeout(resolve, 1200))
   }
@@ -70,6 +70,35 @@ export async function shutReading(run) {
     comics.back()
     return false
   }, 'it back on the shelf')
+}
+/** The music again: it opens on the shelf that it was left at. @param {Run} run */
+const toMusic = (run) => until(run, () => {
+  const { cds } = /** @type {any} */ (window)
+  if (cds.state.then) return false
+  if (cds.collection !== 'music') cds.showCollection('music')
+  return cds.collection === 'music' && cds.shown()
+}, 'the shelf of music')
+/** Reads some of the comic and of the book, and says where each was left. @param {Run} run */
+export async function readSome(run) {
+  const pages = { comics: 0, books: 0 }
+  for (const shelf of /** @type {Shelf[]} */ (['comics', 'books'])) {
+    await openReading(run, shelf)
+    pages[shelf] = await run(() => /** @type {any} */ (window).cds.comics.state().reader.page)
+    assert.ok(pages[shelf] > 0, `${shelf}: it did not go on`)
+    await shutReading(run)
+  }
+  await toMusic(run)
+  return { pages, places: await places(run) }
+}
+/** Each opens where it was left. @param {Run} run @param {Awaited<ReturnType<typeof readSome>>} left */
+export async function opensWhereLeft(run, left) {
+  assert.deepEqual(await places(run), left.places, 'where the comic and the book were left')
+  for (const shelf of /** @type {Shelf[]} */ (['comics', 'books'])) {
+    await openReading(run, shelf, 0)
+    await until(run, (/** @type {number} */ page) => /** @type {any} */ (window).cds.comics.state().reader.page === page, `${shelf} open at page ${left.pages[shelf]}, where it was left`, left.pages[shelf])
+    await shutReading(run)
+  }
+  await toMusic(run)
 }
 /** What is kept of where each was left. @param {Run} run @returns {Promise<Record<string, unknown>>} */
 export async function places(run) {
