@@ -8,6 +8,7 @@ const block = 128
 const period = 240 // 200 Hz. Quadrature on the right distinguishes forward from reverse.
 Object.assign(globalThis, {
   sampleRate: hz,
+  currentTime: 0,
   registerProcessor() {},
   AudioWorkletProcessor: class {
     port = { postMessage() {} }
@@ -25,13 +26,12 @@ function player() {
       out[0].fill(0)
       out[1].fill(0)
       reel.process([], [out])
+      Object.assign(globalThis, { currentTime: currentTime + block / hz })
     }
     return out
   }
-  let stamp = 0
   function move(/** @type {number} */ rate) {
-    stamp += 8
-    send({ deltaSeconds: rate * 0.008, atMilliseconds: stamp })
+    send({ deltaSeconds: rate * 0.008, atMilliseconds: currentTime * 1000 })
     return render(3)
   }
   return { reel, send, move, render }
@@ -106,7 +106,7 @@ test('grab, reversal and release are continuous and resume at the new position',
     run(3)
   }
   const at = reel.played
-  send({ release: true })
+  send({ release: true, rate: -1 })
   run(375)
   const expected = freeSpinStep(-1, 1, 1, { tauUp: TAU_UP, tauCoast: TAU_COAST, nominalSpeed: 1 })
   assert.ok(Math.abs(reel.played - at - expected.delta * hz) < 4)
@@ -114,6 +114,30 @@ test('grab, reversal and release are continuous and resume at the new position',
   assert.ok(peak < 0.06, `200 Hz at 2x, maximum sample step ${peak}`)
   const first = reel.played
   assert.equal(render()[0][0], Math.fround(Math.sin(first * 2 * Math.PI / period)))
+})
+
+test('an even hand is heard even, though its movements come late by turns, and goes on at its speed when it lifts', () => {
+  // As a browser with a mouse gave them: when each was, in milliseconds, and in which block of sound it came.
+  const came = [[0, 0], [7.9, 3], [15.9, 7], [23.9, 7], [32.3, 11], [40, 18], [48.1, 18], [56, 22], [64, 26], [72.2, 26], [80, 30], [88, 33], [96.1, 37], [104, 41], [112.1, 45], [120, 45], [128, 48], [135.9, 52], [143.9, 52], [152.1, 60], [159.9, 60], [168, 63], [175.9, 67], [183.9, 71], [192, 71], [200.3, 78], [207.9, 78], [215.9, 82], [223.9, 86], [232, 86], [240, 90], [247.9, 93], [256, 97], [264, 101]]
+  for (const rate of [1, 2, -1]) for (let last = 20; last < came.length; last++) {
+    const { reel, send, render } = tone()
+    send({ grab: true })
+    let before = -8
+    let at = 0
+    for (const [ms, late] of came.slice(0, last)) {
+      for (; at < late; at++) {
+        render()
+        if (at > 20) assert.ok(Math.abs(reel.rate / rate - 1) < 0.3, `turned at ${rate}, block ${at}: ${reel.rate}`)
+      }
+      send({ deltaSeconds: rate * (ms - before) / 1000, atMilliseconds: ms })
+      before = ms
+    }
+    send({ release: true, rate })
+    for (let n = 0; n < 8; n++) {
+      render()
+      assert.ok(rate < 0 ? reel.rate > 1.15 * rate : reel.rate < 1.15 * rate, `let go at ${rate} after ${last}: ${reel.rate}`)
+    }
+  }
 })
 
 test('a hard backspin crosses two seams, then releases right on the start of a song', () => {
@@ -126,7 +150,7 @@ test('a hard backspin crosses two seams, then releases right on the start of a s
   send({ grab: true })
   for (let n = 0; n < 25; n++) {
     const [output] = move(-8)
-    if (n < 3) continue
+    if (n < 5) continue
     assert.ok(Math.abs(output[block - 1] - 0.4 * Math.sin(2 * Math.PI * (reel.played + 8) / period)) < 0.01)
     assert.ok(Math.abs(reel.rate + 8) < 0.01)
   }
@@ -147,7 +171,7 @@ test('a final move and a lift in the same callback still impart momentum', () =>
   send({ grab: true })
   render(16)
   send({ deltaSeconds: -0.02, atMilliseconds: 150 })
-  send({ release: true })
+  send({ release: true, rate: -2.5 })
   render(10)
   assert.ok(reel.played < hz - 0.02 * hz && reel.rate < -1)
 })

@@ -8,6 +8,8 @@ const FOLLOW = 1 - Math.exp(-1 / (0.003 * sampleRate))
 const FADE = 1 / (0.003 * sampleRate)
 const COAST = 1 - Math.exp(-1 / (TAU_COAST * sampleRate))
 const CATCH = 1 - Math.exp(-1 / (TAU_UP * sampleRate))
+/** Milliseconds a movement may come late, by the page's pictures and the device's blocks, and still be heard at the hand's speed. */
+const LATE = 16
 
 export class Reel extends AudioWorkletProcessor {
   /** @type {Float32Array[]} */
@@ -29,8 +31,14 @@ export class Reel extends AudioWorkletProcessor {
   gain = 1
   target = 0
   cursor = 0
-  speed = 0
+  // Where the hand went, movement by movement, that is not heard yet.
+  /** @type {{ to: number, frames: number }[]} */
+  path = []
   last = NaN
+  // The least that a movement took to come here, by two clocks that do not begin together.
+  soonest = Infinity
+  // How fast the hand went as it lifted, until the disc does.
+  thrown = NaN
 
   constructor() {
     super()
@@ -51,8 +59,10 @@ export class Reel extends AudioWorkletProcessor {
       else if (data.sound) this.store(data.at, data.sound)
       else if (data.grab && this.played < this.written) {
         this.held = true
-        this.glide = this.tail = this.speed = 0
-        this.last = NaN
+        this.glide = this.tail = 0
+        this.path = []
+        this.last = this.thrown = NaN
+        this.soonest = Infinity
         this.target = this.cursor = this.played
       } else if (this.held && data.deltaSeconds !== undefined) this.turn(data.deltaSeconds, data.atMilliseconds)
       else if (data.settle) {
@@ -63,15 +73,13 @@ export class Reel extends AudioWorkletProcessor {
         this.played = Math.round(this.played)
       } else if (this.held && data.release) {
         this.held = false
-        // The final pointer move and lift can arrive in the same render quantum.
-        // Finish at most one event before letting the motor take over.
-        this.tail = this.cursor === this.target ? 0 : Math.round(0.024 * sampleRate)
         this.glide = -1
-        if (data.still) {
-          // It stays under the hand, where it is, until it has stopped.
-          this.target = this.cursor
-          this.tail = -Math.round(0.018 * sampleRate)
-        }
+        this.target = this.cursor
+        this.path = []
+        // It stays under the hand, where it is, until it has stopped.
+        if (data.still) this.tail = Math.round(0.018 * sampleRate)
+        // Between two movements the disc is slower or faster than the hand: it goes on as the hand did.
+        else if (Number.isFinite(data.rate)) this.thrown = Math.max(-MAX_RATE, Math.min(MAX_RATE, data.rate))
       }
     }
     this.port.onmessage = hear
@@ -103,6 +111,7 @@ export class Reel extends AudioWorkletProcessor {
     if (this.held || this.tail) {
       this.target = this.clamp(this.target)
       this.cursor = this.clamp(this.cursor)
+      for (const move of this.path) move.to = this.clamp(move.to)
     }
   }
 
@@ -113,28 +122,47 @@ export class Reel extends AudioWorkletProcessor {
 
   /** @param {number} seconds @param {number} stamp */
   turn(seconds, stamp) {
-    // Spread an event over its own interval. Keep the distance still owed if the next
-    // event comes early. Bound catch-up after a long pause or a stalled page.
-    const ms = Number.isNaN(this.last) ? 8 : Math.min(24, Math.max(4, stamp - this.last))
+    // Movements come unevenly: each is heard by the same delay after its own time, or an
+    // even hand would sound in jerks. Bound catch-up after a long pause or a stalled page.
+    const took = currentTime * 1000 - stamp
+    this.soonest = Math.min(this.soonest, took)
+    const apart = Number.isNaN(this.last) ? 8 : Math.min(24, Math.max(4, stamp - this.last))
     this.last = stamp
     this.target = this.clamp(this.target + seconds * sampleRate)
-    this.speed = Math.min(MAX_RATE, Math.abs(this.target - this.cursor) * 1000 / (ms * sampleRate))
+    const from = this.path.reduce((sum, { frames }) => sum + frames, 0)
+    const until = (apart + LATE + this.soonest - took) * sampleRate / 1000
+    // What it lags is made up for little by little.
+    this.path.push({ to: this.target, frames: Math.round(Math.max(0.8 * apart * sampleRate / 1000, until - from)) })
+  }
+
+  /** The hand's next step, in frames of music. */
+  step() {
+    const next = this.path[0]
+    if (!next) return 0
+    const owed = next.to - this.cursor
+    const step = Math.max(-MAX_RATE, Math.min(MAX_RATE, owed / next.frames))
+    // At the fastest it can go it may not be there in time: what is left is for the next, or takes longer.
+    if (next.frames > 1) next.frames--
+    else if (step === owed || this.path.length > 1) this.path.shift()
+    return step
   }
 
   /** @param {Float32Array[]} out @param {number} i */
   scratch(out, i) {
     if (this.gain) scratchFrame(this.ring, this.oldest, this.written - 1, this.played, this.rate, this.gain, out, i)
     if (this.held || this.tail) {
-      const step = Math.max(-this.speed, Math.min(this.speed, this.target - this.cursor))
+      const step = this.step()
       this.cursor += step
-      if (this.tail < 0) this.tail++
-      else if (this.tail) this.tail = this.cursor === this.target ? 0 : this.tail - 1
+      if (this.tail) this.tail--
       // A 3 ms one-pole on position smooths speed too, without accumulating drift.
       this.rate = FOLLOW * (this.cursor - this.played)
       if (Math.abs(this.rate) < 1e-6 && !step) {
         this.rate = 0
         this.played = this.cursor
       }
+    } else if (!Number.isNaN(this.thrown)) {
+      this.rate += FOLLOW * (this.thrown - this.rate)
+      if (Math.abs(this.thrown - this.rate) < 0.02) this.thrown = NaN
     } else if (this.glide < 0) {
       // The motion module's motor, evaluated at audio rate without per-sample objects.
       const coast = this.rate < CATCH_LOW_RATE || this.rate > CATCH_HIGH_RATE

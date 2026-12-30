@@ -77,6 +77,19 @@ try {
   assert.equal(free.yaw, yaw, 'the hand on the disc turned the case')
   ok(`a turn of the disc is ${(on.at - held.at).toFixed(3)} s of music, it comes back to ${Math.abs((back.at - held.at) * 1000).toFixed(0)} ms from where it was, and goes on by itself`)
 
+  // The page says how fast the hand went, and not the disc, which is still here.
+  const lifted = await page.evaluate(async () => {
+    const { player } = /** @type {any} */ (window).cds
+    player.grab()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    player.release(false, 3)
+    let most = 0
+    for (const end = performance.now() + 150; performance.now() < end; await new Promise((resolve) => setTimeout(resolve, 2))) most = Math.max(most, player.position().rate)
+    return most
+  })
+  assert.ok(lifted > 2 && lifted < 3.1, `a hand that lifted at 3 times the speed left the disc at ${lifted}`)
+  ok('let go, the disc goes on as fast as the hand went')
+
   // Thrown backwards, and paused before it has turned round: afterwards it goes on forwards at once.
   const paused = await page.evaluate(async () => {
     const { player, freeze } = /** @type {any} */ (window).cds
