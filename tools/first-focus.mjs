@@ -40,7 +40,7 @@ for (const [screen, width, height, mobile] of SCREENS) {
       await app.page.keyboard.press('Tab')
       assert.ok(await app.page.evaluate(() => document.activeElement instanceof HTMLButtonElement), 'Tab cannot reach the controls')
       // All that is seen is gone about, and what is folded is not in the way.
-      const been = new Set()
+      const been = new Set([await app.page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName)])
       for (let n = 0; n < 6; n++) {
         await pulsePad(app.page, 'button', 13)
         been.add(await app.page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName))

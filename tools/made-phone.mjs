@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
 import { buildPage, version } from '../android/web/build.mjs'
-import { CHROME, FAST_CARD, ofTheMachine, onlyHere, waitFromOutside, withoutPads } from './browser.mjs'
+import { CHROME, FAST_CARD, ofTheMachine, onlyHere, waitFromOutside, wasThere, withoutPads } from './browser.mjs'
 import { flacFile, wordsFile } from './made.mjs'
 
 export const FOLDER = '/Internal storage/Music'
@@ -196,6 +196,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
   const page = await browser.newPage()
   waitFromOutside(page)
   await withoutPads(page)
+  await wasThere(page)
   /** @type {string[]} */
   const wrong = []
   page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))

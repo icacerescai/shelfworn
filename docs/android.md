@@ -75,7 +75,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `cancelLine` | cancels pending line changes before a new play or shuffle order |
 | `artwork` | the cover of a disc, for the notification of each of its songs that Android holds: a JPEG in base64 of 512 pixels at most; it is left out if it holds none |
 | `pause`, `resume` | |
-| `theme` | the theme that was chosen, `system`, `light` or `dark`: the bars and what is behind the page follow it, and so does the picture of the next start from Android 12 on |
+| `theme` | the theme that was chosen, `system`, `light` or `dark`: the bars and what is behind the page follow it, and so does the picture of the next start from Android 12 on. One that was just installed begins as `light`. Before Android 12 there is no picture, as it could not know the theme |
 | `full` | the whole screen, or not, as `on` says: Android's bars go, and the page is under the camera too, and keeps clear of it by `insets`. A swipe from an edge shows the bars for a moment, over the page. It is kept for the next start, and `hello` says how it is: `null` on a television, which has no bars, and there the answer is `bad` |
 | `awake` | what keeps the screen on: `reading`, while the reader is open, until nobody has touched anything for ten minutes; `disc`, while the disc in the hand sounds and the person asked for it in Settings, with no limit. Android's own flag on the window (`FLAG_KEEP_SCREEN_ON`), which needs no permission and counts only while the app is seen. The page tells it of a change only |
 | `skip` | the next song, or the one before; back goes first to the start of the song, after three seconds of it |

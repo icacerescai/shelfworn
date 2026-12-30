@@ -79,7 +79,7 @@ function installDom() {
   }
 
   for (const [id, tag] of [
-    ['music', 'dialog'], ['path', 'input'], ['online', 'input'], ['first-languages', 'p'],
+    ['music', 'dialog'], ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['first-themes', 'p'],
     ['music-says', 'p'], ['music-begin', 'p'], ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'],
     ['again', 'button'], ['done', 'button'], ['reading', 'progress'],
     ['asking', 'small'], ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'],

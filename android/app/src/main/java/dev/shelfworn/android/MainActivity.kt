@@ -100,8 +100,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before there is a WebView: the folder of its own says whether there ever was one.
+        val theme = startsWith(looks.getString("theme", null), !java.io.File(applicationInfo.dataDir, "app_webview").exists())
+        if (theme != null && !looks.contains("theme")) looks.edit().putString("theme", theme).apply()
         setTheme(if (light()) R.style.AppTheme_Light else R.style.AppTheme)
         super.onCreate(savedInstanceState)
+        opensAs(theme)
         returned = savedInstanceState != null
         files = MusicFiles(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -163,7 +167,10 @@ class MainActivity : ComponentActivity() {
         require(theme in THEMES)
         looks.edit().putString("theme", theme).apply()
         dress()
-        // Android keeps it for the next start. Before 12 that picture is the manifest's, which is dark.
+        opensAs(theme)
+    }
+    /** The picture of the next starts, which Android keeps. Before 12 there is none, as it could only be one for everybody: AppTheme.Start. */
+    private fun opensAs(theme: String?) {
         if (android.os.Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(when (theme) { "light" -> R.style.AppTheme_Light; "system" -> R.style.AppTheme_System; else -> R.style.AppTheme })
     }
 
