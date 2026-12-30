@@ -2,8 +2,9 @@
 // Everything is drawn in memory and sent to the graphics card. Those seen as the app opens are kept: src/kept.js.
 import { drawing } from './frame.js'
 import { FACES, listFont } from './lettering.js'
-import { DOUBLE_SPINE, SPINE_TALL } from './case-display.js'
-import { broken, foldsOf, listLayout, numbersOn, PRINT, ROLL, TITLE } from './tracklist.js'
+import { spineInks } from './inks.js'
+import { DOUBLE_SPINE, SIDE_SPINE, SPINE_TALL } from './case-display.js'
+import { broken, foldsOf, listLayout, LONGEST, numbersOn, PRINT, ROLL, TITLE } from './tracklist.js'
 
 /** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
 /** @typedef {[number, number, number]} Rgb */
@@ -87,25 +88,13 @@ function canvas(w, h) {
   return { c, g: /** @type {OffscreenCanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })) }
 }
 
-/** @param {CanvasImageSource} cover */
-function coverColours(cover) {
-  const { g } = canvas(48, 48)
-  g.drawImage(cover, 0, 0, 48, 48)
-  return spineColours(g.getImageData(0, 0, 48, 48).data)
-}
-
 /** What chance decides about one album's lettering, always the same. @param {string} id */
 function chances(id) {
   const random = seeded(id)
-  // Read in this order since the first spine was drawn: another order would reprint every spine.
+  // The face is the fifth it says, since the first disc was printed: another would reprint every disc.
+  for (let i = 0; i < 4; i++) random()
   return {
-    random,
-    top: random() < 0.62,
-    block: 0.15 + random() * 0.1,
-    swatch: [random(), random()],
-    faces: FACES[Math.floor(random() * FACES.length)],
-    artistFirst: random() < 0.7,
-    upper: random() < 0.45
+    faces: FACES[Math.floor(random() * FACES.length)]
   }
 }
 
@@ -326,123 +315,120 @@ export function silverDisc(album, size, number = 0) {
   return c
 }
 
+/** What of a cover is seen in a square: all of its height or of its width, from its middle, and never stretched. @param {number} width @param {number} height */
+export const squareOf = (width, height) => {
+  const side = Math.min(width, height)
+  return { x: (width - side) / 2, y: (height - side) / 2, side }
+}
+
 /**
- * The spine's strip of paper, upright: a swatch of the cover, the artist and the title down its
- * length, then the years. Fibres, faded ink, scuffed edges, creases and the odd stain; the torn
- * border is transparent.
+ * What the colour of a record is taken from, for its spine and for its sheet: the part of the cover that is seen on the spine, and
+ * nothing of what is left out. @param {CanvasImageSource & { width: number, height: number }} cover
+ */
+export function coloursOf(cover) {
+  const { x, y, side } = squareOf(cover.width, cover.height)
+  const { g } = canvas(48, 48)
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(cover, x, y, side, side, 0, 0, 48, 48)
+  return g.getImageData(0, 0, 48, 48).data
+}
+
+/** In widths of the side of a case of one disc: the letters in one line, the smallest that a line may be before each name has its own, and those. */
+const SPINE = { line: 0.62, full: 0.76, least: 0.43, two: 0.9, twoOnTwo: 1.1, small: 0.33, ends: 0.3, between: 0.42 }
+/**
+ * The spine's strip of paper, upright: the cover, small and whole across, and down the rest the title and the artist, always in that
+ * order, as on the sheet inside. The paper and the inks are of the colours of the cover. It is worn at its ends and at its torn
+ * border, which is transparent, and never where the words are.
  * @param {CanvasImageSource & { width: number, height: number }} cover @param {Album} album
  */
-export function spineLabel(cover, album, w = 128) {
+export function spineLabel(cover, album, asked = 128) {
+  const w = Math.min(asked, Math.floor(LONGEST / SPINE_TALL))
   const k = w / 128 // the same wear at any size
   const h = Math.round(w * SPINE_TALL)
   const full = album.discs === 2 ? Math.round(w * DOUBLE_SPINE) : w // the lettering is as large on both
-  const { random, top, block: share, swatch: [acrossCover, downCover], faces: { small: face }, artistFirst, upper } = chances(album.id)
-  const { paper, ink, second } = coverColours(cover)
+  const { x, y, side: seen } = squareOf(cover.width, cover.height)
+  const { paper, title, artist } = spineInks(coloursOf(cover))
   const { c, g } = canvas(full, h)
   g.fillStyle = css(paper)
   g.fillRect(0, 0, full, h)
-
-  const block = Math.round(h * share)
-  const swatch = () => {
-    const sh = Math.min(cover.height, (cover.width * block) / full)
-    const sw = (sh * full) / block
-    g.save()
-    g.globalAlpha = 0.9
-    g.drawImage(cover, acrossCover * (cover.width - sw), downCover * (cover.height - sh), sw, sh, 0, top ? 0 : h - block, full, block)
-    g.restore()
+  // A record with no cover has no picture either: one made up would only be its name again.
+  const art = album.hasCover ? full : 0
+  if (art) {
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(cover, x, y, seen, seen, 0, 0, art, art)
   }
-  swatch()
 
   // The lettering runs down the spine, as on a disc made for shelves read with the head tilted right.
+  const names = [{ text: album.title, weight: 750, ink: title }, { text: album.artist, weight: 600, ink: artist }]
+  const wide = (/** @type {string} */ text, /** @type {number} */ weight, /** @type {number} */ px) => {
+    g.font = listFont(weight).replace('{s}', String(px))
+    return g.measureText(text).width
+  }
+  const side = w * SIDE_SPINE
+  const from = art + side * SPINE.ends
+  const room = h - from - side * SPINE.ends
+  const between = side * SPINE.between
+  const long = names.map(({ text, weight }) => wide(text, weight, 100) / 100)
   g.save()
   g.translate(full / 2, 0)
   g.rotate(Math.PI / 2)
-  g.textBaseline = 'middle'
-  const from = (top ? block : 0) + h * 0.035
-  const room = h - block - h * 0.07
-  const words = artistFirst ? [album.artist, album.title] : [album.title, album.artist]
-  const text = words.map((t) => (upper ? t.toUpperCase() : t))
-  let px = w * 0.56
-  const width = () => text.reduce((sum, t, i) => ((g.font = face.replace('{s}', String(px * (i ? 0.84 : 1)))), sum + g.measureText(t).width), px * 0.6)
-  while (width() > room && px > w * 0.2) px *= 0.94
-  if (width() > room) {
-    const available = Math.max(0, room - px * 0.6)
-    const widths = text.map((t, i) => { g.font = face.replace('{s}', String(px * (i ? 0.84 : 1))); return g.measureText(t).width })
-    const first = Math.min(widths[0], Math.max(available / 2, available - widths[1]))
-    const budgets = [first, available - first]
-    text.forEach((t, i) => {
-      g.font = face.replace('{s}', String(px * (i ? 0.84 : 1)))
-      text[i] = fitted(t, (s) => g.measureText(s).width <= budgets[i])
+  g.textBaseline = 'alphabetic'
+  // Japanese, Chinese and Korean have fine strokes and nothing that hangs: there is room for them larger.
+  const largest = names.every(({ text }) => FULL.test(text)) ? SPINE.full : SPINE.line
+  const line = Math.min(side * largest, (room - between) / (long[0] + long[1]))
+  if (line >= side * SPINE.least) {
+    let x = from
+    for (const { text, weight, ink } of names) {
+      const own = wide(text, weight, line)
+      g.fillStyle = css(ink)
+      g.fillText(text, x, line * 0.35)
+      x += own + between
+    }
+  } else {
+    // One over the other, each as large as its length lets it be: what a long one leaves, the short one takes.
+    const both = side * (full > w ? SPINE.twoOnTwo : SPINE.two)
+    const most = long.map((l) => Math.max(side * SPINE.small, Math.min(both * 0.58, room / l)))
+    const over = Math.max(0, most[0] + most[1] - both)
+    const spare = most.map((px) => Math.max(0, px - both / 2))
+    const px = most.map((v, i) => v - (over && over * spare[i] / (spare[0] + spare[1])))
+    // The capitals of the first and what hangs from the second are as far from each edge.
+    const top = -(px[0] * 0.95 + px[1] * 0.97) / 2
+    names.forEach(({ text, weight, ink }, i) => {
+      const says = fitted(text, (s) => wide(s, weight, px[i]) <= room)
+      wide(says, weight, px[i])
+      g.fillStyle = css(ink)
+      g.fillText(says, from, top + px[0] * 0.73 + (i ? px[0] * 0.22 + px[1] * 0.75 : 0))
     })
   }
-  g.beginPath()
-  g.rect(from, -w / 2, room, w)
-  g.clip()
-  const start = from + Math.max(0, room - width()) * (random() < 0.5 ? 0.12 : 0.4)
-  let x = start
-  text.forEach((t, i) => {
-    g.font = face.replace('{s}', String(px * (i ? 0.84 : 1)))
-    g.fillStyle = css(i ? second : ink)
-    g.fillText(t, x, 0)
-    x += g.measureText(t).width + px * 0.6
-  })
   g.restore()
-  // Where the words are, down the spine and across it: there the paper is even and nothing has flaked or creased, so that they read.
-  const near = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ soft) => {
-    const t = Math.max(0, Math.min(1, 1 - Math.max(low - v, v - high) / (soft * k)))
-    return t * t * (3 - 2 * t)
-  }
-  const lettered = Float64Array.from({ length: full }, (_, xx) => near(xx, full / 2 - px * 0.6, full / 2 + px * 0.6, 20))
 
-  // Wear, as a change of each pixel: fibres, ink that flaked off, and grey, rubbed edges.
+  // Wear is the paper's own: a rubbed end, and a border that is torn.
+  const random = seeded(`${album.id} spine`)
   const img = g.getImageData(0, 0, full, h)
   const px8 = img.data
   const cloud = cloudRows(random)
-  const fibre = seeded(`${album.id} fibre`)
-  const torn = Array.from({ length: 4 }, () => random() * 20)
-  const light = luma(paper) > 0.42
-  const worn = /** @type {Rgb} */ (light ? [226, 220, 206] : [138, 130, 117])
   const us = Array.from({ length: full }, (_, x) => x / k)
-  const [wide, small, rubbed, broad, ragged] = [(/** @type {number} */ u) => u / 9, (/** @type {number} */ u) => u / 3.2 + 7, (/** @type {number} */ u) => u / 11 + 3, (/** @type {number} */ u) => u / 30 + 2, (/** @type {number} */ u) => torn[0] + u / 4].map((at) => cloud(us.map(at)))
+  const [rubbed, ragged] = [cloud(us.map((u) => u / 11 + 3)), cloud(us.map((u) => u / 4))]
   for (let y = 0; y < h; y++) {
     const v = y / k
-    const along = near(y, start, x - px * 0.6, 90)
-    const [wides, smalls, rubs, broads, tears] = [wide(v / 9), small(v / 3.2), rubbed(v / 34 + 11), broad(v / 46 + 5), ragged(torn[1] + v / 5)]
-    for (let xx = 0; xx < full; xx++) {
-      const i = (y * full + xx) * 4
-      const fine = fibre() - 0.5
-      const u = us[xx]
-      const blot = wides[xx] * 0.6 + smalls[xx] * 0.4
-      const edge = Math.min(u, (full - 1) / k - u, v * 1.2, ((h - 1) / k - v) * 1.2)
-      const rub = Math.max(0, 1 - edge / (2 + 20 * rubs[xx] ** 2))
-      const flake = Math.max(0, blot - 0.74) * 2.2
-      const calm = 1 - along * lettered[xx]
-      const fade = calm * Math.min(0.85, rub * 0.75 + flake)
-      const grain = 1 + calm * (fine * 0.16 + (blot - 0.5) * 0.3 + (broads[xx] - 0.5) * 0.6)
-      for (let k = 0; k < 3; k++) px8[i + k] = (px8[i + k] * (1 - fade) + worn[k] * fade) * grain
-      const tear = 1.2 + 3.4 * tears[xx]
-      px8[i + 3] = Math.max(0, Math.min(1, (Math.min(v, (h - 1) / k - v) - tear * 1.6) / 1.5, (Math.min(u, (full - 1) / k - u) - tear * 0.35 + 0.8) / 1.2)) * 255
+    const end = Math.min(v, (h - 1) / k - v)
+    const [rubs, tears] = [rubbed(v / 30 + 11), ragged(v / 5)]
+    for (let x = 0; x < full; x++) {
+      const i = (y * full + x) * 4
+      const edge = Math.min(us[x], (full - 1) / k - us[x])
+      // The strip that is folded takes its colour from just inside the edge: there it is not rubbed.
+      const fade = 0.5 * Math.max(0, 1 - end / (1.5 + 9 * rubs[x] ** 2), 1 - edge / 1.4)
+      if (fade) for (let n = 0; n < 3; n++) px8[i + n] = px8[i + n] * (1 - fade) + RUBBED[n] * fade
+      px8[i + 3] = 255 * Math.max(0, Math.min(1, (end - 1.5 - 3 * tears[x]) / 1.5, (edge - 0.5 * tears[x] + 0.6) / 1.2))
     }
   }
   g.putImageData(img, 0, 0)
-  g.globalCompositeOperation = 'source-atop'
-  // Creases go round the words, not through them.
-  g.beginPath()
-  g.rect(0, 0, full, h)
-  g.rect(full / 2 - px * 0.6, start - px * 0.3, px * 1.2, x - start)
-  g.clip('evenodd')
-  for (let crease = 0; crease < 13; crease++) {
-    g.strokeStyle = `rgba(${light ? '90,84,74' : '190,186,176'},${0.06 + random() * 0.12})`
-    g.lineWidth = (0.6 + random()) * k
-    const y = random() * h
-    const xx = random() < 0.5 ? 0 : full
-    g.beginPath()
-    g.moveTo(xx, y)
-    g.quadraticCurveTo(full / 2, y + (random() * 24 - 12) * k, xx ? full * random() * 0.6 : full * (0.4 + random() * 0.6), y + (random() * 50 - 25) * k)
-    g.stroke()
-  }
   return c
 }
+/** With none but characters that fill their whole square. */
+const FULL = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\s\p{P}ー]+$/u
+/** What is under the ink of a spine. */
+const RUBBED = [196, 190, 178]
 
 /** A title cut to fit. What closes it, «(… remix)», is what tells two versions apart, so it stays. @param {string} title @param {(text: string) => boolean} fits */
 export function fitted(title, fits) {

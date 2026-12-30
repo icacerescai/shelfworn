@@ -15,6 +15,7 @@ import sharp from 'sharp'
 import { drawBooks, nameOf, BOOKS, pageOf } from '../reader/draw.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { phone: { type: 'boolean' }, only: { type: 'string' }, shots: { type: 'boolean' }, photo: { type: 'string' }, gpu: { type: 'boolean' }, card: { type: 'string' } } })
 const phone = Boolean(values.phone)
@@ -168,15 +169,7 @@ async function middle(name) {
 const rgb = (/** @type {number[]} */ of) => of.map((v) => Math.round(shown(v))).join(' ')
 
 try {
-  if (phone) {
-    const click = (/** @type {string} */ on) => ev((on) => /** @type {HTMLElement} */ (document.querySelector(on)).click(), on)
-    for (const on of ['#more', '[data-act=comicFolders]', '#comics .choose']) await (click(on), wait(600))
-    await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('#comics > .row .main')).disabled), { timeout: 20000 })
-    await click('#comics > .row .main')
-    await page.waitForFunction(() => /\d/.test(document.querySelector('#comics .says')?.textContent ?? ''), { timeout: 20000 })
-    await wait(500)
-    await click('#comics > .row .main')
-  }
+  if (phone) await addFolder(page)
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.comics?.items.length, { timeout: 60000 })
   await ev(() => {
     /** @type {any} */ (window).cds.tutorial.skip()

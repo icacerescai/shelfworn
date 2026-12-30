@@ -9,6 +9,7 @@ import { openProgram } from './app.mjs'
 import { aroundDisc, discNow } from './hand.mjs'
 import { flacFile, JPEG, wavFile } from './made.mjs'
 import { zipOf } from './reader/zip.mjs'
+import { writeFolder } from './folders.mjs'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'only on a disposable GitHub Actions runner')
 assert.ok(process.env.LOCALAPPDATA && process.env.RUNNER_TEMP)
@@ -54,9 +55,7 @@ try {
   if (phase === 'before') {
     await page.waitForSelector('#music[open]')
     await page.waitForSelector('#choose:enabled')
-    await page.type('#path', music)
-    await page.keyboard.press('Enter')
-    await page.waitForFunction((path) => [...document.querySelectorAll('#folders label')].some((l) => l.textContent?.includes(path)), {}, music)
+    await writeFolder(page, music)
     await page.evaluate(() => { for (const [what, is] of [['volume', '0.375'], ['language', 'es'], ['order', 'year']]) localStorage.setItem(what, is) })
     if (withComics) await page.evaluate(() => localStorage.setItem('worn', '{"on":true,"level":1}'))
     await page.click('#done')

@@ -1,4 +1,5 @@
 // Headless browser regression for both reader layers and both platform CSPs.
+import '../own-folder.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -263,17 +264,54 @@ try {
         const fanned = reader.state().place
         await press(3)
         await press(2)
+        await press(0)
+        const cross = reader.state().bar
+        // Closer is a button of the bar, there with a controller: from the letters, where the focus is, two to the right.
+        document.body.classList.add('controller-connected')
+        await press(9)
+        await press(15)
+        await press(15)
+        await press(0)
         const zoomed = reader.state().size > 1
         await press(1)
         const zoomClosed = reader.state().size === 1
-        await press(0)
+        await press(9)
         const bar = reader.state().bar
         await press(1)
         const barClosed = !reader.state().bar
         await press(1)
-        return { page, previous, fanned, music, zoomed, zoomClosed, bar, barClosed, closed }
+        return { page, previous, fanned, music, cross, zoomed, zoomClosed, bar, barClosed, closed }
       }, { module, id })
-      assert.deepEqual(controller, { page: 1, previous: 0, fanned: 2, music: 1, zoomed: true, zoomClosed: true, bar: true, barClosed: true, closed: true }, `${platform}: a controller turns text pages, zooms, plays music and goes back`)
+      assert.deepEqual(controller, { page: 1, previous: 0, fanned: 2, music: 1, cross: false, zoomed: true, zoomClosed: true, bar: true, barClosed: true, closed: true }, `${platform}: a controller turns text pages, zooms, plays music and goes back`)
+      await page.goto(address)
+      const side = await page.evaluate(async ({ module, id }) => {
+        const api = await import(module)
+        const pad = { id: 'test', connected: true, buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+        window.fetch = async (input) => /\/meta$/.test(String(input)) ? Response.json({ chapters: 3, toc: [] }) : Response.json({ html: '<p>Words</p>', chapters: 3 })
+        /** @type {boolean[]} */
+        const told = []
+        const reader = api.openTextReader({ into: document.body, volume: { id, title: 'Test', pages: 3 }, keep: { get: async () => null, put: async () => {} }, paper: { holds: () => {}, state: () => ({}), turn: () => {} }, closed: () => {}, turned: (/** @type {boolean} */ rtl) => told.push(rtl), still: () => true })
+        const rest = () => new Promise((done) => setTimeout(done, 120))
+        const press = async (/** @type {number} */ n) => { pad.buttons[n].pressed = true; pad.buttons[n].value = 1; await rest(); pad.buttons[n].pressed = false; pad.buttons[n].value = 0; await rest() }
+        for (let i = 0; i < 40 && !document.querySelector('.text-reader.open'); i++) await rest()
+        await rest()
+        // Options opens the bar on the letters' button, and Cross opens their panel.
+        await press(9)
+        await press(0)
+        const button = [...document.querySelectorAll('.text-reader button')].find((e) => e.textContent === 'Right to left')
+        const offered = Boolean(button?.getClientRects().length)
+        ;/** @type {HTMLElement} */ (button)?.click()
+        const pressed = button?.getAttribute('aria-pressed')
+        const words = document.querySelector('.text-reader p')?.closest('[dir]')?.getAttribute('dir')
+        await press(9)
+        await press(14)
+        const onTheLeft = reader.state().place
+        await press(4)
+        reader.close()
+        return { offered, pressed, words, told, onTheLeft: onTheLeft > 0, l1GoesOn: reader.state().place > onTheLeft }
+      }, { module, id })
+      assert.deepEqual(side, { offered: true, pressed: 'true', words: 'ltr', told: [true], onTheLeft: true, l1GoesOn: true }, `${platform}: the side of a text book is changed from its panel, and the pad follows it while the words stay as they were`)
       await page.goto(address)
       const handover = await page.evaluate(async ({ module, id }) => {
         const api = await import(module)

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import test from 'node:test'
 import { NOT_ON_MAIN, onMain, passed } from '../tools/checked-on-main.mjs'
-import { PARTS } from '../tools/page-checks.mjs'
+import { check, PARTS } from '../tools/page-checks.mjs'
 
 const read = (/** @type {string} */ path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 
@@ -73,4 +73,23 @@ test('no release without the checks: run on the tag, or already passed on main',
   const jobs = [...installer.replaceAll('\r', '').split('\njobs:')[1].matchAll(/^ {2}([a-z]+):$/gm)].map((m) => m[1]).filter((name) => name !== 'draft')
   assert.deepEqual(/needs: \[(checked, [^\]]+)\]/.exec(installer)?.[1].split(', ').sort(), jobs.sort())
   for (const name of jobs.filter((name) => name !== 'checked')) assert.match(installer, new RegExp(`needs\\.${name}\\.result == 'success'`), name)
+})
+
+test('a check is run again only when it failed and the machine lost something of the page, and only once', () => {
+  /** @param {[number, boolean][]} times how each time ends, and whether something was lost in it */
+  const run = (times) => {
+    let n = 0
+    const status = check('node tools/x.mjs', () => {
+      const [end, lost] = times[n++]
+      if (lost) writeFileSync(/** @type {string} */ (process.env.NO_ROOM_SEEN), 'http://127.0.0.1/api/tracks/x\n')
+      return end
+    })
+    return [status, n]
+  }
+  assert.deepEqual(run([[1, true], [0, false]]), [0, 2])
+  assert.deepEqual(run([[1, false], [0, false]]), [1, 1], 'a failure of the page is one at once')
+  assert.deepEqual(run([[0, true], [1, false]]), [0, 1])
+  assert.deepEqual(run([[1, true], [1, true], [0, false]]), [1, 2], 'and twice is all')
+  assert.deepEqual(run([[1, true], [1, false]]), [1, 2])
+  assert.deepEqual(run([[1, false]]), [1, 1], 'what was lost in one is not of the next')
 })

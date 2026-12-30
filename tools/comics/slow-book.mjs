@@ -10,6 +10,7 @@ import sharp from 'sharp'
 import { plugPad, pulsePad, unplugPad } from '../pad.mjs'
 import { openApp, settled, wait } from './app.mjs'
 import { photoPdf } from './pdf.mjs'
+import { addFolder } from '../folders.mjs'
 
 const only = process.argv[2] === '--only' ? process.argv[3] : null
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-slow-'))
@@ -105,10 +106,7 @@ async function look(phone) {
     if (phone) {
       await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip(); cds.settings.open('general') })
       await wait(250)
-      for (const what of ['[data-set=comicFolders]', '#comics[open] .choose:not([disabled])', '#comics[open]:has(.folders li:nth-child(2)) > .row .main']) {
-        await page.waitForSelector(what, { timeout: 15000 })
-        await page.click(what)
-      }
+      await addFolder(page)
     } else {
       await settled(app)
       await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip() })

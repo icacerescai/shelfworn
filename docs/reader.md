@@ -19,7 +19,7 @@ node tools/reader/serve.mjs     # says the address for this PC and for a phone o
 | A tap in the middle | The bar: page, direction, music, light and sound, close |
 | Two taps in the middle, or two fingers | Closer. One finger then moves the page. From the end of the page a second swipe turns it, and it stays as close |
 | Keys | Arrows, space, Page Up and Down, Home, End, `+` `-` `0`, `z`, Enter for the bar, Escape |
-| Controller | D-pad or stick, L1 and R1 turn; L2 and R2 are the thumb on the edge; cross, the bar; square, closer; triangle, music; circle, back |
+| Controller | D-pad or stick, L1 and R1 turn; L2 and R2 are the thumb on the edge; Options, the bar, where cross chooses and *Zoom* goes closer; square, music; circle, back |
 
 ## How it is made
 
@@ -32,7 +32,7 @@ node tools/reader/serve.mjs     # says the address for this PC and for a phone o
 - `keep.js`: where each volume was left. In IndexedDB, as Chrome holds back what localStorage is told.
 - `reader.js`: puts them together. `openReader` is the only door.
 
-Everything that has a side asks one value, `way`: the spine, the taps, the drags, the order of two pages, the arrows and the slider.
+Everything that has a side asks one value, `way`: the spine, the taps, the drags, the order of two pages, the arrows, the slider and the controller.
 
 In a text EPUB, `+` and `-` change the letter size and keep it with the other type settings for the next book.
 The controller also turns text pages, works the bar, zooms and moves around the page, controls music and goes back. Its triggers move through the pages while held.

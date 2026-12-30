@@ -48,7 +48,7 @@ if ($Pages) {
 }
 $rootPath = [IO.Path]::GetFullPath($Root)
 if (-not (Is-OrdinaryDirectory $rootPath)) { exit 0 }
-Remove-OwnedFiles $rootPath ("^(?:settings|library|found|comics|comics-index)\.json${suffix}$")
+Remove-OwnedFiles $rootPath ("^(?:settings|library|found|comics|comics-index|comics-only)\.json${suffix}$")
 foreach ($folder in @('covers', 'media', 'lyrics')) {
     $path = [IO.Path]::Combine($rootPath, $folder)
     if (-not (Is-OrdinaryDirectory $path)) { continue }

@@ -8,9 +8,9 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { SHOW_CHOSEN } from '../made-phone.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
 import { makeComics } from './made.mjs'
+import { addFolder } from '../folders.mjs'
 
 const shots = process.argv.includes('--shots')
 const only = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -55,15 +55,13 @@ for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent'
     await page.waitForFunction('window.cds?.begun && cds.shown()', { timeout: 90000 })
     if (where === 'phone') {
       // A telephone starts with no folder of comics: it is chosen as a person does.
-      await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click())
-      await page.waitForSelector('#comics .choose:enabled')
-      await page.click('#comics .choose')
-      await page.waitForSelector(SHOW_CHOSEN)
-      await page.click(SHOW_CHOSEN)
+      await addFolder(page)
     }
     await comicsCome(page, where, 3)
     await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
     await ready()
+    // A folder of comics that was added takes a telephone to them.
+    if (where === 'phone') await cds("cds.showCollection('music')")
     // Used for a long time, and a volume left at a page.
     const [last, volume] = /** @type {[string, string]} */ (await page.evaluate(async (order) => {
       const { cds } = /** @type {any} */ (window)

@@ -46,7 +46,7 @@ for (const { artist, title, songs, colour, discs, wordy, own } of DISCS) {
   const dir = join(music, artist, title)
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'cover.png'), await sharp({ create: { width: 600, height: 600, channels: 3, background: colour } }).png().toBuffer())
-  // One with a disc of its own, that is not of the colour of its cover: only the look that shows it has to follow it.
+  // One with a disc of its own, that is not of the colour of its cover: its sheet and its spine are of the cover's in both looks.
   if (own) await writeFile(join(dir, 'cdart.png'), await sharp({ create: { width: 600, height: 600, channels: 3, background: own } }).png().toBuffer())
   const each = songs / discs
   for (let n = 0; n < songs; n++) await writeFile(join(dir, `${String(n + 1).padStart(2, '0')}.flac`), flacFile({ artist, album: title, title: wordy && n === 11 ? WORDY : SONGS[n % SONGS.length], number: (n % each) + 1, year: 1990, ...(discs > 1 ? { disc: Math.floor(n / each) + 1 } : {}) }, { seconds: 180 }))
@@ -72,7 +72,7 @@ async function open({ phone = false, width, height, scale = 1, mobile = false, s
     await page.evaluate(async () => {
       const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
       for (const id of ['choose', 'done']) {
-        while (get(id).disabled) await new Promise((then) => setTimeout(then, 50))
+        while (get(id).hidden || get(id).disabled) await new Promise((then) => setTimeout(then, 50))
         get(id).click()
       }
     })
@@ -573,7 +573,7 @@ const CHECKS = {
       assert.ok(s.rows.length === 14 && two > one * 1.5, `a title longer than its line does not take two: ${two.toFixed(2)} cm, and the one before it ${one.toFixed(2)}`)
       await shoot('pc-wordy')
       await back()
-      // The colour is that of the disc that is seen: the cover's, and in the classic look its own, if it has one.
+      // The sheet is of the colour of the cover, as the spine beside it, also in the look that shows a disc of another colour.
       const strongest = async (/** @type {string} */ skin) => {
         await page.evaluate((skin) => /** @type {any} */ (window).cds.skin.set(skin), skin)
         await take(SHORT)
@@ -581,7 +581,7 @@ const CHECKS = {
         await back()
         return ink.indexOf(Math.max(...ink))
       }
-      assert.deepEqual([await strongest('translucent'), await strongest('classic')], [1, 2], 'green as the cover, and then violet as the disc')
+      assert.deepEqual([await strongest('translucent'), await strongest('classic')], [1, 1], 'green as the cover in both looks, though the disc is violet')
       await until((s) => s.more && s.help, 'the buttons come back')
     } finally { await at.close() }
   },

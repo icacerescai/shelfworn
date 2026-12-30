@@ -36,6 +36,9 @@ const LEGIBLE = font('"Atkinson Hyperlegible", "Inter"')
 /** The list inside the lid is in one face on every record, the app's, in the weight it is asked in. @param {number} weight */
 export const listFont = (weight) => GROTESK().replace('700', String(weight))
 
+/** The families of a volume's, which are the app's own. */
+export const volumeFamilies = () => `"Schibsted Grotesk", system-ui, sans-serif${again}`
+
 /** What a record's lettering is: `large` for its titles when they are printed big, `small` for all the rest. */
 export const FACES = [[GROTESK, GROTESK], [LEGIBLE, LEGIBLE], [font('"Literata"'), LEGIBLE]].map(([large, small]) => ({ get large() { return large() }, get small() { return small() } }))
 

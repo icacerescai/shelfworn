@@ -14,8 +14,10 @@ export const MOST_MADE = 2000
 /** Read at once, by one painter. */
 const READ = 8
 
+/** Another number, and those kept from before are made again: they have the spine of then. */
+const MADE = 2
 /** What a glimpse was made from: with another name, or a cover that came or went, it is made again. @param {Album} album */
-export const madeOf = (album) => `${album.title}\n${album.artist}\n${album.hasCover}${album.discs === 2 ? '\nwide' : ''}`
+export const madeOf = (album) => `${MADE}\n${album.title}\n${album.artist}\n${album.hasCover}${album.discs === 2 ? '\nwide' : ''}`
 
 /**
  * @template S

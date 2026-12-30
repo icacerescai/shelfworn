@@ -15,6 +15,8 @@ class LinksTest {
     }
     @Test fun opensOnlyThePagesOfHelpAndReports() {
         assertTrue(opensOutside("https://github.com/icacerescai/shelfworn"))
+        assertTrue(opensOutside("https://shelfworn.dev/discord"))
+        assertFalse(opensOutside("https://discord.gg/"))
         assertTrue(opensOutside("https://github.com/icacerescai/shelfworn/issues/new?title=hello"))
         assertFalse(opensOutside("https://github.com/icacerescai/shelfworn.evil.example/"))
         assertFalse(opensOutside("https://example.com/"))

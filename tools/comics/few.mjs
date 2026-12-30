@@ -9,6 +9,7 @@ import process from 'node:process'
 import { VIEWS } from '../../src/views/index.js'
 import { openApp, settled, wait } from './app.mjs'
 import { makeComics } from './made.mjs'
+import { addFolder } from '../folders.mjs'
 
 const asked = process.argv.slice(2)
 const on = (/** @type {string} */ what) => !asked.length || asked.includes(what)
@@ -140,14 +141,7 @@ try {
     const hint = () => page.evaluate(() => (/** @type {HTMLElement} */ (document.getElementById('tutorial')).hidden ? '' : document.querySelector('#tutorial .tut-msg')?.textContent ?? ''))
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.tutorial.active(), { timeout: 15000 })
     await check('phone: with the discs, the first hint is the one it was', async () => assert.equal(await hint(), 'Drag to browse'))
-    await page.evaluate(() => {
-      const click = (/** @type {string} */ what) => /** @type {HTMLElement} */ (document.querySelector(what)).click()
-      click('[data-set=comicFolders]')
-    })
-    await page.waitForFunction(() => !document.querySelector('#comics .choose[disabled]'))
-    await page.click('#comics .choose')
-    await wait(300)
-    await page.click('#comics > .row .main')
+    await addFolder(page)
     await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics' && !/** @type {any} */ (window).cds.state.then, { timeout: 15000 })
     await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
     await wait(600)
