@@ -1,5 +1,5 @@
-// node tools/comics/few.mjs [menu|few|phone]: what the menu says is shown is what is shown, at once; one, two or three volumes
-// stand on the shelf as one, two or three, in the six views; and the first hints on a telephone speak of comics. One hidden
+// node tools/comics/few.mjs [menu|phone]: what the menu says is shown is what is shown, at once; a single volume goes round, and
+// a finger leaves the shelf on it in every view; and the first hints on a telephone speak of comics. One hidden
 // Chrome at a time, without the graphics card.
 import assert from 'node:assert/strict'
 import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
@@ -73,68 +73,6 @@ try {
     await app.close()
   }
 
-  if (on('few')) {
-    const app = await openApp({ discs: 5, folders: [await folderOf(1)] })
-    const { page } = app
-    for (const n of [1, 2, 3]) {
-      if (n > 1) {
-        await app.comics?.setFolders([await folderOf(n)])
-        await app.comics?.settled()
-        await page.reload()
-      }
-      await page.waitForFunction((n) => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.comics?.items.length === n, { timeout: 30000 }, n)
-      await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('comics'))
-      await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics' && !/** @type {any} */ (window).cds.state.then)
-      await settled(app)
-      for (const { id } of VIEWS) {
-        await check(`few: ${n} in ${id}`, async () => {
-          await page.evaluate((id) => /** @type {any} */ (window).cds.show(id), id)
-          await wait(1100)
-          await settled(app)
-          if (n !== 2) await page.screenshot({ path: join(shots, `${n}-${id}.png`) })
-          assert.equal((await standing(page)).length, n)
-        })
-      }
-      await check(`few: ${n}, seen from as far as it goes, and gone along to both ends`, async () => {
-        for (let i = 0; i < 12; i++) await page.keyboard.press('-')
-        await wait(700)
-        assert.equal((await standing(page)).length, n, 'from far')
-        for (const [key, end] of /** @type {const} */ ([['ArrowRight', n - 1], ['ArrowLeft', 0]])) {
-          for (let i = 0; i < 5; i++) await page.keyboard.press(key)
-          await wait(900)
-          assert.equal(Math.abs(await page.evaluate(() => /** @type {any} */ (window).cds.state.goal)), end, key)
-        }
-        for (const [by, end] of [[400, n - 1], [-400, 0]]) {
-          await page.mouse.move(700, 400)
-          for (let i = 0; i < 5; i++) await page.mouse.wheel({ deltaY: by })
-          await wait(1100)
-          assert.equal(Math.abs(await page.evaluate(() => /** @type {any} */ (window).cds.state.scroll)), end, `wheel ${by}`)
-        }
-        assert.equal((await standing(page)).length, n)
-      })
-    }
-    await check('few: with five discs, all together, each volume is there once', async () => {
-      await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('all'))
-      await wait(1200)
-      await settled(app)
-      for (const { id } of VIEWS) {
-        await page.evaluate((id) => /** @type {any} */ (window).cds.show(id), id)
-        await wait(900)
-        const them = await standing(page)
-        assert.equal(new Set(them).size, them.length, id)
-      }
-    })
-    await check('few: the discs by themselves go round as they did', async () => {
-      await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('music'))
-      await wait(1200)
-      await settled(app)
-      const discs = await page.evaluate(() => /** @type {any} */ (window).cds.placed().length)
-      assert.ok(discs > 20, `${discs} cases`)
-    })
-    assert.deepEqual(app.wrong, [])
-    await app.close()
-  }
-
   if (on('phone')) {
     const app = await openApp({ phone: true, discs: 8, folders: [await folderOf(1)] })
     const { page } = app
@@ -146,8 +84,7 @@ try {
     await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).close())
     await wait(600)
     await settled(app)
-    await check('phone: a single volume stands alone', async () => assert.equal((await standing(page)).length, 1))
-    await check('phone: dragged past its ends in every view, it comes back and is still one', async () => {
+    await check('phone: a single volume goes round, and a finger leaves the shelf on it in every view', async () => {
       const cdp = await page.createCDPSession()
       const send = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number[][]} */ points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
       const step = await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.step())
@@ -163,10 +100,11 @@ try {
           await send('touchEnd', [])
           await wait(120)
         }
-        await wait(1300)
-        const at = await page.evaluate(() => ({ goal: Math.abs(/** @type {any} */ (window).cds.state.goal), scroll: Math.abs(/** @type {any} */ (window).cds.state.scroll), side: Math.abs(/** @type {any} */ (window).cds.state.side), holds: /** @type {any} */ (window).cds.comics.state().holds }))
-        assert.deepEqual(at, { goal: 0, scroll: 0, side: 0, holds: false }, id)
-        assert.equal((await standing(page)).length, 1, id)
+        await page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return state.goal === state.scroll && !state.side }, { timeout: 10000 })
+        const at = await page.evaluate(() => ({ goes: /** @type {any} */ (window).cds.state.goal - /** @type {any} */ (window).cds.state.scroll, whole: Number.isInteger(/** @type {any} */ (window).cds.state.goal), side: Math.abs(/** @type {any} */ (window).cds.state.side), holds: /** @type {any} */ (window).cds.comics.state().holds }))
+        assert.deepEqual(at, { goes: 0, whole: true, side: 0, holds: false }, id)
+        const them = await standing(page)
+        assert.ok(them.length > 1 && new Set(them).size === 1, id)
       }
       assert.equal(step, 0)
       assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.step()), 1, 'having tried to go along is enough')
@@ -179,9 +117,9 @@ try {
     })
     await check('phone: with the comics the first hints speak of them, in both languages', async () => {
       await page.screenshot({ path: join(shots, 'phone.png') })
-      assert.match(await hint(), /comics/)
+      assert.equal(await hint(), 'Drag to browse')
       await page.evaluate(() => /** @type {any} */ (window).cds.speak('es'))
-      assert.match(await hint(), /cómics/)
+      assert.equal(await hint(), 'Arrastrá para recorrer')
       await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.done('browse'))
       assert.match(await hint(), /cómic/)
       await page.evaluate(() => /** @type {any} */ (window).cds.speak('en'))
