@@ -464,7 +464,7 @@ $('done').addEventListener('click', async () => {
     if (read && !gone && something()) goOn()
     return
   }
-  try { told = await both() } catch { return failed(words.failed_reading, again) }
+  try { told = await saysWhile(words.comics_opening, both()) } catch { return failed(words.failed_reading, again) }
   if (something() && !(onScreen === null && mustEnd())) goOn()
   else draw()
 })
