@@ -117,8 +117,7 @@ export const SECTIONS = [
       { kind: 'choice', id: 'side', name: word('set_side'), hint: word('set_side_hint'), options: SIDES, says: (at, to) => word(`side_${to}`)(at), value: ({ now }) => now.side ?? 'auto', set: ({ page }, to) => page.side?.(sideFrom(to)), shown: has('comics', 'books') }
     ] },
     { rows: [
-      ...tastes.map((r) => ({ ...r, shown: has('comics', 'books') })),
-      { kind: 'switch', id: 'cream', name: word('menu_cream'), value: ({ now }) => Boolean(now.cream), set: ({ page }, on) => page.paper?.(on), shown: has('comics', 'books') }
+      ...tastes.map((r) => ({ ...r, shown: has('comics', 'books') }))
     ] },
     { title: word('show_books'), rows: [
       {

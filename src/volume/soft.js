@@ -1,10 +1,9 @@
-// Covers of card, that bend as they are moved, and those of boards, that do not; and paper that is white or cream. Which volumes
+// Covers of card, that bend as they are moved, and those of boards, that do not. Which volumes
 // have which, how far each bends and how it springs back. No WebGL here, so node --test can check it.
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 
 /** @typedef {import('./metrics.js').VolumeMetrics} VolumeMetrics */
 /** @typedef {import('./motion.js').OpenState} OpenState */
-/** `rests`: how much of its tone is seen once a page lies flat: with 0 it is as it was drawn. @typedef {{ tone: [number, number, number], rests: number }} Stock */
 /** How far the edge of the cover, and that of the whole volume, are from straight, in radians, and how fast that changes. @typedef {{ cover: number, coverSpeed: number, body: number, bodySpeed: number }} Bend */
 
 /** A comic of so many pages is a whole run in one volume, and those are bound in boards. Below it the number says little: of the editions that Open Library has, a fourth to a half are, and most are not (docs/comics.md). */
@@ -18,10 +17,6 @@ export const coverFrom = (said) => (said === 'soft' || said === 'hard' ? said : 
  */
 export const isHard = ({ kind, mode, book, pages }, said = 'auto') => (said === 'auto' ? kind !== 'manga' && mode !== 'text' && !book && (pages ?? 0) >= THICK_PAGES : said === 'hard')
 
-/** Paper as it was drawn. @type {Stock} */
-export const WHITE = { tone: [1, 1, 1], rests: 0 }
-/** Comics are printed on white coated paper, always; manga and novels on paper that can be cream. @param {{ kind?: string, mode?: string, book?: boolean }} volume @param {boolean} cream @returns {Stock} */
-export const stockOf = ({ kind, mode, book }, cream) => (cream && (kind === 'manga' || mode === 'text' || book) ? { tone: [1, 0.982, 0.935], rests: 1 } : WHITE)
 
 const { PI, abs, cos, max, min, sin, sqrt } = Math
 const within = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high) => min(high, max(low, v))

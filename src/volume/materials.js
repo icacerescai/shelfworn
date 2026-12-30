@@ -328,7 +328,6 @@ uniform vec3 uBlock;
 uniform float uSoftPad;
 #ifdef SOFT
 uniform sampler2D uGrain;
-uniform vec4 uStock;     // the tone of the paper, and how much of it stays on a page that lies flat
 #endif
 void main() {
   vec2 uvTex = clamp(vUv, 0.0, 1.0);
@@ -347,9 +346,6 @@ void main() {
   float sheet = (col.g - 0.72) * 2.6;
   n = normalize(n + vec3(0.0, 0.0, 1.0) * sheet);
 #endif
-#ifdef SOFT
-  col *= uStock.rgb;
-#endif
   // As just cut: with less of the yellow of old paper.
   col = mix(vec3(dot(col, vec3(0.333))), col, 0.72) * 1.08 * lit * falls(n);
   if (uSoftPad > 0.001) {
@@ -365,9 +361,9 @@ void main() {
   float gutter = 1.0;
   if (abs(uGutterSide) > 0.5) gutter = 1.0 - 0.34 * exp(-(uGutterSide < 0.0 ? uvTex.x : 1.0 - uvTex.x) * 16.0) * (1.0 - 0.6 * uFlatness);
 #ifdef SOFT
-  // The paper has its tone where it is bare or has black on it, and not under colours. It goes as the page comes to lie flat, where the reader has it.
-  float goes = 1.0 - uFlatness, bare = 1.0 - smoothstep(0.05, 0.3, max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b)));
-  col *= mix(vec3(1.0), uStock.rgb, bare * max(goes, uStock.a)) * (1.0 + goes * (texture2D(uGrain, vLocal.xy / ${GRAIN.wide.toFixed(1)}).b - 0.5) * 0.3);
+  // Its grain goes as the page comes to lie flat, where the reader has it.
+  float goes = 1.0 - uFlatness;
+  col *= (1.0 + goes * (texture2D(uGrain, vLocal.xy / ${GRAIN.wide.toFixed(1)}).b - 0.5) * 0.3);
   gutter *= 1.0 - 0.3 * goes * exp(-(uGutterSide < 0.0 ? uvTex.x : 1.0 - uvTex.x) * 7.0);
 #endif
   col *= mix(falls(n), 1.0, uFlatness) * gutter;
