@@ -2,7 +2,7 @@
    whichever the reader chose. */
 @import 'reader.css';
 /* theme */
-.text-reader { --text-under: var(--shade); --text-deep: var(--deep); --text-night: #000; }
+.text-reader { --text-under: var(--shade); --text-deep: var(--deep); }
 /* end of theme */
 /* Tactile open-book paginated text reader (EPUB, MOBI, AZW3, FB2).
    Shares Shelfworn's warm paper, grain, center fold, stacked page edges, lamp falloff, and night paper,

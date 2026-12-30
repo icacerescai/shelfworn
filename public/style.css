@@ -120,8 +120,13 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #guides span.on:hover { color: var(--cream); }
 .quiet #guides span { cursor: none; }
 /* The words of a song, in the plane of its case: no box, and each line as bright as src/verses.js says. */
-#lyrics { position: fixed; left: 0; top: 0; height: 0; pointer-events: none; transform-origin: 0 0; visibility: hidden; font: 600 1rem / 1.36 var(--letters); letter-spacing: -0.012em; text-rendering: geometricPrecision; color: var(--cream); touch-action: none; }
+#lyrics { position: fixed; left: 0; top: 0; height: 0; pointer-events: none; transform-origin: 0 0; visibility: hidden; font: 600 1rem / 1.36 var(--letters); letter-spacing: -0.012em; text-rendering: geometricPrecision; color: var(--cream); touch-action: none; user-select: none; -webkit-user-select: none; }
 #lyrics.on { visibility: visible; }
+/* With a mouse the whole of their place is theirs, for the wheel and for a drag: also between two lines, and past the first and the last. */
+@media not (pointer: coarse) {
+  #lyrics.on { pointer-events: auto; }
+  #lyrics.on p:not(.seen) { pointer-events: none; }
+}
 #lyrics > div { transition: translate var(--reads) var(--slide); }
 #lyrics p { margin: 0; padding: 0.07em 0; text-wrap: balance; overflow-wrap: anywhere; opacity: 0; transition: opacity 0.4s; }
 #lyrics p:empty { height: 0.75em; }

@@ -5,7 +5,7 @@ import { paintText } from './text-picture.js'
 import { paperIn as plainIn, TASTES } from './light.js'
 import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
 import { filled, icon } from '../parts.js'
-import { onTheme } from '../theme.js'
+import { NIGHT, onTheme } from '../theme.js'
 import { optionsButton, panelTitle, tasteLines } from './options.js'
 import { createPaper } from './paper.js'
 import { createPlayButton } from './play-button.js'
@@ -360,6 +360,7 @@ export function openTextReader({
   function applyTheme() {
     const dark = textTastes.theme === 'dark'
     root.classList.toggle('dark', dark)
+    root.style.setProperty('--text-night', NIGHT) // round dark paper it is night, also by day
     if (dark) {
       const warmLift = Math.round(mode.light * 10)
       const bg = `rgb(${26 + warmLift}, ${24 + Math.round(warmLift * 0.7)}, ${22 + Math.round(warmLift * 0.4)})`
