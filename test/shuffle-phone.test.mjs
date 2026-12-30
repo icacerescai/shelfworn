@@ -4,9 +4,11 @@ import { test } from 'node:test'
 import { shuffledPlayer } from '../src/players/shuffled.js'
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+/** On a busy PC what is asked last comes long after that. @param {() => boolean} what */
+const until = async (what) => { for (const end = Date.now() + 10000; !what() && Date.now() < end;) await settle() }
 
 test('Android fills its line in pieces, and cancels obsolete pieces', async () => {
-  const saved = { BroadcastChannel: globalThis.BroadcastChannel, Worker: globalThis.Worker, document: globalThis.document, android: /** @type {any} */ (globalThis).android }
+  const saved = { setInterval: globalThis.setInterval, BroadcastChannel: globalThis.BroadcastChannel, Worker: globalThis.Worker, document: globalThis.document, android: /** @type {any} */ (globalThis).android }
   /** @type {BroadcastChannel[]} */
   const channels = []
   /** @type {any[]} */
@@ -55,6 +57,8 @@ test('Android fills its line in pieces, and cancels obsolete pieces', async () =
   }
   Object.assign(globalThis, {
     android, Worker: class {}, document: { documentElement: { lang: 'en', style: { setProperty() {} } }, addEventListener() {} },
+    // What was asked and never answered is asked for ever, which would keep a test that failed from ending.
+    setInterval: (/** @type {[() => void, number]} */ ...how) => saved.setInterval(...how).unref(),
     BroadcastChannel: class extends saved.BroadcastChannel {
       constructor(/** @type {string} */ name) { super(name); channels.push(this) }
     }
@@ -110,7 +114,9 @@ test('Android fills its line in pieces, and cancels obsolete pieces', async () =
     for (const t of big.tracks) assert.deepEqual([t.albumId, t.album, t.artist], ['b', 'Disc b', 'By b'])
     assert.equal(shuffled.line?.()?.songs.length, 10000)
     assert.equal(new Set(shuffled.line?.()?.songs.map((s) => s.id)).size, 10000)
-    assert.ok(asked.some((o) => o.do === 'artwork' && o.albumId === 'b'))
+    const artwork = () => asked.some((o) => o.do === 'artwork' && o.albumId === 'b')
+    await until(artwork)
+    assert.ok(artwork())
     const oldLine = shuffled.line?.()
     current = 41
     const moved = queue[current]

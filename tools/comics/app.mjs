@@ -33,7 +33,7 @@ export async function makeMusic(to, discs, playable = false) {
 }
 
 /**
- * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page of the PC before it is asked for
+ * @param {{ phone?: boolean, mobile?: boolean, discs?: number, width?: number, height?: number, scale?: number, folders?: string[], query?: string, gpu?: boolean | 'integrated', before?: (page: import('puppeteer-core').Page) => Promise<unknown> }} [how] `folders`: of the comics, instead of the made-up ones; `before`: done to the page before it is asked for
  */
 export async function openApp({ phone = false, mobile = false, discs = 24, width = phone ? 393 : 1440, height = phone ? 851 : 810, scale = 1, folders, query = '', gpu = false, before = async () => {} } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'shelfworn-comics-'))
@@ -42,6 +42,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
   if (phone) {
     const it = await openPhone({ discs, scale, gpu, comics: places[0] })
     if (width !== 393 || height !== 851) await it.page.setViewport({ width, height, deviceScaleFactor: scale, isMobile: true, hasTouch: true })
+    await before(it.page)
     await it.page.goto(`http://127.0.0.1:${it.port}/?${query}`)
     // Its music, chosen as a person does. A telephone starts with no folder.
     await it.page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open, { timeout: 15000 })

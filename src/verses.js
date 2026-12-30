@@ -85,6 +85,12 @@ export function createVerses(beside, seek, canSeek) {
   let back = 0 // the wait to go back to the sung line
   let coast = 0 // the picture of a throw that comes next
   let tap = 0 // a first tap, waiting to know whether it is one of two
+  let tapped = 0 // when the finger gave it, which a busy page hears later
+  let turn = 0 // and the pictures it lets go by at the end, for a second one that was given in time to be heard
+  const holdTap = () => {
+    clearTimeout(tap)
+    cancelAnimationFrame(turn)
+  }
 
   /** @type {{ id: number, x: number, y: number, locked: boolean, trail: { y: number, time: number }[] } | null} */
   let drag = null
@@ -92,7 +98,7 @@ export function createVerses(beside, seek, canSeek) {
   let dragged = false
   const stop = () => {
     clearTimeout(back)
-    clearTimeout(tap)
+    holdTap()
     cancelAnimationFrame(coast)
     back = tap = coast = 0
     box.classList.remove('held')
@@ -154,6 +160,8 @@ export function createVerses(beside, seek, canSeek) {
     cancelAnimationFrame(coast)
     clearTimeout(back)
     coast = 0
+    // One of two, by when they were given: the first waits for this one to leave.
+    if (e.timeStamp - tapped < DOUBLE_TAP) holdTap()
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, locked: false, trail: [{ y: e.clientY, time: e.timeStamp }] }
   })
   box.addEventListener('pointermove', (e) => {
@@ -165,7 +173,7 @@ export function createVerses(beside, seek, canSeek) {
       dragged = true
       if (across > along * 1.5) return
       drag.locked = true
-      clearTimeout(tap)
+      holdTap()
       tap = 0
       box.setPointerCapture?.(e.pointerId)
       // From where they are seen, which on the way back to the sung line is not yet where they go.
@@ -184,6 +192,13 @@ export function createVerses(beside, seek, canSeek) {
       if (!drag || e.pointerId !== drag.id) return
       const { locked, trail } = drag
       drag = null
+      if (tap && trail[0].time - tapped < DOUBLE_TAP) {
+        tap = 0 // it was held for this one: if this is no tap, the next is not the second of two
+        if (!dragged && what === 'pointerup') {
+          dragged = true // its click has nothing more to say
+          return follow()
+        }
+      }
       const speed = locked && what === 'pointerup' ? speedOf(trail, e.timeStamp) : 0
       if (Math.abs(speed) > 0.3 && !matchMedia('(prefers-reduced-motion: reduce)').matches) throwOn(speed)
       else rest()
@@ -247,7 +262,8 @@ export function createVerses(beside, seek, canSeek) {
             if (hand === null || !e.detail) return go()
             // While they are looked through, two taps go back to the sung line, and one goes to the tapped one.
             if (tap) return follow()
-            tap = window.setTimeout(go, DOUBLE_TAP)
+            tapped = e.timeStamp
+            tap = window.setTimeout(() => { turn = requestAnimationFrame(() => { turn = requestAnimationFrame(go) }) }, DOUBLE_TAP)
           })
         }
         return line

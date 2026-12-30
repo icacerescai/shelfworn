@@ -215,6 +215,17 @@ test('shuffling the collection: every song of every disc once, none that cannot 
   } finally { h.restore() }
 })
 
+test('a disc whose songs could not be asked for the first time is in the round all the same', async () => {
+  let asked = 0
+  const h = await harness({ a: ['a1'], b: ['b1', 'b2'], c: ['c1'] }, 'all', (disc) => {
+    if (disc === 'b' && ++asked === 1) throw new TypeError('Failed to fetch')
+  })
+  try {
+    await h.play('a')
+    assert.deepEqual((await h.toEnd()).sort(), ['a1', 'b1', 'b2', 'c1'])
+  } finally { h.restore() }
+})
+
 test('shuffling the collection, the first song does not wait for the songs of every other disc', async () => {
   const discs = { a: ['a1', 'a2', 'a3'], b: ['b1', 'b2'], c: ['c1'] }
   for (const meanwhile of /** @type {const} */ (['nothing', 'skip', 'disc', 'another'])) {

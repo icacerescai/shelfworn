@@ -215,7 +215,7 @@ try {
       let last = (await at.look()).album
       for (let end = Date.now() + 15 * SECONDS * 1000 + 30000; ; await wait(40)) {
         const s = await at.look()
-        if (!s.playing && (await at.sounded()).length > before.length + 3) break
+        if (!s.track) break // between two songs it is quiet too, and there is one to come
         if (s.album !== last && s.playing) {
           last = s.album
           await at.until((now) => now.album !== s.album || (now.out === s.album && now.opening), 'the case that is out is the one that sounds', 1600)
@@ -386,7 +386,7 @@ try {
   })
 
   await part('phone', async () => {
-    const { page, close } = await openPage({ width: 412, height: 915, scale: 2.625, gpu, mobile: true, collection: collection(24, 3), query: 'auto' })
+    const { page, close } = await openPage({ width: 412, height: 915, scale: 2.625, gpu, mobile: true, collection: collection(24, 1, [], true), query: 'auto' })
     const at = hands(page)
     try {
       await page.evaluate(() => {
@@ -424,9 +424,6 @@ try {
       // The menu is over the shelf, and not over a disc in the hand.
       await page.evaluate(() => /** @type {any} */ (window).cds.leave())
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.state.chosen && document.getElementById('more')?.checkVisibility(), { timeout: 20000 })
-      // When a song ends the player leaves the menu, and what is under it goes up by a hundred pixels: from under this finger, once.
-      await page.evaluate(() => /** @type {any} */ (window).cds.player.pause())
-      await at.until((s) => !s.playing, 'it is paused')
       await page.tap('#more')
       await page.waitForFunction(() => { const m = /** @type {HTMLDialogElement} */ (document.getElementById('menu')); return m.open && m.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, { timeout: 20000 }) // the sheet slides in
       const row = await page.evaluateHandle(() => {
@@ -440,7 +437,13 @@ try {
         w.tapped = []
         for (const what of ['touchstart', 'touchend', 'touchcancel', 'click', 'scroll']) addEventListener(what, (e) => w.tapped.push([what, Math.round(e.timeStamp), e.target instanceof Element ? e.target.outerHTML.slice(0, 60) : '']), { capture: true, passive: true })
       })
-      await /** @type {import('puppeteer-core').ElementHandle<Element>} */ (row).tap()
+      // The song ends with the finger on its way: what it aims at stays there.
+      const { x, y } = await /** @type {import('puppeteer-core').ElementHandle<Element>} */ (row).clickablePoint()
+      assert.ok((await at.look()).playing, 'it sounds until then')
+      await page.evaluate(() => void /** @type {any} */ (window).cds.player.seek(179.5))
+      await at.until((s) => !s.track, 'the song ends')
+      await page.waitForFunction(() => !document.querySelector('#menu .now-row')?.checkVisibility({ visibilityProperty: true })) // and the menu has shown it
+      await page.touchscreen.tap(x, y)
       await at.until((s) => s.mode === 'all', 'a finger chooses all the music').catch(async (error) => {
         console.error('what the finger did', JSON.stringify(await page.evaluate(() => {
           const row = document.querySelector('#menu .shuffle-row')

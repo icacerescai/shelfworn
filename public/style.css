@@ -299,6 +299,7 @@ body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:
 #menu .seek-line-row .time:first-child { text-align: left; }
 
 #menu .now-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5em; padding: 0.5em 0.75em; margin-bottom: 0.25em; background: rgb(var(--ink) / 0.08); text-align: left; }
+#menu .spent { visibility: hidden; }
 #menu .now-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; font-weight: 540; color: var(--bright); }
 #menu .now-jump { flex: none; display: inline-flex; align-items: center; gap: 0.25em; font-size: 0.875em; color: var(--ash); white-space: nowrap; }
 #menu .now-jump svg { width: 1em; height: 1em; }

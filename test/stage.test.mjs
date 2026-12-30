@@ -29,6 +29,9 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
   let pendingError = 0
   let lastSamples = 0
   let card = 'Test GPU'
+  let drawsWide = true
+  /** The formats that buffers were made in. @type {Set<number>} */
+  const formats = new Set()
 
   const gl = {
     RENDERBUFFER: 1, FRAMEBUFFER: 2, READ_FRAMEBUFFER: 3, DRAW_FRAMEBUFFER: 4,
@@ -45,7 +48,10 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     deleteRenderbuffer() {},
     bindRenderbuffer() {},
     renderbufferStorageMultisample(/** @type {number} */ _target, /** @type {number} */ samples, /** @type {number} */ format) {
-      if (format === R11F_G11F_B10F || format === RGBA16F) lastSamples = samples
+      if (format === R11F_G11F_B10F || format === RGBA16F) {
+        lastSamples = samples
+        formats.add(format)
+      }
       if (format === R11F_G11F_B10F) {
         quickAttempts++
         if (failQuick) pendingError = OUT_OF_MEMORY
@@ -53,7 +59,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     },
     getRenderbufferParameter: () => lastSamples,
     framebufferRenderbuffer() {},
-    checkFramebufferStatus: () => (pendingError ? 0 : FRAMEBUFFER_COMPLETE),
+    checkFramebufferStatus: () => (pendingError || !drawsWide ? 0 : FRAMEBUFFER_COMPLETE),
     getError() { const e = pendingError; pendingError = 0; return e },
     blitFramebuffer() {},
     invalidateFramebuffer() {},
@@ -153,7 +159,8 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
   try {
     const { createStage } = await import(`../src/stage.js?test=${Date.now()}`)
     const { Quaternion, Vector3 } = await import('three')
-    const canvas = /** @type {any} */ (Object.assign(new EventTarget(), { clientWidth: 1280, clientHeight: 720, width: 1280, height: 720 }))
+    const newCanvas = () => /** @type {any} */ (Object.assign(new EventTarget(), { clientWidth: 1280, clientHeight: 720, width: 1280, height: 720 }))
+    const canvas = newCanvas()
     const stage = await createStage(canvas, { light: () => false })
     assert.equal(stage.resize({ sharp: 1, samples: 4 }), true)
     assert.equal(stage.hasQuick(), true)
@@ -363,6 +370,21 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
       delete g.__STAGE_HOOKS.onScale
       assert.ok(scales.size <= sizes, `${name}: the canvas had ${scales.size} sizes`)
       if (sizes > 1) assert.ok(scales.size > 1, 'with a card the page stretches the picture of the shelf')
+    }
+
+    // A PowerVR may draw the cases red in the light format: it gets the wide one, unless it cannot draw into it. Every other card, and one that hides its name, get the light one.
+    for (const [name, can, own] of /** @type {const} */ ([['PowerVR Rogue GE8320', true, RGBA16F], ['PowerVR Rogue GE8320', false, R11F_G11F_B10F], ['Adreno (TM) 610', true, R11F_G11F_B10F], [null, true, R11F_G11F_B10F]])) {
+      card = /** @type {string} */ (name)
+      drawsWide = can
+      const made = await Promise.all([true, false].map((light) => createStage(newCanvas(), { light: () => light })))
+      drawsWide = true
+      const [low, high] = made.map((stage) => {
+        formats.clear()
+        stage.resize({ sharp: 1, samples: 4 })
+        return [...formats].sort()
+      })
+      assert.deepEqual(low, [own], `${name}, light`)
+      assert.deepEqual(high, [...new Set([RGBA16F, own])].sort(), `${name}, at rest and moving`)
     }
   } finally {
     hooks.deregister()

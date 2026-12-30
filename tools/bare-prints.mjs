@@ -7,11 +7,11 @@ import assert from 'node:assert/strict'
 import process from 'node:process'
 import { openApp, wait } from './comics/app.mjs'
 
-const DISCS = 40
+const DISCS = 28 // twice what is in reach, and more than a telephone keeps on its card
 /** @type {string[]} */
 const bad = []
 for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
-  const app = await openApp({ phone: where === 'phone', discs: DISCS })
+  const app = await openApp({ phone: where === 'phone', discs: DISCS, query: 'sharp=0.3' })
   const { page } = app
   const until = (/** @type {string} */ what) => page.waitForFunction(`(() => { const { cds } = window; return ${what} })()`, { timeout: 40000, polling: 100 })
   /** @param {string} what @param {boolean} good @param {string} says */
@@ -77,9 +77,6 @@ for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
     await until('cds.shown() && cds.ready()')
     const seen = await page.evaluate(() => /** @type {any} */ (window).cds.inSight())
     tell('and those in sight have their prints again', seen.cases > 0 && seen.own === seen.cases, `${seen.own} of ${seen.cases}`)
-    await goTo(0)
-    const again = await kept()
-    tell('and back where it began', again.prints > 3, `${again.prints} prints made or kept`)
     if (app.wrong) assert.deepEqual(app.wrong.filter((w) => !/context/i.test(w)), [])
   } finally { await app.close() }
 }

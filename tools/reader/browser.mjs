@@ -148,6 +148,8 @@ async function begin(folder, { screen = PHONE, still = false, lang = 'en-US', pr
       throw new Error(`It does not rest: ${JSON.stringify(await state())}`)
     },
     async open(/** @type {string} */ id) {
+      // And every time: a book opened while that does not answer has forgotten its place and its direction, as it should.
+      for (const until = Date.now() + 20000; !await kept() && Date.now() < until;) await wait(100)
       await page.evaluate((id) => /** @type {any} */ (window).trial.read(id), id)
       await this.rest()
       await wait(220) // it comes out of the dark

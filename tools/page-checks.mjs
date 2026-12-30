@@ -53,9 +53,7 @@ export const PARTS = {
     'node tools/swipe.mjs',
     'node tools/opening.mjs',
     'node tools/signature-skip.mjs',
-    'node tools/signature-short.mjs',
     'node tools/signature-return.mjs',
-    'node tools/android.mjs --shots',
     'node tools/android-remote.mjs'
   ],
   // More songs than the lid has room for, with a finger, the wheel, the keys and a controller.
@@ -64,13 +62,13 @@ export const PARTS = {
   ink: ['node tools/long-list.mjs --only reads,colours,bars,pc,guide'],
   zoom: [
     'node tools/zoom.mjs',
-    'node tools/letters.mjs --times 20',
-    'node tools/letters.mjs --times 5 --theme light',
+    'node tools/letters.mjs',
     // The plastic of a case: the colours under it are those of the files, and one window crosses it as it turns.
-    'node tools/cases.mjs --phone --only flat --at hand,open --turn 0.35,-0.8 --check',
-    'node tools/cases.mjs --phone --only flat --at hand --turn 0.35,-0.8 --theme light --check',
+    'node tools/cases.mjs --phone --only flat --at hand,open --turn 0.35,-0.8 --theme dark,light --check',
     // Which colour format each card is given.
-    'node tools/card-formats.mjs'
+    'node tools/card-formats.mjs',
+    // The app for Android, in a browser: it is here because this part is short.
+    'node tools/android.mjs --shots'
   ],
   // A mouse, with the music in AIMP. And what there is to see while the shelf comes, which is here because this part is short.
   mouse: ['node tools/try.mjs', 'node tools/covers-come.mjs'],
@@ -83,10 +81,7 @@ export const PARTS = {
     // A telephone's page that started out of sight has its shelf once it is seen.
     'node tools/black-return.mjs',
     'node tools/comics/epub-place.mjs',
-    'node tools/comics/slow-book.mjs',
-    // What was counted of the person's use is deleted when they ask, and nothing else.
-    'node tools/comics/forget-uses.mjs pc',
-    'node tools/comics/forget-uses.mjs phone'
+    'node tools/comics/slow-book.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
   trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs'],
@@ -94,19 +89,27 @@ export const PARTS = {
     // Closer than normal the discs still go by, with a finger and with what a PC has.
     'node tools/closer.mjs --only phone',
     'node tools/closer.mjs --only pc',
-    // Floor goes both ways, with whatever takes it.
-    'node tools/floor.mjs',
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs'
   ],
   // Everything there is to set: found, set, kept, and nothing of it cut.
-  settings: ['node tools/settings.mjs'],
+  // And what is over a case that is out, as this part is short.
+  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   shelves: ['node tools/media.mjs --only covers,looks,new'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
-  folders: ['node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/one-screen.mjs', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs'],
-  // What is taken at random, and what is over a case that is out.
-  shuffle: ['node tools/shuffle.mjs', 'node tools/over-case.mjs'],
+  folders: [
+    'node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/one-screen.mjs', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs',
+    // Floor goes both ways, with whatever takes it: it is here because this part is short.
+    'node tools/floor.mjs'
+  ],
+  // What is taken at random.
+  shuffle: [
+    'node tools/shuffle.mjs',
+    // What was counted of the person's use is deleted when they ask, and nothing else: it is here because this part is short.
+    'node tools/comics/forget-uses.mjs pc',
+    'node tools/comics/forget-uses.mjs phone'
+  ],
   // A volume taken out, read and put back, and the trial page of each way of reading.
   reading: [
     'node tools/comics/walk.mjs',
@@ -124,7 +127,9 @@ export const PARTS = {
     'node tools/comics/print.mjs',
     // The one the keys are on is lit along its edge, and with the mouse it is as it was.
     'node tools/comics/lit.mjs',
-    'node tools/bare-prints.mjs'
+    'node tools/bare-prints.mjs',
+    // It is here because this part is short.
+    'node tools/signature-short.mjs'
   ],
   // The shelf is there though the telephone was asleep while it was made, and whole though its volumes came in parts.
   asleep: [

@@ -7,12 +7,15 @@
 //   node tools/comics/forget-uses.mjs [pc|phone|most] [--shots]      the pictures of it go to shots/forget
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { comicsCome, openApp, wait } from './app.mjs'
+import { makeComics } from './made.mjs'
 import { addFolder } from '../folders.mjs'
 
 const shots = process.argv.includes('--shots')
 const only = process.argv.slice(2).find((a) => !a.startsWith('--'))
 if (shots) await mkdir('shots/forget', { recursive: true })
+const folders = [join(await makeComics(), 'Comics', 'Salt Lantern')] // three volumes: to have an order and a place no more are needed
 
 /**
  * Nothing that was kept is gone, nor is another thing now. There may be more: the shelf in its other order brings other covers
@@ -26,7 +29,7 @@ function same(now, before) {
 }
 
 for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent' }, { name: 'phone', where: 'phone', order: 'recent' }, { name: 'most', where: 'pc', order: 'most' }].filter((one) => !only || one.name === only)) {
-  const it = await openApp({ phone: where === 'phone', query: 'sharp=0.4' })
+  const it = await openApp({ phone: where === 'phone', discs: 8, folders, query: shots ? 'sharp=0.4' : 'sharp=0.2' })
   const { page } = it
   try {
     const cds = (/** @type {string} */ what) => page.evaluate(`(() => { const { cds } = window; return ${what} })()`)
@@ -54,7 +57,7 @@ for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent'
       // A telephone starts with no folder of comics: it is chosen as a person does.
       await addFolder(page)
     }
-    await comicsCome(page, where, 15)
+    await comicsCome(page, where, 3)
     await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
     await ready()
     // A folder of comics that was added takes a telephone to them.
@@ -82,10 +85,10 @@ for (const { name, where, order } of [{ name: 'pc', where: 'pc', order: 'recent'
     const ask = async () => {
       await page.evaluate(() => /** @type {any} */ (window).cds.settings.open('general'))
       await page.waitForSelector('#settings [data-set=forgetUses]', { timeout: 5000 })
-      await wait(500)
+      await wait(300)
       await page.click('#settings [data-set=forgetUses]')
       await page.waitForSelector('#forget-uses[open]', { timeout: 5000 })
-      await wait(400)
+      await wait(200)
     }
     const had = await uses()
     for (const no of ['Escape', 'button']) {

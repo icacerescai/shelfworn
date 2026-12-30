@@ -7,6 +7,8 @@
 export function broken({ finger }) {
   /** @type {Broken[]} */
   const out = []
+  // What was drawn late begins to change only as it is looked at, and at its first instant it still has the colours it had.
+  for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish()
   const root = getComputedStyle(document.documentElement)
   const probe = document.body.appendChild(document.createElement('i'))
   /** @param {string} css @returns {number[]} red, green, blue and how much */
