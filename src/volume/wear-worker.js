@@ -9,15 +9,16 @@ import { volumeWear, wearMap } from '../worn.js'
 
 /** What draws them, with the volumes' only face: the app waits for the map as it opens, and that needs none of it. */
 const brought = async () => {
-  const [draws, { loadFaces }] = await Promise.all([import('./dress.js'), import('../lettering.js')])
+  const [draws, { loadFaces, lettersFor }] = await Promise.all([import('./dress.js'), import('../lettering.js')])
   await loadFaces(['Schibsted Grotesk'])
-  return draws
+  return { ...draws, lettersFor }
 }
 /** @type {ReturnType<typeof brought> | null} */
 let drawing = null
 /** @param {Dressing} what @returns {Promise<Dressed>} */
 async function dress({ volume, size, across, picture, name }) {
-  const { nameCover, outsideOf, risen } = await (drawing ??= brought())
+  const { nameCover, outsideOf, risen, lettersFor } = await (drawing ??= brought())
+  await lettersFor([volume.series, volume.title, name?.series, name?.title].join(' '))
   const outside = outsideOf(volume, picture ?? nameCover(name ?? volume, across), size, across)
   picture?.close()
   return { front: risen(outside.front), spine: risen(outside.spine), back: risen(outside.back), paper: risen(outside.paper) }

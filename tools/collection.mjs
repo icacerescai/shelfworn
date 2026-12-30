@@ -4,6 +4,7 @@
 //   SHELFWORN_MUSIC="D:/some folder" node tools/keys.mjs
 //
 // and test/tools-collection.test.mjs sees that no tool finds its way to one by itself.
+import './own-folder.mjs'
 import { rmSync } from 'node:fs'
 import { mkdtemp, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

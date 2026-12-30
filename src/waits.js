@@ -2,9 +2,12 @@
 // wonder, stays long enough to be read, and a screen reader says it too.
 
 /** Milliseconds of nothing until it is said. */
-const AFTER = 400
+export const AFTER = 400
 /** And that it stays, once it is there: one that goes at once is a flash. */
 const STAYS = 600
+
+/** Those that wait for something now, of all that say it here: it stays for as long as one does. @type {Set<object>} */
+const busy = new Set()
 
 /** @param {() => string} opening what it says of a wait nobody says more of */
 export function createWaits(opening) {
@@ -12,6 +15,7 @@ export function createWaits(opening) {
   // though the volumes are made again when their folders are chosen.
   const root = document.getElementById('waits') ?? Object.assign(document.createElement('output'), { id: 'waits' })
   if (!root.isConnected) document.body.append(root)
+  const me = {}
   let waiting = false
   /** What is being done, when that is known. @type {string | null} */
   let doing = null
@@ -26,16 +30,19 @@ export function createWaits(opening) {
     shownAt = performance.now()
   }
   const hide = () => {
+    if (busy.size) return
     root.classList.remove('on')
-    timer = setTimeout(() => { root.textContent = '' }, 200) // once it has gone out
+    timer = setTimeout(() => { if (!busy.size) root.textContent = '' }, 200) // once it has gone out
   }
   function changed() {
     clearTimeout(timer)
     const on = root.classList.contains('on')
+    if (doing !== null || waiting) busy.add(me)
+    else busy.delete(me)
     if (doing !== null || (waiting && on)) show()
     else if (waiting) timer = setTimeout(show, AFTER)
     else if (on) timer = setTimeout(hide, Math.max(0, shownAt + STAYS - performance.now()))
-    else root.textContent = ''
+    else if (!busy.size) root.textContent = ''
   }
   return {
     /** Whether something is waited for and nothing moves. @param {boolean} on */
@@ -55,4 +62,11 @@ export function createWaits(opening) {
       changed()
     }
   }
+}
+
+/** Says it for as long as this takes. @template T @param {string} says @param {Promise<T>} work @returns {Promise<T>} */
+export function saysWhile(says, work) {
+  const waits = createWaits(() => says)
+  waits.wait(true)
+  return work.finally(() => waits.wait(false))
 }

@@ -1,8 +1,8 @@
-// What stays of the volumes on the graphics card, with a collection far larger than what is in sight: gone over from end to
-// end and back, and with one of them read over the shelf. Each has a ceiling, and on the way back every volume has its
+// What stays of the volumes on the graphics card, with a collection far larger than what is in sight: gone over and
+// back, and with one of them read over the shelf. Each has a ceiling, and on the way back every volume has its
 // cover. The card is counted from what the page asks of it: no card is needed, and without one the ceilings are checked.
 //
-//   node tools/comics/kept.mjs [pc|phone ...] [--volumes 48] [--every 110] [--view shelf] [--card] [--views] [--detail]
+//   node tools/comics/kept.mjs [pc|phone ...] [--volumes 72] [--every 110] [--view shelf] [--card] [--views] [--detail]
 //
 // `--card`: drawn by this PC's own, at the pace of a screen: how many wait for their covers is only told so. `--views`: what each view has in reach.
 // `--detail`: the dimensions and total of each kind of live texture, and which stand-in variants exist.
@@ -13,14 +13,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { SHOW_CHOSEN } from '../made-phone.mjs'
+import { ENDLESS } from '../../src/rows.js'
 import { countCard } from '../processes.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '48' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' }, detail: { type: 'boolean' } } })
-/** More than may stay made and than the ceilings have room for, so that one that is never let go is seen. */
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: String(ENDLESS) }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' }, detail: { type: 'boolean' } } })
+/** Fewer do not go round: at an end of the row only half as many are in reach. */
 const VOLUMES = Number(values.volumes)
+/** How far it goes: past more than may stay made, and than the ceilings have room for, so that one that is never let go is seen. */
+const FAR = 48
 /** Milliseconds from one volume to the next, as a finger goes that does not stop. */
 const EVERY = Number(values.every)
 
@@ -61,28 +64,14 @@ try {
       await until('cds?.begun')
       if (!phone) await cds('cds.freeze(false)')
       if (phone) {
-        await page.evaluate(() => {
-          const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
-          folders.click()
-        })
-        await page.waitForSelector('#comics .choose:enabled').catch(async (error) => {
-          const state = await page.evaluate(() => {
-            const panel = /** @type {HTMLDialogElement | null} */ (document.querySelector('#comics'))
-            const choose = /** @type {HTMLButtonElement | null} */ (panel?.querySelector('.choose'))
-            return {
-              dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.id),
-              comicsOpen: panel?.open ?? false,
-              chooseDisabled: choose?.disabled ?? null,
-              says: panel?.querySelector('.says')?.textContent ?? null,
-              progress: panel?.querySelector('progress')?.outerHTML ?? null
-            }
-          }).catch((failure) => ({ error: String(failure) }))
+        await addFolder(page).catch(async (error) => {
+          const state = await page.evaluate(() => ({
+            dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.id), says: document.getElementById('music-says')?.textContent,
+            folders: document.getElementById('folders')?.textContent, chooseDisabled: document.getElementById('choose')?.hasAttribute('disabled')
+          })).catch((failure) => ({ error: String(failure) }))
           console.error('phone comics setup:', JSON.stringify({ state, pageErrors }))
           throw error
         })
-        await page.click('#comics .choose')
-        await page.waitForSelector(SHOW_CHOSEN)
-        await page.click(SHOW_CHOSEN)
       }
       await comicsCome(page, where, VOLUMES)
       await cds('cds.tutorial?.skip()')
@@ -160,7 +149,7 @@ try {
         await until(ready)
       }
       await bare()
-      await along(0, VOLUMES - 1, EVERY)
+      await along(0, FAR, EVERY)
       const first = await say('gone over')
       // A slow machine goes by faster than covers are made, and one that was never made does not come back: each is made once first.
       await page.waitForFunction((/** @type {number} */ all) => new Promise((done, failed) => {
@@ -183,7 +172,7 @@ try {
         w.drawAgain = () => { for (const [name, how] of calls) gl[name] = how; w.cds.wake() }
       })
       const made = await cds('cds.comics.state().made')
-      await along(VOLUMES - 1, 0, EVERY)
+      await along(FAR, 0, EVERY)
       await page.evaluate(() => /** @type {any} */ (window).drawAgain())
       const again = /** @type {number} */ (await cds('cds.comics.state().made')) - Number(made)
       const back = await say('and back')

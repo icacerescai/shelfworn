@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import process from 'node:process'
 import { TAKES } from '../../src/reader/takes.js'
 import { openApp, settled, wait } from './app.mjs'
+import { addFolder, SEE } from '../folders.mjs'
 
 const asked = process.argv.slice(2)
 const on = (/** @type {string} */ what, /** @type {string[]} */ of) => !asked.some((a) => of.includes(a)) || asked.includes(what)
@@ -102,19 +103,12 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       await check(`${where}: the folder of the comics is chosen from the menu, and what is not opened yet is said`, async () => {
         await ev(() => /** @type {any} */ (window).cds.settings.open('general')) // on a phone it is out of sight until it is asked for
         await wait(250)
-        await page.click('[data-set=comicFolders]')
-        // Its buttons rest until the library has said which folders there are, and a click before that is lost.
-        await page.waitForFunction(() => document.querySelector('#comics[open] .choose:not([disabled])'), { timeout: 15000 })
-        await page.click('#comics .choose')
-        await page.waitForFunction(() => document.querySelectorAll('#comics .folders label').length === 2, { timeout: 15000 })
-        await page.click('#comics > .row .main')
-        await page.waitForFunction(() => document.querySelector('#comics .says')?.textContent === '23 volumes', { timeout: 15000 })
+        await addFolder(page, { go: false })
         // The made-up .cbr has no archive bytes: the format is supported, but this file is broken.
-        // The music's folder is listed too, chosen the first time, and has nothing to say.
-        assert.equal(await ev(() => [...document.querySelectorAll('#comics .folders small')].map((e) => e.textContent).join('')), 'Could not be read: 1 (Comic Manga/Paper Boats/Paper Boats 04.cbr).')
-        const squeezed = await ev(() => [...document.querySelectorAll('#comics .folders label')].filter((label) => Number(label.querySelector('span')?.getBoundingClientRect().width) < label.getBoundingClientRect().width * 0.3).map((label) => label.textContent))
+        assert.deepEqual(await ev(() => [...document.querySelectorAll('#folders small')].map((e) => e.textContent)), ['12 discs', '23 comics. Could not be read: 1 (Comic Manga/Paper Boats/Paper Boats 04.cbr).'])
+        const squeezed = await ev(() => [...document.querySelectorAll('#folders label')].filter((label) => Number(label.querySelector('span')?.getBoundingClientRect().width) < label.getBoundingClientRect().width * 0.3).map((label) => label.textContent))
         assert.deepEqual(squeezed, [], 'what is said of a folder leaves no room for its name')
-        await page.click('#comics > .row .main')
+        await page.click(SEE)
       })
       await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 15000 })
     } else {
@@ -239,7 +233,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
       })
     }
 
-    // One each: the other way of each is turned at the end, once all are together.
+    // One each: a comic is turned with the finger at the end, once all are together, and what is read right to left with the keys as the side is chosen.
     const [kind, title, rtl] = phone ? ['manga', 'The Lamp at Kilometre Nine 2', true] : ['comic', 'Bolt and Biscuit 3', false]
     if (on(kind, ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: ${kind}, read ${rtl ? 'right to left' : 'left to right'}: out of the shelf, two pages on, one back, closed, and again at the same page`, async () => {
@@ -299,6 +293,37 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await page.emulateMediaFeatures([])
       })
     }
+    if (!phone && on('side', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
+      await check(`${where}: the side wanted in Settings is that of what is not begun, and the button of the reader changes it for a series`, async () => {
+        const wanted = async (/** @type {string} */ side) => {
+          await ev(() => /** @type {any} */ (window).cds.settings.open('reading'))
+          await page.click(`#settings [data-set=side] [data-key=${side}]`)
+          await ev(() => /** @type {any} */ (window).cds.settings.close())
+          await wait(300)
+        }
+        const goesOn = async (/** @type {boolean} */ rtl) => {
+          const from = (await until(still, 'the page does not come to rest')).reader.place
+          await turn(true, rtl)
+          await until((s) => still(s) && s.reader.place === from + 1, `the arrow of its side does not go on, read ${rtl ? 'right to left' : 'left to right'}`)
+        }
+        assert.equal((await open('Bolt and Biscuit 3')).rtl, false)
+        await goesOn(false)
+        await close()
+        await wanted('rtl')
+        assert.equal((await open('Bolt and Biscuit 3')).rtl, false, 'one that was begun stays as it was read')
+        await close()
+        assert.equal((await open('Salt Lantern 1')).rtl, true, 'one not begun follows')
+        await goesOn(true)
+        await ev(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > :nth-child(3)')).click())
+        await until((s) => still(s) && s.reader.rtl === false, 'the button of the bar does not change the side')
+        await goesOn(false)
+        await close()
+        assert.equal((await open('Salt Lantern 2')).rtl, false, 'and its series keeps what was chosen there')
+        await close()
+        await wanted('auto')
+      })
+    }
+
     if (phone && on('ask', ['hand', 'sound', 'manga', 'comic', 'ask', 'rest'])) {
       await check(`${where}: a series that nothing says how to read is asked about once, and the others of it follow`, async () => {
         const read = async () => {
@@ -341,9 +366,8 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
             count.onsuccess = () => { db.close(); done(count.result === expected) }
           }
         }), { timeout: 120000 }, both)
-        const last = phone ? 'Bolt and Biscuit 4' : 'The Lamp at Kilometre Nine 4'
-        const before = await open(last)
-        await turn(true, !phone)
+        const before = await open('Bolt and Biscuit 4')
+        await turn(true, false)
         const { reader } = await until((s) => still(s) && s.reader.page !== before.page, 'the page does not turn')
         // Without closing it: as when Android takes the app away.
         await page.reload()
@@ -351,7 +375,7 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         await settled(app)
         const covers = await comics()
         assert.equal(covers.made, 0, 'the covers are those of before')
-        assert.equal((await open(last)).page, reader.page)
+        assert.equal((await open('Bolt and Biscuit 4')).page, reader.page)
         await close()
       })
     }

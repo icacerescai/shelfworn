@@ -2,6 +2,7 @@
 // Renders clean 0.5.0 brand share cards (1200x630), social covers, the light brand study, and the text-free README picture
 // using Shelfworn's real 3D stage (src/stage.js), real CD jewel case model (/models/case.glb),
 // real 3D volumes (src/volume/), real wear (src/worn.js), made-up covers, and real vector wordmark.
+import '../../tools/own-folder.mjs'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -346,6 +347,47 @@ const SHOTS = {
       y: 518,
       logoWidth: 272,
       tagline: null
+    }
+  },
+
+  // What is seen when shelfworn.dev/discord is shared: the Cascade shelf, the logo and two words.
+  discord: {
+    file: 'discord.jpg',
+    outPath: join(ROOT, 'web', 'static', 'discord.jpg'),
+    width: 1200,
+    height: 630,
+    fov: 32,
+    close: 0.32,
+    bend: 1.0,
+    backdropZ: -190,
+    backdropSize: [520, 320],
+    backdrop: {
+      center: [0.0105, 0.0082, 0.0160],
+      edge: [0.0012, 0.0009, 0.0020],
+      pool: [0.50, 0.58],
+      radius: [0.76, 0.68],
+      grain: 0.003,
+      shadows: [
+        { x: 0.50, y: 0.64, rx: 0.44, ry: 0.30, strength: 0.42 }
+      ]
+    },
+    items: [
+      { kind: 'volume', id: 'manga-orchard-05', pos: [-34.0, -8.6, -90.0], rot: [-0.14, 0.54, 0.03], wear: 0.30, open: 0 },
+      { kind: 'cd', id: 'cliff-road', pos: [-22.8, -7.0, -79.0], rot: [-0.16, 0.38, 0.02], wear: 0.38, open: 0.0001, spin: 0.14 },
+      { kind: 'volume', id: 'comic-canyon-03', pos: [-11.5, -4.4, -72.0], rot: [-0.18, 0.22, 0.01], wear: 0.32, open: 0 },
+      { kind: 'cd', id: 'take-one-out', pos: [-0.8, -2.8, -57.0], rot: [-0.20, -0.18, -0.02], wear: 0.48, open: 0.0001, spin: 0.08 },
+      { kind: 'volume', id: 'manga-solar-07', pos: [11.4, -1.4, -62.0], rot: [-0.18, -0.42, -0.02], wear: 0.44, open: 0 },
+      { kind: 'cd', id: 'rain-skylight', pos: [22.6, 0.2, -70.0], rot: [-0.15, -0.58, -0.02], wear: 0.40, open: 0.0001, spin: -0.10 },
+      { kind: 'volume', id: 'manga-tram-01', pos: [33.0, 1.4, -81.0], rot: [-0.12, -0.68, -0.03], wear: 0.38, open: 0 }
+    ],
+    overlay: {
+      theme: 'dark',
+      align: 'top-bar',
+      x: 64,
+      y: 40,
+      logoWidth: 370,
+      tagline: 'The Discord',
+      taglineSize: 50
     }
   },
 
@@ -2295,7 +2337,7 @@ const requested = sheetOnly
   : onlyArg
     ? onlyArg.slice('--only='.length).split(',').filter(Boolean)
     : writeShare
-      ? ['a', 'readme']
+      ? ['a', 'readme', 'discord']
       : renderWeb
         ? Object.keys(WEB_SHOTS)
         : [

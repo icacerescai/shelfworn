@@ -230,9 +230,9 @@ function installPage() {
   for (const [id, tag] of [
     ['guides', 'div'], ['note', 'p'], ['note-says', 'span'], ['note-close', 'button'], ['stuck-says', 'p'], ['stuck-again', 'button'], ['stuck-leave', 'button'], ['music-retry', 'button'], ['lookup-failed', 'p'], ['hint', 'p'], ['fresh', 'button'], ['more', 'button'],
     ['views', 'nav'], ['media', 'nav'], ['close-up', 'div'], ['back', 'button'], ['play', 'button'], ['read', 'button'], ['disc-pad-hint', 'span'],
-    ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['music-says', 'p'],
+    ['path', 'input'], ['online', 'input'], ['first-languages', 'p'], ['music-says', 'p'], ['music-begin', 'p'],
     ['folders', 'ul'], ['choose', 'button'], ['browse', 'button'], ['again', 'button'],
-    ['done', 'button'], ['look', 'button'], ['reading', 'progress'], ['asking', 'small'],
+    ['done', 'button'], ['one-by-one', 'details'], ['write', 'form'], ['lookups', 'section'], ['from-music', 'small'], ['from-comics', 'small'], ['from-books', 'small'], ['pick-music', 'button'], ['pick-comics', 'button'], ['pick-books', 'button'], ['reading', 'progress'], ['asking', 'small'],
     ['browser', 'section'], ['browse-path', 'p'], ['browse-list', 'ul'], ['browse-add', 'button'],
     ['browse-close', 'button'], ['quit', 'button'], ['look-up-privacy', 'a'], ['add', 'form'],
     ['lookup-consent-title', 'h1'], ['lookup-consent-detail', 'p'], ['lookup-yes', 'button'], ['lookup-no', 'button']
@@ -422,7 +422,7 @@ test('idle shelf #fresh polling causes zero glass stirs or redraws, and hidden p
                   renderer: globalThis.__A1_HOOKS.renderer,
                   card: 'Test', modest: true,
                   compile: async () => {}, prepareWear: async () => {}, warm() {}, look() {}, setLight: () => false, refuses: () => false,
-                  resize: () => true, reshape() {}, light: () => false, feed() {}, send: () => Promise.resolve(),
+                  resize: () => true, reshape() {}, canRest: () => false, light: () => false, feed() {}, send: () => Promise.resolve(),
                   lookFrom() {}, inFrame: () => true, pick: () => -1, onDisc: () => false,
                   planeOf: () => null, roundDisc: () => null,
                   draw(cases) { globalThis.__A1_HOOKS.onStageDraw(); for (const c of cases) c.seen = true }

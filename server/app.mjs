@@ -108,7 +108,7 @@ export function rangeOf(range, size) {
  * @param {number} [options.coverTimeout] maximum wait for a cover read
  * @param {number} [options.pageTimeout] maximum wait for a page of a comic with nothing going on
  * @param {typeof browseFolders} [options.folderBrowser] @param {typeof farEnd} [options.folderTarget]
- * @param {Pick<Library, 'status' | 'find' | 'refresh' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'refresh' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'setKind' | 'readRange' | 'bookMeta' | 'bookChapter' | 'bookResource' | 'progress'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
+ * @param {Pick<Library, 'status' | 'find' | 'again' | 'setFolders' | 'setOnline'> & Partial<Pick<Library, 'first' | 'connected'>>} [options.library] @param {Pick<import('./library/comics/shelf.mjs').Comics, 'volumes' | 'status' | 'again' | 'setFolders' | 'glance' | 'page'> & Partial<Pick<import('./library/comics/shelf.mjs').Comics, 'setKind' | 'readRange' | 'bookMeta' | 'bookChapter' | 'bookResource' | 'progress'>>} [options.comics] the person's comics and manga @param {(title: string) => Promise<string | null>} [options.choose] Windows' window to choose a folder
  */
 export function createApp(collection, { ask = askDj, output = 'direct', card = freeOnCard, onWindows = () => {}, outside = '', key = '', shrink, library, comics, choose = async () => null, coverTimeout = SLOW, pageTimeout = SLOW * 2, folderBrowser = browseFolders, folderTarget = farEnd } = {}) {
   let windows = 0
@@ -189,7 +189,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         }
         if (path === '/api/library/choose') return send(200, { path: await choose(String(body.title ?? '').slice(0, 200)) })
         if (path === '/api/library/folders') await library.setFolders(body.folders, body.recovered === true)
-        else if (path === '/api/library/refresh') void library.refresh()
+        else if (path === '/api/library/refresh') library.again()
         else if (path === '/api/library/online') await library.setOnline(body.on === true)
         else if (path === '/api/library/connected') library.connected?.()
         else if (path !== '/api/library') return send(404, { error: 'not found' })
@@ -205,7 +205,7 @@ export function createApp(collection, { ask = askDj, output = 'direct', card = f
         else if (path === '/api/comics/kind') {
           if (!comics.setKind || !(await comics.setKind(body.id, body.kind))) return send(400, { error: 'invalid kind' })
         }
-        else if (path === '/api/comics/refresh') void comics.refresh()
+        else if (path === '/api/comics/refresh') comics.again()
         else if (path === '/api/comics') comics.glance()
         else return send(404, { error: 'not found' })
         return send(200, { ...comics.status(), ...(body.version === comics.status().version ? {} : { shelf: comics.volumes }) })

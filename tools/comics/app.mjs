@@ -50,7 +50,7 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
       const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
       while (get('choose').disabled) await new Promise((then) => setTimeout(then, 50))
       get('choose').click()
-      while (get('done').disabled) await new Promise((then) => setTimeout(then, 50))
+      while (get('done').hidden || get('done').disabled) await new Promise((then) => setTimeout(then, 50))
       get('done').click()
     })
     it.phone.picks = COMICS
@@ -88,24 +88,36 @@ export async function openApp({ phone = false, mobile = false, discs = 24, width
 /** @typedef {Awaited<ReturnType<typeof openApp>>} App */
 
 /**
- * What the library says of the comics, asked as the page asks it: on a telephone a worker is the library, and hears a channel.
- * @param {import('puppeteer-core').Page} page @param {string} [what] such as `/refresh` @returns {Promise<{ phase: string, read: number, total: number, volumes: number, version: number, folders: string[] }>}
+ * Asks the library as the page does: on a telephone a worker is the library, and hears a channel.
+ * @param {import('puppeteer-core').Page} page @param {string} url @param {object} [how] @returns {Promise<any>}
  */
-export const askComics = (page, what = '') => page.evaluate(async (url) => {
+export const askLibrary = (page, url, how = {}) => page.evaluate(async (url, sent) => {
   const body = 'android' in window ? await new Promise((/** @type {(body: string) => void} */ done) => {
     const [way, answers, name] = [new BroadcastChannel('api'), new BroadcastChannel('api check'), `check ${Math.random()}`]
     answers.onmessage = ({ data }) => {
       if (data.answer !== name) return
+      clearInterval(asking)
       way.postMessage({ came: name })
       way.close()
       answers.close()
       done(data.body)
     }
-    way.postMessage({ ask: name, url, method: 'POST', body: '{}' })
-  }) : await fetch(url, { method: 'POST', body: '{}' }).then((r) => r.text())
-  const { phase, read, total, volumes, version, folders } = JSON.parse(body)
+    // One can be lost on the way, see android/web/calls.js: it is asked again by the same name, and done once.
+    const say = () => way.postMessage({ ask: name, url, method: 'POST', body: sent })
+    const asking = setInterval(say, 1000)
+    say()
+  }) : await fetch(url, { method: 'POST', body: sent }).then((r) => r.text())
+  return JSON.parse(body)
+}, url, JSON.stringify(how))
+
+/**
+ * What it says of the comics.
+ * @param {import('puppeteer-core').Page} page @param {string} [what] such as `/refresh` @returns {Promise<{ phase: string, read: number, total: number, volumes: number, version: number, folders: string[] }>}
+ */
+export async function askComics(page, what = '') {
+  const { phase, read, total, volumes, version, folders } = await askLibrary(page, `/api/comics${what}`)
   return { phase, read, total, volumes, version, folders: folders.map((/** @type {{ path: string }} */ { path }) => path) }
-}, `/api/comics${what}`)
+}
 
 /**
  * Waits for the comics to be on the shelf, and says how long they took. If they do not come, what the library and the page say
@@ -118,7 +130,7 @@ export async function comicsCome(page, where, least, ms = 60000) {
   await page.waitForFunction((/** @type {number} */ least) => /** @type {any} */ (window).cds.comics?.items.length >= least, { timeout: ms, polling: 50 }, least).catch(async (error) => {
     const inTime = (/** @type {Promise<unknown>} */ asked) => Promise.race([asked, wait(5000).then(() => 'no answer in 5 s')]).catch(String)
     const [library, shown] = await Promise.all([inTime(askComics(page)), inTime(page.evaluate(() => ({
-      volumes: /** @type {any} */ (window).cds.comics?.items.length ?? null, says: document.querySelector('#comics .says')?.textContent,
+      volumes: /** @type {any} */ (window).cds.comics?.items.length ?? null, says: document.getElementById('music-says')?.textContent, folders: document.getElementById('folders')?.textContent,
       open: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), hidden: document.hidden
     })))])
     throw new Error(`${where}: of ${least} volumes, these came in ${ms / 1000} s: ${JSON.stringify({ library, page: shown })}`, { cause: error })

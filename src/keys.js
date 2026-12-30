@@ -25,18 +25,16 @@ function group(name, rows, words) {
 /** @param {Line[]} lines @param {Record<Word, string>} words @returns {HTMLElement[]} */
 export const keyGroups = (lines, words) => GROUPS.map(({ name, of }) => group(name, lines.filter(([, what]) => of.includes(what)).sort((a, b) => of.indexOf(a[1]) - of.indexOf(b[1])), words))
 
-/** @typedef {{ menu: string, left: string, right: string, accept: string, back: string, view: string, stickLeft: string, stickRight: string, play: string, lyrics: string, previous: string, next: string }} Buttons what a controller calls its own */
+/** @typedef {ReturnType<typeof import('./parts.js').controllerLabels>} Buttons what a controller calls its own */
 /** The same list, of the controller that is connected. @param {Buttons} of @param {Record<Word, string>} words */
 export const padGroup = (of, words) => group('keys_pad', [
   [[of.accept], 'pad_accept'],
   [[of.back], 'pad_back'],
   [[of.play], 'pad_play'],
-  [[of.lyrics], 'pad_lyrics'],
   [[words.pad_dpad, words.pad_left], 'pad_browse'],
-  [[words.pad_right], 'pad_turn'],
+  [[`${words.pad_right} ↑↓`], 'pad_volume'],
+  [[`${words.pad_right} ←→`], 'pad_turn'],
   [[of.left, of.right], 'pad_sections'],
-  [[of.previous, of.next], 'pad_skip'],
-  [[of.stickLeft, of.stickRight], 'pad_zoom'],
-  [[of.view], 'pad_line'],
+  [[of.before, of.after], 'pad_medium'],
   [[of.menu], 'pad_menu']
 ], words)

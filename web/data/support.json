@@ -24,6 +24,7 @@
   },
   "links": {
     "windows": "https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Setup.exe",
+    "portable": "https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe",
     "releases": "https://github.com/icacerescai/shelfworn/releases",
     "android": "https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Android.apk",
     "fourthwall": "https://shelfworn-shop.fourthwall.com",

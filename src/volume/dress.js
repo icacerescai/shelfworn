@@ -1,5 +1,6 @@
 // What a real volume wears: its own cover, and for what no file has, such as a spine, plain paper in the cover's colours
 // with its series and its number. Nothing is made up: no text that the person's volume does not have.
+import { volumeFamilies } from '../lettering.js'
 import { seeded, spineColours } from '../art.js'
 import { effectivePages, hasSpineName, wearOf } from './metrics.js'
 
@@ -54,7 +55,6 @@ export function frontOf(picture, width, tall, rtl) {
  */
 export const spineLayout = (number, stapled = false) => ({ number: number === null ? null : 0.085, name: stapled ? [0.29, 0.71] : [number === null ? 0.08 : 0.17, 0.92] })
 
-const FACE = '"Schibsted Grotesk", system-ui, sans-serif'
 /** The colours of a volume's plain paper and its ink, from its cover. @param {HTMLCanvasElement} front */
 function coloursOf(front) {
   const { g } = sheet(48, 48)
@@ -64,7 +64,7 @@ function coloursOf(front) {
 /** A text as large as it may be to fit, or cut short. @param {CanvasRenderingContext2D} g @param {string} says @param {{ weight: number, size: number, room: number, least: number }} how */
 function fitted(g, says, { weight, size, room, least }) {
   const fits = (/** @type {string} */ text) => {
-    g.font = `${weight} ${size}px ${FACE}`
+    g.font = `${weight} ${size}px ${volumeFamilies()}`
     return g.measureText(text).width <= room
   }
   while (size > least && !fits(says)) size--
@@ -97,7 +97,7 @@ function spineOf(volume, { paper, ink, second }, size, pixels, stapled = false) 
   g.textBaseline = 'middle'
   if (number !== null) {
     g.fillStyle = css(ink)
-    g.font = `800 ${Math.max(6, Math.round(Math.min(wide * 0.66, pixels * 0.07)))}px ${FACE}`
+    g.font = `800 ${Math.max(6, Math.round(Math.min(wide * 0.66, pixels * 0.07)))}px ${volumeFamilies()}`
     g.fillText(String(volume.number), wide / 2, pixels * number, wide * 0.86)
   }
   g.translate(wide / 2, (pixels * (name[0] + name[1])) / 2)
@@ -126,7 +126,7 @@ function backOf(volume, front, { paper, ink, second }, { width, height }, pixels
   g.fillText(text, c.width / 2, y + h + c.width * 0.095)
   if (volume.number !== null) {
     g.fillStyle = css(ink)
-    g.font = `800 ${Math.round(c.width * 0.062)}px ${FACE}`
+    g.font = `800 ${Math.round(c.width * 0.062)}px ${volumeFamilies()}`
     g.fillText(String(volume.number), c.width / 2, y + h + c.width * 0.18)
   }
   return c
@@ -227,7 +227,7 @@ export function nameCover({ series, title }, wide) {
   g.fillRect(0, 0, c.width, c.height)
   g.fillStyle = 'rgb(236 229 214)'
   const size = Math.round(wide * 0.095)
-  g.font = `700 ${size}px ${FACE}`
+  g.font = `700 ${size}px ${volumeFamilies()}`
   /** @type {string[]} */
   const lines = ['']
   for (const word of title.split(/\s+/)) {

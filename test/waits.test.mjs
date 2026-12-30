@@ -81,3 +81,18 @@ test('what is being done is said in its place, and by itself', () => {
   after(700)
   assert.equal(seen(), null)
 })
+
+test('with two that wait, it stays until the last of them is done', () => {
+  const song = createWaits(() => 'Opening')
+  waits.wait(true)
+  after(450)
+  song.wait(true)
+  waits.wait(false)
+  after(2000)
+  assert.equal(seen(), 'Opening')
+  song.wait(false)
+  after(20)
+  assert.equal(seen(), null)
+  after(300)
+  assert.equal(root.textContent, '')
+})

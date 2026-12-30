@@ -67,5 +67,32 @@ for (const [path, by] of /** @type {const} */ ([['/', /public domain, by [^.,]+(
     await v.close()
   }
 }
+// The short address of the Discord goes on by itself, and without scripts, as what reads its card, it stays.
+for (const scripts of [true, false]) {
+  const went = /** @type {string[]} */ ([])
+  const v = await visit({
+    path: '/discord/', screen: 'desk', webgl: false, before: async (page) => {
+      await page.setJavaScriptEnabled(scripts)
+      await page.setRequestInterception(true)
+      page.on('request', (r) => {
+        if (new URL(r.url()).hostname === '127.0.0.1') return void r.continue()
+        went.push(r.url())
+        void r.respond({ status: 200, contentType: 'text/html', body: '<link rel="icon" href="data:,">' })
+      })
+    }
+  })
+  try {
+    await v.wait(1500)
+    assert.deepEqual(went, scripts ? ['https://discord.gg/RUcyUeeeKd'] : [])
+    if (!scripts) assert.equal(await v.page.title(), 'The Shelfworn Discord')
+    assert.deepEqual(relevant(v.errors), [])
+    console.log(`ok /discord/ ${scripts ? 'goes on to the invitation' : 'without scripts: stays, with its button'}`)
+  } catch (error) {
+    failures++
+    console.error(`FAIL /discord/ ${scripts ? 'with' : 'without'} scripts:`, error, v.errors)
+  } finally {
+    await v.close()
+  }
+}
 if (failures) process.exitCode = 1
 process.exit()

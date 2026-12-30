@@ -10,10 +10,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
-import { SHOW_CHOSEN } from '../made-phone.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
 import { makeComics } from './made.mjs'
+import { addFolder } from '../folders.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-rest-'))
 await cp(await makeComics(), root, { recursive: true })
@@ -70,11 +70,7 @@ try {
           w.cds.freeze(false)
         })
         if (where === 'phone') {
-          await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]')).click() })
-          await page.waitForSelector('#comics .choose:enabled')
-          await page.click('#comics .choose')
-          await page.waitForSelector(SHOW_CHOSEN)
-          await page.click(SHOW_CHOSEN)
+          await addFolder(page)
         }
         await comicsCome(page, `${where}: ${name}`, 21)
         // One of them cannot be read, so the page of the folders stays to say so: the person closes Settings.

@@ -274,7 +274,7 @@ uniform vec4 uWearSeed;
 uniform sampler2D uWearMap;
 #endif
 void main() {
-  // What is painted may be wider than a single case's paper itself: that of a case of two is.
+  // What is painted may be wider than this side of the strip: its middle is seen, as large as it was painted.
   vec2 size = vec2(textureSize(uLabel, 0));
   float across = (vUv.x - 0.5) * uWide * size.y / (size.x * ${SPINE_TALL}) + 0.5;
   vec4 t = texture2D(uLabel, vec2(across < 0.0 || across > 1.0 ? 0.02 : across, vUv.y));
@@ -286,6 +286,8 @@ void main() {
   // By day the inside of the card is paper, as the inside of the booklet: as the case turns it is seen beside the spine, and black it was a hole.
   bare = mix(bare, vec3(0.86, 0.77, 0.58), uCard * step(-0.5, vNormalLocal.z));
 #endif
+  // The strip is folded round the spine and its back is seen beside the words: it is of the same paper, and not a white line next to them.
+  bare = mix(texture2D(uLabel, vec2(0.04, 0.94)).rgb * (gl_FrontFacing ? 1.0 : 2.2), bare, uCard);
   bool printed = gl_FrontFacing && (uBlank < 0.5 || uBlank > 1.5);
   vec3 col = uBlank > 1.5 && gl_FrontFacing ? texture2D(uLabel, vec2(0.02, vUv.y)).rgb : printed ? t.rgb : bare;
 #ifdef WORN
@@ -295,7 +297,7 @@ void main() {
     float endDist = min(vUv.y, 1.0 - vUv.y);
     float endReach = (0.04 + 0.09 * wp) * (0.55 + 0.9 * sNoise);
     float endRub = (1.0 - smoothstep(0.0, endReach, endDist)) * wp;
-    float foldDist = min(clamp(across, 0.0, 1.0), 1.0 - clamp(across, 0.0, 1.0));
+    float foldDist = min(vUv.x, 1.0 - vUv.x);
     float foldRub = (1.0 - smoothstep(0.0, 0.035 + 0.065 * wp, foldDist)) * smoothstep(0.42, 0.82, sNoise) * wp * 0.48;
     // It rubs at the ends and at the folds, and never where the words are.
     float words = (1.0 - smoothstep(0.34, 0.46, abs(across - 0.5))) * smoothstep(0.015, 0.045, endDist);
@@ -614,6 +616,10 @@ void main() {
 #else
   float through = (1.0 - uTint) * mix(1.0, mix(0.55, 0.22, smoothstep(0.3, 0.9, abs(local.y)) * (1.0 - thin)), side);
 #endif
+  // Over the paper of the spine the plastic is clear, as over a cover: its words are read through it.
+  float spine = side * (1.0 - smoothstep(-6.98, -6.86, vLocal.x)) * (1.0 - smoothstep(5.6, 5.8, abs(vLocal.y))) * smoothstep(0.7, 0.95, abs(local.x));
+  through = mix(through, 1.0, spine);
+  glow *= 1.0 - 0.8 * spine;
   vec3 col = glow * mix(1.0, 0.30, uClose);
   // The rounded ends of the spine look through to the lamps instead of bending the label into a smear.
   float end = smoothstep(0.12, 0.45, abs(local.y)) * smoothstep(0.2, 0.5, abs(local.x)) * (1.0 - thin) * smoothstep(0.80, 0.96, abs(normalize(vEye).x));

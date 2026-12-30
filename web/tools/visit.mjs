@@ -1,4 +1,5 @@
 // A hidden visit to web/dist: the installed Chrome, muted, with a profile of its own, as a telephone or a desk.
+import '../../tools/own-folder.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'

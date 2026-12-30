@@ -11,11 +11,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { COMICS, openPhone, SHOW_CHOSEN } from '../made-phone.mjs'
+import { COMICS, openPhone } from '../made-phone.mjs'
 import { watchStuck } from '../stuck.mjs'
 import { wait } from './app.mjs'
 import { makeComics } from './made.mjs'
 import { startComics } from './start.mjs'
+import { addFolder, SEE } from '../folders.mjs'
 
 const { values } = parseArgs({ options: { page: { type: 'string' }, only: { type: 'string' }, repeat: { type: 'string', default: '1' }, 'no-debugger': { type: 'boolean' } } })
 /** How many volumes there are at first, and how many are added each time. */
@@ -55,7 +56,7 @@ const it = await openPhone({ discs: 30, comics: folder, given: values.page })
 const { page } = it
 const stuck = await watchStuck(page, { pid: it.pid, name: 'asleep', debug: !values['no-debugger'], state: () => {
   const { cds } = /** @type {any} */ (window)
-  return { comics: cds?.comics?.state(), collection: cds?.collection, shown: cds?.shown(), goal: cds?.state.goal, scroll: cds?.state.scroll, hidden: document.hidden, folders: [...document.querySelectorAll('#comics[open] :is(.folders li, .says, .row .main)')].map((e) => e.textContent), lost: cds?.stage.renderer.getContext().isContextLost() }
+  return { comics: cds?.comics?.state(), collection: cds?.collection, shown: cds?.shown(), goal: cds?.state.goal, scroll: cds?.state.scroll, hidden: document.hidden, folders: [...document.querySelectorAll('#music[open] :is(#folders li, #music-says, .row .main)')].map((e) => e.textContent), lost: cds?.stage.renderer.getContext().isContextLost() }
 } })
 // The screen: while it is off the page gets no pictures, and is told so or not. Its 2D canvases can be emptied while hidden, as Android may do.
 await page.evaluateOnNewDocument(() => {
@@ -202,22 +203,15 @@ try {
   await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
   await page.waitForSelector('#choose:enabled')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   it.phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })
-  await page.evaluate(() => {
-    const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
-    folders.click()
-  })
-  await page.waitForSelector('#comics .choose:enabled')
   // Android's window is another one, and the page is told of the folder when the person comes back from it.
   it.phone.choosing = 1000
-  await page.click('#comics .choose')
-  await page.waitForSelector(SHOW_CHOSEN)
-  await page.click(SHOW_CHOSEN)
+  await addFolder(page)
   // A transition can begin between two browser calls: only ask in the same turn that found it idle.
-  await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('comics'), ${volumes})`, { timeout: 60000 })
+  await page.waitForFunction(`(${startComics})(window.cds, document.getElementById('music'), ${volumes})`, { timeout: 60000 })
   await calm()
   await wait(1500)
   const whole = await filled()

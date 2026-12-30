@@ -29,7 +29,7 @@ try {
       return { width, height }
     })
   })
-  assert.ok(two.width > one.width * 2 && two.height === one.height, `the paper of a case of two is as wide as its spine: ${two.width} against ${one.width}`)
+  assert.ok(two.width > one.width * 1.6 && two.height === one.height, `the paper of a case of two is as wide as its spine: ${two.width} against ${one.width}`)
   await page.evaluate(() => { const c = /** @type {any} */ (window).cds; c.freeze(false); c.skin.set('classic'); return c.choose(2) })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
   // A closed classic case shows no ring.

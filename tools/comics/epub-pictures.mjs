@@ -9,6 +9,7 @@ import process from 'node:process'
 import sharp from 'sharp'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, settled, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-epub-pictures-'))
 const entry = (/** @type {string} */ name, /** @type {string | Buffer} */ body) => /** @type {[string, Buffer]} */ ([name, Buffer.from(body)])
@@ -38,10 +39,7 @@ async function look(phone) {
     if (phone) {
       await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.tutorial?.skip(); cds.settings.open('general') })
       await wait(250)
-      for (const what of ['[data-set=comicFolders]', '#comics[open] .choose:not([disabled])', '#comics[open]:has(.folders li:nth-child(2)) > .row .main']) {
-        await page.waitForSelector(what, { timeout: 15000 })
-        await page.click(what)
-      }
+      await addFolder(page)
     } else await settled(app)
     await until('comics?.items.length === 1')
     await page.evaluate(() => { for (const d of document.querySelectorAll('dialog')) d.close(); const { cds } = /** @type {any} */ (window); cds.freeze(false); cds.showCollection('all') })

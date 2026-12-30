@@ -18,6 +18,7 @@ import { countCard } from '../processes.mjs'
 import { BOOKS, drawBooks, nameOf, pageOf } from '../reader/draw.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { openApp, settled, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const { values, positionals: [what = 'stills', how = 'soft'] } = parseArgs({ allowPositionals: true, options: { phone: { type: 'boolean' }, only: { type: 'string' }, folder: { type: 'string' } } })
 const OUT = resolve('dist/soft')
@@ -100,14 +101,7 @@ async function open(which) {
   // A PC that asks for less movement, as those of the checks do, would have nothing to film.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
   const ev = /** @type {typeof page.evaluate} */ (page.evaluate.bind(page))
-  const click = (/** @type {string} */ on) => ev((on) => /** @type {HTMLElement} */ (document.querySelector(on)).click(), on)
-  if (phone) {
-    for (const on of ['#more', '[data-act=comicFolders]', '#comics .choose']) await (click(on), wait(400))
-    await click('#comics > .row .main')
-    await page.waitForFunction(() => /\d/.test(document.querySelector('#comics .says')?.textContent ?? ''), { timeout: 20000 })
-    await wait(500)
-    await click('#comics > .row .main')
-  }
+  if (phone) await addFolder(page)
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.comics?.items.length, { timeout: 30000 })
   await ev(() => {
     const { cds } = /** @type {any} */ (window)

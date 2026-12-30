@@ -7,7 +7,7 @@ const read = (/** @type {string} */ file) => readFile(new URL(`../${file}`, impo
 
 test('npm test runs only the files of test/, so that no tool is run, and the installer test has its own script', async () => {
   const { scripts } = JSON.parse(await read('package.json'))
-  assert.match(scripts.test, /^node --test "test\/\*\.test\.mjs"$/)
+  assert.match(scripts.test, /^node --import \.\/tools\/own-folder\.mjs --test "test\/\*\.test\.mjs"$/)
   assert.equal(scripts['test:installer'], 'node tools/test-installer.mjs')
   assert.match(scripts.check, /\bnpm test\b/)
   // What the pattern runs is what is in test/: nothing else is, and each file has the name the pattern asks for.
