@@ -36,14 +36,14 @@ test('built search pages expose localized content, metadata and crawlable links'
       assert.ok(html.includes(`<link rel="canonical" href="${url}" />`))
       for (const lang of ['en', 'es', 'x-default']) assert.ok(html.includes(`hreflang="${lang}"`))
       assert.match(html, /<noscript><main class="no-script">\s*<p>[^<]+<\/p>/)
-      assert.deepEqual([...html.matchAll(/<h1[^>]*>([^<]*)/g)].map(([, says]) => says), [path === '/' ? 'A 3D shelf for your music, comics, manga and books' : 'Un estante 3D para tu música, cómics, manga y libros'], 'one main heading, and it says what this is')
-      const brand = path === '/' ? 'Shelfworn — Your collection, back on the shelf' : 'Shelfworn — Tu colección, de vuelta en el estante'
-      assert.ok(html.includes(`<title>${path === '/' ? '3D shelf for your music, comics and books' : 'Estante 3D para tu música, cómics y libros'} | Shelfworn</title>`))
+      assert.deepEqual([...html.matchAll(/<h1[^>]*>([^<]*)/g)].map(([, says]) => says), [path === '/' ? 'Music player, comic and manga reader and EPUB reader, on a 3D shelf' : 'Reproductor de música, lector de cómics y manga y lector de EPUB, en un estante 3D'], 'one main heading, and it says what this is')
+      const brand = path === '/' ? 'Shelfworn: music player, comic and manga reader, EPUB reader' : 'Shelfworn: reproductor de música, lector de cómics, manga y EPUB'
+      assert.ok(html.includes(`<title>${path === '/' ? 'Music player, comic reader and EPUB reader' : 'Reproductor de música, lector de cómics y EPUB'} | Shelfworn</title>`))
       for (const card of ['property="og:title"', 'name="twitter:title"']) assert.ok(html.includes(`<meta ${card} content="${brand}" />`), card)
       assert.match(html, /<meta property="og:image" content="https:\/\/shelfworn\.dev\/static\/share\.[A-Z0-9]{8}\.jpg"/)
       assert.match(html, /<meta name="twitter:card" content="summary_large_image"/)
       const structured = JSON.parse(/<script type="application\/ld\+json">([^<]+)<\/script>/.exec(html)?.[1] ?? '')
-      assert.equal(structured.description, path === '/' ? 'Free download for Windows and Android. Your own music, comic, manga and book files become CD cases and volumes on a 3D shelf: pick one up, play it, read it.' : 'Descarga gratis para Windows y Android. Tus archivos de música, cómics, manga y libros son cajas de CD y tomos en un estante 3D: agarrá uno, escuchalo o leelo.')
+      assert.equal(structured.description, path === '/' ? 'Free for Windows and Android: a music player (FLAC, MP3), a comic and manga reader (CBZ, CBR) and an EPUB reader. Your own files on a 3D shelf.' : 'Gratis para Windows y Android: reproductor de música (FLAC, MP3), lector de cómics y manga (CBZ, CBR) y lector de EPUB. Tus archivos en un estante 3D.')
       assert.equal(structured['@type'], 'SoftwareApplication')
       assert.equal(structured.name, 'Shelfworn')
       assert.equal(structured.operatingSystem, 'Windows 10, Windows 11, Android 8 or newer')

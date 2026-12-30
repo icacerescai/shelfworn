@@ -6,6 +6,7 @@ import { SAYS } from './words.js'
 export async function showPlain(language) {
   const says = SAYS[language]
   document.body.className = 'flat'
+  for (const page of document.querySelectorAll('.on-card')) page.classList.remove('on-card') // no case here: the words lie on the page
   const root = /** @type {HTMLElement} */ (document.getElementById('plain'))
   root.hidden = false
   for (const page of document.querySelectorAll('.page')) {

@@ -1,4 +1,5 @@
 // The page: the entrance, and from there the app itself, with its tabs.
+import { isLight } from '../../src/theme.js'
 import { createIntro, loadSounds } from '../../public/brand/shelfworn-intro.js'
 import { framing } from './engine/framing.js'
 import { phone } from './engine/phone.js'
@@ -269,7 +270,7 @@ async function enterDoor() {
     if (still.matches) {
       host = document.createElement('div')
       $('signature')?.append(host)
-      intro = createIntro(host, { version: 'stack', theme: 'dark', sound: false })
+      intro = createIntro(host, { version: 'stack', theme: isLight() ? 'light' : 'dark', sound: false })
       intro.seek(intro.duration)
       const { cds, pages, sounds } = await Promise.race([app, cancelled])
       if (aborted) return
@@ -305,7 +306,7 @@ async function enterDoor() {
     $('signature')?.append(host)
     intro = createIntro(host, {
       version: 'stack',
-      theme: 'dark',
+      theme: isLight() ? 'light' : 'dark',
       sound: !silent,
       audioContext: context,
       sounds: Object.fromEntries(Object.entries(files).map(([name, { data, start, gain }]) => [name, { src: data, start, gain }]))

@@ -100,7 +100,7 @@ test('no link but to an address', () => {
 
 test('the help does not offer what this page cannot do: turning the disc by hand', () => {
   assert.match(WORDS.en.help_how, /pick a track/)
-  assert.match(WORDS.es.help_how, /elegí un tema/)
+  assert.match(WORDS.es.help_how, /elige un tema/)
   assert.doesNotMatch(`${WORDS.en.help_how} ${WORDS.es.help_how}`, /by hand|con la mano/i)
 })
 
@@ -114,7 +114,7 @@ test('download offers Windows and Android, each with what it needs and how it is
     assert.doesNotMatch(JSON.stringify(says), /\d\.\d\.\d/, `${language}: a version written in the words gets old by itself`)
     assert.match(says.windows_needs, /10.*11.*64/, language)
     assert.match(says.android_needs, /^8 /, language)
-    assert.match(says.android_note, /(few real phones|pocos teléfonos reales).*(allow|permití)/i, language)
+    assert.match(says.android_note, /(few real phones|pocos teléfonos reales).*(allow|permite)/i, language)
     assert.match(says.unsigned_note, /signed|firma/i, language)
   }
   assert.match(SAYS.en.signing, /apply for code signing again later/i)

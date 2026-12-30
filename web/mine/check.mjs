@@ -182,6 +182,8 @@ if (does('desk')) {
     })
     await app.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.now.playing && cds.player.position()?.at > 0.3 }, { timeout: SLOW })
     ok('a disc plays from the folder')
+    // Left sounding, on a slow machine it goes on long enough to count as listened to, and the count below would be one more.
+    await app.evaluate(() => void /** @type {any} */ (window).cds.player.pause())
 
     // What is behind the shelf is a picture that is asked for only when it is chosen: `quiet` sees where, and whether it was there.
     const pictures = v.sent.length

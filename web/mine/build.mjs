@@ -80,9 +80,10 @@ export async function buildMine(site, links) {
   // The app's page is the one of the PC, but for its scripts, which are in one file each.
   const html = await readFile(join(to, 'index.html'), 'utf8')
   const bare = html.replace(/<script type="importmap">.*?<\/script>\r?\n/, '').replaceAll(/(href|src)="(?=(?:icon|font|style))/g, '$1="/')
-  if (bare.includes('importmap')) throw new Error('public/index.html changed')
+  const usual = bare.replace('<html ', '<html data-usual="light" ') // as the site it is opened from
+  if (bare.includes('importmap') || usual === bare) throw new Error('public/index.html changed')
   await rm(join(to, 'index.html'))
-  await writeFile(join(to, 'app.html'), bare)
+  await writeFile(join(to, 'app.html'), usual)
   await writeFile(join(to, 'style.css'), `${await readFile(join(to, 'style.css'), 'utf8')}\n${await readFile(join(HERE, 'inner.css'), 'utf8')}`)
 
   const all = (await readdir(to, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).sort()

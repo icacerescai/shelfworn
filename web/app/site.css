@@ -3,8 +3,7 @@
 
 @font-face { font-family: 'Schibsted Grotesk'; src: url('/static/font/schibsted-grotesk.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 :root {
-  --page: #000; /* the site is black all over: its shades go into it */
-  --cream: #f5ebdd; --pink: #e0568f; --ash: #b9afa6; --line: #352d3d;
+  /* The colours are the app's, by name, light or dark (public/style.css and docs/look.md). */
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
   --side: clamp(1rem, 3vw, 3rem);
@@ -12,7 +11,7 @@
 }
 html { -webkit-text-size-adjust: 100%; }
 body { color: var(--cream); font: 400 1rem/1.5 'Schibsted Grotesk', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
-.no-script { position: relative; z-index: 10; max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem; background: #000; }
+.no-script { position: relative; z-index: 10; max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem; background: var(--page); }
 .no-script a { color: var(--cream); }
 body:has(.no-script) { overflow: auto; }
 body:has(.no-script) #door { display: none; }
@@ -21,17 +20,13 @@ body:has(.no-script) #door { display: none; }
 body:has(.no-script) #what { position: relative; z-index: 10; width: auto; height: auto; max-width: 42rem; margin: 0 auto; padding: 3rem 1.5rem 0; box-sizing: border-box; clip-path: none; white-space: normal; }
 body:has(.no-script) .no-script { padding-top: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-::selection { color: #241a30; background: var(--cream); }
-button { color: var(--ash); transition: color 0.2s, opacity 0.16s; touch-action: manipulation; }
-button:hover { color: var(--cream); background: none; }
-/* Not smaller while it is pressed: its edge would leave from under the pointer, and the click would be nobody's. */
-button:active { color: var(--cream); opacity: 0.7; }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-radius: 4px; }
-#views, #close-up, #note, #menu, #guides { font-family: inherit; }
+::selection { color: var(--night); background: var(--cream); }
+button { touch-action: manipulation; }
+a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-radius: 4px; }
 
 /* Outside: only the box. The collection is already there, in the dark. */
-.outside #stage, .outside #more, .outside #views, .outside #guides, .outside #tabs { visibility: hidden; }
-:is(.outside, .arriving) :is(#views, #more, #tabs) { opacity: 0; pointer-events: none; }
+.outside #stage, .outside #more, .outside #help-button, .outside #surprise, .outside #views, .outside #guides, .outside #tabs { visibility: hidden; }
+:is(.outside, .arriving) :is(#views, #more, #help-button, #surprise, #tabs) { opacity: 0; pointer-events: none; }
 #signature, #pieces { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #signature { display: grid; place-items: center; }
 #signature > div { width: min(92vw, 62rem); aspect-ratio: 1400 / 420; transform-origin: 50% 40%; will-change: transform; }
@@ -41,15 +36,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #enter:focus-visible { outline: none; }
 #enter:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
 /* The brand's own pink piece: lying 7 degrees up, tactile 3D lower lip, calm alive beat, answering like a key anywhere on the page. */
-.box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(0 0 0 / 0.55); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
+.box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: 2.4rem; width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(var(--shade) / calc(0.55 * var(--deep))); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
 #enter .box-word { color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; transition: opacity 0.09s; }
-#enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(0 0 0 / 0.55); }
-#enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(0 0 0 / 0.5); }
+#enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(var(--shade) / calc(0.55 * var(--deep))); }
+#enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(var(--shade) / calc(0.5 * var(--deep))); }
 /* Goes out right where it is without jumping, losing its word on the way. */
 #enter.gone { pointer-events: none; }
 #enter.gone .box { opacity: 0; animation-play-state: paused; transition: opacity 0.14s 0.06s; }
 #enter.gone .box-word { opacity: 0; }
-#enter-what { position: absolute; left: 50%; top: calc(50% + 2.35rem + 16px); translate: -50% 0; width: min(36ch, calc(100vw - min(2.5rem, 32px))); color: rgb(245 235 221 / 0.82); font-size: clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem); font-weight: 400; line-height: 1.35; letter-spacing: -0.005em; text-align: center; text-wrap: balance; transition: opacity 0.14s; }
+#enter-what { position: absolute; left: 50%; top: calc(50% + 2.35rem + 16px); translate: -50% 0; width: min(36ch, calc(100vw - min(2.5rem, 32px))); color: var(--ash); font-size: clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem); font-weight: 400; line-height: 1.35; letter-spacing: -0.005em; text-align: center; text-wrap: balance; transition: opacity 0.14s; }
 #enter.gone #enter-what { opacity: 0; }
 #own-shelf { position: fixed; z-index: 2; left: 50%; bottom: calc(1.5rem + var(--bottom)); translate: -50% 0; display: grid; place-items: center; min-height: 2.75rem; padding: 0.5rem 1rem; color: var(--cream); font-size: clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem); text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; transition: opacity 0.14s; }
 #door.gone #own-shelf { opacity: 0; pointer-events: none; }
@@ -65,52 +60,39 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--cream); outline
 #door.gone #door-sound { opacity: 0; pointer-events: none; }
 .arriving #door-sound { visibility: hidden; opacity: 0; pointer-events: none; }
 
-/* The tabs are words, and the one that is out has the box on its first letter, as in the row of the views. */
-#tabs { position: fixed; z-index: 2; top: calc(0.5rem + var(--top)); left: var(--side); right: calc(var(--side) + 2.5rem); display: flex; margin: 0 -0.6rem; font-size: var(--ui); transition: opacity 0.6s; }
-#tabs button { position: relative; min-height: 2.75rem; padding: 0.5rem 0.6rem; line-height: 1; }
+/* The tabs are words, and the one that is out has the box on its first letter: the app's own block (public/style.css). */
+/* Where the app has its bar of media, with its measures: here it says which page one is on. */
+#tabs, #other { --from-top: max(2.6vh, calc(var(--safe-top) + 4px)); }
+#tabs { position: fixed; z-index: 2; top: var(--from-top); left: 2.6vh; display: flex; height: calc(3 * var(--big)); padding: 0 0.5em; font-size: var(--ui); transition: opacity 0.6s; } /* as tall as the menu's button, in line with it */
+/* The words at the top lie on the app's bar, so that they are read over any disc and nothing is veiled. */
+#tabs, #other { background: rgb(var(--panel) / calc(1 - 0.22 * var(--thin))); box-shadow: var(--edge); border-radius: var(--pill); }
+#tabs button { position: relative; min-height: 2.75rem; padding: 1em 0.75em; font-weight: 540; line-height: 1; }
 /* What is pressed goes beyond the word: up to the top of the window, and the first one to its side. */
-#tabs button::after { content: ''; position: absolute; inset: calc(-0.5rem - var(--top)) 0 -0.6rem; }
-#tabs button:first-child::after { left: calc(0.6rem - var(--side)); }
+/* Not smaller while pressed, as the app's buttons are: an edge would leave from under the pointer, and the click would be nobody's. */
+#tabs button:active { scale: 1; }
+#tabs button::after { content: ''; position: absolute; inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
+#tabs button:first-child::after { left: calc(-2.6vh - 0.5em); }
 #tabs [aria-current] { color: var(--cream); }
-#tabs [aria-current]::before { content: ''; position: absolute; width: 0.99em; height: 0.25em; margin: -0.42em 0 0 0.05em; border-radius: 1px; background: var(--pink); transform: rotate(-7deg); }
-#other { margin-left: auto; }
-/* The app's menu, in line with the tabs and as plain as they are, and always there like them. */
-#more { z-index: 2; top: calc(0.5rem + var(--top)); right: calc(var(--side) - 0.7rem); width: 2.75rem; height: 2.75rem; font-size: var(--ui); color: var(--ash); background: none; box-shadow: none; }
-#more:hover { color: var(--cream); background: none; }
-#more svg { width: 1.45em; height: 1.45em; }
-body:not(.outside, .arriving):is(.quiet, .coming) #more { opacity: 1; pointer-events: auto; }
-#menu { --glass: #1c1722; --edge: inset 0 0 0 1px var(--line); inset: calc(0.5rem + var(--top)) calc(var(--side) - 0.5rem) auto auto; width: min(23em, calc(100vw - 1.5rem)); max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem - var(--top) - var(--bottom)); font-size: var(--ui); color: var(--cream); overscroll-behavior: contain; }
-#menu button { color: var(--cream); font-family: inherit; }
+/* The other language is the site's own: it stands before the die, the help and the menu, which are the app's. */
+#tabs #other { position: fixed; top: var(--from-top); right: calc(2.6vh + 10.65 * var(--big)); height: calc(3 * var(--big)); }
 #menu [hidden] { display: none !important; }
 #media { display: none !important; }
 #settings, #settings button { font-family: inherit; }
-body:has(.reader.open) :is(#tabs, #more) { opacity: 0; pointer-events: none; }
+body:has(.reader.open) :is(#tabs, #more, #help-button, #surprise) { opacity: 0; pointer-events: none; }
 /* The graphics card was taken away: nothing, and not the white a browser leaves. */
 .dark #stage { visibility: hidden; }
 
 /* Three ways of laying them out; the app's other ones are found by whoever finds them. */
-#views [data-view='skewed'], #views [data-view='wave'], #views [data-view='pile'] { display: none; }
-#views, #close-up { bottom: calc(0.9rem + var(--bottom)); z-index: 2; }
-#views { gap: 0; padding: 0; background: none; box-shadow: none; }
-#views button, #close-up button { min-height: 2.75rem; padding: 0.5rem 0.9rem; line-height: 1; color: var(--ash); background: none; box-shadow: none; text-shadow: none; }
-#views button[aria-pressed='true'] { color: var(--cream); background: none; }
-#close-up { gap: 0.6rem; }
-#close-up button:hover { color: var(--cream); background: none; }
-#close-up svg { width: 0.85rem; height: 0.85rem; }
-#licence { align-self: center; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.6rem; color: var(--ash); font-size: max(0.875rem, 0.8em); line-height: 1; text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; }
+#views [data-view='pile'] { display: none; }
+#licence { align-self: center; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); color: var(--ash); font-size: max(0.875rem, 0.8em); line-height: 1; text-underline-offset: 0.3em; text-decoration-thickness: 1px; white-space: nowrap; }
 #licence:hover { color: var(--cream); }
 #licence[hidden] { display: none; }
-#back svg, #read svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-#read svg { stroke-width: 1.2; }
 [data-page='support'] #close-up, [data-page='download'] #close-up, body.thanks-open #close-up { display: none; }
-/* What lies under the words goes dark, or they are not read. */
-body::after { content: ''; position: fixed; inset: auto 0 0; height: 7rem; background: linear-gradient(transparent, rgb(0 0 0 / 0.82)); pointer-events: none; transition: opacity 0.45s; }
-body::before { content: ''; position: fixed; z-index: 1; inset: 0 0 auto; height: calc(5rem + var(--top)); background: linear-gradient(rgb(0 0 0 / 0.86) 30%, transparent); pointer-events: none; transition: opacity 0.45s; }
-body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0; }
-#note { bottom: calc(4.6rem + var(--bottom)); width: max-content; max-width: 88vw; color: var(--cream); background: none; text-align: center; text-shadow: none; }
 
 /* The words of a page lie strictly inside the inner edges of its open lid: frame.js projects --lid-* from the real 3D case. */
-.page { --case: min(86vw, 160vh); --in: clamp(1.1rem, 3vw, 3.4rem); --fade-top: 16px; --fade-bottom: 26px; position: fixed; z-index: 1; left: var(--lid-left, calc(50vw - var(--case) / 2 + var(--in))); top: var(--lid-top, calc(51% - 0.23 * var(--case) + 1.25rem)); font-size: clamp(1rem, calc(0.012 * var(--case)), 1.6rem); width: var(--lid-width, min(33em, calc(0.488 * var(--case) - 2 * var(--in)))); height: var(--lid-height, calc(0.463 * var(--case) - 2.5rem)); box-sizing: border-box; padding: var(--fade-top) clamp(0.75rem, 2.4vw, 1.8rem) 2.4rem; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; scrollbar-width: none; -webkit-mask: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); mask: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); }
+.page { --case: min(86vw, 160vh); --in: clamp(1.1rem, 3vw, 3.4rem); --fade-top: 12px; --fade-bottom: 26px; position: fixed; z-index: 1; left: var(--lid-left, calc(50vw - var(--case) / 2 + var(--in))); top: var(--lid-top, calc(51% - 0.23 * var(--case) + 1.25rem)); font-size: clamp(1rem, calc(0.012 * var(--case)), 1.6rem); width: var(--lid-width, min(33em, calc(0.488 * var(--case) - 2 * var(--in)))); height: var(--lid-height, calc(0.463 * var(--case) - 2.5rem)); box-sizing: border-box; padding: var(--fade-top) clamp(0.75rem, 2.4vw, 1.8rem) 2.4rem; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0s 0.2s; scrollbar-width: none; -webkit-mask: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); mask: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); }
+/* The black card of the case is under the words, by day too: they take the dark's colours (.on-card, public/style.css). */
+.page { color: var(--cream); }
 .page:not([inert]) { visibility: visible; opacity: 1; transition: opacity 0.7s 0.45s; }
 .page:focus-visible { outline: 2px solid var(--cream); outline-offset: -3px; border-radius: 6px; }
 .page .title { display: block; margin: 0 0 0.4em; font-size: 2.3em; font-weight: 600; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: break-word; }
@@ -121,44 +103,46 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page li:last-child { border-bottom: 1px solid var(--line); }
 .page li .how { color: var(--ash); font-weight: 400; letter-spacing: 0; text-align: right; max-width: 100%; overflow-wrap: break-word; }
 .page li { transition: color 0.5s; }
-.page li.asked { color: var(--pink); transition-duration: 0.1s; }
+.page li.asked { color: var(--cream); font-weight: 640; transition-duration: 0.1s; }
 .page .act, .page .fine a { color: var(--cream); text-underline-offset: 0.25em; text-decoration-thickness: 1px; overflow-wrap: break-word; }
 .page .act { font-weight: 600; }
 .page .fine p { margin-bottom: 0.6em; font-size: max(0.9375rem, 0.86em); line-height: 1.45; }
 
 /* What works today is cases, each with its drawing. */
 .page h3 { margin: 1.3em 0 0.55em; color: var(--ash); font-size: 1em; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; }
-.page .cases { display: grid; gap: 3px; margin: 0; }
-.page .cases li { display: grid; grid-template: auto 1fr / min(5.4em, 26%) 1fr; align-items: baseline; gap: 0 min(1.1em, 18px); padding: min(0.9em, 16px) min(1.1em, 18px) min(0.95em, 17px) min(1.6em, 24px); border: 0; border-radius: 4px; background: linear-gradient(90deg, #453a50 0.55em, #17121c 0.55em, #17121c calc(0.55em + 2px), #2b2433 calc(0.55em + 2px)); box-shadow: inset 0 1px rgb(255 255 255 / 0.1), inset 0 -1px rgb(0 0 0 / 0.5); }
+.page .cases { display: grid; gap: 8px; margin: 0; }
+.page .cases li { display: grid; grid-template: auto 1fr / min(5.4em, 26%) 1fr; align-items: baseline; gap: 0 min(1.1em, 18px); padding: min(0.9em, 16px) min(1.1em, 18px) min(0.95em, 17px) min(1.6em, 24px); border: 0; border-radius: var(--card); background: var(--flat); box-shadow: var(--edge); }
 .cases svg { grid-row: 1 / span 2; align-self: center; width: 100%; max-width: 100%; overflow: visible; }
 .cases h4 { margin: 0; min-width: 0; font-size: 1.06em; font-weight: 600; line-height: 1.3; text-wrap: balance; overflow-wrap: break-word; }
-.cases p { margin: 0.2em 0 0; min-width: 0; color: #cbc1b9; font-weight: 400; line-height: 1.4; letter-spacing: 0; overflow-wrap: break-word; }
+.cases p { margin: 0.2em 0 0; min-width: 0; color: var(--ash-flat); font-weight: 400; line-height: 1.4; letter-spacing: 0; overflow-wrap: break-word; }
 .cases .turn { transform-box: fill-box; transform-origin: center; }
 .page:not([inert]) .seen .turn { animation: turn 5s cubic-bezier(0.2, 0.55, 0.25, 1) 0.3s both; }
 @keyframes turn { from { transform: rotate(-900deg); } }
 /* The one button of a page. While there is nowhere to go it is only drawn, and says when. */
 .page .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; margin: 0.3em 0 1em; }
 .page .actions .main { margin: 0; }
-.page .main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.45em 0.75em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; margin: 0.3em 0 1em; padding: min(0.72em, 14px) min(1.15em, 20px); border-radius: 0.5em; color: #241a30; background: var(--cream); font-weight: 600; line-height: 1.2; text-decoration: none; overflow-wrap: break-word; transition: opacity 0.16s, box-shadow 0.2s; }
+.page .main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.45em 0.75em; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; margin: 0.3em 0 1em; padding: min(0.72em, 14px) min(1.15em, 20px); border-radius: var(--pill); color: var(--night); background: var(--cream); font-weight: 600; line-height: 1.2; text-decoration: none; overflow-wrap: break-word; transition: opacity 0.16s, box-shadow 0.2s; }
 .page a.main:active { opacity: 0.8; }
-.page .main.soon, .page .main.side { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px #6a6072; }
+.page .main.soon, .page .main.side { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .page a.main.side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
-.page .main b, #today h4 b { padding: 0.22em 0.5em; border-radius: 0.2em; color: #241a30; background: var(--pink); font-size: 0.82em; font-weight: 700; transform: rotate(-3deg); }
+/* What is new is a full pill: the pink block only says where one is. */
+.page .main b, #today h4 b { padding: 0.22em 0.6em; border-radius: var(--pill); color: var(--night); background: var(--cream); font-size: 0.82em; font-weight: 640; }
+.page .main:not(.side, .soon) b { color: var(--cream); background: var(--night); }
 #today h4 b { display: inline-block; margin-left: 0.3em; line-height: 1.2; }
-.page .after-download { margin: 0.35em 0 1.25em; padding: 0.9em 1em; border: 1px solid rgb(245 235 221 / 0.18); border-radius: 0.6em; background: rgb(35 27 42 / 0.88); color: var(--cream); font-size: max(0.9375rem, 0.94em); line-height: 1.45; box-sizing: border-box; }
+.page .after-download { margin: 0.35em 0 1.25em; padding: 0.9em 1em; border: 0; box-shadow: var(--edge); border-radius: var(--card); background: var(--flat); color: var(--cream); font-size: max(0.9375rem, 0.94em); line-height: 1.45; box-sizing: border-box; }
 .page .after-download[hidden] { display: none; }
 .page .after-title { margin: 0 0 0.35em; color: var(--cream); font-weight: 600; }
-.page .after-body { margin: 0 0 0.75em; color: #cbc1b9; }
+.page .after-body { margin: 0 0 0.75em; color: var(--ash-flat); }
 .page .after-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; margin: 0 0 0.65em; }
-.page .after-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 3.2rem; max-width: 100%; box-sizing: border-box; padding: 0.45em 0.9em; border-radius: 0.45em; background: var(--cream); color: #241a30; font-weight: 600; line-height: 1.2; text-decoration: none; text-align: center; transition: opacity 0.16s, border-color 0.16s; }
-.page .after-chip.side { background: none; color: var(--cream); border: 1px solid #6a6072; font-weight: 500; }
+.page .after-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 3.2rem; max-width: 100%; box-sizing: border-box; padding: 0.45em 0.9em; border-radius: var(--pill); background: var(--cream); color: var(--night); font-weight: 600; line-height: 1.2; text-decoration: none; text-align: center; transition: opacity 0.16s, border-color 0.16s; }
+.page .after-chip.side { background: none; color: var(--cream); border: 1px solid var(--line); font-weight: 500; }
 .page .after-chip.side:hover { border-color: var(--cream); opacity: 1; }
 .page .after-chip:hover { opacity: 0.9; }
 .page .after-chip:active { opacity: 0.78; }
 .page .after-amounts { margin-top: 0.1em; }
 .page .support-amounts-label { flex: 1 0 100%; color: var(--ash); font-size: max(0.875rem, 0.88em); line-height: 1.3; }
 .page .support-amounts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; margin: 0.25em 0 0.85em; }
-.page .after-dismiss { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.85em; border: 1px solid #6a6072; border-radius: 0.45em; background: none; color: var(--cream); font: 500 inherit; line-height: 1.2; cursor: pointer; }
+.page .after-dismiss { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.85em; border: 1px solid var(--line); border-radius: var(--pill); background: none; color: var(--cream); font: 500 inherit; line-height: 1.2; cursor: pointer; }
 .page .after-dismiss:hover { border-color: var(--cream); }
 .page .after-note { margin: 0; color: var(--ash); font-size: max(0.875rem, 0.86em); line-height: 1.4; }
 
@@ -167,9 +151,9 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .thanks-head .title { margin: 0; }
 #help .title { margin: 0; font-size: 1.35em; font-weight: 600; color: var(--cream); text-align: center; letter-spacing: -0.03em; }
 .thanks-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; }
-.thanks-btn { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.9em; border: 0; border-radius: 0.45em; background: var(--cream); color: #241a30; font: 600 max(0.9375rem, 0.9em)/1.2 inherit; cursor: pointer; }
-.thanks-btn:hover { background: var(--cream); color: #241a30; opacity: 0.9; }
-.thanks-btn.side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px #6a6072; }
+.thanks-btn { min-height: 2.75rem; max-width: 100%; padding: 0.45em 0.9em; border: 0; border-radius: var(--pill); background: var(--cream); color: var(--night); font: 600 max(0.9375rem, 0.9em)/1.2 inherit; cursor: pointer; }
+.thanks-btn:hover { background: var(--cream); color: var(--night); opacity: 0.9; }
+.thanks-btn.side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
 .thanks-btn.side:hover { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--cream); }
 .isa-note { margin: 0 0 1em; padding: 0.95em 1.05em 0.85em; border: 1px solid #d9ccb4; border-radius: 5px; background: linear-gradient(168deg, #f7f0e2, #efe5d1); color: #261c2e; box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
 .page .isa-note p { margin: 0 0 0.65em; color: #3a2d43; font-size: max(0.9375rem, 0.92em); line-height: 1.55; }
@@ -184,15 +168,15 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page .thanks-track:last-child { border-bottom: 1px solid var(--line); }
 .page .thanks-row { display: block; width: 100%; min-height: 2.75rem; padding: 0.6em 0.3em; border: 0; border-radius: 3px; background: none; color: var(--cream); font: 500 1em/1.35 inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .page .thanks-dedication .thanks-row { font-weight: 600; color: var(--cream); }
-.page .thanks-row:hover { background: rgb(245 235 221 / 0.06); }
-.page .thanks-track.playing .thanks-row { color: var(--pink); }
+.page .thanks-row:hover { background: var(--wash); }
+.page .thanks-track.playing .thanks-row { font-weight: 640; background: var(--wash); }
 .thanks-credit { margin: 0; font-size: max(0.875rem, 0.84em); }
 .page .free-ways { margin: 1.15em 0 0.4em; }
 .page .free-ways h3 { margin: 0 0 0.5em; }
 .page .free-way { display: flex; align-items: center; justify-content: space-between; gap: 0.9em; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.6em 0.35em; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; text-align: left; text-decoration: none; font: inherit; }
 .page .free-way:last-child { border-bottom: 1px solid var(--line); }
 .page .free-action { cursor: pointer; transition: background-color 0.16s; }
-.page .free-action:hover, .page .free-action:focus-visible { background: rgb(245 235 221 / 0.07); }
+.page .free-action:hover, .page .free-action:focus-visible { background: var(--wash); }
 .page .free-text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
 .page .free-name { color: var(--cream); font-weight: 600; letter-spacing: -0.015em; overflow-wrap: break-word; }
 .page .free-action:hover .free-name { text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
@@ -204,6 +188,21 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 .page .foot-support[hidden] { display: none; }
 .page .get-discord { font-size: max(0.9375rem, 0.92em); }
 
+/* A telephone has the app's buttons where the app puts them, its die at the foot. */
+@media (pointer: coarse) {
+  #tabs, #other { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
+  #tabs { height: 48px; }
+  #tabs #other { right: calc(var(--pad-right) + 112px); height: 48px; }
+}
+/* Too narrow for all of them beside the pages: the help stays in Settings, one row further. */
+@media (max-width: 40rem) {
+  #help-button { display: none; }
+  #tabs #other { right: calc(2.6vh + 3.55 * var(--big)); }
+  #licence { padding-inline: 0.6rem; font-size: 0; text-decoration: none; }
+  #licence::before { content: attr(data-short); font-size: 0.8125rem; }
+}
+@media (max-width: 40rem) and (pointer: fine) { #surprise { display: none; } }
+@media (max-width: 40rem) and (pointer: coarse) { #tabs #other { right: calc(var(--pad-right) + 58px); } }
 @media (max-width: 30rem) {
   #tabs button { padding-inline: 0.5rem; }
   #other { min-width: 2.75rem; font-size: 0; }
@@ -211,11 +210,10 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
   body:has(#menu[open]) #tabs { opacity: 0; pointer-events: none; }
 }
 @media (max-aspect-ratio: 4/5) {
-  #tabs { right: calc(var(--side) + 46px); font-size: min(var(--ui), 17px, 4.1vw); }
+  #tabs { font-size: min(var(--ui), 17px, 4.1vw); }
   #tabs button { padding: 8px min(0.5rem, 6px); }
   #other { min-width: 38px; }
   #other::before { font-size: min(var(--ui), 17px, 4.1vw); }
-  #more { width: 44px; height: 44px; font-size: 16px; }
   /* Portrait phone: the open case stays in view and the words scroll strictly inside its lid's inner edges. */
   .page { --p-lid: min(85vw, 62vh); --fade-top: 14px; --fade-bottom: 24px; left: var(--lid-left, calc(50vw - var(--p-lid) / 2)); top: var(--lid-top, calc(100vh - var(--p-lid) - 22px)); width: var(--lid-width, var(--p-lid)); height: var(--lid-height, var(--p-lid)); font-size: 1rem; padding: var(--fade-top) min(0.85rem, 14px) 2.25rem; }
   .page .title { font-size: 1.5rem; }
@@ -230,8 +228,11 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 
 /* Flat: no 3D here. The same discs, as a list. */
 .flat { overflow: auto; height: auto; }
-.flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
-.flat #tabs { position: static; margin: 0; padding: 0.5rem 0.65rem 0; }
+.flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
+.flat #tabs { position: static; justify-content: flex-end; margin: 0; padding: 0.5rem 0.65rem 0; background: none; box-shadow: none; }
+.flat #tabs #other { position: static; }
+/* Nothing holds its enlarged target in the flow: it would be the whole window, over all else. */
+.flat #tabs #other::after { content: none; }
 .flat #thanks-words { display: none; }
 .flat .page, .flat #plain { position: static; visibility: visible; opacity: 1; transform: none; width: auto; height: auto; max-width: 44rem; max-height: none; margin: 0 auto; padding: 2rem 1.25rem; overflow: visible; mask: none; -webkit-mask: none; }
 #plain ul { padding: 0; list-style: none; }
@@ -248,16 +249,16 @@ body.quiet::after, .outside::after, .outside::before, .flat::before { opacity: 0
 #plain .comic-preview img { width: 100%; height: auto; border-radius: 3px; grid-row: auto; }
 
 /* Honest sample notice and end-of-sample card inside the website's reader. */
-.reader .sample-hint { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 99px; background: rgb(26 20 15 / 0.86); color: var(--cream); font-size: 0.875rem; pointer-events: none; transition: opacity 0.6s; }
+.reader .sample-hint { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 99px; background: var(--flat); box-shadow: var(--edge); color: var(--cream); font-size: 0.875rem; pointer-events: none; transition: opacity 0.6s; }
 .reader .sample-hint.fade { opacity: 0; }
-.reader .sample-end { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(26rem, calc(100% - 28px)); padding: 1rem 1.15rem; border: 1px solid rgb(245 235 221 / 0.16); border-radius: 16px; background: rgb(22 17 13 / 0.97); backdrop-filter: blur(10px); box-shadow: 0 10px 34px rgb(0 0 0 / 0.6); color: var(--cream); text-align: center; transition: opacity 0.16s; }
+.reader .sample-end { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(26rem, calc(100% - 28px)); padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: var(--card); background: var(--flat); box-shadow: 0 10px 34px rgb(var(--shade) / calc(0.6 * var(--deep))); color: var(--cream); text-align: center; transition: opacity 0.16s; }
 .reader:has(.reader-bar.shown) .sample-end { opacity: 0; pointer-events: none; }
 .reader .sample-end-title { margin: 0; font-size: 1rem; font-weight: 600; color: var(--cream); }
 .reader .sample-end-says { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; color: var(--ash); line-height: 1.4; }
 .reader .sample-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; }
 .reader .sample-end button { min-height: 2.75rem; padding: 0.55rem 1.05rem; border: 0; border-radius: 0.5rem; font: 600 0.9375rem/1.2 inherit; cursor: pointer; }
-.reader .sample-main { background: var(--cream); color: #241a30; }
-.reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px #6a6072; }
+.reader .sample-main { background: var(--cream); color: var(--night); }
+.reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
 .reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 
 @media (prefers-reduced-motion: reduce) { #enter-what { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }

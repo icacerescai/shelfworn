@@ -4,6 +4,8 @@
 import { openReader as openAppReader } from '../../../src/reader/reader.js'
 import { SAYS } from '../words.js'
 
+export { expectBook } from '../../../src/reader/reader.js'
+
 /** @type {typeof openAppReader} */
 export function openReader(options) {
   /** @type {Record<string, string[]> | undefined} */

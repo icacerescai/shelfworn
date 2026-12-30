@@ -64,6 +64,7 @@ Each version ends with these steps. The files are published first, because an ap
 2. With the version's tag checked out and `SHELFWORN_KEY_PASSWORD` set, run `node tools/sign-update.mjs --key <key.pem> --code <versionCode> <folder>`. It writes `updates/latest.json`.
 3. Publish the release.
 4. Take `updates/latest.json` to `main` in a pull request of its own, and merge it once the check `all` has passed. From then on people are asked.
+5. Publish the site from that `main`, as [web/README.md](../web/README.md#deploying-shelfworndev) says. Its demo is the app's own code, and until this is done it is the app of the version before.
 
 ## The Android app
 

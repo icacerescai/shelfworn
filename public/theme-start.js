@@ -11,7 +11,8 @@
       theme = said === undefined && !localStorage.length ? document.currentScript.dataset.first ?? null : said ?? null
       if (theme) localStorage.setItem('theme', theme)
     }
-  } catch { /* it keeps nothing: dark */ }
+  } catch { /* it keeps nothing: the page's usual one */ }
+  theme ??= document.documentElement.dataset.usual // the site says light
   if (theme === 'light' || (theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches)) {
     document.documentElement.dataset.theme = 'light'
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#e6d6ab')

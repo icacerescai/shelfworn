@@ -28,7 +28,7 @@ const FILLS = { across: 0.86, high: 1.6, down: 0.02 }
  * outer open lid is x in [-19.8, -7.1], y in [-6.2, +6.2] with 0.5 cm outer corner radius, 0.12 cm walls and
  * booklet tabs at |y| = 5.82 cm. Staying inside this rectangle keeps every letter clear of the rounded rim and spine.
  */
-const INNER_LID = { x0: -19.25, x1: -7.45, y0: -5.65, y1: 5.65, z0: -0.505, z1: 0 }
+export const INNER_LID = { x0: -19.48, x1: -7.35, y0: -5.65, y1: 5.65, z0: -0.505, z1: 0 }
 
 /**
  * Where an open case stands in a tall window. For a page case, it stays in view at its real proportions with the

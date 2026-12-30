@@ -182,7 +182,7 @@ function srgbToStageLinear(hex, mul = 1) {
 
 /**
  * Exact composition of Direction A on a flat, even #e6d6ab aged-plastic cream ground
- * (#1c1722 ink, #e0568f pink), with soft shadows strictly under and beside the two objects.
+ * (#1c1722 ink, #e0568f pink), with soft shadows strictly under and beside the three objects.
  * @param {string} file @param {string} hex
  */
 function makeLightStudy(file, hex) {
@@ -201,43 +201,27 @@ function makeLightStudy(file, hex) {
       pool: [0.5, 0.5],
       radius: [1.0, 1.0],
       grain: 0,
+      // A soft shadow below and to the right of each of the three, and a tight one where it touches.
       boxes: [
-        // Soft directional lower-right cast shadow directly under & beside Solar Kiln manga
-        { x: 0.799, y: 0.514, hx: 0.126, hy: 0.365, angle: 0.022, blur: 0.034, strength: 0.24 },
-        // Tight contact shadow along Solar Kiln's bottom & spine edge
-        { x: 0.790, y: 0.502, hx: 0.124, hy: 0.364, angle: 0.022, blur: 0.010, strength: 0.14 },
-        // Soft directional lower-right cast shadow directly under & beside Take One Out CD jewel case
-        { x: 0.581, y: 0.588, hx: 0.168, hy: 0.294, angle: -0.022, blur: 0.030, strength: 0.22 },
-        // Tight perimeter contact shadow right behind the clear polystyrene case walls so edges read cleanly
-        { x: 0.570, y: 0.575, hx: 0.168, hy: 0.296, angle: -0.022, blur: 0.008, strength: 0.11 }
+        { x: 0.851, y: 0.524, hx: 0.118, hy: 0.280, angle: 0.022, blur: 0.034, strength: 0.22 },
+        { x: 0.698, y: 0.524, hx: 0.108, hy: 0.320, angle: 0.022, blur: 0.034, strength: 0.22 },
+        { x: 0.528, y: 0.575, hx: 0.140, hy: 0.250, angle: -0.022, blur: 0.030, strength: 0.22 },
+        { x: 0.516, y: 0.562, hx: 0.140, hy: 0.250, angle: -0.022, blur: 0.008, strength: 0.11 }
       ]
     },
+    // Music, comics and books, each as large as the others, in the order the line under the logo says them.
     items: [
-      {
-        kind: 'volume',
-        id: 'manga-solar-07',
-        pos: [13.2, 0.3, -49.8],
-        rot: [-0.07, -0.46, -0.02],
-        wear: 0.48,
-        open: 0
-      },
-      {
-        kind: 'cd',
-        id: 'take-one-out',
-        pos: [3.2, -1.35, -44.2],
-        rot: [-0.05, 0.24, 0.025],
-        wear: 0.48,
-        open: 0,
-        spin: 0.08
-      }
+      { kind: 'volume', id: 'book-don-quijote', pos: [18.6, 0.1, -55], rot: [-0.07, -0.34, 0.02], wear: 0.46, open: 0, scale: 0.68 },
+      { kind: 'volume', id: 'manga-solar-07', pos: [7.7, 0.2, -54], rot: [-0.07, -0.30, -0.02], wear: 0.48, open: 0 },
+      { kind: 'cd', id: 'take-one-out', pos: [0.2, -1.4, -51], rot: [-0.05, 0.22, 0.025], wear: 0.48, open: 0, spin: 0.08 }
     ],
     overlay: {
       theme: 'light-ink',
       align: 'left',
       x: 66,
-      y: 238,
+      y: 222,
       logoWidth: 344,
-      tagline: TAGLINE,
+      tagline: TAGLINE + '<br>Music · Comics and manga · Books',
       taglineGap: 18,
       taglineSize: 22.5
     }
@@ -1692,12 +1676,20 @@ async function getCdSkin(disc, dim = 1, tracks = null, playingTrack = -1) {
   return skin
 }
 
+/** The book of the shared picture: the studio's made-up volumes are comics and manga. */
+const BOOK = { id: 'book-don-quijote', series: 'DON QUIJOTE', number: 1, title: 'Don Quijote de la Mancha', pages: 220, rtl: false, at: 0, author: 'Miguel de Cervantes', kind: 'book' }
 async function getVolume(id, dim = 1, cacheKey = '', spreadPages = null, readerSpread = null) {
   const key = \`\${id}:\${dim}:\${cacheKey}\`
   if (volCache.has(key)) return volCache.get(key)
-  const vol = SAMPLE_VOLUMES.find((v) => v.id === id)
+  const vol = SAMPLE_VOLUMES.find((v) => v.id === id) ?? (id === BOOK.id ? BOOK : null)
   if (!vol) throw new Error('Unknown sample volume: ' + id)
   const art = madeUp(vol, 1024)
+  if (vol === BOOK) { // its front is the one the site's sample has
+    const picture = new Image()
+    picture.src = '/comic-covers/' + BOOK.id + '.webp'
+    await picture.decode()
+    art.frontCover.getContext('2d').drawImage(picture, 0, 0, art.frontCover.width, art.frontCover.height)
+  }
   const marks = volumeWear(vol.id, 1, { width: 256, height: 384, rtl: vol.rtl })
   const dress = dim < 0.999
     ? {
@@ -2258,6 +2250,7 @@ function startServer() {
     else if (pathname === '/style.css' || pathname.startsWith('/models/') || pathname.startsWith('/font/')) filePath = join(ROOT, 'public', pathname.slice(1))
     else if (pathname.startsWith('/covers/')) filePath = join(ROOT, 'web', 'discs', 'covers', pathname.slice('/covers/'.length))
     else if (pathname.startsWith('/static/')) filePath = join(ROOT, 'web', 'static', pathname.slice('/static/'.length))
+    else if (pathname.startsWith('/comic-covers/')) filePath = join(ROOT, 'web', 'comics', 'covers', pathname.slice('/comic-covers/'.length))
     else filePath = join(ROOT, pathname.slice(1))
 
     const safe = resolve(filePath)
@@ -2287,7 +2280,7 @@ const requested = sheetOnly
   : onlyArg
     ? onlyArg.slice('--only='.length).split(',').filter(Boolean)
     : writeShare
-      ? ['a', 'discord']
+      ? ['a-light', 'discord']
       : renderWeb
         ? Object.keys(WEB_SHOTS)
         : [
@@ -2515,7 +2508,7 @@ if (requested.length || renderWeb) {
         const outPath = 'outPath' in shot && typeof shot.outPath === 'string' ? shot.outPath : join(OUT_DIR, shot.file)
         await mkdir(resolve(outPath, '..'), { recursive: true })
         await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(outPath)
-        if (writeShare && key === 'a') {
+        if (writeShare && key === 'a-light') { // the site is light: its link is shown as it looks
           await sharp(png).jpeg({ quality: 92, mozjpeg: true }).toFile(join(ROOT, 'web', 'static', 'share.jpg'))
           console.log('web/static/share.jpg (1200x630)')
         }
