@@ -287,10 +287,38 @@ const PARTS = {
         await wait(400)
         const bar = await t.page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-bar')).getBoundingClientRect().top)
         near((await drag([200, 500], [200, 200])).bottom, bar, 'over the bar, the bottom')
-        await t.page.evaluate(() => { /** @type {any} */ (window).trial.reader().back(); document.documentElement.removeAttribute('style') })
+        await t.page.evaluate(() => { /** @type {any} */ (window).trial.reader().back(); for (const side of ['top', 'bottom']) document.documentElement.style.removeProperty(`--safe-${side}`) })
         near((await seen()).bottom, height, 'with nothing over it, the bottom')
+        await t.page.evaluate(() => document.documentElement.removeAttribute('style'))
         await t.page.keyboard.press('0')
         await t.rest()
+      })
+      await check('as it lies, the page is whole between what the telephone has over the screen, and no smaller where it already was', async () => {
+        const { width, height } = PHONE
+        const over = (/** @type {Record<string, number>} */ safe) => t.page.evaluate((safe) => { for (const [side, px] of Object.entries(safe)) document.documentElement.style.setProperty(`--safe-${side}`, `${px}px`) }, safe)
+        const at = async (/** @type {number} */ page) => { await t.page.evaluate((page) => /** @type {any} */ (window).trial.reader().goTo(page), page); await wait(80); return (await t.rest()).bounds }
+        const clear = { top: 30, right: 0, bottom: 48, left: 0 }
+        const upright = await at(3)
+        await over(clear)
+        assert.deepEqual(await at(3), upright, 'upright it was whole already, and it changed')
+        await over({ top: 0, right: 0, bottom: 0, left: 0 })
+        await t.page.setViewport({ ...PHONE, width: height, height: width })
+        await wait(400)
+        const bare = await at(3)
+        for (const [said, safe] of /** @type {[string, typeof clear][]} */ ([['the bars', clear], ['the camera', { top: 0, right: 0, bottom: 0, left: 40 }]])) {
+          await over(safe)
+          await wait(80)
+          for (const page of [0, 3]) {
+            const b = await at(page)
+            assert.ok(b.top >= safe.top - 1 && b.bottom <= width - safe.bottom + 1 && b.left >= safe.left - 1 && b.right <= height - safe.right + 1, `on its side, under ${said}, page ${page} goes from ${b.left}, ${b.top} to ${b.right}, ${b.bottom}`)
+            if (safe.top) assert.ok(b.bottom - b.top > width - safe.top - safe.bottom - 3, `on its side, page ${page} leaves room: ${b.bottom - b.top}`)
+          }
+        }
+        assert.deepEqual(await at(3), bare, 'beside a camera that is over nothing of it, it changed')
+        await t.page.evaluate(() => document.documentElement.removeAttribute('style'))
+        await t.page.setViewport({ deviceScaleFactor: 1, ...PHONE })
+        await wait(400)
+        await at(3)
       })
       await check('with the light off the page has its own colours, and with it on it is warmer and dimmer', async () => {
         const middle = async () => {

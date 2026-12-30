@@ -34,6 +34,8 @@ test('a folder chosen while Android had ended the app joins the others, and its 
       return { body: JSON.stringify({ folders: folders[list].map((path) => ({ path })), ...((list === '/api/comics' ? recovering : musicRecovering) ? { recovering: true } : {}), ...(list === '/api/comics' && unavailable ? { settingsUnavailable: true } : {}) }) }
     })
     await import('../android/web/hello.js')
+    const about = (await import('../src/settings-list.js')).SECTIONS.flatMap((section) => section.groups.flatMap((group) => group.rows)).find((row) => row.id === 'version')
+    assert.equal(/** @type {any} */ (about).says({ words: {} }), '0', 'the settings say which version it is, to be told with a problem')
     assert.deepEqual(folders, { '/api/library': ['/Music', '/Behind'], '/api/comics': ['/Books', '/Behind'] }, 'before the page asks for its discs')
     assert.deepEqual(new Set(kept.at(-1)), new Set(['/Music', '/Books', '/Behind']))
 
