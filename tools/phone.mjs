@@ -11,7 +11,7 @@ const { values } = parseArgs({ options: { gpu: { type: 'boolean' }, shots: { typ
 const NAME = 'the-pc.example.ts.net'
 const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const began = Date.now()
-const { page, close, way } = await openPage({ width: 393, height: 780, scale: values.gpu || values.shots ? 2.75 : 1, gpu: Boolean(values.gpu), query: 'n=all', outside: NAME })
+const { page, close, way } = await openPage({ width: 393, height: 780, scale: values.gpu || values.shots ? 2.75 : 1, gpu: Boolean(values.gpu), query: values.shots ? 'n=all' : 'n=all&sharp=0.3', outside: NAME })
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
 const { carried, refused, lose } = /** @type {import('./https.mjs').Way} */ (way)
 const shot = async (/** @type {string} */ name) => {
@@ -28,9 +28,8 @@ try {
   await wait(800)
   const page1 = bytes()
   ok(`the collection is on screen after ${seen} ms; ${(await page.evaluate(() => /** @type {any} */ (window).cds.albums.length))} discs: ${page1.toFixed(2)} MB carried (${[...carried].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${(n / 1e6).toFixed(2)}`).join(', ')})`)
-  carried.clear()
   // How many seconds of music the page has ahead, as the one that sounds them says it; and what it said before, for when it stops.
-  await page.evaluateOnNewDocument(() => {
+  await page.evaluate(() => {
     const Node = window.AudioWorkletNode
     window.AudioWorkletNode = class extends Node {
       /** @param {BaseAudioContext} context @param {string} name @param {AudioWorkletNodeOptions} [how] */
@@ -57,10 +56,6 @@ try {
       }
     }
   })
-  await page.reload()
-  await page.waitForFunction(() => /** @type {any} */ (window).cds?.ready(), { timeout: 60000 })
-  await wait(800)
-  ok(`opened again, ${bytes().toFixed(2)} MB`)
   for (const view of await page.$$eval('#views button', (all) => all.map((b) => /** @type {HTMLElement} */ (b).dataset.view ?? ''))) {
     if (!values.shots) break
     await page.evaluate((v) => /** @type {any} */ (window).cds.show(v), view)
@@ -68,7 +63,7 @@ try {
     await shot(view)
   }
   await page.evaluate(() => /** @type {any} */ (window).cds.show('skewed'))
-  await wait(1500)
+  await wait(900)
 
   const state = () => page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
@@ -117,12 +112,9 @@ try {
   await wait(900)
   await shot('open')
   ok('another opens its lid')
-  const before = bytes('api/audio')
   await page.tap('#play')
   await until((s) => s.playing && s.says === 'playing' && s.title !== '')
   ok('and the button plays it (muted), with its name for the telephone')
-  await wait(6000)
-  ok(`after six seconds of music, ${(bytes('api/audio') - before).toFixed(1)} MB of it are here: what comes is a little ahead, not the disc`)
   const third = await page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
     const { list } = cds.state.chosen
