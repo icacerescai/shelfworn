@@ -28,21 +28,24 @@ const byAuthor = (/** @type {Named} */ a, /** @type {Named} */ b) => Number(!aut
 // Two discs alike in everything keep always the same order.
 const byId = (/** @type {Named} */ a, /** @type {Named} */ b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
-// A volume's series stands where a disc's artist does. `recent`: what was never used follows, in the first order.
+// A volume's series stands where a disc's artist does. `recent`, `most`: what was never used follows, in the first order.
 const RULES = {
   artist: [byArtist, byRelease, byTitle, byId],
   album: [byTitle, byArtist, byYear, byId],
   year: [byYear, byArtist, byTitle, byId],
   author: [byAuthor, byArtist, byRelease, byTitle, byId],
-  recent: [byArtist, byRelease, byTitle, byId]
+  recent: [byArtist, byRelease, byTitle, byId],
+  most: [byArtist, byRelease, byTitle, byId]
 }
 /** @typedef {keyof typeof RULES} Order */
+/** Those that go by what the person uses: they change with it, and have no groups. @param {Order} by */
+export const byUse = (by) => by === 'recent' || by === 'most'
 /** The orders of the music, and of everything together; and those of the comics. @type {readonly Order[]} */
-export const ORDERS = ['artist', 'album', 'year', 'recent']
+export const ORDERS = ['artist', 'album', 'year', 'recent', 'most']
 /** @type {readonly Order[]} */
-export const COMIC_ORDERS = ['artist', 'author', 'year', 'recent']
+export const COMIC_ORDERS = ['artist', 'author', 'year', 'recent', 'most']
 /** @type {readonly Order[]} */
-export const BOOK_ORDERS = ['author', 'album', 'year', 'recent']
+export const BOOK_ORDERS = ['author', 'album', 'year', 'recent', 'most']
 /** @typedef {import('./media.js').Medium} Medium */
 /** @param {Medium} medium */
 export const ordersFor = (medium) => (medium === 'comics' ? COMIC_ORDERS : medium === 'books' ? BOOK_ORDERS : ORDERS)
@@ -51,22 +54,22 @@ export const orderFor = (name, orders = ORDERS) => orders.find((o) => o === name
 
 /** What each medium calls an order, as a key of words.js. @type {Record<Medium, Partial<Record<Order, string>>>} */
 const SAYS = {
-  music: { artist: 'artist', album: 'album', year: 'year', recent: 'order_played' },
-  comics: { artist: 'order_series', author: 'order_author', year: 'year', recent: 'order_read' },
-  books: { author: 'order_author', album: 'order_title', year: 'year', recent: 'order_read' },
-  all: { artist: 'order_name', album: 'order_title', year: 'year', recent: 'order_used' }
+  music: { artist: 'artist', album: 'album', year: 'year', recent: 'order_played', most: 'order_most_played' },
+  comics: { artist: 'order_series', author: 'order_author', year: 'year', recent: 'order_read', most: 'order_most_read' },
+  books: { author: 'order_author', album: 'order_title', year: 'year', recent: 'order_read', most: 'order_most_read' },
+  all: { artist: 'order_name', album: 'order_title', year: 'year', recent: 'order_used', most: 'order_most_used' }
 }
 /** @param {Order} by @param {Medium} medium */
 export const orderSays = (by, medium) => SAYS[medium][by] ?? by
 
 /**
- * @template {Named} T @param {T[]} albums @param {Order} by @param {(id: string) => number} [used] when each was last used, 0 for never
+ * @template {Named} T @param {T[]} albums @param {Order} by @param {(id: string, by: Order) => number} [used] what each is worth in an order by use, 0 for never used
  * @returns {T[]}
  */
 export const ordered = (albums, by, used = () => 0) =>
   [...albums].sort((a, b) => {
-    const last = by === 'recent' ? used(b.id) - used(a.id) : 0
-    if (last) return last
+    const use = byUse(by) ? used(b.id, by) - used(a.id, by) : 0
+    if (use) return use
     for (const rule of RULES[by]) {
       const d = rule(a, b)
       if (d) return d
@@ -81,12 +84,12 @@ const letter = (/** @type {string} */ name) => {
 
 /**
  * What the first disc of each group says, by its place in the row; null for the others. A letter, or
- * a year, or its decade when there are many years. By when they were used there are no groups.
+ * a year, or its decade when there are many years. By use there are none.
  * @param {Named[]} row in that order @param {Order} by @param {boolean} [ends] it does not go round
  * @returns {({ letter: string } | { year: number | null, decade: boolean } | null)[]}
  */
 export function groups(row, by, ends = false) {
-  if (by === 'recent') return row.map(() => null)
+  if (byUse(by)) return row.map(() => null)
   const decade = new Set(row.map(yearOf)).size > 12
   const says = row.map((a) => {
     if (by !== 'year') return { letter: letter(by === 'artist' ? a.artist : by === 'author' ? authorOf(a) : a.title) }
