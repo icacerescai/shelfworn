@@ -136,6 +136,7 @@ try {
   step('folders are added by choosing or by writing, and each says what is wrong with it')
 
   // Read again: nothing new; and then something.
+  await page.waitForSelector('#again[aria-disabled="false"]') // while it reads, a press does nothing
   await page.click('#again')
   await page.waitForFunction(() => /nothing new/.test(document.getElementById('music-says')?.textContent ?? ''))
   await page.keyboard.press('Escape')

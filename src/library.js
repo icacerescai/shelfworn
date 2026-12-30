@@ -8,6 +8,7 @@ import { firstWall, hangVolume } from './meanwhile.js'
 import { controllerLabels } from './parts.js'
 import { changesOf, placesOf, withPlace } from './places.js'
 import { askUntil, stuckPanel } from './start.js'
+import { setTheme, themeChosen, themeFrom, THEMES } from './theme.js'
 import { saysWhile } from './waits.js'
 import { LANGUAGES, WORDS } from './words.js'
 
@@ -137,6 +138,17 @@ firstLanguages.addEventListener('click', (event) => {
   draw()
 })
 
+const firstThemes = $('first-themes')
+firstThemes.append(...THEMES.map((theme) => Object.assign(document.createElement('button'), { type: 'button', value: theme })))
+firstThemes.addEventListener('click', (event) => {
+  const theme = event.target instanceof HTMLButtonElement ? event.target.value : ''
+  if (!theme) return
+  setTheme(themeFrom(theme))
+  try { localStorage.setItem('theme', theme) } catch { /* as with the language */ }
+  ;/** @type {{ shelfworn?: { ground?: (theme: string) => void } }} */ (window).shelfworn?.ground?.(theme)
+  translate()
+})
+
 function translate() {
   for (const e of dialog.querySelectorAll('[data-word]')) e.textContent = words[/** @type {keyof Words} */ (/** @type {HTMLElement} */ (e).dataset.word)]
   path.placeholder = words.or_write
@@ -145,6 +157,11 @@ function translate() {
   for (const [what, { button }] of kinds) button.setAttribute('aria-label', fill(words.pick_for, { what: words[NAMES[what]] }))
   firstLanguages.setAttribute('aria-label', words.language)
   for (const b of firstLanguages.children) b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).lang === document.documentElement.lang))
+  firstThemes.setAttribute('aria-label', words.look_theme)
+  for (const b of /** @type {HTMLCollectionOf<HTMLButtonElement>} */ (firstThemes.children)) {
+    b.textContent = words[`look_theme_${/** @type {import('./theme.js').Theme} */ (b.value)}`]
+    b.setAttribute('aria-pressed', String(b.value === themeChosen()))
+  }
 }
 
 // On a first run the menu is not built until a collection exists. Give the folder dialog its own
@@ -511,7 +528,7 @@ export async function openCollection(to, version, inside) {
   busy = false
   browser.hidden = true
   oneByOne.open = false
-  firstLanguages.hidden = version !== null
+  firstLanguages.hidden = firstThemes.hidden = version !== null
   translate()
   online.checked = told.music.online
   $('asking').textContent = lookupsSay(words, told.music)

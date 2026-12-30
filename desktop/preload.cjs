@@ -1,6 +1,6 @@
 // Read-only values and one way out, supplied by Electron rather than the web page.
 const { contextBridge, ipcRenderer } = require('electron')
-contextBridge.exposeInMainWorld('shelfworn', { version: ipcRenderer.sendSync('shelfworn:version'), build: ipcRenderer.sendSync('shelfworn:build'), quit: () => ipcRenderer.send('shelfworn:quit'), full: {
+contextBridge.exposeInMainWorld('shelfworn', { version: ipcRenderer.sendSync('shelfworn:version'), build: ipcRenderer.sendSync('shelfworn:build'), theme: ipcRenderer.sendSync('shelfworn:theme:now'), quit: () => ipcRenderer.send('shelfworn:quit'), full: {
   turn: () => ipcRenderer.send('shelfworn:full:turn'),
   listen: (/** @type {(on: boolean) => void} */ hear) => {
     ipcRenderer.on('shelfworn:full', (_, on) => hear(on))
