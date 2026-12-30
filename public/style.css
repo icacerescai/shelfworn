@@ -91,7 +91,8 @@ body:has(#close-up:not([hidden])) #waits { bottom: calc(max(var(--low), var(--pa
 #waits.on::before { animation: waits 1.6s ease-in-out infinite alternate; }
 @keyframes waits { from { opacity: 1; } to { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { #waits { transition: none; } #waits.on::before { animation: none; } }
-#note[popover] { top: auto; right: auto; overflow: visible; border: 0; }
+#note[popover], #waits[popover] { top: auto; right: auto; overflow: visible; border: 0; }
+#waits[popover] { margin: 0; }
 body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note.on { opacity: 1; }
 #note.wrong { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.3em 0.3em 1.1em; text-align: left; }
