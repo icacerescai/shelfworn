@@ -76,6 +76,15 @@ const behind = (page) => page.evaluateOnNewDocument((found) => {
   w.shelfworn = { version: '0.0.1', build: null, quit() {}, updates: { listen(/** @type {any} */ hear) { w.hearUpdate = hear }, ask: async (/** @type {string} */ what) => (what === 'skip' ? { ...found, ask: false } : { at: 'idle', daily: true }) } }
 }, FOUND)
 
+/** A volume to the hand from its own place in the row, as when it is pressed. Runs in the page. @param {string} title */
+function take(title) {
+  const { cds } = /** @type {any} */ (window)
+  const slot = cds.rows.row().findIndex((/** @type {any} */ i) => (i.volume?.series ?? i.title).includes(title) || i.title.includes(title))
+  if (slot < 0) throw new Error(`${title} is not on the shelf`)
+  cds.state.scroll = cds.state.goal = slot
+  cds.choose(slot)
+}
+
 /** @param {'pc' | 'phone' | 'side' | 'tv'} way */
 async function around(way) {
   const [width, height] = SIZES[way]
@@ -102,8 +111,16 @@ async function around(way) {
     // --- The shelf, and what comes over it ---
     await look('shelf', come)
     if (asked('surprise')) {
-      await page.evaluate(() => { for (const id of ['surprise', 'fresh']) { const e = /** @type {HTMLElement} */ (document.getElementById(id)); e.hidden = false; if (id === 'fresh') e.textContent ||= 'Hay 3 discos nuevos' } })
-      await look('surprise', come)
+      // The page hides again what it has no reason to show.
+      await look('surprise', async () => {
+        await page.evaluate(async () => {
+          const { WORDS } = await import(/** @type {string} */ ('/src/words.js'))
+          const get = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
+          get('fresh').textContent = WORDS[document.documentElement.lang].new_discs
+          for (const id of ['surprise', 'fresh']) get(id).hidden = false
+        })
+        await come()
+      })
       await page.evaluate(() => { for (const id of ['surprise', 'fresh']) /** @type {HTMLElement} */ (document.getElementById(id)).hidden = true })
     }
     if (asked('note')) {
@@ -235,10 +252,15 @@ async function around(way) {
     // Two questions that only come in their time.
     for (const id of ['stuck', 'lookup-consent']) {
       if (!asked(id)) continue
-      await page.evaluate((id) => {
-        const d = /** @type {HTMLDialogElement} */ (document.getElementById(id))
-        for (const e of d.querySelectorAll('p:not(.row), h1, button')) { e.textContent ||= e.matches('button') ? 'Reintentar' : 'Shelfworn no pudo arrancar su biblioteca.'; /** @type {HTMLElement} */ (e).hidden = false }
-        d.showModal()
+      await page.evaluate(async (id) => {
+        const { WORDS } = await import(/** @type {string} */ ('/src/words.js'))
+        const words = WORDS[document.documentElement.lang]
+        const says = { 'stuck-says': words.folders_slow, 'stuck-again': words.retry, 'stuck-leave': words.back, 'lookup-consent-title': words.consent_title, 'lookup-consent-detail': words.consent_detail, 'lookup-yes': words.consent_yes, 'lookup-no': words.consent_no, 'lookup-failed': words.consent_failed }
+        for (const [name, text] of Object.entries(says)) {
+          if (!text) throw new Error(`there are no words for ${name}`)
+          Object.assign(/** @type {HTMLElement} */ (document.getElementById(name)), { textContent: text, hidden: false })
+        }
+        /** @type {HTMLDialogElement} */ (document.getElementById(id)).showModal()
       }, id)
       await look(id)
       await page.$eval(`#${id}`, (e) => /** @type {HTMLDialogElement} */ (e).close())
@@ -258,7 +280,7 @@ async function around(way) {
     }
     for (const [what, title] of [['comic', 'Salt Lantern'], ['book', 'Orchard']]) {
       if (!asked(what)) continue
-      await page.evaluate((title) => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items.find((/** @type {any} */ i) => i.title.includes(title)), 0) }, title)
+      await page.evaluate(take, title)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
       await wait(500)
       await look(`${what}-held`, come)
@@ -387,7 +409,8 @@ async function android() {
     await cds('cds.settings.close()')
     await wait(500)
     await cds("cds.showCollection('all')")
-    await page.evaluate(() => { const { comics } = /** @type {any} */ (window).cds; comics.take(comics.items.find((/** @type {any} */ i) => i.volume.series === 'Paper Boats'), 0) })
+    await page.waitForFunction(() => /** @type {any} */ (window).cds.rows.row().some((/** @type {any} */ i) => i.volume?.series === 'Paper Boats'), { timeout: 30000 })
+    await page.evaluate(take, 'Paper Boats')
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().out?.phase === 'held', { timeout: 40000 })
     await page.evaluate(() => void /** @type {any} */ (window).cds.comics.open())
     await page.waitForSelector('.comic-ask[open]', { timeout: 20000 })

@@ -129,10 +129,15 @@ dialog h1 { margin: 0; font-size: 1.25em; font-weight: 640; line-height: 1.25; c
 #music-failed { margin: -0.25em 0 1em; }
 #music-failed:has(> [hidden]) { display: none; }
 #lookup-failed { text-align: center; }
-#reading, #comics progress { display: block; width: 100%; height: 4px; margin: 0 0 1em; border: 0; border-radius: var(--pill); overflow: hidden; background: rgb(var(--pure) / 0.14); accent-color: var(--cream); }
-#reading[hidden], #comics progress[hidden] { display: none; }
-#reading::-webkit-progress-bar, #comics progress::-webkit-progress-bar { background: rgb(var(--pure) / 0.14); }
-#reading::-webkit-progress-value, #comics progress::-webkit-progress-value { background: var(--cream); transition: width 0.3s; }
+/* How far it is. When that is not known, a part of it goes from side to side. */
+progress { appearance: none; display: block; width: 100%; height: 4px; border: 0; border-radius: var(--pill); overflow: hidden; background: rgb(var(--ink) / 0.24); }
+progress[hidden] { display: none; }
+progress::-webkit-progress-bar { background: none; }
+progress::-webkit-progress-value { border-radius: var(--pill); background: var(--cream); transition: width 0.3s; }
+progress:indeterminate { background: linear-gradient(var(--cream), var(--cream)) 0 0 / 33% 100% no-repeat rgb(var(--ink) / 0.24); animation: goes 1.2s ease-in-out infinite alternate; }
+@keyframes goes { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { progress:indeterminate { background-position: 50% 0; animation: none; } }
+#reading, #comics progress { margin: 0 0 1em; }
 #folders, #comics .folders { list-style: none; max-height: 38vh; overflow-y: auto; margin: 0.75em 0 0; padding: 0; border-radius: var(--card); background: var(--wash); }
 #folders label, #comics .folders label { display: grid; grid-template-columns: max-content 1fr fit-content(50%); align-items: center; gap: 0 0.75em; padding: 1em 1em; cursor: pointer; }
 #folders span, #comics .folders span { color: var(--cream); overflow-wrap: anywhere; }
@@ -415,13 +420,13 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings .keys section { margin: 0; }
 #settings .keys section + section { margin-top: 1.5em; }
 #settings .keys h2 { margin: 0 0 0.5em; font-size: 0.875em; color: var(--ash); }
-#settings .keys dl { display: grid; grid-template-columns: minmax(6.5em, auto) 1fr; gap: 0.5em 1em; margin: 0; font-size: 1em; }
+#settings .keys dl { display: grid; grid-template-columns: 8em 1fr; gap: 0.5em 1em; margin: 0; font-size: 1em; }
 #settings .keys dd { margin: 0; }
 #settings .gestures dl { grid-template-columns: 1fr 1fr; }
 #settings .gestures dd { color: var(--ash); }
 #settings.narrow .gestures dl { grid-template-columns: 1fr; gap: 0; }
 #settings.narrow .gestures dd:not(:last-child) { margin-bottom: 0.75em; }
-#settings .keys kbd + kbd { margin-left: 0.25em; }
+#settings .keys kbd:first-child { margin-left: 0; }
 #settings .row-action { width: 100%; display: flex; align-items: center; gap: 0.75em; min-height: max(3em, var(--hit)); padding: 0.5em 1em; border-radius: var(--card); text-align: left; }
 #settings .row-action > span:nth-of-type(1) { flex: 1; min-width: 0; }
 #settings .menu-prompts { grid-column: 1 / -1; margin: 0; padding: 0.5em 1em; border-top: 1px solid var(--line); font-size: 0.875em; }
@@ -727,5 +732,5 @@ body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; 
 .update-card p { margin: 0.5em 0 0; text-wrap: pretty; }
 .update-card p:not(.row) { color: var(--ash); }
 .update-card .row { margin-top: 1.5em; }
-.update-card progress { width: 100%; margin-top: 1em; accent-color: var(--cream); }
+.update-card progress { margin-top: 1em; }
 .update-card :is(p, progress, button)[hidden] { display: none; }
