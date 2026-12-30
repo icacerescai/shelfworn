@@ -20,6 +20,8 @@ export const PARTS = {
     'node tools/update-card.mjs'
   ],
   looks: [
+    // The cover on a spine keeps its shape, with one disc and with more.
+    'node tools/spine-art.mjs',
     'node tools/menu-live-video.mjs',
     'node tools/clearance.mjs',
     'node tools/still.mjs',
