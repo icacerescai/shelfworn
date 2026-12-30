@@ -29,9 +29,9 @@ try {
   await cdp.send('Page.enable')
   cdp.on('Page.frameNavigated', () => (seen.length = 0))
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: 640, maxHeight: 360, everyNthFrame: 1 })
-  // The empty tab is drawn first: its own picture, dark where Windows is, came late and passed for the first one of the page.
+  // The empty tab is seen in white first: its own picture, dark where Windows is, came late and passed for the first one of the page.
   await fresh.evaluate(() => { document.documentElement.style.background = '#fff' })
-  await wait(150)
+  while (!seen.length || (await sharp(seen[seen.length - 1].bytes).stats()).channels[0].mean < 250) await wait(50)
   await fresh.goto(address)
   await fresh.waitForFunction(() => /** @type {any} */ (window).cds?.begun && !document.getElementById('signature'), { timeout: 40000 })
   await wait(600)
