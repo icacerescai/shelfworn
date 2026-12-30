@@ -156,7 +156,7 @@ for (const cfg of CASES) {
               }
 
               // 4. At top, h1 must be fully visible inside the lid; at end, the very last element's bottom must clear the bottom fade.
-              const h1 = el.querySelector('h1')
+              const h1 = el.querySelector('.title')
               if (pos === 'top' && h1) {
                 const hr = h1.getBoundingClientRect()
                 if (hr.top < lid.top - eps || hr.bottom > lid.bottom + eps) {

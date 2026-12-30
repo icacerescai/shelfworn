@@ -260,6 +260,7 @@ const VISITS = {
     const { today, next, further } = support.goals
     assert.equal(await v.page.$$eval('#support-words li', (all) => all.length), [...today, ...next, ...further].length)
     assert.equal(await v.page.$eval('#giving a.main:not(.side)', (e) => /** @type {HTMLAnchorElement} */ (e).href), new URL(support.links.fourthwall).href)
+    assert.ok(await v.page.$eval('#giving .actions a[href="/discord/"]', (e) => e.getBoundingClientRect().bottom < /** @type {HTMLElement} */ (document.getElementById('support-words')).getBoundingClientRect().bottom), 'the Discord has to be looked for')
     assert.deepEqual(await v.page.$$eval('#giving a[href*=sponsors]', (all) => all.map((e) => [/** @type {HTMLAnchorElement} */ (e).href, e.className])), [[support.links.sponsors, 'act']], 'GitHub Sponsors is one small link')
     assert.deepEqual(await v.page.$$eval('#giving .support-amounts a', (all) => [...new Set(all.map((e) => /** @type {HTMLAnchorElement} */ (e).href))]), [new URL(support.links.fourthwall).href])
     assert.deepEqual(await v.page.$$eval('#giving .support-amounts a', (all) => all.map((e) => e.textContent?.trim())), ['US$5', 'US$15', 'US$30'])
@@ -286,12 +287,13 @@ const VISITS = {
     await v.page.waitForSelector('#download-words:not([inert])', { timeout: 8000 })
     assert.deepEqual(await v.page.$$eval('#get a.main', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.android, support.links.windows, support.links.portable], 'on a telephone with Android its own is first, and the others are there')
     assert.ok(await v.page.$eval('#get a.main', (e) => e.getBoundingClientRect().bottom < innerHeight), 'the first button has to be looked for')
+    assert.ok(await v.page.$eval('#get .get-discord a', (e) => e.getBoundingClientRect().bottom < /** @type {HTMLElement} */ (document.getElementById('download-words')).getBoundingClientRect().bottom), 'the Discord has to be looked for')
     // Once still, the quality goes up and empties the canvas. Of the whole page: a piece of it makes Chrome change its size, and the app draw again.
     await v.wait(SOFT ? 12000 : 2500)
     const { data, info } = await sharp(await v.page.screenshot()).resize(39, 78, { fit: 'fill' }).greyscale().raw().toBuffer({ resolveWithObject: true })
     const above = data.subarray(info.width * 6, info.width * 40)
     assert.ok(above.reduce((sum, one) => sum + one, 0) / above.length > 20, 'the case is not drawn once all is still')
-    assert.deepEqual(await v.page.$$eval('#get a.act', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), ['https://github.com/icacerescai/shelfworn/blob/main/docs/code-signing-policy.md'])
+    assert.deepEqual(await v.page.$$eval('#get a.act', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [new URL('/discord/', v.page.url()).href, 'https://github.com/icacerescai/shelfworn/blob/main/docs/code-signing-policy.md'])
     assert.deepEqual(await v.page.$$eval('#ways a', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.source, support.links.releases])
     const en = await v.page.$eval('#download-words', (e) => /** @type {HTMLElement} */ (e).innerText)
     assert.doesNotMatch(en, /empty|Coming soon/i)

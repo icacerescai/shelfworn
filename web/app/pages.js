@@ -134,6 +134,7 @@ export function write(language, support, artists, thanks = latestThanks) {
   // Everything goes to Fourthwall; GitHub Sponsors is there for who prefers it.
   const alsoGithub = fourthwallUrl && sponsorsUrl ? extSupport(sponsorsUrl, says.support_github, 'act') : null
   const repo = support.links.source ? make('a', { href: support.links.source, class: 'main side', target: '_blank', rel: 'noopener' }, says.github) : null
+  const discord = (/** @type {string} */ label, /** @type {string} */ cls) => make('a', { href: '/discord/', class: cls, target: '_blank', rel: 'noopener' }, label)
   const issuesUrl = support.links.issues ?? (support.links.source ? `${support.links.source}/issues/new` : null)
   const shareNote = make('span', { class: 'free-note', role: 'status' })
   /** @type {number} */
@@ -185,7 +186,7 @@ export function write(language, support, artists, thanks = latestThanks) {
     : null
   const givingNote = fourthwallUrl ? says.support_note : primarySupportUrl ? says.hands : says.not_open
   $('giving').replaceChildren(
-    make('div', { class: 'actions' }, give, ...(repo ? [repo] : [])),
+    make('div', { class: 'actions' }, give, discord(says.discord, 'main side'), ...(repo ? [repo] : [])),
     ...(givingAmounts ? [givingAmounts] : []),
     make('p', {}, givingNote, ...(alsoGithub ? [' ', alsoGithub, '.'] : [])),
     freeWays
@@ -248,6 +249,7 @@ export function write(language, support, artists, thanks = latestThanks) {
       })
       return button
     })),
+    make('p', { class: 'get-discord' }, says.discord_before, discord('Discord', 'act'), '.'),
     afterDownload,
     ...systems.flatMap(({ to, notes }) => (to ? notes : []))
   )

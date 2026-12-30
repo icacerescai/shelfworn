@@ -2081,6 +2081,8 @@ function sayList() {
   listWaits.wait(Boolean(c?.opening && c.listing && !c.list))
 }
 /** The window's title. Writing it can hold the picture for a tenth of a second, so it waits until nothing moves. */
+/** The page's own title, for when nothing is out: `Shelfworn` in the app, and what it is on the site. */
+const OWN_TITLE = document.title
 let caption = ''
 function controls() {
   sayList()
@@ -2107,7 +2109,7 @@ function controls() {
   const mine = c !== null && plays(c.album.id)
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
-  caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? 'Shelfworn'
+  caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? OWN_TITLE
   if (!running) document.title = caption
 }
 

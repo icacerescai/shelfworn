@@ -11,7 +11,7 @@
 <link rel="alternate" hreflang="x-default" href="{{here}}/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Shelfworn" />
-<meta property="og:title" content="{{title}}" />
+<meta property="og:title" content="{{share_title}}" />
 <meta property="og:description" content="{{description}}" />
 <meta property="og:url" content="{{url}}" />
 <meta property="og:image" content="{{here}}/static/share.jpg" />
@@ -21,7 +21,7 @@
 <meta property="og:locale" content="{{locale}}" />
 <meta property="og:locale:alternate" content="{{alternate_locale}}" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="{{title}}" />
+<meta name="twitter:title" content="{{share_title}}" />
 <meta name="twitter:description" content="{{description}}" />
 <meta name="twitter:image" content="{{here}}/static/share.jpg" />
 <meta name="twitter:image:alt" content="{{share_alt}}" />
@@ -34,8 +34,8 @@
 <link rel="stylesheet" href="{{site}}" />
 </head>
 <body class="outside" data-page="collection">
+<h1 id="what" data-say="what_it_is"></h1>
 <noscript><main class="no-script">
-  <h1>{{noscript_title}}</h1>
   <p>{{noscript_description}}</p>
   <p><a href="{{windows}}">{{get_windows}}</a> · <a href="{{portable}}">{{get_portable}}</a> · <a href="{{android}}">{{get_android}}</a>{{noscript_support}} · <a href="{{source}}">{{github}}</a></p>
   <p>{{noscript_javascript}}</p>
@@ -58,7 +58,7 @@
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
 
 <section id="support-words" class="page" tabindex="0" inert aria-labelledby="support-title">
-  <h1 id="support-title" data-say="support_title">Your collection, back on the shelf.</h1>
+  <h2 class="title" id="support-title" data-say="support_title">Your collection, back on the shelf.</h2>
   <p data-say="support_why"></p>
   <div id="giving"></div>
   <h2 data-say="goals"></h2>
@@ -72,7 +72,7 @@
   <p data-say="who_why"></p>
 </section>
 <section id="download-words" class="page" tabindex="0" inert aria-labelledby="download-title">
-  <h1 id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h1>
+  <h2 class="title" id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h2>
   <p data-say="download_why"></p>
   <p><a class="act" href="{{own_shelf_at}}" data-say="own_shelf_here"></a></p>
   <div id="get"></div>
@@ -90,7 +90,7 @@
 </section>
 <section id="thanks-words" class="page thanks-page" tabindex="0" inert aria-labelledby="thanks-title">
   <div class="thanks-head">
-    <h1 id="thanks-title" data-say="thanks_title">The “Thank You” disc</h1>
+    <h2 class="title" id="thanks-title" data-say="thanks_title">The “Thank You” disc</h2>
     <div class="thanks-controls">
       <button id="thanks-play" type="button" class="thanks-btn" data-say="thanks_play">Play lofi</button>
       <button id="thanks-close" type="button" class="thanks-btn side" data-say="thanks_back">Close case</button>
