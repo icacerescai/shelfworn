@@ -31,13 +31,13 @@ The rest of this guide is about the PC.
 
 ## The menu
 
-Press `O`, or Options on a gamepad (or press the menu button on the screen). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, and the order. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app.
+Press `O`, or Options on a gamepad (or press the menu button on the screen: at the top of the shelf, beside *Back* with something in your hand, and in the bar of the reader). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, and the order. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app.
 
 Shelfworn opens in the last view you chose. On the first visit it opens in Cascade.
 
 ### Settings
 
-*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` goes one step back, like the arrow at the top. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. The `?` button on the screen opens it at *Controls*.
+*Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` goes one step back, like the arrow at the top. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. The `?` button on the screen opens it at *Controls*. It opens over a page you are reading too: what you change shows on that page, and closing it leaves you there.
 
 | Section | What is in it |
 | --- | --- |
@@ -132,7 +132,7 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | ✕ / A | Choose |
 | ○ / B | Cancel or go back |
 | □ / X | Play or pause |
-| Options / ≡ | Open the menu; in the reader, its bar |
+| Options / ≡ | Open the menu; in the reader, its bar, and again for the menu |
 | L1 R1 / LB RB | Change the view; in *Settings*, the section; while reading, the page |
 | L2 R2 / LT RT | Change between All, Music, Comics and Books; while reading, hurry through the pages |
 | Right stick, up and down | Volume, with nothing taken out, and in the menu and the readers |

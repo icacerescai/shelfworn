@@ -98,7 +98,7 @@ export const PARTS = {
   ],
   // Everything there is to set: found, set, kept, and nothing of it cut.
   // And what is over a case that is out, as this part is short.
-  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs'],
+  settings: ['node tools/settings.mjs', 'node tools/over-case.mjs', 'node tools/menu-everywhere.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   shelves: ['node tools/media.mjs --only covers,looks,new'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.

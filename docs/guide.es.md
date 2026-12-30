@@ -31,13 +31,13 @@ El resto de esta guía es sobre la PC.
 
 ## El menú
 
-Presioná `O`, o Options en un gamepad (o tocá el botón del menú en la pantalla). El menú tiene lo que tocás mientras mirás el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista y el orden. Ordená cómics y libros por serie, autor, título o último leído. *Salir de Shelfworn* aparece en la app de escritorio.
+Presioná `O`, u Options en un gamepad (o tocá el botón del menú en la pantalla: arriba en el estante, al lado de *Volver* con algo en la mano, y en la barra del lector). El menú tiene lo que tocás mientras mirás el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista y el orden. Ordená cómics y libros por serie, autor, título o último leído. *Salir de Shelfworn* aparece en la app de escritorio.
 
 Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
 ### Ajustes
 
-*Ajustes*, en el menú, tiene lo demás. En la PC es una ventana sobre el estante, y `Esc` vuelve un paso, como la flecha de arriba. En un teléfono ocupa toda la pantalla, y Atrás vuelve un paso. Recorré sus secciones con las flechas, o con L1/R1 (LB/RB) en un gamepad. El botón `?` de la pantalla lo abre en *Controles*.
+*Ajustes*, en el menú, tiene lo demás. En la PC es una ventana sobre el estante, y `Esc` vuelve un paso, como la flecha de arriba. En un teléfono ocupa toda la pantalla, y Atrás vuelve un paso. Recorré sus secciones con las flechas, o con L1/R1 (LB/RB) en un gamepad. El botón `?` de la pantalla lo abre en *Controles*. También se abre sobre la página que estás leyendo: lo que cambiás se ve en esa página, y al cerrarlo seguís ahí.
 
 | Sección | Qué tiene |
 | --- | --- |
@@ -132,7 +132,7 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | ✕ / A | Elegir |
 | ○ / B | Cancelar o volver |
 | □ / X | Reproducir o pausar |
-| Options / ≡ | Abrir el menú; en el lector, su barra |
+| Options / ≡ | Abrir el menú; en el lector, su barra, y otra vez para el menú |
 | L1 R1 / LB RB | Cambiar la vista; en *Ajustes*, la sección; al leer, la página |
 | L2 R2 / LT RT | Cambiar entre Todo, Música, Cómics y Libros; al leer, pasar páginas de corrido |
 | Palanca derecha, arriba y abajo | Volumen, sin nada afuera, y en el menú y los lectores |

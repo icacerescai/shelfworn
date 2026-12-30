@@ -11,7 +11,7 @@ import { VIEWS } from './views/index.js'
  * How things are. `covers`: what was said of those of the series in the hand, null with none there; `cream`: whether manga and novels have such paper; `comics`: there can be some; `medium`: what the shelf shows; `collection`: the same, or null when there is nothing to choose; `tastes`: how a page is lit and how its paper sounds; `text`: how the letters of a book are; `lyrics`: whether they are shown, null where there are none; `sounds`: something sounds or is paused, and what it is; `place`: seconds of its track; `speaks`: whether the language is chosen here.
  * @typedef {{ playing: boolean, sounds: string, place: { at: number, of: number } | null, seeks: boolean, level: number, muted: boolean, video: { preset: string, values: import('./video.js').Values, picked: string | null, shape: boolean }, zoom?: number, zoomed: boolean, canZoomOut?: boolean, canZoomIn?: boolean, full: boolean, canFill: boolean, order: string, view?: string, guides: boolean, touches: boolean, opening?: boolean, touchLevel: number, lyrics: boolean | null, folders: boolean, comics?: boolean, covers?: import('./volume/soft.js').Cover | null, cream?: boolean, medium?: import('./order.js').Medium, collection?: string | null, tastes?: { light: number, sound: number }, text?: import('./reader/text-tastes.js').TextTastes, worn?: import('./uses.js').Worn, side?: import('./reading-side.js').Side, reports: boolean, guide?: boolean, language: string, speaks?: boolean, shuffle?: string | null, picks?: boolean, media?: string[], moves?: 'comics' | 'books' | null, unopened?: number, remote?: boolean }} Now
  * @typedef {'before' | 'play' | 'after' | 'locate' | 'mute' | 'closer' | 'farther' | 'normal' | 'full' | 'guides' | 'folders' | 'touches' | 'lyrics' | 'report' | 'forgetUses' | 'quit' | 'tutorial' | 'surprise' | 'move'} Act
- * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, paper?: (cream: boolean) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, inHand?: () => boolean, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, openingSound?: (on: boolean) => void, left?: () => import('./comics-folders.js').Left[], order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
+ * @typedef {{ act: Record<Act, () => void>, video: { choose: (preset: import('./video.js').Preset | 'auto') => void, set: (key: keyof import('./video.js').Values, value: string | number) => void }, changeView: (direction: number) => void, bind?: (cover: import('./volume/soft.js').Cover) => void, paper?: (cream: boolean) => void, side?: (to: import('./reading-side.js').Side) => void, lyricsFocus: (direction: number) => boolean, lyricsChoose: () => boolean, gamepad: (action: string) => void, camera: (x: number, y: number, dt: number) => void, inHand?: () => boolean, changeMedium?: (by: number) => void, volumeBy?: (by: number) => void, seek: (at: number) => void, volume: (level: number) => void, touchVolume: (level: number) => void, openingSound?: (on: boolean) => void, left?: () => import('./comics-folders.js').Left[], order: (by: string) => void, shuffle?: (to: string) => void, view?: (id: string) => void, show?: (what: string) => void, taste?: (which: 'light' | 'sound', level: number) => void, text?: (change: Partial<import('./reader/text-tastes.js').TextTastes>) => void, skin?: (skin: string) => void, looks?: Record<'look_theme', { now: () => string, set: (to: string) => void }>, wear?: (to: import('./uses.js').Worn) => void, reading?: () => boolean, barred?: () => boolean, placed?: (at: { id: string | null, top: number } | null) => void, idle?: () => boolean, did?: () => void, speak: (language: string) => void, onOpen?: () => void, onPadChange?: (labels: ReturnType<typeof controllerLabels> | null) => void, now: () => Now }} Page
  */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
@@ -276,8 +276,11 @@ export function createMenu(opener, panel, page, settings) {
     else draw()
   })
 
+  /** Whether the button that opened it had the focus of the keys: then it has it again. */
+  let byKeys = false
   function open() {
     if (panel.open) return
+    byKeys = document.activeElement?.matches(':focus-visible') ?? false
     draw()
     content.scrollTop = 0
     panel.showModal()
@@ -369,8 +372,11 @@ export function createMenu(opener, panel, page, settings) {
       page.volumeBy?.(right.volume)
       if (panel.open) draw()
     }
-    // The reader has the rest of the controller while it is there.
-    if (reading) return
+    // The reader has the rest of the controller while it is there. Its bar comes with the button of the menu, and that button again is the menu.
+    if (reading && !dialog) {
+      if (hit(9) && page.barred?.()) open()
+      return
+    }
     if (dialog) {
       const views = (/** @type {number} */ by) => { page.changeView(by); draw() }
       const own = dialog === panel ? { steer, scrolls: () => content, turn: views } : dialog === settings.panel ? settings : null
@@ -421,7 +427,8 @@ export function createMenu(opener, panel, page, settings) {
     accompanied = false
     freshObserver?.disconnect()
     seeking = false
-    if (!opener.matches(':focus-visible')) opener.blur() // the next Space is for the disc
+    const from = document.activeElement
+    if (!byKeys && from instanceof HTMLButtonElement) from.blur() // the next Space is for the disc, and it goes as the rest does, also when Escape closed what a click opened
   })
 
   return {
