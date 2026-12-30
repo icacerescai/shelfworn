@@ -4,13 +4,14 @@
 //
 //   node tools/returns.mjs [--gpu]
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { makeComics } from './comics/made.mjs'
 import { openPhone } from './made-phone.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' } } })
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
-const { page, phone, port, wrong, close } = await openPhone({ gpu: values.gpu, discs: 2, beside: await makeComics() })
+const { page, phone, port, wrong, close } = await openPhone({ gpu: values.gpu, discs: 2, beside: join(await makeComics(), 'Comics', 'Salt Lantern') })
 const until = (/** @type {string} */ what) => page.waitForFunction(what, { timeout: 60000 })
 const run = (/** @type {string} */ what) => page.evaluate(what)
 
@@ -50,7 +51,7 @@ const still = async () => {
 }
 
 try {
-  await page.goto(`http://127.0.0.1:${port}/`)
+  await page.goto(`http://127.0.0.1:${port}/?sharp=0.3`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
   await page.waitForSelector('#done:enabled')
