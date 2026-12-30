@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import process from 'node:process'
 import { openApp, wait } from './comics/app.mjs'
 
-const DISCS = 40
+const DISCS = 28 // twice what is in reach, and more than a telephone keeps on its card
 /** @type {string[]} */
 const bad = []
 for (const where of process.argv[2] ? [process.argv[2]] : ['pc', 'phone']) {
