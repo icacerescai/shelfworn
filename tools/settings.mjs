@@ -376,7 +376,7 @@ const keys = () => over(false, async (page, at) => {
   // By keys alone: the menu, its last row, and down the list.
   await page.keyboard.press('o')
   await wait(200)
-  for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.classList.contains('settings-row'))); i++) await page.keyboard.press(await page.evaluate(() => document.activeElement?.classList.contains('look-btn')) ? 'ArrowRight' : 'ArrowDown') // it is beside light and dark
+  for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.classList.contains('settings-row'))); i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await wait(350)
   assert.deepEqual([(await at.look()).open, (await at.look()).focus], [true, 'general'])
