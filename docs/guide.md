@@ -135,10 +135,10 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | Options / ≡ | Open the menu; in the reader, its bar |
 | L1 R1 / LB RB | Change the view; in *Settings*, the section; while reading, the page |
 | L2 R2 / LT RT | Change between All, Music, Comics and Books; while reading, hurry through the pages |
-| Right stick, up and down | Volume |
-| Right stick, sideways | Turn the case or volume you took out |
+| Right stick, up and down | Volume, with nothing taken out, and in the menu and the readers |
+| Right stick, with a case or volume taken out | Look around it: up, down and sideways |
 
-The rest is in the menu: previous and next track, the lyrics, shuffle and the rest. The size of the picture is in *Settings*, in *Appearance*, and in a reader *Zoom* is a button of its bar. A push of the right stick on a slant does one thing only: the way that wins holds until the stick rests. △ / Y, Create / View and the stick buttons do nothing.
+The rest is in the menu: previous and next track, the lyrics, shuffle and the rest. The size of the picture is in *Settings*, in *Appearance*, and in a reader *Zoom* is a button of its bar. With something taken out the right stick goes both ways at once, faster the further you push, and pushing up looks from above. On the shelf, a push that began sideways does nothing. If you take something out or put it back with the stick still pushed, it waits until the stick is back in the middle. △ / Y, Create / View and the stick buttons do nothing.
 
 ## Your files and your connection
 

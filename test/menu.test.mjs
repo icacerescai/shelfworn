@@ -603,6 +603,7 @@ function asked() {
   /** @type {string[]} */
   const called = []
   let reading = false
+  let held = false
   const state = {
     playing: false, sounds: 'Album · Artist', place: null, seeks: false, level: 0.5, muted: false, video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
     zoom: 1, zoomed: false, full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1, lyrics: false, folders: true, reports: true, language: 'en',
@@ -614,10 +615,11 @@ function asked() {
     changeView: (/** @type {number} */ by) => void called.push(`view ${by}`),
     changeMedium: (/** @type {number} */ by) => void called.push(`medium ${by}`),
     volumeBy: (/** @type {number} */ by) => void called.push(`volume ${by}`),
-    camera: (/** @type {number} */ x) => void called.push(x > 0 ? 'turn right' : 'turn left'),
-    reading: () => reading
+    camera: (/** @type {number} */ x, /** @type {number} */ y) => void called.push(`look ${Math.sign(x)} ${Math.sign(y)}`),
+    reading: () => reading,
+    inHand: () => held
   }
-  return { page, called, read: (/** @type {boolean} */ on) => { reading = on }, since: () => called.splice(0) }
+  return { page, called, read: (/** @type {boolean} */ on) => { reading = on }, hold: (/** @type {boolean} */ on) => { held = on }, since: () => called.splice(0) }
 }
 
 /** @param {(rig: { h: ReturnType<typeof makeHarness>, pads: ReturnType<typeof simulatedPads>, menu: any, settings: any } & ReturnType<typeof asked>) => void} run */
@@ -679,34 +681,47 @@ test('in the menu the shoulders and triggers mean the same, and in Settings the 
   assert.equal(h.window.open, false)
 }))
 
-test('the right stick is the volume everywhere, and sideways it turns what is in the hand', () => withPads(({ pads, h, read, since }) => {
+test('the right stick is the volume, and with something in the hand it looks around it', () => withPads(({ pads, h, read, hold, since }) => {
   const one = pads.pad('Vendor: 054c')
   pads.plug(one)
   pads.step()
   since()
-  const push = (/** @type {number} */ x, /** @type {number} */ y) => {
+  const axes = (/** @type {number} */ x, /** @type {number} */ y) => {
     one.axes = [0, 0, x, y]
     pads.step()
-    const did = since()
-    one.axes = [0, 0, 0, 0]
-    pads.step()
-    since()
+    return since()
+  }
+  const push = (/** @type {number} */ x, /** @type {number} */ y) => {
+    const did = axes(x, y)
+    axes(0, 0)
     return did
   }
-  assert.deepEqual(push(0.3, -0.9), ['volume 1'])
-  assert.deepEqual(push(0, 0.9), ['volume -1'])
-  assert.deepEqual(push(-0.9, 0.3), ['turn left'])
-  pads.press(one, 9)
-  assert.deepEqual(push(0.9, 0), [], 'nothing is turned behind the menu')
   assert.deepEqual(push(0, -0.9), ['volume 1'])
+  assert.deepEqual(push(0.9, 0), [], 'nothing on the shelf to look at')
+  hold(true)
+  assert.deepEqual(push(0, -0.9), ['look 0 -1'], 'up and down it looks, and the volume stays')
+  assert.deepEqual(push(0.9, 0), ['look 1 0'])
+  assert.deepEqual(push(-0.7, 0.7), ['look -1 1'], 'both at once')
+  pads.press(one, 9)
+  assert.deepEqual(push(0, -0.9), ['volume 1'], 'in the menu it is the volume, as before')
+  assert.deepEqual(push(0.9, 0), [])
   pads.press(one, 9)
   assert.equal(h.panel.open, false)
   read(true)
   since()
-  assert.deepEqual(push(0, -0.9), ['volume 1'], 'while reading too')
-  assert.deepEqual(push(0.9, 0), [])
-  for (const i of [0, 1, 2, 4, 5, 6, 7, 9, 12]) pads.press(one, i)
-  assert.deepEqual(since(), [], 'the buttons are the reader’s')
+  assert.deepEqual(push(0, -0.9), ['volume 1'], 'and while reading')
+  read(false)
+  // Put back with the stick pushed, and taken out with it pushed: nothing until it has been to the middle.
+  assert.deepEqual(axes(0, -0.9), ['look 0 -1'])
+  hold(false)
+  assert.deepEqual(axes(0, -0.9), [])
+  assert.deepEqual(axes(0, 0), [])
+  assert.deepEqual(axes(0, -0.9), ['volume 1'])
+  hold(true)
+  assert.deepEqual(axes(0, -0.9), [])
+  assert.deepEqual(axes(0.9, 0), [])
+  assert.deepEqual(axes(0, 0), [])
+  assert.deepEqual(axes(0.9, 0), ['look 1 0'])
 }))
 
 test('a pad that says it is not the standard one moves no volume with what may be a trigger', () => withPads(({ pads, since }) => {

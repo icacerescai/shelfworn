@@ -56,17 +56,48 @@ test('a trigger that rests half way presses once', () => {
   assert.deepEqual(hits(createPresses().read(pad([6]))), [6])
 })
 
-test('the right stick turns or sets the volume, never both, until it rests', () => {
+const still = { x: 0, y: 0, volume: 0 }
+
+test('on the shelf the right stick is the volume, and a push that began sideways is not', () => {
   const stick = createRightStick()
-  assert.deepEqual(stick.read(0.1, -0.1, 0), { turn: 0, volume: 0 })
-  assert.deepEqual(stick.read(0.1, -0.9, 10), { turn: 0, volume: 1 }, 'up is louder')
-  assert.deepEqual(stick.read(0.9, -0.3, 20), { turn: 0, volume: 0 }, 'gone sideways without resting: still the volume’s')
-  assert.deepEqual(stick.read(0, 0, 30), { turn: 0, volume: 0 })
-  const turned = stick.read(0.9, 0.5, 40)
-  assert.ok(turned.turn > 0.5 && turned.volume === 0, 'sideways turns')
-  assert.equal(stick.read(0.2, -0.95, 50).volume, 0, 'gone up without resting: still the turn’s')
-  assert.equal(stick.read(0, 0, 60).turn, 0)
-  assert.equal(stick.read(0, 0.9, 70).volume, -1, 'down is quieter')
+  assert.deepEqual(stick.read(0.1, -0.1, 0), still)
+  assert.deepEqual(stick.read(0.1, -0.9, 10), { x: 0, y: 0, volume: 1 }, 'up is louder')
+  assert.deepEqual(stick.read(0, 0, 20), still)
+  assert.deepEqual(stick.read(0.9, 0.3, 30), still, 'sideways does nothing')
+  assert.deepEqual(stick.read(0.2, -0.95, 40), still, 'gone up without resting: not the volume')
+  assert.deepEqual(stick.read(0, 0, 50), still)
+  assert.equal(stick.read(0, 0.9, 60).volume, -1, 'down is quieter')
+})
+
+test('with something in the hand it looks around, both ways at once and faster the further it is pushed', () => {
+  const stick = createRightStick()
+  const at = (/** @type {number} */ x, /** @type {number} */ y) => stick.read(x, y, 0, true)
+  assert.deepEqual(at(0.3, 0.1), still, 'not yet a push')
+  const half = at(0.5, -0.5)
+  assert.ok(half.x > 0 && half.y < 0 && half.volume === 0, `${JSON.stringify(half)}`)
+  const full = at(0.71, -0.71)
+  assert.ok(full.x > half.x && full.y < half.y)
+  assert.ok(Math.hypot(full.x, full.y) <= 1.0001)
+  assert.ok(Math.hypot(at(1, -1).x, at(1, -1).y) <= 1.0001, 'a square gate goes no faster aslant')
+  const up = at(0, -0.9)
+  assert.ok(up.x === 0 && up.y < 0 && up.volume === 0, 'up and down is not the volume')
+  assert.deepEqual(at(0.1, 0.2), still, 'at rest again')
+})
+
+test('what the stick does changes only once it has come back to the middle', () => {
+  const stick = createRightStick()
+  assert.equal(stick.read(0, -0.9, 0).volume, 1)
+  // Something is taken out with the stick still pushed: it neither looks nor goes on as the volume.
+  assert.deepEqual([stick.read(0, -0.9, 500, true), stick.read(0.9, 0, 600, true), stick.read(0.35, 0, 700, true)], [still, still, still])
+  assert.deepEqual(stick.read(0, 0, 800, true), still)
+  assert.ok(stick.read(0.9, 0, 900, true).x > 0)
+  // And put back the same way.
+  assert.deepEqual([stick.read(0.9, 0, 1000), stick.read(0, -0.9, 2000)], [still, still])
+  assert.deepEqual(stick.read(0, 0, 2100), still)
+  assert.equal(stick.read(0, -0.9, 2200).volume, 1)
+  // Taken and put back with the stick at rest, there is nothing to wait for.
+  stick.read(0, 0, 2300)
+  assert.ok(stick.read(0, -0.9, 2400, true).y < 0)
 })
 
 test('a right stick held up or down goes on by steps, as the D-pad does', () => {
@@ -76,15 +107,17 @@ test('a right stick held up or down goes on by steps, as the D-pad does', () => 
   assert.equal(at(490, -0.45), 0)
   assert.equal(at(500), 0, 'a tremble at the edge is not another push')
   assert.equal(at(510, 0.9), -1, 'the other way at once is another push')
-  stick.reset()
-  assert.equal(at(520), 1)
+  assert.equal(at(520), 1, 'and back again')
 })
 
 test('a right stick that no longer comes back to its middle still does both of its things', () => {
   const stick = createRightStick()
-  assert.ok(stick.read(0.9, 0, 0).turn > 0)
-  assert.equal(stick.read(0.24, 0, 10).turn, 0, 'it rests a little off the middle')
+  assert.deepEqual(stick.read(0.9, 0, 0), still)
+  assert.deepEqual(stick.read(0.24, 0, 10), still, 'it rests a little off the middle')
   assert.equal(stick.read(0.24, -0.9, 20).volume, 1)
+  stick.read(0, 0, 30, true)
+  assert.ok(stick.read(0.9, 0, 40, true).x > 0)
+  assert.deepEqual(stick.read(0.24, 0, 50, true), still, 'and nothing creeps')
 })
 
 test('a direction held as something opens does nothing there until it is let go', () => {

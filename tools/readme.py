@@ -951,19 +951,19 @@ PAD = {'en': {'options': ('Options', ['Open the menu']),
               'l2': ('L2', ['Before: music,', 'comics, books']), 'r2': ('R2', ['Next: music,', 'comics, books']),
               'l1': ('L1', ['Previous view', 'or section']), 'r1': ('R1', ['Next view', 'or section']),
               'dpad': ('D-pad', ['Move: discs,', 'tracks, lyrics']), 'ls': ('Left stick', ['Move']),
-              'rs': ('Right stick', ['↑↓ volume', '←→ turn the case']), 'cross': 'Choose', 'circle': 'Back', 'square': 'Play or pause'},
+              'rs': ('Right stick', ['Shelf: volume', 'In hand: look']), 'cross': 'Choose', 'circle': 'Back', 'square': 'Play or pause'},
        'es': {'options': ('Options', ['Abrir el menú']),
               'l2': ('L2', ['Antes: música,', 'cómics, libros']), 'r2': ('R2', ['Luego: música,', 'cómics, libros']),
               'l1': ('L1', ['Vista anterior', 'o sección']), 'r1': ('R1', ['Vista siguiente', 'o sección']),
               'dpad': ('Cruceta', ['Moverse: discos,', 'temas y letra']), 'ls': ('Palanca izq.', ['Moverse']),
-              'rs': ('Palanca der.', ['↑↓ volumen', '←→ girar la caja']), 'cross': 'Elegir', 'circle': 'Volver', 'square': 'Reproducir/pausar'}}
+              'rs': ('Palanca der.', ['Estante: volumen', 'En mano: mirar']), 'cross': 'Elegir', 'circle': 'Volver', 'square': 'Reproducir/pausar'}}
 PS = {'cross': 'M-5.5-5.5L5.5 5.5M5.5-5.5L-5.5 5.5', 'circle': 'M-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0', 'square': 'M-5.5-5.5h11v11h-11z', 'triangle': 'M0-6.6L6.6 5H-6.6z'}
 
 
 def pad(theme, lang):
     s = PAD[lang]
-    p = Picture(760, 450, 16, .3, {'en': 'A gamepad and what its buttons do: Options opens the menu, L1 and R1 change the view or the section, L2 and R2 change between all, music, comics and books, the D-pad and the left stick move, the face buttons choose, go back, and play or pause, and the right stick is the volume, or sideways turns the case.',
-                                   'es': 'Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian entre todo, música, cómics y libros, la cruceta y la palanca izquierda mueven, los botones de la derecha eligen, vuelven y reproducen o pausan, y la palanca derecha es el volumen, o a los lados gira la caja.'}[lang], theme)
+    p = Picture(760, 450, 16, .3, {'en': 'A gamepad and what its buttons do: Options opens the menu, L1 and R1 change the view or the section, L2 and R2 change between all, music, comics and books, the D-pad and the left stick move, the face buttons choose, go back, and play or pause, and the right stick is the volume on the shelf, and looks around what is in the hand.',
+                                   'es': 'Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian entre todo, música, cómics y libros, la cruceta y la palanca izquierda mueven, los botones de la derecha eligen, vuelven y reproducen o pausan, y la palanca derecha es el volumen en el estante, y mira alrededor de lo que tenés en la mano.'}[lang], theme)
     ink, soft, pink, line, paper = (p.c[k] for k in ('ink', 'soft', 'pink', 'line', 'paper'))
     sc, ox, oy = .85, 380, 226
 
