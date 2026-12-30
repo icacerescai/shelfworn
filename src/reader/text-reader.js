@@ -362,10 +362,10 @@ export function openTextReader({
     if (dark) {
       const warmLift = Math.round(mode.light * 10)
       // Ash as the night round it, and a little lighter: it lies on it.
-      const bg = `rgb(${71 + warmLift}, ${63 + Math.round(warmLift * 0.7)}, ${64 + Math.round(warmLift * 0.4)})`
+      const bg = `rgb(${64 + warmLift}, ${57 + Math.round(warmLift * 0.7)}, ${58 + Math.round(warmLift * 0.4)})`
       sheet.style.backgroundColor = bg
       flow.style.backgroundColor = bg
-      edgeL.style.backgroundColor = `rgb(${81 + warmLift}, ${72 + Math.round(warmLift * 0.7)}, ${72 + Math.round(warmLift * 0.4)})`
+      edgeL.style.backgroundColor = `rgb(${74 + warmLift}, ${66 + Math.round(warmLift * 0.7)}, ${66 + Math.round(warmLift * 0.4)})`
       edgeR.style.backgroundColor = edgeL.style.backgroundColor
       sheet.style.color = `rgb(${222 - Math.round(mode.light * 8)}, ${214 - Math.round(mode.light * 10)}, ${198 - Math.round(mode.light * 14)})`
       return

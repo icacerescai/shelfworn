@@ -14,7 +14,7 @@
   --page: #3b3435; --night: #3b3435; --cream: #f5ebdd; --bright: #fff; --ash: #cfc6bc; --pink: #e0568f;
   --ink: 245 235 221; --pure: 255 255 255; --rim: #7e7272; /* what is read, as lines and washes */
   --panel: 74 66 66; --veil: 29 26 26; --thin: 0.9; /* what is under it, and how much of what is behind shows through, against dark */
-  --flat: #4a4242; --ash-flat: #cfc6bc; /* a window with nothing seen through it */
+  --flat: #4a4242; --ash-flat: #cfc6bc; --wash: rgb(59 52 53 / 0.5); /* a window with nothing seen through it, and a card in it: a shade darker, by night as by day */
   --halo: 40 35 36; --shade: 0 0 0; --deep: 1; /* round the letters, and under what floats */
 }
 /* White plastic after years in the sun, and above, by night, black plastic after as many: ash. The step from page to panel is the same. Dark letters on light are drawn thinner than light ones on dark: a little more weight makes up for it. */
@@ -23,14 +23,14 @@
   --page: #e6d6ab; --night: #f2e8cb; --cream: #1c1722; --bright: #1c1722; --ash: #4d4146;
   --ink: 28 23 34; --pure: 28 23 34; --rim: #c9b683;
   --panel: 242 232 203; --veil: 242 232 203; --thin: 0.3;
-  --flat: #f2e8cb; --ash-flat: #4d4146;
+  --flat: #f2e8cb; --ash-flat: #4d4146; --wash: rgb(28 23 34 / 0.055);
   --halo: 242 232 203; --shade: 92 62 20; --deep: 0.55;
 }
 /* end of theme */
 :root { --ui: clamp(0.8rem, 1.39vh, 1.15rem); --text: clamp(0.93rem, 1.82vh, 1.45rem); --letters: "Schibsted Grotesk", system-ui, sans-serif; }
 /* The shapes, and there are no more: docs/look.md. What is pressed is a pill, a panel is a sheet, what goes together in one is a card, and a key
    or a tick has the corner of its letters. `--hit`: the least a finger is given. */
-:root, .on-card { --pill: 99px; --sheet: 28px; --card: 20px; --key: 0.35em; --wash: rgb(var(--ink) / 0.055); --line: rgb(var(--ink) / 0.16); --hit: 0px; }
+:root, .on-card { --pill: 99px; --sheet: 28px; --card: 20px; --key: 0.35em; --line: rgb(var(--ink) / 0.16); --hit: 0px; }
 @media (pointer: coarse) { :root { --hit: 48px; --text: 15px; } }
 /* The thin line round what floats: of the page's own colour, by night as by day. */
 :root, .on-card { --edge: inset 0 0 0 1px var(--rim); }
