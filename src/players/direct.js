@@ -195,8 +195,8 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
   }
 
   let held = false
-  function release(still = false) {
-    if (held) out?.node.port.postMessage({ session, release: true, still })
+  function release(still = false, /** @type {number} */ rate = NaN) {
+    if (held) out?.node.port.postMessage({ session, release: true, still, rate })
     held = false
   }
 

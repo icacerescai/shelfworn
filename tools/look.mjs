@@ -250,6 +250,10 @@ async function around(way) {
           await look('settings-appearance-fine')
         }
         if (section === 'general') {
+          await page.$eval('#settings [data-set="unopened"]', (e) => /** @type {HTMLElement} */ (e).click())
+          await wait(250)
+          await look('settings-general-unopened')
+          await to('general')
           await page.$eval('#settings [data-set="forgetUses"]', (e) => /** @type {HTMLElement} */ (e).click())
           await page.waitForSelector('#forget-uses[open]')
           await look('settings-general-forget')

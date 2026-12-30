@@ -49,13 +49,13 @@ try {
       const worst = await page.evaluate(() => {
         const pages = /** @type {HTMLElement} */ (document.querySelector('#settings .set-pages'))
         const right = Math.min(pages.getBoundingClientRect().right, innerWidth)
-        const all = [...pages.querySelectorAll('.set-own.pad, .set-own.keys')].flatMap((list) => [...list.querySelectorAll('dt, dd, kbd')]).filter((e) => e.getClientRects().length)
+        const all = [...pages.querySelectorAll('.set-own.pad, .set-own.keys')].flatMap((list) => [...list.querySelectorAll('dt, dd, small, kbd')]).filter((e) => e.getClientRects().length)
         const past = all.map((e) => e.getBoundingClientRect().right - right).filter((over) => over > 0.5)
         // The buttons of a line do not run into what they do.
         const over = all.filter((e) => e.matches('dt') && [...e.children].some((k) => k.getBoundingClientRect().right > /** @type {Element} */ (e.nextElementSibling).getBoundingClientRect().left)).map((e) => e.textContent)
-        // Of the words, and not of their place, which is as tall as the buttons beside it.
-        const tall = (/** @type {Element} */ e) => { const words = document.createRange(); words.selectNodeContents(e); return words.getBoundingClientRect().height }
-        const long = all.filter((e) => e.matches('dd') && tall(e) > parseFloat(getComputedStyle(e).fontSize) * 3).map((e) => e.textContent)
+        // Of the words, and not of their place, which is as tall as the buttons beside it; what it does, and when, each on its own.
+        const tall = (/** @type {Element} */ e) => { const words = document.createRange(); words.selectNodeContents(e); const when = e.querySelector('small'); if (when) words.setEndBefore(when); return words.getBoundingClientRect().height }
+        const long = all.filter((e) => e.matches('dd, small') && tall(e) > parseFloat(getComputedStyle(e).fontSize) * 3).map((e) => e.textContent)
         pages.scrollTop = pages.scrollHeight
         const end = Math.abs(pages.scrollHeight - pages.clientHeight - pages.scrollTop) < 2
         return { past: Math.max(0, ...past), scroll: pages.scrollWidth - pages.clientWidth, over, long, end }

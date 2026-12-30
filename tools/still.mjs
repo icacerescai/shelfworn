@@ -43,7 +43,7 @@ try {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4)
       gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-      if (!pixels.some((v, i) => i % 4 < 3 && v > 25)) empty++
+      if (!pixels.some((v, i) => i % 4 < 3 && v > 40)) empty++
     })
     cds.freeze(false)
     /** A short movement, in which picture number `at` says that the card can do more. @param {number} at */

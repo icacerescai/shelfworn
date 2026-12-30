@@ -886,7 +886,7 @@ uniform vec3 uZoom;      // how much closer, and how far the picture has moved
 uniform vec2 uPart;      // how much of uSharp has the picture, from its first corner
 uniform vec2 uLast;      // and the middle of its last pixel
 uniform float uBehind;   // whether there is something behind the cases, and not black
-uniform vec3 uGround;    // what the picture goes into, when the page is light
+uniform vec3 uGround;    // the page's own colour, which the picture goes into
 ${GRAIN}
 vec3 toScreen(vec3 c) {
   vec3 rolled = 0.75 + 0.25 * (1.0 - exp(-(c - 0.75) * 2.2));
@@ -908,17 +908,20 @@ void main() {
   vec2 whole = uZoom.x < 1.0 ? vUv * 2.0 - 1.0 : (vUv * 2.0 - 1.0 - uZoom.yz) / uZoom.x;
   float d = length(whole * vec2(0.80, 1.0));
   float mist = uMist * smoothstep(0.86, 1.22, d);
-  // Mostly inside the case's own outline: the room around it stays black.
-  soft *= mix(0.3, 1.0, smoothstep(0.0, 0.02, dot(sharp, vec3(0.333))));
-  // The milk is the plastic's: what is behind, darker than any case, has none.
-  float cover = smoothstep(0.045 * uBehind, 0.05 + 0.06 * uBehind, dot(soft, vec3(0.333)));
-  vec3 col = mix(sharp, soft, mist);
+  // Mostly inside the case's own outline: the room around it stays as it is.
 #ifdef LIGHT
-  col = mix(uGround, col, uFade);
+  vec3 none = vec3(0.0);
 #else
-  col = mix(col, col * 0.85 + 0.05, mist * cover);
-  col *= uFade;
+  vec3 none = uGround;
 #endif
+  soft = none + (soft - none) * mix(0.3, 1.0, smoothstep(0.0, 0.02, dot(max(sharp - none, 0.0), vec3(0.333))));
+  // The milk is the plastic's: what is behind, darker than any case, has none.
+  float cover = smoothstep(0.045 * uBehind, 0.05 + 0.06 * uBehind, dot(max(soft - none, 0.0), vec3(0.333)));
+  vec3 col = mix(sharp, soft, mist);
+#ifndef LIGHT
+  col = mix(col, col * 0.85 + 0.05, mist * cover);
+#endif
+  col = mix(uGround, col, uFade);
   vec2 q = (whole * 0.5 + 0.5 - vec2(0.5, 0.54)) / vec2(0.42, 0.36);
 #ifndef LIGHT
   col += vec3(0.00004, 0.00010, 0.0017) * exp(-dot(q, q) * 1.6);

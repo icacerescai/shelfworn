@@ -32,6 +32,13 @@ export function folderSays(words, { closed = 0, others, broken, cloud, protected
   ].filter(Boolean).join(' ')
 }
 
+/** @typedef {{ why: 'broken' | 'others' | 'protected' | 'tooLarge' | 'cloud', names: string[], more: number }} Left files that could not be opened, by why: those that are named, and how many more there are */
+/** What could not be opened of all the folders together. @param {Status['folders']} folders @returns {Left[]} */
+export const leftOut = (folders) => /** @type {const} */ (['broken', 'others', 'protected', 'tooLarge', 'cloud']).map((why) => {
+  const names = folders.flatMap(({ left = [] }) => left.filter((one) => one.why === why).map(({ name }) => name))
+  return { why, names, more: Math.max(0, folders.reduce((n, folder) => n + (folder[why] ?? 0), 0) - names.length) }
+}).filter(({ names, more }) => names.length + more > 0)
+
 /** @param {Words} words @param {{ discs?: number, comics?: number, books?: number }} n what there is none of is not said */
 export const countsSay = (words, { discs = 0, comics = 0, books = 0 }) =>
   /** @type {const} */ ([[discs, 'one_disc', 'discs'], [comics, 'one_comic', 'n_comics'], [books, 'one_book', 'n_books']])

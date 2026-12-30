@@ -34,11 +34,33 @@ export function createSettings(panel, page) {
     // Another question, the menu, the tutorial, the drawing of the start, a case in the hand.
     return document.querySelector('dialog[open], #tutorial:not([hidden]), #signature') || !page.idle?.() ? 'other' : null
   } })
-  const [gestures, buttons, keys] = [make('div', 'keys'), make('div', 'keys'), make('div', 'keys')]
+  const [gestures, buttons, keys, files] = [make('div'), make('div', 'keys'), make('div'), make('div')]
   /** A telephone does not say that it has a keyboard: it has one once a key is pressed that no remote has. */
   let typed = false
+  /** What was said of the files last, so that a list that is being read is not made again. */
+  let saidLeft = /** @type {[object | null, string]} */ ([null, ''])
+  /** The files that could not be opened: why, and which they are. */
+  function drawLeft() {
+    const all = page.left?.() ?? []
+    const says = JSON.stringify(all)
+    if (words === saidLeft[0] && says === saidLeft[1]) return
+    saidLeft = [words, says]
+    files.replaceChildren(...all.map(({ why, names, more }) => {
+      const lines = names.map((name) => {
+        const cut = name.lastIndexOf('/')
+        const [file, where] = [make('span', 'row-title'), make('span', 'row-sub')]
+        say(file, name.slice(cut + 1))
+        say(where, name.slice(0, Math.max(0, cut)).replaceAll('/', ' / '))
+        return make('li', 'set-row', make('span', 'row-text', file, ...(cut > 0 ? [where] : [])))
+      })
+      const [title, rest] = [make('h3', 'set-title'), make('li', 'set-says')]
+      say(title, words[`left_${why}`])
+      say(rest, (names.length ? words.and_more : words.left_files).replace('{n}', String(more)))
+      return make('section', '', title, make('ul', 'set-group', ...lines, ...(more ? [rest] : [])))
+    }))
+  }
   /** What draws itself. @type {Record<string, { nodes: HTMLElement[], draw?: () => void }>} */
-  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: () => buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : [])) }, keys: { nodes: [keys] }, updates: { nodes: updates.rows, draw: updates.draw } }
+  const own = { gestures: { nodes: [gestures] }, pad: { nodes: [buttons], draw: () => buttons.replaceChildren(...(pad ? [padGroup(pad.buttons, words)] : [])) }, keys: { nodes: [keys] }, left: { nodes: [files], draw: drawLeft }, updates: { nodes: updates.rows, draw: updates.draw } }
 
   const mouse = matchMedia('(pointer: fine)')
   /** @returns {At} */
@@ -92,11 +114,13 @@ export function createSettings(panel, page) {
         } }
       }
       case 'switch': {
-        const e = tells(make('button', 'set-row set-switch', text.e, make('span', 'switch')))
+        const e = make('button', 'set-row set-switch', text.e, make('span', 'switch'))
+        tells(e)
         e.setAttribute('role', 'switch')
         e.addEventListener('click', () => ask((at) => row.set(at, !row.value(at))))
         return { e, draw(at) {
           text.draw(at)
+          setDisabled(e, Boolean(row.off?.(at)))
           mark(e, 'aria-checked', String(row.value(at)))
         } }
       }
@@ -157,7 +181,7 @@ export function createSettings(panel, page) {
       case 'page': {
         const e = make('button', 'set-row', text.e, icon('chevR'))
         e.addEventListener('click', () => go(row.id, 'in'))
-        place(row.id, [{ rows: row.rows }], row.name, section, e)
+        place(row.id, [{ rows: row.rows }], row.title ?? row.name, section, e)
         return { e, draw: text.draw }
       }
       case 'text': return { e: make('p', 'set-says', text.e), draw: text.draw }
@@ -323,6 +347,12 @@ export function createSettings(panel, page) {
     go(to.id, null)
     ;(narrow.matches ? back : to.e).focus({ preventScroll: true })
   }
+  /** @param {1 | -1} by @returns {boolean} whether there was more of it that way */
+  const roll = (by) => {
+    const was = pages.scrollTop
+    pages.scrollTop += by * pages.clientHeight * 0.4
+    return pages.scrollTop !== was
+  }
   /** @param {'up' | 'down' | 'left' | 'right'} way @returns {boolean} whether there was anything that way */
   function steer(way) {
     const focused = document.activeElement
@@ -335,15 +365,16 @@ export function createSettings(panel, page) {
       const [box, seen] = [/** @type {Element} */ (focused).getBoundingClientRect(), pages.getBoundingClientRect()]
       if (way === 'up' && box.bottom <= seen.top) return false
       // Left and right stay in the row; up and down go from one to the next, none passed by.
-      const rows = /** @type {HTMLElement[]} */ ([...pages.querySelectorAll('[data-set]')]).filter((e) => e.matches('button, a') || e.querySelector('button:not([disabled]), input:not([disabled])'))
+      const rows = /** @type {HTMLElement[]} */ ([...pages.querySelectorAll('[data-set]')]).filter((e) => e.matches('button:not([disabled]), a') || e.querySelector('button:not([disabled]), input:not([disabled])'))
       if (steerParts(rows, way)) return true
       if (way === 'left' && !narrow.matches) return /** @type {{ e: HTMLElement }} */ (items.find(({ e }) => e.getAttribute('aria-current') === 'page')).e.focus(), true
       if (way !== 'up' || pages.scrollTop > 0) return false
       ;(back.hidden ? close : back).focus()
       return true
     }
-    // From what is over them, down goes to the rows, and to the two of the top between them.
-    if (way === 'down') return focusNext(pages, 'down')
+    // From what is over them, down goes to the rows, and to the two of the top between them. A page that is only read rolls.
+    if (way === 'down') return focusNext(pages, 'down') || roll(1)
+    if (way === 'up' && roll(-1)) return true
     const top = [back, close].filter((e) => !e.hidden && e !== focused)
     if (way === 'up' || !top.length) return false
     top[0].focus()
@@ -395,7 +426,7 @@ export function createSettings(panel, page) {
     /** @param {import('./menu.js').Words} to */
     speak(to) {
       words = to
-      gestures.replaceChildren(gestureList(GESTURES, words))
+      gestures.replaceChildren(...gestureList(GESTURES, words))
       keys.replaceChildren(...keyGroups(HELP_KEYS, words))
       mark(list, 'aria-label', to.settings)
       draw()
