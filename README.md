@@ -25,7 +25,7 @@ Choose one folder, and Shelfworn finds what is in it. It reads your files withou
 ## What you can do on the 3D shelf
 
 - **Handle each CD case.** Turn it to read its spine, open it, and choose a track or drag round the disc to move through the song.
-- **Read the lyrics beside the case.** The line being sung is lit. They come from your files.
+- **Read the lyrics beside the case.** The line being sung is lit. The words come from your files.
 - **Read in either direction.** Comics and manga go left to right or right to left, and you turn their pages.
 - **Use what you have at hand.** It works with a keyboard, a mouse, a touch screen or a gamepad.
 
