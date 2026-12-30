@@ -107,10 +107,12 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   })
   /** What the telephone has over each side, in pixels of the page. */
   let clear = { left: 0, top: 0, right: 0, bottom: 0 }
+  /** The same in pixels of the canvas, with the bar or a question if one is over more of it. @param {number} [bottom] */
+  const over = (bottom = clear.bottom) => ({ left: clear.left * dots, top: clear.top * dots, right: clear.right * dots, bottom: bottom * dots })
   const closer = createCloser(() => {
     const low = bar.shown() ? bar.root : asks
     const bottom = low ? Math.max(clear.bottom, height - low.offsetTop) : clear.bottom
-    return { width: canvas.width, height: canvas.height, page: bounds(), over: { left: clear.left * dots, top: clear.top * dots, right: clear.right * dots, bottom: bottom * dots } }
+    return { width: canvas.width, height: canvas.height, page: bounds(), over: over(bottom) }
   })
 
   const now = () => openings[stack.place()]
@@ -122,15 +124,17 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const m = bookMetrics()
     return Math.min(two ? EDGE : SLIVER, (m.thickness / m.width) * (two ? OPEN_TWO : OPEN_ONE))
   }
-  /** The room there is for a page, in pixels of the canvas, and for a drawing over two. */
+  /** The room there is for a page, in pixels of the canvas, and for a drawing over two: what the telephone has nothing over. The bar comes and goes, and the page stays as it is. */
   function room() {
     const stack = stackRatio()
+    const { left, top, right, bottom } = over()
+    const [free, high] = [canvas.width - left - right, Math.floor(canvas.height - top - bottom)]
     if (!two) {
-      const alone = /** @type {[number, number]} */ ([Math.round(canvas.width * (1 - stack)), canvas.height])
+      const alone = /** @type {[number, number]} */ ([Math.round(free * (1 - stack)), high])
       return { one: alone, double: alone }
     }
-    const half = Math.floor(canvas.width / 2 / (1 + stack))
-    const tall = Math.round(canvas.height * AIR)
+    const half = Math.floor(free / 2 / (1 + stack))
+    const tall = Math.min(Math.round(canvas.height * AIR), high)
     return { one: /** @type {[number, number]} */ ([half, tall]), double: /** @type {[number, number]} */ ([half * 2, tall]) }
   }
   /** How large a page is seen. @param {number} n */
@@ -154,6 +158,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     }
     return { w, h }
   }
+  /** Where something so long begins: in the middle of the screen, or as near it as what is over the sides lets it. @param {number} long @param {number} all @param {number} before @param {number} after */
+  const begins = (long, all, before, after) => Math.max(before, Math.min(all - after - long, (all - long) / 2))
   /** Where the book is and how large. Between two openings whose pages are not as large, it goes from one to the other as the page does. */
   function layout() {
     const turned = stack.turned()
@@ -161,12 +167,15 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const [from, to, part] = [openings[i], openings[Math.min(openings.length - 1, i + 1)], turned - i]
     const [a, b] = [paperOf(from), paperOf(to)]
     const [w, h] = /** @type {const} */ (['w', 'h']).map((side) => Math.round(a[side] + (b[side] - a[side]) * part))
-    const top = Math.round((canvas.height - h) / 2)
-    if (!two) return { width: w, height: h, top, spine: Math.round((canvas.width - way * (w + stackRatio() * w)) / 2) }
+    const sides = over()
+    const top = Math.round(begins(h, canvas.height, sides.top, sides.bottom))
+    const long = (two ? 2 : 1) * w * (1 + stackRatio())
+    const middle = begins(long, canvas.width, sides.left, sides.right) + long / 2
+    if (!two) return { width: w, height: h, top, spine: Math.round(middle - (way * long) / 2) }
     // A cover by itself is in the middle of the screen, and the book moves aside as it opens.
     const aside = (/** @type {Opening | undefined} */ o, /** @type {number} */ i) => (!o ? 0 : i === 0 && o.before === null ? -0.5 : i === openings.length - 1 && o.after === null ? 0.5 : 0)
     const shift = aside(from, i) * (1 - part) + aside(to, i + 1) * part
-    return { width: w, height: h, top, spine: Math.round(canvas.width / 2 + way * shift * w) }
+    return { width: w, height: h, top, spine: Math.round(middle + way * shift * w) }
   }
   /** @typedef {import('./book.js').Opening} Opening */
   /** The pages as they lie, in pixels from the corner of the canvas. */
@@ -337,10 +346,16 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     const box = root.getBoundingClientRect()
     if (!box.width || !box.height) return
     const { paddingLeft, paddingTop, paddingRight, paddingBottom } = getComputedStyle(root)
+    const had = Object.values(clear).join()
     clear = { left: parseFloat(paddingLeft), top: parseFloat(paddingTop), right: parseFloat(paddingRight), bottom: parseFloat(paddingBottom) }
     settled()
     const density = Math.min(3, devicePixelRatio || 1)
-    if (box.width === width && box.height === height && density === dots) return
+    if (box.width === width && box.height === height && density === dots) {
+      if (Object.values(clear).join() === had) return
+      // As large as it was, with more or less over it: the same pages, in the room there is now.
+      want()
+      return wake()
+    }
     ;[width, height, dots] = [box.width, box.height, density]
     const was = firstOf(now())
     // It may still have the size it had for the last book, and to be given one is to be made again.
