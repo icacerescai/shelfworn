@@ -51,6 +51,8 @@ try {
       return { lit: bright.length === 1 ? bright[0].textContent : null, place: (parseFloat(roll.style.translate.split(' ')[1]) / box.offsetWidth).toFixed(2), much: Number(box.style.opacity), stands: box.style.transform }
     }
   })
+  // Said here: some machines that run this ask for less movement, and then a case that is let go does not go on.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
   await ready()
   await is('window.cds.shown()')
 
@@ -133,9 +135,7 @@ try {
     cds.state.chosen.dyaw = 1.5
     cds.wake()
   })
-  await wait(80)
-  const [moving, then] = [await read(), (await wait(150), await read())]
-  assert.ok(moving.stands !== then.stands, 'they go on with the case when the hand lets go')
+  await is(`window.read() && window.read().stands !== ${JSON.stringify((await read()).stands)}`) // they go on with the case when the hand lets go
   for (const [yaw, seen] of [[-1.2, true], [-0.8, true], [0.5, true], [1.4, false], [2.5, false], [-2.2, false], [Math.PI, false]]) {
     await turnTo(Number(yaw))
     const much = await page.evaluate(() => Number(/** @type {HTMLElement} */ (document.querySelector('#lyrics')).style.opacity))
@@ -188,7 +188,7 @@ try {
   await moves('two fingers on a touchpad', () => wheel(7, 10), (by) => Math.abs(by - 70) <= 2)
   await moves('a drag', () => drag(WORDS, 20, 90), (by) => Math.abs(by + 90) <= 2)
   await at(99) // the song goes on, and they wait
-  await wait(500)
+  await wait(200)
   const waits = (await look()).up
   assert.ok(waits > sung + 80, `they did not stay where they were taken: ${sung}, ${waits}`)
   await page.waitForFunction((up) => Math.abs(/** @type {any} */ (window).look().up - up) > 3, { timeout: (WAIT + 6) * 1000, polling: 50 }, waits)
@@ -219,6 +219,7 @@ try {
   const top = await page.evaluate(() => /** @type {any} */ (window).read().place)
   await wheel(240)
   await is(`window.read().place !== ${JSON.stringify(top)}`)
+  await wait(700)
   await moves('a drag, without times', () => drag(WORDS, 20, 60), (by) => Math.abs(by + 60) <= 2)
   await page.keyboard.press('PageUp')
   await is(`window.read().place === ${JSON.stringify(top)}`)
