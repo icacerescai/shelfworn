@@ -365,6 +365,7 @@ class MainActivity : ComponentActivity() {
             .put("trackId", song?.mediaId ?: JSONObject.NULL).put("at", held?.seconds ?: ((c?.currentPosition ?: 0L) / 1000.0))
             .put("of", of)
     }
+    internal var readsFor = 10 * 60_000L
     private var lineVersion = 0
     private var playVersion = 0
     private fun onMessage(message: WebMessageCompat, proxy: JavaScriptReplyProxy) {
