@@ -76,7 +76,7 @@ test('a section with nothing real in it does not appear', () => {
     const at = { ...pretend().at(), fingers, keyboard }
     assert.deepEqual([row('gestures').shown(at), row('keys').shown(at)], [fingers, keyboard], 'a telephone lists what the fingers do, and keys only with a keyboard')
   }
-  for (const id of ['look_theme', 'opening', 'awake']) assert.equal(row(id).shown({ ...pretend().at(), page: {} }), false, 'the website has one look and an opening of its own, and only Android keeps a screen on')
+  for (const id of ['look_theme', 'opening', 'awake']) assert.equal(row(id).shown({ ...pretend().at(), page: {} }), false, 'the website has an opening of its own, a page without themes offers none, and only Android keeps a screen on')
   assert.equal(seen({ reports: false }, 'report'), false)
   assert.equal(seen({ guide: false }, 'tutorial'), false)
   assert.equal(seen({ canFill: false }, 'full'), false)

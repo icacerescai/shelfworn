@@ -33,6 +33,16 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
       settings.close()
       return hidden
     }), true, 'Settings offers a guide that is not here')
+    // Light and dark are one press away, in the app's menu. The site comes light, where an empty picture would not show.
+    const light = () => v.page.evaluate(() => document.documentElement.dataset.theme === 'light')
+    assert.equal(await light(), true, 'the site does not come light')
+    await v.page.click('#more')
+    await v.page.waitForSelector('#menu[open] .look-btn', { visible: true, timeout: 30000 })
+    await v.page.click('#menu .look-btn')
+    assert.equal(await light(), false, 'the button of the menu does not turn the light off')
+    await v.page.keyboard.press('Escape')
+    await v.page.waitForSelector('#menu:not([open])', { timeout: 30000 })
+    await v.wait(1500)
     // Look at the collection area, excluding navigation: a visible canvas alone could still be black.
     const screenshot = await v.page.screenshot({ type: 'png' })
     const { width = 0, height = 0 } = await sharp(screenshot).metadata()

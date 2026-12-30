@@ -204,7 +204,7 @@ export function createMenu(opener, panel, page, settings) {
     shape('mute', now.muted || !now.level ? 'mute' : 'loud', now.muted ? words.menu_unmute : words.menu_mute, '')
     shape('lyrics', 'lyrics', words.menu_lyrics)
     shape('quit', 'quit', words.menu_quit, words.set_quit)
-    // It says what a press gives, not what there is. Without themes, as on the website, there is none.
+    // It says what a press gives, not what there is. Where the theme is not chosen, there is none.
     b('look').hidden = now.light === undefined
     shape('look', now.light ? 'moon' : 'sun', now.light ? words.menu_dark : words.menu_light)
     b('quit').hidden = !(/** @type {{ shelfworn?: { quit?: () => void } }} */ (window).shelfworn?.quit)
