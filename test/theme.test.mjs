@@ -123,6 +123,10 @@ test('there are five sizes of letters in a panel, and three weights', async () =
   }
 })
 
+test('the bar of a reading stays still: one that moves takes from a slow telephone what it reads with', async () => {
+  for (const file of STYLES) assert.deepEqual(saidIn(await styleOf(file)).filter(([of, what]) => of.includes('progress') && what.startsWith('animation')).map((it) => it.join(' | ')), [], file)
+})
+
 test('each name has its value in dark, and what is read turns over in light', async () => {
   const css = await readFile(new URL('../public/style.css', import.meta.url), 'utf8')
   const [dark, light] = css.slice(css.indexOf('/* theme */'), css.indexOf('/* end of theme */')).split(':root[data-theme="light"] {')

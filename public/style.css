@@ -151,9 +151,8 @@ progress { appearance: none; display: block; width: 100%; height: 4px; border: 0
 progress[hidden] { display: none; }
 progress::-webkit-progress-bar { background: none; }
 progress::-webkit-progress-value { border-radius: var(--pill); background: var(--cream); transition: width 0.3s; }
-progress:indeterminate { background: linear-gradient(var(--cream), var(--cream)) 0 0 / 33% 100% no-repeat rgb(var(--ink) / 0.24); animation: goes 1.2s ease-in-out infinite alternate; }
-@keyframes goes { to { background-position: 100% 0; } }
-@media (prefers-reduced-motion: reduce) { progress:indeterminate { background-position: 50% 0; animation: none; } }
+/* It stays still: one that moves has the whole screen drawn again without end, and a slow telephone then takes several times as long to list its folders. */
+progress:indeterminate { background: linear-gradient(var(--cream), var(--cream)) 50% 0 / 33% 100% no-repeat rgb(var(--ink) / 0.24); }
 #reading { margin: 1em 0 0; }
 #folders:empty { display: none; }
 #folders { list-style: none; max-height: 38vh; overflow-y: auto; margin: 0.75em 0 0; padding: 0; border-radius: var(--card); background: var(--wash); }
