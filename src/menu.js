@@ -229,11 +229,16 @@ export function createMenu(opener, panel, page, settings) {
     b('lyrics').hidden = now.lyrics === null
     pressed(b('lyrics'), Boolean(now.lyrics))
 
-    nowRow.hidden = !now.sounds
-    say(nowTitle, now.sounds)
+    // What sounds may end while a finger is on its way to what is under it: until the menu is closed its lines keep their room.
+    const line = (/** @type {HTMLElement} */ e, /** @type {boolean} */ on) => {
+      e.hidden = !on && (e.hidden || !panel.open)
+      e.classList.toggle('spent', !on)
+    }
+    line(nowRow, Boolean(now.sounds))
+    if (now.sounds) say(nowTitle, now.sounds)
     say(nowJumpText, words.menu_locate)
     mark(nowRow, 'aria-label', `${now.sounds} · ${words.menu_locate}`)
-    seek.hidden = !now.place || !now.seeks
+    line(seek, Boolean(now.place && now.seeks))
     if (now.place && !seeking) {
       place.value = String(now.place.of ? now.place.at / now.place.of : 0)
       say(at, clock(now.place.at))

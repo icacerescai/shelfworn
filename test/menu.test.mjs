@@ -443,6 +443,31 @@ test('every action the page offers has a control in the menu or in Settings', ()
   }
 })
 
+test('what sounds ends while the menu is open: its lines keep their room, so nothing goes from under a finger', () => {
+  const h = makeHarness()
+  try {
+    const state = /** @type {any} */ ({
+      playing: true, sounds: 'Album · Artist', place: { at: 5, of: 6 }, seeks: true, level: 0.8, muted: false,
+      video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
+      zoom: 1, zoomed: false, full: false, canFill: true, order: 'artist', view: 'wave', guides: false, touches: true, touchLevel: 1,
+      lyrics: false, folders: true, comics: false, medium: 'music', tastes: { light: 0.35, sound: 0 }, worn: { on: true, level: 0.5 }, reports: true, language: 'en'
+    })
+    const { menu, speak } = h.both({ act: {}, video: {}, order() {}, now: () => state })
+    speak(WORDS.en)
+    menu.open()
+    const lines = () => ['now-row', 'seek-line-row'].map((name) => h.panel.findAll((e) => e.classList.contains(name))[0]).map((e) => [e.hidden, e.classList.contains('spent')])
+    assert.deepEqual(lines(), [[false, false], [false, false]])
+    Object.assign(state, { playing: false, sounds: null, place: null })
+    menu.draw()
+    assert.deepEqual(lines(), [[false, true], [false, true]], 'they are not seen, and what is under them stays where it was')
+    menu.close()
+    menu.open()
+    assert.deepEqual(lines(), [[true, true], [true, true]], 'the next time there is no room for them')
+  } finally {
+    h.restore()
+  }
+})
+
 test('what is under the medium follows it: its controls and its orders', () => {
   const h = makeHarness()
   try {
