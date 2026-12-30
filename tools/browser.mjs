@@ -1,6 +1,7 @@
 // A browser for the tools: the installed Chrome, hidden, with a profile of its own, on a server of
 // its own. Nothing here touches the person's browser or plays a sound.
 import './own-folder.mjs'
+import { appendFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -77,6 +78,7 @@ export function waitFromOutside(page) {
   page.on('requestfailed', (request) => {
     if (request.failure()?.errorText !== NO_ROOM) return
     lost.push(request.url())
+    if (process.env.NO_ROOM_SEEN) appendFileSync(process.env.NO_ROOM_SEEN, `${request.url()}\n`) // page-checks.mjs looks at it
     console.log(`the machine had no room for a connection (${NO_ROOM}): ${request.url()}`)
   })
   for (const how of /** @type {const} */ (['goto', 'reload'])) {

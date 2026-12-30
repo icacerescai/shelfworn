@@ -5,7 +5,9 @@
 //   node tools/page-checks.mjs keys
 import './own-folder.mjs'
 import { spawnSync } from 'node:child_process'
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /** @type {Record<string, string[]>} */
@@ -119,14 +121,29 @@ export const PARTS = {
   ]
 }
 
+/**
+ * Runs one check. One that failed after GitHub's machine had no room to bring something of the page (browser.mjs) says nothing of the
+ * page: it is run again whole, once, and it is said. Any other failure is one at once.
+ * @param {string} command @param {(program: string, args: string[]) => number | null} [run] @returns {number | null}
+ */
+export function check(command, run = (program, args) => spawnSync(program, args, { stdio: 'inherit' }).status) {
+  const [program, ...args] = command.split(' ')
+  const seen = process.env.NO_ROOM_SEEN = join(tmpdir(), 'no-room')
+  for (let time = 1; ; time++) {
+    rmSync(seen, { force: true })
+    const status = run(program === 'node' ? process.execPath : program, args)
+    if (status === 0 || time === 2 || !existsSync(seen)) return status
+    console.log(`run again, once, as the machine had no room to bring ${readFileSync(seen, 'utf8').trim().split('\n').join(', ')}: ${command}`)
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const part = process.argv[2] ?? ''
   if (!Object.hasOwn(PARTS, part)) throw new Error(`no part is called '${part}': there are ${Object.keys(PARTS).join(', ')}`)
   for (const command of PARTS[part]) {
-    const [program, ...args] = command.split(' ')
     console.log(`::group::${command}`)
     const from = performance.now()
-    const { status } = spawnSync(program === 'node' ? process.execPath : program, args, { stdio: 'inherit' })
+    const status = check(command)
     console.log('::endgroup::')
     const line = `${status === 0 ? 'ok' : 'FAILED'} ${((performance.now() - from) / 1000).toFixed(0)} s: ${command}`
     console.log(line)
