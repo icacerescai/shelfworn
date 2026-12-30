@@ -6,7 +6,7 @@ import { spineInks } from './inks.js'
 import { DOUBLE_SPINE, SIDE_SPINE, SPINE_TALL } from './case-display.js'
 import { broken, foldsOf, listLayout, LONGEST, numbersOn, PRINT, ROLL, TITLE } from './tracklist.js'
 
-/** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
+/** @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean, was?: string }} Album `was`: its id until its songs were read, where that is another; `discs`: how many CDs its one case holds, when more than one; `discTracks`: the tracks of each */
 /** @typedef {[number, number, number]} Rgb */
 
 /** Repeatable noise for one album, so its scuffs are always the same. @param {string} text */

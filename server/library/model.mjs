@@ -13,7 +13,7 @@ import { codecOf } from './tags.mjs'
  *   `cloud`: only in the cloud, never to be opened; `sure`: it takes no room on its disk and yet it is here; `unread`: it was not opened yet, or could not be
  * @typedef {{ id: string, title: string, seconds: number, codec: string, file: FileRecord, number: number | null, disc: number, named: boolean, taggedTitle?: boolean, lookupTitle?: string, from?: number, to?: number }} Track
  *   `named`: its title is one, and not “Track 1”; `taggedTitle`: its title came from tags (or CUE), not the file name; `from`, `to`: its part of a file with a whole disc, in seconds
- * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null, discPictures?: ({ file: FileRecord, picture: import('./tags.mjs').Picture | null } | null)[], tagged?: { artist: boolean, title: boolean }, dirs?: string[] }} Disc
+ * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: Track[], cover: { file: FileRecord, picture: import('./tags.mjs').Picture | null } | null, discPictures?: ({ file: FileRecord, picture: import('./tags.mjs').Picture | null } | null)[], tagged?: { artist: boolean, title: boolean }, dirs?: string[], was?: string }} Disc `was`: its id until its songs were read, where that is another
  *   `dirs`: the folders it came from, those of its copies in other formats too
  */
 
@@ -245,6 +245,14 @@ function wholeDiscs(files) {
   return sheets
 }
 
+/** What a disc goes by. @param {string} artist @param {string} album @param {string} dir */
+const discId = (artist, album, dir) => shortId('l', `${written(artist)}|${written(album)}|${pathId(dir)}`)
+/** And what it went by while nothing was known but where its files are. @param {FileRecord} file */
+function unreadId(file) {
+  const [{ fallback, album, dir }] = loose({ ...file, tags: undefined }, undefined)
+  return discId(fallback, album, dir)
+}
+
 /** Every folder that has to do with a disc, as `pathKey` gives them: from the files in these alone, it comes out as it does from all of them. @param {Disc} disc */
 export const foldersOf = ({ dirs = [] }) => [...new Set(dirs.flatMap((dir) => [dir, ...SCANS.map((sub) => win32.join(dir, sub))]).map(pathKey))]
 
@@ -301,8 +309,9 @@ export function buildModel(files) {
       : inside?.tags?.picture ? { file: inside, picture: inside.tags.picture }
         : [...around.sort((a, b) => a.rank - b.rank), ...scans()].filter(({ file }) => discName(file.path) === null && !/\b(?:vinyl|cassette|tape)\b/i.test(win32.basename(file.path))).map(({ file }) => ({ file, picture: null }))[0] ?? null
     const years = list.flatMap((t) => t.year ?? [])
+    const [id, was] = [discId(artist, album, dir), unreadId(list[0].track.file)]
     const disc = {
-      id: shortId('l', `${written(artist)}|${written(album)}|${pathId(dir)}`),
+      id, ...(was === id ? {} : { was }),
       title: album, artist, year: years.length ? mostOf(years) : null, cover, discPictures, dirs,
       tagged: { artist: taggedArtist, title: list.some((t) => t.taggedAlbum && t.album === album) },
       // On a disc by several, each track says whose it is.

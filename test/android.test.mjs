@@ -104,8 +104,8 @@ test('the library gives on a telephone the discs it gives on the PC, and remembe
   await Promise.all([settled(pc), settled(here)])
 
   /** @param {typeof pc} library */
-  const all = async (library) => Promise.all(library.albums.map(async ({ id, ...album }) => ({
-    ...album, cover: (await library.cover(id))?.type ?? null,
+  const all = async (library) => Promise.all(library.albums.map(async ({ id, was, ...album }) => ({
+    ...album, renamed: Boolean(was), cover: (await library.cover(id))?.type ?? null,
     tracks: await Promise.all(library.tracks(id).map(async ({ id, ...track }) => ({ ...track, lyrics: await library.lyrics(id) })))
   })))
   const said = await all(/** @type {any} */ (here))
