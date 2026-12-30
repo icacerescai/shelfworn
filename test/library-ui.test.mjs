@@ -210,6 +210,24 @@ test('the first time a folder is all there is to choose, and once there is somet
   assert.deepEqual([reloads, store.get('collection')], [1, 'all'])
 })
 
+// On a telephone the comics are looked at again when they are asked for over a minute after the last time, and Done asks.
+test('a look that begins as Done is pressed ends first, and then the shelf comes by itself', async (t) => {
+  const { shelfworn } = /** @type {any} */ (globalThis.window)
+  shelfworn.inPage = true
+  t.after(() => { delete shelfworn.inPage })
+  const it = madeUp({ picks: ['D:\\Music'], has: { 'D:\\Music': { discs: 2 } } })
+  await opened(null)
+  $('choose').click()
+  await later()
+  assert.equal($('done').hidden, false)
+  it.left = 2
+  $('done').click()
+  await later()
+  assert.equal(reloads, 0, 'what it reads would begin again with the page')
+  await later(900)
+  assert.equal(reloads, 1)
+})
+
 test('an empty folder says so, and a folder is still what is wanted', async () => {
   madeUp({ picks: ['D:\\Empty'] })
   await opened(null)

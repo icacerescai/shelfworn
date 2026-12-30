@@ -258,7 +258,7 @@ if (does('desk')) {
     await app.waitForSelector('#forget-uses[open]', { visible: true, timeout: SLOW })
     assert.equal(await counted(), 1, 'it was deleted before the answer')
     await app.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#forget-uses button:not(.main)')).click())
-    await app.waitForSelector('#forget-uses:not([open])', { hidden: true, timeout: SLOW })
+    await app.waitForSelector('#forget-uses[open]', { hidden: true, timeout: SLOW })
     assert.equal(await counted(), 0, 'what was listened to is still counted')
     await page.reload()
     app = await onShelf(v, 'desk-uncounted')
