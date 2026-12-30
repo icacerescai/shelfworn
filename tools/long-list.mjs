@@ -72,7 +72,7 @@ async function open({ phone = false, width, height, scale = 1, mobile = false, s
     await page.evaluate(async () => {
       const get = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (document.getElementById(id))
       for (const id of ['choose', 'done']) {
-        while (get(id).disabled) await new Promise((then) => setTimeout(then, 50))
+        while (get(id).hidden || get(id).disabled) await new Promise((then) => setTimeout(then, 50))
         get(id).click()
       }
     })

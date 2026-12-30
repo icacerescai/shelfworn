@@ -11,7 +11,7 @@ import { openComics } from '../server/library/comics/shelf.mjs'
 import { openLibrary } from '../server/library/library.mjs'
 import { openPage } from './browser.mjs'
 import { openApp, settled, wait } from './comics/app.mjs'
-import { SHOW_CHOSEN } from './made-phone.mjs'
+import { addFolder } from './folders.mjs'
 import { broken, enlarge, unringed } from './look-rule.mjs'
 import { makeShelves } from './made-shelves.mjs'
 
@@ -84,6 +84,23 @@ async function collection(page, to) {
     const row = cds.rows.row()
     return row.length > 0 && !cds.state.then && !cds.state.chosen && row.some((/** @type {any} */ i) => i.volume) === (to === 'all')
   }, { timeout: 60000, polling: 100 }, to)
+}
+
+/** The pictures are for everybody to see: no folder of the PC where they are taken. These are as long as they come. Runs in the page. */
+function madeUpPaths() {
+  const all = ['D:\\Shelf', '\\\\nas\\Everything that was kept from the old house\\Comics and manga', 'E:\\Books']
+  const names = [...document.querySelectorAll('#folders label > span')]
+  names.forEach((e, i) => { e.textContent = all[(i + 1) % all.length] })
+  for (const small of document.querySelectorAll('.one small')) {
+    const line = small.firstElementChild
+    if (!line) continue
+    small.replaceChildren(...all.slice(0, 2).map((path) => {
+      const copy = /** @type {HTMLElement} */ (line.cloneNode(true))
+      const cut = path.lastIndexOf('\\')
+      ;[copy.children[0].textContent, copy.children[1].textContent] = [path.slice(0, cut), path.slice(cut)]
+      return copy
+    }))
+  }
 }
 
 /** A volume to the hand from its own place in the row, as when it is pressed. Runs in the page. @param {string} title */
@@ -236,19 +253,18 @@ async function around(way) {
           await page.waitForSelector('#forget-uses[open]')
           await look('settings-general-forget')
           await page.$eval('#forget-uses', (e) => /** @type {HTMLDialogElement} */ (e).close())
-          for (const row of ['folders', 'comicFolders']) {
-            const there = await page.evaluate((row) => { const e = /** @type {HTMLElement | null} */ (document.querySelector(`#settings [data-set="${row}"]`)); e?.click(); return Boolean(e) }, row)
-            if (!there) continue
-            await page.waitForSelector(row === 'folders' ? '#music[open]' : '#comics[open]', { timeout: 10000 })
-            await wait(500)
-            await page.evaluate(() => {
-              for (const e of document.querySelectorAll('dialog[open] details')) /** @type {HTMLDetailsElement} */ (e).open = true
-              // The pictures are for everybody to see: no folder of the PC where they are taken.
-              for (const e of document.querySelectorAll('#folders span, .folders span')) if (e.childElementCount === 0) e.textContent = 'D:\\Shelf'
-            })
-            await look(`settings-general-${row}`)
-            await to('general')
-          }
+          await page.$eval('#settings [data-set="folders"]', (e) => /** @type {HTMLElement} */ (e).click())
+          await page.waitForSelector('#music[open]', { timeout: 10000 })
+          await wait(500)
+          await look('settings-general-folders', () => page.evaluate(madeUpPaths))
+          // The keyboard went by the list of sections, and each one shows what it has.
+          await to('general')
+          await page.$eval('#settings [data-set="folders"]', (e) => /** @type {HTMLElement} */ (e).click())
+          await page.waitForSelector('#music[open]', { timeout: 10000 })
+          await wait(500)
+          await page.evaluate(() => { for (const e of document.querySelectorAll('#music details')) /** @type {HTMLDetailsElement} */ (e).open = true })
+          await look('settings-general-folders-one', () => page.evaluate(madeUpPaths))
+          await to('general')
         }
         if (finger && section === 'general') {
           await page.$eval('#settings .set-back', (e) => /** @type {HTMLElement} */ (e).click())
@@ -340,31 +356,27 @@ async function first(way) {
   const [width, height] = SIZES[way]
   const finger = way !== 'pc'
   const data = await mkdtemp(join(tmpdir(), 'shelfworn-look-'))
-  const library = await openLibrary({ data, before: '', find: async () => [{ path: 'D:\\Music', discs: 214, more: false }] })
+  const empty = join(data, 'Empty')
+  await mkdir(empty)
+  const library = await openLibrary({ data, before: '', find: async () => [] })
   const comics = await openComics({ data })
-  const app = await openPage({ ...drawn, width, height, mobile: finger, library, comics, query: '&light', first: true, before: (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] }) })
+  const app = await openPage({ ...drawn, width, height, mobile: finger, library, comics, query: '&light', first: true, choose: async () => empty, before: (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] }) })
   const { page } = app
   try {
-    await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && document.querySelector('#folders label'), { timeout: 30000 })
+    await page.waitForSelector('#music[open] #choose:enabled', { timeout: 30000 })
     if (finger) await page.evaluate(() => { for (const [side, px] of [['top', 32], ['bottom', 24]]) document.documentElement.style.setProperty(`--android-inset-${side}`, `${px}px`) })
     await wait(500)
     const look = eyes(page, way, finger)
     await look('first')
+    await page.click('#one-by-one summary')
+    await look('first-more')
+    await page.click('#one-by-one summary')
+    // Where it stays when what was chosen has nothing to put on a shelf.
+    await addFolder(page, { go: false })
     await page.evaluate(() => {
       for (const e of document.querySelectorAll('#music details')) /** @type {HTMLDetailsElement} */ (e).open = true
-      document.querySelector('#music')?.scrollTo(0, 1e5)
     })
-    await look('first-more')
-    // Where it stays when what was chosen has nothing to put on a shelf.
-    await page.evaluate(async () => {
-      const { WORDS } = await import(/** @type {string} */ ('/src/words.js'))
-      const words = WORDS[document.documentElement.lang]
-      const says = document.getElementById('music-says')
-      if (says) says.textContent = words.no_music
-      const line = document.querySelector('#folders small')
-      if (line) line.textContent = words.folder_empty
-      document.querySelector('#music')?.scrollTo(0, 0)
-    })
+    await page.evaluate(madeUpPaths)
     await look('first-nothing')
   } finally {
     await app.close()
@@ -400,21 +412,12 @@ async function android() {
     await wait(300)
     await cds("cds.settings.open('general')")
     await wait(300)
-    for (const row of ['folders', 'comicFolders']) {
-      await page.$eval(`#settings [data-set="${row}"]`, (e) => /** @type {HTMLElement} */ (e).click())
-      await page.waitForSelector(row === 'folders' ? '#music[open]' : '#comics[open]', { timeout: 10000 })
-      await wait(400)
-      await look(`settings-${row}`)
-      if (row === 'comicFolders') {
-        await page.waitForSelector('#comics .choose:enabled')
-        await page.click('#comics .choose')
-        await page.waitForSelector(SHOW_CHOSEN)
-        await page.click(SHOW_CHOSEN)
-        break
-      }
-      await page.$eval('#settings .set-back', (e) => /** @type {HTMLElement} */ (e).click())
-      await wait(300)
-    }
+    await page.$eval('#settings [data-set="folders"]', (e) => /** @type {HTMLElement} */ (e).click())
+    await page.waitForSelector('#music[open]', { timeout: 10000 })
+    await page.evaluate(() => { for (const e of document.querySelectorAll('#music details')) /** @type {HTMLDetailsElement} */ (e).open = true })
+    await wait(400)
+    await look('settings-folders')
+    await addFolder(page)
     // A series that does not say which way it is read.
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.items.some((/** @type {any} */ i) => i.volume.series === 'Paper Boats'), { timeout: 60000 })
     await cds('cds.settings.close()')

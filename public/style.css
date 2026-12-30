@@ -136,12 +136,13 @@ dialog:not([open]) { pointer-events: none; }
 kbd { display: inline-block; min-width: 1.75em; margin-left: 0.25em; padding: 0 0.5em; border-radius: var(--key); font: inherit; text-align: center; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--pure) / 0.2); }
 .logo { display: block; width: 3em; height: 3em; margin: 0 auto 0.75em; }
 dialog h1 { margin: 0; font-size: 1.25em; font-weight: 640; line-height: 1.25; color: var(--cream); text-align: center; text-wrap: balance; letter-spacing: -0.014em; }
-#music, #comics { width: min(33em, 94vw); padding: 1.5em 1.5em 1.5em; }
+#music { width: min(33em, 94vw); padding: 1.5em; }
 #music-title:focus { outline: none; } /* where the keys begin, with nothing there to press */
-#music-says, #comics .says { min-height: 1.25em; margin: 0.5em 0 1em; text-align: center; }
+#music-begin { margin: 0.5em 0 1em; text-align: center; text-wrap: balance; color: var(--ash); }
+/* Under the buttons: what is said as it reads does not move the one that was pressed. */
+#music-says { margin: 1em 0 0; text-align: center; }
 #music-says:empty { display: none; }
-#music-failed { margin: -0.25em 0 1em; }
-#music-failed:has(> [hidden]) { display: none; }
+#music-failed { margin: 0.75em 0 0; }
 #lookup-failed { text-align: center; }
 /* How far it is. When that is not known, a part of it goes from side to side. */
 progress { appearance: none; display: block; width: 100%; height: 4px; border: 0; border-radius: var(--pill); overflow: hidden; background: rgb(var(--ink) / 0.24); }
@@ -151,41 +152,57 @@ progress::-webkit-progress-value { border-radius: var(--pill); background: var(-
 progress:indeterminate { background: linear-gradient(var(--cream), var(--cream)) 0 0 / 33% 100% no-repeat rgb(var(--ink) / 0.24); animation: goes 1.2s ease-in-out infinite alternate; }
 @keyframes goes { to { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { progress:indeterminate { background-position: 50% 0; animation: none; } }
-#reading, #comics progress { margin: 0 0 1em; }
-#folders, #comics .folders { list-style: none; max-height: 38vh; overflow-y: auto; margin: 0.75em 0 0; padding: 0; border-radius: var(--card); background: var(--wash); }
-#folders label, #comics .folders label { display: grid; grid-template-columns: max-content 1fr fit-content(50%); align-items: center; gap: 0 0.75em; padding: 1em 1em; cursor: pointer; }
-#folders span, #comics .folders span { color: var(--cream); overflow-wrap: anywhere; }
-#folders small, #comics .folders small { font-size: 0.875em; color: var(--ash); text-align: right; overflow-wrap: anywhere; }
-#folders small.wrong, #comics .folders small.wrong { grid-column: 2 / -1; text-align: left; font-weight: 640; color: var(--cream); }
+#reading { margin: 1em 0 0; }
+#folders:empty { display: none; }
+#folders { list-style: none; max-height: 38vh; overflow-y: auto; margin: 0.75em 0 0; padding: 0; border-radius: var(--card); background: var(--wash); }
+#folders label { display: grid; grid-template-columns: max-content 1fr fit-content(50%); align-items: center; gap: 0 0.75em; padding: 1em 1em; cursor: pointer; }
+#folders span { color: var(--cream); overflow-wrap: anywhere; }
+#folders small { font-size: 0.875em; color: var(--ash); text-align: right; overflow-wrap: anywhere; }
+#folders small.wrong { grid-column: 2 / -1; text-align: left; font-weight: 640; color: var(--cream); }
+/* Where each kind comes from, one by one. */
+.one-by-one { margin: 0.5em 0 0; border-radius: var(--card); background: var(--wash); }
+.one-by-one[open] { padding-bottom: 0.75em; }
+.one-by-one > summary { display: flex; align-items: center; gap: 0.5em; min-height: max(3em, var(--hit)); padding: 0 1em; border-radius: var(--card); cursor: pointer; font-weight: 540; color: var(--cream); list-style: none; }
+.one-by-one > summary::after { content: ""; width: 0.4em; height: 0.4em; margin-top: -0.25em; border: solid var(--ash); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.one-by-one[open] > summary::after { margin-top: 0.25em; transform: rotate(-135deg); }
+.one { display: flex; align-items: center; gap: 1em; min-height: 3.5em; margin: 0 1em; padding: 0.25em 0; }
+.one > span { flex: 1; min-width: 0; }
+.one b { display: block; font-weight: 540; color: var(--cream); }
+.one small { display: block; font-size: 0.875em; color: var(--ash); }
+/* A path with no room for it is cut in the middle: how it begins gives way, and its last folder is always read. */
+.path { display: flex; min-width: 0; white-space: pre; }
+.path > :first-child { min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+.path > :last-child { flex: none; }
+#folders li:has(> button:not([hidden])) { padding-bottom: 0.75em; }
+#folders li > button { margin-left: 3em; }
 #lookups { margin: 1.5em 0 0; padding: 1em 1em 0.5em; border-radius: var(--card); background: var(--wash); }
 #look-up { display: flex; gap: 0.75em; cursor: pointer; color: var(--cream); }
-/* The first time, with comics too: one part for each medium, the music's and the comics', then what shows them. */
-#comics-part { margin: 1em 0 0; text-align: center; }
-#comics-part[hidden] { display: none; }
-#comics-part .small { margin: 0 0 0.5em; }
-#comics-part:not([hidden]) + .row:has(#done) { margin-top: 1.5em; }
 #look-up input { flex: none; margin-top: 0; }
 #look-up small { display: block; margin-top: 0.25em; font-size: 0.875em; color: var(--ash); }
 #lookups details { margin: 0.25em 0 0 calc(2em / 0.875); font-size: 0.875em; color: var(--ash); }
 #lookups summary { width: fit-content; padding: 0.25em 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
 #lookups details p { margin: 0.25em 0 0.5em; }
 #lookups a { color: inherit; }
-#lookups :is(summary, a):focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
-#add, #comics .add { display: flex; gap: 0.5em; margin: 0.5em 0 0; }
-#path, #comics .add input { flex: 1 1 18em; min-width: min(16em, 100%); padding: 0.5em 1em; border: 1px solid rgb(var(--ink) / 0.35); border-radius: var(--pill); font: inherit; color: var(--cream); background: rgb(var(--pure) / 0.07); }
-#browser, #comics .browser { margin: 0.75em 0 1em; }
-#browse-path, #comics .browser .small { overflow-wrap: anywhere; margin: 0 0 0.5em; }
-#browse-list, #comics .inside { list-style: none; max-height: 30vh; overflow-y: auto; margin: 0 0 0.75em; padding: 0; }
-#browse-list button, #comics .inside button { width: 100%; text-align: left; padding: 0.5em 1em; font: inherit; color: var(--cream); background: transparent; cursor: pointer; overflow-wrap: anywhere; }
-#browse-list button:hover, #browse-list button:focus-visible, #comics .inside button:is(:hover, :focus-visible) { background: rgb(var(--pure) / 0.1); outline: 2px solid var(--cream); outline-offset: -2px; }
-#add, #comics .add { flex-wrap: wrap; }
-#path:focus-visible, #comics input:focus-visible, #folders input:focus-visible, #look-up input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+:is(#lookups, .one-by-one) :is(summary, a):focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.one-by-one > summary:focus-visible { outline-offset: -2px; }
+#add { display: flex; gap: 0.5em; margin: 0.5em 0 0; }
+#path { flex: 1 1 18em; min-width: min(16em, 100%); padding: 0.5em 1em; border: 1px solid rgb(var(--ink) / 0.35); border-radius: var(--pill); font: inherit; color: var(--cream); background: rgb(var(--pure) / 0.07); }
+#browser { margin: 0.75em 0 1em; }
+#browse-path { overflow-wrap: anywhere; margin: 0 0 0.5em; }
+#browse-list { list-style: none; max-height: 30vh; overflow-y: auto; margin: 0 0 0.75em; padding: 0; }
+#browse-list button { width: 100%; text-align: left; padding: 0.5em 1em; font: inherit; color: var(--cream); background: transparent; cursor: pointer; overflow-wrap: anywhere; }
+#browse-list button:hover, #browse-list button:focus-visible { background: rgb(var(--pure) / 0.1); outline: 2px solid var(--cream); outline-offset: -2px; }
+#add { flex-wrap: wrap; }
+#music.new #add { justify-content: center; margin-top: 1em; }
+#music.new .one-by-one { margin-top: 1.5em; }
+#path:focus-visible, #folders input:focus-visible, #look-up input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75em; margin: 1em 0 0; }
+.row:not(:has(> :not([hidden]))) { display: none; }
 .small { margin: 1.5em 0 0; text-align: center; font-size: 0.875em; color: var(--ash); }
 .solid { min-height: max(2.75em, var(--hit)); padding: 0.5em 1.5em; font-weight: 540; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); }
 .solid:hover { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.5); }
 .solid.main { font-weight: 640; text-shadow: none; color: var(--night); background: var(--cream); }
-.solid[disabled] { opacity: 0.4; cursor: default; }
+.solid:is([disabled], [aria-disabled="true"]) { opacity: 0.4; cursor: default; }
 .solid[hidden], #fresh[hidden], #surprise[hidden] { display: none; }
 #fresh { position: fixed; right: 2.4vh; bottom: var(--low); font: 400 var(--ui) / 1 var(--letters); }
 #fresh[disabled] { cursor: default; }
@@ -247,14 +264,14 @@ body.tutorial-menu #more { box-shadow: var(--edge), 0 0 0 3px rgb(var(--ink) / 0
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
-body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:has(:is(#settings, #music, #comics, #stuck)[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
-#music, #comics { scrollbar-width: none; }
+body:has(#menu[open]) :is(#views, #media, #more, #help-button, #surprise), body:has(:is(#settings, #music, #stuck)[open]) :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #tutorial) { opacity: 0; pointer-events: none; }
+#music { scrollbar-width: none; }
 /* The first one is long: that there is more of it has to show. */
 /* Its bar begins and ends with the straight part of the side, clear of the round corners. */
-#music, #comics { scrollbar-width: auto; }
-:is(#music, #comics)::-webkit-scrollbar { width: 8px; }
-:is(#music, #comics)::-webkit-scrollbar-track { margin-block: 1.5em; background: none; }
-:is(#music, #comics)::-webkit-scrollbar-thumb { border-radius: var(--pill); background: rgb(var(--ink) / 0.4); }
+#music { scrollbar-width: auto; }
+#music::-webkit-scrollbar { width: 8px; }
+#music::-webkit-scrollbar-track { margin-block: 1.5em; background: none; }
+#music::-webkit-scrollbar-thumb { border-radius: var(--pill); background: rgb(var(--ink) / 0.4); }
 #stuck, #forget-uses { width: min(26rem, 92vw); }
 #stuck-says { margin: 0; text-align: center; }
 /* In a low window the panel comes down to the row, and through glass both would be read at once. */
@@ -348,7 +365,7 @@ input[type="checkbox"]:checked::before { content: ""; width: 0.62em; height: 0.3
 body.controller-connected #menu :is(button, input):focus,
 body.controller-connected dialog :is(button, input, select, a):focus { outline: 2px solid var(--cream); outline-offset: 2px; }
 /* One way to a folder: Windows' own window, or the list in here for a controller, which cannot drive that window. */
-body.controller-connected :is(#choose, #comics .choose), body:not(.controller-connected) :is(#browse, #comics .browse) { display: none; }
+body.controller-connected #choose, body:not(.controller-connected) #browse { display: none; }
 :is(#menu, #settings) .menu-prompts { flex: none; margin: 0.5em 0 0; padding: 0.5em 0 0; border-top: 1px solid rgb(var(--ink) / 0.14); text-align: center; font-size: 0.875em; color: var(--cream); }
 
 /* The foot of the menu, always in sight: the way to all the rest, and the way out. */
@@ -407,7 +424,7 @@ body.controller-connected :is(#choose, #comics .choose), body:not(.controller-co
 #settings .row-text { flex: 1 1 9em; min-width: 0; display: flex; flex-direction: column; gap: 0; }
 #settings .row-sub { font-size: 0.875em; line-height: 1.35; color: var(--ash); }
 #settings .set-says { padding: 0.75em 1em; line-height: 1.5; color: var(--ash); }
-#settings .fact { color: var(--ash); font-variant-numeric: tabular-nums; }
+#settings .fact { color: var(--ash); }
 
 #settings .choice { flex: 0 1 auto; gap: 0; padding: 4px; border-radius: var(--sheet); box-shadow: inset 0 0 0 1px var(--line); }
 #settings .choice button { flex: 1 0 auto; min-height: 2em; padding: 0.25em 1em; font-weight: 540; color: var(--ash); }
@@ -534,15 +551,14 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
 #tutorial .tut-msg { margin: 0; font-size: 0.875em; font-weight: 540; color: var(--bright); line-height: 1.35; }
 
 /* The folders are a page of Settings. The first time there is no Settings yet: they are the panel themselves. */
-#settings :is(#music, #comics) { position: static; width: auto; max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; font-size: inherit; transition: none; }
-#settings :is(#music, #comics):not([open]), #settings :is(#music, #comics) > :is(.logo, h1, .way-back) { display: none; }
+#settings #music { position: static; width: auto; max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; font-size: inherit; transition: none; }
+#settings #music:not([open]), #settings #music > :is(.logo, h1, .way-back) { display: none; }
 #settings .solid.main { color: var(--night); }
-#settings :is(#add, #comics .add) { align-items: center; margin-top: 0.75em; }
-#settings :is(#music-says, #comics .says) { margin: 0 0 0.5em; text-align: left; }
-#settings :is(#folders, #comics .folders) span { overflow-wrap: anywhere; }
-#settings :is(#music, #comics) > .row { justify-content: flex-start; position: static; margin: 1em 0; padding: 0; border: 0; }
-#settings :is(#music-says, #comics .says):empty { display: none; }
-body:has(#comics:modal) #music { opacity: 0; }
+#settings #add { align-items: center; margin-top: 0.75em; }
+#settings #music-says { text-align: left; }
+#settings #folders { margin-top: 0; }
+#settings #folders span { overflow-wrap: anywhere; }
+#settings #music > .row { justify-content: flex-start; position: static; margin: 1em 0 0; padding: 0; border: 0; }
 .way-back[hidden] { display: none; }
 .way-back svg { width: 1.25em; height: 1.25em; }
 .way-back:is(:hover, :focus-visible) { color: var(--bright); background: rgb(var(--ink) / 0.12); }
@@ -583,9 +599,9 @@ body:has(#comics:modal) #music { opacity: 0; }
   #lyrics.stacked.on, #lyrics.on.unsynced { pointer-events: auto; }
   /* Beside the case they have no box to cut them: the lines that are not seen take nothing from it. */
   #lyrics.on:not(.stacked) p:not(.seen) { pointer-events: none; }
-  #add, #comics .add { gap: 8px; }
-  #choose, #browse, #comics .add button { flex: 1 1 120px; min-height: 48px; }
-  #path, #comics .add input { flex: 1 0 100%; min-height: 48px; padding: 12px 16px; }
+  #add { gap: 8px; }
+  #choose, #browse { flex: 1 1 120px; min-height: 48px; }
+  #path { flex: 1 0 100%; min-height: 48px; padding: 12px 16px; }
 
   /* Safe-area positioning & >= 48dp touch targets. */
   :is(#more, #help-button, #surprise, #media, #menu, #tutorial) { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
@@ -648,13 +664,14 @@ body:has(#comics:modal) #music { opacity: 0; }
 
 
   /* The first time, and what is asked. */
-  #music, #comics { width: min(33em, calc(100vw - 24px)); max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom) - 16px); padding: 24px 16px 16px; }
-  #folders label, #comics .folders label { min-height: 52px; padding: 12px 16px; gap: 0 12px; }
-  #folders input, #look-up input, #comics .folders input { font-size: 16px; }
-  #done, #again, #look, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #forget-uses button, #music-retry, #to-comics, #comics .row button { min-height: 48px; min-width: 96px; padding: 12px 16px; }
-  #browse-list button, #comics .inside button { min-height: 48px; padding: 12px 16px; }
+  #music { width: min(33em, calc(100vw - 24px)); max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom) - 16px); padding: 24px 16px 16px; }
+  #folders label { min-height: 52px; padding: 12px 16px; gap: 0 12px; }
+  #folders input, #look-up input { font-size: 16px; }
+  #done, #again, #quit, #browse-add, #browse-close, #lookup-yes, #lookup-no, #stuck button, #forget-uses button, #music-retry, .one button, #folders li > button { min-height: 48px; min-width: 96px; padding: 12px 16px; }
+  #browse-list button { min-height: 48px; padding: 12px 16px; }
   .way-back { width: 48px; height: 48px; top: 4px; right: 4px; }
   #lookups summary { min-height: 48px; padding: 16px 0; }
+  .one-by-one > summary { min-height: 48px; }
 }
 @media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
   /* Held upright, a thumb does not reach the top: it sits over the views, at the side. While a note is up, that place
@@ -715,16 +732,15 @@ body:has(#comics:modal) #music { opacity: 0; }
   #menu .sheet-bar { height: 12px; margin: -4px 0 4px; }
   #menu .shows { margin-bottom: 4px; padding: 4px 4px 0; }
   #menu .shows button { min-height: 44px; padding: 8px 8px; }
-  #music, #comics { padding: 12px 24px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
+  #music { padding: 12px 24px 0; max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom)); scrollbar-width: thin; }
   #music .logo { width: 1.5em; height: 1.5em; margin-bottom: 0.25em; }
   #first-languages { margin: 0.25em 0; }
-  #music-says, #comics .says { margin: 0.25em 0 0.25em; }
-  #add, #comics .add { margin: 0.25em 0 0.5em; }
-  #music > .row, #comics > .row { position: sticky; bottom: 0; z-index: 2; margin: 8px -24px 0; padding: 8px 24px calc(8px + var(--safe-bottom)); background: var(--flat); }
+  #music-begin { margin: 0.25em 0; }
+  #add { margin: 0.25em 0 0.5em; }
+  #music > .row { position: sticky; bottom: 0; z-index: 2; margin: 8px -24px 0; padding: 8px 24px calc(8px + var(--safe-bottom)); background: var(--flat); clip-path: inset(0 1px 1px); }
 }
 
 /* --- Comics and manga --- */
-.row:has(> #to-comics[hidden]) { display: none; }
 /* A volume is out of the shelf: what is over the shelf waits until it is back. */
 body.reading :is(#views, #media, #close-up, #fresh, #more, #help-button, #surprise, #guides, #hint, #tutorial) { visibility: hidden; opacity: 0; transition: opacity var(--goes), visibility var(--goes); }
 body.reading #note, body.reading:has(#media:not([hidden])) #note { z-index: 11; top: max(18px, var(--pad-top, 18px)); bottom: auto; }

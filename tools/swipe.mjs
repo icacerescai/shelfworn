@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { slow: { type: 'string' }, gpu: { type: 'boolean' }, runs: { type: 'string', default: '1' }, page: { type: 'string' }, discs: { type: 'string', default: '200' }, shots: { type: 'boolean' } } })
 const slow = Number(values.slow ?? 0)
@@ -21,7 +22,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#folders input')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 60000 })
   await wait(2500) // its entrance

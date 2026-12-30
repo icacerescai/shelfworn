@@ -22,7 +22,6 @@ const ICONS = {
   quit: 'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
   guides: 'M4 18l4.5-12L13 18M5.6 14h5.8M16 8h4M16 12h4M16 16h4',
   folders: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z',
-  comicFolders: 'M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h11M8.5 8h6M8.5 11h4',
   unopened: 'M6 3.5h8l4 4V20.5H6zM14 3.5v4h4M12 11v4M12 17.6h.01',
   // Two ways: from one shelf to the other.
   move: 'M5 8h13M14 4l4 4-4 4M19 16H6M10 12l-4 4 4 4',

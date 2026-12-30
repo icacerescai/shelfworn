@@ -57,15 +57,18 @@ function madeUp({ discs = 12, phase = 'ready', consent = false } = {}) {
   const library = /** @type {any} */ ({
     status,
     find: async () => [{ path: 'D:\\Music', discs, more: false }],
-    refresh: async () => fail('refresh'),
-    setFolders: async () => fail('folders'),
+    setFolders: async (/** @type {string[]} */ paths) => {
+      fail('folders')
+      folders.splice(0, folders.length, ...paths.map((path) => ({ path, trouble: null, closed: 0 })))
+    },
     setOnline: async () => fail('online')
   })
   // A refresh that cannot be taken: the server answers 500 to what throws at once.
-  library.refresh = () => (fail('refresh'), Promise.resolve())
+  library.again = () => (fail('refresh'), Promise.resolve())
+  let chosen = 0
   const choose = async () => {
     fail('choose')
-    return 'D:\\More music'
+    return `D:\\More music${chosen++ || ''}`
   }
   return { collection: /** @type {any} */ (collection), library, choose, broken, quiet, folders }
 }
@@ -298,14 +301,16 @@ async function dialogFails(/** @type {'en' | 'es'} */ language = 'en', /** @type
       await then?.()
     }
     await fails('scan', 'refresh', 'failed_scanning', () => press('#again'))
-    await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById('again'))).disabled, { timeout: SOON })
+    await page.waitForSelector('#again[aria-disabled=false]', { timeout: SOON })
     await fails('choose', 'choose', 'failed_picker', () => press('#choose'), () => page.waitForFunction(() => document.getElementById('folders')?.textContent?.includes('More music'), { timeout: SOON }))
-    // With one folder more than the saved ones, "Show my collection" saves them.
-    await fails('save', 'folders', 'failed_saving', () => press('#done'))
+    // A folder is saved as soon as it is chosen, and one that is unticked on the way to the shelf.
+    await fails('save', 'folders', 'failed_saving', () => press('#choose'))
     // Saved, and with nothing new to show, it closes.
+    await page.waitForSelector('#done:enabled', { timeout: SOON })
+    await press('#done')
     const reopen = async () => {
       if (!(await page.$('#music[open]'))) await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#settings [data-set=folders]')).click())
-      await page.waitForFunction(() => document.querySelector('#music[open]') && !(/** @type {HTMLButtonElement} */ (document.getElementById('again'))).disabled, { timeout: SOON })
+      await page.waitForFunction(() => document.querySelector('#music[open] #again[aria-disabled=false]'), { timeout: SOON })
     }
     await page.waitForFunction(() => !document.querySelector('#music[open]'), { timeout: SOON })
     await reopen()
@@ -735,7 +740,7 @@ async function smallPrint() {
         const room = await page.$eval(`#${id}`, (e) => ({ more: e.scrollHeight - e.clientHeight, how: getComputedStyle(e).overflowY, bar: getComputedStyle(e).scrollbarWidth }))
         said(room.more <= 0 || ['auto', 'scroll'].includes(room.how), `does not scroll: ${JSON.stringify(room)}`)
         said(room.more <= 0 || room.bar !== 'none', 'hides that it scrolls')
-        const last = id === 'music' ? '#done' : '#lookup-no'
+        const last = id === 'music' ? '#one-by-one summary' : '#lookup-no'
         await page.$eval(last, (e) => e.scrollIntoView({ block: 'nearest' }))
         said(await pressable(page, last), `${last} cannot be reached`)
       } finally {

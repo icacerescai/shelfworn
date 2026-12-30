@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { makeComics } from './comics/made.mjs'
 import { openPhone } from './made-phone.mjs'
+import { SEE } from './folders.mjs'
 
 const { values } = parseArgs({ options: { gpu: { type: 'boolean' } } })
 const ok = (/** @type {string} */ text) => console.log(`ok  ${text}`)
@@ -53,7 +54,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector('#done:enabled')
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await until('window.cds?.begun && cds.comics?.items.length > 1')
   await run('cds.tutorial?.skip?.(), cds.showCollection("comics")')

@@ -13,10 +13,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { SHOW_CHOSEN } from '../made-phone.mjs'
 import { countCard } from '../processes.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
+import { addFolder } from '../folders.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '90' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' }, detail: { type: 'boolean' } } })
 const VOLUMES = Number(values.volumes)
@@ -62,28 +62,14 @@ try {
       await until('cds?.begun')
       if (!phone) await cds('cds.freeze(false)')
       if (phone) {
-        await page.evaluate(() => {
-          const folders = /** @type {HTMLElement} */ (document.querySelector('[data-set=comicFolders]'))
-          folders.click()
-        })
-        await page.waitForSelector('#comics .choose:enabled').catch(async (error) => {
-          const state = await page.evaluate(() => {
-            const panel = /** @type {HTMLDialogElement | null} */ (document.querySelector('#comics'))
-            const choose = /** @type {HTMLButtonElement | null} */ (panel?.querySelector('.choose'))
-            return {
-              dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.id),
-              comicsOpen: panel?.open ?? false,
-              chooseDisabled: choose?.disabled ?? null,
-              says: panel?.querySelector('.says')?.textContent ?? null,
-              progress: panel?.querySelector('progress')?.outerHTML ?? null
-            }
-          }).catch((failure) => ({ error: String(failure) }))
+        await addFolder(page).catch(async (error) => {
+          const state = await page.evaluate(() => ({
+            dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => dialog.id), says: document.getElementById('music-says')?.textContent,
+            folders: document.getElementById('folders')?.textContent, chooseDisabled: document.getElementById('choose')?.hasAttribute('disabled')
+          })).catch((failure) => ({ error: String(failure) }))
           console.error('phone comics setup:', JSON.stringify({ state, pageErrors }))
           throw error
         })
-        await page.click('#comics .choose')
-        await page.waitForSelector(SHOW_CHOSEN)
-        await page.click(SHOW_CHOSEN)
       }
       await comicsCome(page, where, VOLUMES)
       await cds('cds.tutorial?.skip()')
