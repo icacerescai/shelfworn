@@ -3,7 +3,7 @@
 // it, and the ten minutes of a reader that nobody touches, are in android/app/src/androidTest/.../AwakeTest.kt.
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -13,7 +13,6 @@ import { zipOf } from './reader/zip.mjs'
 import { addFolder } from './folders.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'shelfworn-awake-'))
-await mkdir(root, { recursive: true })
 const picture = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#d9c9a4' } }).jpeg().toBuffer()
 await writeFile(join(root, 'Lamp 1.cbz'), zipOf(Array.from({ length: 12 }, (_, i) => /** @type {[string, Buffer]} */ ([`${10 + i}.jpg`, picture]))))
 await writeFile(join(root, 'Harbour.epub'), zipOf(/** @type {[string, string][]} */ ([

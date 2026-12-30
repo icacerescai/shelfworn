@@ -80,6 +80,8 @@ export type Orders = {
   theme: [{ theme: import('../../src/theme.js').Theme }, {}]
   /** The whole screen, without Android's bars and under the camera, or not. It is kept for the next start. `bad` on a television */
   full: [{ on: boolean }, {}]
+  /** What keeps the screen on while the app is seen: something being read, or a disc that sounds, once asked for in Settings */
+  awake: [{ reading: boolean, disc: boolean }, {}]
   leave: [{}, {}]
   /** One step of an update, by its name in src/updates.js. `bad` where the app has none */
   update: [{ what: import('../../src/updates.js').Step }, import('../../src/updates.js').State]
