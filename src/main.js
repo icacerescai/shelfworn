@@ -2524,6 +2524,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     // The next song comes by itself: only at its own step does another one count.
     if (began || (playing && TUTORIAL_STEPS[tutorial.step() ?? -1] === 'play')) tutorial.done('play')
     controls()
+    if (/** @type {HTMLDialogElement} */ ($('menu')).open) menu.draw()
     wake()
     if (!document.hidden) void lyrics.follow(trackId)
     void buttons?.tell(now)
