@@ -7,7 +7,8 @@ const TWICE = 2.3 // how close two taps bring it
 const RATE = 16
 const FAR = 1e6 // pixels: past the end of any page
 
-/** @param {() => { width: number, height: number, page: { left: number, top: number, right: number, bottom: number } }} view the screen, and the pages on it as they lie */
+/** @typedef {{ left: number, top: number, right: number, bottom: number }} Sides */
+/** @param {() => { width: number, height: number, page: Sides, over?: Sides }} view the screen, the pages on it as they lie, and how much of each side something is over: the camera, the telephone's buttons, the bar */
 export function createCloser(view) {
   const now = { size: 1, x: 0, y: 0 }
   let goal = { ...now }
@@ -15,16 +16,17 @@ export function createCloser(view) {
   /** The corner it is going to, of a page that may still be coming to its size. @type {{ x: number, y: number } | null} */
   let corner = null
 
-  /** As far aside as there is page to see, and in the middle when it all fits. @param {typeof now} at */
+  /** As far aside as there is page to see, clear of what is over the screen, and as near the middle as that lets it when it all fits. @param {typeof now} at */
   function keep(at) {
-    const { width, height, page } = view()
-    const side = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ all) => {
+    const { width, height, page, over = { left: 0, top: 0, right: 0, bottom: 0 } } = view()
+    const side = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ all, /** @type {number} */ before, /** @type {number} */ after) => {
       const middle = all / 2
       const [a, b] = [(low - middle) * at.size + middle, (high - middle) * at.size + middle]
-      return b - a <= all ? middle - (a + b) / 2 : min(-a, max(all - b, v))
+      const [first, last] = [before - a, all - after - b]
+      return first <= last ? min(last, max(first, middle - (a + b) / 2)) : min(first, max(last, v))
     }
     if (at.size <= 1) return { size: at.size, x: 0, y: 0 }
-    return { size: at.size, x: side(at.x, page.left, page.right, width), y: side(at.y, page.top, page.bottom, height) }
+    return { size: at.size, x: side(at.x, page.left, page.right, width, over.left, over.right), y: side(at.y, page.top, page.bottom, height, over.top, over.bottom) }
   }
   /** The same point of the page stays under (x, y). @param {typeof now} from @param {number} size @param {number} x @param {number} y */
   function about(from, size, x, y) {
@@ -73,6 +75,10 @@ export function createCloser(view) {
     move(dx, dy) {
       corner = null
       goal = keep({ ...goal, x: goal.x + dx, y: goal.y + dy })
+    },
+    /** What is over the screen went, or the screen changed: no more is left beside the page than there has to be. */
+    settle() {
+      if (!held) goal = keep(goal)
     },
     /** Whether there is no more of the page to see at that side. @param {number} side 1 at the right, -1 at the left */
     ends: (side) => abs(keep({ ...goal, x: goal.x - side * FAR }).x - goal.x) < 1,

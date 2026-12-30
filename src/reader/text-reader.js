@@ -276,6 +276,7 @@ export function openTextReader({
       tocPanel.hidden = true
       typePanel.hidden = true
       if (barTimer) clearTimeout(barTimer)
+      closer.settle()
     }
   }
 
@@ -781,7 +782,11 @@ export function openTextReader({
 
   // The same buttons as the picture reader; the bar keeps focus until it is dismissed.
   let pageBounds = book.getBoundingClientRect()
-  const closer = createCloser(() => ({ width: innerWidth, height: innerHeight, page: pageBounds }))
+  const closer = createCloser(() => {
+    const { paddingLeft, paddingTop, paddingRight, paddingBottom } = getComputedStyle(stage)
+    const bottom = Math.max(parseFloat(paddingBottom), barShown ? innerHeight - bar.offsetTop : 0)
+    return { width: innerWidth, height: innerHeight, page: pageBounds, over: { left: parseFloat(paddingLeft), top: parseFloat(paddingTop), right: parseFloat(paddingRight), bottom } }
+  })
   const openingPad = [...navigator.getGamepads?.() ?? []].find((p) => p?.connected)
   const repeater = createDirectionRepeater(openingPad)
   const presses = createPresses(openingPad)
@@ -838,7 +843,12 @@ export function openTextReader({
     } else if (Math.abs(push) <= 0.08) nextFan = 0
     closer.step(dt, still())
     const transform = closer.now.size === 1 && !closer.now.x && !closer.now.y ? '' : `translate(${closer.now.x}px, ${closer.now.y}px) scale(${closer.now.size})`
-    if (transform !== padTransform) { book.style.transform = transform; padTransform = transform }
+    if (transform !== padTransform) {
+      // About the middle of the screen, as closer.js has it: the camera and the buttons leave the book a little aside of it.
+      book.style.transformOrigin = `${innerWidth / 2 - pageBounds.left}px ${innerHeight / 2 - pageBounds.top}px`
+      book.style.transform = transform
+      padTransform = transform
+    }
   })
 
   zoomBtn.addEventListener('click', () => {
@@ -929,7 +939,11 @@ export function openTextReader({
   }, { capture: true })
 
   const ro = new ResizeObserver(() => {
-    if (screen !== `${root.clientWidth} ${root.clientHeight}`) holdPlace()
+    if (screen !== `${root.clientWidth} ${root.clientHeight}`) {
+      holdPlace()
+      closer.back(true) // where the page was on the other screen says nothing of this one
+      book.style.transform = padTransform = ''
+    }
     layoutColumns()
   })
   ro.observe(viewport)
