@@ -16,6 +16,8 @@ const BROWSED = 0.75
 export const WAIT = 4
 const DOUBLE_TAP = 300 // milliseconds between the two taps that go back at once
 const SLOP = 10 // pixels a finger may stray and still be a tap
+const ROLLED = 120 // milliseconds without the wheel, or two fingers on a touchpad, before it has stopped
+const NOTCH = 40 // pixels from which it is a wheel that turns by notches, and the words go smoothly from one to the next
 const GLIDE = 325 // milliseconds in which a thrown roll loses two thirds of its speed
 
 /** How much there is of something that fades between two values. */
@@ -83,6 +85,7 @@ export function createVerses(beside, seek, canSeek) {
   let up = 0 // pixels of the roll above the box, as last drawn
   let refit = 0
   let back = 0 // the wait to go back to the sung line
+  let rolled = 0 // the wait to know that the wheel has stopped
   let coast = 0 // the picture of a throw that comes next
   let tap = 0 // a first tap, waiting to know whether it is one of two
   let tapped = 0 // when the finger gave it, which a busy page hears later
@@ -98,6 +101,7 @@ export function createVerses(beside, seek, canSeek) {
   let dragged = false
   const stop = () => {
     clearTimeout(back)
+    clearTimeout(rolled)
     holdTap()
     cancelAnimationFrame(coast)
     back = tap = coast = 0
@@ -120,6 +124,11 @@ export function createVerses(beside, seek, canSeek) {
     if (!scale) return
     hand = (up + by) / scale
     settle()
+  }
+  /** From where they are seen, which on the way back to the sung line is not yet where they go: from there they go with the hand. */
+  function hold() {
+    up = -parseFloat(getComputedStyle(roll).translate.split(' ')[1] ?? '0') || 0
+    box.classList.add('held')
   }
   /** What a finger leaves them with when it goes while moving. @param {number} speed pixels a millisecond, up the page */
   function throwOn(speed) {
@@ -150,15 +159,21 @@ export function createVerses(beside, seek, canSeek) {
     return Math.max(-4, Math.min(4, (first.y - last.y) / (last.time - first.time)))
   }
 
-  // A finger on the words moves them, and nothing else: not the case, the shelf nor the song.
+  // A press on them selects no letters, and leaves the frame of the line to who goes by keys or a controller.
+  box.addEventListener('mousedown', (e) => {
+    e.preventDefault()
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  // A finger or the mouse on the words moves them, and nothing else: not the case, the shelf nor the song.
   box.addEventListener('pointerdown', (e) => {
-    // A mouse's click is no finger's: whatever the last touch did, it counts.
-    if (e.pointerType !== 'touch') return void (dragged = false)
-    if (drag || !shown || !box.classList.contains('on')) return
+    if (e.button) return
+    // The same one again is another press: how the last one ended was not heard.
+    if ((drag && drag.id !== e.pointerId) || !shown || !box.classList.contains('on')) return
     // A finger that catches a throw stops it, and chooses nothing.
     dragged = coast !== 0
     cancelAnimationFrame(coast)
     clearTimeout(back)
+    clearTimeout(rolled)
     coast = 0
     // One of two, by when they were given: the first waits for this one to leave.
     if (e.timeStamp - tapped < DOUBLE_TAP) holdTap()
@@ -176,9 +191,7 @@ export function createVerses(beside, seek, canSeek) {
       holdTap()
       tap = 0
       box.setPointerCapture?.(e.pointerId)
-      // From where they are seen, which on the way back to the sung line is not yet where they go.
-      up = -parseFloat(getComputedStyle(roll).translate.split(' ')[1] ?? '0') || 0
-      box.classList.add('held')
+      hold()
     }
     e.stopPropagation()
     // The first move takes what the finger went before it was known to be a drag.
@@ -188,7 +201,8 @@ export function createVerses(beside, seek, canSeek) {
     take(last - e.clientY)
   })
   for (const what of /** @type {const} */ (['pointerup', 'pointercancel'])) {
-    box.addEventListener(what, (e) => {
+    // Wherever it is let go: a mouse that has not gone far enough to hold them can leave them.
+    addEventListener(what, (e) => {
       if (!drag || e.pointerId !== drag.id) return
       const { locked, trail } = drag
       drag = null
@@ -204,6 +218,25 @@ export function createVerses(beside, seek, canSeek) {
       else rest()
     })
   }
+
+  // The wheel, or two fingers on a touchpad: at the first line and at the last they stop, and it is nobody else's.
+  box.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) return // that is the size of the picture
+    e.preventDefault()
+    if (drag || !shown || !box.classList.contains('on')) return
+    const by = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 30 : 1)
+    if (!by) return
+    if (document.activeElement instanceof HTMLElement && box.contains(document.activeElement)) document.activeElement.blur()
+    cancelAnimationFrame(coast)
+    clearTimeout(back)
+    clearTimeout(rolled)
+    holdTap()
+    coast = tap = 0
+    if (Math.abs(by) >= NOTCH) box.classList.remove('held')
+    else if (!box.classList.contains('held')) hold()
+    take(by)
+    rolled = window.setTimeout(rest, ROLLED)
+  }, { passive: false })
 
   const lines = () => /** @type {HTMLCollectionOf<HTMLElement>} */ (roll.children)
   function settle() {
@@ -232,7 +265,7 @@ export function createVerses(beside, seek, canSeek) {
   /** Their letters are made for a size, and the plane makes them larger or smaller. @param {number} to */
   function fit(to) {
     scale = to
-    Object.assign(box.style, { width: `${ROOM.width * scale}px`, fontSize: `${ROOM.letters * scale}px` })
+    Object.assign(box.style, { width: `${ROOM.width * scale}px`, height: `${ROOM.height * scale}px`, fontSize: `${ROOM.letters * scale}px` })
     measure()
   }
   function measure() {
@@ -317,7 +350,7 @@ export function createVerses(beside, seek, canSeek) {
         follow() // their sizes are others now
         clearTimeout(refit)
         box.classList.add('stacked')
-        Object.assign(box.style, { transform: '', width: '', fontSize: '' })
+        Object.assign(box.style, { transform: '', width: '', height: '', fontSize: '' })
         scale = 1
         lastWidth = box.clientWidth
         measure()
