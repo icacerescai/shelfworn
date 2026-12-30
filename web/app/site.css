@@ -74,7 +74,10 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 #tabs button:first-child::after { left: calc(-2.6vh - 0.5em); }
 #tabs [aria-current] { color: var(--cream); }
 /* The other language is the site's own: it stands before the die, the help and the menu, which are the app's. */
-#tabs #other { position: fixed; top: var(--from-top); right: calc(2.6vh + 10.65 * var(--big)); height: calc(3 * var(--big)); }
+#tabs #other { position: fixed; top: var(--from-top); right: calc(2.6vh + 10.65 * var(--big)); height: calc(3 * var(--big)); transition: right var(--goes) var(--quick), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
+/* With something out, or a page open, the app takes those away: with nothing to its right it goes to the edge, once they have gone. */
+body:has(#more[hidden]) #tabs #other { right: 2.6vh; transition: right var(--slides) var(--slide) var(--goes), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
+@media (prefers-reduced-motion: reduce) { body #tabs #other { transition: none !important; } }
 #menu [hidden] { display: none !important; }
 #media { display: none !important; }
 #settings, #settings button { font-family: inherit; }
@@ -193,6 +196,7 @@ body:has(.reader.open) :is(#tabs, #more, #help-button, #surprise) { opacity: 0; 
   #tabs, #other { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
   #tabs { height: 48px; }
   #tabs #other { right: calc(var(--pad-right) + 112px); height: 48px; }
+  body:has(#more[hidden]) #tabs #other { right: calc(var(--pad-right) + 4px); }
 }
 /* Too narrow for all of them beside the pages: the help stays in Settings, one row further. */
 @media (max-width: 40rem) {

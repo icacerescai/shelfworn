@@ -27,7 +27,7 @@ A key and a tick have a small corner of 0.35 of their letters.
 
 ## Glass and solid
 
-Glass is only for the bars and round buttons over the shelf: the media, the views, the menu, help, surprise, what is new, and the buttons under what is in the hand. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
+Glass is only for the bars and round buttons over the shelf: the media, the views, the menu, help, surprise, what is new, and the buttons under what is in the hand. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
 
 ## The block and the pill
 

@@ -3,6 +3,7 @@
 // --flat: only the page of a browser without 3D.
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
+import { grounds } from './grounds.mjs'
 import { visit } from './visit.mjs'
 
 let failures = 0
@@ -33,6 +34,7 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
       settings.close()
       return hidden
     }), true, 'Settings offers a guide that is not here')
+    await grounds(v)
     // Light and dark are one press away, in the app's menu. The site comes light, where an empty picture would not show.
     const light = () => v.page.evaluate(() => document.documentElement.dataset.theme === 'light')
     assert.equal(await light(), true, 'the site does not come light')

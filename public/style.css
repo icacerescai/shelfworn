@@ -229,7 +229,9 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
   --glass: rgb(var(--panel) / calc(1 - 0.22 * var(--thin)));
   --big: clamp(1rem, 2.15vh, 1.7rem);
 }
-body.glass { --glass: none; }
+/* The glass is in the picture, which can come well after the control does: until it has, the ground is the panel's own colour. */
+body.glass { --glass: rgb(var(--panel)); }
+body.glass [data-glazed] { --glass: none; }
 /* The shade under the letters is as fine as they are: with it the glass can stay light over a white cover, and the discs are still seen. */
 body.glass :is(#views, #media, #close-up, #fresh) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
 body.glass button { text-shadow: inherit; }
