@@ -62,7 +62,7 @@ try {
         lift.leaves = performance.now() - from
         clearInterval(w.following)
       }, 20)
-    })
+    }, true) // before the page does anything of it
   })
   const read = () => page.evaluate(() => /** @type {any} */ (window).read())
   const sought = () => page.evaluate(() => /** @type {any} */ (window).sought)
@@ -100,7 +100,8 @@ try {
   /**
    * Moves them, and stays a moment before letting go, so that they are not thrown. What it left, as it left.
    * @param {number} dy @param {{ then?: number, taps?: number }} [how] `then`: where the song is from that moment on;
-   * `taps`: how many come after it. They are sent with its end: a machine that stalls would tap once the words went back.
+   * `taps`: how many come after it. The first is sent with its end: a machine that stalls would tap once the words went back.
+   * The others say when they were given, 150 ms apart, however late this machine sends them.
    */
   async function drag(dy, { then, taps = 0 } = {}) {
     await page.evaluate((then) => void Object.assign(window, { next: then, lifts: [] }), then)
@@ -111,10 +112,15 @@ try {
     await finger.move(x, y + dy + 1)
     // Lines are evenly apart: near where the finger began there is one again.
     const there = { x, y: y + ((dy + 1) % apart) }
-    await Promise.all([finger.end(), ...Array.from({ length: taps }, () => [
-      cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [there] }),
-      cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    ]).flat()])
+    const start = Date.now() / 1000
+    await Promise.all([finger.end(), ...Array.from({ length: taps }, async (_, i) => {
+      if (i) await wait(i * 150)
+      const timestamp = start + i * 0.15
+      await Promise.all([
+        cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [there] }),
+        cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp, touchPoints: [] })
+      ])
+    })])
     await wait(Number(values.late))
     return (await lifts())[0]
   }
@@ -157,6 +163,8 @@ try {
   assert.ok(back.up > sung.up && back.up < moved.up + 200, `back at ${back.up}`)
   step('they wait while looked through, and after a few seconds without a finger are with the song again')
 
+  // The page stops once it has heard the first, for longer than there may be between two, and the second is given meanwhile.
+  await page.evaluate(() => addEventListener('click', () => { for (const until = performance.now() + 2000; performance.now() < until;); }, { once: true }))
   const away = await drag(160, { taps: 2 })
   assert.ok(away.up < back.up - 90, `down: ${back.up} to ${away.up}`)
   await is(`window.lifts.length === 3 && window.lifts[2].leaves > 0 && Math.abs(window.read().up - ${back.up}) < 3`, 10500) // how soon is measured below, by the page's own clock
