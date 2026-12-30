@@ -89,7 +89,7 @@ for (const [screen, width, height] of /** @type {const} */ ([['upright', 412, 91
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
     await page.tap('#choose')
-    await page.waitForSelector('#done:not([hidden]):enabled')
+    await page.waitForSelector('#done:not([hidden]):enabled', { timeout: 90000 })
     await page.tap('#done')
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 180000 })
     await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true })

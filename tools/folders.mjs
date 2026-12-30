@@ -21,7 +21,7 @@ export async function addFolder(page, { go = true, before } = {}) {
   await page.waitForSelector(READ, { timeout: 90000 })
   await before?.()
   if (!go) return
-  await page.waitForSelector(SEE)
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.click(SEE)
   await page.waitForFunction(() => !(/** @type {HTMLDialogElement | null} */ (document.getElementById('music'))?.open) && /** @type {any} */ (window).cds?.begun, { timeout: 90000 })
 }

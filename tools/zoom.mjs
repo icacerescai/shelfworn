@@ -132,7 +132,7 @@ async function telephone() {
     await page.goto(`http://127.0.0.1:${port}/`)
     await page.waitForSelector('#music[open]')
     await page.tap('#choose')
-    await page.waitForSelector(SEE)
+    await page.waitForSelector(SEE, { timeout: 90000 })
     await page.tap('#done')
     await shown()
     await wait(1500)

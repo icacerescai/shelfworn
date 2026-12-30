@@ -387,7 +387,7 @@ for (const [normal, at, farther] of /** @type {const} */ ([[1, '100%', '80%'], [
   }
 })
 
-test('every action the page offers has a control in the menu or in Settings, and shelf jumps keep the menu open', () => {
+test('every action the page offers has a control in the menu or in Settings', () => {
   const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   const menuCall = mainSource.slice(mainSource.indexOf('const panels = {'))
   const start = menuCall.indexOf('{', menuCall.search(/\bact:\s*\{/))
@@ -406,14 +406,14 @@ test('every action the page offers has a control in the menu or in Settings, and
     if (depth === 0) flat += ch
   }
   const offered = [...flat.matchAll(/(?:^|[,;\n])\s*([a-zA-Z_$][\w$]*)\s*(?::|\()/g)].map((m) => m[1])
-  assert.ok(offered.length >= 20, `parsed ${offered.length} page actions: ${offered.join(', ')}`)
+  assert.ok(offered.length >= 16, `parsed ${offered.length} page actions: ${offered.join(', ')}`)
 
   const h = makeHarness()
   /** @type {string[]} */
   const called = []
   try {
     const act = Object.fromEntries(offered.map((name) => [name, () => called.push(name)]))
-    const { menu, settings, speak } = h.both({
+    const { settings, speak } = h.both({
       act, video: { choose() {}, set() {} }, speak() {}, text() {},
       now: () => ({
         playing: false, sounds: 'Album · Artist', place: null, seeks: false, level: 0.8, muted: false,
@@ -434,15 +434,6 @@ test('every action the page offers has a control in the menu or in Settings, and
     for (const name of called) reached.add(name)
     assert.deepEqual(offered.filter((name) => !reached.has(name)), [], 'every offered action has a control')
     settings.close()
-    called.length = 0
-
-    menu.open()
-    for (const jump of ['first', 'groupBefore', 'groupAfter', 'last']) {
-      const btn = h.panel.findAll((e) => e.dataset.act === jump)[0]
-      btn.click()
-      assert.equal(h.panel.open, true, `${jump} keeps the menu open`)
-    }
-    assert.deepEqual(called, ['first', 'groupBefore', 'groupAfter', 'last'])
   } finally {
     h.restore()
   }
@@ -468,13 +459,12 @@ test('what is under the medium follows it: its controls and its orders', () => {
     speak(WORDS.en)
     menu.open()
     const one = (/** @type {string} */ name) => h.panel.findAll((e) => e.classList.contains(name))[0]
-    const by = (/** @type {string} */ name) => h.panel.findAll((e) => e.dataset.act === name)[0]
     const out = (/** @type {string[]} */ ...names) => names.map((name) => one(name).hidden)
     const offered = () => one('order-choice').children.filter((e) => !e.hidden).map((e) => e.firstElementChild.textContent)
 
     assert.equal(h.panel.children[0].children[1], one('shows'), 'the medium is the first thing in the sheet')
     assert.deepEqual(out('play-block', 'mini-block'), [false, true])
-    assert.deepEqual(offered(), ['Artist', 'Album', 'Year', 'Last played'])
+    assert.deepEqual(offered(), ['Artist', 'Album', 'Year', 'Last played', 'Most played'])
 
     one('view-choice').children.find((/** @type {any} */ e) => e.dataset.key === 'crate').click()
     one('shows').children.find((/** @type {any} */ e) => e.dataset.key === 'comics').click()
@@ -483,7 +473,7 @@ test('what is under the medium follows it: its controls and its orders', () => {
     Object.assign(state, { medium: 'comics', collection: 'comics' })
     menu.draw()
     assert.deepEqual(out('play-block', 'mini-block'), [true, false])
-    assert.deepEqual(offered(), ['Series', 'Author', 'Year', 'Last read'])
+    assert.deepEqual(offered(), ['Series', 'Author', 'Year', 'Last read', 'Most read'])
     // What a series is bound in is asked only of the volume in the hand, and paper is as it was drawn until it is asked for.
     assert.equal(one('covers-block').hidden, true)
     Object.assign(state, { covers: 'auto' })
@@ -508,8 +498,7 @@ test('what is under the medium follows it: its controls and its orders', () => {
     Object.assign(state, { medium: 'all', collection: 'all', order: 'recent' })
     menu.draw()
     assert.deepEqual(out('play-block'), [true])
-    assert.deepEqual(offered(), ['Name', 'Title', 'Year', 'Last used'])
-    assert.equal(by('groupBefore').hidden, true, 'by when they were used there are no groups')
+    assert.deepEqual(offered(), ['Name', 'Title', 'Year', 'Last used', 'Most used'])
 
     // With nothing to choose between, there is no choice.
     Object.assign(state, { medium: 'music', collection: null, order: 'artist' })

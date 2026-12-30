@@ -94,7 +94,7 @@ async function open() {
     await it.page.goto(`http://127.0.0.1:${it.port}/`)
     await it.page.waitForSelector('#music[open]')
     await it.page.tap('#choose')
-    await it.page.waitForSelector(SEE)
+    await it.page.waitForSelector(SEE, { timeout: 90000 })
     await it.page.tap('#done')
     return it
   }

@@ -273,7 +273,7 @@ body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#setting
 #menu .tbtn.main-play { width: 2.85em; background: rgb(var(--ink) / 0.14); color: var(--bright); }
 #menu .tbtn svg { width: 1.25em; height: 1.25em; }
 /* Buttons that are only an icon: the empty label must not take a row of the grid from it. */
-#menu .tbtn span, #menu .round span, #menu .jump-btn span { display: none; }
+#menu .tbtn span, #menu .round span { display: none; }
 
 #menu .chip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.48em 0.72em; font-size: 0.8em; color: var(--ash); background: rgb(var(--ink) / 0.07); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); }
 #menu .chip svg { width: 1.05em; height: 1.05em; }
@@ -297,8 +297,6 @@ body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#setting
 #menu .row-action .row-sub { font-size: 0.84em; color: var(--ash); font-weight: 400; }
 #menu .row-action svg:last-child { width: 1.05em; height: 1.05em; color: var(--ash); }
 
-/* Compact shelf jump row in Music */
-#menu .jump-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.35em; margin: 0.45em 0 0.3em; }
 /* The head: the bar the sheet is pulled by, the medium and the sections. */
 #menu .sheet-head { flex: none; }
 #menu .sheet-bar { display: none; }
@@ -313,8 +311,6 @@ body:has(#menu[open]) :is(#more, #help-button, #surprise), body:has(:is(#setting
 #menu.leaving { transition: translate 0.26s var(--slide); pointer-events: none; }
 /* Opened with a key it is there at once; and thrown out by the hand, it is out already. */
 body.menu-instant #menu, #menu.gone:not([open]) { transition: none; }
-#menu .jump-btn { height: 2.35em; padding: 0; display: grid; place-items: center; color: var(--cream); background: rgb(var(--ink) / 0.08); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.16); border-radius: 0.65em; }
-#menu .jump-btn svg { width: 1.15em; height: 1.15em; }
 
 
 
@@ -534,7 +530,7 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
 #first-languages[hidden] { display: none; }
 #first-languages button[aria-pressed="true"] { text-decoration: underline; text-decoration-color: var(--pink); text-decoration-thickness: 0.2em; text-underline-offset: 0.3em; }
 @media (hover: hover) and (pointer: fine) {
-  #menu .row-action:hover, #menu .now-row:hover, #menu .tbtn:hover, #menu .jump-btn:hover, #settings :is(button.set-row, a.set-row, .step, .set-back, .set-close, .row-action):not([disabled]):hover { background: rgb(var(--ink) / 0.12); }
+  #menu .row-action:hover, #menu .now-row:hover, #menu .tbtn:hover, #settings :is(button.set-row, a.set-row, .step, .set-back, .set-close, .row-action):not([disabled]):hover { background: rgb(var(--ink) / 0.12); }
   /* The pointer on the list is fainter than the section that is chosen. */
   #settings .set-item:not([aria-current="page"]):hover { background: rgb(var(--ink) / 0.06); }
 }
@@ -626,8 +622,7 @@ body:has(#menu[open]) #views button[aria-pressed="true"]::before { visibility: h
   body:has(#media:not([hidden])) #note { bottom: calc(var(--pad-bottom) + 118px); }
 
   /* Menu touch targets (>= 48dp) and sliders. */
-  #menu .tbtn, #menu .round, #menu .jump-btn { min-width: 48px; min-height: 48px; }
-  #menu .jump-btn { height: 48px; }
+  #menu .tbtn, #menu .round { min-width: 48px; min-height: 48px; }
   #menu .chip, #menu .row-action, #menu .now-row { min-height: 48px; }
   #menu .choice button { min-height: 48px; font-size: 14px; }
   :is(#menu, #settings) input[type="range"] { height: 48px; padding-inline: 6px; }

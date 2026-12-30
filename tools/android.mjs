@@ -79,7 +79,7 @@ try {
   ok('the first time it asks for a folder, with lookups off, and Back leaves')
 
   await page.tap('#choose')
-  await page.waitForSelector(SEE)
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await shown()
   assert.deepEqual(phone.kept, [FOLDER])

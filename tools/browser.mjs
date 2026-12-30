@@ -46,30 +46,60 @@ export function atPaceOf(hz) {
   window.cancelAnimationFrame = (id) => void (waiting.delete(id) || cancel(id))
 }
 
+/** What Windows answers when it has no room for one more connection: the machine's fault, and the page never sees that file. */
+const NO_ROOM = 'net::ERR_NO_BUFFER_SPACE'
+/**
+ * Whether a line of the page's console is of the machine having no room, and not of the page. It is said here, so that it does not pass unseen.
+ * @param {string} text
+ */
+export function ofTheMachine(text) {
+  if (text !== `Failed to load resource: ${NO_ROOM}`) return false
+  console.log(`let pass, as it is of the machine and not of the page: ${text}`)
+  return true
+}
+
 /**
  * Waits for something in a page by asking it from outside, again and again. Puppeteer's own way makes code out
  * of text inside the page, and the page's policy does not let anybody do that: not the tools either.
  * @param {import('puppeteer-core').Page} page
  */
 export function waitFromOutside(page) {
-  // Whoever is at this PC may be playing: their controller is not for the page. A tool that needs one puts a made-up one over this.
-  void page.evaluateOnNewDocument(() => Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, writable: true, value: () => [] })).catch(() => {})
   page.setDefaultNavigationTimeout(90000) // a busy runner has taken over the 30 s that Puppeteer gives
   // What took longer than that and came in the end is said, so that a start that became slow does not pass unseen.
   const told = (/** @type {number} */ from, /** @type {unknown} */ what) => {
     const s = Math.round((performance.now() - from) / 1000)
     if (s > 30) console.log(`slow: ${s} s until ${what}`)
   }
+  const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  /** The files that the machine had no room to bring, since the page was last asked for. @type {string[]} */
+  let lost = []
+  page.on('requestfailed', (request) => {
+    if (request.failure()?.errorText !== NO_ROOM) return
+    lost.push(request.url())
+    console.log(`the machine had no room for a connection (${NO_ROOM}): ${request.url()}`)
+  })
   for (const how of /** @type {const} */ (['goto', 'reload'])) {
     const go = /** @type {(...args: any[]) => Promise<any>} */ (page[how].bind(page))
     page[how] = async (/** @type {any[]} */ ...args) => {
       const from = performance.now()
-      const came = await go(...args)
-      told(from, `the page had loaded (${how})`)
-      return came
+      // A page that lost a file of its own this way never begins, however long it is waited for. It is asked for again, three
+      // times in all. Any other failure is the page's, or the server's, and stays one.
+      for (let time = 1; ; time++) {
+        lost = []
+        try {
+          const came = await go(...args)
+          if (!lost.length || time === 3) {
+            told(from, `the page had loaded (${how})`)
+            return came
+          }
+        } catch (error) {
+          if (time === 3 || !String(error).includes(NO_ROOM)) throw error
+        }
+        console.log(`the page is asked for again (${how}), as the machine did not bring all of it`)
+        await wait(1000)
+      }
     }
   }
-  const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms))
   // One that is not waited for any more must not keep the tool from ending, a minute after its last word.
   const atMost = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms).unref())
   page.waitForFunction = /** @type {any} */ (async (/** @type {string | Function} */ what, /** @type {{ timeout?: number, polling?: unknown }} */ { timeout = 30000, polling } = {}, /** @type {unknown[]} */ ...args) => {
@@ -111,9 +141,16 @@ export function waitFromOutside(page) {
     } finally {
       clearInterval(beats)
     }
-    throw new Error(`Waited ${timeout} ms for ${what}${answers < times ? ` (asked ${times} times, ${times - answers} without an answer)` : ''}`)
+    throw new Error(`Waited ${timeout} ms for ${what}${answers < times ? ` (asked ${times} times, ${times - answers} without an answer)` : ''}${lost.length ? `. The machine had no room to bring ${lost.join(', ')}` : ''}`)
   })
 }
+
+/**
+ * A page of a tool always takes itself for the one in front, so it hears the controller somebody is playing with on this PC: a
+ * button of theirs opened the menu in the middle of a check. Here there is none, until a check puts one of its own.
+ * @param {import('puppeteer-core').Page} page
+ */
+export const withoutPads = (page) => page.evaluateOnNewDocument(() => { navigator.getGamepads = () => [] })
 
 /** The DJ as the tools see it: it answers, and nothing sounds. @param {{ tool: string }} call */
 export const silentDj = async (call) => ({ status: 200, body: call.tool === 'now_playing' ? { data: { state: 'stopped', albumId: null } } : { data: { ok: true } } })
@@ -139,6 +176,7 @@ export async function openPage({ width, height, gpu, query = '', ask = silentDj,
   })
   const page = await browser.newPage()
   waitFromOutside(page)
+  await withoutPads(page)
   if (open) await page.setBypassCSP(true)
   if (!signature) await page.evaluateOnNewDocument(() => {
     // It runs in every document, also the blank one a tool reloads by asking for a phone before the page: no storage there.

@@ -59,7 +59,7 @@ try {
   await page.goto(at)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector(SEE)
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 60000 })
   for (const { card, without = false, gets } of CARDS) {

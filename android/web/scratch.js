@@ -44,9 +44,9 @@ export function createScratch(playing, at) {
     turn(deltaSeconds, atMilliseconds) {
       if (held && Number.isFinite(deltaSeconds) && Number.isFinite(atMilliseconds)) tell('turn', { by: deltaSeconds, at: atMilliseconds }).catch(() => {})
     },
-    /** @param {boolean} [still] it is not thrown */
-    release(still = false) {
-      if (held) tell('release', { still }).catch(over)
+    /** @param {boolean} [still] it is not thrown @param {number} [rate] how fast the hand went, in turns of a record, signed */
+    release(still = false, rate) {
+      if (held) tell('release', { still, rate }).catch(over)
       held = false
     },
     /** Where the disc is, as it is heard, while it is not simply playing. */

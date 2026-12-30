@@ -79,7 +79,7 @@ for (const skin of ['translucent', 'classic']) {
       await page.goto(`http://127.0.0.1:${port}/?skin=${skin}`)
       await page.waitForSelector('#music[open]')
       await page.tap('#choose')
-      await page.waitForSelector(SEE)
+      await page.waitForSelector(SEE, { timeout: 90000 })
       await page.tap('#done')
       await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown(), { timeout: 120000 })
       await scenes(page, `phone-${skin}`)

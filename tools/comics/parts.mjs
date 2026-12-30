@@ -57,7 +57,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector(SEE)
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 90000 })
@@ -92,7 +92,7 @@ try {
   await page.click('#choose')
   await page.waitForFunction((/** @type {string} */ path) => document.getElementById('folders')?.textContent?.includes(path), {}, COMICS)
   // It goes on to the shelf while they are read.
-  await page.waitForSelector(SEE)
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.click(SEE)
   for (let told = await service(); told.phase !== 'ready' || told.volumes < 2 * EACH; told = await service()) await wait(100)
   const { version } = await service()

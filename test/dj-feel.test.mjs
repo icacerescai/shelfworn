@@ -111,6 +111,18 @@ test('sticking to the hand: 1:1 angle tracking across +/-pi wraps and high-Hz sl
   assert.equal(calls[calls.length - 1][0], 'release')
 })
 
+test('a finger at an even speed is let go at that speed, though Android says the time of the first of the places it puts together, and the last place', () => {
+  // As a telephone said them: when, in milliseconds, and where, in degrees. The finger did 200 degrees a second, up to the end.
+  const said = [[8, 7], [40, 13], [73, 20], [104, 23], [121, 30], [153, 33], [168, 43], [217, 46], [233, 53], [273, 60], [305, 67], [336, 73], [368, 80], [400, 87], [441, 90], [456, 96], [488, 103], [520, 110], [552, 117], [584, 123], [625, 126], [634, 133], [673, 137], [689, 147], [736, 153], [768, 160]]
+  for (let last = 4; last <= said.length; last++) for (const times of [1, 2, -1]) {
+    const deck = createTurntable({ speed: 0 })
+    deck.grab({ angle: 0, atMs: 0 })
+    for (const [ms, degrees] of said.slice(0, last)) deck.move({ angle: (times * degrees * TURN) / 360, atMs: ms })
+    const { rate } = deck.release(said[last - 1][1] * 5 + 2)
+    assert.ok(Math.abs(rate / times - 1) < 0.25, `${times} times, let go after ${last}: ${rate}`)
+  }
+})
+
 test('spin-up on release accelerates smoothly from standstill to 1x along TAU_UP', () => {
   const deck = createTurntable({ playing: true, speed: 0 })
   deck.grab({ angle: 0, radius: 0.7, atMs: 0 })

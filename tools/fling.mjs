@@ -27,7 +27,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector(SEE)
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   // Five hundred covers take a runner from thirty seconds to more than a minute: how long is not what is looked at here.
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.shown() && /** @type {any} */ (window).cds.ready(), { timeout: 180000 })

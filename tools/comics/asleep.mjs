@@ -211,7 +211,7 @@ try {
   await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open)
   await page.waitForSelector('#choose:enabled')
   await page.tap('#choose')
-  await page.waitForSelector(SEE)
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   it.phone.picks = COMICS
   await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 30000 })

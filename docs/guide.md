@@ -104,7 +104,7 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 | `N` | Find the disc that is playing |
 | `Shift` + arrows | Turn the case |
 | `1` to `6` | Change the view |
-| `S` | Order: artist, album, year |
+| `S` | Next order |
 | `H` | Show letters and years |
 | `+` `−` `0` | Zoom in, zoom out, normal size |
 | `Ctrl` + arrows | Move the picture |

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openComics } from '../../server/library/comics/shelf.mjs'
 import { openLibrary } from '../../server/library/library.mjs'
-import { openPage } from '../browser.mjs'
+import { ofTheMachine, openPage } from '../browser.mjs'
 import { COMICS, openPhone } from '../made-phone.mjs'
 import { makeCollection, namesOf } from './collection.mjs'
 import { addFolder } from '../folders.mjs'
@@ -61,7 +61,7 @@ export async function openBoth({ theme, phone = false, gpu = true, query = '', w
     before: async (page) => {
       if (theme) await withTheme(page, theme)
       page.on('pageerror', (e) => wrong.push(e instanceof Error ? e.stack ?? String(e) : String(e)))
-      page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+      page.on('console', (m) => m.type() === 'error' && !ofTheMachine(m.text()) && wrong.push(m.text()))
     }
   })
   await it.page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.comics?.items.length, { timeout: 40000 })

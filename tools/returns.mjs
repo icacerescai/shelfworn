@@ -19,10 +19,15 @@ const run = (/** @type {string} */ what) => page.evaluate(what)
 await page.evaluateOnNewDocument(() => {
   const w = /** @type {any} */ (window)
   w.early = 0
+  w.what = 'nothing'
   const look = () => {
     const shelf = w.cds?.comics?.state().warm
     const over = [...document.querySelectorAll('#more, #views, #media, #help-button')].some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-    if (over && !shelf) w.early++
+    // What there was the first time, as it cannot be asked afterwards: discs on the shelf are not an empty one.
+    if (over && !shelf && !w.early++) {
+      const { cds } = w
+      w.what = JSON.stringify({ at: Math.round(performance.now()), on: cds?.collection, placed: cds?.placed().map((/** @type {{ book?: unknown }} */ p) => p.book ? 'volume' : 'disc'), begun: cds?.begun, comics: cds?.comics?.state(), body: document.body.className, note: document.getElementById('note')?.textContent?.trim() })
+    }
     if (!shelf) requestAnimationFrame(look)
   }
   requestAnimationFrame(look)
@@ -49,7 +54,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`)
   await page.waitForSelector('#music[open]')
   await page.tap('#choose')
-  await page.waitForSelector(SEE)
+  await page.waitForSelector(SEE, { timeout: 90000 })
   await page.tap('#done')
   await until('window.cds?.begun && cds.comics?.items.length > 1')
   await run('cds.tutorial?.skip?.(), cds.showCollection("comics")')
@@ -67,7 +72,7 @@ try {
   const [book, place] = [await which(), await at()]
 
   await anew(true)
-  assert.equal(await run('early'), 0, 'there were buttons over an empty shelf')
+  assert.equal(await run('early'), 0, `there were buttons over an empty shelf: ${await run('what')}`)
   ok('no buttons over an empty shelf')
   await reading()
   assert.deepEqual([await which(), await at()], [book, place])

@@ -363,7 +363,7 @@ async function walkIn(phone, who) {
         await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).open && !(/** @type {HTMLButtonElement} */ (document.getElementById('choose')).disabled), { timeout: 30000 })
         next(/** @type {string} */ (picks.shift()))
         await page.click('#choose')
-        await page.waitForSelector(SEE)
+        await page.waitForSelector(SEE, { timeout: 90000 })
         await page.click('#done')
         await begun()
         await page.evaluate(() => fetch('/api/comics/folders', { method: 'POST', body: JSON.stringify({ folders: [] }) }))
