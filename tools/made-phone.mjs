@@ -76,7 +76,7 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
         if (reading) await new Promise((resolve) => setTimeout(resolve, reading))
         if (pathname === '/native/list') return send(200, JSON.stringify({ entries: await Promise.all((await readdir(file)).map(async (name) => ({ name, ...await says(join(file, name)) }))) }))
         if (pathname === '/native/stat') return send(200, JSON.stringify(await says(file)))
-        if (comics && path.startsWith(`${COMICS}/`)) await phone.files
+        if ((comics && path.startsWith(`${COMICS}/`)) || /\.(?:cb[rz7]|epub|pdf)$/i.test(path)) await phone.files
         const handle = await open(file)
         try {
           const { size } = await handle.stat()
