@@ -268,8 +268,8 @@ class MainActivity : ComponentActivity() {
         return true
     }
     override fun onResume() { super.onResume(); emitNow() }
-    override fun onStart() { super.onStart(); deck()?.away(false) }
-    override fun onStop() { deck()?.away(true); super.onStop() }
+    override fun onStart() { super.onStart(); deck()?.away(false); awake() }
+    override fun onStop() { window.decorView.removeCallbacks(letSleep); letSleep.run(); deck()?.away(true); super.onStop() }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); dress(); emit(JSONObject().put("event", "night").put("on", night())); ViewCompat.requestApplyInsets(web) }
     override fun onDestroy() { letGo(); deck()?.apply { if (listener === onDisc) listener = null }; contentResolver.unregisterContentObserver(volumeObserver); getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); controller?.release(); worker.shutdown(); web.destroy(); super.onDestroy() }
 
@@ -350,7 +350,7 @@ class MainActivity : ComponentActivity() {
     private fun emitNow() { emit(now().put("event", "now")) }
     private fun deck(): Deck? = PlaybackService.deck
     /** There is no page now, or another one: nobody holds the disc. */
-    private fun letGo() { deck()?.apply { release(); ready(false) } }
+    private fun letGo() { awake(false, false); deck()?.apply { release(); ready(false) } }
     private fun now(): JSONObject {
         val c = controller
         // Under a hand the disc is what sounds, and the player goes on in silence somewhere else.
@@ -365,7 +365,23 @@ class MainActivity : ComponentActivity() {
             .put("trackId", song?.mediaId ?: JSONObject.NULL).put("at", held?.seconds ?: ((c?.currentPosition ?: 0L) / 1000.0))
             .put("of", of)
     }
+    /** What the page asks of the screen: on while something is read, and while a disc that sounds is to be seen. */
+    private var reads = false
+    private var shows = false
+    /** Reading, this long with nobody touching anything and they fell asleep: the screen is let go. A disc has no such limit. */
     internal var readsFor = 10 * 60_000L
+    private val letSleep = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    /** Android keeps the screen on only while the window that asks is seen: everywhere else the telephone's own time counts. */
+    private fun awake(reading: Boolean = reads, disc: Boolean = shows) {
+        reads = reading
+        shows = disc
+        window.decorView.removeCallbacks(letSleep)
+        if (!reading && !disc) return letSleep.run()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (!disc) window.decorView.postDelayed(letSleep, readsFor)
+    }
+    /** A finger, a key, a remote or a controller. */
+    override fun onUserInteraction() { super.onUserInteraction(); if (reads) awake() }
     private var lineVersion = 0
     private var playVersion = 0
     private fun onMessage(message: WebMessageCompat, proxy: JavaScriptReplyProxy) {
@@ -398,6 +414,7 @@ class MainActivity : ComponentActivity() {
                 "open" -> { val url = data.getString("url"); require(opensOutside(url)); startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); reply(proxy, id, JSONObject()) }
                 "theme" -> { choose(data.getString("theme")); reply(proxy, id, JSONObject()) }
                 "full" -> { require(fills); fill(data.getBoolean("on")); reply(proxy, id, JSONObject()) }
+                "awake" -> { awake(data.getBoolean("reading"), data.getBoolean("disc")); reply(proxy, id, JSONObject()) }
                 "leave" -> { reply(proxy, id, JSONObject()); moveTaskToBack(true) }
                 "update" -> { val u = updates; if (u == null) fail(proxy, id, "bad") else u.ask(data.getString("what")) { reply(proxy, id, it) } }
                 else -> fail(proxy, id, "bad")
