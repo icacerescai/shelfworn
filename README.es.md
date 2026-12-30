@@ -6,7 +6,7 @@
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn con CD, mangas y libros puestos juntos. Una caja de CD viene al frente, se abre en su lista de temas y suena, con el disco girando. Vuelve a su lugar, y un manga viene al frente y se abre en sus páginas."></picture></p>
 
-<p align="center">Shelfworn es un reproductor de música, un lector de cómics y mangas, y un lector de libros electrónicos para Windows y Android. Es gratis, de código abierto y funciona sin conexión con tus propios archivos. En su estante 3D, tus álbumes en FLAC y MP3 son cajas de CD que abres y escuchas. Tus cómics y mangas en CBZ, y tus libros EPUB, son tomos que tomas y lees.</p>
+<p align="center">Shelfworn es un reproductor de música, un lector de cómics y mangas, y un lector de libros electrónicos para Windows y Android. Es de código abierto y funciona sin conexión con tus propios archivos. En su estante 3D, tus álbumes en FLAC y MP3 son cajas de CD que abres y escuchas. Tus cómics y mangas en CBZ, y tus libros EPUB, son tomos que tomas y lees.</p>
 
 ## Descargar para Windows y Android
 

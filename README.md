@@ -6,7 +6,7 @@
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn with CDs, manga and books laid out together. A CD case comes forward, opens on its track list and plays, with the disc turning. It goes back, and a manga comes forward and opens on its pages."></picture></p>
 
-<p align="center">Shelfworn is a music player, a comic and manga reader, and an ebook reader for Windows and Android. It is free, open source, and works offline with your own files. On its 3D shelf, your FLAC and MP3 albums are CD cases you open and play. Your CBZ comics and manga, and your EPUB books, are volumes you pick up and read.</p>
+<p align="center">Shelfworn is a music player, a comic and manga reader, and an ebook reader for Windows and Android. It is open source and works offline with your own files. On its 3D shelf, your FLAC and MP3 albums are CD cases you open and play. Your CBZ comics and manga, and your EPUB books, are volumes you pick up and read.</p>
 
 ## Download for Windows and Android
 
