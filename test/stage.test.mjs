@@ -278,7 +278,7 @@ test('failed lazy quick buffer allocation is not retried every frame until size 
     let lastSoftPad = -1
     const fakeBook = {
       scene: new Scene(), group: new Group(), shadow: new Scene(), shade: new Group(),
-      box: new Box3(new Vector3(-6, -9, -1), new Vector3(6, 9, 1)), top: 2, out: true,
+      across: /** @type {[number, number]} */ ([-1, 1]), box: new Box3(new Vector3(-6, -9, -1), new Vector3(6, 9, 1)), top: 2, out: true,
       setWear() {}, setFocus() {},
       setView(/** @type {import('three').Vector3} */ _eye, /** @type {number} */ softPad) { lastSoftPad = softPad }
     }

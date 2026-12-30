@@ -2,7 +2,7 @@
 // WebGL by itself, without three.js: one mesh and one shader are all there is.
 import { seeded } from '../art.js'
 import { isSoftware } from '../quality.js'
-import { CREAM, isLight, parts } from '../theme.js'
+import { CREAM, isLight, NIGHT, parts } from '../theme.js'
 import { fromFor, pointAt, reach } from './sheet.js'
 
 /** A page as it is on the card: `tex`, as sharp as the screen; `layer`, its small version; with neither, paper that waits for what is printed on it. @typedef {{ tex?: WebGLTexture, layer?: number }} Print */
@@ -153,18 +153,18 @@ uniform vec3 room;
 uniform vec4 look; // light, and how large a page's width is
 out vec4 colour;
 void main() {
-  vec2 at = vec2(on.x, 1.0 - on.y);
-  vec2 d = (at - vec2(0.36, 0.7)) * vec2(min(1.6, screen.x / screen.y), 1.0);
-  float pool = exp(-dot(d, d) * 2.2);
   vec2 p = vec2(on.x, on.y) * screen;
   float near = length(max(abs(p - book.xy - look.y * vec2(0.012, 0.016)) - book.zw, 0.0)) / look.y;
   float dark = 0.62 * exp(-near * 26.0) + 0.3 * exp(-near * 7.0);
   float speck = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
 ${byDay ? `
   // By day there is no lamp: the page's own cream, and a wide warm shadow.
+  vec2 d = (vec2(on.x, 1.0 - on.y) - vec2(0.36, 0.7)) * vec2(min(1.6, screen.x / screen.y), 1.0);
+  float pool = exp(-dot(d, d) * 2.2);
   dark = 0.42 * exp(-near * 22.0) + 0.3 * exp(-near * 5.0);
   colour = vec4(room * (0.985 + 0.03 * pool) * (1.0 - dark * vec3(0.46, 0.54, 0.64)) + speck / 255.0, 1.0);` : `
-  colour = vec4(room * (0.62 + 0.85 * pool) * (1.0 - dark) + speck / 255.0, 1.0);`}
+  // By night it is the ground the shelf has, for a book to open and shut without a change of it.
+  colour = vec4(room * (1.0 - dark) + speck / 255.0, 1.0);`}
 }`
 const FLAT = `#version 300 es
 in vec2 at;
@@ -180,7 +180,7 @@ void main() {
 }`
 
 /** What is around the book: the colour of the page, by day and by night. @returns {[number, number, number]} */
-const roomOf = () => isLight() ? parts(CREAM) : [0, 0, 0]
+const roomOf = () => parts(isLight() ? CREAM : NIGHT)
 
 /** How many points the fibre of the paper has each way before it begins again. */
 const FIBRE = 128
