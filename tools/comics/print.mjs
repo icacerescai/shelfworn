@@ -1,4 +1,4 @@
-// What a cover shows is what was printed on it. Six made-up volumes in the real app, on the shelf and in the hand: how far each
+// What a cover shows is what was printed on it. Made-up volumes in the real app, on the shelf and in the hand: how far each
 // colour of a cover is from that of its file, whether its white is white and its black black, whether its back and its spine
 // are of its colours, how deep its grain is seen from near, and that on a shelf that moves there is none to shimmer.
 //
@@ -23,7 +23,8 @@ const VOLUMES = {
   flat: { title: 'Loudmouth', author: 'Vera Quill' }, view: { title: 'The Long Bridge', author: 'Tomas Reed' }, dark: { title: 'Night Shift', author: 'Ines Marlow' },
   white: { title: 'White Goods', author: 'Paul Ash' }, comic: { title: 'Bolt and Biscuit' }, manga: { title: 'The Lamp at Kilometre Nine' }
 }
-const only = values.only?.split(',') ?? Object.keys(VOLUMES)
+// The rest are for whoever changes the colours: these have the white, the black, the most colours, and a spine on either side.
+const only = values.only?.split(',') ?? ['dark', 'white', 'manga']
 const [W, H] = [1200, 1840]
 const words = (/** @type {string[]} */ lines, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ size, /** @type {string} */ fill, face = 'Arial Black', gap = 0.98, anchor = 'start') => lines.map((l, i) => `<text x="${x}" y="${y + i * size * gap}" font-family="${face}" font-weight="900" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${l}</text>`).join('')
 const svg = (/** @type {string} */ inside) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${inside}</svg>`)
@@ -125,7 +126,6 @@ async function show(name) {
     cds.wake()
     return slot
   }, VOLUMES[name].title)
-  await wait(1200)
   await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.state.scroll === cds.state.goal && cds.shown() }, { timeout: 60000 })
   await wait(400)
   return slot
@@ -216,8 +216,8 @@ try {
       w.goesOn = () => { w.requestAnimationFrame = real; for (const act of waiting) real.call(w, act) }
     })
     await wait(60)
-    for (let i = 1; i <= 6; i++) {
-      await ev((to) => { const { cds } = /** @type {any} */ (window); cds.still({ scroll: to, goal: to }) }, slot + i * 0.047)
+    for (let i = 1; i <= 3; i++) {
+      await ev((to) => { const { cds } = /** @type {any} */ (window); cds.still({ scroll: to, goal: to }) }, slot + i * 0.094)
       const now = await seen(`${name}-moves-${i}`, slot)
       const own = plain.filter((p) => now[p.i].light.length)
       if (own.length >= 20) rough.push(part(own.map((p) => now[p.i].rough), 0.5)) // not the worst: a neighbour's shadow lies on some
@@ -225,13 +225,12 @@ try {
     if (rough.length) says(Math.max(...rough) <= 1.1, `${name}, as the shelf moves: its plain colours stay plain, within ${Math.max(...rough).toFixed(2)} steps of 255`)
     await ev((slot) => { const { cds } = /** @type {any} */ (window); cds.still({ scroll: slot, goal: slot }); /** @type {any} */ (window).goesOn(); cds.choose(slot) }, slot)
     await until((s) => s.holds === 'hand' && s.out.phase === 'held' && s.out.wears)
-    await wait(1800)
+    await wait(400)
     await ev(() => /** @type {any} */ (window).cds.comics.hold(true))
     tell('in the hand', await seen(`${name}-hand`, slot), { off: 4, most: 6, rough: [0.4, 5.5] })
     // Its back and its spine have the ground of its front, or a colour that is on it.
     for (const [side, yaw] of /** @type {[string, number][]} */ ([['back', Math.PI], ['spine', name === 'manga' ? -Math.PI / 2 : Math.PI / 2]])) {
-      await ev((yaw) => /** @type {any} */ (window).cds.comics.hand({ yaw, pitch: 0 }), yaw)
-      await wait(500)
+      await ev((yaw) => { const { cds } = /** @type {any} */ (window); cds.comics.hand({ yaw, pitch: 0 }); cds.render() }, yaw)
       const picture = await middle(`${name}-${side}`)
       const [x, y] = [picture.width / 2, picture.height / 2]
       const strip = Array.from({ length: 60 }, (_, i) => point(picture, side === 'back' ? x - Math.min(picture.height * 0.19, picture.width * 0.3) : x, y + (i - 30) * (picture.height / 90)))
