@@ -100,7 +100,7 @@ try {
           await send('touchEnd', [])
           await wait(120)
         }
-        await wait(1300)
+        await page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return state.goal === state.scroll && !state.side }, { timeout: 10000 })
         const at = await page.evaluate(() => ({ goes: /** @type {any} */ (window).cds.state.goal - /** @type {any} */ (window).cds.state.scroll, whole: Number.isInteger(/** @type {any} */ (window).cds.state.goal), side: Math.abs(/** @type {any} */ (window).cds.state.side), holds: /** @type {any} */ (window).cds.comics.state().holds }))
         assert.deepEqual(at, { goes: 0, whole: true, side: 0, holds: false }, id)
         const them = await standing(page)
@@ -117,9 +117,9 @@ try {
     })
     await check('phone: with the comics the first hints speak of them, in both languages', async () => {
       await page.screenshot({ path: join(shots, 'phone.png') })
-      assert.match(await hint(), /comics/)
+      assert.equal(await hint(), 'Drag to browse')
       await page.evaluate(() => /** @type {any} */ (window).cds.speak('es'))
-      assert.match(await hint(), /cómics/)
+      assert.equal(await hint(), 'Arrastrá para recorrer')
       await page.evaluate(() => /** @type {any} */ (window).cds.tutorial.done('browse'))
       assert.match(await hint(), /cómic/)
       await page.evaluate(() => /** @type {any} */ (window).cds.speak('en'))

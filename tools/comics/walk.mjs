@@ -220,8 +220,10 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
           await plugPad(page, 'Vendor: 054c')
           const loud = () => ev(() => /** @type {any} */ (window).cds.sound.level)
           const push = async (/** @type {number} */ across, /** @type {number} */ down) => {
+            const from = JSON.stringify(await facing())
             await ev((across, down) => { /** @type {any} */ (window).fakePad.axes.splice(2, 2, across, down) }, across, down)
-            await wait(200)
+            // A slow machine may draw nothing in 200 ms, and a stick is read as a picture is drawn.
+            for (let i = 0; i < 20 && (i < 1 || JSON.stringify(await facing()) === from); i++) await wait(200)
             await ev(() => { /** @type {any} */ (window).fakePad.axes.fill(0) })
             await wait(120)
             return facing()

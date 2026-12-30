@@ -325,7 +325,10 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     if (left === null) return
     lefts.set(series, left)
     void keep.put(`left:${series}`, left).catch(() => {})
-    wake() // those already made with the other half are made again as they are seen
+    // Those already made with the other half are made again as they are seen, and the one in the hand now.
+    const o = out
+    if (o && !o.reads && isStale(o.item)) void fit(o.item).then(() => objects.get(o.item.id)?.object.setFine(true))
+    wake()
   }
   /** The card has it: here it would take as much again, for as long as the volume is made. @param {import('three').DataTexture} texture */
   const letGo = ({ image: { width, height }, source }) => void (source.data = { data: null, width, height })

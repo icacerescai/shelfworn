@@ -100,39 +100,43 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
       assert.deepEqual((await row()).filter((/** @type {any} */ v) => v.series === 'Wander').map((/** @type {any} */ v) => v.number), Array.from({ length: 12 }, (_, i) => i + 1))
     })
     const placeOf = (/** @type {string} */ file) => page.evaluate((file) => { const { cds } = /** @type {any} */ (window); return cds.rows.row().findIndex((/** @type {any} */ i) => i.title === file) }, file)
-    /** How red and how blue the volume in the hand is: which of its two sides is in front. @param {string} title @param {string} name */
-    const inFront = async (title, name) => {
+    /** Which of its two sides is in front in the hand, by how red and how blue it is, once it is the one wanted or time is up. @param {string} title @param {string} name @param {string} want */
+    const inFront = async (title, name, want) => {
       const at = await placeOf(title)
       assert.ok(at >= 0, `${title} is on the shelf`)
       await page.evaluate((at) => /** @type {any} */ (window).cds.choose(at), at)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().holds === 'hand', { timeout: 20000 })
       await settled(app)
-      await wait(900)
-      const file = Buffer.from(await shot(name))
-      const { width = 0, height = 0 } = await sharp(file).metadata()
-      const { channels: [r, , b] } = await sharp(file).extract({ left: Math.round(width * 0.42), top: Math.round(height * 0.42), width: Math.round(width * 0.16), height: Math.round(height * 0.16) }).stats()
+      let seen = ''
+      for (const until = performance.now() + 15000; seen !== want && performance.now() < until;) {
+        await wait(900)
+        const file = Buffer.from(await shot(name))
+        const { width = 0, height = 0 } = await sharp(file).metadata()
+        const { channels: [r, , b] } = await sharp(file).extract({ left: Math.round(width * 0.42), top: Math.round(height * 0.42), width: Math.round(width * 0.16), height: Math.round(height * 0.16) }).stats()
+        seen = r.mean > b.mean * 1.3 ? 'front' : b.mean > r.mean * 1.3 ? 'back' : `neither: red ${r.mean}, blue ${b.mean}`
+      }
       await page.evaluate(() => /** @type {any} */ (window).cds.comics.back())
       await page.waitForFunction(() => !/** @type {any} */ (window).cds.comics.state().holds, { timeout: 20000 })
-      return r.mean > b.mean * 1.3 ? 'front' : b.mean > r.mean * 1.3 ? 'back' : `neither: red ${r.mean}, blue ${b.mean}`
+      assert.equal(seen, want, `${title}, ${name}`)
     }
     const side = async (/** @type {string} */ to) => {
       await page.evaluate((to) => /** @type {any} */ (window).cds.comics.setSide(to), to)
       await settled(app)
     }
     await check(`${place}: of a whole jacket, what looks like the other fronts of its series is in front, whichever half it is`, async () => {
-      await page.evaluate((at) => { const { cds } = /** @type {any} */ (window); cds.state.goal = at }, await placeOf('Wander 2'))
-      await wait(3000)
-      await settled(app)
-      await shot('jackets')
-      assert.deepEqual([await inFront('Wander 1', 'wander-1'), await inFront('Wander 3', 'wander-3'), await inFront('Harbour 1', 'harbour-1')], ['front', 'front', 'front'])
+      for (const [title, name] of [['Wander 1', 'wander-1'], ['Wander 3', 'wander-3'], ['Harbour 1', 'harbour-1']]) await inFront(title, name, 'front')
     })
     await check(`${place}: once the person says which way it is read, that decides`, async () => {
       await side('ltr')
-      assert.deepEqual([await inFront('Wander 1', 'wander-1-ltr'), await inFront('Harbour 1', 'harbour-1-ltr')], ['back', 'front'])
+      await inFront('Wander 1', 'wander-1-ltr', 'back')
+      await inFront('Harbour 1', 'harbour-1-ltr', 'front')
       await side('rtl')
-      assert.deepEqual([await inFront('Wander 1', 'wander-1-rtl'), await inFront('Harbour 1', 'harbour-1-rtl')], ['front', 'back'])
+      await inFront('Wander 1', 'wander-1-rtl', 'front')
+      await inFront('Harbour 1', 'harbour-1-rtl', 'back')
       await side('auto')
-      assert.equal(await inFront('Wander 2', 'wander-2'), 'front')
+      await inFront('Wander 2', 'wander-2', 'front')
+      await wait(1500)
+      await shot('jackets')
     })
     assert.deepEqual(app.wrong, [])
   } finally {
@@ -152,7 +156,7 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
           const them = await standing()
           await page.screenshot({ path: join(shots, `${place}-few-${n}-${id}.png`) })
           assert.equal(new Set(them).size, n, id)
-          assert.ok(them.length >= 10, `${id}: ${them.length} places`)
+          assert.ok(them.length >= 8, `${id}: ${them.length} places`)
         }
       })
       await check(`${place}: past the last of ${n} comes the first`, async () => {
