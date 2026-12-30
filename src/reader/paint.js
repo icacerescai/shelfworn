@@ -2,7 +2,7 @@
 // WebGL by itself, without three.js: one mesh and one shader are all there is.
 import { seeded } from '../art.js'
 import { isSoftware } from '../quality.js'
-import { CREAM, isLight, parts } from '../theme.js'
+import { CREAM, isLight, NIGHT, parts } from '../theme.js'
 import { fromFor, pointAt, reach } from './sheet.js'
 
 /** A page as it is on the card: `tex`, as sharp as the screen; `layer`, its small version; with neither, paper that waits for what is printed on it. @typedef {{ tex?: WebGLTexture, layer?: number }} Print */
@@ -11,7 +11,7 @@ import { fromFor, pointAt, reach } from './sheet.js'
 /**
  * @typedef {{
  *   leaves: Leaf[], spine: number, top: number, width: number, height: number, way: number, two: boolean,
- *   thick: [number, number], sheets?: [number, number], gutter?: number, closer: { size: number, x: number, y: number }, light: number, stock?: import('../volume/soft.js').Stock | null, clip: [number, number] | null, dots: number, extras: boolean, part: number
+ *   thick: [number, number], sheets?: [number, number], gutter?: number, closer: { size: number, x: number, y: number }, light: number, clip: [number, number] | null, dots: number, extras: boolean, part: number
  * }} Scene in pixels of the canvas. `way`: 1 when the next page is at the right; `thick`: of the pages on each side, read and to read; `sheets`: sheets remaining on each side; `gutter`: spine fold shadow depth; `light`: how warm and dim, from 0 to 1;
  *   `dots`: pixels of the canvas in one of the page's; `extras` and `part`: see pace.js
  */
@@ -75,7 +75,6 @@ uniform vec4 look; // light, how much of the spine is seen, through, extras
 uniform vec2 empty; // how much is seen of paper with nothing on it, and of what is left round a picture that is smaller
 uniform vec2 drawn, grain; // the pixels there are, which may be fewer than the canvas's; how many times the fibre goes in a page
 uniform float way, proportion;
-uniform vec4 stock; // the tone of the paper, and how much of it is seen on what lies flat
 out vec4 colour;
 const vec3 BLANK = vec3(0.95, 0.935, 0.9);
 vec4 print(sampler2D own, float kind, vec4 box, vec2 part, float turned) {
@@ -103,9 +102,6 @@ void main() {
   }
   float solid = ink.a > 0.5 ? 1.0 : ink.a < -0.5 ? empty.x : empty.y;
   if (solid <= 0.0) discard;
-  // Colours are left as they were drawn: only bare paper, and black on it, has the tone.
-  float bare = 1.0 - smoothstep(0.05, 0.3, max(ink.r, max(ink.g, ink.b)) - min(ink.r, min(ink.g, ink.b)));
-  ink.rgb *= mix(vec3(1.0), stock.rgb, bare * max(0.4 * air, stock.a));
   if (look.w > 0.5) {
     // With the light behind it, a little of what is printed on the other side is seen.
     if (air > 0.0 && look.z < 0.5) {
@@ -157,18 +153,18 @@ uniform vec3 room;
 uniform vec4 look; // light, and how large a page's width is
 out vec4 colour;
 void main() {
-  vec2 at = vec2(on.x, 1.0 - on.y);
-  vec2 d = (at - vec2(0.36, 0.7)) * vec2(min(1.6, screen.x / screen.y), 1.0);
-  float pool = exp(-dot(d, d) * 2.2);
   vec2 p = vec2(on.x, on.y) * screen;
   float near = length(max(abs(p - book.xy - look.y * vec2(0.012, 0.016)) - book.zw, 0.0)) / look.y;
   float dark = 0.62 * exp(-near * 26.0) + 0.3 * exp(-near * 7.0);
   float speck = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
 ${byDay ? `
   // By day there is no lamp: the page's own cream, and a wide warm shadow.
+  vec2 d = (vec2(on.x, 1.0 - on.y) - vec2(0.36, 0.7)) * vec2(min(1.6, screen.x / screen.y), 1.0);
+  float pool = exp(-dot(d, d) * 2.2);
   dark = 0.42 * exp(-near * 22.0) + 0.3 * exp(-near * 5.0);
   colour = vec4(room * (0.985 + 0.03 * pool) * (1.0 - dark * vec3(0.46, 0.54, 0.64)) + speck / 255.0, 1.0);` : `
-  colour = vec4(room * (0.62 + 0.85 * pool) * (1.0 - dark) + speck / 255.0, 1.0);`}
+  // By night it is the ground the shelf has, for a book to open and shut without a change of it.
+  colour = vec4(room * (1.0 - dark) + speck / 255.0, 1.0);`}
 }`
 const FLAT = `#version 300 es
 in vec2 at;
@@ -184,7 +180,7 @@ void main() {
 }`
 
 /** What is around the book: the colour of the page, by day and by night. @returns {[number, number, number]} */
-const roomOf = () => isLight() ? parts(CREAM) : [0, 0, 0]
+const roomOf = () => parts(isLight() ? CREAM : NIGHT)
 
 /** How many points the fibre of the paper has each way before it begins again. */
 const FIBRE = 128
@@ -399,7 +395,7 @@ export function createPainter({ smooth = false, layers, lost, back }) {
     },
 
     /** @param {Scene} scene */
-    draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, stock, clip, dots, extras, part }) {
+    draw({ leaves, spine, top, width, height, way, two, thick, sheets, gutter = 1, closer, light, clip, dots, extras, part }) {
       if (away) return
       if (kit.byDay !== isLight()) Object.assign(kit, { table: desk.table(), byDay: isLight() })
       const { bent, edges, table, mesh, square, corners } = kit
@@ -444,7 +440,6 @@ export function createPainter({ smooth = false, layers, lost, back }) {
       gl.uniform4f(bent.at.sheet, spine, top, width, height)
       gl.uniform3f(bent.at.closer, closer.size, closer.x, closer.y)
       gl.uniform1f(bent.at.way, way)
-      gl.uniform4f(bent.at.stock, ...(stock?.tone ?? /** @type {const} */ ([1, 1, 1])), stock?.rests ?? 0)
       gl.uniform1f(bent.at.proportion, height / width)
       const bends = leaves.map((leaf) => ({ ...leaf, from: fromFor(leaf.edge, leaf.along) }))
       // From the ones underneath to the ones on top: what lies flat, and then each side from the table up.

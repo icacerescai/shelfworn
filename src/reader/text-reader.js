@@ -2,10 +2,10 @@
 // Warm paper texture, center fold, stacked page edges, lamp falloff, night paper mode, language-aware hyphenation,
 // sharp selectable text, footnote/link navigation with return stack, and reading place preserved across reflows.
 import { paintText } from './text-picture.js'
-import { paperIn as plainIn, TASTES } from './light.js'
+import { paperIn, TASTES } from './light.js'
 import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
 import { filled } from '../parts.js'
-import { onTheme } from '../theme.js'
+import { NIGHT, onTheme } from '../theme.js'
 import { createPaper } from './paper.js'
 import { createPlayButton } from './play-button.js'
 import { bookAnchor, bookHtml } from './book-html.js'
@@ -145,13 +145,11 @@ export function textPageMetrics(viewportWidth, contentWidth, gap) {
  */
 export function openTextReader({
   into, volume, left = () => {}, closed, music = null, tastes = TASTES, tasted = () => {},
-  language = 'en', paper: lent = null, keep, turned = () => {}, stock = null, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  language = 'en', paper: lent = null, keep, turned = () => {}, printed = () => {}, comes = Promise.resolve(false), pixels = () => 1, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 }) {
   void styles().catch(() => {})
   const w = READER_WORDS[language] ?? READER_WORDS.en
   const says = TEXT_WORDS[language] ?? TEXT_WORDS.en
-  const tone = stock?.rests ? stock.tone : [1, 1, 1]
-  const paperIn = (/** @type {number} */ light) => plainIn(light).map((v, i) => v * tone[i])
   const mode = { sound: tastes.sound, light: tastes.light }
   /** @type {TextTastes} */
   const textTastes = { ...DEFAULT_TEXT }
@@ -359,6 +357,7 @@ export function openTextReader({
   function applyTheme() {
     const dark = textTastes.theme === 'dark'
     root.classList.toggle('dark', dark)
+    root.style.setProperty('--text-night', NIGHT) // round dark paper it is night, also by day
     if (dark) {
       const warmLift = Math.round(mode.light * 10)
       const bg = `rgb(${26 + warmLift}, ${24 + Math.round(warmLift * 0.7)}, ${22 + Math.round(warmLift * 0.4)})`

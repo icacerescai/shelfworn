@@ -116,6 +116,8 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 
 Click a case to take it out, click it again to open it, and click its lid to close it. Click a track, or the disc, to play it. Drag a case to turn it; drag the bead on the ring round the disc to go to another moment. Hold the disc that plays and turn it to scratch it like a DJ; let go and the music goes on from there (not with AIMP). The wheel goes along the shelf, turns a chosen case, and with the lid open changes the volume. In Floor you can go both ways: drag in any direction, turn the wheel to go up or down, and hold `Shift` as you turn it to go sideways. Two fingers on a touchpad go both ways too. `Ctrl` and the wheel (or two fingers on a touchpad) zoom.
 
+With the words of a song beside its case, the wheel or a drag over them goes along them, and a click on a line plays from there. After a few seconds they go back to the line that is sung; a double click takes them there at once. Drag the case, and both turn together.
+
 ### Size
 
 You can go closer than normal size, or farther, to see more discs at once. Shelfworn remembers one size for the collection and another for a case you took out. Closer than normal is not kept.
@@ -160,7 +162,7 @@ The rest is in the menu: previous and next track, the lyrics, shuffle and the re
 
 A track that cannot play is crossed out, and the open case says why.
 
-**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Manga and novels can have cream paper. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
+**Comics, manga and books.** Opens CBZ, CBR, CB7, CBT, ZIP, folders of images, PDF and EPUB. Text EPUBs open in a reader with letter size, margins and night paper; fixed-layout image EPUBs, PDFs and comics open page by page with zoom, warm light and paper sound. With a volume in your hand, the menu lets you say whether its series has soft or hard covers. Protected files (DRM or password) and Kindle files (MOBI, AZW, AZW3, KFX) do not open.
 
 **Which side you read from.** *Reading side*, in *Settings*, in *Reading*, says it for what you have not begun: *Automatic* (what the file or its folder says, and when neither does, Shelfworn asks), *Left to right* or *Right to left*. To change the one you are reading, use the arrow button of the reader's bar, or *Reading side* under *Type* in a text book. Shelfworn remembers it for the whole series. Taps, arrows, swipes, the gamepad and the page turn go with it.
 

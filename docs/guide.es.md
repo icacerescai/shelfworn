@@ -116,6 +116,8 @@ Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, 
 
 Hacé clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Hacé clic en un tema, o en el disco, para reproducirlo. Arrastrá una caja para girarla; arrastrá el punto del anillo que rodea al disco para ir a otro momento. Mantené apretado el disco que suena y giralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. En Sueltos podés ir en las dos direcciones: arrastrá en cualquier dirección, girá la rueda para subir o bajar, y mantené `Shift` mientras la girás para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
 
+Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la recorre, y un clic en un verso reproduce desde ahí. A los pocos segundos vuelve al verso que se canta; un doble clic la lleva en el momento. Arrastrá la caja, y giran las dos juntas.
+
 ### Tamaño
 
 Podés acercarte más que el tamaño normal, o alejarte para ver más discos a la vez. Shelfworn recuerda un tamaño para la colección y otro para la caja que sacaste. Más cerca que lo normal no se guarda.
@@ -160,7 +162,7 @@ Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleato
 
 El tema que no puede sonar aparece tachado, y la caja abierta dice por qué.
 
-**Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los EPUB de texto se abren en un lector con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas, los PDF y los cómics se abren página por página con zoom, luz cálida y sonido del papel. Con un tomo en la mano, el menú permite decir si su serie tiene tapa blanda o dura. El manga y las novelas pueden tener papel crema. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
+**Cómics, manga y libros.** Abre CBZ, CBR, CB7, CBT, ZIP, carpetas de imágenes, PDF y EPUB. Los EPUB de texto se abren en un lector con tamaño de letra, márgenes y papel noche; los EPUB de imágenes y páginas fijas, los PDF y los cómics se abren página por página con zoom, luz cálida y sonido del papel. Con un tomo en la mano, el menú permite decir si su serie tiene tapa blanda o dura. Los archivos protegidos (DRM o contraseña) y los de Kindle (MOBI, AZW, AZW3, KFX) no se abren.
 
 **De qué lado se lee.** *Lado de lectura*, en *Ajustes*, en *Lectura*, lo dice para lo que todavía no empezaste: *Automático* (lo que dice el archivo o su carpeta, y cuando ninguno lo dice, Shelfworn pregunta), *De izquierda a derecha* o *De derecha a izquierda*. Para cambiar lo que estás leyendo, usá el botón de la flecha en la barra del lector, o *Lado de lectura* dentro de *Letra* en un libro de texto. Shelfworn lo recuerda para toda la serie. Los toques, las flechas, los deslizamientos, el gamepad y el giro de la página lo siguen.
 

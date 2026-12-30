@@ -1,4 +1,4 @@
-// node tools/comics/soft.mjs <stills|film|cost|same|light> [today|soft|cream|hard] [--phone] [--only comic,manga,novel,album,heavy] [--folder where]: the sketch
+// node tools/comics/soft.mjs <stills|film|cost|same|light> [today|soft|hard] [--phone] [--only comic,manga,novel,album,heavy] [--folder where]: the sketch
 // of soft covers and paper, in the real app with made-up volumes, on a clock of this tool's own, so that both draw the same
 // moments. The pictures go to dist/soft. SHELFWORN_CARD=integrated leaves the fast card alone.
 //   stills  the same moments, one picture of each       film  every picture, sixty a second
@@ -129,7 +129,6 @@ async function open(which) {
     assert.ok(slot >= 0, `${title} is not on the shelf`)
     await ev((slot, which) => {
       const { comics, rows } = /** @type {any} */ (window).cds
-      comics.setCream(which === 'cream')
       comics.setCovers(rows.row()[slot].volume.series, which === 'hard' ? 'hard' : 'auto')
     }, slot, which)
     await ev((slot) => {

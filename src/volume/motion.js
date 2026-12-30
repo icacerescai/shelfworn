@@ -204,3 +204,12 @@ export function evaluateOpenPose(state, shelfPose, metrics, frame, options = {})
     flatness: coverK
   }
 }
+
+/**
+ * How far a volume goes to each side of its middle, with its cover where it is: shut, its own width; laid open, one more, at its spine's side.
+ * @param {number} half of its width @param {-1 | 1} spineSide @param {number} coverAngle @returns {[number, number]}
+ */
+export function acrossOf(half, spineSide, coverAngle) {
+  const edge = spineSide * half * (1 - 2 * Math.cos(coverAngle))
+  return [Math.min(-half, edge), Math.max(half, edge)]
+}
