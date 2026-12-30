@@ -144,7 +144,9 @@ export const PARTS = {
     'node tools/comics/asleep.mjs',
     'node tools/comics/parts.mjs',
     // The light of a page as the reader takes it from the volume: it is here because this part is short, and that of the memory was full.
-    'node tools/comics/soft.mjs light soft --only comic,novel'
+    'node tools/comics/soft.mjs light soft --only comic,novel',
+    // By night the ground is the same with a volume in the hand, open and shut again: here for the same reason.
+    'node tools/comics/ground.mjs'
   ]
 }
 

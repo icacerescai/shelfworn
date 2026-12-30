@@ -22,6 +22,7 @@ for (const [folder, name] of Object.entries(VOLUMES)) {
 const it = await openApp({ discs: 1, folders: [place], width: 1280, height: 720, query: 'auto&sharp=0.5' })
 const { page } = it
 try {
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machine asks for less, and then it shuts at once
   await settled(it)
   await comicsCome(page, 'here', 2)
   await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.theme.set('light'); cds.showCollection('comics') })
