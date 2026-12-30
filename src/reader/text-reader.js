@@ -852,7 +852,7 @@ export function openTextReader({
     if (hit(2)) music?.toggle()
     if (hit(4)) turn(rtl ? 1 : -1)
     if (hit(5)) turn(rtl ? -1 : 1)
-    if (hit(9) && !barShown) togglePadBar()
+    if (hit(9) && !(menu && barShown)) togglePadBar() // the next one is for the menu, where there is one
     const push = (rtl ? -1 : 1) * ((pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0))
     if (Math.abs(push) > 0.08 && time >= nextFan) {
       turn(Math.sign(push))

@@ -108,9 +108,20 @@ async function everywhere(where) {
       assert.ok(got.there, `${where}, ${name}: there is no button of the menu: ${JSON.stringify(got)}`)
       assert.deepEqual([got.which, got.alone, got.row, got.over], [reading ? 'reader' : name === 'the shelf' ? 'more' : 'row-menu', true, true, false], `${where}, ${name}: it is not where it should: ${JSON.stringify(got)}`)
       await page.screenshot({ path: `${shots}/${where}-${name.replaceAll(' ', '-')}.png` })
-      got = await seen() // a slow picture is long enough for it to go by itself
-      if (phone) await page.touchscreen.tap(got.x, got.y)
-      else await page.mouse.click(got.x, got.y)
+      // On a slow machine it can go by itself between the look and the press: then the press was not on it, and is given again. One that was on it has to open the menu.
+      for (let on = false, i = 0; !on && i < 4; i++) {
+        got = await seen()
+        await page.evaluate(() => {
+          const w = /** @type {any} */ (window)
+          w.pressedOn = null
+          addEventListener('click', (e) => { w.pressedOn = /** @type {Element} */ (e.target).closest('#more, #row-menu, .reader-menu') !== null }, { capture: true, once: true })
+        })
+        if (phone) await page.touchscreen.tap(got.x, got.y)
+        else await page.mouse.click(got.x, got.y)
+        await wait(400)
+        on = await page.evaluate(() => /** @type {any} */ (window).pressedOn === true)
+        if (!on) console.log(`${where}, ${name}: the press was not on the button`)
+      }
       await until("document.querySelector('#menu[open]')", `${name}: it does not open the menu`)
       await wait(250)
       await back()

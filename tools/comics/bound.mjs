@@ -62,7 +62,7 @@ try {
   await page.screenshot({ path: `${OUT}/menu-hard.png` })
   await menu(false)
   await page.screenshot({ path: `${OUT}/hand-hard.png` })
-  await press('#more')
+  await press('#more:not([hidden]), #close-up:not([hidden]) #row-menu') // with a volume in the hand it is beside Back
   await press('#menu .settings-row')
   await press('#settings [data-section="reading"]')
   await press('#settings [data-set="cream"]')

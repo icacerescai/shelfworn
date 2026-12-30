@@ -695,7 +695,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (hit(2)) music?.toggle()
     if (hit(4)) turn(-way)
     if (hit(5)) turn(way)
-    if (hit(9) && !bar.shown()) bar.toggle(true)
+    if (hit(9) && !(menu && bar.shown())) bar.toggle(true) // the next one is for the menu, where there is one
     // The triggers are the thumb on the fore-edge: the harder, the faster. Each goes to the side it is on, as L1 and R1.
     const push = way * ((pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0))
     if (Math.abs(push) > 0.08) {
@@ -863,7 +863,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   let timer = null
   const stay = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => (root.matches(':hover') || (root.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) ? stay() : set(false)), BAR)
+    timer = setTimeout(() => (!tastes.hidden || root.matches(':hover') || (root.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) ? stay() : set(false)), BAR)
   }
   /** @param {boolean} to */
   function set(to) {

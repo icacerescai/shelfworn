@@ -2087,10 +2087,11 @@ function controls() {
   sayList()
   const c = state.chosen
   const volume = inHand()
+  const out = isOut()
   // Others came: they are shown, whatever brought them.
   if ($('close-up').hidden && (c || volume)) hud.come(FIRST)
-  else if ($('views').hidden !== Boolean(c) || $('play').hidden === Boolean(c?.opening)) hud.come()
-  $('views').hidden = Boolean(c || volume)
+  else if ($('views').hidden !== out || $('play').hidden === Boolean(c?.opening)) hud.come()
+  $('views').hidden = out
   $('close-up').hidden = !(c || volume)
   $('play').hidden = !c?.opening
   $('read').hidden = !volume
@@ -2103,14 +2104,20 @@ function controls() {
   const die = document.getElementById('surprise')
   die?.setAttribute('aria-label', picks)
   die?.setAttribute('title', picks)
-  // It chooses from the shelf: with something out of it, or still on its way back, there is nothing to choose.
-  die?.toggleAttribute('hidden', !things().length || Boolean(c || state.back.length || comics?.holds() || comics?.outAt().length))
+  die?.toggleAttribute('hidden', out || !things().length)
   const mine = c !== null && plays(c.album.id)
   $('play').querySelector('span')?.replaceChildren(words[mine ? 'pause' : 'play'])
   $('play').querySelector('path')?.setAttribute('d', mine ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1.2v9.6L10.5 6z')
   caption = c ? `${c.album.title} · ${c.album.artist}` : volume?.title ?? OWN_TITLE
   if (!running) document.title = caption
 }
+
+/**
+ * Whether something is out of the shelf. It is the one rule of all that is over it, the views, the media, the menu, the help and
+ * the die: they go together as something is taken out, and come back together as it is let go, while it is still on its way.
+ * A die pressed by then waits for it: stepPick.
+ */
+const isOut = () => Boolean(state.chosen || comics?.holds())
 
 /** Whether the words of a song were beside the case, as the buttons were last told. */
 let wordsOut = false
@@ -2121,7 +2128,7 @@ let [buttonsWere, corner] = ['', 0]
  * under it, with Back, and ? still opens the help.
  */
 function buttonsAway() {
-  const held = Boolean(state.chosen || inHand())
+  const held = isOut()
   const are = `${held} ${wordsOut}`
   if (are === buttonsWere) return
   buttonsWere = are

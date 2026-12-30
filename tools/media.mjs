@@ -87,7 +87,7 @@ function hands(app, phone) {
   }
   const menu = async () => {
     await awake()
-    await press('#more')
+    await press('#more:not([hidden]), #close-up:not([hidden]) #row-menu') // with something in the hand it is beside Back
     await page.waitForFunction(() => /** @type {HTMLDialogElement} */ (document.getElementById('menu')).open)
     await wait(700)
     // It keeps the place it was left at; the pictures are of its start.
