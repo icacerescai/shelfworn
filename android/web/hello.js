@@ -77,7 +77,14 @@ const full = {
     void tell('full', { on: full.on }).catch(console.error)
   }
 }
-Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, version: hello.version, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}), full: hello.full === null ? null : full, returned: hello.returned } })
+/** What keeps the screen on. Android is told of a change only: each telling starts a reader's ten minutes again. */
+let wanted = String([false, false])
+function awake(/** @type {boolean} */ reading, /** @type {boolean} */ disc) {
+  if (wanted === String([reading, disc])) return
+  wanted = String([reading, disc])
+  void tell('awake', { reading, disc }).catch(console.error)
+}
+Object.assign(globalThis, { shelfworn: { .../** @type {any} */ (globalThis).shelfworn, version: hello.version, ground: (/** @type {import('../../src/theme.js').Theme} */ theme) => void tell('theme', { theme }).catch(() => {}), full: hello.full === null ? null : full, returned: hello.returned, awake } })
 // Said as a browser says it: without its own permission to look, a WebView never knows.
 listen((told) => told.event === 'connected' && window.dispatchEvent(new Event('online')))
 // Before the page asks for its discs: the first time, it is to find a folder and not ask for one again.

@@ -37,7 +37,7 @@ try {
       // Down to the row of Settings, in, along its list to the section of the looks, and to the case.
       const key = () => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.key)
       const at = () => page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.section ?? document.activeElement?.className)
-      for (let n = 0; n < 24 && !(await at())?.includes('settings-row'); n++) await press(13)
+      for (let n = 0; n < 24 && !(await at())?.includes('settings-row'); n++) await press((await at())?.includes('look-btn') ? 15 : 13) // it is beside light and dark
       await press(0)
       assert.equal(await page.$eval('#settings', (e) => /** @type {HTMLDialogElement} */ (e).open), true)
       assert.equal(await at(), 'general')

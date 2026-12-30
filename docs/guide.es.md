@@ -9,7 +9,7 @@ Para Android, mira [más abajo](#en-android). En una PC necesitas Windows 10 u 1
 3. Se instala solo, deja un ícono en el escritorio y en el menú Inicio, y se abre.
 4. Pregunta dónde está tu colección. Toca *Elegir una carpeta…*: con una alcanza. Shelfworn encuentra la música, los cómics y los libros que hay ahí, y dice cuánto hay de cada cosa. Después toca *Ver la colección*, o agrega otra carpeta. Con un gamepad, el botón muestra una lista de unidades y carpetas. *Elegir una por una* deja una carpeta solo para música, para cómics o para libros, y ahí también puedes escribir un lugar como `\\nas\music`. También sirve un disco externo o una carpeta de red. En una instalación nueva, buscar cosas en internet viene apagado salvo que lo marques ahí. Al actualizar desde la 0.1.0, Shelfworn pregunta antes de hacer cualquier búsqueda en internet.
 
-**Sin instalarlo:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) es el mismo Shelfworn en un solo archivo. Ponlo en una carpeta propia, o en un pendrive, y ábrelo. La primera vez tarda unos segundos más, y desde un pendrive lento unos minutos. Lo que sabe queda en `Shelfworn-data`, al lado.
+**Sin instalarlo:** [Shelfworn-Portable.exe](https://github.com/icacerescai/shelfworn/releases/latest/download/Shelfworn-Portable.exe) es el mismo Shelfworn en un solo archivo. Ponlo en una carpeta propia, o en una memoria USB, y ábrelo. La primera vez tarda unos segundos más, y desde una memoria USB lenta unos minutos. Lo que sabe queda en `Shelfworn-data`, al lado.
 
 **El código está escrito con IA.** Está todo aquí, por si prefieres leerlo antes.
 
@@ -25,13 +25,13 @@ Necesitas Android 8 o posterior. Por ahora se probó en pocos teléfonos reales.
 
 Toca una caja o tomo para sacarlo, y otra vez para abrirlo o leerlo. Toca el borde de abajo de la pantalla para traer los botones. Arrastra con un dedo para recorrer el estante, a cualquier tamaño. Dos dedos cambian el tamaño y mueven la imagen. Los botones que alcanza una caja agrandada se van, y un toque en el borde de abajo la devuelve a su tamaño con todos ellos. En un teléfono en vertical la colección empieza un poco más chica. Arrastra la letra de la canción para seguir leyendo: cuatro segundos después, o con dos toques, vuelve a la línea que se está cantando. Todos los gestos están en *Ajustes*, en *Controles*. Desde la 0.5.2, Shelfworn te ofrece cada versión nueva y Android te pide que confirmes. Desde una anterior, abre el archivo nuevo una vez. En los dos casos, tus carpetas y tus ajustes quedan. Lo que todavía no puede hacer está en [su propia página](android.md#what-it-does-not-do-yet), en inglés.
 
-**En una TV con Android** alcanza con el control remoto. Las flechas recorren el estante, OK saca un elemento, lo abre y reproduce o lee, y Atrás vuelve un paso. Con OK apretado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu colección.
+**En una TV con Android** alcanza con el control remoto. Las flechas recorren el estante, OK saca un elemento, lo abre y reproduce o lee, y Atrás vuelve un paso. Con OK presionado, o con la tecla de menú, se abre el menú. Muchas TV no tienen cómo elegir una carpeta, y ahí Shelfworn todavía no puede llegar a tu colección.
 
 El resto de esta guía es sobre la PC.
 
 ## El menú
 
-Presiona `O`, u Options en un gamepad (o toca el botón del menú en la pantalla: arriba en el estante, al lado de *Volver* con algo en la mano, y en la barra del lector). El menú tiene lo que tocas mientras miras el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista y el orden. Ordena la música por artista, álbum, año, último escuchado o más escuchado, y los cómics y libros por serie, autor, título, último leído o más leído. *Salir de Shelfworn* aparece en la app de escritorio.
+Presiona `O`, u Options en un gamepad (o toca el botón del menú en la pantalla: arriba en el estante, al lado de *Volver* con algo en la mano, y en la barra del lector). El menú tiene lo que tocas mientras miras el estante: Música, Cómics, Libros o Todo, los controles de reproducción, la letra, el aleatorio, el volumen, algo al azar, pasar un tomo entre Cómics y Libros, la vista, el orden y el modo oscuro o claro. Ordena la música por artista, álbum, año, último escuchado o más escuchado, y los cómics y libros por serie, autor, título, último leído o más leído. *Salir de Shelfworn* aparece en la app de escritorio.
 
 Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
@@ -42,7 +42,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 | Sección | Qué tiene |
 | --- | --- |
 | **General** | El idioma, English o Español. *¿Dónde está tu colección?*, con tus carpetas y las búsquedas en internet. *Actualizar*, ahí, vuelve a leer las carpetas. Cuando algunos archivos no se pudieron abrir, una fila dice cuántos, y muestra cuáles y por qué. |
-| **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. Una instalación nueva empieza en *Claro*, y su primera pantalla también tiene los tres. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el celular saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
+| **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. Una instalación nueva empieza en *Claro*, y su primera pantalla también tiene los tres. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el teléfono saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. En Android la pantalla queda encendida sola mientras lees, hasta que nadie toca nada por diez minutos; *Mantener la pantalla encendida mientras suena un disco*, apagado de entrada, lo hace también con el disco en la mano, mientras suene. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Sonido** | *Efectos de sonido*, todos, sí o no. *Sonido de la apertura*, ese solo. Y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
 | **Lectura** | *Lado de lectura*, para lo que todavía no empezaste. La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tienes cómics o libros. |
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
@@ -116,7 +116,7 @@ Cuando la lista es más alta que la ventana, recórrela con la rueda del mouse, 
 
 ### Mouse
 
-Haz clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Haz clic en un tema, o en el disco, para reproducirlo. Arrastra una caja para girarla; arrastra el punto del anillo que rodea al disco para ir a otro momento. Mantén apretado el disco que suena y gíralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. En Suelto puedes ir en las dos direcciones: arrastra en cualquier dirección, gira la rueda para subir o bajar, y mantén `Shift` mientras la giras para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
+Haz clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Haz clic en un tema, o en el disco, para reproducirlo. Arrastra una caja para girarla; arrastra el punto del anillo que rodea al disco para ir a otro momento. Mantén presionado el disco que suena y gíralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. En Suelto puedes ir en las dos direcciones: arrastra en cualquier dirección, gira la rueda para subir o bajar, y mantén `Shift` mientras la giras para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
 
 Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la recorre, y un clic en un verso reproduce desde ahí. A los pocos segundos vuelve al verso que se canta; un doble clic la lleva en el momento. Arrastra la caja, y giran las dos juntas.
 
@@ -183,5 +183,5 @@ La tapa es la imagen que se llama `cover`, `folder`, `front` o `album`; si no es
 
 - **Un disco externo o de red no está conectado.** Sus CD siguen en el estante y dicen por qué no suenan.
 - **La música está solo en la nube.** Esos archivos nunca se abren, porque eso los descargaría.
-- **La notebook no tiene placa de video propia.** Recibe un plástico más simple, para que se mueva bien.
-- **Cualquier otra cosa:** elige *Informar un problema* en *Ajustes*, en *Acerca de*. Tu navegador abre una página de GitHub con la versión, tu Windows, tu placa de video y cuántos discos tienes ya escritos, para que los leas y los cambies. Si un tema falló, también dice su formato y el motivo. No se manda nada hasta que lo mandes tú.
+- **La laptop no tiene tarjeta gráfica propia.** Recibe un plástico más simple, para que se mueva bien.
+- **Cualquier otra cosa:** elige *Informar un problema* en *Ajustes*, en *Acerca de*. Tu navegador abre una página de GitHub con la versión, tu Windows, tu tarjeta gráfica y cuántos discos tienes ya escritos, para que los leas y los cambies. Si un tema falló, también dice su formato y el motivo. No se manda nada hasta que lo mandes tú.
