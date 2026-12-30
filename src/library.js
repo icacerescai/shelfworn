@@ -2,9 +2,11 @@
 // how the reading goes, and what is wrong with any of them.
 
 import { createDirectionRepeater, watchControllers } from './controller-input.js'
-import { folderSays } from './comics-folders.js'
+import { comicsNow, folderSays } from './comics-folders.js'
 import { PRIVACY } from './links.js'
+import { firstWall } from './meanwhile.js'
 import { askUntil, stuckPanel } from './start.js'
+import { saysWhile } from './waits.js'
 import { LANGUAGES, WORDS } from './words.js'
 
 /** @typedef {import('../server/library/library.mjs').Status} Status */
@@ -287,10 +289,24 @@ async function comicsFound(mine) {
   }
 }
 
+/** The first time there is nothing behind the panel: the covers are hung there as they are read. @param {number} mine */
+async function hangCovers(mine) {
+  let [discs, volumes] = [-1, -1]
+  while (mine === turn && dialog.open) {
+    const [music, comics] = await Promise.all([libraryNow(), comicsNow(volumes).catch(() => null)])
+    if (music.version !== discs && music.discs) for (const a of await fetch('/api/albums?n=all').then((r) => r.json())) if (a.hasCover) firstWall().cover(a.id, `/api/cover/${a.id}`)
+    for (const v of comics?.shelf ?? []) firstWall().cover(v.id, `/api/comic/${v.id}/0`)
+    ;[discs, volumes] = [music.version, comics?.version ?? volumes]
+    if (![music, comics].some((s) => s?.phase === 'looking' || s?.phase === 'reading')) return
+    await wait(300)
+  }
+}
+
 /** Follows the reading until it ends; then the collection is shown anew. @param {number} mine @param {number | null} version the discs already on screen @param {boolean} [closeIfSame] */
 async function follow(mine, version, closeIfSame = false) {
   busy = true
   draw()
+  if (version === null) void hangCovers(mine).catch(() => {})
   for (;;) {
     /** @type {Status} */
     let s
@@ -366,10 +382,10 @@ export async function openMusic(to, version, inside) {
   $('look').hidden = true
   $('reading').hidden = true
   busy = false
-  const status = await askUntil(libraryNow, stuckPanel({
+  const status = await saysWhile(words.comics_opening, askUntil(libraryNow, stuckPanel({
     says: { slow: words.folders_slow, failed: words.failed_reading, again: words.start_again }, again: words.retry,
     leave: version === null ? undefined : words.back // with no collection behind it there is nothing to go back to
-  }))
+  })))
   if (!status || mine !== turn) return
   // They were read while the signature played.
   if (version === null && status.phase === 'ready' && status.discs) return location.reload()

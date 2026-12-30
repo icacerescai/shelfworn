@@ -2,7 +2,7 @@
 // comes out, once its pile has landed, and otherwise plays whole. A press ends it.
 import { holdControllers } from './controller-input.js'
 import { effectsLevel, effectsOn } from './effects.js'
-
+import { createMeanwhile } from './meanwhile.js'
 import { isLight } from './theme.js'
 
 /** As the page is when it opens: it is over before anybody can change it. */
@@ -190,12 +190,17 @@ function waiting(cover) {
   for (let i = 0; i < 3; i++) {
     const dot = dots.appendChild(document.createElement('div'))
     dot.style.cssText = 'width:.5rem;height:.5rem;border-radius:50%;background:var(--bright);opacity:.2'
-    dot.animate({ opacity: [0.2, 0.7, 0.2] }, { duration: 1200, delay: i * 200, iterations: Infinity })
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) dot.animate({ opacity: [0.2, 0.7, 0.2] }, { duration: 1200, delay: i * 200, iterations: Infinity })
   }
 }
 
 function open() {
-  if (!wanted()) return { ready() {}, begun: Promise.resolve(), over: Promise.resolve() }
+  const meanwhile = createMeanwhile()
+  const { says, brings } = meanwhile
+  if (!wanted()) {
+    meanwhile.begin(document.body)
+    return { ready: meanwhile.end, seen: meanwhile.end, says, brings, begun: Promise.resolve(), over: Promise.resolve() }
+  }
   const cover = document.createElement('div')
   cover.id = 'signature'
   cover.setAttribute('role', 'img')
@@ -222,7 +227,13 @@ function open() {
     stop()
     begins()
     ends() // what of it is still being made is not waited for
-    if (!able) waiting(cover)
+    late()
+  }
+  /** There is no shelf yet, and nothing moves any more. */
+  function late() {
+    if (able || document.getElementById('signature-waiting')) return
+    waiting(cover)
+    meanwhile.begin(cover)
   }
   const { release } = hold(window, end)
   const controllers = holdControllers(end)
@@ -328,16 +339,21 @@ function open() {
       setTimeout(() => void context?.close(), 600) // the last sound dies away
     }
   }
-  const over = Promise.all([Promise.race([play(), ended]), loaded]).then(() => {
+  const over = Promise.all([Promise.race([play().then(late), ended]), loaded]).then(() => {
+    meanwhile.end()
     release()
     controllers.release()
     cover.style.pointerEvents = 'none'
     cover.animate({ opacity: [1, 0] }, still ? 0 : PASS).finished.finally(() => cover.remove())
   })
-  return { ready, begun, over }
+  return { ready, seen() {}, says, brings, begun, over }
 }
 
-/** `ready` says the collection can be seen, and what it is still busy with, if anything: it does not end early before that. `over` is when the app is the person's. */
+/**
+ * `ready` says the collection can be seen, and what it is still busy with, if anything: it does not end early before that.
+ * `seen` says that its first picture was asked for; `over` is when the app is the person's. `says` and `brings` are for whoever
+ * waits with nothing else to look at: src/meanwhile.js.
+ */
 export const signature = typeof document === 'undefined' ? null : open()
 // The page keeps its thread to itself for seconds as it starts, and a worker needs it to begin: all else waits these moments.
 await signature?.begun

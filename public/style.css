@@ -77,12 +77,26 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 /* Over a panel the browser has a place and a look of its own for it: it keeps these. Under a window in the middle there is only the foot of the page. */
 /* A book is on its way: over the volume, where nothing else is said meanwhile. */
 #waits { position: fixed; z-index: 45; left: 50%; bottom: max(11.5vh, calc(var(--low) + 3.9em)); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); box-sizing: border-box; padding: 0.5em 1em; font: 400 max(var(--ui), 14px) / 1.3 var(--letters); opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0s 0.18s; pointer-events: none; }
+.wall { position: fixed; inset: 0; z-index: 3; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(5rem, 11vw, 9rem), 1fr)); gap: 0.5rem; align-content: start; padding: calc(var(--safe-top, 0px) + 0.5rem) 0.5rem 0.5rem; overflow: hidden; pointer-events: none; transition: opacity 0.3s; }
+.wall.gone { opacity: 0; }
+.wall > * { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: top; animation: hung 0.35s ease-out; }
+@keyframes hung { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
+/* Fainter, and more so behind the name, which is read over them: the page's colour over them, as a mask takes a telephone from the shelf it makes. And the word says what the dots did. */
+#signature > .wall { z-index: -1; }
+#signature > .wall::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 62% 30% at center, color-mix(in srgb, var(--page) 95%, transparent) 55%, color-mix(in srgb, var(--page) 55%, transparent)); }
+#signature-waiting { transition: opacity 0.25s; }
+#signature:has(~ #waits.on) > #signature-waiting { opacity: 0; }
+#signature ~ #waits { z-index: 101; }
+/* With something out of the shelf its buttons are at the foot: over them. */
+body:has(#close-up:not([hidden])) #waits { bottom: calc(max(var(--low), var(--pad-bottom, 0px) + 6px) + max(48px, 3.2em) + 12px); }
+@media (prefers-reduced-motion: reduce) { .wall { transition: none; } .wall > * { animation: none; } }
 #waits.on { opacity: 1; visibility: visible; transition: opacity 0.25s; }
 #waits::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.6em; border-radius: 50%; vertical-align: 0.1em; background: var(--cream); }
 #waits.on::before { animation: waits 1.6s ease-in-out infinite alternate; }
 @keyframes waits { from { opacity: 1; } to { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { #waits { transition: none; } #waits.on::before { animation: none; } }
-#note[popover] { top: auto; right: auto; overflow: visible; border: 0; }
+#note[popover], #waits[popover] { top: auto; right: auto; overflow: visible; border: 0; }
+#waits[popover] { margin: 0; }
 body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note.on { opacity: 1; }
 #note.wrong { display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.25em 0.25em 1em; text-align: left; }
