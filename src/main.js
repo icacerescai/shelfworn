@@ -2499,6 +2499,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
   waits() {
     const coming = player.coming?.()
     songWaits.wait(Boolean(coming && !coming.held))
+    comics?.sings()
     controls()
     menu.draw()
   },
@@ -2520,6 +2521,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
       if (albumId === snake.awaits) wakeSnake()
       snake.awaits = null
     }
+    comics?.sings()
     // The next song comes by itself: only at its own step does another one count.
     if (began || (playing && TUTORIAL_STEPS[tutorial.step() ?? -1] === 'play')) tutorial.done('play')
     controls()
@@ -4095,8 +4097,8 @@ async function bringComics(shelf) {
     comicsMade ??= import('./comics.js').then(({ createComics }) => createComics({
       stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
       music() {
-        const album = albums.find((a) => a.id === now.albumId)
-        return album ? { playing: () => plays(), title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null
+        const its = () => albums.find((a) => a.id === (player.coming?.()?.albumId ?? now.albumId))
+        return its() ? { playing: () => plays(), title: () => { const album = its(); return album ? `${album.title} · ${album.artist}` : '' }, toggle: playOrPause } : null
       },
       moved() {
         controls()
