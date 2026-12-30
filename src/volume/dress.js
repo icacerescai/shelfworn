@@ -27,7 +27,7 @@ function plain(colour) {
 }
 
 /** Whether a first page is the whole jacket, front and back in one picture. @param {{ width: number, height: number }} picture */
-const isJacket = (picture) => picture.width > picture.height
+export const isJacket = (picture) => picture.width > picture.height
 /** How much taller than wide the front is that a first page shows. @param {{ width: number, height: number }} picture */
 export const shapeOf = (picture) => picture.height / (isJacket(picture) ? picture.width / 2 : picture.width)
 
@@ -41,12 +41,12 @@ function filling(picture, from, width, tall) {
   return c
 }
 /**
- * The part of a first page that is the front of the volume, as large as asked. Of a whole jacket, it is the side the volume opens to.
- * @param {CanvasImageSource & { width: number, height: number }} picture @param {number} width @param {number} tall its height by its width @param {boolean} rtl
+ * The part of a first page that is the front of the volume, as large as asked.
+ * @param {CanvasImageSource & { width: number, height: number }} picture @param {number} width @param {number} tall its height by its width @param {boolean} left which half it is, of a whole jacket
  */
-export function frontOf(picture, width, tall, rtl) {
+export function frontOf(picture, width, tall, left) {
   const half = picture.width / 2
-  return filling(picture, isJacket(picture) ? { x: rtl ? 0 : half, w: half } : { x: 0, w: picture.width }, width, tall)
+  return filling(picture, isJacket(picture) ? { x: left ? 0 : half, w: half } : { x: 0, w: picture.width }, width, tall)
 }
 
 /**
@@ -212,12 +212,13 @@ function blockOf(volume) {
  */
 export function outsideOf(volume, picture, size, pixels, stapled = size.binding === 'stapled') {
   const tall = size.height / size.width
-  const front = frontOf(picture, pixels, tall, volume.rtl)
+  const { left = volume.rtl } = volume
+  const front = frontOf(picture, pixels, tall, left)
   const colours = coloursOf(front)
   const half = picture.width / 2
   return {
     front, spine: spineOf(volume, colours, size, Math.round(pixels * tall), stapled),
-    back: isJacket(picture) ? filling(picture, { x: volume.rtl ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper)
+    back: isJacket(picture) ? filling(picture, { x: left ? half : 0, w: half }, pixels, tall) : backOf(volume, front, colours, size, pixels), paper: plain(colours.paper)
   }
 }
 /** What stands for the cover of a volume that has none to show: its name on a colour of its series. @param {{ series: string, title: string }} volume @param {number} wide */

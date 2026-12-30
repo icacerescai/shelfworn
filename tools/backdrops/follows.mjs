@@ -14,7 +14,7 @@ const far = (/** @type {number[]} */ a, /** @type {number[]} */ b) => Math.hypot
 /** @type {string[]} */
 const bad = []
 try {
-  for (const medium of KINDS) await goTo(page, { medium, view: 'arc', at: 0, backdrop: values.with })
+  for (const medium of KINDS) await goTo(page, { medium, view: 'crate', at: 0, backdrop: values.with })
   await page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
     /** @type {any[]} */

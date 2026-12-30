@@ -45,7 +45,7 @@ export function hangVolume(volume) {
   firstWall().cover(volume.id, url, shelfOf(volume))
 }
 
-/** `kind`: what it is, a disc when nothing says so; `small`: how its small copy is read, when it is not kept here; `carried`: it comes from another device, and the address is that of a small one. @typedef {{ id: string, url: string, kind?: import('./wall.js').Kind, small?: () => Promise<Blob | null>, carried?: boolean }} Cover */
+/** `kind`: what it is, a disc when nothing says so; `small`: how its small copy is read, when it is not kept here; `carried`: it comes from another device, and the address is that of a small one. @typedef {{ id: string, url: string, kind?: import('./wall.js').Kind, small?: () => Promise<Blob | null>, carried?: boolean, was?: string }} Cover */
 export function createMeanwhile() {
   /** @type {ReturnType<typeof createWaits> | null} */
   let waits = null
@@ -72,7 +72,17 @@ export function createMeanwhile() {
     /** What is on its way: only those that are here small are hung, wherever in the list they are. @param {Cover[]} all */
     async brings(all) {
       if (!all.length) return
-      const here = all.every((cover) => cover.carried) ? null : new Set((await Promise.all([smallOf(all.map((cover) => cover.url)), glimpsesKept()].map((some) => some.catch(() => [])))).flat())
+      // Two discs of one folder had one name between them: whose the cover was is not known.
+      /** @type {Map<string, string>} */
+      const renamed = new Map()
+      const [once, twice] = [new Set(), new Set()]
+      for (const { was, url } of all) if (was) {
+        if (once.has(was)) twice.add(was)
+        once.add(was)
+        renamed.set(was, url)
+      }
+      for (const was of twice) renamed.delete(was)
+      const here = all.every((cover) => cover.carried) ? null : new Set((await Promise.all([smallOf(all.map((cover) => cover.url), renamed), glimpsesKept()].map((some) => some.catch(() => [])))).flat())
       covers = new Map(all.filter(({ id, url, small }) => !here || small || here.has(url) || here.has(id)).map((cover) => [cover.url, cover]))
       show()
     },

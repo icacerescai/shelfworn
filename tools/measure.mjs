@@ -21,7 +21,7 @@ try {
   })
   console.log(`${info.card}\n${info.albums} albums, ${values.size}, drawn at ${info.size.join('x')} with 8 samples`)
   /** @type {Record<string, any>} */
-  const states = { skewed: { view: 'skewed' }, wave: { view: 'wave' }, shelf: { view: 'shelf' }, arc: { view: 'arc' }, 'one open': { open: 1 } }
+  const states = { skewed: { view: 'skewed' }, wave: { view: 'wave' }, shelf: { view: 'shelf' }, 'one open': { open: 1 } }
   for (const [name, s] of Object.entries(states)) {
     const result = await page.evaluate(async (s, frames) => {
       const { cds } = /** @type {any} */ (window)

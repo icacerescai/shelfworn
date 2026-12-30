@@ -42,7 +42,7 @@ try {
   assert.equal((await look()).keyboard.glow, 0)
   await press('4')
   await press('ArrowRight', 'ArrowRight', 'ArrowLeft')
-  let s = await until((s) => s.goal === 1 && s.view === 'arc' && s.keyboard.glow === 1, 'one disc on, and it stands out')
+  let s = await until((s) => s.goal === 1 && s.view === 'crate' && s.keyboard.glow === 1, 'one disc on, and it stands out')
   await wait(900)
   await picture('focus')
   step('a number changes the view, the arrows walk the discs, and the one in front stands out')

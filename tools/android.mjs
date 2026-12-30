@@ -409,7 +409,7 @@ try {
   await until(() => phone.heard.slice(orders).includes('leave'), 'Back leaves')
   ok('Back: shuts the lid, puts the disc back, and leaves')
 
-  /** All six views at once on the narrowest telephone, and tall enough for a finger. */
+  /** All five views at once on the narrowest telephone, and tall enough for a finger. */
   const viewsFit = () => page.evaluate(() => [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views button'))].map((b) => b.getBoundingClientRect()).every((r) => r.left >= 12 && r.right <= innerWidth - 12 && r.height >= 48 && r.width >= 44))
   await page.setViewport({ width: 360, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
   await wait(600)
@@ -419,10 +419,10 @@ try {
     await page.evaluate(() => /** @type {any} */ (window).cds.hud.come())
     await wait(500)
     await shot(`narrow-${language}`)
-    assert.ok(await viewsFit(), `the six views do not fit in ${language}`)
+    assert.ok(await viewsFit(), `the five views do not fit in ${language}`)
     assert.doesNotMatch(await page.evaluate(() => [...document.querySelectorAll('dialog')].map((d) => d.textContent).join(' ')), /\b(this|your|the|esta|tu|la) PC\b/, 'it speaks of a PC')
   }
-  ok('at 360 across the six views fit, in both languages, and nothing speaks of a PC')
+  ok('at 360 across the five views fit, in both languages, and nothing speaks of a PC')
 
   await page.setViewport({ width: 851, height: 393, deviceScaleFactor: values.gpu ? 2.75 : 1, isMobile: true, hasTouch: true })
   await wait(1500)

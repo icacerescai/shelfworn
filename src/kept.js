@@ -84,7 +84,15 @@ export async function keepSmall(url, cover) {
 }
 /** @param {string} url @returns {Promise<Blob | undefined>} */
 export const readSmall = async (url) => answer((await shelf('readonly', WALL)).get(url))
-/** Which covers are kept small. @param {string[]} urls */
-export const smallOf = (urls) => among(WALL, urls)
+/**
+ * Which covers are kept small. One that was kept by the name its disc had before its songs were read goes by the new one from now on.
+ * @param {string[]} urls @param {Map<string, string>} [renamed] the address of now, by that of before
+ */
+export async function smallOf(urls, renamed = new Map()) {
+  const into = await shelf('readwrite', WALL)
+  const all = new Set(/** @type {string[]} */ (await answer(into.getAllKeys())))
+  for (const [was, url] of renamed) if (all.has(was) && !all.has(url)) await answer(into.put(await answer(into.get(was)), url))
+  return among(WALL, urls)
+}
 /** With no discs there is nothing to keep. */
 export const keepNone = () => void [NAME, SMALL, WALL].forEach((name) => indexedDB.deleteDatabase(name))

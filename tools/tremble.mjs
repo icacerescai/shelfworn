@@ -3,7 +3,7 @@
 // picture gets wrong and the next does not is seen as a tremble: that is measured, in pieces of six by six pixels.
 // The discs are invented and nothing is timed: the card can be busy.
 //
-//   node tools/tremble.mjs [--view crate,arc] [--integrated] [--level 1] [--most 12]     needs the card
+//   node tools/tremble.mjs [--view crate] [--integrated] [--level 1] [--most 12]     needs the card
 //
 // --most: how much one piece in a thousand may change by mistake from one picture to the next, of 255.
 import { parseArgs } from 'node:util'

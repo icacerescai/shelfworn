@@ -10,6 +10,7 @@ import { clearDesk, createPainter, prepareDesk } from './paint.js'
 import { filled } from '../parts.js'
 import { onTheme } from '../theme.js'
 import { createPace } from './pace.js'
+import { createPlayButton } from './play-button.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST, stackFrameTime } from './stack.js'
 import { fill, WORDS } from './words.js'
@@ -741,6 +742,8 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
 
   return {
     turn, readTo, goTo, close: shut, end, wake, back,
+    /** The music is another, or in another state. */
+    sings: () => bar.sing(),
     /** Whether what is looked at can be seen, or is said that it cannot be opened. */
     there: () => !first && seenNow().every((n) => pages.print(n) || pages.failed(n)),
     /** For the checks: what is going on. */
@@ -757,7 +760,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
  */
 function createBar({ words, language, pages, rtl, music, mode, title, go, close, reads, zoom, gone, tasted }) {
   const ICONS = {
-    ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13'
+    ltr: 'M4 12h15M13 6l6 6-6 6', rtl: 'M20 12H5M11 6l-6 6 6 6'
   }
   const draw = (/** @type {keyof typeof ICONS} */ name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`
   /** With no drawing it says its word. @param {keyof typeof ICONS | null} icon @param {string} label @param {() => void} act */
@@ -793,16 +796,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   place.addEventListener('change', () => go(Number(place.value)))
   const said = document.createElement('span')
   said.className = 'reader-place'
-  const playing = music && button('play', words.play, () => {
-    music.toggle()
-    sing()
-  })
-  function sing() {
-    if (!music || !playing) return
-    const on = music.playing()
-    playing.innerHTML = draw(on ? 'pause' : 'play')
-    playing.ariaLabel = playing.title = `${on ? words.pause : words.play}. ${music.title()}`
-  }
+  const song = music && createPlayButton(music, words)
   /** The arrow goes where the reading does; a touch turns it round. */
   const direction = button('ltr', '', () => reads(!rtl))
   direction.className = 'reader-direction'
@@ -841,7 +835,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   nearer.hidden = true
   const line = document.createElement('div')
   line.className = 'reader-line'
-  line.append(button(null, words.close, close), place, direction, ...(playing ? [playing] : []), look, nearer)
+  line.append(button(null, words.close, close), place, direction, ...(song ? [song.button] : []), look, nearer)
   const head = document.createElement('p')
   head.className = 'reader-title'
   head.append(Object.assign(document.createElement('span'), { textContent: title }), said)
@@ -867,8 +861,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     root.classList.toggle('shown', to)
     if (to) {
       nearer.hidden = !document.body.classList.contains('controller-connected')
-      show()
-      return sing()
+      return show()
     }
     clearTimeout(timer)
     gone()
@@ -881,6 +874,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     root,
     shown: () => shown,
     reads: read,
+    sing: () => song?.sing(),
     come() {
       set(true)
       stay()
@@ -892,7 +886,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
       set(!shown)
       if (!shown) return
       stay()
-      if (byKey) (playing || look).focus()
+      if (byKey) (song?.button ?? look).focus()
     },
     /** @param {number} page */
     place(page) {

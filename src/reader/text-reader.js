@@ -7,6 +7,7 @@ import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes
 import { filled } from '../parts.js'
 import { onTheme } from '../theme.js'
 import { createPaper } from './paper.js'
+import { createPlayButton } from './play-button.js'
 import { bookAnchor, bookHtml } from './book-html.js'
 import { createDirectionRepeater, createPresses, spendPress, watchControllers } from '../controller-input.js'
 import { createCloser } from './closer.js'
@@ -30,7 +31,7 @@ const BAR_MS = 4500
 const READER_WORDS = {
   en: {
     chapters: 'Chapters', typography: 'Type', close: 'Close',
-    light: 'Lamp', sound: 'Sound', music: 'Music', loading: 'Opening…', failed: 'Could not open this chapter.',
+    light: 'Lamp', sound: 'Sound', loading: 'Opening…', failed: 'Could not open this chapter.',
     back: '← Back', side: 'Reading side', zoom: 'Zoom',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Page ${p} of ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Ch. ${c}/${n}`,
@@ -38,7 +39,7 @@ const READER_WORDS = {
   },
   es: {
     chapters: 'Capítulos', typography: 'Letra', close: 'Cerrar',
-    light: 'Lámpara', sound: 'Sonido', music: 'Música', loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.',
+    light: 'Lámpara', sound: 'Sonido', loading: 'Abriendo…', failed: 'No se pudo abrir este capítulo.',
     back: '← Volver', side: 'Lado de lectura', zoom: 'Acercar',
     pageOf: (/** @type {number} */ p, /** @type {number} */ n) => `Pág. ${p} de ${n}`,
     chShort: (/** @type {number} */ c, /** @type {number} */ n) => `Cap. ${c}/${n}`,
@@ -246,10 +247,10 @@ export function openTextReader({
   const closeBtn = make('button', { type: 'button', textContent: w.close })
   const tocBtn = make('button', { type: 'button', textContent: w.chapters })
   const typeBtn = make('button', { type: 'button', textContent: w.typography })
-  const musicBtn = music ? make('button', { type: 'button', textContent: w.music }) : null
+  const song = music ? createPlayButton(music, READS[language]) : null
   // A finger and a mouse have the size of the letters: only a controller needs it here.
   const zoomBtn = make('button', { type: 'button', textContent: w.zoom, hidden: true })
-  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(musicBtn ? [musicBtn] : []), zoomBtn)
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(song ? [song.button] : []), zoomBtn)
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)
@@ -878,7 +879,7 @@ export function openTextReader({
   }
   for (const [button, its] of /** @type {const} */ ([[tocBtn, tocPanel], [typeBtn, typePanel]])) button.addEventListener('click', () => { openPanel(its.hidden ? its : null); stayBar() })
   openPanel(null)
-  musicBtn?.addEventListener('click', () => { music?.toggle(); stayBar() })
+  song?.button.addEventListener('click', stayBar)
   slider.addEventListener('change', () => void loadChapter(Number(slider.value), 0))
   backBtn.addEventListener('click', (e) => {
     e.stopPropagation()
@@ -1010,6 +1011,7 @@ export function openTextReader({
     close: shut,
     end,
     wake: () => {},
+    sings: () => song?.sing(),
     back: () => (barShown ? showBar(false) : shut()),
     state: () => ({ place: chapterIdx, page: pageInChapter, last: pagesInChapter - 1, seen: [pageInChapter], openings: pagesInChapter, two: isSpread, drawn: 1, blank: 0, fanning: false, asks: false, moves: false, doing: 'idle', turned: pageInChapter, edge: null, ...closer.now, rtl, bar: barShown, sound: paper.state(), memory: { sharp: 0, small: 0, pixels: 0 }, sharp: true, ready: true, bounds: { left: 0, right: innerWidth, top: 0, bottom: innerHeight } })
   })

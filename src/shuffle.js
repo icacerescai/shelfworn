@@ -78,12 +78,12 @@ const [FAR, NEAR] = [16, 6]
  * How the shelf is run along to a place, as a hand along the spines that stops at one: where it starts
  * from, and each place it goes by with the seconds it stays there, slower as it comes.
  * @param {number} from where the shelf is @param {number} to the place to stop at
- * @param {number} around how many places until the same disc comes again, or 0 where the row has two ends
+ * @param {number} around how many places until the same disc comes again
  * @returns {{ start: number, stops: { slot: number, stays: number }[] }}
  */
 export function runTo(from, to, around) {
   // Where it goes round, there is always room to run: the same disc comes again further on.
-  if (around) while (Math.abs(to - from) < NEAR) to += to >= from ? around : -around
+  while (Math.abs(to - from) < NEAR) to += to >= from ? around : -around
   const way = to < from ? -1 : 1
   const far = Math.min(FAR, Math.abs(to - from))
   const start = to - way * far

@@ -59,7 +59,6 @@ const SHOT_PLAN = [
   { name: 'view-skewed', query: 'mode=views&view=skewed&clean=1' },
   { name: 'view-wave', query: 'mode=views&view=wave&clean=1' },
   { name: 'view-shelf', query: 'mode=views&view=shelf&clean=1' },
-  { name: 'view-arc', query: 'mode=views&view=arc&clean=1' },
   { name: 'view-crate', query: 'mode=views&view=crate&clean=1' },
   { name: 'view-floor', query: 'mode=views&view=floor&clean=1' },
   // Taking out and opening sequence (shelf -> turning -> opening -> flat reader handoff)

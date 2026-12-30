@@ -23,7 +23,7 @@ import { namesOf, openBook } from './volume.mjs'
  */
 /** What a file said when it was read; `songs`: it is no comic and there are songs beside it, so it is most likely a disc; `old`: another version read it, and it is read again as soon as it can be. @typedef {{ size: number, mtime: number, series?: string, number?: number | null, title?: string, pages?: number, rtl?: boolean | null, kind?: import('./common.mjs').VolumeKind, author?: string, year?: number, mode?: import('./common.mjs').BookMode, book?: boolean, trouble?: 'other' | 'broken' | 'protected' | 'too_large', songs?: boolean, old?: boolean }} Known */
 
-const READER = 8 // what is read of a file; another number reads all again
+const READER = 9 // what is read of a file; another number reads all again
 const AT_ONCE = 4 // files opened at the same time
 const OPEN = 4 // volumes whose list of pages stays in memory
 const NAMED = 8 // files left out that are named, for each reason
@@ -40,7 +40,7 @@ const ARTWORK = /(?<!\p{L})(?:art|artworks?|covers?|scans?|booklets?|photos?|inl
 /** A folder of pages that says which volume it is. */
 const VOLUME_FOLDER = /(?:^|[\s._-])(?:v|vol|volume|volumen|t|tomo|ch|chapter|cap|cap[ií]tulo|#)[\s._-]*\d+/iu
 /** A file named as a volume of a series is: `Lamp v01.zip`, `Lamp 002.pdf`. A year or a larger number says nothing. @param {string} path */
-const isNumbered = (path) => (namesOf(path).number ?? 1000) < 1000
+const isNumbered = (path) => (namesOf(path, false).number ?? 1000) < 1000
 
 /**
  * A folder with audio is music: says which of the files found are a disc's, so they are neither shown nor counted as

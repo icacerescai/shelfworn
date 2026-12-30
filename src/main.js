@@ -121,7 +121,7 @@ const readerKeep = createKeep()
 const CARRIED = 12
 const withCover = albums.filter((a) => a.hasCover)
 signature?.brings(away ? withCover.slice(0, CARRIED).map(({ id }) => ({ id, url: `/api/cover/${id}?size=512`, carried: true })) : [
-  ...withCover.map(({ id }) => ({ id, url: `/api/cover/${id}` })),
+  ...withCover.map(({ id, was }) => ({ id, url: `/api/cover/${id}`, was: was && `/api/cover/${was}` })),
   ...(toldComics?.shelf ?? []).map((volume) => ({ id: volume.id, url: `/api/comic/${volume.id}/0`, kind: shelfOf(volume), small: () => readerKeep.cover(volume.id, volume.mark).catch(() => null) }))
 ])
 if (!albums.length && !toldComics?.volumes) {
@@ -189,7 +189,7 @@ const discsShown = () => collection === 'music' || collection === 'all'
 const orderKept = (of) => (of === 'comics' || of === 'books' ? `${of}-order` : 'order')
 /** @param {Collection} of */
 const orderNow = (of) => orderFor(remember(orderKept(of)), ordersFor(of))
-const rowsNow = () => createRows(things(), orderNow(collection), collection !== 'music', (id, by) => (by === 'most' ? uses.much(id) : uses.at(id)))
+const rowsNow = () => createRows(things(), orderNow(collection), (id, by) => (by === 'most' ? uses.much(id) : uses.at(id)))
 let rows = rowsNow()
 /** @param {Thing} thing @returns {import('./comics.js').Item | null} */
 const volumeOf = (thing) => (thing?.volume ? /** @type {import('./comics.js').Item} */ (thing) : null)
@@ -1791,7 +1791,7 @@ function render(onlyDiscs = false) {
 const guides = { /** The view they have come to. */ view: '', on: remember('guides') === 'on', by: /** @type {object | null} */ (null), says: /** @type {ReturnType<typeof groups>} */ ([]), /** By disc; `spot`: which of the view's places it is at; `slot`: the disc's place. @type {Map<string, { e: HTMLElement, spot: number, slot: number }>} */ shown: new Map() }
 
 function groupsNow() {
-  if (guides.by !== rows.row()) Object.assign(guides, { by: rows.row(), says: groups(rows.row(), rows.by(), rows.ends) })
+  if (guides.by !== rows.row()) Object.assign(guides, { by: rows.row(), says: groups(rows.row(), rows.by()) })
   return guides.says
 }
 /** @param {NonNullable<ReturnType<typeof groups>[number]>} says */
@@ -2354,7 +2354,6 @@ function goTo(at) {
 }
 /** The nearest of its places on the shelf, which goes round. @param {number} at */
 function slotOf(at) {
-  if (rows.ends) return at
   const from = Math.round(state.goal)
   const all = rows.row().length
   const ahead = albumAt(at - from, all)
@@ -2382,7 +2381,6 @@ function goToGroup(by) {
   if (by < 0) while (!firstOf(slot)) slot--
   do slot += by
   while (!firstOf(slot))
-  if (rows.hold(slot) !== slot) return goToSlot(rows.hold(slot))
   const says1 = says[albumAt(slot, says.length)]
   if (says1) say(() => groupName(says1), 1000)
   goToSlot(slot)
@@ -2501,6 +2499,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
   waits() {
     const coming = player.coming?.()
     songWaits.wait(Boolean(coming && !coming.held))
+    comics?.sings()
     controls()
     menu.draw()
   },
@@ -2522,6 +2521,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
       if (albumId === snake.awaits) wakeSnake()
       snake.awaits = null
     }
+    comics?.sings()
     // The next song comes by itself: only at its own step does another one count.
     if (began || (playing && TUTORIAL_STEPS[tutorial.step() ?? -1] === 'play')) tutorial.done('play')
     controls()
@@ -2654,7 +2654,7 @@ function stepPick(dt) {
       return false
     }
     const from = Math.round(state.goal)
-    taking.run = restful.matches ? { start: slotOf(at), stops: [] } : runTo(from, slotOf(at), rows.ends ? 0 : rows.row().length)
+    taking.run = restful.matches ? { start: slotOf(at), stops: [] } : runTo(from, slotOf(at), rows.row().length)
     // Too far to be run along: most of the way is gone at once, and the end of it is seen.
     if (taking.run.start !== from) {
       goToSlot(taking.run.start)
@@ -2856,22 +2856,14 @@ let settle = 0
 /** How many rows were gone down in all. */
 let gone = 0
 
-/** Whether there is a row that far down: a short collection ends. @param {number} by */
-function isRow(by) {
-  const { rows: wide = 0 } = viewOf(state.view)
-  const goal = state.goal + wide * by
-  return Math.abs(rows.hold(goal) - goal) <= wide / 2
-}
 /** Where they lie in rows: the focus goes some rows down, and nothing moves in the picture. @param {number} by */
 function changeRow(by) {
   const { rows: wide = 0 } = viewOf(state.view)
-  if (!isRow(by)) return
-  const goal = state.goal + wide * by
   state.side -= by
   gone += by
   for (const [key, row] of held) held.set(key, row - by)
   state.scroll += wide * by
-  state.goal = rows.hold(goal)
+  state.goal += wide * by
 }
 
 function settleSoon() {
@@ -2882,13 +2874,9 @@ function settleSoon() {
     wake()
   }, 140)
 }
-/** How far past an end a hand can take the shelf: the farther, the harder. */
-const GIVES = 0.5
 /** @param {number} amount in places @param {boolean} [held] it is where the hand has it, with nothing to catch up with */
 function scrollBy(amount, held = false) {
-  const past = state.goal - rows.hold(state.goal)
-  if (past * amount > 0) amount *= Math.max(0, 1 - Math.abs(past) / GIVES)
-  state.goal = rows.hold(state.goal + amount, GIVES)
+  state.goal += amount
   if (held) Object.assign(state, { scroll: state.goal, speed: 0 })
   checkBrowseTutorial()
   settleSoon()
@@ -2921,8 +2909,7 @@ function letGo(along, down) {
   const narrow = pullScale(canvas.clientWidth)
   const [across, below] = heavy(narrow)
   if (down) {
-    let lines = Math.max(-ROWS_THROWN, Math.min(ROWS_THROWN, restFor(state.side, (down * below) / smaller)))
-    while (lines && !isRow(lines)) lines -= Math.sign(lines)
+    const lines = Math.max(-ROWS_THROWN, Math.min(ROWS_THROWN, restFor(state.side, (down * below) / smaller)))
     if (lines) changeRow(lines)
     state.sideSpeed = enough(down / smaller, -state.side)
   }
@@ -2931,7 +2918,7 @@ function letGo(along, down) {
   hand.left = 0
   // In rows a narrow window does not hurry the case under the finger, only the throw.
   const throws = along * across * (viewOf(state.view).rows ? narrow : 1)
-  state.goal = rows.hold(restFor(state.scroll + left, throws / smaller))
+  state.goal = restFor(state.scroll + left, throws / smaller)
   state.speed = enough(along / smaller, state.goal - state.scroll)
   state.thrown = state.speed || state.sideSpeed ? state.goal : null // a hand that stopped first only puts it right
   checkBrowseTutorial()
@@ -3130,14 +3117,13 @@ function goAlong(along, down) {
   scrollBy(along / smaller, true)
   clearTimeout(settle)
   if (!down) return
-  const past = state.side * down > 0 && !isRow(Math.sign(down))
-  state.side += (down / smaller) * (past ? Math.max(0, 1 - Math.abs(state.side) / GIVES) : 1)
+  state.side += down / smaller
   if (Math.abs(state.side) > 0.5) changeRow(Math.sign(state.side))
 }
 /** One row up or down, by a key or a wheel's notch. @param {number} by @returns {boolean} whether they lie in rows, and the shelf is what is gone over */
 function walk(by) {
   if (!viewOf(state.view).rows || state.chosen || snake.on || comics?.holds()) return false
-  state.goal = rows.hold(Math.round(state.goal))
+  state.goal = Math.round(state.goal)
   changeRow(by)
   checkBrowseTutorial()
   wake()
@@ -3365,11 +3351,11 @@ const browse = (/** @type {1 | -1} */ by) => {
   else if (c) {
     // Close up, only discs follow one another: a volume is taken out of the shelf.
     let slot = state.goal + by
-    while (rows.hold(slot) === slot && volumeOf(rows.album(slot))) slot += by
-    if (rows.hold(slot) === slot) choose(slot)
+    while (volumeOf(rows.album(slot))) slot += by
+    choose(slot)
   }
   else {
-    state.goal = rows.hold(Math.round(state.goal) + by)
+    state.goal = Math.round(state.goal) + by
     checkBrowseTutorial()
   }
 }
@@ -3673,8 +3659,7 @@ const tutorial = createTutorial({
   }
 })
 function checkBrowseTutorial() {
-  // Of one alone there is nothing to go along: trying is enough.
-  if (tutorial.step() === 0 && (Math.abs(state.goal - tutorialOrigin) >= 0.8 || (rows.ends && rows.row().length < 2))) tutorial.done('browse')
+  if (tutorial.step() === 0 && Math.abs(state.goal - tutorialOrigin) >= 0.8) tutorial.done('browse')
 }
 /** Renders the compact four-step tutorial pill when active. */
 function drawTutorial() {
@@ -4112,8 +4097,8 @@ async function bringComics(shelf) {
     comicsMade ??= import('./comics.js').then(({ createComics }) => createComics({
       stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
       music() {
-        const album = albums.find((a) => a.id === now.albumId)
-        return album ? { playing: () => plays(), title: () => `${album.title} · ${album.artist}`, toggle: playOrPause } : null
+        const its = () => albums.find((a) => a.id === (player.coming?.()?.albumId ?? now.albumId))
+        return its() ? { playing: () => plays(), title: () => { const album = its(); return album ? `${album.title} · ${album.artist}` : '' }, toggle: playOrPause } : null
       },
       moved() {
         controls()
@@ -4203,7 +4188,7 @@ function showCollection(to, albumId = null, close = false) {
     settleView()
     const back = albumId ?? lefts.get(to)
     const at = back ? rows.placeOf(back) : -1
-    state.goal = state.scroll = at < 0 ? rows.hold(0) : at
+    state.goal = state.scroll = at < 0 ? 0 : at
     state.side = 0
     zoomRest(true)
     controls()
