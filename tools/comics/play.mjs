@@ -42,12 +42,27 @@ try {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]) // a volume is open at once
   await addFolder(page)
   await comicsCome(page, 'phone', 2)
-  await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.showCollection('music') })
-  await settled(app)
+  // The volumes that are new are gone to by themselves: until then another shelf that is asked for could be left for them.
+  await page.waitForFunction(() => /** @type {any} */ (window).cds.collection === 'comics', { timeout: 30000 })
+  /** @param {'music' | 'all'} what */
+  const show = async (what) => {
+    await page.evaluate((what) => /** @type {any} */ (window).cds.showCollection(what), what)
+    await settled(app)
+    assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.collection), what)
+  }
+  await show('music')
   await page.evaluate(() => { const { cds } = /** @type {any} */ (window); return cds.player.play(cds.rows.album(0).id) })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 10000 })
-  await page.evaluate(() => /** @type {any} */ (window).cds.showCollection('all'))
-  await settled(app)
+  await show('all')
+  // How many times Android has said how the music is. What follows waits for its word, and not for a time: a slow page hears it late.
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window), hear = w.android.onmessage
+    w.told = 0
+    w.android.onmessage = (/** @type {{ data: string }} */ e) => {
+      if (JSON.parse(e.data).event === 'now') w.told++
+      return hear(e)
+    }
+  })
   for (const [what, title, bar] of [['comic', 'Lamp 1', '.reader-bar'], ['book', 'Harbour', '.text-reader-bar']]) {
     if (asked.length && !asked.includes(what)) continue
     phone.late = 0
@@ -57,56 +72,70 @@ try {
     await page.evaluate(() => /** @type {any} */ (window).cds.comics.open())
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().reader?.ready, { timeout: 20000 })
     await wait(500)
-    await page.keyboard.press('Enter')
-    await page.waitForSelector(`${bar}.shown`, { timeout: 10000 })
-    /** Writes down each thing the button says, from now on. */
+    /** The bar goes away by itself. */
+    const bring = async () => {
+      if (await page.$(`${bar}.shown`)) return
+      await page.keyboard.press('Enter')
+      await page.waitForFunction((bar) => document.querySelector(`${bar}.shown`), { timeout: 10000 }, bar)
+    }
+    await bring()
+    /** Writes down each thing the button says, from now on, and what Android had said by then. */
     await page.evaluate((bar) => {
       const w = /** @type {any} */ (window)
       w.its = [.../** @type {HTMLElement} */ (document.querySelector(bar)).querySelectorAll('button')].find((b) => /^(Play|Pause) the music/.test(b.ariaLabel ?? '') || b.textContent === 'Music')
       w.says = () => /^\w+/.exec(w.its.ariaLabel ?? w.its.textContent)?.[0]
-      w.said = [w.says()]
-      const look = () => { if (w.said.at(-1) !== w.says()) w.said.push(w.says()); requestAnimationFrame(look) }
-      look()
+      w.said = [[w.says(), w.told]]
+      new MutationObserver(() => { if (w.said.at(-1)[0] !== w.says()) w.said.push([w.says(), w.told]) }).observe(w.its, { subtree: true, attributes: true, childList: true, characterData: true })
     }, bar)
     const spot = await page.evaluate(() => { const r = /** @type {any} */ (window).its.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
-    const tap = () => page.touchscreen.tap(spot.x, spot.y)
-    /** What it said since this was last asked, the first being what it said then. */
-    const said = () => page.evaluate(() => { const w = /** @type {any} */ (window), all = w.said; w.said = [w.says()]; return all })
+    const tap = async () => {
+      await bring()
+      await page.touchscreen.tap(spot.x, spot.y)
+    }
+    const told = () => page.evaluate(() => /** @type {any} */ (window).told)
+    /** Waits until Android has spoken so many times since it had said `from`, and the page has done what it does with it. @param {number} from @param {number} times */
+    const hears = async (from, times) => {
+      await page.waitForFunction((n) => /** @type {any} */ (window).told >= n, { timeout: 15000 }, from + times)
+      await wait(100)
+    }
+    /** What it said since this was last asked, the first being what it said then. @returns {Promise<[string, number][]>} */
+    const said = () => page.evaluate(() => { const w = /** @type {any} */ (window), all = w.said; w.said = [[w.says(), w.told]]; return all })
+    const words = (/** @type {[string, number][]} */ all) => all.map(([word]) => word)
     phone.late = 400
     await check(`${what}: a press is seen at once, and what Android says late does not take it back`, async () => {
-      assert.deepEqual(await said(), ['Pause'])
-      await tap()
-      await wait(120)
-      assert.deepEqual(await said(), ['Pause', 'Play'], 'before Android said anything')
-      await wait(900)
-      assert.deepEqual([await said(), phone.playing], [['Play'], false])
-      await page.screenshot({ path: join(shots, `${what}.png`) })
-      await tap()
-      await wait(1000)
-      assert.deepEqual([await said(), phone.playing], [['Play', 'Pause'], true])
+      for (const [now, then, plays] of /** @type {const} */ ([['Pause', 'Play', false], ['Play', 'Pause', true]])) {
+        const from = await told()
+        assert.deepEqual(words(await said()), [now])
+        await tap()
+        await hears(from, 1)
+        assert.deepEqual([await said(), phone.playing], [[[now, from], [then, from]], plays], 'it waited for Android, or went back')
+        if (!plays) await page.screenshot({ path: join(shots, `${what}.png`) })
+      }
     })
     await check(`${what}: pressed twice in a row it pauses and plays, and says so`, async () => {
+      const from = await told()
       await tap()
       await wait(60)
       await tap()
-      await wait(1200)
-      assert.deepEqual([(await said()).at(-1), phone.playing], ['Pause', true])
+      await hears(from, 2)
+      assert.deepEqual([words(await said()).at(-1), phone.playing], ['Pause', true])
     })
     await check(`${what}: when the music ends or is stopped in another place, the button follows`, async () => {
-      phone.move({ playing: false })
-      await wait(700)
-      assert.deepEqual(await said(), ['Pause', 'Play'])
-      phone.move({ playing: true })
-      await wait(700)
-      assert.deepEqual(await said(), ['Play', 'Pause'])
+      for (const [now, then, plays] of /** @type {const} */ ([['Pause', 'Play', false], ['Play', 'Pause', true]])) {
+        const from = await told()
+        phone.move({ playing: plays })
+        await hears(from, 1)
+        assert.deepEqual(words(await said()), [now, then])
+      }
     })
     await check(`${what}: while a song goes to the next it does not go back and forth`, async () => {
       phone.late = 0
+      const from = await told()
       phone.move({ index: 1, at: 0, playing: false, loading: true })
-      await wait(200)
+      await hears(from, 1)
       phone.move({ playing: true, loading: false })
-      await wait(200)
-      assert.deepEqual(await said(), ['Pause'])
+      await hears(from, 2)
+      assert.deepEqual(words(await said()), ['Pause'])
     })
     await page.evaluate(() => { const { cds } = /** @type {any} */ (window); cds.comics.reader().close() })
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics.state().holds === 'hand', { timeout: 15000 })

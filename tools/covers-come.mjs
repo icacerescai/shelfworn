@@ -118,7 +118,7 @@ async function pc() {
     }))
     let least = 0
     for (const end = performance.now() + 60000; least < 8; await wait(300)) {
-      assert.ok(performance.now() < end, 'the shelf leaves no small covers for another day')
+      assert.ok(performance.now() < end, `the shelf leaves no small covers for another day: ${least} of 8`)
       least = await small()
     }
     await page.evaluateOnNewDocument(world)
@@ -139,7 +139,8 @@ async function pc() {
     await page.evaluate(() => localStorage.clear())
     await again(page, false)
     await come(page, 'a page without the signature')
-    await page.waitForSelector('#tutorial:not([hidden])', { timeout: 10000 }).catch(() => assert.fail('the guide does not come with the shelf'))
+    // It is there in the moment the shelf is. Puppeteer's own wait goes into the page, which draws meanwhile: it took eight seconds to see it.
+    await page.waitForFunction(() => /** @type {any} */ (window).guideOver, { timeout: 10000 }).catch(() => assert.fail('the guide does not come with the shelf'))
     assert.equal(await page.evaluate(() => /** @type {any} */ (window).guideOver), 'shelf', 'the guide of the first time comes over the covers, with no shelf yet')
     ok('the guide of the first time waits for the shelf')
 

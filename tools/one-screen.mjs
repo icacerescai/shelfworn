@@ -58,8 +58,12 @@ async function open(where, { old = false, language = 'en', theme = 'dark', scale
     w.orders = []
     // What the page asks of the library: a telephone's is a worker, and hears a channel.
     const ask = window.fetch
-    window.fetch = (url, how) => (w.orders.push(String(url)), ask(url, how))
-    if ('android' in w) new BroadcastChannel('api').onmessage = ({ data }) => { if (data?.ask && data.url) w.orders.push(data.url) }
+    const ordered = (/** @type {string} */ url) => {
+      w.orders.push(url)
+      if (url.startsWith('/api/comics')) w.comicsAsked ??= performance.now()
+    }
+    window.fetch = (url, how) => (ordered(String(url)), ask(url, how))
+    if ('android' in w) new BroadcastChannel('api').onmessage = ({ data }) => { if (data?.ask && data.url) ordered(data.url) }
   }, language, theme)
   if (where === 'phone') {
     const it = await openPhone({ songs: at.mixed, comics: at.comics, books: at.empty, reading: 60, scale })
@@ -203,7 +207,10 @@ async function first(where) {
     await page.click(SEE)
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun && /** @type {any} */ (window).cds.shown() && !(/** @type {HTMLDialogElement} */ (document.getElementById('music')).open), { timeout: 90000 })
     assert.deepEqual(await saved(app), { music: [names.mixed], comics: [names.mixed, found], only: { [found]: 'comic' } })
-    assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.collection), 'all')
+    // When the comics take longer than the shelf waits for them, it begins with the music, and goes on by itself once they are there.
+    const [began, waited] = await page.evaluate(() => { const w = /** @type {any} */ (window); return [w.cds.collection, performance.now() - w.comicsAsked] })
+    assert.ok(began === 'all' || waited > 2500, `it began with the ${began}, ${Math.round(waited)} ms after it asked for the comics`)
+    await page.waitForFunction(() => { const { cds } = /** @type {any} */ (window); return cds.collection === 'all' && !cds.state.then }, { timeout: 60000 })
     ok('it goes on to everything that was found, without the one that was unticked')
 
     await page.evaluate(() => void (/** @type {any} */ (window).same = true))
