@@ -16,7 +16,7 @@ const picks = ['Music', 'Empty'].map((name) => join(dir, name))
 for (const at of picks) await mkdir(at)
 await writeFile(join(picks[0], '01.flac'), flacFile({ artist: 'Example', album: 'Paper Moon', title: 'One', number: 1 }))
 const library = await openLibrary({ data: join(dir, 'data'), before: '', find: async () => [] })
-const { page, close } = await openPage({ width: 900, height: 700, gpu: false, query: 'light&sharp=0.4', collection: library, library, choose: async () => picks.shift() ?? null, first: true })
+const { page, close } = await openPage({ width: 900, height: 700, gpu: false, query: 'light&sharp=0.4', collection: library, library, choose: async () => picks.shift() ?? null, first: true, fresh: true })
 try {
   await addFolder(page, { go: false })
   await addFolder(page, { go: false })
