@@ -153,6 +153,8 @@ async function word() {
   const hold = (/** @type {string | null} */ what) => page.evaluate((what) => { /** @type {any} */ (window).held = what }, what)
   const said = "document.querySelector('#waits.on')?.textContent.startsWith('Opening')"
   const gone = "!document.querySelector('#waits.on')"
+  // The browser tells of a dialog that closed with its next picture, late on a slow machine: what was in Settings is still open until then.
+  const shut = () => until("!document.querySelector('#settings[open], #music[open]')", 'Settings, or what is in it, does not close')
   const press = (/** @type {string} */ what) => page.evaluate((what) => /** @type {HTMLElement} */ (document.querySelector(what)).click(), what)
   try {
     await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { timeout: 60000 })
@@ -184,6 +186,7 @@ async function word() {
     await hold(null)
     await until(`${gone} && document.querySelector('#music[open]')`, 'the word stays over the panel of the music')
     await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.getElementById('music')).close())
+    await shut()
     ok('so does the panel of the music before it is there')
 
     // From Settings, which is all there is to see on a telephone: the word is over it. What is drawn there changes as it goes.
@@ -207,11 +210,23 @@ async function word() {
     await hold(null)
     await until(`${gone} && document.querySelector('#music[open]')`, 'the word stays over the panel of the music in Settings')
     await page.evaluate(() => /** @type {any} */ (window).cds.settings.close())
+    await shut()
     await page.setViewport(was)
     ok('and in Settings the word is over it, also where Settings is all there is to see')
 
     await press('#settings [data-set=folders]')
-    await until("document.querySelector('#music[open]') && document.querySelector('#done:enabled')", 'the panel of the folders does not come to itself')
+    await until(`${gone} && document.querySelector('#music[open]') && document.querySelector('#done:enabled')`, 'the panel of the folders does not come to itself')
+    // On the way to the shelf the folders are asked for once more, with the panel still there.
+    await hold('/api/library')
+    await press('#done')
+    await until(`${said} && document.querySelector('#music[open]')`, 'the way to the shelf takes long and nothing says so')
+    await hold(null)
+    await until(gone, 'the word stays once the shelf is there')
+    await shut()
+    ok('and the way from the folders to the shelf')
+
+    await press('#settings [data-set=folders]')
+    await until("document.querySelector('#music[open]') && document.querySelector('#done:enabled')", 'the panel of the folders does not come to itself again')
     // From the moment it shuts, what it shows takes long.
     await page.evaluate(() => {
       const panel = /** @type {HTMLDialogElement} */ (document.getElementById('music'))
@@ -224,6 +239,7 @@ async function word() {
     await until(`${said} && !document.querySelector('#music[open]')`, 'the comics take long to come to the shelf and nothing says so')
     await hold(null)
     await until(gone, 'the word stays with the comics on the shelf')
+    await shut()
     ok('and the comics on their way to the shelf')
 
     // What is quick is never said to take long.
