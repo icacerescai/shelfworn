@@ -33,7 +33,7 @@ export const padGroup = (of, words) => group('keys_pad', [
   [[of.play], 'pad_play'],
   [[words.pad_dpad, words.pad_left], 'pad_browse'],
   [[`${words.pad_right} ↑↓`], 'pad_volume'],
-  [[`${words.pad_right} ←→`], 'pad_turn'],
+  [[words.pad_right], 'pad_look'],
   [[of.left, of.right], 'pad_sections'],
   [[of.before, of.after], 'pad_medium'],
   [[of.menu], 'pad_menu']

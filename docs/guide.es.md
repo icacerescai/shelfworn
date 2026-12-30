@@ -135,10 +135,10 @@ Los botones se nombran como en tu control: Sony (✕ ○ □ △, L1 R1 L2 R2) o
 | Options / ≡ | Abrir el menú; en el lector, su barra |
 | L1 R1 / LB RB | Cambiar la vista; en *Ajustes*, la sección; al leer, la página |
 | L2 R2 / LT RT | Cambiar entre Todo, Música, Cómics y Libros; al leer, pasar páginas de corrido |
-| Palanca derecha, arriba y abajo | Volumen |
-| Palanca derecha, a los lados | Girar la caja o el tomo que sacaste |
+| Palanca derecha, arriba y abajo | Volumen, sin nada afuera, y en el menú y los lectores |
+| Palanca derecha, con una caja o un tomo afuera | Mirarlo desde todos lados: arriba, abajo y a los costados |
 
-Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. El tamaño de la imagen está en *Ajustes*, en *Apariencia*, y en un lector *Acercar* es un botón de su barra. Un empujón en diagonal de la palanca derecha hace una sola cosa: la dirección que gana se mantiene hasta que la palanca descansa. △ / Y, Create / View y los botones de las palancas no hacen nada.
+Todo lo demás está en el menú: tema anterior y siguiente, la letra, el aleatorio y el resto. El tamaño de la imagen está en *Ajustes*, en *Apariencia*, y en un lector *Acercar* es un botón de su barra. Con algo afuera, la palanca derecha va en las dos direcciones a la vez, más rápido cuanto más la empujás, y hacia arriba se mira desde arriba. En el estante, un empujón que empezó de costado no hace nada. Si sacás o guardás algo con la palanca todavía empujada, espera a que vuelva al centro. △ / Y, Create / View y los botones de las palancas no hacen nada.
 
 ## Tus archivos y tu conexión
 

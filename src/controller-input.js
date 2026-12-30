@@ -147,37 +147,51 @@ export function createPresses(there = null) {
   }
 }
 
-/** How far the right stick goes before it is for turning or the volume, where its turning starts, and where it is at rest
- * again: further out than that, as a worn one does not come all the way back. */
+/** How far the right stick goes before it is a push, where its looking starts, and where it is at rest again: further out
+ * than that, as a worn one does not come all the way back. */
 const [ENGAGED, STARTS, RESTS] = [0.4, 0.22, 0.3]
 
 /**
- * The right stick: sideways it turns, up and down it is the volume, by steps with the cadence of the D-pad. Whichever way it
- * went first has it until it rests, so that a clumsy push does not do both.
+ * The right stick. With something in the hand it looks around it, both ways at once. Otherwise up and down it is the volume,
+ * by steps with the cadence of the D-pad, unless the push began sideways. When one becomes the other with the stick pushed,
+ * it does nothing until it has come back to the middle.
  */
 export function createRightStick() {
-  /** @type {'x' | 'y' | ''} */
+  /** @type {'x' | 'y' | ''} which way the push began */
   let axis = ''
   let [way, due] = [0, 0]
-  const reset = () => { ;[axis, way, due] = ['', 0, 0] }
+  // Of the reading before: what the stick was for, and whether it was in the middle.
+  let [looked, rested] = [false, true]
+  let waits = false
+  const reset = () => { ;[axis, way, due, waits] = ['', 0, 0, false] }
   return {
-    reset,
-    /** @param {number} x @param {number} y @param {number} time @returns {{ turn: number, volume: -1 | 0 | 1 }} `turn` from -1 to 1 */
-    read(x, y, time) {
+    /**
+     * @param {number} x @param {number} y @param {number} time @param {boolean} [looks] something is in the hand
+     * @returns {{ x: number, y: number, volume: -1 | 0 | 1 }} `x` and `y`: how fast it looks to each side, at most 1 together
+     */
+    read(x, y, time, looks = false) {
+      const nothing = /** @type {const} */ ({ x: 0, y: 0, volume: 0 })
       const far = Math.max(Math.abs(x), Math.abs(y))
       if (far < RESTS) reset()
-      else if (!axis && far >= ENGAGED) axis = Math.abs(x) >= Math.abs(y) ? 'x' : 'y'
-      if (axis === 'x') return { turn: Math.abs(x) < STARTS ? 0 : Math.sign(x) * (Math.abs(x) - STARTS) / (1 - STARTS), volume: 0 }
+      else if (looked !== looks && !rested) waits = true
+      ;[looked, rested] = [looks, far < RESTS]
+      if (far >= ENGAGED && !axis) axis = Math.abs(x) >= Math.abs(y) ? 'x' : 'y'
+      if (waits || !axis) return nothing
+      if (looks) {
+        const long = Math.hypot(x, y)
+        const speed = Math.min(1, Math.max(0, (long - STARTS) / (1 - STARTS)))
+        return { x: (x / long) * speed, y: (y / long) * speed, volume: 0 }
+      }
       // It goes on until it is well back, so that a hand that trembles at the edge pushes once.
       if (axis !== 'y' || Math.abs(y) < (way ? ENGAGED : DEAD)) {
         way = 0
-        return { turn: 0, volume: 0 }
+        return nothing
       }
       const to = y < 0 ? 1 : -1
-      if (to === way && time < due) return { turn: 0, volume: 0 }
+      if (to === way && time < due) return nothing
       due = time + (to === way ? INTERVAL : DELAY)
       way = to
-      return { turn: 0, volume: to }
+      return { x: 0, y: 0, volume: to }
     }
   }
 }

@@ -3546,11 +3546,15 @@ const panels = {
     } else if (action === 'play') playOrPause()
     wake()
   },
-  camera(x, dt) {
-    if (inHand()) return comics?.nudge(x * dt * 2.2, 0)
+  inHand: () => state.chosen !== null || Boolean(comics?.holds()),
+  camera(x, y, dt) {
+    // Up looks from above: the top of the thing comes forward.
+    const [yaw, pitch] = [x * dt * 2.2, -y * dt * 1.6]
+    if (inHand()) return comics?.nudge(yaw, pitch)
     if (!state.chosen) return
     pinHere()
-    state.chosen.yaw += x * dt * 2.2
+    state.chosen.yaw += yaw
+    state.chosen.pitch += pitch
     wake()
   },
   volumeBy: (by) => setVolume(sound.level + by * 0.05),

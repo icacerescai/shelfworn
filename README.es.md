@@ -63,7 +63,7 @@ Un álbum con un `CD1` y un `CD2` es una sola caja, con una lista de temas por d
 
 ## Jugalo desde el sillón
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-pad-es-dark.svg"><img src="docs/readme/10-pad-es-light.svg" width="100%" alt="Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian entre todo, música, cómics y libros, la cruceta y la palanca izquierda mueven, los botones de la derecha eligen, vuelven y reproducen o pausan, y la palanca derecha es el volumen, o a los lados gira la caja."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/10-pad-es-dark.svg"><img src="docs/readme/10-pad-es-light.svg" width="100%" alt="Un control y lo que hace cada botón: Options abre el menú, L1 y R1 cambian la vista o la sección, L2 y R2 cambian entre todo, música, cómics y libros, la cruceta y la palanca izquierda mueven, los botones de la derecha eligen, vuelven y reproducen o pausan, y la palanca derecha es el volumen en el estante, y mira alrededor de lo que tenés en la mano."></picture>
 
 Conectá un gamepad y funciona: no hay nada que configurar. Son pocos botones: Options abre el menú, y el resto está ahí. Se nombran como en tu control (Sony o Xbox). [Todos los botones y teclas](docs/guide.es.md#controles).
 
