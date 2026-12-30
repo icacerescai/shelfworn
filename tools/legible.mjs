@@ -1,9 +1,10 @@
 // Whether everything on the controls is read over covers made to be hard: pale, of strong colours, half white
-// and half black, and one alone in the dark. Each letter is compared with what is right round it on the page.
+// and half black, striped, and one alone in the dark. Each letter is compared with what is right round it on the page; and over
+// the glass also with the worst of what is behind the whole word, as if it had no shade of its own.
 // It fails under 4.5 to 1, or 3 to 1 for a drawing; and if the controls change anything of the picture outside
 // their own shape, as the light of a disc. The covers are invented.
 //
-//   node tools/legible.mjs [--over black,pale,colour,halves] [--moving] [--out folder] [--query light] [--theme light] [--background room] [--view floor] [--scenes view,case] [--gpu fast|integrated|none]
+//   node tools/legible.mjs [--over black,pale,colour,halves,stripes] [--moving] [--out folder] [--query light] [--theme light] [--background room] [--view floor] [--scenes view,case,bars] [--gpu fast|integrated|none]
 //
 // --moving looks also while the discs go by; --out keeps the pictures. `none` draws with the processor, and takes minutes.
 import assert from 'node:assert/strict'
@@ -13,7 +14,7 @@ import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { openPage } from './browser.mjs'
 
-const { values } = parseArgs({ options: { over: { type: 'string', default: 'black,pale,colour,halves' }, moving: { type: 'boolean' }, out: { type: 'string' }, query: { type: 'string', default: '' }, theme: { type: 'string', default: 'dark' }, background: { type: 'string', default: 'plain' }, view: { type: 'string', default: 'floor' }, size: { type: 'string', default: '1920x1080' }, scenes: { type: 'string', default: 'view,case' }, gpu: { type: 'string', default: 'fast' } } })
+const { values } = parseArgs({ options: { over: { type: 'string', default: 'black,pale,colour,halves,stripes' }, moving: { type: 'boolean' }, out: { type: 'string' }, query: { type: 'string', default: '' }, theme: { type: 'string', default: 'dark' }, background: { type: 'string', default: 'plain' }, view: { type: 'string', default: 'floor' }, size: { type: 'string', default: '1920x1080' }, scenes: { type: 'string', default: 'view,case' }, gpu: { type: 'string', default: 'fast' } } })
 const [WIDTH, HEIGHT] = values.size.split('x').map(Number)
 const LEAST = { text: 4.5, icon: 3 }
 const ROUND = 3 // points round a letter that the eye tells it from
@@ -41,7 +42,12 @@ const COVERS = {
     `<rect width="1000" height="1000" fill="#fff"/>${Array.from({ length: 5 }, (_, k) => `<rect x="${k * 200}" width="100" height="1000" fill="#000"/>`).join('')}`,
     `<rect width="1000" height="1000" fill="#000"/><circle cx="500" cy="500" r="330" fill="#fff"/>`,
     `<rect width="1000" height="1000" fill="#808080"/><path d="M0 1000L1000 0V1000z" fill="#fff"/>`
-  ][i % 6]
+  ][i % 6],
+  // As a sleeve of narrow lines, with something drawn on them: what is hardest to read through.
+  stripes: (i) => {
+    const [a, b] = [['#ff9f1c', '#7a2e12'], ['#ffffff', '#101014'], ['#ffd8a0', '#c1440e']][i % 3]
+    return `<rect width="1000" height="1000" fill="${a}"/>${Array.from({ length: 16 }, (_, k) => `<rect y="${k * 62}" width="1000" height="30" fill="${b}"/>`).join('')}<circle cx="500" cy="600" r="180" fill="#fff"/>`
+  }
 }
 /** @param {string} over */
 async function collection(over) {
@@ -120,14 +126,15 @@ async function outside(page) {
  * @param {import('puppeteer-core').Page} page
  */
 async function contrast(page) {
+  const light = (/** @type {ArrayLike<number>} */ d, /** @type {number} */ i) => 0.2126 * linear[d[i]] + 0.7152 * linear[d[i + 1]] + 0.0722 * linear[d[i + 2]]
   await set(page, STILL) // the same moment in both, also when the discs are on their way
-  const boxes = await page.evaluate(() => [...document.querySelectorAll('#views button, #more, #close-up button, #note.on, #menu .sounds, #menu .time, #menu button, #menu input, #settings :is(h2, dt, dd, button)')].flatMap((e) => {
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('#views button, #media button, #more, #help-button, #surprise, #close-up button, #note.on, #menu .sounds, #menu .time, #menu button, #menu input, #settings :is(h2, dt, dd, button)')].flatMap((e) => {
     if (e.closest('[disabled]') || !e.checkVisibility({ opacityProperty: true })) return []
-    /** @type {{ says: string, kind: 'text' | 'icon', x: number, y: number, width: number, height: number }[]} */
+    /** @type {{ says: string, kind: 'text' | 'icon', glass: boolean, x: number, y: number, width: number, height: number }[]} */
     const all = []
     const keep = (/** @type {Element | Range} */ of, /** @type {'text' | 'icon'} */ kind) => {
       const { x, y, width, height } = of.getBoundingClientRect()
-      if (width) all.push({ says: (e.textContent || e.getAttribute('aria-label') || e.id).trim().slice(0, 24), kind, x, y, width, height })
+      if (width) all.push({ says: (e.textContent || e.getAttribute('aria-label') || e.id).trim().slice(0, 24), kind, glass: !e.closest('dialog, #note'), x, y, width, height })
     }
     if (e instanceof HTMLInputElement) keep(e, 'icon')
     for (const svg of e.querySelectorAll('svg')) keep(svg, 'icon')
@@ -144,12 +151,27 @@ async function contrast(page) {
   await set(page, LETTERS)
   const mask = await shot(page)
   if (DARK) mask.data.forEach((v, i) => (mask.data[i] = 255 - v))
+  await set(page, GLASS_ONLY)
+  const bare = await shot(page)
+  const ink = light(await page.evaluate(() => (getComputedStyle(document.documentElement).getPropertyValue('--cream').match(/\w\w/g) ?? []).map((v) => parseInt(v, 16))), 0)
   await set(page, '')
-  const light = (/** @type {Uint8Array} */ d, /** @type {number} */ i) => 0.2126 * linear[d[i]] + 0.7152 * linear[d[i + 1]] + 0.0722 * linear[d[i + 2]]
   return boxes.map((b) => {
     const all = []
+    /** @type {number[]} */
+    const behind = []
+    // A panel is of one colour, and that is what its letters are read against, by the body of each and not by its edge: the picture
+    // of only the letters can be a part of a point to one side of the other. Its colours, one by one, are asked by tools/look.mjs.
+    /** @type {Map<number, number>} */
+    const grounds = new Map()
+    if (!b.glass) for (let y = Math.max(0, Math.floor(b.y)); y < Math.min(as.height, b.y + b.height); y++) for (let x = Math.max(0, Math.floor(b.x)); x < Math.min(as.width, b.x + b.width); x++) {
+      const i = (y * as.width + x) * 3
+      if (mask.data[i] < 8) grounds.set(light(as.data, i), (grounds.get(light(as.data, i)) ?? 0) + 1)
+    }
+    const ground = [...grounds].sort((a, c) => c[1] - a[1])[0]?.[0]
     for (let y = Math.max(0, Math.floor(b.y)); y < Math.min(as.height, b.y + b.height); y++) for (let x = Math.max(0, Math.floor(b.x)); x < Math.min(as.width, b.x + b.width); x++) {
       const i = (y * as.width + x) * 3
+      const under = light(bare.data, i)
+      behind.push((Math.max(ink, under) + 0.05) / (Math.min(ink, under) + 0.05))
       if (mask.data[i] < 245) continue
       let [round, points] = [0, 0]
       for (let v = Math.max(0, y - ROUND); v <= Math.min(as.height - 1, y + ROUND); v++) for (let u = Math.max(0, x - ROUND); u <= Math.min(as.width - 1, x + ROUND); u++) {
@@ -157,11 +179,12 @@ async function contrast(page) {
         if (mask.data[j] < 8) (round += light(as.data, j), points++)
       }
       if (!points) continue // deep inside a thick letter
-      const [p, q] = [light(as.data, i), round / points]
+      const [p, q] = [light(as.data, i), ground ?? round / points]
       all.push((Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05))
     }
     all.sort((a, c) => a - c)
-    return { says: b.says, kind: b.kind, points: all.length, least: all[Math.floor(all.length * 0.05)] ?? 0 }
+    behind.sort((a, c) => a - c)
+    return { says: b.says, kind: b.kind, glass: b.glass, points: all.length, least: all[Math.floor(all.length * (b.glass ? 0.05 : 0.5))] ?? 0, behind: behind[Math.floor(behind.length * 0.05)] ?? 0 }
   }).filter((b) => b.points > 12)
 }
 
@@ -173,11 +196,15 @@ async function look(page, where) {
   assert.ok(all.length, `nothing to read: ${where}`)
   const least = (/** @type {'text' | 'icon'} */ kind) => all.filter((b) => b.kind === kind).sort((a, b) => a.least - b.least)[0]
   const said = /** @type {const} */ (['text', 'icon']).map(least).filter(Boolean).map((b) => `${b.kind} ${b.least.toFixed(2)} "${b.says}"`)
-  const under = all.filter((b) => b.least < LEAST[b.kind])
-  const { changed, most } = await outside(page)
+  const under = all.filter((b) => b.least < LEAST[b.kind] || (b.glass && b.behind < LEAST[b.kind]))
+  const bare = all.filter((b) => b.glass && b.kind === 'text').sort((a, b) => a.behind - b.behind)[0]
+  if (bare) said.push(`with no shade ${bare.behind.toFixed(2)} "${bare.says}"`)
+  // What a control does to the picture round it, it does each time: a moment of the shelf that was still on its way, only once.
+  let { changed, most } = await outside(page)
+  for (let again = 2; again && changed; again--) ({ changed, most } = await outside(page))
   console.log(`${under.length || changed ? 'BAD' : 'ok '} ${where}: at the least ${said.join(', ')}; outside the controls ${changed} points changed${changed ? `, ${most}` : ''}`)
   if (changed) unread.push(`${where}: ${changed} points outside the controls changed, ${most}`)
-  unread.push(...under.map((b) => `${where}: "${b.says}" ${b.least.toFixed(2)}`))
+  unread.push(...under.map((b) => `${where}: "${b.says}" ${b.least.toFixed(2)}${b.glass ? `, with no shade ${b.behind.toFixed(2)}` : ''}`))
 }
 /** Until what comes and goes has come, however busy the card is. @param {import('puppeteer-core').Page} page */
 const settle = (page) => page.evaluate(async (times) => {
@@ -203,7 +230,10 @@ const settle = (page) => page.evaluate(async (times) => {
 }, values.gpu === 'none' ? 12 : 40) // drawn by the processor each is long, and they count by time
 
 for (const over of values.over.split(',')) {
-  const { page, close } = await openPage({ query: `sharp=1&${values.query}`, width: WIDTH, height: HEIGHT, gpu: values.gpu === 'fast' ? true : values.gpu === 'none' ? false : 'integrated', collection: await collection(over), open: true })
+  const { page, close } = await openPage({ query: `sharp=1&${values.query}`, width: WIDTH, height: HEIGHT, gpu: values.gpu === 'fast' ? true : values.gpu === 'none' ? false : 'integrated', collection: await collection(over), open: true, before: (page) => page.evaluateOnNewDocument(() => {
+    // A controller that is plugged in here would move the shelf.
+    navigator.getGamepads = () => []
+  }) })
   try {
     /** @param {string} scene */
     const keep = async (scene) => {
@@ -220,6 +250,10 @@ for (const over of values.over.split(',')) {
       cds.tutorial.skip()
       cds.hud.come(6e6)
       cds.show(view)
+      // This collection has one medium: the bar of the media is put there as when there are four.
+      const media = /** @type {HTMLElement} */ (document.getElementById('media'))
+      media.hidden = false
+      media.innerHTML = ['All', 'Music', 'Comics', 'Books'].map((name, i) => `<button aria-pressed="${!i}">${name}</button>`).join('')
     }, values.view, values.theme, values.background)
     for (const scene of values.scenes.split(',')) {
       await page.evaluate((scene) => {
@@ -234,6 +268,9 @@ for (const over of values.over.split(',')) {
       await wait(1900)
       await keep(scene)
       await page.evaluate(() => (/** @type {HTMLElement} */ (document.getElementById('note')).className = ''))
+      if (scene === 'bars') continue
+      // With a disc in the hand the menu's button is not there.
+      if (!await page.$eval('#more', (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) continue
       await page.evaluate(() => /** @type {any} */ (window).cds.freeze(false))
       await page.click('#more')
       await page.mouse.move(900, 500)

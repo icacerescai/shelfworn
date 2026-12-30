@@ -219,12 +219,23 @@ test('an empty folder says so, and a folder is still what is wanted', async () =
   assert.deepEqual([$('music-says').textContent, $('choose').classList.contains('main'), $('done').hidden, $('choose').textContent], [WORDS.en.no_music, true, true, WORDS.en.add_folder])
 })
 
+/** What is said of where a kind comes from: a line for each folder. @param {string} what @returns {string[]} */
+const pathsOf = (what) => $(`from-${what}`).children.map((/** @type {any} */ line) => line.children.map((/** @type {any} */ part) => part.textContent).join(''))
+
+test('one by one there is a line for each folder, and the last folder of a long one is apart, to be always read', async () => {
+  const long = 'D:\\Everything that was kept from the old house\\Comics and manga'
+  madeUp({ music: ['D:\\M', long], has: { 'D:\\M': { discs: 1 }, [long]: { discs: 1 } } })
+  await opened(1)
+  assert.deepEqual(pathsOf('music'), ['D:\\M', long])
+  assert.equal($('from-music').children[1].children[1].textContent, '\\Comics and manga')
+})
+
 test('the folders of before are there, each for what it was, and one more does not change them', async () => {
   const has = { 'D:\\Music': { discs: 3 }, 'E:\\Comics': { volumes: 4 }, 'F:\\New': { discs: 1 } }
   const it = madeUp({ music: ['D:\\Music'], comics: ['E:\\Comics'], has, picks: ['F:\\New'] })
   await opened(1)
   assert.deepEqual(lines().map((l) => [l.path, l.says]), [['D:\\Music', '3 discs'], ['E:\\Comics', '4 comics']])
-  assert.deepEqual(['music', 'comics', 'books'].map((what) => $(`from-${what}`).textContent), ['D:\\Music', 'E:\\Comics', 'E:\\Comics'])
+  assert.deepEqual(['music', 'comics', 'books'].map((what) => pathsOf(what)), [['D:\\Music'], ['E:\\Comics'], ['E:\\Comics']])
   assert.deepEqual(saved(it), [], 'only looking asks for nothing')
   $('choose').click()
   await later()

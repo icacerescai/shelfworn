@@ -4,7 +4,7 @@
 import { paintText } from './text-picture.js'
 import { paperIn as plainIn, TASTES } from './light.js'
 import { DEFAULT_TEXT, TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './text-tastes.js'
-import { roomOf } from './paint.js'
+import { filled } from '../parts.js'
 import { onTheme } from '../theme.js'
 import { createPaper } from './paper.js'
 import { bookAnchor, bookHtml } from './book-html.js'
@@ -237,10 +237,10 @@ export function openTextReader({
   // --- Floating bar ----------------------------------------------------------------------------------------
   const barTitle = make('strong', { textContent: volume.title })
   const barPos = make('span')
-  const barHead = make('div', { className: 'text-reader-bar-head' }, barTitle, barPos)
+  const barHead = make('div', { className: 'reader-title text-reader-bar-head' }, barTitle, barPos)
   const tocList = make('ul', { className: 'text-reader-toc' })
-  const tocPanel = make('div', { className: 'text-reader-panel', hidden: true }, tocList)
-  const typePanel = make('div', { className: 'text-reader-panel', hidden: true })
+  const tocPanel = make('div', { className: 'reader-panel text-reader-panel', hidden: true }, tocList)
+  const typePanel = make('div', { className: 'reader-panel text-reader-panel', hidden: true })
 
   const slider = make('input', { type: 'range', min: '0', max: '0', step: '1', value: '0' })
   const closeBtn = make('button', { type: 'button', textContent: w.close })
@@ -249,7 +249,7 @@ export function openTextReader({
   const musicBtn = music ? make('button', { type: 'button', textContent: w.music }) : null
   // A finger and a mouse have the size of the letters: only a controller needs it here.
   const zoomBtn = make('button', { type: 'button', textContent: w.zoom, hidden: true })
-  const barRow = make('div', { className: 'text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(musicBtn ? [musicBtn] : []), zoomBtn)
+  const barRow = make('div', { className: 'reader-line text-reader-bar-row' }, closeBtn, slider, tocBtn, typeBtn, ...(musicBtn ? [musicBtn] : []), zoomBtn)
   const bar = make('div', { className: 'text-reader-bar' }, barHead, tocPanel, typePanel, barRow)
   bar.setAttribute('role', 'toolbar')
   root.append(bar)
@@ -271,10 +271,10 @@ export function openTextReader({
       zoomBtn.hidden = !document.body.classList.contains('controller-connected')
       slider.max = String(Math.max(0, chaptersCount - 1))
       slider.value = String(chapterIdx)
+      filled(slider)
       stayBar()
     } else {
-      tocPanel.hidden = true
-      typePanel.hidden = true
+      openPanel(null)
       if (barTimer) clearTimeout(barTimer)
       closer.settle()
     }
@@ -318,7 +318,9 @@ export function openTextReader({
 
     // Lamp light slider (shared with Shelfworn tastes)
     const lightInput = make('input', { type: 'range', min: '0', max: '20', step: '1', value: String(Math.round(mode.light * 20)) })
+    filled(lightInput)
     lightInput.addEventListener('input', () => {
+      filled(lightInput)
       mode.light = Number(lightInput.value) / 20
       applyTheme()
       tasted({ ...mode })
@@ -340,6 +342,7 @@ export function openTextReader({
     const items = toc.length ? toc : Array.from({ length: chaptersCount }, (_, i) => ({ id: String(i), title: `${i + 1}`, chapter: i, hash: '' }))
     for (const item of items) {
       const btn = make('button', { type: 'button', textContent: item.title, className: item.chapter === chapterIdx ? 'current' : '' })
+      if (item.chapter === chapterIdx) btn.setAttribute('aria-current', 'true')
       btn.addEventListener('click', () => {
         showBar(false)
         if (item.chapter === chapterIdx && item.hash) {
@@ -357,7 +360,6 @@ export function openTextReader({
     root.classList.toggle('dark', dark)
     if (dark) {
       const warmLift = Math.round(mode.light * 10)
-      root.style.backgroundColor = `rgb(${12 + Math.round(warmLift * 0.4)}, ${11 + Math.round(warmLift * 0.3)}, 10)`
       const bg = `rgb(${26 + warmLift}, ${24 + Math.round(warmLift * 0.7)}, ${22 + Math.round(warmLift * 0.4)})`
       sheet.style.backgroundColor = bg
       flow.style.backgroundColor = bg
@@ -366,10 +368,8 @@ export function openTextReader({
       sheet.style.color = `rgb(${222 - Math.round(mode.light * 8)}, ${214 - Math.round(mode.light * 10)}, ${198 - Math.round(mode.light * 14)})`
       return
     }
-    const room = roomOf(mode.light).map((v) => Math.round(v * 255))
     const pageRgb = paperIn(mode.light).map((v) => Math.round(v * 255))
     const paperCss = `rgb(${pageRgb.join(',')})`
-    root.style.backgroundColor = `rgb(${room.join(',')})`
     sheet.style.backgroundColor = paperCss
     flow.style.backgroundColor = paperCss
     const edgeRgb = pageRgb.map((v) => Math.max(0, Math.round(v * 0.88)))
@@ -419,6 +419,7 @@ export function openTextReader({
     barPos.textContent = chaptersCount > 1 ? `${chLong} · ${pct}%` : `${pgLabel} · ${pct}%`
     backBtn.hidden = backStack.length === 0
     slider.value = String(chapterIdx)
+    filled(slider)
     updateEdges()
   }
 
@@ -868,8 +869,15 @@ export function openTextReader({
     closer.twice(innerWidth / 2, innerHeight / 2)
   })
   closeBtn.addEventListener('click', shut)
-  tocBtn.addEventListener('click', () => { typePanel.hidden = true; tocPanel.hidden = !tocPanel.hidden; stayBar() })
-  typeBtn.addEventListener('click', () => { tocPanel.hidden = true; typePanel.hidden = !typePanel.hidden; stayBar() })
+  /** One of the two panels, or none. @param {HTMLElement | null} panel */
+  const openPanel = (panel) => {
+    for (const [button, its] of /** @type {const} */ ([[tocBtn, tocPanel], [typeBtn, typePanel]])) {
+      its.hidden = its !== panel
+      button.ariaExpanded = String(its === panel)
+    }
+  }
+  for (const [button, its] of /** @type {const} */ ([[tocBtn, tocPanel], [typeBtn, typePanel]])) button.addEventListener('click', () => { openPanel(its.hidden ? its : null); stayBar() })
+  openPanel(null)
   musicBtn?.addEventListener('click', () => { music?.toggle(); stayBar() })
   slider.addEventListener('change', () => void loadChapter(Number(slider.value), 0))
   backBtn.addEventListener('click', (e) => {

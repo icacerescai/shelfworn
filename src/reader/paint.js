@@ -183,8 +183,8 @@ void main() {
   gl_Position = vec4(o.x / screen.x * 2.0 - 1.0, 1.0 - o.y / screen.y * 2.0, 0.99, 1.0);
 }`
 
-/** What is around the book. @param {number} light @returns {[number, number, number]} */
-export const roomOf = (light) => isLight() ? parts(CREAM) : /** @type {[number, number, number]} */ ([0.055, 0.052, 0.05].map((v, i) => v + ([0.1, 0.066, 0.036][i] - v) * light))
+/** What is around the book: the colour of the page, by day and by night. @returns {[number, number, number]} */
+const roomOf = () => isLight() ? parts(CREAM) : [0, 0, 0]
 
 /** How many points the fibre of the paper has each way before it begins again. */
 const FIBRE = 128
@@ -403,7 +403,7 @@ export function createPainter({ smooth = false, layers, lost, back }) {
       if (away) return
       if (kit.byDay !== isLight()) Object.assign(kit, { table: desk.table(), byDay: isLight() })
       const { bent, edges, table, mesh, square, corners } = kit
-      const room = roomOf(light)
+      const room = roomOf()
       // A canvas of many samples takes no stretched picture: those are of screens that have pixels to spare.
       const less = part < 1 && !smooth
       const [wide, tall] = less ? [Math.round(canvas.width * part), Math.round(canvas.height * part)] : [canvas.width, canvas.height]

@@ -169,7 +169,7 @@ async function first(where) {
     await page.waitForFunction(() => document.querySelectorAll('#folders li').length === 3)
     await page.waitForSelector(READ, { timeout: 60000 })
     assert.deepEqual((await lines(page))[2], [names.comics, '1 comic'], 'its disc is not brought in')
-    assert.deepEqual(await page.$$eval('#from-music, #from-comics, #from-books', (all) => all.map((e) => e.textContent?.split(' · ').length)), [2, 3, 2])
+    assert.deepEqual(await page.$$eval('#from-music, #from-comics, #from-books', (all) => all.map((e) => e.children.length)), [2, 3, 2])
     const three = { music: [names.empty, names.mixed], comics: [names.empty, names.mixed, names.comics], only: { [names.comics]: 'comic' } }
     assert.deepEqual(await saved(app), three)
     ok('one by one, a folder is for its comics alone')

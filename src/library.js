@@ -216,6 +216,23 @@ function rowOf(place) {
   return { item, box, says, again }
 }
 const put = (/** @type {HTMLElement} */ e, /** @type {string} */ text) => { if (e.textContent !== text) e.textContent = text }
+/** One line for each. The start and the end are apart, so that one with no room for it is cut in the middle: its last folder says which it is. @param {HTMLElement} e @param {string[]} paths */
+function putPaths(e, paths) {
+  if (e.title === paths.join('\n')) return
+  e.title = paths.join('\n')
+  e.replaceChildren(...paths.map((path) => {
+    const [line, start, end] = ['span', 'span', 'span'].map((tag) => document.createElement(tag))
+    const letters = [...path]
+    const last = letters.length - Math.max(letters.lastIndexOf('\\'), letters.lastIndexOf('/'))
+    const cut = letters.length - (last <= ENDS ? last : Math.min(ENDS, Math.floor(letters.length / 2)))
+    line.className = 'path'
+    start.textContent = letters.slice(0, cut).join('')
+    end.textContent = letters.slice(cut).join('')
+    line.append(start, end)
+    return line
+  }))
+}
+const ENDS = 18 // letters of the end that are always seen, at the most
 
 function draw() {
   const places = placesNow(), first = onScreen === null
@@ -236,7 +253,7 @@ function draw() {
     row.again.toggleAttribute('disabled', busy)
   }
   for (const [what, { from, button }] of kinds) {
-    put(from, places.filter((p) => p[what] && !off.has(key(p.path))).map((p) => p.path).join(' · '))
+    putPaths(from, places.filter((p) => p[what] && !off.has(key(p.path))).map((p) => p.path))
     button.toggleAttribute('disabled', busy)
   }
   // The first time what is wanted is a folder, until there is something to see.

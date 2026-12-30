@@ -19,9 +19,9 @@ test('controller vendors select the right button labels', () => {
 test('one mark of the brand at a time, none under the white border, and no live blur where it costs', () => {
   const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8')
   assert.match(css, /#settings \.set-item\[aria-current="page"\]:focus-visible \.row-title::before, body\.controller-connected #settings \.set-item:focus \.row-title::before \{ visibility: hidden/)
-  assert.match(css, /body:has\(#menu\[open\]\) #views button\[aria-pressed="true"\]::before\s*\{\s*visibility:\s*hidden/)
+  assert.match(css, /body:has\(#menu\[open\]\) :is\(#views, #media,[^{]*\{ opacity: 0;/, 'the menu says where one is, and the shelf behind it does not say it again')
   assert.doesNotMatch(css, /backdrop-filter/)
-  assert.match(css, /\ndialog, #note, #tutorial \{[^}]*background: var\(--flat\);/, 'all that is read or asked is one solid surface')
+  assert.match(css, /\ndialog, #note, #tutorial, #waits \{[^}]*background: var\(--flat\);/, 'all that is read or asked is one solid surface')
   assert.equal(css.match(/--flat: #\w{6};/g)?.length, 2, 'by night and by day')
 })
 
