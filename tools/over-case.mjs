@@ -55,11 +55,19 @@ function eyes(page) {
     async fades(when) {
       const ran = await page.evaluate(() => /** @type {any} */ (window).ran.splice(0))
       if (!ran.includes('opacity')) bad.push(`${when}: the die was cut, and did not fade`)
+      if (await page.evaluate(() => { const w = /** @type {any} */ (window), was = w.early; w.early = false; return was })) bad.push(`${when}: the die came while it was still on its way back`)
     },
     // The PC of who runs this may ask for less movement, as GitHub's do: then it goes at once.
     listen: () => page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]).then(() => page.evaluate(() => {
       const ran = Object.assign(window, { ran: /** @type {string[]} */ ([]) }).ran
-      document.getElementById('surprise')?.addEventListener('transitionrun', (e) => ran.push(e.propertyName))
+      const die = document.getElementById('surprise')
+      die?.addEventListener('transitionrun', (e) => ran.push(e.propertyName))
+      const w = Object.assign(/** @type {any} */ (window), { early: false }), { cds } = w
+      requestAnimationFrame(function look() {
+        const [held, out] = [cds.state.chosen || cds.comics?.holds(), cds.state.back.length || cds.comics?.outAt().length]
+        if (!held && out && die?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) w.early = true
+        requestAnimationFrame(look)
+      })
     })),
     /**
      * Which buttons are over the case: touching its edge is not that, being over what is looked at and touched in it is. Open,

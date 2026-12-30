@@ -1082,7 +1082,10 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       if (handheld) it?.object.setFine(false)
       return false
     })
-    if (back.length !== was) moving = true
+    if (back.length !== was) {
+      moving = true
+      if (!outs().length) moved() // the shelf is whole again
+    }
     // Open at its words, the volume stops first: two of each would be seen, one over the other. Shut, with its cover to the front, there are none.
     if (out && out.item.volume.mode === 'text' && out.state.covers ? out.fit && out.state.phase === 'open' : out && nearlyOpen(out.state)) out?.comes(Boolean(out.state.covers))
     // That of a book of text is made as its cover opens: its pages are for the volume first.
