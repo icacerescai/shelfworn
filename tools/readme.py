@@ -36,8 +36,8 @@ THEMES = {
     'light': {'page': '#E6D6AB', 'ink': '#1C1722', 'soft': '#4D4146', 'line': '#C9B683', 'panel': '#F2E8CB', 'faint': .62,
               'tray': '#DDCDA3', 'seat': '#D3C393', 'hub': '#D9CBA4', 'hole': '#C6B687', 'mark': '#FFF', 'marks': .75, 'rim': '#8F815F', 'rims': .7,
               'side': '#CFC19A', 'lid': '#F0E7CD', 'foot': '#BBAC82', 'gloss': .22},
-    'dark': {'page': '#000000', 'ink': CREAM, 'soft': '#CBC1B7', 'line': '#4A434F', 'panel': '#1A161F', 'faint': .4,
-             'tray': '#141217', 'seat': '#1D1A21', 'hub': '#2B2830', 'hole': '#0B090D', 'mark': '#FFF', 'marks': .26, 'rim': '#FFF', 'rims': .42,
+    'dark': {'page': '#15111A', 'ink': CREAM, 'soft': '#CBC1B7', 'line': '#4A434F', 'panel': '#211C28', 'faint': .4,
+             'tray': '#262229', 'seat': '#302B34', 'hub': '#37323B', 'hole': '#1B171F', 'mark': '#FFF', 'marks': .26, 'rim': '#FFF', 'rims': .42,
              'side': '#4A4652', 'lid': '#85808E', 'foot': '#A9A4B2', 'gloss': .09},
 }
 PAGES = {'take': 'dark', 'opened': 'light', 'lyrics': 'dark', 'read': 'light', 'views': 'dark', 'skins': 'light', 'double': 'dark', 'back': 'light'}
