@@ -98,8 +98,7 @@ const lengths = (/** @type {string} */ value) => [...value.matchAll(/(?<![\w.-])
 
 test('every space of the page is a step of one scale: 4, 8, 12, 16, 24, 32, 48, or as much of its letters', async () => {
   const STEPS = [0, 4, 8, 12, 16, 24, 32, 48, 64]
-  // The panels of the page inside the app are being made again, and come into this with them.
-  for (const file of STYLES.filter((name) => name !== 'web/mine/inner.css')) {
+  for (const file of STYLES) {
     const other = saidIn(await styleOf(file))
       // A row of buttons that gives way as the telephone is narrower has its own sum.
       .filter(([of, what, value]) => /^((row-|column-)?gap|(padding|margin)(-[\w-]+)?)$/.test(what) && !DRAWN.test(of) && !/\d+vw - /.test(value))
