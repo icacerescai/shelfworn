@@ -70,7 +70,9 @@ export const PARTS = {
     // Which colour format each card is given.
     'node tools/card-formats.mjs',
     // The app for Android, in a browser: it is here because this part is short.
-    'node tools/android.mjs --shots'
+    'node tools/android.mjs --shots',
+    // What that page asks of the screen.
+    'node tools/awake.mjs'
   ],
   // A mouse, with the music in AIMP. And what there is to see while the shelf comes, with the signature over it: those are here because this part is short.
   mouse: ['node tools/try.mjs', 'node tools/covers-come.mjs', 'node tools/signature.mjs'],

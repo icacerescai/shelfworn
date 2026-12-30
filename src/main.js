@@ -147,6 +147,12 @@ function remember(key, value) {
     return null // a browser that keeps nothing
   }
 }
+/** On Android, what keeps the screen on; elsewhere there is nothing. */
+const keepAwake = /** @type {{ shelfworn?: { awake?: (reading: boolean, disc: boolean) => void } }} */ (globalThis).shelfworn?.awake
+/** While something is read, and, where the person asked for it in Settings, while the disc in the hand sounds. */
+function screenOn() {
+  keepAwake?.(comics?.holds() === 'reading', remember('awake') === 'on' && state.chosen !== null && plays(state.chosen.album.id))
+}
 /** The music's folders that are not connected now. */
 /** The folders nobody can go into now, and why: by what is looked for in them, as each says it apart. */
 const folders = { away: /** @type {Map<string, 'away' | 'closed'>} */ (new Map()), music: /** @type {Map<string, 'away' | 'closed'>} */ (new Map()), comics: /** @type {Map<string, 'away' | 'closed'>} */ (new Map()) }
@@ -2084,6 +2090,7 @@ function sayList() {
 const OWN_TITLE = document.title
 let caption = ''
 function controls() {
+  screenOn()
   sayList()
   const c = state.chosen
   const volume = inHand()
@@ -3612,6 +3619,10 @@ const panels = {
   seek: (at) => void player.seek(at).then(wake),
   volume: setVolume,
   openingSound: away ? undefined : (on) => void remember('opening-sound', on ? 'on' : 'off'),
+  awake: keepAwake && ((on) => {
+    remember('awake', on ? 'on' : 'off')
+    screenOn()
+  }),
   left: () => leftFiles,
   touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
   order: (by) => orderBy(/** @type {import('./order.js').Order} */ (by)),
@@ -3638,7 +3649,7 @@ const panels = {
       light: away ? undefined : isLight(),
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -4131,6 +4142,7 @@ async function bringComics(shelf) {
       kept: () => volumesKept({ handheld, modest: light, free: roomLeft, memory: /** @type {any} */ (navigator).deviceMemory }),
       covered(on) {
         underReader = on
+        screenOn()
         tally()
         if (on) {
           rest()
