@@ -130,9 +130,58 @@ async function everywhere(where) {
       assert.equal(await place(page), was, `${where}, ${name}: the menu left the person somewhere else`)
       ok(`${where}, ${name}: the menu is there, and leaves all as it was`)
     }
+    /** Light and dark from the menu, with one press: it is seen at once, the menu stays, and nothing else moves. @param {string} name @param {boolean} [again] whether the page is opened again in between, to see that it is kept */
+    async function turns(name, again = false) {
+      const was = await place(page)
+      const how = () => page.evaluate(() => {
+        const b = /** @type {HTMLElement} */ (document.querySelector('#menu .look-btn'))
+        const options = [...document.querySelectorAll('.reader-panel input')].map((e) => /** @type {HTMLInputElement} */ (e).value)
+        return { light: document.documentElement.dataset.theme === 'light', says: b.textContent, ground: getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('menu'))).backgroundColor, kept: localStorage.getItem('theme'), options: options.join() }
+      })
+      const comes = async () => {
+        await page.keyboard.press('o')
+        await until("document.querySelector('#menu[open]')", `${name}: O does not open the menu`)
+        await wait(400)
+      }
+      const press = async () => {
+        const it = /** @type {import('puppeteer-core').ElementHandle<HTMLElement>} */ (await page.$('#menu .look-btn'))
+        if (phone) await it.tap()
+        else {
+          await it.focus()
+          await page.keyboard.press('Enter')
+        }
+        await wait(400)
+        assert.equal(await open(page), 'menu', `${where}, ${name}: the menu closes with the theme`)
+      }
+      await comes()
+      const before = await how()
+      await press()
+      let after = await how()
+      assert.deepEqual([before.says, after.says], before.light ? ['Dark mode', 'Light mode'] : ['Light mode', 'Dark mode'], `${where}, ${name}: it does not say what a press gives`)
+      assert.deepEqual([after.light, after.kept, after.options], [!before.light, before.light ? 'dark' : 'light', before.options], `${where}, ${name}: what a press does`)
+      assert.notEqual(after.ground, before.ground, `${where}, ${name}: the change is not seen`)
+      await page.screenshot({ path: `${shots}/${where}-${name.replaceAll(' ', '-')}-light.png` })
+      if (again) {
+        await page.reload()
+        await shelfOf(page)
+        await wait(500)
+        await comes()
+        after = await how()
+        assert.deepEqual([after.light, after.says], [!before.light, before.says === 'Dark mode' ? 'Light mode' : 'Dark mode'], `${where}, ${name}: it is not kept`)
+      }
+      await press()
+      assert.equal((await how()).light, before.light, `${where}, ${name}: it does not turn back`)
+      await page.screenshot({ path: `${shots}/${where}-${name.replaceAll(' ', '-')}-dark.png` })
+      await back()
+      await until("!document.querySelector('dialog[open]')", `${name}: the menu does not close`)
+      await wait(150)
+      assert.equal(await place(page), was, `${where}, ${name}: the theme left the person somewhere else`)
+      ok(`${where}, ${name}: light and dark from the menu${again ? ', and it is kept' : ''}`)
+    }
     const goes = (/** @type {string} */ name) => until("![...document.querySelectorAll('#more, #row-menu, .reader-menu')].some((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))", `${name}: the button never goes`)
 
     await has('the shelf')
+    await turns('the shelf', true)
     await page.evaluate(() => {
       const { cds } = /** @type {any} */ (window)
       const at = cds.rows.row().findIndex((/** @type {any} */ a) => !a.volume)
@@ -146,6 +195,7 @@ async function everywhere(where) {
     await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
     await until('window.cds.state.chosen.open > 0.99', 'its lid does not open')
     await has('a disc open')
+    await turns('a disc open')
     await page.evaluate(() => document.getElementById('play')?.click())
     await until('window.cds.now.playing', 'it does not sound')
     await has('a disc that sounds')
@@ -169,6 +219,7 @@ async function everywhere(where) {
       await wait(900)
       assert.equal((await button(page)).there, false, `${where}, ${kind}: a page turned by a key brings the button over it`)
       await has(`${kind} being read`, true)
+      await turns(`${kind} being read`)
       if (phone) await fits(kind)
       await options(kind)
       if (!phone) await page.mouse.move(width * 0.2, height * 0.3) // on the bar, a mouse holds it
@@ -294,6 +345,15 @@ async function everywhere(where) {
       await until("document.body.classList.contains('reader-bar-on')", 'the bar does not come with a controller')
       await press(9)
       await until("document.querySelector('#menu[open]')", 'a controller does not reach the menu from a page')
+      const light = () => page.evaluate(() => document.documentElement.dataset.theme === 'light')
+      const onIt = () => page.evaluate(() => document.activeElement?.classList.contains('look-btn'))
+      const before = await light()
+      for (let i = 0; i < 20 && !await onIt(); i++) await press(13)
+      assert.ok(await onIt(), 'a controller does not reach light and dark')
+      await press(0)
+      assert.deepEqual([await light(), await onIt()], [!before, true], 'a controller does not turn light and dark')
+      await press(0)
+      assert.equal(await light(), before, 'a controller does not turn it back')
       await press(1)
       await until("!document.querySelector('#menu[open]')", 'Circle does not close the menu')
       await wait(300)

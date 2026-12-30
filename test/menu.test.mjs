@@ -218,6 +218,30 @@ function makeHarness({ narrow = false } = {}) {
   }
 }
 
+test('the menu turns light and dark, says what a press gives, and Settings has it as chosen', () => {
+  const h = makeHarness()
+  try {
+    let [theme, light] = ['system', true]
+    const now = () => ({
+      playing: false, sounds: '', place: null, seeks: true, level: 0.8, muted: false, video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
+      zoom: 1, zoomed: false, full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 1, lyrics: null, folders: true, reports: true, language: 'en', light
+    })
+    const set = (/** @type {string} */ to) => { [theme, light] = [to, to === 'light'] }
+    const { menu, speak } = h.both({ act: { look: () => set(light ? 'dark' : 'light') }, video: {}, looks: { look_theme: { now: () => theme, set } }, now })
+    speak(WORDS.en)
+    menu.open()
+    const button = h.panel.findAll((/** @type {any} */ e) => e.dataset.act === 'look')[0]
+    const says = () => button.getAttribute('aria-label')
+    assert.deepEqual([button.hidden, says()], [false, 'Dark mode'])
+    button.click()
+    assert.deepEqual([h.panel.open, theme, says()], [true, 'dark', 'Light mode'], 'who followed the system has chosen')
+    button.click()
+    assert.deepEqual([theme, says()], ['light', 'Dark mode'])
+  } finally {
+    h.restore()
+  }
+})
+
 test('menu polling stops while hidden or paused, and keeps gamepad hints working', () => {
   const h = makeHarness()
   try {

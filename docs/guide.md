@@ -31,7 +31,7 @@ The rest of this guide is about the PC.
 
 ## The menu
 
-Press `O`, or Options on a gamepad (or press the menu button on the screen: at the top of the shelf, beside *Back* with something in your hand, and in the bar of the reader). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, and the order. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app.
+Press `O`, or Options on a gamepad (or press the menu button on the screen: at the top of the shelf, beside *Back* with something in your hand, and in the bar of the reader). The menu has what you touch while you look at the shelf: Music, Comics, Books or All, the playback controls, the lyrics, shuffle, the volume, a random pick, moving a volume between Comics and Books, the view, the order, and dark or light mode. Sort comics and books by series, author, title or last read. *Quit Shelfworn* appears in the desktop app.
 
 Shelfworn opens in the last view you chose. On the first visit it opens in Cascade.
 
