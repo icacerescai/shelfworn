@@ -1,10 +1,10 @@
 <p align="center"><img src="docs/readme/flag-gb.svg" height="13" alt=""> <b>English</b> &nbsp;·&nbsp; <a href="README.es.md"><img src="docs/readme/flag-py.svg" height="13" alt=""> Español</a></p>
 
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/logo-dark.svg"><img src="docs/readme/logo-light.svg" width="560" alt="Shelfworn, a 3D shelf for your music, comics, manga and books. Five files turn, one after another, into CDs, a comic and a manga."></picture></h1>
+<h1 align="center"><img src="docs/readme/logo.svg" width="100%" alt="Shelfworn, a 3D shelf for your music, comics, manga and books. Five files turn, one after another, into CDs, a comic and a manga."></h1>
 
 <p align="center"><b>Your collection, back on the shelf</b></p>
 
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/readme/shelf-dark-still.webp"><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/shelf-dark.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn with CDs, manga and books laid out together. A CD case comes forward, opens on its track list and plays, with the disc turning. It goes back, and a manga comes forward and opens on its pages."></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn with CDs, manga and books laid out together. A CD case comes forward, opens on its track list and plays, with the disc turning. It goes back, and a manga comes forward and opens on its pages."></picture></p>
 
 <p align="center">Shelfworn is a free, open-source music player and a reader of comics, manga and EPUB books for Windows and Android. It puts your own files on a 3D shelf: albums are CD cases you open and play, and books are volumes you pick up and read.</p>
 
@@ -65,6 +65,12 @@ An album with a CD 1 and a CD 2 opens to show both.
 Or leave it out. It is your shelf.
 
 <img src="docs/readme/back-en.svg" width="100%" alt="A shelf of CD and manga spines, with a gap. The case in the hand turns, goes into the gap and stands with the rest.">
+
+### Dark mode
+
+Choose light or dark in the settings, or follow your system.
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-dark-still.webp"><img src="docs/readme/shelf-dark.webp" width="100%" alt="The same shelf in dark mode. A CD case comes forward, opens and plays, and then a manga comes forward and opens on its pages."></picture>
 
 ## Music, comics, manga and books it opens
 

@@ -7,9 +7,9 @@ virtual environment of the project, with uv, so that nothing is installed anywhe
     uv pip install --python .venv/Scripts/python.exe -r tools/readme-requirements.txt
     .venv/Scripts/python.exe tools/readme.py          (or .venv/bin/python on Linux and macOS)
 
-The names are hero, take, opened, lyrics, read, views, skins, double and back. Writes docs/readme/*.svg. The logo is
-transparent, and follows the page: one for light and one for dark. The rest have the page of the program behind them, light
-in one and dark in the next (PAGES), and one for each language. Everything in them is invented: the discs, their names and
+The names are hero, take, opened, lyrics, read, views, skins, double and back. Writes docs/readme/*.svg. All have the page
+of the program behind them. The logo is on the light one, and so is the film under it. After them come dark and light in
+turn (PAGES), and one for each language. Everything in them is invented: the discs, their names and
 the verses. The letters become outlines, because a picture inside a README cannot bring its own font. Each begins at the
 moment that explains it best, which is also the still for who asked for less motion.
 
@@ -495,8 +495,9 @@ def blend(a, b, k):
 
 
 # ---------------------------------------------------------------- 0. the name, and what it does
-def hero(theme):
-    p = Picture(760, 306, 16, 5.02, 'Shelfworn. Five music and comic files turn, one after another, into CDs, a comic and a manga.', theme)
+def hero():
+    p = Picture(1000, 344, 16, 5.02, 'Shelfworn. Five music and comic files turn, one after another, into CDs, a comic and a manga.', 'light', True)
+    p.add('<g transform="translate(120 24)">')
     mark = (ROOT / 'web/static/wordmark.svg').read_text(encoding='utf8')
     paths = [line.strip() for line in mark.splitlines() if '<path' in line]
 
@@ -531,7 +532,8 @@ def hero(theme):
               f'<g{p.move("opacity", letters)}>{text(kind, 0, 33, 31, 700, p.c["ink"], "middle")}</g></g></g>')
         vis = lambda t, done=done: 1 if done(t) >= .5 else 0  # noqa: E731
         p.add(book_box(p, item_id, pose, None, vis) if media == 'book' else box(p, item_id, pose, None, vis))
-    p.save(f'logo-{theme}')
+    p.add('</g>')
+    p.save('logo')
 
 
 # ---------------------------------------------------------------- the views, as in src/views/
@@ -1094,8 +1096,7 @@ if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     asked = sys.argv[1:]
     if not asked or 'hero' in asked:
-        for colours in THEMES:
-            hero(colours)
+        hero()
     for draw in (take, opened, lyrics, read, views, skins, double, back):
         if not asked or draw.__name__ in asked:
             for tongue in ('en', 'es'):

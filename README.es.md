@@ -1,10 +1,10 @@
 <p align="center"><a href="README.md"><img src="docs/readme/flag-gb.svg" height="13" alt=""> English</a> &nbsp;·&nbsp; <img src="docs/readme/flag-py.svg" height="13" alt=""> <b>Español</b></p>
 
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/logo-dark.svg"><img src="docs/readme/logo-light.svg" width="560" alt="Shelfworn, un estante 3D para tu música, cómics, manga y libros. Cinco archivos se convierten, uno tras otro, en CD, un cómic y un manga."></picture></h1>
+<h1 align="center"><img src="docs/readme/logo.svg" width="100%" alt="Shelfworn, un estante 3D para tu música, cómics, manga y libros. Cinco archivos se convierten, uno tras otro, en CD, un cómic y un manga."></h1>
 
 <p align="center"><b>Tu colección, de vuelta en el estante</b></p>
 
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/readme/shelf-dark-still.webp"><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/shelf-dark.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn con CD, manga y libros puestos juntos. Una caja de CD viene al frente, se abre en su lista de temas y suena, con el disco girando. Vuelve a su lugar, y un manga viene al frente y se abre en sus páginas."></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-light-still.webp"><img src="docs/readme/shelf-light.webp" width="100%" alt="Shelfworn con CD, manga y libros puestos juntos. Una caja de CD viene al frente, se abre en su lista de temas y suena, con el disco girando. Vuelve a su lugar, y un manga viene al frente y se abre en sus páginas."></picture></p>
 
 <p align="center">Shelfworn es un reproductor de música y un lector de cómics, manga y libros EPUB para Windows y Android, gratis y de código abierto. Pone tus propios archivos en un estante 3D: los álbumes son cajas de CD que abrís y escuchás, y los libros son tomos que agarrás y leés.</p>
 
@@ -65,6 +65,12 @@ Un álbum con CD 1 y CD 2 se abre y muestra los dos.
 O dejalo afuera. Es tu estante.
 
 <img src="docs/readme/back-es.svg" width="100%" alt="Un estante de lomos de CD y manga, con un hueco. La caja que está en la mano gira, entra en el hueco y queda con las demás.">
+
+### Modo oscuro
+
+Elegí claro u oscuro en los ajustes, o seguí a tu sistema.
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/shelf-dark-still.webp"><img src="docs/readme/shelf-dark.webp" width="100%" alt="El mismo estante en modo oscuro. Una caja de CD viene al frente, se abre y suena, y después un manga viene al frente y se abre en sus páginas."></picture>
 
 ## Música, cómics, manga y libros que abre
 
