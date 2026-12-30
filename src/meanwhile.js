@@ -1,13 +1,20 @@
 // What there is to see while the shelf is on its way and nothing else is there: the covers of what comes, and a word that says
 // that it does. Under the signature neither is wanted: only once it is over, or where it does not play.
 import { glimpsesKept, keepSmall, readGlimpse, readSmall, SIDE, smallOf } from './kept.js'
+import { shelfOf } from './media.js'
 import { createWaits } from './waits.js'
 import { createWall } from './wall.js'
 
 const read = (/** @type {string} */ url) => fetch(url).then((r) => (r.ok ? r.blob() : null))
+/** @typedef {import('../server/library/comics/shelf.mjs').Shelved} Shelved */
+/** The volumes that were found, by the address of their cover. @type {Map<string, Shelved>} */
+const volumes = new Map()
+/** The cover the shelf will have: many books have none in their file, and that of a PDF is drawn here. @param {Shelved} volume */
+const coverOf = async (volume) => new Blob([(await (await import('./book-open.js')).bookPictureOf(volume, 0, { maxSide: SIDE * 2 })).data])
 /** A cover while the folders are read for the first time: nothing else opens then, and it stays small for when the shelf does. @param {string} url */
 async function readFirst(url) {
-  const whole = await read(url)
+  const volume = volumes.get(url)
+  const whole = await (volume ? coverOf(volume) : read(url))
   if (!whole) return null
   const image = await createImageBitmap(whole, { resizeWidth: SIDE, resizeQuality: 'medium' })
   return keepSmall(url, image).finally(() => image.close())
@@ -31,8 +38,14 @@ function wallIn(room, how) {
 let first = null
 /** The wall behind the panels, while the folders are read for the first time. @returns {import('./wall.js').Wall} */
 export const firstWall = () => (first ??= wallIn(document.body, readFirst))
+/** A comic or a book goes on it too. @param {Shelved} volume */
+export function hangVolume(volume) {
+  const url = `/api/comic/${volume.id}/0`
+  volumes.set(url, volume)
+  firstWall().cover(volume.id, url, shelfOf(volume))
+}
 
-/** `small`: how its small copy is read, when it is not kept here; `carried`: it comes from another device, and the address is that of a small one. @typedef {{ id: string, url: string, small?: () => Promise<Blob | null>, carried?: boolean }} Cover */
+/** `kind`: what it is, a disc when nothing says so; `small`: how its small copy is read, when it is not kept here; `carried`: it comes from another device, and the address is that of a small one. @typedef {{ id: string, url: string, kind?: import('./wall.js').Kind, small?: () => Promise<Blob | null>, carried?: boolean }} Cover */
 export function createMeanwhile() {
   /** @type {ReturnType<typeof createWaits> | null} */
   let waits = null
@@ -47,7 +60,7 @@ export function createMeanwhile() {
   }
   function show() {
     if (!on) return
-    for (const { id, url } of covers.values()) wall?.cover(id, url)
+    for (const { id, url, kind } of covers.values()) wall?.cover(id, url, kind)
     if (word) (waits ??= createWaits(() => word)).wait(true)
   }
   return {

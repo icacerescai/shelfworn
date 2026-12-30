@@ -2,17 +2,22 @@
 // read and a word says that it opens: after a press that ended the signature, once the signature has played whole, on a page
 // that starts without it, and behind the panel while the folders are read for the first time. Never over the signature. With
 // less movement asked for they are there too, and only do not move. Once the shelf is there, nothing of it is left.
+// With many discs and a few comics and books, the three kinds are among them.
 // The word is over what is left of the signature, and the guide of the first time waits for the shelf.
 // They are small copies from another day, or from the first reading: to open, no cover is asked for whole.
 // The word is also said where a panel or a list takes long, and never where it does not.
 // All made up; what takes long is kept back until this lets it go. The pictures are left in shots/covers-come/.
 //
-//   node tools/covers-come.mjs [--only pc|phone|word]
+//   node tools/covers-come.mjs [--only pc|phone|mixed|word]
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { openPage } from './browser.mjs'
 import { openPhone } from './made-phone.mjs'
 import { comicsCome, openApp } from './comics/app.mjs'
+import { photoPdf } from './comics/pdf.mjs'
+import { again as copied, makeShelves } from './made-shelves.mjs'
 import { pretendCollection } from './pretend.mjs'
 
 /** @typedef {import('puppeteer-core').Page} Page */
@@ -180,6 +185,87 @@ async function phone() {
   }
 }
 
+/**
+ * Many discs and a few volumes in one folder: the three kinds are among the covers, in what is seen of them, behind the first
+ * panel, again on the way to the shelf, and another day, when every disc has its small copy. The books have no cover in their file, and one is a PDF: the app draws theirs.
+ */
+async function mixed() {
+  const root = await mkdtemp(join(tmpdir(), 'shelfworn-mixed-'))
+  const from = await makeShelves()
+  await copied(join(from, 'Comics', 'Salt Lantern'), join(root, 'Comics', 'Salt Lantern'))
+  await copied(join(from, 'Books', 'June Halloway'), join(root, 'Books', 'June Halloway'))
+  await writeFile(join(root, 'Books', 'Field Guide.pdf'), await photoPdf({ pages: 3, photos: 1, wide: 420, tall: 595 }))
+  const VOLUMES = 6
+  const { page, phone, port, wrong, close } = await openPhone({ discs: 90, reading: 5, beside: root, scale: 2 })
+  // A disc's cover is square, and a volume's is taller. What is seen: those that a panel does not hide whole.
+  const seen = () => page.evaluate(() => {
+    const panel = document.querySelector('#music[open]')?.getBoundingClientRect()
+    const all = /** @type {HTMLCanvasElement[]} */ ([...document.querySelectorAll('.wall canvas')])
+    const inSight = all.filter((e) => {
+      const r = e.getBoundingClientRect()
+      return r.top < innerHeight - 20 && !(panel && r.left >= panel.left && r.right <= panel.right && r.top >= panel.top && r.bottom <= panel.bottom)
+    })
+    const volumes = (/** @type {HTMLCanvasElement[]} */ some) => some.filter((e) => e.height > e.width).length
+    return { covers: all.length, volumes: volumes(all), inSight: inSight.length, volumesInSight: volumes(inSight) }
+  })
+  /** @param {string} where @param {number} discs how many of them there are at the least */
+  async function has(where, discs) {
+    await page.waitForFunction((n) => /** @type {HTMLCanvasElement[]} */ ([...document.querySelectorAll('.wall canvas')]).filter((e) => e.height > e.width).length >= n, { polling: 50, timeout: 15000 }, VOLUMES)
+      .catch(async () => assert.fail(`${where}: comics and books are missing among the covers: ${JSON.stringify(await seen())}`))
+    await wait(500)
+    const got = await seen()
+    assert.equal(got.volumes, VOLUMES, `${where}: ${JSON.stringify(got)}`)
+    assert.ok(got.covers - got.volumes >= discs, `${where}: the discs are gone from among them: ${JSON.stringify(got)}`)
+    assert.ok(got.volumesInSight >= 2, `${where}: they are where nobody sees them: ${JSON.stringify(got)}`)
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((theme) => { if (theme === 'light') document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme }, theme)
+      await wait(150)
+      await page.screenshot({ path: `${shots}/${where.replaceAll(' ', '-')}-${theme}.png` })
+    }
+    ok(`${where}: ${JSON.stringify(got)}`)
+  }
+  try {
+    await page.evaluateOnNewDocument(world)
+    await movement(page, 'no-preference')
+    await page.goto(`http://127.0.0.1:${port}/`)
+    await page.waitForSelector('#music[open]', { timeout: 60000 })
+    // Large volumes take longer to be opened than the discs to be read: by then these fill the screen.
+    phone.files = page.waitForFunction(() => document.querySelectorAll('.wall canvas').length >= 40, { polling: 50, timeout: 40000 }).catch(() => {})
+    await page.tap('#choose')
+    await page.waitForSelector('#done:enabled', { timeout: 60000 })
+    await has('everything behind the first panel', 34)
+    await page.tap('#done')
+    await page.waitForFunction(() => !document.querySelector('#music[open]') && /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
+    // A disc whose songs were not read yet was hung by another name, and its small copy is not found by this one.
+    await has('everything on the way to the shelf', 8)
+    // As the shelf leaves it in time.
+    await page.evaluate(() => /** @type {any} */ (window).letGo())
+    await page.waitForFunction(() => /** @type {any} */ (window).cds?.begun, { polling: 50, timeout: 60000 })
+    await page.evaluate(async () => {
+      const { albums } = /** @type {any} */ (window).cds
+      const db = await new Promise((/** @type {(db: IDBDatabase) => void} */ done) => { const asked = indexedDB.open('wall', 1); asked.onsuccess = () => done(asked.result) })
+      const smalls = await Promise.all(albums.map(async (/** @type {{ id: string }} */ { id }, /** @type {number} */ i) => {
+        const canvas = new OffscreenCanvas(180, 180)
+        const g = /** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d'))
+        g.fillStyle = `hsl(${i * 47} 45% 45%)`
+        g.fillRect(0, 0, 180, 180)
+        return [id, await canvas.convertToBlob({ type: 'image/webp' })]
+      }))
+      const into = db.transaction('wall', 'readwrite')
+      for (const [id, small] of smalls) into.objectStore('wall').put(small, `/api/cover/${id}`)
+      await new Promise((done) => { into.oncomplete = done })
+      db.close()
+    })
+    await again(page, false)
+    await page.waitForFunction(() => /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
+    await has('everything another day', 34)
+    assert.deepEqual(wrong, [], 'the page complained')
+  } finally {
+    await close()
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
 /** Runs in the page: while `held` is set, what is asked for with that in its address waits. */
 function holds() {
   const it = /** @type {any} */ (window)
@@ -303,5 +389,5 @@ async function word() {
   }
 }
 
-for (const [name, look] of Object.entries({ pc, phone, word })) if (!only || only === name) await look()
+for (const [name, look] of Object.entries({ pc, phone, mixed, word })) if (!only || only === name) await look()
 process.exit()

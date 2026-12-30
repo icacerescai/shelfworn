@@ -122,7 +122,7 @@ const CARRIED = 12
 const withCover = albums.filter((a) => a.hasCover)
 signature?.brings(away ? withCover.slice(0, CARRIED).map(({ id }) => ({ id, url: `/api/cover/${id}?size=512`, carried: true })) : [
   ...withCover.map(({ id }) => ({ id, url: `/api/cover/${id}` })),
-  ...(toldComics?.shelf ?? []).map(({ id, mark }) => ({ id, url: `/api/comic/${id}/0`, small: () => readerKeep.cover(id, mark).catch(() => null) }))
+  ...(toldComics?.shelf ?? []).map((volume) => ({ id: volume.id, url: `/api/comic/${volume.id}/0`, kind: shelfOf(volume), small: () => readerKeep.cover(volume.id, volume.mark).catch(() => null) }))
 ])
 if (!albums.length && !toldComics?.volumes) {
   document.body.classList.remove('bare')
