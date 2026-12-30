@@ -89,7 +89,7 @@ body:has(.reader.open) :is(#tabs, #more) { opacity: 0; pointer-events: none; }
 .dark #stage { visibility: hidden; }
 
 /* Three ways of laying them out; the app's other ones are found by whoever finds them. */
-#views [data-view='skewed'], #views [data-view='wave'], #views [data-view='arc'], #views [data-view='pile'] { display: none; }
+#views [data-view='skewed'], #views [data-view='wave'], #views [data-view='pile'] { display: none; }
 #views, #close-up { bottom: calc(0.9rem + var(--bottom)); z-index: 2; }
 #views { gap: 0; padding: 0; background: none; box-shadow: none; }
 #views button, #close-up button { min-height: 2.75rem; padding: 0.5rem 0.9rem; line-height: 1; color: var(--ash); background: none; box-shadow: none; text-shadow: none; }

@@ -46,8 +46,8 @@
 :is(.reader-bar, .text-reader-bar) button { min-width: 44px; min-height: max(44px, var(--hit, 0px)); padding: 0 16px; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; font-weight: 540; cursor: pointer; }
 :is(.reader-bar, .text-reader-bar) button:is(:hover, [aria-expanded="true"]) { background: rgb(var(--lit) / 0.12); }
 :is(.reader-bar, .text-reader-bar) :is(button, input):focus-visible { outline: 2px solid var(--read); outline-offset: -2px; }
-.reader-bar button:has(svg) { padding: 12px; }
-.reader-bar svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+:is(.reader-bar, .text-reader-bar) button:has(svg) { padding: 12px; }
+:is(.reader-bar, .text-reader-bar) svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 :is(.reader-bar, .text-reader-bar) input { width: 100%; min-width: 0; height: max(44px, var(--hit, 0px)); margin: 0; border-radius: var(--pill, 99px); accent-color: var(--read); cursor: pointer; touch-action: none; }
 .reader-panel { grid-column: 1 / -1; order: -1; display: grid; gap: 0; padding: 12px 8px 8px 16px; }
 .reader-tastes label { display: grid; grid-template-columns: 9.5em 1fr 4.5ch; align-items: center; gap: 8px; }

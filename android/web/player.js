@@ -7,6 +7,7 @@ import { createScratch } from './scratch.js'
 /** @typedef {import('../../src/players/direct.js').Song & { path: string, album: string, artist: string }} Track */
 const ARTWORK = 512 // pixels
 const [BEHIND, AHEAD, PIECE, ALL_AHEAD] = [20, 40, 40, 500]
+const DOES = 2000 // milliseconds that Android has to do what was pressed
 /** What Android is told of one. */
 const wire = (/** @type {Track} */ { id, title, path, seconds, from, to, albumId, album, artist }) => ({ id, title, path, seconds, albumId, album, artist, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) })
 
@@ -131,7 +132,14 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
    * @type {{ albumId: string, held: boolean } | null}
    */
   let asking = null
-  const coming = () => asking ?? (now.loading && now.albumId ? { albumId: now.albumId, held: false } : null)
+  /**
+   * The last press on play or pause that Android has not done yet. Its word on what sounds comes after the press, and one from
+   * before it can come first: until what was asked for is so, or Android has had time and it is not, the press is what is shown.
+   * @type {{ albumId: string, held: boolean, heard: boolean } | null}
+   */
+  let pressed = null
+  const isDone = () => pressed !== null && pressed.heard && (pressed.held ? !now.playing && !now.loading : now.playing || now.loading)
+  const coming = () => asking ?? pressed ?? (now.loading && now.albumId ? { albumId: now.albumId, held: false } : null)
   let said = ''
   /** After each change of what is on its way: whoever shows it is told, once. */
   function tellComing() {
@@ -142,6 +150,26 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
     waits?.()
   }
   const fails = () => trouble('failed')
+  /** @param {boolean} held whether it is to be quiet @returns {Promise<void>} */
+  function press(held) {
+    if (asking) asking.held = held
+    else if (now.albumId) pressed = { albumId: now.albumId, held, heard: false }
+    const mine = pressed
+    const over = () => {
+      if (!mine || pressed !== mine) return
+      pressed = null
+      tellComing()
+    }
+    tellComing()
+    return tell(held ? 'pause' : 'resume').then(() => {
+      if (!mine) return
+      mine.heard = true
+      setTimeout(over, DOES)
+    }, () => {
+      over()
+      fails()
+    })
+  }
   const at = () => Math.min(now.of, now.at + (now.playing ? (performance.now() - since) / 1000 : 0))
   const { place, ...scratch } = createScratch(() => now.playing, at)
 
@@ -149,6 +177,7 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
     if (told.event === 'now') {
       now = told
       since = performance.now()
+      if (isDone()) pressed = null
       follows()
       changed({ playing: now.playing, albumId: now.albumId, trackId: now.trackId })
       tellComing()
@@ -188,6 +217,7 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
       cancelFill()
       const wanted = { albumId, held: false }
       asking = wanted
+      pressed = null
       tellComing()
       const answered = () => {
         if (asking === wanted) asking = null
@@ -236,16 +266,8 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
       line = around(/** @type {Track[]} */ (songs), index)
       void hold().catch(() => {})
     },
-    pause: () => {
-      if (asking) asking.held = true
-      tellComing()
-      return tell('pause').then(() => {}, fails)
-    },
-    resume: () => {
-      if (asking) asking.held = false
-      tellComing()
-      return tell('resume').then(() => {}, fails)
-    },
+    pause: () => press(true),
+    resume: () => press(false),
     skip: (by) => tell('skip', { by }).then(() => {}, fails),
     volume: (level) => void tell('volume', { level }).catch(() => {}),
     seek: (at) => tell('seek', { at }).then(() => {}, fails),

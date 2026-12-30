@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openPage } from './browser.mjs'
-import { plugPad, pulsePad, unplugPad } from './pad.mjs'
+import { plugPad, pulsePad, readPad, unplugPad } from './pad.mjs'
 import { pretendCollection } from './pretend.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'shelfworn-controller-'))
@@ -98,11 +98,14 @@ try {
       // With the case out the right stick looks around it, and the volume stays where it was.
       const pose = () => page.evaluate(() => { const { yaw, pitch } = /** @type {any} */ (window).cds.state.chosen; return { yaw, pitch } })
       const axes = (/** @type {number} */ x, /** @type {number} */ y) => page.evaluate((x, y) => { /** @type {any} */ (window).fakePad.axes.splice(2, 2, x, y) }, x, y)
-      const push = async (/** @type {number} */ x, /** @type {number} */ y, ms = 300) => {
+      /** Holds the stick so until the page has read it. */
+      const hold = async (/** @type {number} */ x, /** @type {number} */ y) => {
         await axes(x, y)
-        await new Promise((resolve) => setTimeout(resolve, ms))
-        await axes(0, 0)
-        await new Promise((resolve) => setTimeout(resolve, 140))
+        await readPad(page)
+      }
+      const push = async (/** @type {number} */ x, /** @type {number} */ y) => {
+        await hold(x, y)
+        await hold(0, 0)
         return pose()
       }
       const loud = await level()
@@ -117,6 +120,7 @@ try {
       now = await push(-0.7, 0.7)
       assert.ok(now.pitch < was.pitch && now.yaw < was.yaw, `both at once: ${JSON.stringify([was, now])}`)
       await new Promise((resolve) => setTimeout(resolve, 300))
+      await readPad(page)
       assert.deepEqual(await pose(), now, 'the angle stays when the stick is let go')
       assert.equal(await level(), loud, 'and the volume was never touched')
       await press(2)
@@ -153,14 +157,17 @@ try {
       const button = async (/** @type {number} */ n) => {
         const set = (/** @type {boolean} */ on) => page.evaluate((n, on) => { /** @type {any} */ (window).fakePad.buttons[n].pressed = on }, n, on)
         await set(true)
-        await new Promise((resolve) => setTimeout(resolve, 150))
+        await readPad(page)
         await set(false)
       }
-      const pause = () => new Promise((resolve) => setTimeout(resolve, 700))
+      // Long enough for a held stick to step again, and a reading after it.
+      const pause = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        await readPad(page)
+      }
       // Pushed up each time: from here that moves both the volume and the case, so a wait that broke would show.
       const full = await level()
-      await axes(0, -0.9)
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await hold(0, -0.9)
       assert.ok(await level() > full, 'on the shelf it is the volume')
       await button(0)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen, { timeout: 15000 })
@@ -170,8 +177,7 @@ try {
       await axes(0, 0)
       await pause()
       turned = await pose()
-      await axes(0, -0.9)
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await hold(0, -0.9)
       assert.ok((await pose()).pitch > turned.pitch, 'from the middle it looks')
       // And put back with it still pushed.
       await button(1)
@@ -181,8 +187,7 @@ try {
       assert.equal(await level(), held, 'put back with the stick pushed, it waits')
       await axes(0, 0)
       await pause()
-      await axes(0, 0.9)
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await hold(0, 0.9)
       assert.ok(await level() < held, 'from the middle it is the volume again')
       await axes(0, 0)
       await unplugPad(page)

@@ -1,4 +1,4 @@
-// Going through the discs with the picture brought closer, in each of the six views, in a hidden browser: with a finger on
+// Going through the discs with the picture brought closer, in each of the five views, in a hidden browser: with a finger on
 // a phone of 360x800, and with the mouse, the wheel, the touchpad and the keys on a PC. At any size each takes the discs
 // along, and the one in front stays in sight, near the middle. Two fingers, or Ctrl and the mouse, move the picture.
 //

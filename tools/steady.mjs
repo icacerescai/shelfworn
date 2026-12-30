@@ -2,14 +2,14 @@
 // wake, and ends with whole ones: if they do not have each thing in the same place, what is seen through the plastic
 // jumps aside in the middle of it. Both are drawn here of the same moment, and compared part by part. The discs are invented.
 //
-//   node tools/steady.mjs [--view skewed,floor,arc] [--most 2]     needs the card
+//   node tools/steady.mjs [--view skewed,floor,crate] [--most 2]     needs the card
 //
 // --most: pixels of a 4K screen that the most displaced tenth of the picture can be off by.
 import { parseArgs } from 'node:util'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
 
-const { values } = parseArgs({ options: { view: { type: 'string', default: 'skewed,floor,arc' }, most: { type: 'string', default: '2' } } })
+const { values } = parseArgs({ options: { view: { type: 'string', default: 'skewed,floor,crate' }, most: { type: 'string', default: '2' } } })
 const MOST = Number(values.most)
 const { page, close } = await openPage({ width: 1280, height: 720, scale: 3, gpu: true, collection: pretendCollection(40) })
 let failed = false

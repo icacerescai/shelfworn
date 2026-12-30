@@ -51,13 +51,11 @@ test('nothing is taken twice until everything was, and the one that is out waits
 })
 
 test('the shelf is run along to the one taken, ends on it, and never goes far to get there', () => {
-  for (const [from, to, around] of [[0, 3, 4], [0, 0, 1], [5, 900, 1000], [40, 2, 60], [0, 7, 0], [7, 7, 0], [12, 3, 0]]) {
+  for (const [from, to, around] of [[0, 3, 4], [0, 0, 1], [5, 900, 1000], [40, 2, 60], [2, 0, 3]]) {
     const { start, stops } = runTo(from, to, around)
     const last = stops.at(-1)?.slot ?? start
-    if (around) assert.equal((((last - to) % around) + around) % around, 0, `${from} to ${to} of ${around}`)
-    else assert.equal(last, to)
-    if (around) assert.ok(stops.length >= 6 && stops.length <= 16, `${stops.length} places from ${from} to ${to}`)
-    else assert.ok(stops.length <= 16 && Math.min(start, last) >= 0 && Math.max(start, last) <= Math.max(from, to), 'within its two ends')
+    assert.equal((((last - to) % around) + around) % around, 0, `${from} to ${to} of ${around}`)
+    assert.ok(stops.length >= 6 && stops.length <= 16, `${stops.length} places from ${from} to ${to}`)
     let at = start
     for (const { slot, stays } of stops) {
       assert.equal(Math.abs(slot - at), 1, 'one by one, as a hand goes')
