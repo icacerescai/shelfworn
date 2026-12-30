@@ -29,7 +29,7 @@ async function onShelf(v, name) {
   const clip = { x: width * 0.3, y: height * 0.35, width: width * 0.4, height: height * 0.3 }
   for (const end = performance.now() + SLOW; ;) {
     const { channels } = await sharp(await page.screenshot({ clip })).stats()
-    if (Math.max(...channels.slice(0, 3).map((c) => c.mean)) > 20) break
+    if (Math.max(...channels.slice(0, 3).map((c) => c.mean)) > 34) break // the ground alone is 26
     assert.ok(performance.now() < end, 'the shelf is black')
     await v.wait(200)
   }

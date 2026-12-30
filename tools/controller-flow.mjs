@@ -44,7 +44,7 @@ try {
       await press(5)
       assert.equal(await at(), 'appearance', 'the shoulder goes on to the next section')
       await press(15)
-      // The theme and the background are over it, and down goes from one row to the next.
+      // The theme is over it, and down goes from one row to the next.
       assert.equal(await key(), 'system')
       for (let n = 0; n < 6 && !['translucent', 'classic'].includes(String(await key())); n++) await press(13)
       if (await key() === 'classic') await press(14)

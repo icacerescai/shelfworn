@@ -10,7 +10,7 @@ export const STORAGE_KEY = 'tutorial'
 
 /** Any persisted preference key from earlier versions identifies an existing user (excluding language, which first-run setup may write before folders are chosen). */
 export const EXISTING_KEYS = [
-  'seen', 'volume', 'order', 'skin', 'video', 'guides', 'touches', 'touch-volume', 'hint', 'lyrics'
+  'seen', 'volume', 'order', 'skin', 'video', 'guides', 'touches', 'touch-volume', 'opening-sound', 'hint', 'lyrics'
 ]
 
 /** @param {(key: string) => string | null} read */

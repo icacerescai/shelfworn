@@ -7,9 +7,9 @@ import { CHOICES, KEYS, PRESETS } from '../src/video.js'
 
 /** Everything there is to change or read, and where Settings has it: what the menu of 0.5.1 had, and what came later. */
 const THERE = {
-  general: ['language', 'unopened', 'folders', 'forgetUses'],
-  appearance: ['look_theme', 'look_background', 'skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
-  sound: ['touches', 'touchLevel'],
+  general: ['language', 'unopened', 'left', 'folders', 'forgetUses'],
+  appearance: ['look_theme', 'skin', 'worn', 'wornLevel', 'size', 'full', 'guides', 'preset', 'fine', ...KEYS],
+  sound: ['touches', 'opening', 'touchLevel'],
   reading: ['side', 'light', 'sound', 'cream', 'textSize', 'font', 'margin', 'theme'],
   controls: ['tutorial', 'how', 'pad', 'gestures', 'keys'],
   updates: ['updates'],
@@ -21,7 +21,7 @@ const THERE = {
 const now = () => ({
   playing: false, sounds: '', place: null, seeks: true, level: 0.8, muted: false,
   video: { preset: 'auto', values: PRESETS.high, picked: 'high', shape: true },
-  zoom: 1, canZoomOut: true, canZoomIn: true, zoomed: true, full: false, canFill: true, order: 'artist', guides: false, touches: true, touchLevel: 0.7, lyrics: null,
+  zoom: 1, canZoomOut: true, canZoomIn: true, zoomed: true, full: false, canFill: true, order: 'artist', guides: false, touches: true, opening: true, touchLevel: 0.7, lyrics: null,
   folders: true, comics: true, medium: 'music', collection: 'music', media: ['all', 'music', 'comics', 'books'], tastes: { light: 0.35, sound: 0.6 },
   text: { size: 19, margin: 'medium', leading: 1.62, font: 'serif', theme: 'warm' }, worn: { on: true, level: 0.5 }, reports: true, guide: true, language: 'en', unopened: 3
 })
@@ -31,7 +31,7 @@ function pretend(state = now()) {
   const asked = []
   const note = (/** @type {string} */ name) => (/** @type {any[]} */ ...with_) => void asked.push([name, ...with_])
   const act = new Proxy({}, { get: (_, name) => note(`act.${String(name)}`) })
-  const page = /** @type {any} */ ({ act, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') }, look_background: { now: () => 'plain', set: note('background') } } })
+  const page = /** @type {any} */ ({ act, side: note('side'), now: () => state, video: { choose: note('preset'), set: note('video') }, skin: note('skin'), wear: note('wear'), taste: note('taste'), text: note('text'), paper: note('paper'), touchVolume: note('touchVolume'), openingSound: note('openingSound'), speak: note('speak'), looks: { look_theme: { now: () => 'dark', set: note('theme') } } })
   return { page, asked, at: (/** @type {'en' | 'es'} */ language = 'en') => ({ now: { ...state, language }, words: WORDS[language], page, pad: true, updates: true, fingers: true, keyboard: true }) }
 }
 const row = (/** @type {string} */ id) => {
@@ -51,7 +51,8 @@ test('with everything there, every row is seen, and has its words in both langua
     for (const section of SECTIONS) {
       assert.ok(at.words[/** @type {'set_general'} */ (`set_${section.id}`)]?.trim(), section.id)
       for (const r of /** @type {any[]} */ (rowsOf(section))) {
-        assert.ok(!r.shown || r.shown(at), `${r.id} is seen`)
+        const mouse = r.id === 'how' ? { ...at, fingers: false } : at // the gestures say it with fingers
+        assert.ok(!r.shown || r.shown(mouse), `${r.id} is seen`)
         if (r.kind === 'own') continue
         assert.ok(r.name(at)?.trim(), `${r.id} is named in ${language}`)
         if (r.hint) assert.equal(typeof r.hint(at), 'string', r.id)
@@ -75,7 +76,7 @@ test('a section with nothing real in it does not appear', () => {
     const at = { ...pretend().at(), fingers, keyboard }
     assert.deepEqual([row('gestures').shown(at), row('keys').shown(at)], [fingers, keyboard], 'a telephone lists what the fingers do, and keys only with a keyboard')
   }
-  for (const id of ['look_theme', 'look_background']) assert.equal(row(id).shown({ ...pretend().at(), page: {} }), false, 'the website has one look')
+  for (const id of ['look_theme', 'opening']) assert.equal(row(id).shown({ ...pretend().at(), page: {} }), false, 'the website has one look, and an opening of its own')
   assert.equal(seen({ reports: false }, 'report'), false)
   assert.equal(seen({ guide: false }, 'tutorial'), false)
   assert.equal(seen({ canFill: false }, 'full'), false)
@@ -89,7 +90,6 @@ test('each row says how it is, and asks the page for the change', () => {
   const all = [
     ['language', 'es', 'en', ['speak', 'es']],
     ['look_theme', 'light', 'dark', ['theme', 'light']],
-    ['look_background', 'room', 'plain', ['background', 'room']],
     ['skin', 'translucent', undefined, ['skin', 'translucent']],
     ['worn', false, true, ['wear', { on: false, level: 0.5 }]],
     ['wornLevel', 1, 0.5, ['wear', { on: true, level: 1 }]],
@@ -97,6 +97,7 @@ test('each row says how it is, and asks the page for the change', () => {
     ['guides', true, false, ['act.guides']],
     ['preset', 'low', 'auto', ['preset', 'low']],
     ['touches', false, true, ['act.touches']],
+    ['opening', false, true, ['openingSound', false]],
     ['touchLevel', 0.2, 0.7, ['touchVolume', 0.2]],
     ['light', 0.1, 0.35, ['taste', 'light', 0.1]],
     ['sound', 0, 0.6, ['taste', 'sound', 0]],
@@ -116,7 +117,7 @@ test('each row says how it is, and asks the page for the change', () => {
     row(key).set(at(), String(CHOICES[key][0]))
     assert.deepEqual(last(), ['video', key, CHOICES[key][0]], `${key} keeps its type`)
   }
-  for (const [id, act] of [['folders', 'act.folders'], ['unopened', 'act.unopened'], ['tutorial', 'act.tutorial'], ['report', 'act.report']]) {
+  for (const [id, act] of [['folders', 'act.folders'], ['tutorial', 'act.tutorial'], ['report', 'act.report']]) {
     row(id).act(at())
     assert.equal(last()[0], act)
   }
@@ -131,6 +132,20 @@ test('each row says how it is, and asks the page for the change', () => {
   assert.deepEqual([page.now().text.size, row('textSize').says(at())], [19, '19 px'])
 })
 
+test('the files that could not be opened have a page of their own, and the folders are another', () => {
+  const [unopened, folders] = [row('unopened'), row('folders')]
+  assert.equal(unopened.kind, 'page', 'it is seen here, and nothing else is opened')
+  assert.deepEqual(unopened.rows.map((/** @type {any} */ r) => r.id), ['left'], 'there is only what they are and why')
+  assert.equal(folders.kind, 'held')
+  assert.equal(unopened.name(pretend({ ...now(), unopened: 1 }).at()), '1 file could not be opened')
+})
+
+test('there is no background to choose, and who had the room has the plain one', () => {
+  assert.equal(SECTIONS.flatMap(rowsOf).some((r) => /background/.test(r.id)), false)
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(main, /remember\('background'/, 'what was kept is not read')
+})
+
 test('the letters of a book stay between their two ends', () => {
   const ends = (/** @type {number} */ size) => {
     const { at } = pretend({ ...now(), text: { ...now().text, size } })
@@ -142,9 +157,10 @@ test('the letters of a book stay between their two ends', () => {
 test('what is off is still there, and waits', () => {
   const { at } = pretend({ ...now(), touches: false, worn: { on: false, level: 0.5 } })
   assert.equal(row('touchLevel').off(at()), true)
+  assert.equal(row('opening').off(at()), true, 'with all of them off there is nothing to say of one')
   assert.equal(row('wornLevel').off(at()), true)
   const { at: on } = pretend()
-  assert.equal(row('touchLevel').off(on()) || row('wornLevel').off(on()), false)
+  assert.equal(row('touchLevel').off(on()) || row('opening').off(on()) || row('wornLevel').off(on()), false)
 })
 
 test('what is kept has the names it had in 0.5.1', () => {

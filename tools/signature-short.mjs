@@ -93,14 +93,14 @@ function world() {
 
 /**
  * Opens it, and has the shelf ready `ready` seconds after it began.
- * @param {string} name @param {{ ready: number, busy?: number, tap?: number, calm?: boolean, itself?: boolean, quiet?: boolean, volume?: number, effects?: 'on' | 'off', effectsAt?: number }} how `busy`: until when the shelf that is ready has something to finish; `itself`: no worker draws it; `quiet`: the worker ends without a word, a second after it began
+ * @param {string} name @param {{ ready: number, busy?: number, tap?: number, calm?: boolean, itself?: boolean, quiet?: boolean, volume?: number, effects?: 'on' | 'off', opening?: 'on' | 'off', effectsAt?: number }} how `busy`: until when the shelf that is ready has something to finish; `itself`: no worker draws it; `quiet`: the worker ends without a word, a second after it began
  */
-async function plays(name, { ready, busy, tap, calm = false, itself = false, quiet = false, volume = 1, effects = 'on', effectsAt = 1 }) {
+async function plays(name, { ready, busy, tap, calm = false, itself = false, quiet = false, volume = 1, effects = 'on', opening = 'on', effectsAt = 1 }) {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }])
   await page.evaluate((kept) => {
     sessionStorage.clear()
     for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, String(value))
-  }, { volume, touches: effects, 'touch-volume': effectsAt })
+  }, { volume, touches: effects, 'opening-sound': opening, 'touch-volume': effectsAt })
   await page.goto(`${home}alone${itself ? '?itself' : quiet ? '?quiet' : ''}`)
   await page.evaluate(async (ready, busy, tap) => {
     const it = /** @type {any} */ (window)
@@ -230,6 +230,9 @@ try {
   leavesAt(off, LANDED + ENDS)
   assert.equal(off.contexts, 0, 'the effects are turned off and the opening sounds')
   assert.ok(Math.abs(off.went.pictures - early.went.pictures) < 0.1 * early.went.pictures, 'with the effects turned off it is another picture')
+  const alone = await plays('with only its own sound turned off', { ready: 0.3, opening: 'off' })
+  assert.equal(alone.contexts, 0, 'the sound of the opening is turned off and it sounds')
+  assert.ok(Math.abs(alone.went.pictures - early.went.pictures) < 0.1 * early.went.pictures, 'with its sound turned off it is another picture')
   assert.equal((await plays('with the effects at 0', { ready: 0.3, effectsAt: 0 })).contexts, 0, 'the effects are at 0 and the opening sounds')
   const quarter = await plays('with the effects at a quarter', { ready: 0.3, effectsAt: 0.25 })
   assert.ok(early.level > 0 && Math.abs(quarter.level / early.level - 0.25) < 0.001, `the effects are at a quarter and the opening at ${(quarter.level / early.level).toFixed(2)}`)

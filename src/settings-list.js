@@ -3,7 +3,6 @@
 import { CHOICES, KEYS, NAMES } from './video.js'
 import { SKINS, getSkin } from './skin.js'
 import { THEMES } from './theme.js'
-import { BACKGROUNDS } from './backdrop.js'
 import { CREDIT, DISCORD, GITHUB, PRIVACY, SUPPORT } from './links.js'
 import { TEXT_CHOICES, TEXT_SIZE, TEXT_WORDS } from './reader/text-tastes.js'
 import { WORDS as READS } from './reader/words.js'
@@ -17,12 +16,12 @@ import { sideFrom, SIDES } from './reading-side.js'
  * @typedef {(at: At) => string} Says
  * @typedef {{ id: string, name: Says, hint?: Says, shown?: (at: At) => boolean }} Named `hint`: a smaller line under its name
  * @typedef {Named & { kind: 'choice', options: readonly string[], says: (at: At, option: string) => string, value: (at: At) => string, set: (at: At, option: string) => void }} Choice one of a few
- * @typedef {Named & { kind: 'switch', value: (at: At) => boolean, set: (at: At, on: boolean) => void }} Switch
+ * @typedef {Named & { kind: 'switch', value: (at: At) => boolean, set: (at: At, on: boolean) => void, off?: (at: At) => boolean }} Switch `off`: it waits for something else to be on
  * @typedef {Named & { kind: 'slider', step: number, says: Says, value: (at: At) => number, set: (at: At, level: number) => void, off?: (at: At) => boolean }} Slider from 0 to 1; `off`: it waits for something else to be on
  * @typedef {Named & { kind: 'steps', says: Says, less: (at: At) => void, more: (at: At) => void, canLess: (at: At) => boolean, canMore: (at: At) => boolean, lessSays: Says, moreSays: Says, reset?: (at: At) => void, canReset?: (at: At) => boolean, resetSays?: Says }} Steps
  * @typedef {Named & { kind: 'action', act: (at: At) => void }} Action
  * @typedef {Named & { kind: 'link', href: (at: At) => string }} Link a page outside, in the browser
- * @typedef {Named & { kind: 'page', rows: Row[] }} Deeper more rows, one step further in
+ * @typedef {Named & { kind: 'page', rows: Row[], title?: Says }} Deeper more rows, one step further in; `title`: what it is called there, when it is not its name
  * @typedef {Named & { kind: 'held', act: (at: At) => void }} Held a page that is a panel of others: `act` asks for it
  * @typedef {Named & { kind: 'text' }} Text only to be read
  * @typedef {Named & { kind: 'fact', says: Says }} Fact a name and what it is
@@ -66,24 +65,24 @@ const letters = /** @type {const} */ (['font', 'margin', 'theme']).map(/** @retu
   value: (at) => text(at)[key], set: ({ page }, option) => page.text?.({ [key]: option }), shown: has('books')
 }))
 
-// Each theme goes with each background: they are two choices. The website has one look, and offers none.
-const looks = /** @type {const} */ ([['look_theme', THEMES], ['look_background', BACKGROUNDS.map(({ id }) => id)]]).map(/** @returns {Choice} */ ([id, options]) => ({
-  kind: 'choice', id, name: word(id), options, says: (at, option) => word(`${id}_${option}`)(at),
-  value: ({ page }) => page.looks?.[id].now() ?? '', set: ({ page }, option) => page.looks?.[id].set(option), shown: ({ page }) => Boolean(page.looks)
-}))
+/** The website has one look, and offers none. @type {Choice} */
+const theme = {
+  kind: 'choice', id: 'look_theme', name: word('look_theme'), options: THEMES, says: (at, option) => word(`look_theme_${option}`)(at),
+  value: ({ page }) => page.looks?.look_theme.now() ?? '', set: ({ page }, option) => page.looks?.look_theme.set(option), shown: ({ page }) => Boolean(page.looks)
+}
 
 /** @type {Section[]} */
 export const SECTIONS = [
   { id: 'general', icon: 'sliders', groups: [
     { rows: [{ kind: 'choice', id: 'language', name: word('language'), options: ['en', 'es'], says: (_, to) => (to === 'en' ? 'English' : 'Español'), value: ({ now }) => now.language, set: ({ page }, to) => page.speak(to), shown: ({ now }) => now.speaks !== false }] },
     { rows: [
-      { kind: 'action', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), act: ({ page }) => page.act.unopened(), shown: ({ now }) => Boolean(now.unopened) },
+      { kind: 'page', id: 'unopened', name: ({ now, words }) => (now.unopened === 1 ? words.unopened_one : words.unopened.replace('{n}', String(now.unopened ?? 0))), title: word('unopened_title'), rows: [{ kind: 'own', id: 'left' }], shown: ({ now }) => Boolean(now.unopened) },
       { kind: 'held', id: 'folders', name: word('where_collection'), act: ({ page }) => page.act.folders(), shown: ({ now }) => now.folders }
     ] },
     { rows: [{ kind: 'action', id: 'forgetUses', name: word('forget_uses'), hint: word('forget_uses_hint'), act: ({ page }) => page.act.forgetUses() }] }
   ] },
   { id: 'appearance', icon: 'look', groups: [
-    { rows: looks },
+    { rows: [theme] },
     { rows: [
       { kind: 'choice', id: 'skin', name: word('menu_case_style'), options: SKINS, says: ({ words }, skin) => /** @type {Record<string, string>} */ (words)[`skin_${skin}`], value: getSkin, set: ({ page }, skin) => page.skin?.(skin), shown: has('music') },
       { kind: 'switch', id: 'worn', name: word('set_worn'), value: (at) => worn(at).on, set: (at, on) => at.page.wear?.({ ...worn(at), on }) },
@@ -110,6 +109,7 @@ export const SECTIONS = [
   ] },
   { id: 'sound', icon: 'loud', groups: [{ rows: [
     { kind: 'switch', id: 'touches', name: word('menu_touches'), hint: word('menu_touches_sub'), value: ({ now }) => now.touches, set: ({ page }) => page.act.touches() },
+    { kind: 'switch', id: 'opening', name: word('menu_opening'), value: ({ now }) => now.opening !== false, set: ({ page }, on) => page.openingSound?.(on), off: ({ now }) => !now.touches, shown: ({ page }) => Boolean(page.openingSound) },
     { kind: 'slider', id: 'touchLevel', step: 0.01, name: word('menu_touch_volume'), value: ({ now }) => now.touchLevel, set: ({ page }, level) => page.touchVolume(level), says: ({ now }) => pct(now.touchLevel, now.language), off: ({ now }) => !now.touches }
   ] }] },
   { id: 'reading', icon: 'book', groups: [
@@ -131,9 +131,8 @@ export const SECTIONS = [
   ] },
   { id: 'controls', icon: 'keys', groups: [
     { rows: [{ kind: 'action', id: 'tutorial', name: word('menu_guide'), act: ({ page }) => page.act.tutorial(), shown: ({ now }) => now.guide !== false }] },
-    { rows: [
-      { kind: 'text', id: 'how', name: word('help_how') }
-    ] },
+    // The gestures have it among them; the website says something else here.
+    { rows: [{ kind: 'text', id: 'how', name: word('help_how'), shown: ({ fingers, page }) => !fingers || !page.looks }] },
     { rows: [{ kind: 'own', id: 'pad', shown: ({ pad }) => pad }] },
     { rows: [{ kind: 'own', id: 'gestures', shown: ({ fingers }) => fingers }] },
     { rows: [{ kind: 'own', id: 'keys', shown: ({ keyboard }) => keyboard }] }

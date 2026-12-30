@@ -19,8 +19,8 @@ One turn is 1.8 seconds, as on a record at 33⅓. Clockwise is forward. On a tel
 They are in [`src/dj-feel.js`](../src/dj-feel.js), and both players use them.
 
 - The disc is where the hand is, with no spring in between. What the sound follows is smoothed over 3 ms, and so is the silence under a still hand.
-- A movement is spread over the time since the one before, from 4 to 24 ms, and the disc never goes faster than eight times its speed.
-- Let go, a disc that was thrown slides first, with a time constant of 0.32 s, and between −0.25 and 1.6 times its speed the platter catches it, with one of 0.075 s.
+- A movement is spread over the time since the one before, up to 24 ms and on Android from 4, and the disc never goes faster than eight times its speed. On the PC each one is heard 16 ms later than it could be, as they come up to 13 ms late by turns: without that, an even hand sounded at between 0.4 and 1.9 times its speed.
+- Let go, the disc goes on as fast as the hand went. One that was thrown slides first, with a time constant of 0.32 s, and between −0.25 and 1.6 times its speed the platter catches it, with one of 0.075 s.
 - A pause leaves nothing of a throw: what comes after it is plain music.
 - When the case opens, the disc takes a quarter of a second to turn as fast as a record.
 - Less than 0.006 radians does not move a disc that was just touched, nor less than 0.0035 one that is held.
@@ -30,7 +30,7 @@ They are in [`src/dj-feel.js`](../src/dj-feel.js), and both players use them.
 
 `src/players/player.js` has the types.
 
-- `grab()`: whether it could be taken. Then `turn(deltaSeconds, atMilliseconds)`, in seconds of music, signed, with the time of the event, and `release(still, rate)`. `rate` is how fast the hand went as it lifted, by the time of its events; so far only Android uses it. `still` is for a hand that was taken away and did not lift, as when a second finger comes: the disc is not thrown.
+- `grab()`: whether it could be taken. Then `turn(deltaSeconds, atMilliseconds)`, in seconds of music, signed, with the time of the event, and `release(still, rate)`. `rate` is how fast the hand went as it lifted, by the time of its events, and the disc goes on from it, on the PC and on Android. Without it, it goes on from the speed that is heard at that moment. `still` is for a hand that was taken away and did not lift, as when a second finger comes: the disc is not thrown.
 - `position()` has `rate`, signed, and `scratching`, which lasts until the music is as before. Also `tapeAt`, seconds that go on over the end of a song, for the picture of the disc, and `session`, which changes when something else takes the disc to another place: then the hand has lost it.
 - `ready(on)`, if it has it, says that the disc can be reached, so that a grab is heard at once.
 

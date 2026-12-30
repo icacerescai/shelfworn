@@ -1,7 +1,7 @@
 // Shelfworn's signature when it opens: the collection loads behind it. It ends early when that can be seen before its name
 // comes out, once its pile has landed, and otherwise plays whole. A press ends it.
 import { holdControllers } from './controller-input.js'
-import { effectsLevel, effectsOn } from './effects.js'
+import { effectsLevel, openingOn } from './effects.js'
 import { createMeanwhile } from './meanwhile.js'
 import { isLight } from './theme.js'
 
@@ -260,7 +260,7 @@ function open() {
     // Android ended the last page, and the person is only coming back to it.
     const back = /** @type {{ shelfworn?: { returned?: boolean } }} */ (globalThis).shelfworn?.returned
     // The volume counts as it does for the music.
-    const level = effectsOn(read) && !back ? 0.95 * Math.min(1, Number(read('volume') ?? 0.8) || 0) ** 3 * effectsLevel(read) : 0
+    const level = openingOn(read) && !back ? 0.95 * Math.min(1, Number(read('volume') ?? 0.8) || 0) ** 3 * effectsLevel(read) : 0
     /** @type {AudioContext | null} */
     let context = null
     try {
