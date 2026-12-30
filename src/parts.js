@@ -54,7 +54,11 @@ export function icon(name) {
   svg.classList.toggle('solid-icon', SOLID.includes(name))
   return svg
 }
-export const clock = (/** @type {number} */ s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+/** Minutes and seconds, and hours from one on: 3:45, 1:02:33. @param {number} s in seconds */
+export const clock = (s) => {
+  const [hours, minutes, seconds] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, String(Math.floor(s % 60)).padStart(2, '0')]
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`
+}
 export const pct = (/** @type {number} */ v, /** @type {string} */ lang) => `${Math.round(v * 100)}${lang === 'es' ? ' %' : '%'}`
 
 /** Pixels a finger goes before it is known where to. */

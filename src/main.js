@@ -41,7 +41,7 @@ import { createGlass } from './glass.js'
 import { createReopen } from './reopen.js'
 import { createHud, FIRST, LONGER, TOUCH_STAY } from './hud.js'
 import { createMenu } from './menu.js'
-import { icon } from './parts.js'
+import { clock as lasting, icon } from './parts.js'
 import { createSettings } from './settings.js'
 import { createTutorial, isExistingUser, STEPS as TUTORIAL_STEPS } from './tutorial.js'
 import { stand, touch } from './standing.js'
@@ -387,7 +387,7 @@ const paint = painters.order
 /** How many pixels across a list is painted: never fewer than the lid has on the screen. */
 const listWide = () => (canvas.clientWidth * devicePixelRatio < (handheld ? 1165 : 2800) ? 1024 : 1408)
 /** @type {(album: Album, tracks: List['tracks'], wide?: number) => Promise<{ ink: Pixels, lengths: number[], inks: import('./inks.js').Inks, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, told: { x: number, y: number } | null }>} */
-const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld, skin: getSkin() })
+const paintList = (album, tracks, wide) => painters.order(album, { least: 48, most: 48, label: 0, titles: tracks.map((t) => t.title), times: tracks.map((t) => (t.seconds >= 1 ? lasting(t.seconds) : '')), quiet: tracks.flatMap((t, i) => (isQuiet(t) ? [i] : [])), wide, discs: discsOf(tracks).map((d) => d.count), touch: handheld, skin: getSkin() })
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
 
