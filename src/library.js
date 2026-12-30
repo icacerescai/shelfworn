@@ -208,7 +208,7 @@ function rowOf(place) {
     else off.add(key(place.path))
     draw()
   })
-  name.textContent = place.path
+  name.append(...place.path.split(/(?<=[\\/])/).map((part) => Object.assign(document.createElement('span'), { textContent: part })))
   label.append(box, name, says)
   Object.assign(again, { type: 'button', className: 'solid', hidden: true })
   again.addEventListener('click', () => void chooseAgain(place.path))

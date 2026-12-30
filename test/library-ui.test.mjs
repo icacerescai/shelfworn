@@ -149,7 +149,7 @@ function madeUp({ music = [], comics = [], only, has = {}, lost = [], reads = 0,
 const saved = (/** @type {ReturnType<typeof madeUp>} */ it) => it.asked.filter(([url]) => url.endsWith('/folders')).map(([url, { folders, only }]) => [url, folders, ...(only && Object.keys(only).length ? [only] : [])])
 const $ = (/** @type {string} */ id) => byId.get(id)
 /** @returns {{ box: any, path: string, says: string, wrong: boolean, again: any }[]} */
-const lines = () => $('folders').children.map((/** @type {any} */ { children: [label, again] }) => ({ box: label.children[0], path: label.children[1].textContent, says: label.children[2].textContent, wrong: label.children[2].classList.contains('wrong'), again }))
+const lines = () => $('folders').children.map((/** @type {any} */ { children: [label, again] }) => ({ box: label.children[0], path: label.children[1].children.map((/** @type {any} */ part) => part.textContent).join(''), says: label.children[2].textContent, wrong: label.children[2].classList.contains('wrong'), again }))
 const later = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 const { openCollection } = await import('../src/library.js')
 /** @param {number | null} version @param {any} [inside] */

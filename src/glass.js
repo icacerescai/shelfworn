@@ -143,7 +143,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     })
   ]
   // What opens over the controls, or needs their room, changes their opacity (style.css): some of it comes to the page later.
-  const watched = `${PIECES}, #close-up, #menu, #help, #lyrics`
+  const watched = `${PIECES}, #close-up, #menu, #help, #lyrics, #settings, #music, #stuck`
   const watch = (/** @type {Element} */ e) => {
     states.observe(e, { attributes: true, attributeFilter: ['class', 'open', 'hidden'], attributeOldValue: true })
     if (e !== document.body) sizes.observe(e)

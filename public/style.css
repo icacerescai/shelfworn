@@ -87,8 +87,8 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #signature > .wall { z-index: -1; }
 #signature > .wall::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 62% 30% at center, color-mix(in srgb, var(--page) 95%, transparent) 55%, color-mix(in srgb, var(--page) 55%, transparent)); }
 #signature-waiting { transition: opacity 0.25s; }
-#signature:has(~ #waits.on) > #signature-waiting { opacity: 0; }
-#signature ~ #waits { z-index: 101; }
+body:has(#waits.on) #signature-waiting { opacity: 0; }
+body:has(#signature) #waits { z-index: 101; }
 /* With something out of the shelf its buttons are at the foot: over them. */
 body:has(#close-up:not([hidden])) #waits { bottom: calc(max(var(--low), var(--pad-bottom, 0px) + 6px) + max(48px, 3.2em) + 12px); }
 @media (prefers-reduced-motion: reduce) { .wall { transition: none; } .wall > * { animation: none; } }
@@ -156,10 +156,13 @@ progress:indeterminate { background: linear-gradient(var(--cream), var(--cream))
 #reading { margin: 1em 0 0; }
 #folders:empty { display: none; }
 #folders { list-style: none; max-height: 38vh; overflow-y: auto; margin: 0.75em 0 0; padding: 0; border-radius: var(--card); background: var(--wash); }
-#folders label { display: grid; grid-template-columns: max-content 1fr fit-content(50%); align-items: center; gap: 0 0.75em; padding: 1em 1em; cursor: pointer; }
+#folders label { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 0 0.75em; padding: 1em 1em; cursor: pointer; }
+#folders input { grid-row: span 2; }
 #folders span { color: var(--cream); overflow-wrap: anywhere; }
-#folders small { font-size: 0.875em; color: var(--ash); text-align: right; overflow-wrap: anywhere; }
-#folders small.wrong { grid-column: 2 / -1; text-align: left; font-weight: 640; color: var(--cream); }
+/* A path breaks at its slashes, and inside a folder's name only where that alone is longer than the line. */
+#folders span > span { display: inline-block; max-width: 100%; }
+#folders small { font-size: 0.875em; color: var(--ash); overflow-wrap: anywhere; }
+#folders small.wrong { font-weight: 640; color: var(--cream); }
 /* Where each kind comes from, one by one. */
 .one-by-one { margin: 0.5em 0 0; border-radius: var(--card); background: var(--wash); }
 .one-by-one[open] { padding-bottom: 0.75em; }
