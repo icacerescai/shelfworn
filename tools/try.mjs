@@ -78,7 +78,7 @@ try {
   await page.waitForFunction(() => /** @type {any} */ (window).cds.ready(), { timeout: 30000 })
   await rest()
 
-  for (const view of ['wave', 'shelf', 'arc', 'crate', 'floor', 'skewed']) {
+  for (const view of ['wave', 'shelf', 'crate', 'floor', 'skewed']) {
     await choose(view)
     await wait(260)
     await picture(`to-${view}`)
@@ -92,7 +92,7 @@ try {
   await wait(150)
   await page.keyboard.press('4')
   await rest()
-  assert.equal((await look()).view, 'arc')
+  assert.equal((await look()).view, 'crate')
   step('a change of mind half way ends in the last view asked for')
 
   await page.mouse.move(width / 2, height / 2)
@@ -189,7 +189,7 @@ try {
   await rest()
   s = await look()
   assert.equal(s.chosen, null)
-  assert.equal(s.view, 'arc')
+  assert.equal(s.view, 'crate')
   step('Escape goes back to the same view')
 
   player.state = 'playing'
@@ -372,7 +372,7 @@ try {
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await wait(500)
-  await page.keyboard.press('6')
+  await page.keyboard.press('5')
   await rest()
   const { goal } = await look()
   await page.mouse.move(width / 2, height * 0.3)

@@ -18,8 +18,8 @@ import { createTurns, SIDE_BY_SIDE } from './turns.mjs'
 
 /**
  * @typedef {import('./model.mjs').FileRecord} FileRecord
- * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean }} Album
- *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one
+ * @typedef {{ id: string, title: string, artist: string, year: number | null, tracks: number, discs?: number, discTracks?: number[], hasCover: boolean, hasDiscArt?: boolean, was?: string }} Album
+ *   `discs`: how many CDs the one case holds (one when missing); `discTracks`: how many tracks each has, only where there is more than one; `was`: its id until its songs were read, where that is another
  * @typedef {'cloud_only' | 'away' | 'closed' | 'format' | 'empty_file' | 'unreadable' | null} Trouble why a track cannot sound
  * @typedef {{ id: string, title: string, seconds: number, codec: string, disc: number, number: number | null, trouble: Trouble, from?: number, to?: number }} Track
  * @typedef {{ needsOnlineConsent: boolean, phase: 'new' | 'looking' | 'reading' | 'ready', files: number, read: number, total: number, discs: number, version: number, art: number, online: boolean, recovering?: true, asking: number, left: Left, lookups: 'going' | 'waiting' | 'busy' | 'later', songs: number,
@@ -298,7 +298,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     perFolder = new Map()
     for (const d of all) for (const root of new Set(d.tracks.map((t) => t.file.root))) perFolder.set(root, (perFolder.get(root) ?? 0) + 1)
     tracks = new Map(all.flatMap((d) => d.tracks.map((t) => /** @type {const} */ ([t.id, t]))))
-    albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, ...discsOf(d.tracks), ...hasArt(d) }))
+    albums = all.map((d) => ({ id: d.id, title: d.title, artist: d.artist, year: d.year, tracks: d.tracks.length, ...discsOf(d.tracks), ...hasArt(d), ...(d.was ? { was: d.was } : {}) }))
     const now = JSON.stringify(albums.map((a) => ({ ...a, hasCover: true, hasDiscArt: true }))) // a cover or disc art that arrives is shown without starting again
     if (now !== seen) version++
     seen = now

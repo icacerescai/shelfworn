@@ -9,7 +9,7 @@ import { seeded } from '../art.js'
 /**
  * Shared contract across library, reader, and 3D volume.
  * `pages`: total page count (may be 0 / omitted when not known yet); `rtl`: right-to-left reading order (spine on the right); `at`: current page index from 0.
- * Optional `hard` says that its cover is of boards; `kind`, how it is sized and finished; `shape`, its cover's height by its width, how wide it is.
+ * Optional `left` says that of a whole jacket the front is the left half, and not the side the volume opens to; `hard`, that its cover is of boards; `kind`, how it is sized and finished; `shape`, its cover's height by its width, how wide it is.
  * @typedef {{
  *   id: string,
  *   series: string,
@@ -21,6 +21,7 @@ import { seeded } from '../art.js'
  *   author?: string,
  *   kind?: Kind,
  *   shape?: number,
+ *   left?: boolean,
  *   hard?: boolean
  * }} Volume
  */

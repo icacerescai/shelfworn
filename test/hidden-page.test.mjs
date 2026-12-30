@@ -185,7 +185,7 @@ function installPage() {
     setTimeout: setTimer, clearTimeout: clearTimer, setInterval: setRepeat, clearInterval: clearTimer,
     requestAnimationFrame: reqRaf, cancelAnimationFrame: cancelRaf,
     innerWidth: 1280, innerHeight: 720, outerWidth: 1280, outerHeight: 720, screenX: 0, screenY: 0,
-    devicePixelRatio: 1, location: { search: scenario === 'query' ? '?view=arc&light' : scenario === 'empty-query' ? '?view=&light' : '?light', reload() {} }, screen: { width: 1920, height: 1080 },
+    devicePixelRatio: 1, location: { search: scenario === 'query' ? '?view=crate&light' : scenario === 'empty-query' ? '?view=&light' : '?light', reload() {} }, screen: { width: 1920, height: 1080 },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     getComputedStyle: () => ({ opacity: '0', borderTopLeftRadius: '0px', fontSize: '16px' }),
     localStorage: { getItem: (/** @type {string} */ key) => { if (privateWindow) throw new Error('storage unavailable'); return storage.get(key) ?? null }, setItem: (/** @type {string} */ key, /** @type {string} */ value) => { if (privateWindow) throw new Error('storage unavailable'); storage.set(key, value) } },
@@ -315,7 +315,7 @@ test('hiding the page rests rendering and defers lyrics lookups until visible ag
     const { cds } = g.window
     await env.advance(2000)
     const scenario = process.env.SHELFWORN_VIEW_CASE ?? 'kept'
-    assert.equal(cds.state.view, scenario === 'query' ? 'arc' : scenario === 'kept' ? 'wave' : 'skewed')
+    assert.equal(cds.state.view, scenario === 'query' ? 'crate' : scenario === 'kept' ? 'wave' : 'skewed')
     cds.show('shelf')
     assert.equal(cds.state.view, 'shelf')
     if (scenario !== 'private') assert.equal(env.win.localStorage.getItem('view'), 'shelf')

@@ -5,7 +5,7 @@ import { createVolumeObject } from '../src/volume/volume.js'
 import { volumeWear } from '../src/worn.js'
 import { depthsFor, lensFor, only, standBack, windowOn } from '../src/layouts.js'
 import { VIEWS } from '../src/views/index.js'
-import { auditSixViews } from '../tools/volume/audit.js'
+import { auditViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
 import { bindingOf, effectivePages, hasSpineName, kindOf, metricsOf, pageHalfDepthOf, thicknessOf, USUAL_PAGES, wearOf } from '../src/volume/metrics.js'
 import { beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
@@ -382,11 +382,11 @@ test('a volume is as wide as its cover, within what books are', () => {
   assert.ok(metricsOf({ ...comic32, shape: 9 }).width > 13)
 })
 
-test('six-view audit runs against unmodified src/views/ and detects real mixed-size issues', () => {
-  const desktop = auditSixViews({ width: 1280, height: 720, phone: false })
-  const phone = auditSixViews({ width: 360, height: 800, phone: true })
-  assert.equal(desktop.length, 6)
-  assert.equal(phone.length, 6)
+test('five-view audit runs against unmodified src/views/ and detects real mixed-size issues', () => {
+  const desktop = auditViews({ width: 1280, height: 720, phone: false })
+  const phone = auditViews({ width: 360, height: 800, phone: true })
+  assert.equal(desktop.length, 5)
+  assert.equal(phone.length, 5)
   const shelfAudit = desktop.find((a) => a.viewId === 'shelf')
   assert.ok(shelfAudit?.rtlSpineHidden, 'shelf view hides RTL spine unless rotated 180 deg')
   const crateAudit = desktop.find((a) => a.viewId === 'crate')

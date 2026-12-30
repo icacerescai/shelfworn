@@ -16,8 +16,14 @@ export function sought(name) {
   return start.replace(ARTICLE, '')
 }
 
-const byArtist = (/** @type {Named} */ a, /** @type {Named} */ b) => compare(sought(a.artist), sought(b.artist))
-const byTitle = (/** @type {Named} */ a, /** @type {Named} */ b) => compare(sought(a.title), sought(b.title))
+const PART = /\b(part[es]?|partie|teil|vol(?:ume|umen)?|tom[eo]|book|libro|livre|chapter|capitulo|act[eo]?|season|temporada|episod[eio]+)([\s.:#-]+)(?=[ivx])(x{0,3})(ix|iv|v?i{0,3})(?![\p{L}\p{N}])/giu
+const ROMAN = /** @type {Record<string, number>} */ ({ i: 1, v: 5, x: 10 })
+/** A name as it is put in order: `Part IX` is the ninth. Only after such a word are those letters a number. @param {string} name */
+const inOrder = (name) => sought(name).replace(PART, (_, word, gap, tens, ones) =>
+  `${word}${gap}${[...`${tens}${ones}`.toLowerCase()].reduce((sum, c, i, all) => sum + (ROMAN[c] < (ROMAN[all[i + 1]] ?? 0) ? -1 : 1) * ROMAN[c], 0)}`)
+
+const byArtist = (/** @type {Named} */ a, /** @type {Named} */ b) => compare(inOrder(a.artist), inOrder(b.artist))
+const byTitle = (/** @type {Named} */ a, /** @type {Named} */ b) => compare(inOrder(a.title), inOrder(b.title))
 const yearOf = (/** @type {Named} */ a) => (a.volume ? a.volume.year ?? null : a.year)
 const byYear = (/** @type {Named} */ a, /** @type {Named} */ b) => (yearOf(a) ?? Infinity) === (yearOf(b) ?? Infinity) ? 0 : (yearOf(a) ?? Infinity) - (yearOf(b) ?? Infinity)
 // An artist's discs go by year. A series goes by its numbers, whatever years its volumes say.
@@ -85,10 +91,10 @@ const letter = (/** @type {string} */ name) => {
 /**
  * What the first disc of each group says, by its place in the row; null for the others. A letter, or
  * a year, or its decade when there are many years. By use there are none.
- * @param {Named[]} row in that order @param {Order} by @param {boolean} [ends] it does not go round
+ * @param {Named[]} row in that order @param {Order} by
  * @returns {({ letter: string } | { year: number | null, decade: boolean } | null)[]}
  */
-export function groups(row, by, ends = false) {
+export function groups(row, by) {
   if (byUse(by)) return row.map(() => null)
   const decade = new Set(row.map(yearOf)).size > 12
   const says = row.map((a) => {
@@ -97,8 +103,8 @@ export function groups(row, by, ends = false) {
     return { year: year && decade ? Math.floor(year / 10) * 10 : year, decade }
   })
   const keys = says.map((s) => JSON.stringify(s))
-  // Where the row has no ends, before the first one comes the last.
-  return says.map((s, i) => (keys[i] !== keys.at(i - 1) || (i === 0 && (ends || new Set(keys).size === 1)) ? s : null))
+  // The row goes round: before the first one comes the last.
+  return says.map((s, i) => (keys[i] !== keys.at(i - 1) || (i === 0 && new Set(keys).size === 1) ? s : null))
 }
 
 /**

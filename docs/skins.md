@@ -7,7 +7,7 @@
 | `translucent` | The default, and how the cases have always looked: a clear case, with the album's cover printed on the disc. |
 | `classic` | The cover in the front of the case, as a normal CD booklet. Inside, the disc with its own art: the Cover Art Archive "Medium" image that the server keeps and serves at `/api/disc-art/:id`. A disc without one is plain silver with its title printed on it, never the cover again. |
 
-The choice is kept in the browser's storage under `skin`, and holds for every view: cascade, wave, shelf, arc, crate and floor. Changing it redraws each case one after another: a case keeps its old look until its new one is ready.
+The choice is kept in the browser's storage under `skin`, and holds for every view: cascade, wave, shelf, crate and floor. Changing it redraws each case one after another: a case keeps its old look until its new one is ready.
 
 ## The interface for the menu
 

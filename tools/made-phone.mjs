@@ -118,6 +118,8 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     ready: null,
     /** While set, what is asked of the comics' files is only given once it is done: a slow telephone, or a large file. @type {Promise<unknown> | null} */
     files: null,
+    /** Milliseconds until the page is told of what changed: the real one answers an order first. */
+    late: 0,
     /** The sound is on its way: what Android says between taking an order and being heard. */
     loading: false,
     /** An order to play is taken and then comes to nothing: its song cannot be read, or Android does not let it sound. @type {'unreadable' | 'refused' | null} */
@@ -132,7 +134,9 @@ export async function openPhone({ gpu = false, discs = 40, scale = gpu ? 2.75 : 
     now: () => ({ playing: phone.playing, loading: phone.loading, albumId: phone.songs[phone.index]?.albumId ?? phone.albumId, trackId: phone.songs[phone.index]?.id ?? null, at: phone.place(), of: phone.songs[phone.index]?.seconds ?? 0 }),
     move(/** @type {Partial<{ index: number, playing: boolean, loading: boolean, at: number }>} */ to) {
       Object.assign(phone, { at: phone.place(), ...to, since: performance.now() })
-      void tellPage({ event: 'now', ...phone.now() })
+      const says = { event: 'now', ...phone.now() }
+      if (phone.late) setTimeout(() => void tellPage(says), phone.late)
+      else void tellPage(says)
     }
   }
   /** @param {any} how @returns {unknown} */

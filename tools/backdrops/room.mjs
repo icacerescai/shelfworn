@@ -1,5 +1,5 @@
 // node tools/backdrops/room.mjs [pc|phone] [--only pink,out] [--with night,room] [--to folder] [--theme light]: the night room with the light of the cover, in
-// every situation of the shelf: hard covers, the six views, a case out, open, with lyrics, and a comic in the hand and being read.
+// every situation of the shelf: hard covers, the five views, a case out, open, with lyrics, and a comic in the hand and being read.
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,17 +13,17 @@ import { goTo, openBoth, STAGE, wait, withTheme } from './app.mjs'
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { card: { type: 'string', default: 'fast' }, only: { type: 'string' }, with: { type: 'string', default: 'room' }, to: { type: 'string', default: join(STAGE, 'room') }, theme: { type: 'string' } } })
 const phone = positionals.includes('phone')
 /** @typedef {{ medium: string, view: string, name: string, then?: 'out' | 'open' | 'back' | 'classic' | 'lyrics' | 'hand' | 'reading' | 'menu' }} Shot */
-const disc = (/** @type {string} */ name, view = 'arc', /** @type {Shot['then']} */ then = undefined) => /** @type {Shot} */ ({ medium: 'music', view, name, then })
+const disc = (/** @type {string} */ name, view = 'crate', /** @type {Shot['then']} */ then = undefined) => /** @type {Shot} */ ({ medium: 'music', view, name, then })
 /** @type {Record<string, Shot>} */
 const SHOTS = {
   pink: disc('Take One Out'), green: disc('Greenhouse'), dark: disc('Last Line Home'), white: disc('Side A'), grey: disc('Grey Weather'), blue: disc('Still Awake'), magenta: disc('Magenta Room'), yellow: disc('Yellow Hours'),
-  orange: { medium: 'books', view: 'arc', name: 'Letters to a Bridge' },
+  orange: { medium: 'books', view: 'crate', name: 'Letters to a Bridge' },
   skewed: disc('Take One Out', 'skewed'), wave: disc('Take One Out', 'wave'), shelf: disc('Take One Out', 'shelf'), crate: disc('Take One Out', 'crate'), floor: disc('Take One Out', 'floor'),
-  out: disc('Magenta Room', 'arc', 'out'), open: disc('Greenhouse', 'arc', 'open'), lyrics: disc('Take One Out', 'arc', 'lyrics'),
-  back: disc('Magenta Room', 'arc', 'back'), classic: disc('Take One Out', 'arc', 'classic'),
-  menu: disc('Take One Out', 'arc', 'menu'), music: disc('Take One Out', 'skewed'),
-  comics: { medium: 'comics', view: 'arc', name: 'Bloom Circuit' }, books: { medium: 'books', view: 'arc', name: 'Letters to a Bridge' },
-  hand: { medium: 'comics', view: 'arc', name: 'Bloom Circuit', then: 'hand' }, reading: { medium: 'comics', view: 'arc', name: 'Bloom Circuit', then: 'reading' }
+  out: disc('Magenta Room', 'crate', 'out'), open: disc('Greenhouse', 'crate', 'open'), lyrics: disc('Take One Out', 'crate', 'lyrics'),
+  back: disc('Magenta Room', 'crate', 'back'), classic: disc('Take One Out', 'crate', 'classic'),
+  menu: disc('Take One Out', 'crate', 'menu'), music: disc('Take One Out', 'skewed'),
+  comics: { medium: 'comics', view: 'crate', name: 'Bloom Circuit' }, books: { medium: 'books', view: 'crate', name: 'Letters to a Bridge' },
+  hand: { medium: 'comics', view: 'crate', name: 'Bloom Circuit', then: 'hand' }, reading: { medium: 'comics', view: 'crate', name: 'Bloom Circuit', then: 'reading' }
 }
 const LINES = ['The lamp is on in the corner', 'and the needle finds the groove', 'somebody left the window open', 'the whole street hums along', '', 'Take one out and hold it', 'it was summer on that side', 'every cover is a doorway', 'every shelf, a place to hide', '', 'Leave the lights the way they are', 'we have nowhere else to be']
 await mkdir(values.to, { recursive: true })

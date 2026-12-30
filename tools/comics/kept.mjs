@@ -13,14 +13,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
-import { ENDLESS } from '../../src/rows.js'
 import { countCard } from '../processes.mjs'
 import { zipOf } from '../reader/zip.mjs'
 import { comicsCome, openApp, wait } from './app.mjs'
 import { addFolder } from '../folders.mjs'
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: String(ENDLESS) }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' }, detail: { type: 'boolean' } } })
-/** Fewer do not go round: at an end of the row only half as many are in reach. */
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { volumes: { type: 'string', default: '72' }, card: { type: 'boolean' }, every: { type: 'string', default: '110' }, view: { type: 'string' }, views: { type: 'boolean' }, detail: { type: 'boolean' } } })
 const VOLUMES = Number(values.volumes)
 /** How far it goes: past more than may stay made, and than the ceilings have room for, so that one that is never let go is seen. */
 const FAR = 48
@@ -130,7 +128,7 @@ try {
         await wait(600)
       }
       await say('just opened')
-      if (values.views) for (const view of ['wave', 'shelf', 'arc', 'crate', 'floor', 'skewed']) {
+      if (values.views) for (const view of ['wave', 'shelf', 'crate', 'floor', 'skewed']) {
         await cds(`cds.show('${view}')`)
         await wait(2500)
         await until(ready)

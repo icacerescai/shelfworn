@@ -86,7 +86,8 @@ export const PARTS = {
     'node tools/comics/slow-book.mjs'
   ],
   // What goes wrong is said, and nothing important goes by unseen. It waits out real seconds, so it has a part of its own.
-  trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs'],
+  // The music's button in the bar of a comic and of a book follows the press and the music: here because this part is short.
+  trouble: ['node tools/trouble.mjs', 'node tools/sound-lost.mjs', 'node tools/comics/play.mjs'],
   more: [
     // Closer than normal the discs still go by, with a finger and with what a PC has.
     'node tools/closer.mjs --only phone',
@@ -100,7 +101,8 @@ export const PARTS = {
   // And what is over a case that is out, as this part is short.
   settings: ['node tools/settings.mjs', 'node tools/over-case.mjs'],
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
-  shelves: ['node tools/media.mjs --only covers,looks,new'],
+  // And few of them, a series in its parts, and a jacket that is one picture.
+  shelves: ['node tools/media.mjs --only covers,looks,new', 'node tools/comics/series.mjs'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
   folders: [
     'node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/one-screen.mjs', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs',

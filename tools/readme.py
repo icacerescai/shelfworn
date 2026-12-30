@@ -502,10 +502,9 @@ def hero(theme):
 
 
 # ---------------------------------------------------------------- the views, as in src/views/
-NAMES = {'en': ['Cascade', 'Wave', 'Shelf', 'Arc', 'Crate', 'Floor'], 'es': ['Cascada', 'Ola', 'Estante', 'Arco', 'Cajón', 'Sueltos']}
+NAMES = {'en': ['Cascade', 'Wave', 'Shelf', 'Crate', 'Floor'], 'es': ['Cascada', 'Ola', 'Estante', 'Cajón', 'Sueltos']}
 WAVE = ([-20.5, -11.4, -6.6, -2.5, 1.6, 3.9, 7.4, 10.4, 13.2], [20.5, 13.6, 8.7, 5.2, 1.9, -4.4, -6.9, -10.2, -13.6], [-41, -42, -42.2, -42.9, -45.3, -49, -54, -58, -62],
         [-40, -39, -38, -36, -39, -44, -42, -40, -40], [-36, -36, -36, -36, -40, -42, -40, -38, -38], [-44, -28, -11, 5, 26, 46, 62, 76, 90])
-ARC = ([-53, -34.6, -17.5, -.25, 16.2, 31], [-15, -9.4, -4.9, .4, 5.2, 11], [-64, -57, -47.8, -33, -32.5, -38], [-20, -24, -28, -37, -29, -24], [22, 9, -7, -30, -53, -72], [2, 2, 1, -3, 0, 2])
 
 
 def along(table, first, o):
@@ -537,13 +536,6 @@ def seen(view, o):
     if view == 2:
         return lens((4.27 * o, 0, -36.9 - .04 * o * o + 3.6 * focus(o)), turn(0, 90 - .7 * o, 0))
     if view == 3:
-        if not -3 <= o <= 2:  # out of the picture
-            end = clamp(o, -3, 2)
-            x, y, k, way = seen(3, int(end))
-            return x + (o - end) * 320, y - (o - end) * 70, k, way
-        v = [along(q, -3, o) for q in ARC]
-        return lens(v[:3], turn(*v[3:]))
-    if view == 4:
         behind, loose, lean, above = o + 5, 1 if o > -5 else 0, math.radians(-8), math.radians(21)
         y, z = -6.2 + 6.2 * math.cos(lean), -4.1 * behind + 6.2 * math.sin(lean)
         return lens((a * .9 * loose, y * math.cos(above) - z * math.sin(above) - 3.4, y * math.sin(above) + z * math.cos(above) - 32.5), turn(13, b * 3 * loose, c * 1.6 * loose))
@@ -725,7 +717,7 @@ def lyrics(theme, lang):
     p.save(f'3-lyrics-{lang}-{theme}')
 
 
-# ---------------------------------------------------------------- 4. six ways to see them
+# ---------------------------------------------------------------- 4. five ways to see them
 MIXED_VIEWS = [
     ('cd', 'rain'), ('book', 'lantern'), ('cd', 'jumps'), ('book', 'orbital'), ('cd', 'bus'),
     ('cd', 'lighthouse'), ('book', 'kiln'), ('cd', 'salt'), ('book', 'canyon'), ('cd', 'garden'), ('book', 'tram')
@@ -734,18 +726,18 @@ MIXED_VIEWS = [
 
 def views(theme, lang):
     each = 2.8
-    p = Picture(760, 430, round(each * 6, 1), each * 3 + 1, {'en': 'CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Arc, Crate and Floor.',
-                                                           'es': 'CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Arco, Cajón y Sueltos.'}[lang], theme, True)
+    p = Picture(760, 430, round(each * 5, 1), each * 3 + 1, {'en': 'CDs, comics and manga go from one view to another: Cascade, Wave, Shelf, Crate and Floor.',
+                                                           'es': 'CD, cómics y manga pasan de una vista a otra: Cascada, Ola, Estante, Cajón y Sueltos.'}[lang], theme, True)
     p.near = .9
     for o in range(5, -6, -1):  # the farthest first
         media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]
         scale_mul = 0.80 if (media == 'book' and BOOKS[item_id]['kind'] == 'comic') else 0.86 if media == 'book' else 1.0
-        places = [(x, y, k * scale_mul, r) for x, y, k, r in (seen(v, o) for v in range(6))]
+        places = [(x, y, k * scale_mul, r) for x, y, k, r in (seen(v, o) for v in range(5))]
 
         def pose(t, places=places, late=.035 * abs(o)):
-            v = int(t / each + 1e-9) % 6
+            v = int(t / each + 1e-9) % 5
             k = ease(t - int(t / each + 1e-9) * each, each - 1 + late, each - .25 + late)
-            return blend(places[v], places[(v + 1) % 6], k) if k > 0 else places[v]
+            return blend(places[v], places[(v + 1) % 5], k) if k > 0 else places[v]
         p.add(book_box(p, item_id, pose, lang) if media == 'book' else box(p, item_id, pose, lang))
     p.add('<rect x="250" y="372" width="260" height="46" rx="23" fill="#1B181F" stroke="#fff" stroke-opacity=".14"/>')
     for i, s in enumerate(NAMES[lang]):

@@ -4,6 +4,7 @@ import { Vector3 } from 'three'
 import { albumAt, CLOSE_UP, lensAt, lensFor, only, plasticTrip, poseAt as poseOf, poseBetween as between, reachOf, readIn, REST, restIn, restTurn, viewOf, windowOn } from '../src/layouts.js'
 import { VIEWS as ALL } from '../src/views/index.js'
 import { along } from '../src/views/pose.js'
+import { WORDS } from '../src/words.js'
 
 /** @typedef {import('../src/layouts.js').Pose} Pose */
 const VIEWS = ALL.map((v) => v.id)
@@ -140,12 +141,16 @@ function seenAt(id, aspect, phone, o = 0) {
   }))
 }
 
+test('there are five views, in their order, and who had the one that left opens in the first', () => {
+  assert.deepEqual(VIEWS.map((v) => /** @type {Record<string, string>} */ (WORDS.en)[v]), ['Cascade', 'Wave', 'Shelf', 'Crate', 'Floor'])
+  assert.equal(viewOf('arc').id, 'skewed')
+})
+
 test('the PC sees each view as ever: the same places, lens and window at any width', () => {
   const places = {
     skewed: [3.58, -1.18, -156.6, 5.57, 7.36, -166.86],
     wave: [1.6, 1.9, -45.3, 7.4, -6.9, -54],
     shelf: [0, 0, -33.3, 8.54, 0, -37.06],
-    arc: [-0.25, 0.4, -33, 31, 11, -38],
     crate: [0, 0.15, -33.33, 0, 3.09, -40.98],
     floor: [0, 0, -36, 30.6, 0, -44.4]
   }
@@ -153,13 +158,13 @@ test('the PC sees each view as ever: the same places, lens and window at any wid
     assert.deepEqual([0, 2].flatMap((o) => viewOf(id).place(o, { chance: [0.5, 0.5, 0.5], slot: o, side: 0 }).position.toArray().map((n) => Number(n.toFixed(2)))), seen, id)
     for (const aspect of [0.45, 0.69, 1, 16 / 9, 21 / 9]) assert.deepEqual(windowOn(only(id), aspect, false), { wide: 0.7, x: 0, back: 0 })
   }
-  assert.deepEqual(windowOn(only('arc'), 20 / 9, true), { wide: 0.7, x: 0, back: 0 }, 'and a phone on its side too')
+  assert.deepEqual(windowOn(only('crate'), 20 / 9, true), { wide: 0.7, x: 0, back: 0 }, 'and a phone on its side too')
 })
 
 test('a phone held upright is a tall window on the PC\'s own picture, before the case in focus', () => {
   for (const id of VIEWS) for (const aspect of [360 / 800, 393 / 851, 412 / 915]) {
     const { back } = windowOn(only(id), aspect, true)
-    assert.ok(['arc', 'crate', 'floor'].includes(id) || back === 0, `${id} goes back`)
+    assert.ok(['crate', 'floor'].includes(id) || back === 0, `${id} goes back`)
     const xs = seenAt(id, aspect, true).map(([x]) => x)
     const [left, right] = [Math.min(...xs), Math.max(...xs)]
     assert.ok(Math.abs(left + right) < 0.06, `${id} is not in the middle: ${left} to ${right}`)

@@ -113,6 +113,23 @@ test('series and number out of names', () => {
   ])) assert.deepEqual(namesOf(path), { series, number }, path)
 })
 
+test('a volume that says its chapters, a chapter and a number before a title are of their series', () => {
+  for (const [path, series, number] of /** @type {const} */ ([
+    ['/b/Wander/Wander - Vol. #01 - Cap. 001 - 010.cbz', 'Wander', 1], ['/b/Wander - Vol. #29 - Cap. 252 - 260.cbr', 'Wander', 29], ['/b/Wander v02 ch. 11-20.cbz', 'Wander', 2],
+    ['/b/Lamp/Chapter 7.cbz', 'Lamp', 7], ['/b/Lamp/Ch.7.5.cbz', 'Lamp', 7.5], ['/b/Lamp/Capítulo 12.cbz', 'Lamp', 12], ['/b/Lamp Tomo 3.cbz', 'Lamp', 3],
+    ['/b/Lamp 002 - The Oil.cbz', 'Lamp', 2], ['/b/Lamp #2 - The Oil (2012) (Digital).cbz', 'Lamp', 2], ['/b/Lamp/Chapter 2 - The Oil.cbz', 'Lamp', 2], ['/b/Lamp 2 of 12.cbz', 'Lamp', 2],
+    ['/b/Runner 2049 - The Cut.cbz', 'Runner 2049 - The Cut', null], ['/b/02 - The Oil.cbz', '02 - The Oil', null], ['/b/Arch 7.cbz', 'Arch', 7], ['/b/Tomorrow 7.cbz', 'Tomorrow', 7]
+  ])) assert.deepEqual(namesOf(path), { series, number }, path)
+})
+
+test('of a file that says its series and not its number, the name says it', async () => {
+  const info = xml('<Series>Lamp</Series><Title>The Oil</Title>')
+  for (const [name, number] of /** @type {const} */ ([['Lamp 02 - The Oil', 2], ['Lamp Vol.1 Ch.6', 6], ['03. The Oil', 3], ['Lamp.4', 4], ['The Oil', null], ['Lamp 1999 5 Oil', 5]])) {
+    const { volume } = await openVolume(await book(zip([['1.png', art.png], ['ComicInfo.xml', info]]), `Says/${name}.cbz`), 'a')
+    assert.deepEqual([volume.series, volume.number], ['Lamp', number], name)
+  }
+})
+
 const xml = (/** @type {string} */ inside) => Buffer.from(`<?xml version="1.0" encoding="utf-8"?>\r\n<ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${inside}</ComicInfo>\r\n`)
 
 test('ComicInfo.xml says what the volume is, over its names', async () => {

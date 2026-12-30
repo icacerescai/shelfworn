@@ -2,10 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { COMIC_ORDERS, groups, orderFor, ordered, orderSays, ORDERS, placeOncePerGroup, sought } from '../src/order.js'
 import { WORDS } from '../src/words.js'
-import { createRows, ENDLESS } from '../src/rows.js'
-import { VIEWS } from '../src/views/index.js'
-import { reachOf } from '../src/views/pose.js'
-import { FARTHEST } from '../src/zoom.js'
+import { createRows } from '../src/rows.js'
+import { namesOf } from '../server/library/comics/volume.mjs'
 
 const disc = (/** @type {string} */ id, artist = 'x', title = 'x', /** @type {number | null} */ year = 2000) => ({ id, artist, title, year })
 const ids = (/** @type {{ id: string }[]} */ list) => list.map((a) => a.id).join('')
@@ -88,49 +86,36 @@ test('changing the order moves no disc at once, also half way and after scrollin
   assert.ok(rest.every(({ album, slot, at }) => at.length === 1 && Math.abs(at[0].o - (slot - scroll)) < 1e-9 && rows.album(slot) === album))
 })
 
-test('with each to be seen once, a short row has two ends, in every order and on the way between them', () => {
-  for (const n of [1, 2, 3, 9, ENDLESS - 1]) {
-    const all = Array.from({ length: n }, (_, i) => disc(String(i), `Artist ${(i * 7) % 11}`, `Title ${(i * 5) % 23}`, 1960 + ((i * 13) % 40)))
-    const rows = createRows(all, 'artist', true)
-    const names = () => rows.inReach(scroll, 90, 90).map(({ album }) => album.id).sort()
-    const every = all.map((a) => a.id).sort()
-    let scroll = 0
-    assert.deepEqual([rows.ends, rows.hold(-4), rows.hold(n + 4), rows.hold(n + 4, 0.35)], [true, 0, n - 1, n - 1 + 0.35])
-    for (const by of /** @type {const} */ (['album', 'year', 'artist'])) {
-      const at = Math.min(n - 1, 2)
-      const held = rows.album(at)
-      scroll = at
-      const moved = rows.change(by, at)
-      scroll += moved
-      assert.equal(rows.album(at + moved), held, 'the one that stays')
-      assert.deepEqual(names(), every)
-      rows.step(1 / 60)
-      assert.deepEqual(names(), every)
-    }
-    while (rows.step(1 / 60));
-    rows.settle()
-    assert.deepEqual(names(), every)
-    for (const { album, slot, at } of rows.inReach(scroll, 90, 90)) assert.deepEqual([rows.album(slot), at[0].o], [album, slot - scroll])
+test('a row goes round however short it is', () => {
+  for (const n of [1, 2, 3, 9]) {
+    const rows = createRows(Array.from({ length: n }, (_, i) => disc(String(i), `Artist ${i}`)), 'artist')
+    assert.equal(rows.inReach(0, 5, 5).length, 11, `${n}`)
+    assert.equal(rows.album(n), rows.album(0))
+    assert.equal(rows.album(-1), rows.album(n - 1))
   }
 })
 
-test('a row goes round when it is of discs, or so long that no view shows one twice', () => {
-  const some = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => disc(String(i), 'Somebody'))
-  assert.equal(createRows(some(1), 'artist').ends, false)
-  assert.equal(createRows(some(1), 'artist').inReach(0, 5, 5).length, 11)
-  assert.equal(createRows(some(ENDLESS), 'artist', true).ends, false)
-  const wider = 1 / FARTHEST
-  for (const view of VIEWS) for (const light of [false, true]) {
-    const [before, after] = reachOf(view, light, wider)
-    assert.ok(before + after + 1 + (view.rows ?? 0) <= ENDLESS, view.id)
+/** What the shelf makes of a file: its series and its number, as in src/comics.js. @param {string} path @param {number} i */
+const volumeAt = (path, i) => {
+  const { series, number } = namesOf(path)
+  return { id: String((i * 7) % 97), title: number === null ? series : `${series} ${number}`, artist: series, year: null, path, volume: {} }
+}
+/** Takes them in another order than they should have. @param {string[]} right */
+const sameOrder = (right) => assert.deepEqual(ordered(right.map(volumeAt).sort((a, b) => a.id < b.id ? -1 : 1), 'artist').map((v) => v.path), right)
+
+test('the parts of a series go by their Roman numbers, however their files are written', () => {
+  const part = (/** @type {string} */ says, /** @type {number} */ n, under = false) => {
+    const name = `Night's Long Journey Parte ${says} Vol${under ? ' ' : '.'}${n}.cbz`
+    return `/b/Night/${under ? name.replaceAll(' ', '_') : name}`
   }
+  const volumes = [1, 2, 9, 10]
+  sameOrder([['II Battle of Salt'], ['III Stars at Sea', true], ['IV Diamond Road', true], ['V Vine and Gold'], ['VI Stone Water'], ['VII Steel Rails'], ['IX Late Snow'], ['X Air']].flatMap(([says, under]) => volumes.map((n) => part(String(says), n, Boolean(under)))))
+  sameOrder(['I', 'II', 'IV', 'V', 'IX', 'X', 'XI'].map((n) => `/b/Lamp/Lamp Vol. ${n}.cbz`))
 })
 
-test('with two ends the first one begins a group, whatever the last one is', () => {
-  const row = [disc('a', 'Abba'), disc('b', 'Bach'), disc('c', '1')]
-  row[2].artist = 'Aaa'
-  assert.equal(groups(row, 'artist')[0], null)
-  assert.deepEqual(groups(row, 'artist', true)[0], { letter: 'A' })
+test('letters that are no numbers stay letters', () => {
+  sameOrder(['Ivy 1', 'Lamp Part Icarus', 'Lamp Part Vine', 'Lamp Part Xylo', 'V for Lamp 1', 'X Lamp 1'].map((n) => `/b/${n}.cbz`))
+  assert.equal(ids(ordered([disc('b', 'Volume Vast'), disc('a', 'Volume Iris'), disc('c', 'X'), disc('d', 'Malcolm X')], 'artist')), 'dabc')
 })
 
 test('opened in any order, the disc in focus is the one in focus', () => {
@@ -188,7 +173,7 @@ test('each medium has its orders, each of them said in both languages, and an or
 test('a row by use stays as it is until it is put in order again', () => {
   const all = [disc('a', 'A', 'One'), disc('b', 'B', 'One'), disc('c', 'C', 'One')]
   const used = /** @type {Record<string, number>} */ ({})
-  const rows = createRows(all, 'recent', true, (id) => used[id] ?? 0)
+  const rows = createRows(all, 'recent', (id) => used[id] ?? 0)
   assert.equal(rows.outdated(), false)
   used.c = 1
   assert.equal(ids(rows.row()), 'abc', 'nothing moves under the hand')
