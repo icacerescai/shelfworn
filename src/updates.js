@@ -50,7 +50,7 @@ export const WORDS = {
     yes: 'Actualizar',
     no: 'Ahora no',
     allow: 'Android tiene que permitir que Shelfworn la instale',
-    allow_sub: 'Activá el interruptor de la pantalla que sigue y volvé.',
+    allow_sub: 'Activa el interruptor de la pantalla que sigue y vuelve.',
     go_on: 'Continuar',
     hide: 'Ocultar',
     close: 'Cerrar',
@@ -63,15 +63,15 @@ export const WORDS = {
     waits: 'Se actualiza al parar la música y cerrar el libro.',
     installing: 'Actualizando…',
     daily: 'Buscar versiones nuevas una vez al día',
-    away: 'No hay respuesta. Revisá la conexión y probá de nuevo.',
+    away: 'No hay respuesta. Revisa la conexión y prueba de nuevo.',
     refused: 'No está firmada por quien hace Shelfworn. No se descargó nada.',
-    older: 'La lista de versiones es vieja. Probá de nuevo más tarde.',
+    older: 'La lista de versiones es vieja. Prueba de nuevo más tarde.',
     broken: 'El archivo no es el que se publicó. Se borró.',
     certificate: 'El archivo no está firmado por quien hace Shelfworn. Se borró.',
     room: 'No hay lugar para descargarla.',
-    launcher: 'Abrí Shelfworn desde Shelfworn-Portable.exe y probá de nuevo.',
-    failed: 'No se pudo actualizar. Probá de nuevo.',
-    unfinished: 'La última actualización no terminó. Probá de nuevo.'
+    launcher: 'Abre Shelfworn desde Shelfworn-Portable.exe y prueba de nuevo.',
+    failed: 'No se pudo actualizar. Prueba de nuevo.',
+    unfinished: 'La última actualización no terminó. Prueba de nuevo.'
   }
 }
 const filled = (/** @type {string} */ text, /** @type {Record<string, unknown>} */ of) => text.replace(/\{(\w+)\}/g, (_, key) => String(of[key]))
