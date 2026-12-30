@@ -6,7 +6,7 @@ import process from 'node:process'
 import { TAKES } from '../../src/reader/takes.js'
 import { openApp, settled, wait } from './app.mjs'
 import { addFolder, SEE } from '../folders.mjs'
-import { plugPad, unplugPad } from '../pad.mjs'
+import { plugPad, readPad, unplugPad } from '../pad.mjs'
 
 const asked = process.argv.slice(2)
 const on = (/** @type {string} */ what, /** @type {string[]} */ of) => !asked.some((a) => of.includes(a)) || asked.includes(what)
@@ -218,12 +218,13 @@ for (const where of ['phone', 'pc'].filter((w) => on(w, ['phone', 'pc']))) {
         if (!phone) {
           // A pad's right stick looks around it too, up as much as sideways, and the volume stays.
           await plugPad(page, 'Vendor: 054c')
+          await readPad(page)
           const loud = () => ev(() => /** @type {any} */ (window).cds.sound.level)
           const push = async (/** @type {number} */ across, /** @type {number} */ down) => {
             await ev((across, down) => { /** @type {any} */ (window).fakePad.axes.splice(2, 2, across, down) }, across, down)
-            await wait(200)
+            await readPad(page)
             await ev(() => { /** @type {any} */ (window).fakePad.axes.fill(0) })
-            await wait(120)
+            await readPad(page)
             return facing()
           }
           const [was, level] = [await facing(), await loud()]
