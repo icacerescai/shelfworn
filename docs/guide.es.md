@@ -118,6 +118,8 @@ Cuando la lista es más alta que la ventana, recorréla con la rueda del mouse, 
 
 Hacé clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Hacé clic en un tema, o en el disco, para reproducirlo. Arrastrá una caja para girarla; arrastrá el punto del anillo que rodea al disco para ir a otro momento. Mantené apretado el disco que suena y giralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. En Sueltos podés ir en las dos direcciones: arrastrá en cualquier dirección, girá la rueda para subir o bajar, y mantené `Shift` mientras la girás para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
 
+Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la recorre, y un clic en un verso reproduce desde ahí. A los pocos segundos vuelve al verso que se canta; un doble clic la lleva en el momento. Arrastrá la caja, y giran las dos juntas.
+
 ### Tamaño
 
 Podés acercarte más que el tamaño normal, o alejarte para ver más discos a la vez. Shelfworn recuerda un tamaño para la colección y otro para la caja que sacaste. Más cerca que lo normal no se guarda.
