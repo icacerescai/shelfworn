@@ -94,6 +94,7 @@ export const PARTS = {
     'node tools/closer.mjs --only pc',
     'node tools/first-covers.mjs --lookups',
     'node tools/lyrics-finger.mjs',
+    'node tools/lyrics.mjs',
     // And its button: what is chosen is read on its own pill, there and in every other one.
     'node tools/pills.mjs --shots shots/pills'
   ],
