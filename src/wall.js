@@ -30,9 +30,10 @@ export function shareOut(there, places) {
  * @param {HTMLElement} wall
  * @param {(url: string) => Promise<Blob | null>} read gives a cover, or null when there is none
  * @param {() => void} [first] once the first one is there
+ * @param {() => number} [random] each wall has its kinds in an order of its own
  * @returns {Wall} `cover`: hangs one, once, among those of the other kinds; `enough`: no more of those that wait; `kept`: those there are, as pictures to keep
  */
-export function createWall(wall, read, first = () => {}) {
+export function createWall(wall, read, first = () => {}, random = Math.random) {
   /** @type {Set<string>} */
   const asked = new Set()
   /** `known`: how many there can be; `coming`: on their way. @typedef {{ known: number, coming: number, waiting: string[], tiles: HTMLCanvasElement[] }} Some */
@@ -50,8 +51,7 @@ export function createWall(wall, read, first = () => {}) {
   /** The kind that is furthest from having its places filled, so that those of which there are few are spread among the others. */
   function next() {
     const far = shared().filter(({ some, share }) => some.waiting.length && some.tiles.length + some.coming < share)
-    const ahead = (/** @type {typeof far[number]} */ { some, share }) => (some.tiles.length + some.coming + 0.5) / share
-    return far.sort((a, b) => ahead(a) - ahead(b))[0]?.some
+    return far.map(({ some, share }) => ({ some, ahead: (some.tiles.length + some.coming + random()) / share })).sort((a, b) => a.ahead - b.ahead)[0]?.some
   }
   /** With every place taken, one of the kind that has more than its own is given up. @param {HTMLCanvasElement} tile */
   function place(tile) {

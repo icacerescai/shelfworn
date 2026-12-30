@@ -11,12 +11,12 @@ beforeEach(() => {
 })
 afterEach(() => void Object.assign(globalThis, real))
 
-/** A wall that says which covers are on it, in their order. @param {Set<string>} [unread] those that cannot be read */
-function made(unread = new Set()) {
+/** A wall that says which covers are on it, in their order. @param {Set<string>} [unread] those that cannot be read @param {() => number} [random] */
+function made(unread = new Set(), random = () => 0.5) {
   /** @type {any[]} */
   const tiles = []
   const e = /** @type {any} */ ({ append: (/** @type {any} */ tile) => { tile.wall = tiles; tiles.push(tile) } })
-  const wall = createWall(e, async (url) => (unread.has(url) ? null : /** @type {any} */ ({ of: url })))
+  const wall = createWall(e, async (url) => (unread.has(url) ? null : /** @type {any} */ ({ of: url })), undefined, random)
   const some = (/** @type {import('../src/wall.js').Kind} */ kind, /** @type {number} */ n, from = 0) => { for (let i = from; i < from + n; i++) wall.cover(`${kind}${i}`, `${kind} ${i}`, kind) }
   const rest = async () => { for (let i = 0; i < 60; i++) await new Promise((done) => setImmediate(done)) }
   const on = () => tiles.map((t) => t.of.split(' ')[0])
@@ -55,6 +55,18 @@ test('with the wall already full of discs, those that come later take the place 
   assert.deepEqual(count(), { music: 34, comics: 4, books: 2 })
   const at = on().flatMap((kind, i) => (kind === 'music' ? [] : [i]))
   assert.ok(at[at.length - 1] - at[0] > 20, `they are together: ${at}`)
+})
+
+test('the kinds are mixed in another way each time, and each still has its places', async () => {
+  const walls = await Promise.all([[0.1, 0.9, 0.4], [0.8, 0.2, 0.6, 0.3]].map(async (dice) => {
+    let i = 0
+    const { some, rest, on, count } = made(new Set(), () => dice[i++ % dice.length])
+    for (const kind of /** @type {const} */ (['music', 'comics', 'books'])) some(kind, 60)
+    await rest()
+    assert.deepEqual(Object.values(count()).sort(), [13, 13, 14])
+    return on().join()
+  }))
+  assert.notEqual(walls[0], walls[1])
 })
 
 test('the place of a cover that cannot be read is for another', async () => {

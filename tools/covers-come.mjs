@@ -259,6 +259,14 @@ async function mixed() {
     await again(page, false)
     await page.waitForFunction(() => /** @type {any} */ (window).listed, { polling: 50, timeout: 60000 })
     await has('everything another day', 34)
+    // And the next day it is another wall: other covers, or the same in other places.
+    const order = () => page.evaluate(() => /** @type {HTMLCanvasElement[]} */ ([...document.querySelectorAll('.wall canvas')]).map((e) => [e.height, ...(e.getContext('2d')?.getImageData(90, 90, 1, 1).data ?? [])].join()))
+    const was = await order()
+    await again(page, false)
+    await page.waitForFunction(() => document.querySelectorAll('.wall canvas').length >= 40, { polling: 50, timeout: 60000 })
+    const is = await order()
+    assert.ok(is.filter((cover, i) => cover !== was[i]).length > 20, `it opens with the same covers in the same places: ${is.filter((cover, i) => cover === was[i]).length} of ${is.length}`)
+    ok('each opening has a wall of its own')
     assert.deepEqual(wrong, [], 'the page complained')
   } finally {
     await close()
