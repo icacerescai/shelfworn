@@ -135,7 +135,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     wake()
   }
   /** Whether something is on its way, or has come and was not looked at since: a slow card can take longer for a picture than it takes to come. */
-  const coming = () => performance.now() < until || (placed !== null && placed.at < until && !hidden())
+  const coming = () => performance.now() < until || (placed !== null && (placed.at < until || placed.going) && !hidden())
   const [sizes, states] = [
     new ResizeObserver(stir),
     new MutationObserver((records) => {
@@ -172,7 +172,9 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       const [w, h] = [(r.width / 2) * k, (r.height / 2) * k]
       return { x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE[isLight() ? 'light' : 'dark'] }
     })
-    return { pieces, at: performance.now() }
+    // So slow that the first picture comes after all that time, they have not begun to go: it is they who say when they are done.
+    const going = [...document.querySelectorAll(`${PIECES}, #close-up`)].some((e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.playState === 'running'))
+    return { pieces, going, at: performance.now() }
   }
 
   /** Over the finished picture. With nothing to show it does nothing. @param {number} [travel] how far the collection still has to go, in discs @returns {number} how many pieces */

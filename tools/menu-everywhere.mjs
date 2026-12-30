@@ -130,6 +130,37 @@ async function everywhere(where) {
       assert.equal(await place(page), was, `${where}, ${name}: the menu left the person somewhere else`)
       ok(`${where}, ${name}: the menu is there, and leaves all as it was`)
     }
+    /** What is over the shelf leaves and returns whole, a button with its glass, also where each picture takes longer than the button does. */
+    async function together() {
+      const glass = () => page.evaluate(() => /** @type {any} */ (window).cds.glass.draw())
+      const clear = () => page.evaluate(() => Number(getComputedStyle(/** @type {HTMLElement} */ (document.getElementById('more'))).opacity))
+      /** @param {string} what is pressed */
+      const late = async (what) => {
+        await page.evaluate(async (what) => {
+          /** @type {HTMLElement} */ (document.querySelector(what)).click()
+          for (let i = 0; i < 5; i++) await new Promise((next) => requestAnimationFrame(() => {
+            for (const from = performance.now(); performance.now() - from < 500;);
+            next(null)
+          }))
+        }, what)
+        await wait(1200)
+      }
+      await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(3000))
+      await wait(1200)
+      const before = await glass()
+      assert.ok(before > 0 && await clear() === 1, `${where}: there is no glass over the shelf`)
+      await late('#more')
+      assert.deepEqual([await clear(), await glass()], [0, 0], `${where}: the glass stays where a button left`)
+      await late('#menu .look-btn')
+      assert.deepEqual([await clear(), await glass()], [0, 0], `${where}: the glass comes back with the theme`)
+      await late('#menu .look-btn')
+      await back()
+      await until("!document.querySelector('dialog[open]')", 'the menu does not close')
+      await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(3000))
+      await wait(1200)
+      assert.deepEqual([await clear(), await glass()], [1, before], `${where}: not all of it returns`)
+      ok(`${where}: what is over the shelf leaves and returns with its glass`)
+    }
     /** Light and dark from the menu, with one press: it is seen at once, the menu stays, and nothing else moves. @param {string} name @param {boolean} [again] whether the page is opened again in between, to see that it is kept */
     async function turns(name, again = false) {
       const was = await place(page)
@@ -182,6 +213,7 @@ async function everywhere(where) {
 
     await has('the shelf')
     await turns('the shelf', true)
+    await together()
     await page.evaluate(() => {
       const { cds } = /** @type {any} */ (window)
       const at = cds.rows.row().findIndex((/** @type {any} */ a) => !a.volume)
