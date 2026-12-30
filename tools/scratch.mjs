@@ -79,12 +79,14 @@ try {
 
   // The page says how fast the hand went, and not the disc, which is still here.
   const lifted = await page.evaluate(async () => {
-    const { player } = /** @type {any} */ (window).cds
+    const { player, freeze } = /** @type {any} */ (window).cds
+    freeze(true) // one picture can take longer than all of this
     player.grab()
     await new Promise((resolve) => setTimeout(resolve, 200))
     player.release(false, 3)
     let most = 0
     for (const end = performance.now() + 150; performance.now() < end; await new Promise((resolve) => setTimeout(resolve, 2))) most = Math.max(most, player.position().rate)
+    freeze(false)
     return most
   })
   assert.ok(lifted > 2 && lifted < 3.1, `a hand that lifted at 3 times the speed left the disc at ${lifted}`)
