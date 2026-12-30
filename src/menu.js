@@ -278,9 +278,12 @@ export function createMenu(opener, panel, page, settings) {
 
   /** Whether the button that opened it had the focus of the keys: then it has it again. */
   let byKeys = false
+  /** What had the focus: Settings, opened from here, has its own by the time this is closed. @type {Element | null} */
+  let had = null
   function open() {
     if (panel.open) return
-    byKeys = document.activeElement?.matches?.(':focus-visible') ?? false
+    had = document.activeElement
+    byKeys = had?.matches?.(':focus-visible') ?? false
     draw()
     content.scrollTop = 0
     panel.showModal()
@@ -428,7 +431,7 @@ export function createMenu(opener, panel, page, settings) {
     freshObserver?.disconnect()
     seeking = false
     const from = document.activeElement
-    if (!byKeys && from?.tagName === 'BUTTON') /** @type {HTMLElement} */ (from).blur() // the next Space is for the disc, and it goes as the rest does, also when Escape closed what a click opened
+    if (!byKeys && from === had && from?.tagName === 'BUTTON') /** @type {HTMLElement} */ (from).blur() // the next Space is for the disc, and it goes as the rest does, also when Escape closed what a click opened
   })
 
   return {
