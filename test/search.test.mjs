@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { search, searchIndex } from '../src/search.js'
+import { search, searchIndex, searchText } from '../src/search.js'
 
 const entries = [
   { id: 'album', medium: /** @type {const} */ ('music'), names: ['Árbol Azul', 'Canción de luz'] },
@@ -22,4 +22,9 @@ test('combines the medium with the query and keeps the supplied order', () => {
   assert.deepEqual(ids(search(index, '', 'all')), ['album', 'comic', 'book'])
   assert.deepEqual(ids(search(index, 'o', 'comics')), ['comic'])
   assert.deepEqual(ids(search(index, 'o', 'books')), [])
+})
+
+test('case folding also matches final Greek sigma and German sharp s', () => {
+  assert.equal(searchText('ΟΣ'), searchText('οσ'))
+  assert.equal(searchText('Straße'), searchText('STRASSE'))
 })

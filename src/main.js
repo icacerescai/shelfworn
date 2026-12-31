@@ -3665,11 +3665,11 @@ const searchDialog = /** @type {HTMLDialogElement | null} */ (document.getElemen
 const searchPanel = searchButton && searchDialog ? createSearch(searchButton, searchDialog, {
   words: () => words,
   async things() {
+    let failed = false
     if (config.comics && !comics) {
-      const told = await comicsNow()
-      await takeComics(told)
+      try { await takeComics(await comicsNow()) } catch { failed = true }
     }
-    return [...albums, ...comics?.items ?? []]
+    return { items: [...albums, ...comics?.items ?? []], failed }
   },
   tracks: (id) => answer(`/api/tracks/${encodeURIComponent(id)}`),
   used: (id, by) => by === 'most' ? uses.much(id) : uses.at(id),
@@ -3677,7 +3677,7 @@ const searchPanel = searchButton && searchDialog ? createSearch(searchButton, se
     const at = rows.placeOf(thing.id)
     if (at < 0) return showCollection(medium, thing.id, true)
     const slot = slotOf(at)
-    state.goal = slot
+    goToSlot(slot)
     choose(slot)
   }
 }) : null

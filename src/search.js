@@ -4,7 +4,7 @@
 /** @typedef {{ id: string, medium: SearchMedium, names: string[] }} SearchEntry */
 
 /** A substring can start anywhere, including before an article. @param {string} text */
-export const searchText = (text) => text.normalize('NFD').toLowerCase().replace(/\p{M}/gu, '')
+export const searchText = (text) => text.normalize('NFD').toLowerCase().replace(/\p{M}/gu, '').replace(/ς/g, 'σ').replace(/ß/g, 'ss')
 
 /**
  * Normalize once when the collection changes, rather than for every key pressed.

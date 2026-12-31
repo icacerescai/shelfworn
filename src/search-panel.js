@@ -8,7 +8,7 @@ import { search, searchIndex } from './search.js'
 /** @typedef {import('./search.js').SearchEntry & { thing: Thing, title: string, kind: 'disc' | 'track' | 'comic' | 'book', cover: string }} Entry */
 /** @typedef {typeof import('./words.js').WORDS.en} Words */
 
-/** @param {HTMLButtonElement} opener @param {HTMLDialogElement} panel @param {{ words: () => Words, things: () => Promise<Thing[]>, tracks: (id: string) => Promise<{ title: string }[]>, used: (id: string, by: import('./order.js').Order) => number, choose: (thing: Thing, medium: Medium) => void }} page */
+/** @param {HTMLButtonElement} opener @param {HTMLDialogElement} panel @param {{ words: () => Words, things: () => Promise<{ items: Thing[], failed: boolean }>, tracks: (id: string) => Promise<{ title: string }[]>, used: (id: string, by: import('./order.js').Order) => number, choose: (thing: Thing, medium: Medium) => void }} page */
 export function createSearch(opener, panel, page) {
   const title = document.createElement('h1')
   title.id = 'search-title'
@@ -74,6 +74,7 @@ export function createSearch(opener, panel, page) {
     more.textContent = w.search_more
   }
   function draw() {
+    const focused = document.activeElement instanceof HTMLElement && results.contains(document.activeElement) ? document.activeElement.dataset.entry : undefined
     const found = search(index, input.value, mediumNow()).filter((entry) => input.value.trim() || entry.kind !== 'track')
     const key = `${medium.value}:${order.value}`
     if (!sorted.has(key)) sorted.set(key, ordered(things, orderNow(), page.used))
@@ -91,6 +92,7 @@ export function createSearch(opener, panel, page) {
       button.type = 'button'
       button.className = 'search-result'
       button.dataset.id = entry.thing.id
+      button.dataset.entry = entry.id
       const picture = document.createElement('img')
       picture.alt = ''
       picture.loading = 'lazy'
@@ -106,6 +108,8 @@ export function createSearch(opener, panel, page) {
       fragment.append(button)
     }
     results.replaceChildren(fragment)
+    if (focused) results.querySelector(/** @type {string} */ (`[data-entry="${CSS.escape(focused)}"]`))?.scrollIntoView({ block: 'nearest' })
+    if (focused) /** @type {HTMLElement | null} */ (results.querySelector(`[data-entry="${CSS.escape(focused)}"]`))?.focus({ preventScroll: true })
     more.hidden = found.length <= limit
     status.textContent = loading ? words().search_loading : failed ? words().search_failed : found.length ? '' : words().search_empty
   }
@@ -131,11 +135,12 @@ export function createSearch(opener, panel, page) {
     draw()
     panel.showModal()
     input.focus()
-    /** @type {Thing[]} */
+    /** @type {{ items: Thing[], failed: boolean }} */
     let received
-    try { received = await page.things() } catch { received = []; if (turn === generation) failed = true }
+    try { received = await page.things() } catch { received = { items: [], failed: true } }
     if (turn !== generation) return
-    things = received
+    things = received.items
+    failed = received.failed
     sorted.clear()
     for (const thing of things) {
       const volume = thing.volume
@@ -154,7 +159,7 @@ export function createSearch(opener, panel, page) {
           const tracks = tracksKept.get(thing.id) ?? await page.tracks(thing.id)
           tracksKept.set(thing.id, tracks)
           return { thing, tracks }
-        } catch { failed = true; return { thing, tracks: [] } }
+        } catch { if (turn === generation) failed = true; return { thing, tracks: [] } }
       }))
       if (turn !== generation) return
       /** @type {Entry[]} */
