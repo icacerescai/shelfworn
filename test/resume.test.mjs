@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { createForget } from '../src/forget.js'
 import { directPlayer } from '../src/players/direct.js'
 import { shuffledPlayer } from '../src/players/shuffled.js'
+import { WORDS } from '../src/words.js'
 import { createResume, PUTTING_ON } from '../src/resume.js'
 
 /** A device that keeps one record, with a clock moved by hand, and the app on it: `open` is a new start of it. */
@@ -214,5 +215,12 @@ test('Android is told the second to begin at', async () => {
   } finally {
     for (const channel of channels) channel.close()
     Object.assign(globalThis, saved)
+  }
+})
+
+test('what is said of deleting the history names the place where the music was left', () => {
+  for (const [words, names] of /** @type {const} */ ([[WORDS.en, /where you left the music/], [WORDS.es, /dónde dejaste la música/]])) {
+    assert.match(words.forget_uses_hint, names)
+    assert.match(words.forget_uses_says, names)
   }
 })
