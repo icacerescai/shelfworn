@@ -8,8 +8,10 @@ import { capacity, CHUNK, HISTORY } from './window.js'
  * What the page asks for, and what it is told. `rate`: an output at this rate is needed, and comes
  * back as `reel`, which is null while there is none; `ahead`: seconds kept decoded; `start`: a track's first sample is on the tape; `over`: nothing could be played.
  * @typedef {{ id: string, from?: number, to?: number }} Wanted a track; `from` and `to` are its part of a file that has more
- * `follow`: the line of the run is another past the track `after`; `redo`: what is past it was read already, so it has to start again.
- * @typedef {{ run: number, tracks: Wanted[], first: number, at: number, ahead: number } | { session: number, follow: Wanted[], after: number } | { quit: true } | { reel: MessagePort, rate: number } | { reel: null }} Ask
+ * `follow`: the line of the run is another past the track `after`; `repeat`: what comes round again is another. To either,
+ * `redo`: what is past the track that sounds was read already, so it has to start again.
+ * @typedef {import('../shuffle.js').Repeat} Repeat
+ * @typedef {{ run: number, tracks: Wanted[], first: number, at: number, ahead: number, repeat: Repeat } | { session: number, follow: Wanted[], after: number } | { session: number, repeat: Repeat } | { quit: true } | { reel: MessagePort, rate: number } | { reel: null }} Ask
  * `waits`: the disk went, and it will go on if it comes back soon; `lost`: it did not.
  * @typedef {{ session: number, rate?: number, begin?: number, start?: { at: number, index: number, seconds: number }, broken?: string, index?: number, waits?: true, lost?: true, over?: true, redo?: true }} Told
  */
@@ -24,6 +26,8 @@ let ahead = 12
 /** @type {{ port: MessagePort, rate: number } | null} */
 let reel = null
 let played = 0
+/** @type {Repeat} */
+let repeat = 'off'
 let scratched = false
 /** Woken each time something arrives. @type {Set<() => void>} */
 const waiting = new Set()
@@ -88,12 +92,14 @@ async function openFile(id) {
 
 /** Changes what is past a track of the run of now, or says that it is too late for that. @type {((line: Wanted[], after: number) => void) | null} */
 let change = null
+/** The same for a change of repeat: says so when it is too late for it. @type {(() => void) | null} */
+let again = null
 
 /** @typedef {{ index: number, at: number, end: number, first: number, last: number, rate: number }} Span
  * at/end are on the reel. first/last are in the original file, excluding cue neighbours. */
 
-/** @param {Wanted[]} tracks @param {number} first @param {number} at @param {number} mine */
-async function run(tracks, first, at, mine) {
+/** @param {Wanted[]} tracks @param {number} first @param {number} at @param {number} mine @param {Set<number>} [bad] the tracks that could not be read */
+async function run(tracks, first, at, mine, bad = new Set()) {
   const active = () => mine === session
   // Keep only nearby file readers, including their packet indexes and cached headers.
   /** @type {Map<number, import('../sounds/bytes.js').Sound>} */
@@ -113,9 +119,21 @@ async function run(tracks, first, at, mine) {
   let hz = 0
   /** The furthest track that was looked at: past it, the line can still be another. */
   let looked = first
+  /** Where on the tape the last track that was looked for, going on, was to begin. */
+  let reached = 0
+  /** What is past the track that sounds was looked for. */
+  const taken = () => reached > (spans.findLast((s) => s.at <= played)?.at ?? 0)
+  /** The track next to this one on the tape. One that cannot be read is not repeated. @param {number} from @param {1 | -1} direction */
+  const step = (from, direction) => {
+    if (repeat === 'song' && !bad.has(from)) return from
+    return repeat === 'disc' ? (from + direction + tracks.length) % tracks.length : from + direction
+  }
   /** @param {number} index @param {number} boundary @param {1 | -1} direction */
   async function neighbour(index, boundary, direction) {
-    for (let i = index; active() && i >= 0 && i < tracks.length; i += direction) {
+    if (direction === 1) reached = Math.max(reached, boundary)
+    // No more tries than there are tracks: a disc that comes round and has none to be read ends.
+    for (let i = index, tries = tracks.length; active() && i >= 0 && i < tracks.length && tries > 0; i = step(i, direction), tries--) {
+      if (repeat !== 'off' && bad.has(i)) continue
       looked = Math.max(looked, i)
       try {
         const sound = await source(i)
@@ -129,6 +147,7 @@ async function run(tracks, first, at, mine) {
         return { index: i, at, end: at + length, first, last, rate }
       } catch (error) {
         if (!(error instanceof Error) || error.message === 'away') throw error
+        bad.add(i)
         if (active()) tell({ session: mine, broken: error.message, index: i })
       }
     }
@@ -158,8 +177,11 @@ async function run(tracks, first, at, mine) {
   let beginning = false
   let ending = false
   change = (line, after) => {
-    if (ending || looked > after) return tell({ session: mine, redo: true })
+    if (ending || looked > after || taken()) return tell({ session: mine, redo: true })
     tracks.splice(after + 1, tracks.length, ...line.slice(after + 1))
+  }
+  again = () => {
+    if (ending || taken()) tell({ session: mine, redo: true })
   }
   /** @type {ReturnType<typeof blocks> | null} */
   let stream = null
@@ -181,7 +203,7 @@ async function run(tracks, first, at, mine) {
       let span = spans.find((s) => s.at <= frame && frame < s.end)
       if (!span) {
         const edge = back ? spans[0] : spans[spans.length - 1]
-        const next = await neighbour(edge.index + (back ? -1 : 1), back ? low : high, back ? -1 : 1)
+        const next = await neighbour(step(edge.index, back ? -1 : 1), back ? low : high, back ? -1 : 1)
         if (!active()) return
         if (!next) {
           if (back) beginning = true
@@ -202,7 +224,7 @@ async function run(tracks, first, at, mine) {
         if (needPast) continue
         while (active() && !scratched && played < high) await beat()
         if (!active()) return
-        if (!scratched) return run(tracks, span.index, 0, mine)
+        if (!scratched) return run(tracks, span.index, 0, mine, bad)
       }
 
       const start = back ? Math.max(span.at, low - chunk) : high
@@ -235,6 +257,7 @@ async function run(tracks, first, at, mine) {
           await stream?.return()
           stream = null
           span.end = high
+          bad.add(span.index)
         }
         continue
       }
@@ -284,7 +307,8 @@ addEventListener('message', (/** @type {MessageEvent<Ask>} */ { data }) => {
     // Before it has anything on the tape there is nothing to change: it is asked to start again.
     if (data.session === session) change ? change(data.follow, data.after) : tell({ session, redo: true })
   } else if ('run' in data) {
-    change = null
+    change = again = null
+    repeat = data.repeat
     session = data.run
     ahead = data.ahead
     scratched = false
@@ -297,6 +321,9 @@ addEventListener('message', (/** @type {MessageEvent<Ask>} */ { data }) => {
         }
       }
     })
+  } else if ('repeat' in data) {
+    repeat = data.repeat
+    if (data.session === session) again ? again() : tell({ session, redo: true })
   } else session = -1
   wake()
 })

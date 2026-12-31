@@ -13,6 +13,7 @@ import { directPlayer } from './direct.js'
  *   cancelFill?: () => void,
  *   queueAll?: (on: boolean) => void,
  *   follow?: (songs: import('./direct.js').Song[], index: number) => void,
+ *   loop?: (to: import('../shuffle.js').Repeat) => void,
  *   pause: () => Promise<void>,
  *   resume: () => Promise<void>,
  *   skip: (by: 1 | -1) => Promise<void>,
@@ -30,6 +31,7 @@ import { directPlayer } from './direct.js'
  * }} Player `play` goes through the album in order, from the track named to the end; with `order`, along the line it makes of
  *   the album's songs that can sound, and `asked`, the one named. `songs`, `line` and `follow` are what shuffling needs, and
  *   not every player has them: `line` is what is being gone along, and `follow` changes it around the song that sounds, which goes on;
+ *   `loop`: what comes round again when it ends, the line or the song; `skip` goes by one all the same, and round the ends of a line that repeats;
  *   `level` goes from 0 to 1 as the ear hears it; `position` and `seek` are seconds of the track that sounds;
  *   `ready`: the disc that plays can be reached by a hand, or no longer; `grab`, `turn` and `release` are that hand, and `still` lets it go without throwing it, and `rate` is how fast the hand went, see docs/scratch.md;
  *   in a position, `tapeAt` is seconds that go on from song to song, for the disc's picture, and `session` is another after a jump: then the hand has lost the disc;

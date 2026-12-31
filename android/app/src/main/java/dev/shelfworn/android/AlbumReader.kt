@@ -9,8 +9,9 @@ import kotlin.math.min
  * Keeps the music around the disc decoded, both ways and through the whole disc, as if all its songs were one tape: what
  * comes next follows on by itself, and what came before is read a piece at a time and joined where the two sound the same.
  * Where a song ends the next one begins, with no hole. A song that cannot be read is left out, as the player does.
+ * `alone`: the song repeats, so the tape ends where it does, both ways, and no hand takes it to another.
  */
-class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private val open: (Song, Int?) -> Source) : Thread("disc reader") {
+class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private val open: (Song, Int?) -> Source, val alone: Boolean = false) : Thread("disc reader") {
     /** Seconds of a song. */
     class Place(val index: Int, val seconds: Double)
     /** A song on the tape: the frame its own second 0 is, and those where it begins and ends as far as it is known. */
@@ -59,8 +60,8 @@ class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private va
     /** Seconds a place in this song may be off. */
     fun doubt(index: Int) = (ahead?.takeIf { it.index == index } ?: behind?.takeIf { it.index == index })?.source?.doubt ?: 0.5
 
-    private fun after(index: Int): Int? = (index + 1 until songs.size).firstOrNull { it !in bad }
-    private fun before(index: Int): Int? = (index - 1 downTo 0).firstOrNull { it !in bad }
+    private fun after(index: Int): Int? = if (alone) null else (index + 1 until songs.size).firstOrNull { it !in bad }
+    private fun before(index: Int): Int? = if (alone) null else (index - 1 downTo 0).firstOrNull { it !in bad }
     private fun ended(music: PcmWindow) = parts.lastOrNull()?.let { music.to >= it.to && after(it.index) == null } ?: false
     private fun begun(music: PcmWindow) = parts.firstOrNull()?.let { music.from <= it.from && before(it.index) == null } ?: false
 

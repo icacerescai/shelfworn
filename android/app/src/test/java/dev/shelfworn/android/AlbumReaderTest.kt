@@ -158,6 +158,20 @@ class AlbumReaderTest {
             assertEquals(2, disc.where().index)
         } finally { disc.reader.close() }
     }
+    @Test fun aSongThatRepeatsIsAllThereIsOfTheDisc() {
+        val reader = AlbumReader(songs, 1, 1.0, files(), alone = true).apply { start() }
+        try {
+            waitUntil("its end is found") { reader.failed || reader.left(0) != Long.MAX_VALUE }
+            assertFalse(reader.failed)
+            val start = reader.frame(1, 0.0)!!.toLong()
+            assertEquals(3.5, reader.left(start).toDouble() / reader.window!!.rate, 0.1)
+            assertNull("the one after is not on the tape", reader.frame(2, 0.0))
+            assertNull("nor the one before", reader.frame(0, 0.0))
+            // The player goes to another: it is read from there.
+            reader.follow(3, 2.0)
+            waitUntil("another song") { reader.frame(3, 2.0)?.let { reader.ready(it.toLong()) } == true }
+        } finally { reader.close() }
+    }
     @Test fun followsThePlayerElsewhereAndKeepsWhatItHas() {
         val reader = AlbumReader(songs, 0, 1.0, files()).apply { start() }
         try {

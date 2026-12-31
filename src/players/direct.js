@@ -29,6 +29,8 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
   let level = 1
   const loudness = () => level ** 3 // the ear hears ratios, not amounts
   let session = 0
+  /** @type {import('../shuffle.js').Repeat} */
+  let repeat = 'off'
   /** @type {Tape | null} */
   let tape = null
   /** Where the track that sounds starts on the tape, and which one it is. @param {Tape} t */
@@ -173,7 +175,7 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     tape = { tracks, first, at, starts: [], played: 0, hz: 0, rate: 1, scratching: false, sounding: goesOn, paused }
     tell()
     await fade(0)
-    if (mine === session) ask({ run: mine, tracks: wanted(tracks), first, at, ahead: far ? 30 : 12 })
+    if (mine === session) ask({ run: mine, tracks: wanted(tracks), first, at, ahead: far ? 30 : 12, repeat })
   }
 
   /** A disc's songs, or null when they cannot be asked for. @param {string} albumId @returns {Promise<Song[] | null>} */
@@ -256,6 +258,10 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
         ask({ session, follow: wanted(line), after: now })
       } else void run(line, index, position()?.at, tape.paused)
     },
+    loop(to) {
+      repeat = to
+      ask({ session, repeat })
+    },
     pause,
     async resume() {
       if (!tape?.paused) return
@@ -272,7 +278,9 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
       const now = current(tape)
       // Back goes to the start of this track first, as on any player.
       const restart = by < 0 && played - now.at > 3 * tape.hz
-      const next = Math.max(0, restart ? now.index : now.index + by)
+      const to = restart ? now.index : now.index + by
+      // A disc that repeats has no ends: on from the last is the first, and back from the first is the last.
+      const next = repeat === 'disc' ? (to + tracks.length) % tracks.length : Math.max(0, to)
       if (next < tracks.length) void run(tracks, next)
     },
     volume(to) {

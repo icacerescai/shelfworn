@@ -7,6 +7,12 @@ export const MODES = ['off', 'disc', 'all']
 /** @param {string | null | undefined} kept @returns {Mode} */
 export const modeFrom = (kept) => MODES.find((m) => m === kept) ?? 'off'
 
+/** @typedef {'off' | 'disc' | 'song'} Repeat what comes round again when it ends: nothing, the disc in the player, or the song */
+/** @type {Repeat[]} */
+export const REPEATS = ['off', 'disc', 'song']
+/** @param {string | null | undefined} kept @returns {Repeat} */
+export const repeatFrom = (kept) => REPEATS.find((r) => r === kept) ?? 'off'
+
 /** @template T @param {T[]} items @param {() => number} [random] @returns {T[]} the same, in another order */
 export function shuffled(items, random = Math.random) {
   const out = [...items]

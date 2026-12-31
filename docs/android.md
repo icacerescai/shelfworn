@@ -73,6 +73,7 @@ JSON text, through `WebViewCompat.addWebMessageListener` with the name `android`
 | `line` | other songs before and after the one that sounds, which goes on untouched; `tracks[index]` has to be it. Shuffled, the songs are of several discs, each says its own, and the page sends a part of the whole order and more before it runs out |
 | `extend` | adds up to 40 songs at a named edge of the line, only if that edge and the line are still there; the song sounding is untouched |
 | `cancelLine` | cancels pending line changes before a new play or shuffle order |
+| `repeat` | what comes round again: `mode` is `off`, `disc` (the whole line, the player's repeat all) or `song` (repeat one, and the disc in the hand then ends where the song does). `skip` goes by one all the same |
 | `artwork` | the cover of a disc, for the notification of each of its songs that Android holds: a JPEG in base64 of 512 pixels at most; it is left out if it holds none |
 | `pause`, `resume` | |
 | `theme` | the theme that was chosen, `system`, `light` or `dark`: the bars and what is behind the page follow it, and so does the picture of the next start from Android 12 on. One that was just installed begins as `light`. Before Android 12 there is no picture, as it could not know the theme |

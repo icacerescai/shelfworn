@@ -46,6 +46,9 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
     return -1
   }
   let all = false
+  /** @type {import('../../src/shuffle.js').Repeat} */
+  let repeat = 'off'
+  const repeats = () => tell('repeat', { mode: repeat }).catch(() => {})
   let generation = 0
   let suspended = false
   let needsHold = false
@@ -238,6 +241,8 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
       try {
         const paused = wanted.held
         const first = next.songs[next.index]
+        // A service that Android has just started again does not know it.
+        void repeats()
         await tell('play', {
           album: { id: first.albumId, title: first.album, artist: first.artist }, index: next.index - next.from, at: 0, paused,
           tracks: next.songs.slice(next.from, next.end).map(wire)
@@ -265,6 +270,10 @@ export function createPlayer(_kind, { changed, waits, heard, trouble }) {
       cancelFill()
       line = around(/** @type {Track[]} */ (songs), index)
       void hold().catch(() => {})
+    },
+    loop(to) {
+      repeat = to
+      void repeats()
     },
     pause: () => press(true),
     resume: () => press(false),

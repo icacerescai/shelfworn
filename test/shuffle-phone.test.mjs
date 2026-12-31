@@ -88,6 +88,13 @@ test('Android fills its line in pieces, and cancels obsolete pieces', async () =
     assert.equal(asked.length, beforeRestart, 'reopening the page changes nothing in Android')
     assert.equal(queue.length, 99)
 
+    // What repeats is Android's to do, and it is told again with each order to play: its service may have started anew.
+    player.loop?.('disc')
+    await player.play('a')
+    await settle()
+    assert.deepEqual(asked.slice(beforeRestart).filter((o) => o.do === 'repeat').map((o) => o.mode), ['disc', 'disc'])
+    player.loop?.('off')
+
     // A refused piece is retried after the next song.
     refuse = true
     await player.play('a')
