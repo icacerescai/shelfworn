@@ -117,7 +117,9 @@ for (const [way, width, height, scale] of /** @type {[string, number, number, nu
         const there = many ? '' : await page.evaluate((selector) => {
           const first = selector.split(' ')[0]
           const e = document.querySelector(first)
-          return JSON.stringify({ found: document.querySelectorAll(selector).length, first, open: e?.hasAttribute('open'), classes: document.body.className, inside: document.querySelector('#settings .set-own.pad')?.innerHTML.slice(0, 300) ?? null })
+          let by = document.querySelector(selector)
+          while (by && !(/** @type {HTMLElement} */ (by).hidden || getComputedStyle(by).display === 'none' || getComputedStyle(by).visibility === 'hidden')) by = by.parentElement
+          return JSON.stringify({ found: document.querySelectorAll(selector).length, first, open: e?.hasAttribute('open'), at: /** @type {any} */ (window).cds.settings?.at?.(), hiddenBy: by && `${by.tagName} ${by.className} ${by.getAttribute('data-place') ?? by.id}`, classes: document.body.className })
         }, selector)
         assert.ok(many, `${way} ${scale} ${theme}: there is no ${selector} in ${where}: ${there}`)
         for (let i = 0; i < many; i++) {
