@@ -10,6 +10,7 @@ import { bringing, FARTHEST, farthestIn, heavier, remembered, seenBy, settled, s
 import { byUse, groups, orderFor, orderSays, ordersFor, placeOncePerGroup } from './order.js'
 import { createListening, createReading, createUses, wornFrom } from './uses.js'
 import { askForget, createForget } from './forget.js'
+import { createResume } from './resume.js'
 import { createKeep, wholeShelf } from './reader/keep.js'
 import { TASTES } from './reader/light.js'
 import { createTaste } from './reader/taste.js'
@@ -84,6 +85,10 @@ signature?.says(words.comics_opening)
 /** Lifts the signature, and waits until it has gone: what is to be decided or said is not shown over it. */
 async function uncovered() {
   signature?.ready()
+  await lifted()
+}
+/** Waits until the signature has gone, whenever it is lifted. */
+async function lifted() {
   await signature?.over
   const intro = document.getElementById('signature')
   if (intro) await Promise.all(intro.getAnimations().map((animation) => animation.finished.catch(() => {})))
@@ -141,10 +146,11 @@ if (!albums.length && !toldComics?.volumes) {
 }
 const missingNames = new Map(albums.map((album) => [album.id, { title: !album.title, artist: !album.artist }]))
 for (const album of albums) Object.assign(album, { title: album.title || words.loose, artist: album.artist || words.unknown_artist })
-/** What is remembered from one day to the next: the volume and the language. @param {string} key @param {string} [value] */
+/** What is remembered from one day to the next: the volume and the language. @param {string} key @param {string | null} [value] null takes it away */
 function remember(key, value) {
   try {
-    if (value !== undefined) localStorage.setItem(key, value)
+    if (value === null) localStorage.removeItem(key)
+    else if (value !== undefined) localStorage.setItem(key, value)
     return localStorage.getItem(key)
   } catch {
     return null // a browser that keeps nothing
@@ -186,6 +192,8 @@ const wear = createWear({ override: query.has('wear') ? Number(query.get('wear')
 /** When each disc and volume was last used, and how much: src/uses.js. */
 let comicsDirty = false
 const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (!use || id.startsWith('comic:')) comicsDirty = true } })
+/** Where the music was left, to go on from there the next time: src/resume.js. */
+const resume = createResume({ read: () => remember('resume'), write: (record) => void remember('resume', record) })
 /** Which book is open, for when the system ends the page under it: only where that can be told. */
 const reopen = config.returned === undefined ? null : createReopen({ returned: config.returned, read: () => remember('reading'), write: (what) => void remember('reading', what) })
 if (collection !== 'music') await bringComics(toldComics?.shelf ?? [])
@@ -215,7 +223,8 @@ const notices = createNotices((notice) => {
   }
   note.classList.toggle('on', Boolean(notice))
   note.classList.toggle('wrong', notice?.kind === 'wrong')
-  $('note-close').hidden = notice?.kind !== 'wrong'
+  note.classList.toggle('offer', notice?.kind === 'offer')
+  $('note-close').hidden = notice?.kind !== 'wrong' && notice?.kind !== 'offer'
   // It keeps its place while the notice fades, as the words do.
   if (notice) {
     $('note-act').hidden = !notice.remedy
@@ -241,7 +250,7 @@ function placeSaid() {
 }
 new MutationObserver(placeSaid).observe(document.body, { subtree: true, attributeFilter: ['open'] })
 $('note-close').append(icon('close'))
-$('note-close').addEventListener('click', () => void notices.close())
+$('note-close').addEventListener('click', () => void notices.close(true))
 /** Without the card there is nothing but black: it is said, and stays said. */
 const noCard = () => {
   document.body.classList.remove('bare')
@@ -2524,6 +2533,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
   },
   waits() {
     const coming = player.coming?.()
+    if (coming) notices.withdraw()
     songWaits.wait(Boolean(coming && !coming.held))
     comics?.sings()
     controls()
@@ -2539,7 +2549,9 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     const was = now.albumId
     if (began) for (const what of OVER_WHEN_IT_SOUNDS) notices.gone(`player ${what}`)
     Object.assign(now, { playing, albumId, trackId })
+    if (albumId) notices.withdraw()
     tally()
+    noteLeft()
     const album = albums.find((a) => a.id === albumId)
     if (album && isDouble(album) && trackId && !trackDisc.has(trackId)) void learnDiscs(album.id)
     if (album && was && was !== album.id && player.shuffle() !== 'off') matchDisc(was, album)
@@ -4477,12 +4489,13 @@ const pagesRead = createReading(uses)
 function forgetUses(/** @type {number | undefined} */ until = undefined) {
   listening.forget()
   pagesRead.forget()
+  notices.withdraw() // what is offered is of what is deleted
   const gone = uses.forget(until)
   if (gone) wake()
-  return gone
+  return gone + resume.forget(until)
 }
-const forgetting = createForget({ keep: readerKeep, forget: forgetUses, empty: () => (remember('uses') ?? '[]') === '[]' })
-void forgetting.start()
+const forgetting = createForget({ keep: readerKeep, forget: forgetUses, empty: () => (remember('uses') ?? '[]') === '[]' && !resume.left() })
+const forgotten = forgetting.start()
 // Another tab of the same shelf forgot it: this one would write its own back.
 addEventListener('storage', ({ key, newValue }) => { if (key === null || (key === 'uses' && (newValue ?? '[]') === '[]')) forgetUses() })
 let tallying = 0
@@ -4502,6 +4515,43 @@ function tally(leaving = false) {
   tallied = every
   if (every) tallying = window.setInterval(tally, every)
 }
+let noting = 0
+/** Tells where the music is, to be kept, and goes on telling while it sounds. */
+function noteLeft(atOnce = false) {
+  // A player that cannot say a disc's songs cannot go on with one either: AIMP, and the website's samples.
+  if (!player.songs) return
+  const { albumId: album, trackId: track, playing } = now
+  const place = album && track ? player.position() : null
+  const line = player.line?.()
+  // The song the disc began with has none of its disc before it in the line.
+  resume.hear(album && track && place ? { album, track, at: place.at, of: place.of, playing, first: !line?.songs.slice(0, line.index).some((song) => song.albumId === album) } : null, atOnce)
+  if (playing) noting ||= window.setInterval(noteLeft, 1000)
+  else {
+    clearInterval(noting)
+    noting = 0
+  }
+}
+/** The disc that was left halfway, offered over the shelf: only with its song known to be there, and nothing loaded. */
+async function offerResume() {
+  await forgotten // what was deleted just before the app was closed may still be there until this
+  const left = resume.left()
+  const album = left && albums.find((a) => a.id === left.album)
+  if (!left || !album || !player.songs) return
+  const song = (await player.songs(left.album).catch(() => null))?.find((s) => s.id === left.track)
+  if (!song || song.trouble) return
+  // A telephone's list has looked at each file. A server's says what was read of them: the first byte says whether this one is still there.
+  if (output !== 'android' && !(await fetch(`/api/audio/${left.track}`, { headers: { range: 'bytes=0-0' } }).then((res) => res.ok, () => false))) return
+  // Meanwhile something was asked for, or the record was deleted.
+  if (now.albumId || player.coming?.() || resume.left()?.when !== left.when) return
+  notices.offer(() => `${song.title} · ${album.artist}`, {
+    says: () => words.resume,
+    act() {
+      notices.withdraw()
+      touches.did('play')
+      void player.play(left.album, left.track, undefined, left.at)
+    }
+  }, () => void resume.forget())
+}
 /** By use, the row is put in order again as the person comes back to it, and never while a hand is on it. */
 function reorder() {
   if (!byUse(rows.by())) { comicsDirty = false; return }
@@ -4516,9 +4566,13 @@ function reorder() {
 }
 document.addEventListener('visibilitychange', () => {
   tally(document.hidden)
+  noteLeft(document.hidden)
   if (!document.hidden) reorder()
 })
-addEventListener('pagehide', () => tally(true))
+addEventListener('pagehide', () => {
+  tally(true)
+  noteLeft(true)
+})
 tally() // the page can start with the music on
 
 $('fresh').addEventListener('click', () => location.reload())
@@ -4721,6 +4775,7 @@ void signature?.over.then(() => {
   void bringTouches()
 })
 reached('can be seen')
+void lifted().then(offerResume)
 await Promise.race([worn, new Promise((resolve) => setTimeout(resolve, 1500))])
 signature?.ready(Promise.all([measuring, dressed()]))
 lookBack()
