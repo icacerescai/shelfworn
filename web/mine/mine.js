@@ -1,5 +1,6 @@
 // The page around the app: it asks for a folder, keeps it open, and shows each cover as it is read. Then the app itself comes.
 import { ask } from '../../android/web/calls.js'
+import { FIRST, forgetOldCrate } from '../app/first-view.js'
 import { choosesFolders } from './folders.js'
 import { MINE } from './says.js'
 
@@ -147,6 +148,17 @@ const names = (/** @type {{ path: string }[]} */ roots) => roots.map((r) => r.pa
 const show = (/** @type {boolean} */ on, /** @type {string[]} */ ...ids) => { for (const id of ids) $(id).hidden = !on }
 /** Whether a folder can be dropped now. */
 let dropsWelcome = true
+/** On a telephone there is seldom a folder to choose. */
+const touch = matchMedia('(pointer: coarse)').matches
+const row = (/** @type {string} */ id) => /** @type {HTMLElement} */ ($(id).parentElement)
+/** Puts the strong one of the two, and where it goes: the sample shelf goes before the folder, or after what is of it. @param {boolean} strong @param {boolean} back */
+function sample(strong, back) {
+  $('sample').classList.toggle('plain', !strong)
+  $('main').classList.toggle('plain', strong)
+  if (strong) row('main').before(row('sample'))
+  else (back ? row('second') : $('drop')).after(row('sample')) // the hint is a row by itself
+}
+if (touch) sample(true, false) // at once, before anything is read: that is how most arrive
 /** The start page, for somebody new or for who comes back; and what happened, if something did. */
 function start(why = '') {
   const back = shelf.roots.length > 0
@@ -157,12 +169,10 @@ function start(why = '') {
   $('main').textContent = back ? fill(byHand ? t.again : t.open, what) : t.choose
   $('main').removeAttribute('disabled') // its words were there before this could answer to it
   $('main').onclick = () => void begin(back && !byHand ? () => reopen(true) : choose)
-  $('drop').textContent = picker || byFolder ? (matchMedia('(pointer: coarse)').matches ? '' : t.drop) : t.many
-  const sample = !back && matchMedia('(pointer: coarse)').matches
-  show(true, 'lead', 'main', 'drop', 'ways')
+  $('drop').textContent = picker || byFolder ? (touch ? '' : t.drop) : t.many
+  show(true, 'lead', 'main', 'drop', 'sample', 'ways')
   show(back, 'second')
-  show(sample, 'sample')
-  show(!sample, 'made')
+  sample(touch && !back, back)
   show(false, 'reading')
   dropsWelcome = true
   $('wall').replaceChildren(...shelf.covers.map((blob) => Object.assign(new Image(), { src: URL.createObjectURL(blob) })))
@@ -172,8 +182,8 @@ function start(why = '') {
 function stop(why) {
   start()
   dropsWelcome = false
-  show(false, 'lead', 'main', 'second', 'drop', 'sample')
-  show(true, 'made')
+  show(false, 'lead', 'main', 'second', 'drop')
+  sample(true, false) // with nothing to choose, it is what there is to press
   $('cannot').textContent = why
   show(true, 'cannot')
 }
@@ -218,7 +228,8 @@ async function shelve(roots) {
   // The made-up shelf keeps its own under the same name, and that says nothing of this one.
   if (first) localStorage.setItem('collection', first.music && first.comics ? 'all' : first.comics ? 'comics' : 'music')
   if (!localStorage.getItem('language')) localStorage.setItem('language', lang)
-  if (!localStorage.getItem('view')) localStorage.setItem('view', 'floor') // the showiest one, the first time
+  forgetOldCrate()
+  if (!localStorage.getItem('view')) localStorage.setItem('view', FIRST) // the showiest one, the first time
   sessionStorage.setItem('signed', '1') // the covers were what there was to see while it loads
   void navigator.storage?.persist?.().catch(() => {})
   mark('app asked for')
@@ -316,12 +327,6 @@ async function lacks() {
 const lack = await lacks()
 if (lack) stop(t[lack])
 else start()
-// With nothing to choose here, the made-up shelf is what there is to press.
-if (lack === 'nofolder') {
-  $('sample').classList.remove('plain')
-  show(true, 'sample')
-  show(false, 'made')
-}
 $('second').onclick = () => void begin(choose)
 $('language').addEventListener('click', () => localStorage.setItem('language', $('language').lang))
 let over = 0

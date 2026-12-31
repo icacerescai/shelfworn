@@ -8,17 +8,18 @@ html, body { height: 100%; margin: 0; background: var(--page); }
 body { display: grid; color: var(--cream); font: 400 1rem/1.5 var(--letters); overflow: hidden; }
 main { position: relative; z-index: 1; place-self: center; width: min(34rem, 100vw - 1.5rem); max-height: calc(100dvh - max(0.75rem, env(safe-area-inset-top)) - max(0.75rem, env(safe-area-inset-bottom))); overflow: auto; padding: 2rem 1.5rem 1rem; text-align: center; border-radius: var(--sheet); background: var(--flat); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 main p { margin: 0.5rem 0; text-wrap: balance; }
-main p:has(#main) { margin: 1.5rem 0 0.75rem; }
+main p:has(> :is(#main, #sample, #second)) { margin: 0.75rem 0; }
+main #reading + p { margin-top: 1.5rem; }
 #logo { width: 3rem; height: 3rem; }
 h1 { margin: 0.5rem 0 0; font-size: clamp(1.4rem, 5vw, 1.75rem); font-weight: 640; line-height: 1.2; letter-spacing: -0.014em; text-wrap: balance; }
 #says:empty, #drop:empty { display: none; }
 #drop { color: var(--ash-flat); }
 button { min-height: max(2.75rem, var(--hit)); padding: 0.5rem 1.5rem; border: 0; border-radius: var(--pill); font: inherit; cursor: pointer; }
-#main { --lean: 0deg; color: var(--night); background: var(--cream); font-size: 1.25rem; font-weight: 640; }
+#main, #sample { --lean: 0deg; color: var(--night); background: var(--cream); font-size: clamp(1.0625rem, 4.8vw, 1.25rem); font-weight: 640; }
 #main:disabled { opacity: 0.5; cursor: progress; }
-#sample { display: inline-flex; align-items: center; min-height: max(2.75rem, var(--hit)); padding: 0.5rem 1.5rem; border-radius: var(--pill); color: var(--night); background: var(--cream); font-size: 1.25rem; font-weight: 640; text-decoration: none; }
-#sample.plain { color: var(--cream); background: none; font-size: 1rem; }
-main p:has(#sample[hidden]) { margin: 0; }
+#sample { display: inline-flex; align-items: center; min-height: max(2.75rem, var(--hit)); padding: 0.5rem 1.25rem; border-radius: var(--pill); text-decoration: none; }
+#main.plain, #sample.plain { color: var(--cream); background: none; font-size: 1.0625rem; font-weight: 600; }
+main p:has(> [hidden]:is(#main, #sample, #second)) { margin: 0; }
 button:not(:disabled):active { scale: 0.97; }
 .plain { color: var(--cream); background: none; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); font-weight: 540; }
 .plain:hover { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.5); }
