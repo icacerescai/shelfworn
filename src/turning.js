@@ -9,6 +9,8 @@ import { come, PACE } from './spring.js'
 
 /** Neither over nor under: its top and its bottom are seen, and it is never upside down. */
 const STEEP = 1.35
+/** How it comes to its front as its lid opens: ahead of it, as a volume does of its cover, or from behind the lid would swing past the eye and out of the window. */
+const FRONT = PACE.lid * 1.6
 /** From here the lid is as good as down, and who takes the case has it in the hand. */
 const DOWN = 0.1
 
@@ -29,11 +31,11 @@ export function stepTurn(c, dt, { held, still }) {
   if (c.opening) c.settles = true
   let moves = false
   if (!turns(c)) {
-    // The lid and the case are one movement, at one pace, and by the short way: whole turns are not undone.
+    // The lid and the case are one movement, by the short way: whole turns are not undone.
     c.yaw -= Math.PI * 2 * Math.round(c.yaw / (Math.PI * 2))
     moves = c.yaw !== 0 || c.pitch !== 0
-    ;[c.yaw, c.dyaw] = still ? [0, 0] : come(c.yaw, c.dyaw, 0, dt, PACE.lid)
-    ;[c.pitch, c.dpitch] = still ? [0, 0] : come(c.pitch, c.dpitch, 0, dt, PACE.lid)
+    ;[c.yaw, c.dyaw] = still ? [0, 0] : come(c.yaw, c.dyaw, 0, dt, FRONT)
+    ;[c.pitch, c.dpitch] = still ? [0, 0] : come(c.pitch, c.dpitch, 0, dt, FRONT)
     if (!c.opening && c.open < DOWN && !c.yaw && !c.pitch) c.settles = false
   } else if (!still && !held && Math.abs(c.dyaw) + Math.abs(c.dpitch) > 0.002) {
     c.yaw += c.dyaw * dt

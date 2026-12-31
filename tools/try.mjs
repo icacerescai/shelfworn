@@ -26,7 +26,7 @@ const wait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(r
 const look = () => page.evaluate(() => {
   const { state, now, discOf } = /** @type {any} */ (window).cds
   const c = state.chosen
-  return { view: state.view, goal: state.goal, scroll: state.scroll, now: { ...now }, chosen: c && { id: c.album.id, open: c.open, yaw: c.yaw, ...discOf(c.album.id) } }
+  return { view: state.view, goal: state.goal, scroll: state.scroll, now: { ...now }, chosen: c && { id: c.album.id, open: c.open, yaw: c.yaw, pitch: c.pitch, ...discOf(c.album.id) } }
 })
 const picture = async (/** @type {string} */ name) => void (values.shots && await page.screenshot({ path: `shots/try-${name}.png` }))
 /** Asks until it is so, and gives the last answer. @template T @param {() => Promise<T>} what @param {(now: T) => unknown} good @param {string} name @returns {Promise<T>} */
@@ -363,25 +363,39 @@ try {
   await page.keyboard.up('Control')
   await rest()
   const looked = () => page.evaluate(() => /** @type {any} */ (window).cds.stage.lookedAt(/** @type {any} */ (window).cds.placed()[0]))
-  const was = await looked()
+  let was = await looked()
   // By the case: on the disc, a hand turns the disc.
-  const grip = await page.evaluate(() => {
+  const gripped = () => page.evaluate(() => {
     const { stage, placed } = /** @type {any} */ (window).cds
     for (let y = innerHeight * 0.4; y < innerHeight * 0.95; y += 10) for (let x = innerWidth * 0.1; x < innerWidth * 0.6; x += 10) {
       if (stage.pick(placed(), x, y) === 0 && !stage.onDisc(placed()[0], x, y)) return { x, y }
     }
     throw new Error('there is only disc')
   })
-  await page.mouse.move(grip.x, grip.y)
-  await page.mouse.down()
-  await page.mouse.move(grip.x + 200, grip.y + 10, { steps: 8 })
-  await page.mouse.up()
-  await rest()
+  const dragCase = async () => {
+    const grip = await gripped()
+    await page.mouse.move(grip.x, grip.y)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 200, grip.y + 10, { steps: 8 })
+    await page.mouse.up()
+    await rest()
+  }
+  await dragCase()
+  b = await both()
+  assert.deepEqual([b.case, b.open], [[0, 0, 0, 0], 1], 'closer too, a drag leaves an open case as it is')
+  assert.deepEqual(await looked(), was)
+  const lid = async () => { await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid()); await rest() }
+  await lid()
+  was = await looked()
+  await dragCase()
   const is = await looked()
   b = await both()
   assert.ok(Math.abs(b.case[0]) > 0.3, 'it turned')
   assert.ok(Math.hypot(is[0] - was[0], is[1] - was[1]) < 0.4, `what was in the middle still is: ${was} and ${is}`)
-  step('closer, a drag turns the case about what is being looked at')
+  await lid()
+  b = await both()
+  assert.deepEqual([b.case, b.open], [[0, 0, 0, 0], 1], 'opened closer, it comes to its front')
+  step('closer, a drag turns a shut case about what is being looked at, and an open one stays')
   await page.keyboard.press('Escape')
   await rest()
   b = await both()
