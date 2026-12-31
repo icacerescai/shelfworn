@@ -66,7 +66,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--page);
 #media[hidden], body:has(#views[hidden]) #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
 button { font: inherit; letter-spacing: inherit; color: var(--ash); background: none; border: 0; border-radius: var(--pill); padding: 0.5em 1em; cursor: pointer; transition: color 0.2s, background-color var(--comes), filter var(--comes), box-shadow var(--comes), scale var(--press) var(--quick); }
 button:hover { color: var(--cream); }
-button:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+button:focus-visible, .bar input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.bar input { border-radius: var(--pill); }
 button:not([disabled]):active { scale: 0.97; }
 :is(#views, #media) button { flex: none; position: relative; padding: 1em 0.75em; font-weight: 540; outline-offset: -3px; }
 /* The one that comes makes its own room: the others move over, and do not jump. */

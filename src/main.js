@@ -2806,7 +2806,7 @@ const onControl = (/** @type {EventTarget | null} */ e) => e instanceof Element 
 /** What moved last: a mouse stays on what it is on, a finger does not. @type {'mouse' | 'touch' | 'out'} */
 let pointer = 'out'
 const hud = createHud({
-  held: () => (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || keyboard.used || keyboard.here || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, #place:focus-visible') !== null,
+  held: () => (pointer === 'mouse' && document.querySelector(CONTROLS.replace(/(#[\w-]+)/g, '$1:hover')) !== null) || hand.down || keyboard.used || keyboard.here || document.querySelector('dialog[open]') !== null || document.querySelector('button:focus-visible, .bar input:focus-visible') !== null,
   changed(shown) {
     const { classList } = document.body
     classList.toggle('quiet', !shown)
