@@ -72,9 +72,11 @@ export function write(language, support, artists) {
     const key = /** @type {keyof typeof says} */ (/** @type {HTMLElement} */ (e).dataset.say)
     e.textContent = says[key].replace('{artists}', named)
   }
-  $('other').setAttribute('lang', language === 'en' ? 'es' : 'en')
+  // The circle says which language this is, and its whole name to who does not see it.
+  $('other').setAttribute('lang', language)
+  $('other').setAttribute('aria-label', says.language_name)
   // A person's own shelf has an address for each language, and here the language can change without going anywhere.
-  for (const a of document.querySelectorAll('[data-say^="own_shelf"]')) a.setAttribute('href', language === 'en' ? '/mine/' : '/es/mine/')
+  for (const a of document.querySelectorAll('a[data-shelf]')) a.setAttribute('href', language === 'en' ? '/mine/' : '/es/mine/')
   $('tabs').setAttribute('aria-label', says.tabs)
   $('thanks-licence').textContent = says.music_from.replace('{licence}', 'CC0 1.0')
   if (!support) return

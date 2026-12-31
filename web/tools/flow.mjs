@@ -24,7 +24,7 @@ const slide = async (/** @type {number} */ from, /** @type {number} */ to, y = 4
 /** @type {[string, () => Promise<unknown>][]} */
 const STEPS = [
   ['entrance', async () => {
-    await tap(196, 390)
+    await page.tap('#enter')
     await page.waitForSelector('#enter', { hidden: true, timeout: 25000 })
     await wait(1500)
   }],

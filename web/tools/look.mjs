@@ -67,7 +67,7 @@ try {
   })
   await wait(500)
   if (part === 'enter') await shot('0')
-  await press(width / 2, height / 2)
+  await page.click('#enter')
   await PARTS[part]()
   console.log(screen, part, 'errors', v.errors, 'outside', v.outside)
 } finally {

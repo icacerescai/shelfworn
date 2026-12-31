@@ -1,0 +1,16 @@
+/* On the web the die stands at the foot beside the views, a round piece of glass next to the long one: one group, and it
+   is the group that is in the middle. The site (site.css) and a person's own shelf (web/mine) both take these. */
+/* As far from the foot as what is at the top is from the top, and every circle of the size of the die. */
+:root { --low: max(2.6vh, calc(var(--safe-bottom) + 4px)); }
+@media (pointer: fine) { #more, #help-button { font-size: calc(min(var(--big), 3.2vw) * 0.9); } }
+#foot { position: fixed; left: 50%; bottom: var(--low); translate: -50% 0; display: flex; gap: 0.5em; font: 400 var(--ui) / 1 var(--letters); font-size: calc(min(var(--big), 3.2vw) * 0.9); }
+#foot > #views { position: relative; left: auto; bottom: auto; translate: none; font-size: inherit; }
+body:has(> #foot) > #foot > #surprise { position: relative; top: auto; right: auto; bottom: auto; flex: none; width: 3em; height: 3em; font-size: inherit; box-shadow: var(--edge); }
+#foot:has(#surprise:not([hidden])) .view-pad-right { left: calc(100% + 4.2em); }
+/* The views are not beside the media any more, and what hid these with those has to say it from further up. */
+body:has(#views[hidden]) #media { display: none; opacity: 0; pointer-events: none; transition-duration: var(--goes); }
+@media (pointer: coarse) {
+  #foot { bottom: calc(var(--pad-bottom) + 6px); left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2); max-width: calc(100vw - var(--pad-left) - var(--pad-right)); gap: 8px; font-size: 14px; }
+  #foot > #views { max-width: none; min-width: 0; font-size: min(14px, 3.75vw); }
+  body:has(> #foot) > #foot > #surprise { width: 48px; height: 48px; font-size: 16px; }
+}

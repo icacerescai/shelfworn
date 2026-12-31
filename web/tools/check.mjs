@@ -52,7 +52,7 @@ async function watched(v) {
     Object.assign(window, { frames })
     let tap = 0
     const look = () => {
-      const pieces = [...document.querySelectorAll('#enter .box, #signature rect, #pieces rect')].flatMap((e) => {
+      const pieces = [...document.querySelectorAll('#try .box, #signature rect, #pieces rect')].flatMap((e) => {
         let seen = 1
         for (let n = /** @type {Element | null} */ (e); n; n = n.parentElement) seen *= getComputedStyle(n).display === 'none' ? 0 : Number(getComputedStyle(n).opacity)
         const { left, top, right, bottom } = e.getBoundingClientRect()
@@ -66,8 +66,8 @@ async function watched(v) {
     look()
   })
   await v.wait(200)
-  if (width < height) await v.page.touchscreen.tap(width / 2, height / 2)
-  else await v.page.mouse.click(width / 2, height / 2)
+  if (width < height) await v.page.tap('#enter')
+  else await v.page.click('#enter')
   await v.page.waitForSelector('#enter', { hidden: true, timeout: SLOW })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   const frames = /** @type {{ ms: number, pieces: { where: string, pink: boolean, seen: number, box: number[] }[] }[]} */ (await v.page.evaluate('window.frames'))
@@ -115,7 +115,7 @@ const VISITS = {
     const come = async (skips = false) => {
       await v.page.waitForSelector('#enter.ready', { timeout: SLOW })
       const from = Date.now()
-      await v.page.touchscreen.tap(196, 390)
+      await v.page.tap('#enter')
       if (skips) {
         await v.wait(1500)
         await v.page.touchscreen.tap(196, 390)
@@ -199,7 +199,7 @@ const VISITS = {
         else if (now[0].marked?.some((v, i) => Math.abs(v - below[i]) > 0.03)) wrong.push(`${here}, ${tab}: the mark is at ${now[0].marked.map((v) => v.toFixed(2))} of its first letter, and below at ${below.map((v) => v.toFixed(2))}`)
       }
     }
-    const [, support, download] = await words()
+    const [, download, support] = await words()
     await page.click('[data-tab=collection]')
     await cds(v, '!state.chosen && !state.then')
     await press(support.middle, support.high, 10)

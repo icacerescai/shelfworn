@@ -13,7 +13,6 @@ import { createPages, write } from './pages.js'
 import { showPlain } from './plain.js'
 import { keepUnderBar } from './strip.js'
 import { SAYS } from './words.js'
-import { choosesFolders } from '../mine/folders.js'
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const query = new URLSearchParams(location.search)
@@ -28,7 +27,11 @@ function kept(key, value) {
   }
 }
 keepUnderBar()
-const FIRST = 'crate'
+const FIRST = 'floor'
+/** The view asked for by the address, else the one left there the last time. */
+const firstView = () => query.get('view') ?? kept('view') ?? FIRST
+/** Who asks for the sample shelf from a person's own page has pressed already: no door is shown to them again. */
+const looking = location.hash === '#look'
 /** How long the controls stay for somebody who has just come in, in milliseconds. */
 const NEW = 9000
 
@@ -42,9 +45,7 @@ let support = null
 let artists = []
 const syncDoorSound = () => {
   const says = SAYS[language]
-  const enterBtn = document.getElementById('enter')
   const soundBtn = document.getElementById('door-sound')
-  if (enterBtn) enterBtn.setAttribute('aria-label', silentDoor ? says.enter_action_silent : says.enter_action)
   if (soundBtn) {
     soundBtn.setAttribute('aria-pressed', silentDoor ? 'true' : 'false')
     soundBtn.setAttribute('aria-label', silentDoor ? says.door_unmute : says.door_mute)
@@ -55,11 +56,6 @@ const speak = () => {
   document.documentElement.lang = language
   write(language, support, artists)
   syncDoorSound()
-}
-// Where no folder can be chosen there is no way in by one: the words say why.
-if (!choosesFolders()) {
-  $('own-shelf').hidden = true
-  $('own-note').dataset.say = 'own_none'
 }
 speak()
 /** Says whose the music is. @param {{ artist: string }[]} albums */
@@ -114,6 +110,15 @@ const app = (async () => {
   frameFor(cds)
   const pages = createPages(cds)
   nameCases(cds)
+  // A telephone has no room at the foot: what is in its corner is in the menu too.
+  const settingsRow = $('menu').querySelector('.settings-row')
+  for (const link of $('out').children) {
+    const row = /** @type {HTMLElement} */ (link.cloneNode(true))
+    row.removeAttribute('id')
+    row.className = 'row-action out-row brand'
+    row.append(/** @type {string} */ (row.getAttribute('aria-label')))
+    settingsRow?.before(row)
+  }
   addEventListener('pointerup', () => cds.wake()) // let go where it already was, the picture has nothing new to draw
   /** @type {string | null} */
   let chosen = null
@@ -153,7 +158,9 @@ app.then(
     void showFlat()
   }
 ).then(() => {
-  if (!appFailed && !flatShown) document.getElementById('enter')?.classList.add('ready')
+  if (appFailed || flatShown) return
+  document.getElementById('enter')?.classList.add('ready')
+  if (looking) void enterDoor()
 })
 
 // A computer can take the graphics card away from the page, and give it back or not. Without it there is no picture: if
@@ -245,13 +252,14 @@ function joinComicsLater(cds) {
 async function enterDoor() {
   if (entered || appFailed || flatShown) return
   entered = true
-  const silent = silentDoor
+  const silent = silentDoor || looking
   removeEventListener('keydown', onDoorKey)
   const context = new AudioContext({ sampleRate: RATE })
   if (!silent) void context.resume() // the tap is what lets it
   $('door').classList.add('gone')
   $('enter').classList.add('gone')
   $('enter').setAttribute('tabindex', '-1')
+  $('try').setAttribute('tabindex', '-1')
   $('door-sound').setAttribute('tabindex', '-1')
   let aborted = false
   let failDoor = () => {}
@@ -273,19 +281,19 @@ async function enterDoor() {
     failDoor()
   }
   try {
-    if (still.matches) {
+    if (still.matches || looking) {
       host = document.createElement('div')
       $('signature')?.append(host)
       intro = createIntro(host, { version: 'stack', theme: isLight() ? 'light' : 'dark', sound: false })
       intro.seek(intro.duration)
       const { cds, pages, sounds } = await Promise.race([app, cancelled])
       if (aborted) return
-      if (silent) {
+      if (silentDoor) {
         cds.sound.muted = true
         cds.player.volume(0)
         cds.menu.draw()
       }
-      await enterBy({ intro, host, cds, still: true, pieces: /** @type {any} */ ($('pieces')), piles: () => pileOf(cds), first: query.get('view') ?? FIRST })
+      await enterBy({ intro, host, cds, still: true, pieces: /** @type {any} */ ($('pieces')), piles: () => pileOf(cds), first: firstView() })
       abortDoor = null
       for (const id of ['door', 'signature', 'pieces']) document.getElementById(id)?.remove()
       $('stage').focus({ preventScroll: true })
@@ -306,7 +314,7 @@ async function enterDoor() {
     // Start the full signature animation immediately (loading happens behind it); the pink piece fades out right where it is, losing its word on the way.
     const files = /** @type {Record<string, { data: Float32Array<ArrayBuffer>, start: number, gain: number }>} */ (await Promise.race([decodedSounds, cancelled]))
     if (aborted || appFailed) return
-    await Promise.race([Promise.allSettled([...document.querySelectorAll('#enter .box')].flatMap((box) => box.getAnimations()).filter((a) => a instanceof CSSTransition).map((a) => a.finished)), cancelled])
+    await Promise.race([Promise.allSettled([...document.querySelectorAll('#try .box')].flatMap((box) => box.getAnimations()).filter((a) => a instanceof CSSTransition).map((a) => a.finished)), cancelled])
     if (aborted || appFailed) return
     host = document.createElement('div')
     $('signature')?.append(host)
@@ -331,7 +339,7 @@ async function enterDoor() {
         return typeof value === 'function' ? value.bind(readyApp?.cds) : value
       }
     })
-    await enterBy({ intro, host, cds: cdsProxy, still: false, pieces: /** @type {any} */ ($('pieces')), piles: () => pileOf(/** @type {Awaited<typeof app>} */ (readyApp).cds), first: query.get('view') ?? FIRST })
+    await enterBy({ intro, host, cds: cdsProxy, still: false, pieces: /** @type {any} */ ($('pieces')), piles: () => pileOf(/** @type {Awaited<typeof app>} */ (readyApp).cds), first: firstView() })
     const { cds, pages, sounds } = readyApp ?? await Promise.race([app, cancelled])
     if (aborted) return
     abortDoor = null
@@ -358,15 +366,18 @@ async function enterDoor() {
     await showFlat()
   }
 }
-/** Enter or Space anywhere on the door presses the pink key and enters (unless focus is on the corner sound toggle). @param {KeyboardEvent} e */
+/** Enter or Space with nothing else in hand presses the pink key. @param {KeyboardEvent} e */
 function onDoorKey(e) {
   if (entered || document.body.classList.contains('flat') || e.altKey || e.metaKey || e.ctrlKey) return
   if (e.key !== 'Enter' && e.key !== ' ') return
   if (document.activeElement === document.getElementById('door-sound')) return
   e.preventDefault()
-  $('enter').classList.add('pressing')
-  setTimeout(() => void enterDoor(), 80)
+  if (document.activeElement === $('enter')) return void enterDoor()
+  $('try').classList.add('pressing')
+  setTimeout(() => $('try').click(), 80)
 }
+// Back from there, the key is up again.
+addEventListener('pageshow', () => document.getElementById('try')?.classList.remove('pressing'))
 addEventListener('keydown', onDoorKey)
 // Enter on a link is the link's. The door and the app listen for it on the window, and would keep the link from opening.
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('a[href]')) e.stopPropagation() })

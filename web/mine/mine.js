@@ -158,8 +158,11 @@ function start(why = '') {
   $('main').removeAttribute('disabled') // its words were there before this could answer to it
   $('main').onclick = () => void begin(back && !byHand ? () => reopen(true) : choose)
   $('drop').textContent = picker || byFolder ? (matchMedia('(pointer: coarse)').matches ? '' : t.drop) : t.many
+  const sample = !back && matchMedia('(pointer: coarse)').matches
   show(true, 'lead', 'main', 'drop', 'ways')
   show(back, 'second')
+  show(sample, 'sample')
+  show(!sample, 'made')
   show(false, 'reading')
   dropsWelcome = true
   $('wall').replaceChildren(...shelf.covers.map((blob) => Object.assign(new Image(), { src: URL.createObjectURL(blob) })))
@@ -169,7 +172,8 @@ function start(why = '') {
 function stop(why) {
   start()
   dropsWelcome = false
-  show(false, 'lead', 'main', 'second', 'drop')
+  show(false, 'lead', 'main', 'second', 'drop', 'sample')
+  show(true, 'made')
   $('cannot').textContent = why
   show(true, 'cannot')
 }
@@ -194,7 +198,7 @@ async function shelve(roots) {
   if (!roots.length) return
   mark('given')
   dropsWelcome = false
-  show(false, 'main', 'second', 'drop', 'ways')
+  show(false, 'main', 'second', 'drop', 'ways', 'sample')
   $('lead').textContent = ''
   say('')
   fetchAhead()
@@ -214,6 +218,7 @@ async function shelve(roots) {
   // The made-up shelf keeps its own under the same name, and that says nothing of this one.
   if (first) localStorage.setItem('collection', first.music && first.comics ? 'all' : first.comics ? 'comics' : 'music')
   if (!localStorage.getItem('language')) localStorage.setItem('language', lang)
+  if (!localStorage.getItem('view')) localStorage.setItem('view', 'floor') // the showiest one, the first time
   sessionStorage.setItem('signed', '1') // the covers were what there was to see while it loads
   void navigator.storage?.persist?.().catch(() => {})
   mark('app asked for')
@@ -313,6 +318,7 @@ if (lack) stop(t[lack])
 else start()
 // With nothing to choose here, the made-up shelf is what there is to press.
 if (lack === 'nofolder') {
+  $('sample').classList.remove('plain')
   show(true, 'sample')
   show(false, 'made')
 }

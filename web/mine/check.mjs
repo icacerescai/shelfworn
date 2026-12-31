@@ -108,8 +108,8 @@ const beat = (page, what) => page.$eval(what, (e) => e.getAnimations().filter((a
 }))
 if (does('start')) {
   const door = await visit({ path: '/', screen: 'desk' })
-  await door.page.waitForSelector('#enter .box')
-  const theirs = await beat(door.page, '#enter .box')
+  await door.page.waitForSelector('#try .box')
+  const theirs = await beat(door.page, '#try .box')
   await door.close()
   assert.equal(theirs[0]?.state, 'running', 'the door of the site does not beat')
   for (const lang of /** @type {const} */ (['en', 'es'])) for (const screen of /** @type {const} */ (['phone', 'desk'])) {
@@ -123,6 +123,8 @@ if (does('start')) {
       assert.deepEqual(words, [t.title, t.lead, t.choose, ...(screen === 'desk' ? [t.drop] : []), t.made, t.other_language, 'Windows', 'Android', t.privacy])
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'it does not fit')
       if (screen === 'desk') assert.equal(await page.$$eval('#ways a', (all) => new Set(all.map((a) => a.getBoundingClientRect().top)).size), 1, 'the last row is broken in two')
+      // On a telephone there is seldom a folder to choose: the sample shelf is a button under the other, not a word at the foot.
+      assert.deepEqual(await page.evaluate(() => ['sample', 'made'].map((id) => document.getElementById(id)?.checkVisibility())), screen === 'phone' ? [true, false] : [false, true])
       await page.screenshot({ path: join(SHOTS, `start-${lang}-${screen}.png`) })
       assert.deepEqual(await beat(page, '#main'), theirs, 'it does not beat as the door of the site')
       if (screen === 'desk') {
@@ -154,7 +156,7 @@ if (does('desk')) {
   try {
     await until(page, 'drop', t.drop)
     assert.equal(await says(page, 'main'), t.choose)
-    assert.equal(await page.$eval('#made', (e) => e.getAttribute('href')), '/')
+    assert.equal(await page.$eval('#made', (e) => e.getAttribute('href')), '/#look')
     await lay(page, 'Mine', files, files.map((f) => relative(folder, f).replaceAll('\\', '/')))
     await lay(page, 'Notes', ['dist/mine-made/odd/notes.txt'], ['notes.txt'])
     await lay(page, 'Broken', ['dist/mine-made/odd/broken.cbz'], ['broken.cbz'])
@@ -339,7 +341,7 @@ if (does('phone')) {
   const { page } = v
   try {
     assert.equal(await says(page, 'main'), t.choose)
-    assert.equal(await page.$eval('#made', (e) => e.getAttribute('href')), '/es/')
+    assert.equal(await page.$eval('#made', (e) => e.getAttribute('href')), '/es/#look')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'it is wider than the screen')
     await page.screenshot({ path: join(SHOTS, 'phone-start.png') })
     // A tap before the page can answer would be lost: until then the button is not one.

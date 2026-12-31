@@ -51,10 +51,11 @@
 </dialog>
 
 <nav id="tabs">
-  <button data-tab="collection" data-say="collection_tab" aria-current="page">Collection</button>
-  <button data-tab="support" data-say="support_tab">Support</button>
+  <button data-tab="collection" data-say="home_tab" aria-current="page">Home</button>
+  <a href="{{own_shelf_at}}" data-shelf data-say="try_word">Try Shelfworn</a>
   <button data-tab="download" data-say="download_tab">Download</button>
-  <button id="other" data-say="other" lang="es">Español</button>
+  <button data-tab="support" data-say="support_tab">Support</button>
+  <button id="other" class="web-round" data-say="other" lang="en">EN</button>
 </nav>
 <button id="more" data-label="menu" aria-haspopup="dialog"></button>
 
@@ -70,7 +71,7 @@
 <section id="download-words" class="page on-card" tabindex="0" inert aria-labelledby="download-title">
   <h2 class="title" id="download-title" data-say="download_title">Shelfworn, for Windows and Android.</h2>
   <p data-say="download_why"></p>
-  <p><a class="act" href="{{own_shelf_at}}" data-say="own_shelf_here"></a></p>
+  <p><a class="act" href="{{own_shelf_at}}" data-shelf data-say="own_shelf_here"></a></p>
   <div id="get"></div>
   <ul id="ways"></ul>
   <p data-say="own_files"></p>
@@ -103,9 +104,13 @@
   <p class="thanks-credit"><a class="act" href="https://freemusicarchive.org/music/holiznacc0/public-domain-lofi" target="_blank" rel="noopener" id="thanks-licence"></a></p>
 </section>
 
-<button id="surprise" type="button" hidden></button>
 <button id="help-button" data-label="set_controls" aria-haspopup="dialog"></button>
-<nav id="views" data-label="views"></nav>
+<div id="foot"><nav id="views" data-label="views"></nav><button id="surprise" type="button" hidden></button></div>
+<!-- At the other end of the foot; on a telephone they go in the menu (main.js). The marks are GitHub's and Discord's own. -->
+<nav id="out" aria-label="GitHub, Discord">
+  <a id="github" class="web-round brand" href="{{source}}" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg></a>
+  <a id="discord" class="web-round brand" href="/discord/" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg></a>
+</nav>
 <!-- The app's own buttons, from its page (build.mjs), and the licence of the music beside them. -->
 {{close_up}}
 <dialog id="menu" data-label="menu"></dialog>
@@ -117,16 +122,13 @@
 <main id="plain" hidden></main>
 <div id="signature" aria-hidden="true"></div>
 <svg id="pieces" aria-hidden="true"></svg>
+<!-- One thing to press, the version that runs in the browser; under the phrase, the quiet way into this page. -->
 <div id="door">
-  <button id="enter" type="button" aria-describedby="enter-now enter-what">
-    <span class="box" aria-hidden="true"><span class="box-word" data-say="enter_word"></span></span>
-  </button>
-  <!-- Under the piece: what pressing it asks of nobody, and the other way in. A press beside these words is a press on the door. -->
+  <a id="try" href="{{own_shelf_at}}" data-shelf aria-describedby="enter-now enter-what"><span class="box"><span class="box-word" data-say="try_word">Try Shelfworn</span></span></a>
   <div id="under">
     <p id="enter-now" data-say="enter_now"></p>
     <p id="enter-what" data-say="enter_what"></p>
-    <a id="own-shelf" href="{{own_shelf_at}}" data-say="own_shelf"></a>
-    <p id="own-note" data-say="own_note"></p>
+    <button id="enter" type="button" data-say="look_around"></button>
   </div>
   <button id="door-sound" type="button" aria-pressed="false">
     <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>

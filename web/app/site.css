@@ -1,5 +1,6 @@
 @import '../../public/style.css';
 @import './beat.css';
+@import './foot.css';
 
 @font-face { font-family: 'Schibsted Grotesk'; src: url('/static/font/schibsted-grotesk.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 :root {
@@ -26,39 +27,36 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 
 /* Outside: only the box. The collection is already there, in the dark. */
 .outside #stage, .outside #more, .outside #help-button, .outside #surprise, .outside #views, .outside #guides, .outside #tabs { visibility: hidden; }
-:is(.outside, .arriving) :is(#views, #more, #help-button, #surprise, #tabs) { opacity: 0; pointer-events: none; }
+:is(.outside, .arriving) :is(#views, #more, #help-button, #surprise, #tabs, #tabs #other) { opacity: 0; pointer-events: none; }
 #signature, #pieces { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #signature { display: grid; place-items: center; }
 #signature > div { width: min(92vw, 62rem); aspect-ratio: 1400 / 420; transform-origin: 50% 40%; will-change: transform; }
 #door { --grown: 1; --piece: calc(var(--grown) * clamp(2.4rem, min(2.2rem + 2.4vw, 12vh), 4rem)); --lift: calc(var(--grown) * min(6rem, 11vh)); position: fixed; inset: 0; }
 /* A large screen is seen from farther: there the piece, its words and the pill are bigger, all by the same. */
 @media (min-width: 64rem) and (min-height: 40rem) { #door { --grown: 1.4; } }
-#enter { position: fixed; inset: 0; width: 100%; height: 100%; box-sizing: border-box; display: grid; place-items: center; padding: 0 0 calc(2 * var(--lift)); border-radius: 0; cursor: pointer; }
-#enter:active { opacity: 1; }
-#enter:focus-visible { outline: none; }
-#enter:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
+/* The one thing to press: it stands above the middle of the window by what hangs from it, and takes a finger a little around the piece too. */
+#try { position: absolute; left: 50%; top: calc(50% - var(--lift)); translate: -50% -50%; color: inherit; text-decoration: none; touch-action: manipulation; }
+#try::after { content: ''; position: absolute; inset: -0.75rem; }
+#try:focus-visible { outline: none; }
+#try:focus-visible .box { outline: 3px solid var(--cream); outline-offset: 8px; }
 /* The brand's own pink piece: lying 7 degrees up, tactile 3D lower lip, calm alive beat, answering like a key anywhere on the page. */
-.box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: var(--piece); width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(var(--shade) / calc(0.55 * var(--deep))); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
-#enter .box-word { color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; transition: opacity 0.09s; }
-#enter:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(var(--shade) / calc(0.55 * var(--deep))); }
-#enter:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(var(--shade) / calc(0.5 * var(--deep))); }
+.box { --lean: -7deg; position: relative; display: grid; place-items: center; font-size: var(--piece); min-width: 3.96em; height: 1em; border-radius: 0.11em; background: var(--pink); box-shadow: 0 5px 0 #9a305c, 0 12px 26px rgb(var(--shade) / calc(0.55 * var(--deep))); transform: rotate(var(--lean)); transition: translate 0.12s var(--out), box-shadow 0.12s var(--out), opacity 0.14s; }
+#try .box-word { padding-inline: 0.8em; color: #16101c; font-size: 0.45em; font-weight: 700; letter-spacing: -0.015em; line-height: 1; white-space: nowrap; transition: opacity 0.09s; }
+#try:hover .box { translate: 0 2px; box-shadow: 0 3px 0 #9a305c, 0 8px 18px rgb(var(--shade) / calc(0.55 * var(--deep))); }
+#try:is(:active, .pressing) .box { translate: 0 4px; box-shadow: 0 1px 0 #9a305c, 0 4px 10px rgb(var(--shade) / calc(0.5 * var(--deep))); }
 /* Goes out right where it is without jumping, losing its word on the way. */
-#enter.gone { pointer-events: none; }
-#enter.gone .box { opacity: 0; animation-play-state: paused; transition: opacity 0.14s 0.06s; }
-#enter.gone .box-word { opacity: 0; }
-/* The piece stands above the middle by what hangs from it, so that all of it together is in the middle. Under the piece, clear of its lean: that it is tried here and now, what it is, and a person's own folder on a pill of its own. */
+#door.gone #try { pointer-events: none; }
+#door.gone #try .box { opacity: 0; animation-play-state: paused; transition: opacity 0.14s 0.06s; }
+#door.gone #try .box-word { opacity: 0; }
+/* Under the piece, clear of its lean: that it is tried here and now, what it is, and the quiet way into this page. */
 #under { position: absolute; left: 50%; top: calc(50% - var(--lift) + var(--piece) * 0.75 + var(--grown) * min(1.5rem, 3.5vh)); translate: -50% 0; display: flex; flex-direction: column; align-items: center; width: min(var(--grown) * 27rem, 100vw - 2rem); text-align: center; text-wrap: balance; line-height: 1.35; pointer-events: none; transition: opacity 0.14s; }
 #under p { margin: 0; }
 #enter-now { color: var(--cream); font-size: calc(var(--grown) * clamp(1.125rem, 1rem + 0.4vw, 1.375rem)); font-weight: 640; letter-spacing: -0.01em; }
 #under #enter-what { margin-top: calc(var(--grown) * 0.5rem); color: var(--ash); font-size: calc(var(--grown) * clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem)); }
-#own-shelf { display: inline-flex; align-items: center; justify-content: center; min-height: calc(var(--grown) * 3rem); margin-top: calc(var(--grown) * min(1.5rem, 3.5vh)); padding: 0 calc(var(--grown) * 1.5rem); border-radius: var(--pill); color: var(--night); background: var(--cream); font-size: calc(var(--grown) * clamp(1.0625rem, 1rem + 0.25vw, 1.25rem)); font-weight: 640; line-height: 1.2; text-decoration: none; pointer-events: auto; touch-action: manipulation; transition: opacity 0.16s, scale var(--press) var(--quick); }
-#own-shelf[hidden] { display: none; }
-#own-shelf:hover { opacity: 0.88; }
-#own-shelf:active { scale: 0.97; }
-#own-shelf:focus-visible { outline: 3px solid var(--cream); outline-offset: 4px; border-radius: var(--pill); }
-#under #own-note { margin-top: calc(var(--grown) * 0.5rem); color: var(--ash); font-size: calc(var(--grown) * 0.875rem); }
+#enter { min-height: max(2.75rem, var(--hit)); margin-top: calc(var(--grown) * min(0.75rem, 2vh)); padding: 0 1rem; color: var(--cream); font-size: calc(var(--grown) * clamp(0.9375rem, 0.9rem + 0.16vw, 1.05rem)); font-weight: 540; text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 1px; pointer-events: auto; touch-action: manipulation; }
+#enter:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
 #door.gone #under { opacity: 0; }
-#door.gone #own-shelf { pointer-events: none; }
+#door.gone #enter { pointer-events: none; }
 .arriving #under { visibility: hidden; }
 
 /* Quiet sound toggle in the top-right corner, 44x44 touch target, never enters when pressed. */
@@ -71,30 +69,55 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 #door.gone #door-sound { opacity: 0; pointer-events: none; }
 .arriving #door-sound { visibility: hidden; opacity: 0; pointer-events: none; }
 
-/* The tabs are words, and the one that is out has the box on its first letter: the app's own block (public/style.css). */
+/* The tabs are words, and the one that is out has the box on its first letter: the app's own block (public/style.css). Try Shelfworn is a word among them that leaves the page. */
 /* Where the app has its bar of media, with its measures: here it says which page one is on. */
+/* What stands in a corner is a circle of glass, all of one size: that of the pill of the views, and as far from the edges. */
+:root { --round: max(2.75rem, calc(min(var(--big), 3.2vw) * 2.7)); --gap: 0.6rem; --edge-side: 2.6vh; }
+body.controller-connected { --pad-hint: calc(7.5 * var(--big)); }
+.web-round, #more, #help-button, body > #foot > #surprise { box-sizing: border-box; width: var(--round); height: var(--round); }
+#more, #help-button { font-size: calc(var(--round) / 3); }
 #tabs, #other { --from-top: max(2.6vh, calc(var(--safe-top) + 4px)); }
-#tabs { position: fixed; z-index: 2; top: var(--from-top); left: 2.6vh; display: flex; height: calc(3 * var(--big)); padding: 0 0.5em; font-size: var(--ui); transition: opacity 0.6s; } /* as tall as the menu's button, in line with it */
+#tabs { position: fixed; z-index: 2; top: var(--from-top); left: 2.6vh; display: flex; height: var(--round); padding: 0 0.5em; font-size: var(--ui); transition: opacity 0.6s; } /* as tall as the menu's button, in line with it */
 /* The words at the top lie on the app's bar, so that they are read over any disc and nothing is veiled. */
 #tabs, #other { background: rgb(var(--panel) / calc(1 - 0.22 * var(--thin))); box-shadow: var(--edge); border-radius: var(--pill); }
-#tabs button { position: relative; min-height: 2.75rem; padding: 1em 0.75em; font-weight: 540; line-height: 1; }
+#tabs > :is(button, a) { position: relative; min-height: 2.75rem; padding: 1em 0.75em; font-weight: 540; line-height: 1; white-space: nowrap; }
+#tabs > a { display: flex; align-items: center; box-sizing: border-box; color: var(--ash); text-decoration: none; }
+#tabs > a:hover { color: var(--cream); }
 /* What is pressed goes beyond the word: up to the top of the window, and the first one to its side. */
 /* Not smaller while pressed, as the app's buttons are: an edge would leave from under the pointer, and the click would be nobody's. */
 #tabs button:active { scale: 1; }
-#tabs button::after { content: ''; position: absolute; inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
+#tabs > :is(button, a)::after { content: ''; position: absolute; inset: calc(-1 * var(--from-top)) 0 -0.6rem; }
 #tabs button:first-child::after { left: calc(-2.6vh - 0.5em); }
 #tabs [aria-current] { color: var(--cream); }
-/* The other language is the site's own: it stands before the die, the help and the menu, which are the app's. */
-#tabs #other { position: fixed; top: var(--from-top); right: calc(2.6vh + 10.65 * var(--big)); height: calc(3 * var(--big)); transition: right var(--goes) var(--quick), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
+/* The language is the site's own: it stands before the help and the menu, which are the app's. */
+#help-button, body.controller-connected #help-button { right: calc(var(--edge-side) + var(--round) + var(--gap) + var(--pad-hint, 0px)); }
+#tabs #other { position: fixed; top: var(--from-top); right: calc(var(--edge-side) + 2 * (var(--round) + var(--gap)) + var(--pad-hint, 0px)); display: grid; place-items: center; min-height: 0; padding: 0; color: var(--cream); background: var(--glass); font-size: calc(var(--round) / 3.2); font-weight: 640; transition: right var(--goes) var(--quick), opacity var(--comes), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
 /* With something out, or a page open, the app takes those away: with nothing to its right it goes to the edge, once they have gone. */
-body:has(#more[hidden]) #tabs #other { right: 2.6vh; transition: right var(--slides) var(--slide) var(--goes), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
+body:has(#more[hidden]) #tabs #other { right: var(--edge-side); transition: right var(--slides) var(--slide) var(--goes), color 0.2s, background-color var(--comes), box-shadow var(--comes); }
 @media (prefers-reduced-motion: reduce) { body #tabs #other { transition: none !important; } }
 #menu [hidden] { display: none !important; }
 #media { display: none !important; }
 #settings, #settings button { font-family: inherit; }
-body:has(.reader.open) :is(#tabs, #more, #help-button, #surprise) { opacity: 0; pointer-events: none; }
+body:has(.reader.open) :is(#tabs, #tabs #other, #more, #help-button, #surprise, #out > a) { opacity: 0; pointer-events: none; }
 /* The graphics card was taken away: nothing, and not the white a browser leaves. */
 .dark #stage { visibility: hidden; }
+
+/* GitHub and Discord, at the right of the foot: they come and go with the views. The glass under each is drawn by its own
+   opacity, so it is each that is told. */
+#out { position: fixed; right: var(--edge-side); bottom: var(--low); display: flex; gap: var(--gap); }
+#out > a { transition: opacity var(--comes); }
+.web-round { display: grid; place-items: center; border-radius: var(--pill); color: var(--cream); background: var(--glass); box-shadow: var(--edge); }
+a.web-round:focus-visible { border-radius: var(--pill); }
+body.glass .web-round { text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
+body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
+/* Their marks in one colour, black or white, as each asks. */
+.brand svg { width: 1.25rem; height: 1.25rem; fill: #fff; }
+:root[data-theme='light'] .brand svg { fill: #000; }
+.web-round.brand svg { width: 46%; height: 46%; }
+.outside #out { visibility: hidden; }
+.bare #out, body:has(#views[hidden]) #out { visibility: hidden; }
+:is(.outside, .arriving, .quiet) #out > a, body:has(:is(#menu, #settings, #stuck)[open]) #out > a { opacity: 0; pointer-events: none; }
+#menu .out-row { display: none; }
 
 /* Three ways of laying them out; the app's other ones are found by whoever finds them. */
 #views [data-view='pile'] { display: none; }
@@ -202,33 +225,30 @@ body:has(.reader.open) :is(#tabs, #more, #help-button, #surprise) { opacity: 0; 
 .page .foot-support[hidden] { display: none; }
 .page .get-discord { font-size: max(0.9375rem, 0.92em); }
 
-/* A telephone has the app's buttons where the app puts them, its die at the foot. */
+/* A telephone has the app's buttons where the app puts them, a finger wide. */
 @media (pointer: coarse) {
+  :root { --round: 48px; --gap: 6px; --edge-side: calc(var(--pad-right) + 4px); --low: calc(var(--pad-bottom) + 6px); }
   #tabs, #other { --from-top: calc(max(var(--bar, 0px), var(--pad-top)) + 4px); }
-  #tabs { height: 48px; }
-  #tabs #other { right: calc(var(--pad-right) + 112px); height: 48px; }
-  body:has(#more[hidden]) #tabs #other { right: calc(var(--pad-right) + 4px); }
+  #more, #help-button { font-size: 16px; }
 }
-/* Too narrow for all of them beside the pages: the help stays in Settings, one row further. */
+/* Too narrow for the pages beside the three circles without smaller letters: the pages have a row of their own, under those. */
 @media (max-width: 40rem) {
-  #help-button { display: none; }
-  #tabs #other { right: calc(2.6vh + 3.55 * var(--big)); }
+  #tabs { top: calc(var(--from-top) + var(--round) + 6px); left: 0.5rem; right: 0.5rem; width: fit-content; margin-inline: auto; }
+  #tabs > :is(button, a)::after { inset: -0.3rem 0 -0.6rem; }
+  #tabs > :first-child::after { left: -0.5rem; }
+  #out { display: none; }
+  #menu .out-row { display: flex; flex: 1 1 9em; align-items: center; justify-content: center; gap: 0.6em; box-sizing: border-box; min-height: max(3em, var(--hit)); border-radius: var(--pill); color: var(--cream); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.24); text-decoration: none; }
+  #menu .sheet-foot .look-btn { flex-basis: 100%; }
   #licence { padding-inline: 0.6rem; font-size: 0; text-decoration: none; }
   #licence::before { content: attr(data-short); font-size: 0.8125rem; }
 }
-@media (max-width: 40rem) and (pointer: fine) { #surprise { display: none; } }
-@media (max-width: 40rem) and (pointer: coarse) { #tabs #other { right: calc(var(--pad-right) + 58px); } }
 @media (max-width: 30rem) {
-  #tabs button { padding-inline: 0.5rem; }
-  #other { min-width: 2.75rem; font-size: 0; }
-  #other::before { content: attr(lang); font-size: var(--ui); text-transform: uppercase; }
-  body:has(#menu[open]) #tabs { opacity: 0; pointer-events: none; }
+  #tabs > :is(button, a) { padding-inline: 0.5rem; }
+  body:has(#menu[open]) :is(#tabs, #tabs #other) { opacity: 0; pointer-events: none; }
 }
 @media (max-aspect-ratio: 4/5) {
   #tabs { font-size: min(var(--ui), 17px, 4.1vw); }
-  #tabs button { padding: 8px min(0.5rem, 6px); }
-  #other { min-width: 38px; }
-  #other::before { font-size: min(var(--ui), 17px, 4.1vw); }
+  #tabs > :is(button, a) { padding: 8px min(0.5rem, 6px); }
   /* Portrait phone: the open case stays in view and the words scroll strictly inside its lid's inner edges. */
   .page { --p-lid: min(85vw, 62vh); --fade-top: 14px; --fade-bottom: 24px; left: var(--lid-left, calc(50vw - var(--p-lid) / 2)); top: var(--lid-top, calc(100vh - var(--p-lid) - 22px)); width: var(--lid-width, var(--p-lid)); height: var(--lid-height, var(--p-lid)); font-size: 1rem; padding: var(--fade-top) min(0.85rem, 14px) 2.25rem; }
   .page .title { font-size: 1.5rem; }
@@ -243,7 +263,7 @@ body:has(.reader.open) :is(#tabs, #more, #help-button, #surprise) { opacity: 0; 
 
 /* Flat: no 3D here. The same discs, as a list. */
 .flat { overflow: auto; height: auto; }
-.flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs button:not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
+.flat #out, .flat #stage, .flat #note, .flat #door, .flat #signature, .flat #pieces, .flat #more, .flat #help-button, .flat #surprise, .flat #tabs > :not(#other), .flat #views, .flat #close-up, .flat::after { display: none; }
 .flat #tabs { position: static; justify-content: flex-end; margin: 0; padding: 0.5rem 0.65rem 0; background: none; box-shadow: none; }
 .flat #tabs #other { position: static; }
 /* Nothing holds its enlarged target in the flow: it would be the whole window, over all else. */
@@ -276,4 +296,4 @@ body:has(.reader.open) :is(#tabs, #more, #help-button, #surprise) { opacity: 0; 
 .reader .sample-side { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
 .reader .sample-side:hover { box-shadow: inset 0 0 0 1px var(--cream); }
 
-@media (prefers-reduced-motion: reduce) { #under, #own-shelf { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #under { transition: none; } .page:not([inert]) { transition-duration: 0.01s; } .page:not([inert]) .seen :is(.turn, .wipe) { animation: none; } .reader .sample-hint { transition: none; } }
