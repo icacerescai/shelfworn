@@ -107,7 +107,7 @@ export function createMenu(opener, panel, page, settings) {
     panel.close()
     lupa?.click()
   })
-  const shelfActs = make('section', 'surprise-block', searchBtn, refresh, surpriseBtn, moveBtn)
+  const shelfActs = make('section', 'surprise-block', refresh, surpriseBtn, moveBtn, searchBtn)
   const coversLabel = make('p', 'sec-label')
   const covers = choice(['soft', 'hard', 'auto'], (key) => { page.bind?.(/** @type {import('./volume/soft.js').Cover} */ (key)); draw() })
   covers.classList.add('cover-choice')
