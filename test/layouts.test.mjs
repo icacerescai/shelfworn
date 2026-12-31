@@ -5,6 +5,7 @@ import { albumAt, CLOSE_UP, lensAt, lensFor, only, pacedTo, plasticTrip, poseAt 
 import { VIEWS as ALL } from '../src/views/index.js'
 import { along, evenWay } from '../src/views/pose.js'
 import { WORDS } from '../src/words.js'
+import { TURNED } from '../src/tray.js'
 
 /** @typedef {import('../src/layouts.js').Pose} Pose */
 const VIEWS = ALL.map((v) => v.id)
@@ -265,10 +266,15 @@ test('the disc on the tray that swings out of a case of two is whole on a phone,
     for (const top of [84, 32]) {
       const { lens, wide, roll, y } = restIn(width / height, true, { top: top / height, bottom: (height - 78) / height, across: 0.9, air: 8 / height }, true)
       const half = Math.tan((lensFor(lens, width / height, wide) * Math.PI) / 360) * (width / height)
-      for (const swing of [0.33, 0.5]) for (let a = 0; a < 6.28; a += 0.1) {
+      for (const swing of [TURNED[0], 0.5]) for (let a = 0; a < 6.28; a += 0.1) {
         const away = 7.08 + 5.65 * Math.cos(a)
         const p = new Vector3(-6.35 + away * Math.cos(swing * Math.PI) + REST.open.x, 5.65 * Math.sin(a), away * Math.sin(swing * Math.PI)).applyQuaternion(restTurn(1, roll)).add(new Vector3(REST.shut.x, y, REST.open.z))
         assert.ok(Math.abs(p.x / p.z / half) < 0.91, `${width}x${height}: at ${p.x / -p.z / half}`)
+      }
+      for (const across of [-6.04, 6.04]) {
+        const p = new Vector3(-6.35 + 13.3 * Math.cos(TURNED[0] * Math.PI) + REST.open.x, across, 13.3 * Math.sin(TURNED[0] * Math.PI)).applyQuaternion(restTurn(1, roll)).add(new Vector3(REST.shut.x, y, REST.open.z))
+        const off = ((1 - Math.abs(p.x / p.z / half)) * width) / 2
+        assert.ok(off > 7.9, `${width}x${height}: the corner of the tray is ${off} pixels from the side`)
       }
     }
   }

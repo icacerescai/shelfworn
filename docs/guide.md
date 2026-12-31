@@ -80,7 +80,7 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any of the sev
 
 **Two case styles**, in *Settings*, in *Appearance*. *Translucent* is the clear case, with the cover printed on the disc. *Classic* is a jewel case: the cover is the booklet at the front, and its tracks are printed inside; the disc has its own official CD art when the Cover Art Archive has it — checking other CD editions of the same album when the matched edition has none, never vinyl, cassettes or DVDs — and is plain silver otherwise (including on a double album whenever which disc an image belongs to is not certain). [More about skins](skins.md).
 
-**Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or, on a gamepad, go down the list of tracks to the second disc.
+**Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and CD 1 is in front, on a tray that turns like a page. Click its plastic, or its edge in the middle, and it turns onto the lid: CD 2 is there, and its list on the back of the tray. Click it again and it comes back. With the keyboard it is `1` and `2`, and on a gamepad L1 and R1. The music goes on as it was, and the bar says which CD sounds; click a track or a disc to hear it. When CD 1 ends, CD 2 follows and the tray turns by itself. The corners of the case close it, as on any other.
 
 **The bar.** With a disc in your hand, the bar at the bottom has the song, its kind of file, previous, play, next, the place in the song, which you can drag, *Lyrics* and, on a PC, the volume. In a narrow window the volume is only in the menu, and on a phone it is also on the phone's own buttons. With a comic or a book it has how much you have read, *Read*, play or pause while there is music on, and the volumes before and after it, and it stays in the same place while you read. There, moving the mouse brings the bar, and it goes when the mouse is still. On a phone, a tap on the left or right third of the screen turns the page, and one in the middle brings the bar or takes it away.
 
@@ -111,7 +111,7 @@ When the list is taller than the window, scroll it with the mouse wheel, Page Up
 | `G` | Pick a lyric line: `↑` `↓` move, `Enter` jumps there, `Esc` lets go |
 | `N` | Find the disc that is playing |
 | `Shift` + arrows | Turn the case |
-| `1` to `5` | Change the view |
+| `1` to `5` | Change the view; with a case of two discs open, `1` and `2` are its CDs |
 | `S` | Next order |
 | `H` | Show letters and years |
 | `+` `−` `0` | Zoom in, zoom out, normal size |
@@ -143,7 +143,7 @@ The buttons are named as on your pad: Sony (✕ ○ □ △, L1 R1 L2 R2) or Xbo
 | ○ / B | Cancel or go back |
 | □ / X | Play or pause |
 | Options / ≡ | Open the menu; in the reader, its bar, and again for the menu |
-| L1 R1 / LB RB | Change the view; in *Settings*, the section; while reading, the page |
+| L1 R1 / LB RB | Change the view; in *Settings*, the section; while reading, the page; with a case of two discs open, its CD |
 | L2 R2 / LT RT | Change between All, Music, Comics and Books; while reading, hurry through the pages |
 | Right stick, up and down | Volume, with nothing taken out, and in the menu and the readers |
 | Right stick, with a case or volume taken out | Look around it: up, down and sideways |

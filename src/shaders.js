@@ -3,7 +3,7 @@
 
 import { SPINE_TALL } from './case-display.js'
 import { LIT as BRIGHTEST } from './inks.js'
-import { PRINT } from './tracklist.js'
+import { CLEAR, PRINT } from './tracklist.js'
 
 /**
  * The room as it is seen in each direction: how lit the panels are, and the lamps. Each smaller copy
@@ -376,6 +376,7 @@ void main() {
   // the shade of the lid's rim at its edge. No wear: it is there for what is written on it.
   sheet: COMMON + ON_SHEET + /* glsl */ `
 uniform vec3 uPaper;
+uniform float uVeil;
 uniform float uAside; // whether it is read with the case on its side: the sheet is not quite square
 float cell(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float grain(vec2 p) {
@@ -400,7 +401,7 @@ void main() {
   vec2 near = on - from, off = lid - from - on;
   float line = max(0.035, fwidth(on.x) * 1.2), met = 1.0 - smoothstep(line * 0.6, line, min(near.x, near.y)), away = 1.0 - smoothstep(line * 0.6, line, min(off.x, off.y));
   vec3 col = uPaper * falls * shade * (1.0 + grains) * (1.0 - 0.7 * away) + (uPaper * 5.0 + 0.012) * met * (1.0 - away);
-  gl_FragColor = vec4(kept(col * onSheet(n)), 1.0);
+  gl_FragColor = vec4(kept(col * onSheet(n)), uVeil);
 }`,
   list: COMMON + ON_SHEET + /* glsl */ `
 #ifdef LAST
@@ -410,6 +411,7 @@ vec3 toScreen(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 
 // nothing is read through its disc, and through its plastic a little less.
 uniform highp mat4 uLeaf;  // from the world to that tray
 uniform float uHangs;    // whether there is one
+uniform float uWhole;    // whether nothing is seen through any of it
 uniform highp vec2 uDisc;
 uniform float uRadius;
 float seen() {
@@ -419,11 +421,12 @@ float seen() {
   float r = length(at - uDisc), soft = max(fwidth(r), 0.01);
   float disc = 1.0 - smoothstep(uRadius - soft, uRadius + soft, r);
   float tray = step(abs(at.x), 7.1) * step(abs(at.y), 6.25);
-  return 1.0 - uHangs * step(0.0, t) * step(t, 1.0) * max(disc, 0.2 * tray);
+  return 1.0 - uHangs * step(0.0, t) * step(t, 1.0) * max(disc, mix(0.2, 1.0, uWhole) * tray);
 }
 #endif
 uniform sampler2D uList;
 uniform vec2 uSlide;     // how far down the list the lid shows, and how long it is, in lids
+uniform vec2 uPage;      // where the page of this CD begins, and where the letters end, in lids
 uniform vec3 uFolds;     // it is painted in strips, one beside the other: how many, how much of the list is in each, and how much more over and under
 uniform vec4 uRows[3];   // lines of the list: left, top, width, height
 uniform float uLit[3];   // how lit each one is: the one that sounds, the one before it, the one under the hand
@@ -448,7 +451,7 @@ void main() {
   highp vec2 strip = 1.0 / vec2(uFolds.x, uFolds.y + 2.0 * uFolds.z);
   // Half a step finer than its size asks for: between two sizes the card would mix in the coarser one.
   vec3 mask = textureGrad(uList, vec2(at.x + fold, at.y - fold * uFolds.y + uFolds.z) * strip, dFdx(vUv) * strip * 0.707, dFdy(vUv) * strip * 0.707).rgb;
-  mask *= step(0.0, at.y) * step(at.y, uSlide.y);
+  mask *= step(0.0, at.y) * step(at.y, uPage.y);
   vec3 n = normalize(vNormalWorld);
   if (!gl_FrontFacing) n = -n;
   float light = onSheet(n);
@@ -479,7 +482,9 @@ void main() {
     // It goes on past the end where it fades; and while it slides, a mark at the right says where in the whole of it this is.
     vec2 on = vUv * lid;
     vec2 left = clamp(vec2(uSlide.x, uSlide.y - 1.0 - uSlide.x) * lid.y / 0.8, 0.0, 1.0);
-    cover *= mix(1.0, smoothstep(0.0, 1.1, on.y), left.x) * mix(1.0, smoothstep(0.0, 1.5, lid.y - on.y), left.y);
+    // A page that begins here has nothing over it: what the CD before has is seen as it slides away from there.
+    float begins = 1.0 - clamp(abs(uSlide.x - uPage.x) * lid.y / 0.8, 0.0, 1.0);
+    cover *= mix(1.0, mix(smoothstep(0.0, 1.1, on.y), step(${CLEAR.toFixed(1)}, on.y), begins), left.x) * mix(1.0, smoothstep(0.0, 1.5, lid.y - on.y), left.y);
     if (uRolls > 0.0) {
       const float ends = 0.5;
       vec2 part = ends + (lid.y - 2.0 * ends) * clamp(vec2(uSlide.x, uSlide.x + 1.0) / uSlide.y, 0.0, 1.0);
