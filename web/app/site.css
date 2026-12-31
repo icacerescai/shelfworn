@@ -74,7 +74,7 @@ a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; border-r
 /* What stands in a corner is a circle of glass, all of one size: that of the pill of the views, and as far from the edges. */
 :root { --round: max(2.75rem, calc(min(var(--big), 3.2vw) * 2.7)); --gap: 0.6rem; --edge-side: 2.6vh; }
 body.controller-connected { --pad-hint: calc(7.5 * var(--big)); }
-.web-round, #more, #help-button, body > #foot > #surprise { box-sizing: border-box; width: var(--round); height: var(--round); }
+.web-round, #more, #help-button { box-sizing: border-box; width: var(--round); height: var(--round); }
 #more, #help-button { font-size: calc(var(--round) / 3); }
 #tabs, #other { --from-top: max(2.6vh, calc(var(--safe-top) + 4px)); }
 #tabs { position: fixed; z-index: 2; top: var(--from-top); left: 2.6vh; display: flex; height: var(--round); padding: 0 0.5em; font-size: var(--ui); transition: opacity 0.6s; } /* as tall as the menu's button, in line with it */
@@ -108,6 +108,10 @@ body:has(.reader.open) :is(#tabs, #tabs #other, #more, #help-button, #surprise, 
 #out > a { transition: opacity var(--comes); }
 .web-round { display: grid; place-items: center; border-radius: var(--pill); color: var(--cream); background: var(--glass); box-shadow: var(--edge); }
 a.web-round:focus-visible { border-radius: var(--pill); }
+/* A circle answers to a pointer as the app's do, and a mark, which stays of one colour, by growing a little. */
+.web-round:is(:hover, :focus-visible), #tabs #other:is(:hover, :focus-visible), #enter:hover { color: var(--bright); }
+a.web-round:is(:hover, :focus-visible) svg { scale: 1.12; }
+#enter:hover { text-decoration-thickness: 2px; }
 body.glass .web-round { text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
 body.glass .web-round svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
 /* Their marks in one colour, black or white, as each asks. */
