@@ -360,7 +360,7 @@ export function createMenu(opener, panel, page, settings) {
       say(viewRight, labels.right)
       say(menuHint, `${labels.menu}: ${words.menu}`)
       const discHint = document.querySelector('#disc-pad-hint')
-      if (discHint) say(discHint, words.menu_pad_disc)
+      if (discHint) say(discHint, words.menu_pad_disc.replace('{left}', labels.left).replace('{right}', labels.right))
       const goes = words.menu_pad_hint.replace('{accept}', labels.accept).replace('{back}', labels.back)
       say(prompts, goes)
       settings.pad({

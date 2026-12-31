@@ -81,7 +81,7 @@ try {
       await press(0)
       await page.waitForFunction(() => /** @type {any} */ (window).cds.now.playing, { timeout: 30000 })
       assert.ok((await page.evaluate(() => /** @type {any} */ (window).cds.now.trackId))?.endsWith('-10'), 'selects a track on CD2')
-      await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf >= 0.49, { timeout: 5000 })
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf === 1, { timeout: 5000 }) // it lies on the lid now
       await mkdir('shots/check-double-cd2', { recursive: true })
       await page.screenshot({ path: `shots/check-double-cd2/controller-${vendor}.png` })
       // The triggers are for what the shelf shows: they neither skip a song nor change the disc. Triangle and Create do nothing.
@@ -91,6 +91,16 @@ try {
       const playingCd2 = await track()
       for (const button of [6, 7, 3, 8]) await press(button)
       assert.equal(await track(), playingCd2)
+      // The shoulders are the one before and the one after, here too: CD 1 and CD 2. The music is let be, and the help at the bar says so.
+      const cd = () => page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.tray.cd)
+      assert.equal(await page.$eval('#disc-pad-hint', (e) => e.textContent), 'L1/R1: CD 1 / CD 2')
+      for (const [button, to] of [[5, 1], [4, 0], [4, 0], [5, 1]]) {
+        await press(button)
+        assert.equal(await cd(), to, `button ${button}`)
+      }
+      assert.equal(await track(), playingCd2)
+      await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf === 1, { timeout: 5000 })
+      await press(13) // the song that sounds is where the tracks are gone over from
       // The other disc is further up the same list.
       for (let n = 0; n < 20 && await over() > 0; n++) await press(12)
       await press(0)

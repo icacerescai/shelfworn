@@ -115,7 +115,7 @@ for (const size of ['small', 'whole']) await mkdir(join(DIST, 'covers', size), {
 
 const app = await build({
   ...shared, entryPoints: { app: join(WEB, 'app/main.js'), site: join(WEB, 'app/site.css') }, outdir: DIST, splitting: true, metafile: true, plugins: [seams, addresses],
-  entryNames: '[name].[hash]', chunkNames: 'part.[hash]', assetNames: '[name].[hash]', loader: { '.woff2': 'file', '.ogg': 'file' }, external: ['/static/*'],
+  entryNames: '[name].[hash]', chunkNames: 'part.[hash]', assetNames: '[name].[hash]', loader: { '.woff2': 'file', '.ogg': 'file', '.svg': 'file' }, external: ['/static/*'],
   // The app tells its server the language by a cookie: here there is no server to tell.
   define: { 'document.cookie': 'globalThis.untold' }
 })

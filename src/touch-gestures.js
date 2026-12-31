@@ -42,6 +42,8 @@ export const EDGE_COMMIT_MS = 120
  *   choose: (index: number) => void,
  *   playTrack: (row: number) => void,
  *   playDisc: (disc: number) => void,
+ *   plastic?: (x: number, y: number) => 'corner' | 'tray' | null,
+ *   turnTray?: () => void,
  *   toggleLid: () => void,
  *   hudTap: () => void,
  *   onEdge: (y: number) => boolean,
@@ -291,9 +293,13 @@ export function createTouchGestures(hooks) {
     // Tap resolution: tracklist inside open lid MUST NEVER fall through to toggleLid().
     if (!low && v.chosen && v.opening && hooks.onList(x, y)) {
       const row = hooks.trackAt(x, y)
-      if (row >= 0) hooks.playTrack(row)
-      return
+      if (row >= 0) return hooks.playTrack(row)
+      if (!hooks.plastic?.(x, y)) return
     }
+    // A case of two has a tray that turns, and its own corners still close it.
+    const plastic = !low && v.chosen && v.opening ? hooks.plastic?.(x, y) : null
+    if (plastic === 'tray') return hooks.turnTray?.()
+    if (plastic === 'corner') return hooks.toggleLid()
     if (!low && v.chosen && v.opening) {
       const disc = hooks.onDisc(x, y)
       if (disc >= 0) return hooks.playDisc(disc)
