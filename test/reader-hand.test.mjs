@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createHand, pagesFor } from '../src/reader/hand.js'
+import { createHand, pagesFor, tapAt } from '../src/reader/hand.js'
 import { createCloser } from '../src/reader/closer.js'
 
 /** @param {{ ahead?: number, closer?: boolean, ends?: number[] }} [how] `ends`: the sides where there is no more of the page */
@@ -70,6 +70,13 @@ test('up or down on a side is the fore-edge, and in the middle nothing', () => {
   t.move(202, 340)
   t.up(202, 340)
   assert.deepEqual(t.log, ['edge', 'leaveEdge', 'edge', 'leaveEdge'])
+})
+
+test('the sides are a third of the screen each, and the middle one is the bar\'s', () => {
+  for (const [x, asks] of [[0, -1], [130, -1], [136, 0], [200, 0], [264, 0], [270, 1], [399, 1]]) {
+    assert.equal(tapAt(x, 400, 1), asks, `${x}`)
+    assert.equal(tapAt(x, 400, -1) + asks, 0, `${x}, read to the left`)
+  }
 })
 
 test('in the middle one tap brings the bar, and two go closer without it', () => {
