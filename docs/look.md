@@ -29,7 +29,7 @@ A key and a tick have a small corner of 0.35 of their letters.
 
 ## Glass and solid
 
-Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, the two buttons at the ends of the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar itself is solid, and back and the menu are set in it as the glass buttons they are over the shelf: they are always the same two, and they are told from what changes between them. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
+Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, the two buttons at the ends of the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar itself is solid, and back and the menu are set in it as the glass buttons they are over the shelf, clearer, so that what is behind the bar is seen through them: they are always the same two, and they are told from what changes between them. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
 
 ## One bar
 

@@ -348,6 +348,7 @@ body.glass :is(#more, #search-button, #help-button, #surprise, #close-up) svg { 
 #views, #media, .bar, .bar:not(.of-left) > :is(#back, #row-menu), #fresh, #more, #search-button, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
 /* The bar is solid, and the two at its ends are the glass of the buttons over the shelf, set in it: src/glass.js. */
 .bar { border-radius: var(--sheet); }
+.bar > :is(#back, #row-menu):not([data-glazed]) { --glass: var(--page); }
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
 dialog, #note, #tutorial, #waits, #hint { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #search-button, #help-button, #surprise, :is(#menu, #search-panel) .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }

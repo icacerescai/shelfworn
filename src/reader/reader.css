@@ -54,7 +54,7 @@
 .reader-line > input + button + button + button + button { grid-column: calc(var(--after) + 3); }
 .reader-line > input + button + button + button + button + button { grid-column: calc(var(--after) + 4); }
 :is(.reader-bar, .text-reader-bar) button { min-width: 2.75em; min-height: max(2.75em, var(--hit, 0px)); padding: 0 1em; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; cursor: pointer; }
-:is(.reader-bar, .text-reader-bar) :is(.reader-back, .reader-menu) { background: rgb(var(--lit) / 0.1); }
+:is(.reader-bar, .text-reader-bar) :is(.reader-back, .reader-menu) { background: var(--page); box-shadow: var(--edge); }
 :is(.reader-bar, .text-reader-bar) button[aria-expanded="true"] { background: rgb(var(--lit) / 0.12); }
 @media (hover: hover) { :is(.reader-bar, .text-reader-bar) button:hover { background: rgb(var(--lit) / 0.12); } } /* a finger leaves none behind */
 :is(.reader-bar, .text-reader-bar) :is(button, input):focus-visible { outline: 2px solid var(--read); outline-offset: -2px; }
