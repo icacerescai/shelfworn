@@ -4,6 +4,7 @@
 //   node tools/lyrics-finger.mjs [--gpu] [--shots] [--late 4600]
 //
 // With --late, so many milliseconds go by between a finger's leaving and the next look from here, as on a machine that stalls.
+// It has to pass with 4600: the words go back after 4 s, so what must be tapped before that is sent with the finger's leaving.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
@@ -103,12 +104,21 @@ try {
   const cdp = await page.createCDPSession()
   const lifts = () => page.evaluate(() => /** @type {any} */ (window).lifts)
   /**
-   * Moves them, and stays a moment before letting go, so that they are not thrown. What it left, as it left.
-   * @param {number} dy @param {{ then?: number, taps?: number }} [how] `then`: where the song is from that moment on;
-   * `taps`: how many come after it. The first is sent with its end: a machine that stalls would tap once the words went back.
-   * The others say when they were given, 150 ms apart, however late this machine sends them.
+   * Taps a point, each tap so many seconds after `start`. Press and release are sent together and say when they were given:
+   * sent one after the other, a machine that stalls between them makes a long press of a tap, or the second tap another's.
+   * @param {{ x: number, y: number }} point @param {number[]} afters @param {number} [start]
    */
-  async function drag(dy, { then, taps = 0 } = {}) {
+  const tap = ({ x, y }, afters = [0], start = Date.now() / 1000) => Promise.all(afters.flatMap((after) => [
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp: start + after, touchPoints: [{ x, y }] }),
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: start + after, touchPoints: [] })
+  ]))
+  /**
+   * Moves them, and stays a moment before letting go, so that they are not thrown. What it left, as it left.
+   * @param {number} dy @param {{ then?: number, taps?: number[] }} [how] `then`: where the song is from that moment on;
+   * `taps`: taps that come with its end, each so many seconds after it. Sent apart, a machine that stalls would give them
+   * once the words had gone back.
+   */
+  async function drag(dy, { then, taps = [] } = {}) {
     await page.evaluate((then) => void Object.assign(window, { next: then, lifts: [] }), then)
     const { x, y, apart } = await onWords()
     const finger = await page.touchscreen.touchStart(x, y)
@@ -117,15 +127,7 @@ try {
     await finger.move(x, y + dy + 1)
     // Lines are evenly apart: near where the finger began there is one again.
     const there = { x, y: y + ((dy + 1) % apart) }
-    const start = Date.now() / 1000
-    await Promise.all([finger.end(), ...Array.from({ length: taps }, async (_, i) => {
-      if (i) await wait(i * 150)
-      const timestamp = start + i * 0.15
-      await Promise.all([
-        cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [there] }),
-        cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp, touchPoints: [] })
-      ])
-    })])
+    await Promise.all([finger.end(), tap(there, taps)])
     await wait(Number(values.late))
     return (await lifts())[0]
   }
@@ -148,8 +150,10 @@ try {
     const seen = all.filter((e) => e.getClientRects().length && Number(getComputedStyle(e).opacity) * Number(getComputedStyle(/** @type {Element} */ (e.parentElement)).opacity) > 0.004)
     return { drawn: cds.glass.draw(), seen: seen.length, dice: seen.some((e) => e.id === 'surprise'), taps: getComputedStyle(/** @type {Element} */ (document.getElementById('surprise'))).pointerEvents }
   })
-  await wait(700)
-  const glass = await glassOf()
+  // It fades as it goes: looked at until it has left, however long this machine takes with that.
+  const left = (/** @type {Awaited<ReturnType<typeof glassOf>>} */ g) => g.drawn === g.seen && !g.dice && g.taps === 'none'
+  let glass = await glassOf()
+  for (const end = performance.now() + 25000; !left(glass) && performance.now() < end; glass = await glassOf()) await wait(100)
   assert.deepEqual(glass, { drawn: glass.seen, seen: glass.seen, dice: false, taps: 'none' }, 'a button left its glass behind')
   step('the button that makes room for the words leaves with its glass, and takes no tap')
 
@@ -161,7 +165,7 @@ try {
   step('a finger scrolls timed words, and moves neither the case, the shelf nor the song')
   await shot('dragged')
 
-  await is('window.lifts[0].leaves > 0', 10500)
+  await is('window.lifts[0].leaves > 0') // how long is by the page's own clock, below: a machine that stalls takes more
   const { leaves } = (await lifts())[0]
   assert.ok(leaves > WAIT * 1000 - 100, `they followed the song while being looked through, ${Math.round(leaves)} ms after the finger left`)
   const back = await still()
@@ -171,9 +175,9 @@ try {
   // The page stops once it has heard the first, for longer than there may be between two, and the second is given meanwhile.
   // On a slow machine both are given before it has heard the first click, and the second click comes after that stop.
   await page.evaluate(() => /** @type {any} */ (window).stopAtClick())
-  const away = await drag(160, { taps: 2 })
+  const away = await drag(160, { taps: [0, 0.15] })
   assert.ok(away.up < back.up - 90, `down: ${back.up} to ${away.up}`)
-  await is(`window.lifts.length === 3 && window.lifts[2].leaves > 0 && Math.abs(window.read().up - ${back.up}) < 3`, 10500) // how soon is measured below, by the page's own clock
+  await is(`window.lifts.length === 3 && window.lifts[2].leaves > 0 && Math.abs(window.read().up - ${back.up}) < 3`) // how soon is measured below, by the page's own clock
   const tapped = (await lifts())[2]
   assert.ok(near(tapped.up, away.up), `they went back before the second tap: ${away.up} to ${tapped.up}`)
   assert.ok(tapped.leaves > 0 && tapped.leaves < WAIT * 500, `not at once: ${Math.round(tapped.leaves)} ms after the second tap`)
@@ -182,8 +186,6 @@ try {
   step('two taps go back to the sung line at once, and the song goes on where it was')
 
   // The second was given in time, and the page that was busy hears it 200 ms after it is free: Android can be that late with it.
-  await drag(160)
-  const first = await onWords()
   await page.evaluate(() => {
     const w = /** @type {any} */ (window)
     w.stopAtClick()
@@ -195,14 +197,21 @@ try {
       }
     }, 200), { once: true })
   })
-  await page.touchscreen.tap(first.x, first.y)
+  await drag(160, { taps: [0] })
   await is('window.lifts.length === 3')
   await wait(1000)
   assert.deepEqual(await sought(), [], 'a second tap that a busy page heard late was not waited for')
   step('a page that was busy waits for the second tap that is on its way')
 
-  await drag(-150)
-  const line = await onWords()
+  // Two taps that are not the two of one, given while the page is busy with the first: the second is a tap of its own.
+  await page.evaluate(() => /** @type {any} */ (window).stopAtClick())
+  await drag(-150, { taps: [0, 0.4] })
+  await is('window.sought.length >= 1')
+  const theirs = 2 + (await lifts())[1].line * 3
+  assert.deepEqual(await sought(), [theirs], 'two taps far apart were taken for two of one')
+  step('two taps given far apart are each their own, however late a busy page hears them')
+  await page.evaluate(() => void (/** @type {any} */ (window).sought.length = 0))
+
   // As soon as the first is heard a second finger comes and Android takes it away: the tap after that is not the second of two.
   await page.evaluate(() => addEventListener('click', (e) => {
     for (const what of ['pointerdown', 'pointercancel']) {
@@ -212,9 +221,7 @@ try {
       e.target?.dispatchEvent(second)
     }
   }, { once: true }))
-  await page.touchscreen.tap(line.x, line.y)
-  await wait(400)
-  await page.touchscreen.tap(line.x, line.y)
+  await drag(-150, { taps: [0, 0.4] })
   await is('window.sought.length === 1')
   assert.deepEqual(await sought(), [2 + (await lifts())[1].line * 3])
   step('a tap on a line goes to that moment, as before')

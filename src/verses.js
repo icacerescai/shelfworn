@@ -297,7 +297,9 @@ export function createVerses(beside, seek, canSeek) {
             }
             if (hand === null || !e.detail) return go()
             // While they are looked through, two taps go back to the sung line, and one goes to the tapped one.
-            if (tap) return follow()
+            // One of two by when they were given: a busy page can hear a later tap while the first still waits, and that is
+            // a tap of its own, on the line it was given on.
+            if (tap) return e.timeStamp - tapped < DOUBLE_TAP ? follow() : go()
             tapped = e.timeStamp
             const due = performance.now() + DOUBLE_TAP
             const last = () => { turn = requestAnimationFrame(() => { turn = requestAnimationFrame(go) }) }
