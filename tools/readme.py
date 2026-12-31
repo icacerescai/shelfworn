@@ -587,16 +587,36 @@ def seen(view, o):
         return lens((-.97 + 3.27 * o + 4 * focus(o), -.32 + 3.84 * o, -158.5 - 4.18 * o), turn(21.5, -24.6, -1.2), 11.2)
     if view == 1:
         v = [along(q, -4, o) for q in WAVE]
-        return lens(v[:3], turn(*v[3:], 'YXZ'))
-    if view == 2:
-        return lens((4.27 * o, 0, -36.9 - .04 * o * o + 3.6 * focus(o)), turn(0, 90 - .7 * o, 0))
+        way = turn(*v[3:], 'YXZ')
+        return lens([q + 3.5 * focus(o) * way[i][0] for i, q in enumerate(v[:3])], way)  # the one in front goes a little out of the pile
     if view == 3:
         behind, loose, lean, above = o + 5, 1 if o > -5 else 0, math.radians(-8), math.radians(21)
         y, z = -6.2 + 6.2 * math.cos(lean), -4.1 * behind + 6.2 * math.sin(lean)
         return lens((a * .9 * loose, y * math.cos(above) - z * math.sin(above) - 3.4, y * math.sin(above) + z * math.cos(above) - 32.5), turn(13, b * 3 * loose, c * 1.6 * loose))
     i = o + 5
     row, x = (0, i - 1.5) if i < 4 else (1, i - 5) if i < 7 else (2, i - 8.5)
-    return lens((x * 15.6 + a * 2, (1 - row) * 13.4 + b * 1.6, -44), turn(b * 6, a * 6, c * 24))
+    held = focus(o)  # it lies straight, a little over the others
+    return lens((x * 15.6 + a * 2, (1 - row) * 13.4 + b * 1.6, -44 + 7.5 * held), turn(b * 6 * (1 - held), a * 6 * (1 - held), c * 24 * (1 - held)))
+
+
+def standing(kinds, k, foot, over=0, middle=380.):
+    """Spines side by side, one touching the next, all on their feet on one line, as in src/views/shelf.js. kinds: {place: (media, id)}, with 0 in front, in the middle; k: pixels per millimetre; over: degrees over the shelf the eye is."""
+    def size(o):
+        media, name = kinds[o]
+        w, h, d = BOOKS[name]['size'] if media == 'book' else (W, H, D)
+        return w, h, d
+    way, out, up = turn(over, 90, 0), {}, math.radians(over)
+    for side in (-1, 1):
+        x = 1.6 * k  # the ones beside it make it a little room
+        for o in range(0, max(kinds) * side + side, side):
+            w, h, d = size(o)
+            x += d * k / 2 if o else 0
+            # The front of its foot is what stands on the line.
+            out[o] = middle + side * x * (1 if o else 0), foot - (h / 2 * math.cos(up) + w / 2 * math.sin(up)) * k, k, way
+            x += d * k / 2
+    x, y, k, way = out[0]
+    out[0] = x, y - 4.5 * k, k * 1.03, way
+    return out
 
 
 # ---------------------------------------------------------------- 1. take one out
@@ -955,10 +975,24 @@ def views(theme, lang):
     p = Picture(760, 420, round(each * 5, 1), each * 3 + 1, {'en': 'CDs, comics, manga and books go from one view to another: Cascade, Wave, Shelf, Crate and Floor.',
                                                            'es': 'CD, cómics, mangas y libros pasan de una vista a otra: Cascada, Ola, Estante, Cajón y Suelto.'}[lang], theme, True)
     p.near = .9
+    row = standing({o: MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)] for o in range(-17, 18)}, 1.22, 272)
+
+    def on_shelf(t, late=0.):
+        return ease(t, each * 2 - 1 + late, each * 2 - .25 + late) - ease(t, each * 3 - 1, each * 3 - .4)
+    for far in range(17, 5, -1):  # what only the Shelf has room for: it comes up to its feet, the middle first
+        for o in (-far, far):
+            media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]
+
+            def rises(t, at=row[o], late=.012 * far):
+                return at[0], at[1] + 60 * (1 - on_shelf(t, late)), *at[2:]
+
+            def there(t, far=far, late=.012 * far):
+                return on_shelf(t, late) * clamp((19 - far) / 4)
+            p.add(book_box(p, item_id, rises, lang, there) if media == 'book' else box(p, item_id, rises, lang, there))
     for o in range(5, -6, -1):  # the farthest first
         media, item_id = MIXED_VIEWS[(o + 5) % len(MIXED_VIEWS)]
         scale_mul = 0.80 if (media == 'book' and BOOKS[item_id]['kind'] == 'comic') else 0.86 if media == 'book' else 1.0
-        places = [(x, y, k * scale_mul, r) for x, y, k, r in (seen(v, o) for v in range(5))]
+        places = [row[o] if v == 2 else (x, y, k * scale_mul, r) for v in range(5) for x, y, k, r in [seen(v if v != 2 else 0, o)]]
 
         def pose(t, places=places, late=.035 * abs(o)):
             v = int(t / each + 1e-9) % 5
@@ -976,7 +1010,7 @@ def views(theme, lang):
 
 
 # ---------------------------------------------------------------- 6. back on the shelf
-BACK_BOOKS = {-7: 'tram', -4: 'lantern', -2: 'kiln', 2: 'tram', 4: 'lamp', 7: 'kiln'}
+BACK_BOOKS = {-17: 'lamp', -16: 'lantern', -11: 'orbital', -8: 'tram', -7: 'kiln', -3: 'lantern', -2: 'kiln', 4: 'lamp', 5: 'moth', 9: 'tram', 10: 'lantern', 15: 'canyon', 16: 'kiln'}
 
 
 def back(theme, lang):
@@ -984,18 +1018,19 @@ def back(theme, lang):
                                   'es': 'Un estante de lomos de CD, mangas y libros, con un hueco. La caja que está en la mano gira, entra en el hueco y queda con las demás.'}[lang], theme, True)
     p.near = .6
 
-    def low(o, down, k=1.):
-        x, y, near, way = seen(2, o)
-        return x, y - down, near * k, way
-    for o in [*range(10, 0, -1), *range(-10, 0)]:
-        manga = BACK_BOOKS.get(o)
-        p.add(book_box(p, manga, lambda t, o=o: low(o, 54, .88), lang) if manga else box(p, ROW[(o + 4) % 9], lambda t, o=o: low(o, 48), lang))
+    many = 20
+    row = standing({o: ('book', BACK_BOOKS[o]) if o in BACK_BOOKS else ('cd', ROW[(o + 4) % 9]) for o in range(-many, many + 1)}, 1.27, 248, 7)
+    p.defs.append(f'<linearGradient id="under" x2="0" y2="1"><stop stop-color="{p.c["ink"]}" stop-opacity=".22"/><stop offset="1" stop-color="{p.c["ink"]}" stop-opacity="0"/></linearGradient>')
+    p.add('<path d="M0 247H760V262H0z" fill="url(#under)"/>')
+    for far in range(many, 0, -1):
+        for o in (-far, far):
+            manga = BACK_BOOKS.get(o)
+            p.add(book_box(p, manga, lambda t, at=row[o]: at, lang) if manga else box(p, ROW[(o + 4) % 9], lambda t, at=row[o]: at, lang))
 
     def mine(t):
         home = ease(t, 1.3, 3.2) - ease(t, 7.2, 8.8)
-        tall, deep = 26 * math.sin(math.pi * home), low(0, 48)
-        yaw = mix(24, 90, home)
-        return 380, mix(135, deep[1], home) - tall * .4, mix(1.72, deep[2], home), turn(3 * (1 - home), yaw, 0)
+        x, y, k, _ = row[0]
+        return x, mix(122, y, home) - 10 * math.sin(math.pi * home), mix(1.66, k, home), turn(mix(3, 7, home), mix(24, 90, home), 0)
     p.add(box(p, ROW[4], mine, lang))
     p.save(f'back-{lang}')
 

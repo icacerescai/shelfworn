@@ -35,6 +35,10 @@ Press `O`, or Options on a gamepad (or press the menu button on the screen: at t
 
 Shelfworn opens in the last view you chose. On the first visit it opens in Cascade.
 
+**The Shelf** stands everything on its feet, spine to you, one touching the next and each at its real size. Left and right go along the row; up and down go to the rows above and below. It has two rows; *Rows on the shelf*, in *Settings*, in *Appearance*, makes them one or three.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="readme/rows-dark.webp"><img src="readme/rows-light.webp" width="100%" alt="The Shelf in two rows: spines of CDs, manga, comics and books, all invented, standing side by side. The one in front has come up a little."></picture>
+
 ### Settings
 
 *Settings*, in the menu, has the rest. On the PC it is a window over the shelf, and `Esc` goes one step back, like the arrow at the top. On a phone it takes the whole screen, and Back goes one step back. Go along its sections with the arrows, or with L1/R1 (LB/RB) on a gamepad. *Controls*, in the menu, opens it at the keys. It opens over a page you are reading too: what you change shows on that page, and closing it leaves you there.
@@ -42,7 +46,7 @@ Shelfworn opens in the last view you chose. On the first visit it opens in Casca
 | Section | What is in it |
 | --- | --- |
 | **General** | The language, English or Español. *Where is your collection?*, with your folders and the online lookups. *Refresh* there reads the folders again. When some files could not be opened, a row says how many, and shows which and why. |
-| **Appearance** | *Theme*: *Follow the system*, *Light* or *Dark*. A new installation begins in *Light*, and its first screen has the three too. *Case style*: *Translucent* or *Classic*. *Signs of use*, and how much. *Size*: farther, closer or normal. *Full screen*: on a phone it takes Android's bars away, also the next time you open it, and a swipe from an edge shows them for a moment. On Android the screen stays on by itself while you read, until nobody touches anything for ten minutes; *Keep the screen on while a disc plays*, off at first, does it for the disc in your hand too, for as long as it sounds. *Letters, years*. *Video quality*, and *Fine-tune video*, below. |
+| **Appearance** | *Theme*: *Follow the system*, *Light* or *Dark*. A new installation begins in *Light*, and its first screen has the three too. *Case style*: *Translucent* or *Classic*. *Signs of use*, and how much. *Size*: farther, closer or normal. *Rows on the shelf*: 1, 2 or 3. *Full screen*: on a phone it takes Android's bars away, also the next time you open it, and a swipe from an edge shows them for a moment. On Android the screen stays on by itself while you read, until nobody touches anything for ten minutes; *Keep the screen on while a disc plays*, off at first, does it for the disc in your hand too, for as long as it sounds. *Letters, years*. *Video quality*, and *Fine-tune video*, below. |
 | **Sound** | *Sound effects*, all of them, on or off. *Sound of the opening*, that one alone. And their volume, from 0 (silence) to 100% (as loud as these sounds go). |
 | **Reading** | *Reading side*, for what you have not begun yet. The warm light and the sound of the paper. For books, the size, the font, the margins and the paper. It appears when you have comics or books. |
 | **Controls** | *Interactive guide*, and the list of keys. On a phone, the gestures. |

@@ -35,6 +35,10 @@ Presiona `O`, u Options en un gamepad (o toca el botón del menú en la pantalla
 
 Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 
+**El Estante** pone todo de pie, con el lomo hacia ti, uno tocando al otro y cada cosa en su tamaño real. Izquierda y derecha recorren la fila; arriba y abajo pasan a la de arriba y a la de abajo. Tiene dos filas; *Filas del estante*, en *Ajustes*, en *Apariencia*, lo deja en una o en tres.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="readme/rows-dark.webp"><img src="readme/rows-light.webp" width="100%" alt="El Estante en dos filas: lomos de CD, mangas, cómics y libros, todos inventados, uno al lado del otro. El que está al frente subió un poco."></picture>
+
 ### Ajustes
 
 *Ajustes*, en el menú, tiene lo demás. En la PC es una ventana sobre el estante, y `Esc` vuelve un paso, como la flecha de arriba. En un teléfono ocupa toda la pantalla, y Atrás vuelve un paso. Recorre sus secciones con las flechas, o con L1/R1 (LB/RB) en un gamepad. *Controles*, en el menú, lo abre en las teclas. También se abre sobre la página que estás leyendo: lo que cambias se ve en esa página, y al cerrarlo sigues ahí.
@@ -42,7 +46,7 @@ Shelfworn abre en la última vista que elegiste. La primera vez abre en Cascada.
 | Sección | Qué tiene |
 | --- | --- |
 | **General** | El idioma, English o Español. *¿Dónde está tu colección?*, con tus carpetas y las búsquedas en internet. *Actualizar*, ahí, vuelve a leer las carpetas. Cuando algunos archivos no se pudieron abrir, una fila dice cuántos, y muestra cuáles y por qué. |
-| **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. Una instalación nueva empieza en *Claro*, y su primera pantalla también tiene los tres. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Pantalla completa*: en el teléfono saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. En Android la pantalla queda encendida sola mientras lees, hasta que nadie toca nada por diez minutos; *Mantener la pantalla encendida mientras suena un disco*, apagado de entrada, lo hace también con el disco en la mano, mientras suene. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
+| **Apariencia** | *Tema*: *Según el sistema*, *Claro* u *Oscuro*. Una instalación nueva empieza en *Claro*, y su primera pantalla también tiene los tres. *Estilo de caja*: *Translúcida* o *Clásica*. *Marcas de uso*, y cuánto. *Tamaño*: alejar, acercar o normal. *Filas del estante*: 1, 2 o 3. *Pantalla completa*: en el teléfono saca las barras de Android, también la próxima vez que la abras, y un dedo desde el borde las muestra un momento. En Android la pantalla queda encendida sola mientras lees, hasta que nadie toca nada por diez minutos; *Mantener la pantalla encendida mientras suena un disco*, apagado de entrada, lo hace también con el disco en la mano, mientras suene. *Letras y años*. *Calidad de video* y *Ajuste fino de video*, abajo. |
 | **Sonido** | *Efectos de sonido*, todos, sí o no. *Sonido de la apertura*, ese solo. Y su volumen, de 0 (silencio) a 100% (lo más fuerte que suenan). |
 | **Lectura** | *Lado de lectura*, para lo que todavía no empezaste. La luz cálida y el sonido del papel. Para los libros, el tamaño, la fuente, los márgenes y el papel. Aparece cuando tienes cómics o libros. |
 | **Controles** | *Guía interactiva* y la lista de teclas. En un teléfono, los gestos. |
