@@ -488,23 +488,28 @@ dialog::-webkit-scrollbar-track { margin-block: var(--sheet); }
 /* On a telephone the search is read over a keyboard: it hangs from the top, ends where what is seen ends, and its orders
    are one line that is slid. */
 @media (max-width: 600px) {
-  /* On a telephone the field goes to the upper third, as a camera divides the picture: the keyboard of the system has the foot. */
-  #search-panel { padding-top: calc(33.333vh - var(--pill-h) / 2); --wide: calc(100vw - 16px); --key-d: min(7.4vh, 8.2vw); --key-gap: calc((100vw - var(--key-d) * 10 - 12px) / 9); }
-  #search-panel.with-keys { --wide: calc(100vw - 16px); }
-  /* What is shown and in what order is above the field, where nothing else is: all that is under it is for what is found. */
-  #search-panel .search-how { position: absolute; bottom: calc(100% - 33.333vh + var(--pill-h) / 2 + 8px); box-sizing: border-box; width: var(--wide); padding: 8px; border-radius: var(--sheet); background: var(--flat); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
+  /* On a telephone the field is at the top, in the line of the menu and as far from the edges: what is found is under it, on one
+     sheet with what is shown and in what order, and the keyboard of the system has the foot. */
+  #search-panel { --side: var(--margin); --beside: calc(2.7 * min(var(--big), 3.2vw)); --wide: calc(100vw - 2 * var(--side)); --key-d: min(7.4vh, 8.2vw); --key-gap: calc((100vw - var(--key-d) * 10 - 2 * var(--side)) / 9); padding-inline: var(--side); }
+  #search-panel[open] { align-items: flex-start; }
+  #search-panel.with-keys { --wide: calc(100vw - 2 * var(--side)); }
+  #search-panel .search-field { width: calc(var(--wide) - var(--beside) - 8px); }
+  #search-panel .search-keys { align-self: center; }
   #search-panel .search-how .shows { margin-bottom: 4px; padding-top: 4px; }
   #search-panel .sec-label { display: none; }
   #search-panel .order-choice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #search-panel .order-choice button { flex: 0 0 auto; padding-inline: 0.75em; }
   #search-panel .search-results { margin-top: 0; }
-  #search-panel .search-card { max-height: calc(var(--seen, 100vh) - 33.333vh - var(--pill-h) / 2 - 16px); padding: 4px; }
-  #search-panel.with-keys .search-card { max-height: calc(100% - 33.333vh - var(--pill-h) / 2 - var(--key-d) * 6); }
+  #search-panel .search-card { max-height: calc(var(--seen, 100vh) - var(--from-top) - var(--pill-h) - 16px); padding: 4px; }
+  #search-panel.with-keys .search-card { max-height: calc(100% - var(--pill-h) - var(--key-d) * 6); }
   #search-panel.with-keys .search-results { grid-template-columns: minmax(0, 1fr); }
   #search-panel.with-keys .search-result strong { font-size: 1em; }
   /* Three of what is found, whole, between the field and the keyboard of the system. */
   #search-panel .search-picture { width: 2.5em; height: 2.5em; }
   #search-panel .search-result strong { font-size: 1em; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  #search-panel { --side: calc(var(--pad-right) + 4px); --beside: 48px; }
 }
 #menu .mini-row { display: flex; align-items: center; gap: 0.5em; }
 #menu .mini-row .now-title { padding-left: 0.25em; }
