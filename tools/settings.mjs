@@ -179,7 +179,7 @@ async function everything(page, at) {
   await pick('language', 'es')
   assert.deepEqual([await kept('language'), await page.evaluate(() => document.documentElement.lang)], ['es', 'es'])
   // `rgb(` and not `rgba(` or `rgb( / `: a colour that lets nothing through.
-  const thin = await page.evaluate(() => [...document.querySelectorAll('body > dialog, #note, #tutorial')].filter((e) => {
+  const thin = await page.evaluate(() => [...document.querySelectorAll('body > dialog:not(#search-panel), #search-panel .search-card, #note, #tutorial')].filter((e) => {
     const { backgroundColor, backgroundImage, backdropFilter } = getComputedStyle(e)
     return !/^rgb\([^/]*\)$/.test(backgroundColor) || backgroundImage !== 'none' || backdropFilter !== 'none'
   }).map((e) => e.id || e.className))

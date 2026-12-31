@@ -843,6 +843,8 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   /* It ends before the buttons of the other corner: with very large letters it slides, as the views do. */
   #media { left: calc(var(--pad-left) + 4px); max-width: calc(100vw - var(--pad-left) - var(--pad-right) - 118px - var(--also, 0px)); }
   #media button { min-width: 44px; min-height: 48px; padding: 12px clamp(6px, 3.4vw - 5px, 12px); font-weight: 540; }
+  /* On the narrowest, in Spanish, the four are whole beside the search only with less air between their words. */
+  @media (max-width: 379px) { #media button { padding-inline: 4px; } }
 
   /* Menu touch targets (>= 48dp) and sliders. */
   #menu .tbtn, #menu .round { min-width: 48px; min-height: 48px; }
