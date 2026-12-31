@@ -313,7 +313,8 @@ const VISITS = {
     await cds(v, 'state.chosen?.open > 0.9 && window.cds.placed().length === 1')
     await v.page.goBack()
     await cds(v, '!state.chosen')
-    assert.equal(await v.page.$eval('[aria-current]', (e) => /** @type {HTMLElement} */ (e).dataset.tab), 'collection')
+    // The mark follows the case with the next picture.
+    await v.page.waitForSelector('[data-tab=collection][aria-current]', { timeout: 8000 })
     return 'opens on its case with Android and Windows, each with its notes, and the source in both languages, and the telephone’s back button puts it away'
   }],
   'a desk, with a disc playing': [{ screen: 'desk' }, async (v) => {
