@@ -121,6 +121,8 @@ for (const phone of [false, true]) {
     await page.waitForFunction(() => document.querySelectorAll('.search-result img').length === 14, { timeout: 30000 })
     assert.equal(await page.$$eval('.search-result[data-id="comic:made-blank"] img', (all) => all.length), 0)
     await page.waitForSelector('.search-result[data-id="comic:made-book"]')
+    // Each picture is inside its own line: a list longer than its panel never squeezes them into each other.
+    assert.deepEqual(await page.$$eval('.search-result', (all) => all.filter((e) => { const r = e.getBoundingClientRect(), p = /** @type {Element} */ (e.querySelector('.search-picture')).getBoundingClientRect(); return p.top < r.top - 0.5 || p.bottom > r.bottom + 0.5 }).map((e) => e.textContent)), [])
     await page.$$eval('.search-result img', (all) => all.forEach((e) => { /** @type {HTMLImageElement} */ (e).loading = 'eager' }))
     await page.waitForFunction(() => [...document.querySelectorAll('.search-result img')].every((e) => e instanceof HTMLImageElement && e.complete && e.naturalWidth > 0), { timeout: 30000 })
     // Its own is the one it is most like, of all there are: a small picture of stripes is never the same to the dot.
