@@ -1,5 +1,6 @@
 // The page around the app: it asks for a folder, keeps it open, and shows each cover as it is read. Then the app itself comes.
 import { ask } from '../../android/web/calls.js'
+import { choosesFolders } from './folders.js'
 import { MINE } from './says.js'
 
 /** @typedef {{ path: string, handle?: FileSystemDirectoryHandle, files?: [string, File][] }} Root */
@@ -185,6 +186,8 @@ async function count() {
     if ([music, comics].every((s) => s.phase === 'ready' || s.phase === 'new')) return keep({ n: music.discs + comics.volumes })
   }
 }
+/** Whether the app has drawn something: it says its covers are ready before it has, and until then it is black, in either light. */
+const drawn = () => /** @type {any} */ (frame.contentWindow).cds?.shown?.() && !frame.contentDocument?.body.classList.contains('bare')
 const PATIENCE = 20000 // milliseconds the app has to come: past them it is seen as it is, for it says itself what stops it
 /** Reads what was given, and opens the shelf. @param {Root[]} roots */
 async function shelve(roots) {
@@ -217,7 +220,7 @@ async function shelve(roots) {
   frame.hidden = false
   frame.src = '/app.html'
   const from = performance.now()
-  while (!(/** @type {any} */ (frame.contentWindow).cds?.shown?.()) && performance.now() - from < PATIENCE) await wait(50)
+  while (!drawn() && performance.now() - from < PATIENCE) await wait(50)
   mark('shelf shown')
   over.abort()
   frame.classList.add('in')
@@ -290,8 +293,9 @@ Object.assign(window, {
   }
 })
 
-/** What this browser lacks for a shelf, if anything: told before a folder is asked for. @returns {Promise<'cannot' | 'flat' | 'unkept' | null>} */
+/** What this browser lacks for a shelf, if anything: told before a folder is asked for. @returns {Promise<'nofolder' | 'cannot' | 'flat' | 'unkept' | null>} */
 async function lacks() {
+  if (!picker && !choosesFolders()) return 'nofolder'
   if (!('locks' in navigator && 'BroadcastChannel' in window && 'OffscreenCanvas' in window)) return 'cannot'
   const gl = document.createElement('canvas').getContext('webgl2')
   if (!gl) return 'flat'
@@ -307,6 +311,11 @@ async function lacks() {
 const lack = await lacks()
 if (lack) stop(t[lack])
 else start()
+// With nothing to choose here, the made-up shelf is what there is to press.
+if (lack === 'nofolder') {
+  show(true, 'sample')
+  show(false, 'made')
+}
 $('second').onclick = () => void begin(choose)
 $('language').addEventListener('click', () => localStorage.setItem('language', $('language').lang))
 let over = 0

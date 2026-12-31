@@ -21,6 +21,7 @@ const en = {
   flat: 'This browser cannot draw the 3D shelf. Turn on hardware acceleration in its settings, or try another browser.',
   unkept: 'The shelf cannot open in this window. Try one that is not private.',
   made: 'Try a sample shelf', other_language: 'Español', privacy: 'Privacy',
+  nofolder: 'This iPhone or iPad cannot open a folder in the browser: that needs iOS 18.4 or newer.',
   forget: 'Forget this shelf', forget_says: 'Deletes this shelf from the browser, not your files.',
   app_windows: 'Shelfworn for Windows', app_android: 'Shelfworn for Android',
   app: {
@@ -51,6 +52,7 @@ const es = {
   flat: 'Este navegador no puede dibujar el estante 3D. Activa la aceleración por hardware en su configuración, o prueba con otro.',
   unkept: 'El estante no se puede abrir en esta ventana. Prueba en una que no sea privada.',
   made: 'Prueba un estante de muestra', other_language: 'English', privacy: 'Privacidad',
+  nofolder: 'Este iPhone o iPad no puede abrir una carpeta en el navegador: hace falta iOS 18.4 o posterior.',
   forget: 'Olvidar este estante', forget_says: 'Borra este estante del navegador, no tus archivos.',
   app_windows: 'Shelfworn para Windows', app_android: 'Shelfworn para Android',
   app: {

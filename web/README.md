@@ -61,16 +61,27 @@ header {
 @named path_regexp \.[A-Z0-9]{8}\.\w+$
 header @named Cache-Control "public, max-age=31536000, immutable"
 @own path /mine/ /mine/index.html /es/mine/ /es/mine/index.html
-header @own Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'"
+header @own {
+	Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'"
+	defer
+}
 @ownapp path_regexp ^/mine/[0-9A-F]{8}/app\.html$
-header @ownapp Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+header @ownapp {
+	Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	defer
+}
 @ownwasm path_regexp ^/mine/[0-9A-F]{8}/(library\.js|vendor/pdfjs/build/pdf\.worker\.min\.mjs)$
-header @ownwasm Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+header @ownwasm {
+	Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	defer
+}
 @ownfiles path_regexp ^/mine/[0-9A-F]{8}/
 header @ownfiles Cache-Control "public, max-age=31536000, immutable"
 @answers path /api/*
 header @answers ?Content-Type application/json
 ```
+
+The `defer` of the three `/mine/` policies is what lets them win over the one of every page. Without it that one is put over them, and `/mine/` does not open.
 
 Cloudflare has browsers keep scripts, styles, fonts and music for hours whatever the server says. So everything the page asks for by a fixed address has its content in its name, the worker and the 3D model too, and `web:check` fails if something does not. The page, `404.html`, `support.json`, `credits.txt` and `/api/` keep their names: Cloudflare does not store those kinds unless told to. The model is a `.bin` because Cloudflare stores those and not `.glb`.
 
@@ -102,6 +113,35 @@ tar -C web/dist -cf shelfworn-site.tar .
 scp shelfworn-site.tar aie-pve-01:/tmp/shelfworn-site.tar
 ssh aie-pve-01 'pct push 202 /tmp/shelfworn-site.tar /tmp/shelfworn-site.tar'
 ```
+
+**Before the new site goes in: the rules for `/mine/`.** The front page leads there. Without the `@own`, `@ownapp`, `@ownwasm` and `@ownfiles` rules of [Serving it](#serving-it), whoever presses "your folder" is told that the shelf could not be opened. They speak of `/mine/` alone and change nothing of the site that is there, so they go in first. Look at what the server has, keep a copy of it, add the rules inside the site's block (or the snippet it imports), and reload only what is valid.
+
+```sh
+ssh aie-pve-01 'pct exec 202 -- cat /etc/caddy/Caddyfile'
+ssh aie-pve-01 'pct exec 202 -- cp -n /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-mine'
+ssh -t aie-pve-01 'pct exec 202 -- nano /etc/caddy/Caddyfile'
+ssh aie-pve-01 'pct exec 202 -- caddy validate --config /etc/caddy/Caddyfile'
+ssh aie-pve-01 'pct exec 202 -- systemctl reload caddy'
+```
+
+To go back to the rules of before:
+
+```sh
+ssh aie-pve-01 'pct exec 202 -- cp /etc/caddy/Caddyfile.before-mine /etc/caddy/Caddyfile'
+ssh aie-pve-01 'pct exec 202 -- systemctl reload caddy'
+```
+
+**After the swap below, try `/mine/` on the live site** before telling anybody. Each line says what it has to show:
+
+```sh
+for p in /mine/ /es/mine/; do curl -s -o /dev/null -w "%{http_code} $p\n" https://shelfworn.dev$p; done  # 200 both
+curl -sI https://shelfworn.dev/mine/ | grep -i content-security-policy              # frame-src 'self'
+app=$(curl -s https://shelfworn.dev/mine/ | grep -o '/mine/[0-9A-F]\{8\}/' | head -1)
+curl -sI "https://shelfworn.dev${app}app.html" | grep -i content-security-policy     # frame-ancestors 'self'
+curl -sI "https://shelfworn.dev${app}library.js" | grep -i content-security-policy   # wasm-unsafe-eval
+```
+
+Then open `https://shelfworn.dev/mine/` in Chrome, choose a folder made with `node web/mine/made.mjs 50`, and see its shelf. If any of this fails, go back to the site of before, as below: its front page does not lead to `/mine/`.
 
 Extract into a new directory and retain the current site for rollback. This refuses to overwrite either an existing staging directory or a previous backup; investigate either before continuing.
 
