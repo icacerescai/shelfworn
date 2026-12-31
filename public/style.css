@@ -185,7 +185,7 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 /* Under a finger, or thrown by one, they go with it at once. */
 #lyrics.held :is(div, p) { transition: none; }
 #lyrics p.seek-line { cursor: pointer; }
-#lyrics p.seek-line:hover { color: var(--bright); text-shadow: 0 0 0.2em rgb(var(--pure) / 0.4); }
+#lyrics p.seek-line:hover { color: var(--bright); }
 #lyrics p.seek-line:focus { outline: 2px solid var(--cream); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { #lyrics :is(div, p) { transition: none !important; } }
 /* It is where it was until it is gone, open or not: the browser would move one that closes. */
