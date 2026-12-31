@@ -194,7 +194,7 @@ let comicsDirty = false
 const uses = createUses({ read: () => remember('uses'), write: (all) => void remember('uses', all), changed: (id, use) => { wear.use(id, use); if (!use || id.startsWith('comic:')) comicsDirty = true } })
 /** Where the music was left, to go on from there the next time: src/resume.js. */
 const resume = createResume({ read: () => remember('resume'), write: (record) => void remember('resume', record) })
-/** What the bar offers to go on with. @type {{ album: Album, track: string, title: string, at: number, of: number } | null} */
+/** What the bar offers to go on with. @type {{ album: Album, track: string, title: string, at: number } | null} */
 let offer = null
 /** Which book is open, for when the system ends the page under it: only where that can be told. */
 const reopen = config.returned === undefined ? null : createReopen({ returned: config.returned, read: () => remember('reading'), write: (what) => void remember('reading', what) })
@@ -3730,7 +3730,7 @@ bar = createBar($('close-up'), {
     if (volume) return volumeSaid(volume)
     if (!album) {
       const left = offered()
-      return left && { of: 'left', title: `${left.title} · ${left.album.artist}`, place: { at: left.at, of: left.of } }
+      return left && { of: 'left', title: `${left.title} · ${left.album.artist}`, at: left.at }
     }
     const mine = album.id === now.albumId
     const tracks = songsOf(album.id)
@@ -3754,6 +3754,9 @@ bar = createBar($('close-up'), {
     say(() => words[mine ? 'no_lyrics' : 'lyrics_when_played'], 2400)
   }
 })
+/** What the bar offers over the views is no wider than they are, with the die beside them. */
+const foot = document.getElementById('foot') ?? $('views')
+new ResizeObserver(() => { if (foot.offsetWidth) $('close-up').style.setProperty('--foot-wide', `${foot.offsetWidth}px`) }).observe(foot)
 const rowMenu = document.getElementById('row-menu')
 if (rowMenu) {
   rowMenu.append(icon('menu'))
@@ -4555,7 +4558,7 @@ async function offerResume() {
   if (output !== 'android' && !(await fetch(`/api/audio/${left.track}`, { headers: { range: 'bytes=0-0' } }).then((res) => res.ok, () => false))) return
   // Meanwhile something was asked for, or the record was deleted.
   if (now.albumId || player.coming?.() || resume.left()?.when !== left.when) return
-  offer = { album, track: song.id, title: song.title, at: left.at, of: song.seconds ?? 0 }
+  offer = { album, track: song.id, title: song.title, at: left.at }
   controls()
 }
 /** What the bar offers now: it is of the shelf, with nothing in the hand. */
