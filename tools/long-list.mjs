@@ -478,8 +478,10 @@ const CHECKS = {
         await play(30)
         let s = await until((s) => s.at > 5 && s.at === s.goal, `${name}: the song that plays comes into view`)
         assert.ok(rowIn(s, 30), `${name}: it is not in view`)
-        await ev(() => { const { cds } = /** @type {any} */ (window); const { list } = cds.state.chosen; list.slid = performance.now(); list.slide.to(0, true) })
+        // As one who has not stopped sliding it: it is theirs for 8 s, and a runner has stood still for longer than that.
+        await ev(() => { const { cds } = /** @type {any} */ (window); const { list } = cds.state.chosen; list.slid = performance.now() + 60_000; list.slide.to(0, true) })
         await play(31)
+        await at.page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen.list.lit[0].row === 31)
         await wait(700)
         s = await now()
         assert.equal(s.at, 0, `${name}: the list was taken from who was sliding it`)
