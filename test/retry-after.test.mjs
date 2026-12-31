@@ -26,7 +26,7 @@ function busy(after, { status = 429, date } = {}) {
     get: /** @type {typeof fetch} */ (async (input) => {
       asked.push(new URL(String(input)).host)
       if (says.no?.test(String(input))) return new Response(null, { status, headers: { ...(after === null ? {} : { 'retry-after': after }), ...(date ? { date } : {}) } })
-      return Response.json({ plainLyrics: 'la la', images: [] })
+      return Response.json({ syncedLyrics: '[00:01.00]la la', images: [] })
     })
   }
   return { clock, asked, waits, says, online: createOnline(how), lyrics: createLrclib(how) }

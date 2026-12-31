@@ -78,7 +78,7 @@ Choose *Automatic*, *Low*, *Medium*, *High* or *Ultra*, or change any of the sev
 
 **Albums of two discs** (a `CD1` and a `CD2`) are one case. Open it and the second tray swings out, so both discs are seen. Click a disc or a track on either, or, on a gamepad, go down the list of tracks to the second disc.
 
-**The bar.** With a disc in your hand, the bar at the bottom has the song, its kind of file, previous, play, next, the place in the song, which you can drag, *Lyrics* and, on a PC, the volume. In a narrow window the volume is only in the menu, and on a phone it is also on the phone's own buttons. With a comic or a book it has how much you have read, *Read* and the volumes before and after it, and it stays in the same place while you read.
+**The bar.** With a disc in your hand, the bar at the bottom has the song, its kind of file, previous, play, next, the place in the song, which you can drag, *Lyrics* and, on a PC, the volume. In a narrow window the volume is only in the menu, and on a phone it is also on the phone's own buttons. With a comic or a book it has how much you have read, *Read*, play or pause while there is music on, and the volumes before and after it, and it stays in the same place while you read. There, moving the mouse brings the bar, and it goes when the mouse is still. On a phone, a tap on the left or right third of the screen turns the page, and one in the middle brings the bar or takes it away.
 
 **Lyrics.** Press `L` while a disc plays, or *Lyrics* in the bar, and the words appear beside its closed case, with the line being sung lit. With the lid open, they wait until you close it. They come first from your own files: written inside the song, or in an `.lrc` file of the same name beside it.
 

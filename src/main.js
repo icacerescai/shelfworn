@@ -3829,12 +3829,18 @@ function goToVolume(id, reads = false) {
   choose(slot)
   if (reads && inHand()?.id === id) comics.open()
 }
+/** The music that is on while something else is in the hand or read. @returns {import('./reader/reader.js').Music | null} */
+function musicOn() {
+  const its = () => albums.find((a) => a.id === (player.coming?.()?.albumId ?? now.albumId))
+  return its() ? { playing: () => plays(), title: () => { const album = its(); return album ? `${album.title} · ${album.artist}` : '' }, toggle: playOrPause } : null
+}
 /** @param {import('./comics.js').Item} item @returns {import('./bar.js').Held} */
 function volumeSaid(item) {
   const { at, of, text } = comics?.progress() ?? { at: 0, of: 0, text: false }
   const part = of > 1 ? Math.min(1, at / (of - 1)) : 0
   const { before, after } = besideOf(item)
-  return { of: 'volume', title: item.title, said: !of ? '' : text ? pct(part, language) : `${at + 1} / ${of}`, part, before: before !== null, after: after !== null }
+  const music = musicOn()
+  return { of: 'volume', music: music && { playing: music.playing(), title: music.title() }, title: item.title, said: !of ? '' : text ? pct(part, language) : `${at + 1} / ${of}`, part, before: before !== null, after: after !== null }
 }
 bar = createBar($('close-up'), {
   now() {
@@ -3855,7 +3861,7 @@ bar = createBar($('close-up'), {
       loud: output === 'android' ? null : { level: sound.level, muted: sound.muted, language }
     }
   },
-  before: () => skip(-1), after: () => skip(1), move: moveBy, mute: KEY.m.act, loud: setVolume,
+  before: () => skip(-1), after: () => skip(1), play: playOrPause, move: moveBy, mute: KEY.m.act, loud: setVolume,
   seek: (at) => void player.seek(at).then(wake),
   volume(by) {
     const item = inHand()
@@ -4102,7 +4108,6 @@ $('back').addEventListener('click', () => {
   withdrawOffer()
 })
 $('read').addEventListener('click', () => comics?.open())
-$('play').addEventListener('click', playOrPause)
 
 let still = 0
 /** The window changed its size, or its screen. Its shape is followed at once; the buffers wait until it is still. */
@@ -4390,10 +4395,7 @@ async function bringComics(shelf) {
         const [spine, front] = [titles, faces].map((each) => { const one = each.of(id); return one?.there ? one.texture : null })
         return spine || front ? { spine, front } : null
       },
-      music() {
-        const its = () => albums.find((a) => a.id === (player.coming?.()?.albumId ?? now.albumId))
-        return its() ? { playing: () => plays(), title: () => { const album = its(); return album ? `${album.title} · ${album.artist}` : '' }, toggle: playOrPause } : null
-      },
+      music: musicOn,
       menu: () => menu.open(),
       known: () => bar?.draw(),
       beside(item) {

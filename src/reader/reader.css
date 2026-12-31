@@ -33,7 +33,7 @@
 
 /* The bar of a comic and that of a book are one, and it is the one under what is in the hand (.bar, in public/style.css): the same place, the same
    size and the same order, back, what is its own, and the menu. Here it is solid. The trial on the site has no such page: what is after each comma is for it. */
-:is(.reader-bar, .text-reader-bar) { position: fixed; z-index: 45; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: var(--bar-low, max(18px, var(--clear-bottom) + 8px)); translate: -50% 0; width: var(--bar-wide, min(700px, 100% - 24px - var(--clear-left) - var(--clear-right))); min-height: var(--tall, 80px); display: grid; grid-template-columns: auto auto minmax(80px, 1fr) repeat(6, auto) auto; align-items: center; align-content: center; padding: 0.5em 12px; font: 540 var(--ui, 14px)/1 "Schibsted Grotesk", system-ui, sans-serif; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.16s, visibility 0s 0.16s; touch-action: manipulation; }
+:is(.reader-bar, .text-reader-bar) { position: fixed; z-index: 45; left: calc(50% + (var(--clear-left) - var(--clear-right)) / 2); bottom: var(--bar-low, max(18px, var(--clear-bottom) + 8px)); translate: -50% 0; width: var(--bar-wide, min(700px, 100% - 24px - var(--clear-left) - var(--clear-right))); min-height: var(--tall, 80px); display: grid; grid-template-columns: auto auto auto minmax(80px, 1fr) repeat(5, auto) auto; align-items: center; align-content: center; padding: 0.5em 12px; font: 540 var(--ui, 14px)/1 "Schibsted Grotesk", system-ui, sans-serif; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.16s, visibility 0s 0.16s; touch-action: manipulation; }
 :is(.reader-bar, .text-reader-bar).shown { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.12s; }
 .reader-line { display: contents; }
 .reader-title { grid-area: 2 / 2 / auto / -2; display: flex; align-items: center; gap: 0.75em; min-width: 0; margin: 0 0.75em; line-height: 1.5; }
@@ -44,17 +44,20 @@
 .reader-line > * { grid-row: 3; }
 .reader-line > .reader-back { grid-area: 2 / 1 / span 2; }
 .reader-line > .reader-menu { grid-area: 2 / -2 / span 2; }
+/* The volumes beside it together, and by itself, before the menu, the music: where they are under its cover. */
 .reader-line > .reader-before { grid-column: 2; }
-.reader-line > input { grid-column: 3; }
+.reader-line > .reader-after { grid-column: 3; }
+.reader-line > input { grid-column: 4; }
 /* What follows the line stays after it, in its order: left to itself, one of them would take the empty place before it. */
-.reader-line { --after: 4; }
+.reader-line { --after: 5; }
 .reader-line > input + button { grid-column: var(--after); }
 .reader-line > input + button + button { grid-column: calc(var(--after) + 1); }
 .reader-line > input + button + button + button { grid-column: calc(var(--after) + 2); }
 .reader-line > input + button + button + button + button { grid-column: calc(var(--after) + 3); }
-.reader-line > input + button + button + button + button + button { grid-column: calc(var(--after) + 4); }
+.reader-line > .reader-music { margin-inline: 1em; }
+.reader-line > .reader-back + :is(.reader-before, .reader-after) { margin-left: 1em; }
 :is(.reader-bar, .text-reader-bar) button { min-width: 2.75em; min-height: max(2.75em, var(--hit, 0px)); padding: 0 1em; border: 0; border-radius: var(--pill, 99px); background: none; color: inherit; font: inherit; cursor: pointer; }
-:is(.reader-bar, .text-reader-bar) :is(.reader-back, .reader-menu) { background: rgb(var(--lit) / 0.1); }
+:is(.reader-bar, .text-reader-bar) :is(.reader-back, .reader-menu) { background: var(--page); box-shadow: var(--edge); }
 :is(.reader-bar, .text-reader-bar) button[aria-expanded="true"] { background: rgb(var(--lit) / 0.12); }
 @media (hover: hover) { :is(.reader-bar, .text-reader-bar) button:hover { background: rgb(var(--lit) / 0.12); } } /* a finger leaves none behind */
 :is(.reader-bar, .text-reader-bar) :is(button, input):focus-visible { outline: 2px solid var(--read); outline-offset: -2px; }
@@ -90,17 +93,19 @@
   .reader-panel { order: -1; padding: 0 16px 12px; }
   .reader-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
   .reader-line > input { order: -1; flex: 1 0 calc(100% - 32px); margin: -8px 16px -4px; }
-  .reader-line > .reader-back { margin-right: auto; }
-  .reader-line > .reader-menu { margin-left: auto; }
-  .reader-line > :is(button:has(> svg), .reader-letters):not(.reader-back, .reader-menu) { width: clamp(44px, (100% - 96px) / 5, 48px); min-width: 0; } /* five at most between the two ends, in one line */
+  .reader-line > :is(input + button, .reader-music, :not(.reader-music) + .reader-menu) { margin-left: auto; }
+  .reader-line > .reader-music { margin-right: 8px; }
+  .reader-line > .reader-back + :is(.reader-before, .reader-after) { margin-left: 8px; }
+  .reader-line > :is(button:has(> svg), .reader-letters):not(.reader-back, .reader-menu) { width: clamp(44px, (100% - 96px - 16px) / 5, 48px); min-width: 0; } /* five at most between the two ends, in one line */
 }
 /* On its side there is width and no height: one line, as the bar under what is in the hand. */
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  :is(.reader-bar, .text-reader-bar) { grid-template-columns: auto minmax(0, 1fr) auto minmax(80px, 1fr) repeat(6, auto) auto; padding: 4px 8px; }
+  :is(.reader-bar, .text-reader-bar) { grid-template-columns: auto minmax(0, 1fr) auto auto minmax(80px, 1fr) repeat(5, auto) auto; padding: 4px 8px; }
   .reader-title { grid-area: 2 / 2; }
   .reader-line > *, .reader-line > :is(.reader-back, .reader-menu) { grid-row: 2; }
   .reader-line > .reader-before { grid-column: 3; }
-  .reader-line > input { grid-column: 4; }
-  .reader-line { --after: 5; }
+  .reader-line > .reader-after { grid-column: 4; }
+  .reader-line > input { grid-column: 5; }
+  .reader-line { --after: 6; }
 }
 @media (prefers-reduced-motion: reduce) { .reader, .reader-bar { transition: none !important; } }

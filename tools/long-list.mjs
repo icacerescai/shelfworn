@@ -100,13 +100,25 @@ async function open({ phone = false, width, height, scale = 1, mobile = false, s
   })
   /** @param {(s: Awaited<ReturnType<typeof now>>) => unknown} is @param {string} what */
   async function until(is, what, ms = 20000) {
-    const from = performance.now()
-    for (;;) {
-      const s = await now()
-      if (is(s)) return s
-      if (performance.now() - from > ms) assert.fail(`${what}: ${JSON.stringify({ ...s, rows: s.rows.length })}`)
-      await wait(60)
+    // As page.waitForFunction of these tools (browser.mjs): a machine that stops takes this process and the page with it,
+    // and that is no time the page had. The pretend phone answers from this process.
+    let [end, beat] = [performance.now() + ms, performance.now()]
+    const left = () => {
+      const at = performance.now()
+      if (at - beat > 1000) end += at - beat
+      beat = at
+      return end - at
     }
+    const beats = setInterval(left, 100)
+    try {
+      for (;;) {
+        const s = await now()
+        if (is(s)) return s
+        // With what the telephone was last asked: it tells a press that was lost from one that was not answered.
+        if (left() <= 0) assert.fail(`${what}: ${JSON.stringify({ ...s, rows: s.rows.length, asked: /** @type {any} */ (app).phone?.heard.slice(-8) })}`)
+        await wait(60)
+      }
+    } finally { clearInterval(beats) }
   }
   /** Where a point of the lid is on the page. @param {number} x @param {number} y in centimetres of the lid */
   const onPage = (x, y) => ev((x, y) => {

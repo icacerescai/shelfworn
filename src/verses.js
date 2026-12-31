@@ -9,12 +9,15 @@ export const ROOM = { left: -27.6, top: 9.1, width: 18.4, height: 17.4, letters:
 const MIDDLE = 0.44 // of its height, where the line that is sung goes
 const START = 0.14 // and where the first one is, when the person moves them
 const EDGE = 0.2 // of its height, where they fade above and below
-const faintNow = () => (isLight() ? 0.68 : 0.46)
+/** How much of a line that is not sung: well under the one that is, and still 4.5 to 1 on the page (test/verses.test.mjs). */
+export const FAINT = { dark: 0.6, light: 0.68 }
+const faintNow = () => (isLight() ? FAINT.light : FAINT.dark)
 /** And the ones not sung while the person looks for one: they are being read. */
 const BROWSED = 0.75
 /** Seconds without a finger before timed words go back to the line that is sung. */
 export const WAIT = 4
 const DOUBLE_TAP = 300 // milliseconds between the two taps that go back at once
+const LATE = 100 // milliseconds after its time that a wait ends when the page was busy: a tap given meanwhile is still on its way
 const SLOP = 10 // pixels a finger may stray and still be a tap
 const ROLLED = 120 // milliseconds without the wheel, or two fingers on a touchpad, before it has stopped
 const NOTCH = 40 // pixels from which it is a wheel that turns by notches, and the words go smoothly from one to the next
@@ -296,7 +299,12 @@ export function createVerses(beside, seek, canSeek) {
             // While they are looked through, two taps go back to the sung line, and one goes to the tapped one.
             if (tap) return follow()
             tapped = e.timeStamp
-            tap = window.setTimeout(() => { turn = requestAnimationFrame(() => { turn = requestAnimationFrame(go) }) }, DOUBLE_TAP)
+            const due = performance.now() + DOUBLE_TAP
+            const last = () => { turn = requestAnimationFrame(() => { turn = requestAnimationFrame(go) }) }
+            tap = window.setTimeout(() => {
+              if (performance.now() - due > LATE) tap = window.setTimeout(last, DOUBLE_TAP)
+              else last()
+            }, DOUBLE_TAP)
           })
         }
         return line
