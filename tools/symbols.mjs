@@ -114,7 +114,12 @@ for (const [way, width, height, scale] of /** @type {[string, number, number, nu
         }
         await page.waitForSelector(selector, { visible: true, timeout: 20000 }).catch(() => {})
         const many = (await seen()).length
-        assert.ok(many, `${way} ${scale} ${theme}: there is no ${selector} in ${where}`)
+        const there = many ? '' : await page.evaluate((selector) => {
+          const first = selector.split(' ')[0]
+          const e = document.querySelector(first)
+          return JSON.stringify({ found: document.querySelectorAll(selector).length, first, open: e?.hasAttribute('open'), classes: document.body.className, inside: document.querySelector('#settings .set-own.pad')?.innerHTML.slice(0, 300) ?? null })
+        }, selector)
+        assert.ok(many, `${way} ${scale} ${theme}: there is no ${selector} in ${where}: ${there}`)
         for (let i = 0; i < many; i++) {
           // One that was made again while its picture was taken is measured again.
           let got = null
