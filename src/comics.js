@@ -74,10 +74,10 @@ const newWorker = () => new Worker('/src/reader/decode.js', { type: 'module' })
 /**
  * @param {{
  *   stage: () => Pick<Awaited<ReturnType<typeof import('./stage.js').createStage>>, 'room' | 'prepare' | 'upload' | 'anisotropy' | 'size'>, send: (texture: import('three').DataTexture) => Promise<void>, handheld: boolean, wake: () => void, words: () => Words, language: () => 'en' | 'es', still: () => boolean,
- *   music: () => import('./reader/reader.js').Music | null, menu: () => void, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, known?: () => void, beside?: (item: Item) => import('./reader/reader.js').Beside, heard?: () => number, bends?: boolean
- * }} page `bends`: covers of card do, or none does, to be compared; `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
+ *   music: () => import('./reader/reader.js').Music | null, menu: () => void, moved: () => void, turned: () => void, covered: (on: boolean) => void, kept: () => number, failed: (text: () => string) => void, known?: () => void, beside?: (item: Item) => import('./reader/reader.js').Beside, heard?: () => number, bends?: boolean, titled?: (item: Item) => { spine: import('three').Texture | null, front: import('three').Texture | null } | null
+ * }} page `titled`: the words of its spine, or a small cover where it has none, for one on the shelf that has not its own yet; `bends`: covers of card do, or none does, to be compared; `stage`: it is only asked for once there is something to draw; `send`: gives a texture to the card a little with each picture; `moved`: one has come to the hand, or has left it; `turned`: a series is read the other way from now on; `covered`: the reader covers the shelf, or no longer does; `kept`: how many volumes may stay made besides those in reach; `heard`: how loud what the hand does on the shelf is, from 0 to 1
  */
-export async function createComics({ stage, send, handheld, wake, words, language, still, music, menu, moved, turned, covered, kept, failed, known = () => {}, beside, heard = () => 1, bends: softness = true }) {
+export async function createComics({ stage, send, handheld, wake, words, language, still, music, menu, moved, turned, covered, kept, failed, known = () => {}, beside, heard = () => 1, bends: softness = true, titled = () => null }) {
   /** How those that are out bend now. @type {WeakMap<Out, import('./volume/soft.js').Bend>} */
   const bends = new WeakMap()
   const keep = createKeep()
@@ -103,10 +103,15 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   const isLeft = (volume) => (side === 'auto' && !said.has(volume.series) ? lefts.get(volume.series) : null) ?? rtlOf(volume) ?? kindOf(volume, null) === 'manga'
 
   // --- Covers ------------------------------------------------------------------------------------------------
-  const opener = createOpener(newWorker)
-  /** @param {Omit<import('./reader/decode.js').Job, 'job'>} what */
-  async function decode(what) {
-    const it = await opener.open(what)
+  // One alone is what a shelf of new comics waited for: each takes some 50 ms. Between all of them they hold as much as one did.
+  const HANDS = handheld ? 1 : 3
+  const openers = Array.from({ length: HANDS }, () => ({ busy: 0, opener: createOpener(newWorker, 24e6 / HANDS) }))
+  /** @param {Omit<import('./reader/decode.js').Job, 'job'>} what @param {(done: import('./reader/decode.js').Done) => void} [first] */
+  async function decode(what, first) {
+    const one = openers.reduce((a, b) => (b.busy < a.busy ? b : a))
+    one.busy++
+    const it = await one.opener.open(what, first)
+    one.busy--
     if (it.error) throw new Error(it.error)
     return it
   }
@@ -126,13 +131,21 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const cover = await createImageBitmap(kept).catch(() => null)
       if (cover) return cover
     }
+    /** @type {Promise<unknown>} */
+    let keeping = Promise.resolve()
     const it = attempt(stamp, async () => {
-      const { small, file } = await decode({ ...none, data: (await pageOf(volume, 0)).data, cover: 512 })
-      made++
-      if (file) await keep.keepCover(id, mark, file).catch(() => {})
-      return /** @type {ImageBitmap} */ (small)
+      const { data } = await pageOf(volume, 0)
+      return new Promise((/** @type {(cover: ImageBitmap) => void} */ done, failed) => {
+        // Who waits for it has it before it is packed to be kept.
+        const all = decode({ ...none, data, cover: 512 }, ({ small }) => {
+          made++
+          done(/** @type {ImageBitmap} */ (small))
+        })
+        all.catch(failed)
+        keeping = all.then(({ file }) => file && keep.keepCover(id, mark, file)).catch(() => {})
+      })
     })
-    const end = it.catch(() => {}).then(() => void making.delete(stamp))
+    const end = it.catch(() => {}).then(() => keeping).then(() => void making.delete(stamp))
     making.set(stamp, end)
     return it
   }
@@ -309,6 +322,20 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     })
     return { item, body, outside, marks }
   }
+  /** @type {WeakMap<Item, { of: string, words: { volume: ReturnType<typeof bodyOf>, size: ReturnType<typeof metricsOf>, of: string } | null }>} */
+  const spines = new WeakMap()
+  /** What is said on the spine of one, which needs no cover; null when it is too thin for that. @param {Item} item */
+  function spineOf(item) {
+    const { volume } = item
+    const of = `${saysOf(item)}:${rtlOf(volume)}:${hardOf(volume)}`
+    const was = spines.get(item)
+    if (was?.of === of) return was.words
+    const body = bodyOf(volume, { width: 2, height: 3 })
+    const size = metricsOf(body)
+    const words = size.spineName ? { volume: body, size, of } : null
+    spines.set(item, { of, words })
+    return words
+  }
   /** Series whose jackets are being compared, or could not be told: with more volumes they are compared again. @type {Map<string, number>} */
   const compared = new Map()
   /** Sees which half of a series' whole jackets is the front, by its other volumes. Their covers are made one by one, as for the shelf, and kept. @param {string} series */
@@ -410,13 +437,13 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   const named = new Map()
   /** Since when a volume in the picture has been without its cover. @type {Map<string, number>} */
   const since = new Map()
-  /** What stands in the place of a volume that has no cover: never without its name for long. @param {Item} item @returns {Made} */
-  function standIn(item) {
+  /** What stands in the place of a volume that has no cover: never without its name for long. @param {Item} item @param {boolean} shelf there the words of its spine come by themselves @returns {Made} */
+  function standIn(item, shelf) {
     const was = named.get(item.id)
     if (was) return was
     const now = performance.now()
     if (!since.has(item.id)) since.set(item.id, now)
-    if (!blind.has(item.id) && now - /** @type {number} */ (since.get(item.id)) < LATE) return plainFor(item.volume)
+    if (!blind.has(item.id) && (shelf || now - /** @type {number} */ (since.get(item.id)) < LATE)) return plainFor(item.volume)
     if (!document.hidden && !names.has(item.id) && !naming.size && !drawing) void nameOf(item)
     return plainFor(item.volume)
   }
@@ -451,8 +478,11 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     for (const [id] of others.sort((a, b) => b[1].used - a[1].used).slice(most)) drop(id)
   }
 
-  const AT_ONCE = handheld ? 2 : 4
+  const AT_ONCE = handheld ? 2 : 6
   let opening = 0
+  /** On its way the shelf has its words, and there is time for the rest once it stops. */
+  let travels = false
+  let asSpines = false
   const AT_WORK = 2 // volumes given to the worker: the one that it draws, and the next
   let drawing = 0
   /** Those whose cover is open, until the worker has time for them. @type {Map<string, (draw: boolean) => void>} */
@@ -473,7 +503,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     }
   }
   async function bring() {
-    if (document.hidden || opening >= AT_ONCE) return
+    if (document.hidden || opening >= (travels ? 1 : AT_ONCE)) return
     const item = [...near, ...ahead].find((i) => (!objects.has(i.id) || isStale(i)) && !waiting.has(i.id) && !coming.has(i.id) && !blind.has(i.id))
     if (!item) return
     coming.add(item.id)
@@ -1101,7 +1131,8 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   }
   /** Moves them on. @param {number} dt @returns {boolean} whether something is on its way */
   function step(dt) {
-    let moving = shows && waiting.size + names.size > 0
+    // Among spines nothing moves for a cover that comes, and a shelf that stands still is drawn sharp: `want` asks for the next picture.
+    let moving = shows && !asSpines && waiting.size + names.size > 0
     shows = false
     if (softness) for (const o of outs()) {
       const it = objects.get(o.item.id)
@@ -1197,14 +1228,28 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     },
     /** Whether its spine is at the other side. @param {Item} item */
     rtl: (item) => rtlOf(item.volume) === true,
-    /** What is in reach, the nearest first: it is made in that order. @param {Item[]} all @param {Item[]} next and after those, the ones that would come into it */
-    want(all, next) {
+    /** What the words of its spine are drawn from, or null for one that has none, or has its own. @param {Item} item */
+    wordsOf: (item) => (objects.has(item.id) ? null : spineOf(item)),
+    /** And of one that has no words there, its cover, for a small picture of it: null where there is none, or it is not to be opened twice. @param {Item} item */
+    faceOf(item) {
+      const { volume } = item
+      if (handheld || objects.has(item.id) || spineOf(item) || blind.has(item.id) || volume.mode === 'pdf' || volume.mode === 'text' || (begun[stampOf(volume)] ?? 0) > 1) return null
+      return { of: saysOf(item), left: isLeft(volume), tall: COMIC_BASE.height / COMIC_BASE.width, file: async () => (await keep.cover(volume.id, volume.mark).catch(() => null)) ?? (await pageOf(volume, 0)).data }
+    },
+    /** What is in reach, the nearest first: it is made in that order. @param {Item[]} seen @param {Item[]} next and after those, the ones that would come into it @param {boolean} [shelf] the ones whose spine says nothing before the others: only their cover tells which they are @param {boolean} [still] nothing moves: more than one may be made with a picture */
+    want(seen, next, shelf = false, still = false) {
+      const all = shelf ? [...seen.filter((i) => !spineOf(i)), ...seen.filter(spineOf)] : seen
       if (all.length !== near.length || all[0]?.id !== near[0]?.id) sought = performance.now()
       near = all
       ahead = next
       shows = true
       warmUp()
-      if (makeOne()) wake()
+      asSpines = shelf
+      travels = shelf && !still
+      const since = performance.now()
+      let more = !travels && makeOne()
+      while (more && still && performance.now() - since < 6) more = makeOne()
+      if (more) wake()
       void bring()
       later()
       trim(new Set([...all, ...next].map((i) => i.id)), kept())
@@ -1246,9 +1291,10 @@ export async function createComics({ stage, send, handheld, wake, words, languag
     place(item, slot, pose, mix, focus, aside) {
       if (!warm) return null
       const made = objects.get(item.id)
-      const it = made ?? standIn(item)
+      const it = made ?? standIn(item, mix.shelf > 0.5)
       // Among spines a grey one is a hole.
       const plainly = made || named.has(item.id) ? undefined : mix.shelf > 0.5 ? tintFor(item) : null
+      const words = plainly ? titled(item) : null
       it.used = performance.now()
       const { object } = it
       const { metrics } = object
@@ -1266,7 +1312,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const o = outs().find((each) => each.slot === slot && each.item.id === item.id)
       if (!o) {
         position.z -= aside
-        return { position, quaternion: shelfQuat, scale: new Vector3(w, h, d * zFit), focus, book: bookOf(it, () => { object.setOpen(0); object.setBend(null); if (plainly !== undefined) object.setPlain(plainly) }) }
+        return { position, quaternion: shelfQuat, scale: new Vector3(w, h, d * zFit), focus, book: bookOf(it, () => { object.setOpen(0); object.setBend(null); if (plainly !== undefined) object.setPlain(plainly, words?.spine, words?.front) }) }
       }
       object.setHeld(o.state.turn > 0.5)
       const single = !o.two || !o.state.covers
@@ -1389,9 +1435,9 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       scene: it.scene, group: it.object.group, shadow: it.shadow, shade: it.object.shadow, box: o && o.state.cover > 0.001 ? it.open : bent > 0.05 ? it.box.clone().expandByVector(new Vector3(0, 0, bent)) : it.box, across: acrossOf(it.box.max.x, it.object.metrics.spineSide, coverAngle), out: Boolean(o),
       setWear: (much) => it.object.setWear(much),
       setView: (localEye, softPad, stands) => it.object.setView(localEye, softPad, stands),
-      setFocus(much, lit) {
+      setFocus(much, lit, shade) {
         pose()
-        it.object.setFocus(much, lit)
+        it.object.setFocus(much, lit, shade)
       }
     }
   }

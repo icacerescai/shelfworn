@@ -1,6 +1,6 @@
 // The page: which view, which case is in focus, what the person's hand does, and playing the album.
 import { signature } from './signature.js' // before the rest: it plays while the rest loads
-import { Euler, Quaternion, Vector3 } from 'three'
+import { Euler, LinearFilter, Quaternion, Vector3 } from 'three'
 import { seeded } from './art.js'
 import { createLyrics } from './lyrics.js'
 import { createNotices } from './notices.js'
@@ -57,8 +57,9 @@ import { keepUnderBar } from './strip.js'
 import { mayStay } from './clear.js'
 import { keepNone, noMusic } from './kept.js'
 import { createGlimpses, madeOf } from './glimpses.js'
-import { createPainters } from './painters.js'
+import { createPainters, createTitlePainters } from './painters.js'
 import { createTouchGestures, pullScale } from './touch-gestures.js'
+import { createTitles } from './titles.js'
 import { PRINT, rowAt, rowAtTouch } from './tracklist.js'
 import { BARS, createBars } from './bars.js'
 import { createSlide } from './slide.js'
@@ -290,6 +291,8 @@ const stage = await createStage(canvas, {
     clearTimeout(unanswered)
     notices.gone('card')
     glimpses?.drop() // only the card had them
+    titles.drop()
+    faces.drop()
     dropBare()
     comics?.reset()
     fit()
@@ -430,6 +433,8 @@ const isStale = (album) => {
 let atRest = []
 /** Whether a phone's shelf is on its way somewhere: what it goes past is gone before it is painted. */
 const passing = () => handheld && Math.abs(state.goal - state.scroll) > 1
+/** Whether the shelf of spines is on its way: then there are only words to make, and the rest once it stops. */
+const travels = () => isShelf() && (Math.abs(state.goal - state.scroll) > 0.5 || Math.abs(state.side) > 0.1)
 /** The next album to paint: one on screen, or else one that soon could be, while there is room. */
 function nextToPaint() {
   if (passing()) {
@@ -540,7 +545,7 @@ async function wearKept() {
 }
 
 async function makeNext() {
-  if (unread || making >= (passing() ? PAINTERS : AT_ONCE) || document.hidden) return
+  if (unread || making >= (travels() ? 1 : passing() ? PAINTERS : AT_ONCE) || document.hidden) return
   const album = nextToPaint()
   if (!album) {
     if (!making) {
@@ -1551,7 +1556,7 @@ function keepClear(c) {
 /** The shelf, whose things touch: where each is depends on how thick the ones before it are. */
 const shelfRows = createShelfRows({
   row: () => rows.row(), count: shelfRowsFrom(remember('shelf-rows')), aspect, normal: () => normalIn(aspect(), handheld), sized: () => comics?.sized() ?? 0,
-  chance: ({ id }) => chances.get(id)?.[1] ?? 1, double: isDouble,
+  double: isDouble,
   takes(album) {
     const volume = volumeOf(album)
     return (volume && comics?.takes(volume)) || null
@@ -1567,6 +1572,86 @@ const spineTints = new Map()
 function spineTint(album, skin) {
   if (skin?.label.image.data && !spineTints.has(album.id)) spineTints.set(album.id, meanOf(/** @type {any} */ (skin.label.image)))
   return spineTints.get(album.id) ?? quietOf(album.artist)
+}
+// The words of the spines, while their covers are on their way. `wide` and `high` go by steps: they are not drawn again for each size of the window.
+const titlePainters = createTitlePainters(handheld ? 1 : 2)
+/** @typedef {{ id: string, of: string, words: import('./title-painter.js').Words }} Title */
+/** @typedef {{ texture: import('three').DataTexture, there: boolean, skin: Skin | null, look: string }} Titled */
+/** @param {{ width: number, height: number, data: Uint8ClampedArray<ArrayBuffer> }} drawn @returns {Titled} */
+function wearTitle(drawn) {
+  const worn = { texture: skinTexture(drawn, stage.anisotropy), there: false, skin: null, look: '' }
+  // About as large as it is seen, so there is no smaller one to make: hundreds of those hold the card back.
+  Object.assign(worn.texture, { generateMipmaps: false, minFilter: LinearFilter })
+  const { width, height } = drawn
+  void send(worn.texture, true).then(() => {
+    // The card has it: what is here would only take the same again.
+    worn.texture.source.data = { data: null, width, height }
+    worn.there = true
+    wake()
+  })
+  return worn
+}
+const titling = { wear: wearTitle, free: (/** @type {Titled} */ { texture }) => texture.dispose(), came: wake }
+/** @type {ReturnType<typeof createTitles<Title, Titled>>} */
+const titles = createTitles({ ...titling, few: 12, lanes: handheld ? 2 : 4, most: handheld ? 160 : 450, draw: (some) => titlePainters.draw(some.map(({ words }) => words)) })
+/** And small covers, of the ones too thin for words. @typedef {{ id: string, of: string, high: number, face: NonNullable<ReturnType<import('./comics.js').Comics['faceOf']>> }} Face */
+/** @type {ReturnType<typeof createTitles<Face, Titled>>} */
+const faces = createTitles({
+  ...titling, few: 2, lanes: 6, most: 120,
+  draw: async (some) => titlePainters.draw(await Promise.all(some.map(async ({ high, face: { tall, left, file } }) => ({ colour: [0, 0, 0], front: await file(), tall, left, across: 96, high }))))
+})
+const sizeFor = (/** @type {number[]} */ steps, /** @type {number} */ much) => steps.find((n) => n >= much) ?? steps[steps.length - 1]
+/** @param {readonly number[]} light a colour as light @returns {[number, number, number]} and as a screen says it */
+const said = (light) => /** @type {[number, number, number]} */ (light.map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))))
+/** What the words of one are drawn from, or nothing where it has its own already, or has none. @param {Album} album @param {number} dots how many pixels a centimetre of the shelf takes @returns {Title[]} */
+function titleOf(album, dots) {
+  const volume = volumeOf(album)
+  if (volume) {
+    const words = comics?.wordsOf(volume)
+    const high = sizeFor([192, 288, 416, 576, 800], dots * (comics?.takes(volume).tall ?? 26))
+    return words ? [{ id: album.id, of: `${words.of} ${high}`, words: { ...words, colour: said(comics?.tint(volume) ?? [0.05, 0.05, 0.05]), high } }] : []
+  }
+  if (skins.get(album.id)?.skin || glimpses?.of(album.id)) return []
+  const wide = sizeFor([20, 28, 40, 56, 80], dots * 1.2)
+  return [{ id: album.id, of: `${madeOf(album)} ${wide}`, words: { album, colour: said(spineTint(album, null)), wide } }]
+}
+/**
+ * The shelf's things in the order they are made: where it is going, the nearest to that first, and then what is still seen on the way there.
+ * @param {ReturnType<typeof rows.inReach>} seen from the one in front @param {number} wider
+ */
+function whereItGoes(seen, wider) {
+  if (!travels()) return seen
+  const there = rows.inReach(state.goal, ...shelfRows.reach(state.goal, 0, wider)).sort((a, b) => Math.abs(a.slot - state.goal) - Math.abs(b.slot - state.goal))
+  const slots = new Set(there.map(({ slot }) => slot))
+  return [...there, ...seen.filter(({ slot }) => !slots.has(slot))]
+}
+/** Asks for the words of what is on the shelf, or will be: a row more to each side is there before it is gone to. @param {{ slot: number, album: Album }[]} nearest the first ones first */
+function wantTitles(nearest) {
+  if (!isShelf() || !nearest.length) return [titles, faces].forEach((each) => each.drop())
+  titlePainters.ready()
+  const { high, rows: many } = shelfRows.room()
+  // By the screen's own pixels: how finely it is drawn changes as it moves, and the words would be drawn again each time.
+  const dots = ((canvas.clientHeight * devicePixelRatio) / high) * Math.max(1, shelfZoom().toZ)
+  const at = nearest.map(({ slot }) => slot)
+  const [first, last] = [Math.min(...at), Math.max(...at)]
+  const more = Math.ceil((last - first + 1) / many)
+  // On the way there is enough to do with where it stops.
+  const beyond = travels() ? [] : Array.from({ length: 2 * more }, (_, i) => rows.album(i % 2 ? first - (i + 1) / 2 : last + 1 + i / 2))
+  const all = [...new Set([...nearest.map(({ album }) => album), ...beyond])]
+  titles.want(all.flatMap((album) => (album ? titleOf(album, dots) : [])))
+  if (comics && collection !== 'music') faces.want(all.flatMap((album) => {
+    const volume = album && volumeOf(album)
+    const face = volume && comics?.faceOf(volume)
+    const high = sizeFor([192, 288, 416, 576], dots * 26)
+    return face ? [{ id: album.id, of: `${face.of} ${high}`, high, face }] : []
+  }))
+}
+/** What a disc wears with only its words. @param {string} id @returns {Skin | null} */
+function titledSkin(id) {
+  const one = titles.of(id)
+  if (!one?.there) return null
+  if (one.look !== getSkin()) Object.assign(one, { look: getSkin(), skin: { ...plain[getSkin()], label: one.texture } })
+  return one.skin
 }
 /** What is seen under the things of the shelf, as much as they are there. */
 function feetNow() {
@@ -1718,7 +1803,7 @@ function arrange() {
   const soon = (/** @type {(typeof inReach)[number]} */ each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), margin)
   // Under the signature there is time for those that will only pass as the shelf comes in, after the others.
   const passes = handheld && covered && !restful.matches ? byFocus.filter((each) => !soon(each) && COMING_IN.some((t) => stage.inFrame(poseOf(each, t), 0))) : []
-  const nearest = handheld ? [...byFocus.filter(soon), ...passes] : byFocus
+  const nearest = handheld ? [...byFocus.filter(soon), ...passes] : isShelf() ? whereItGoes(byFocus, wider) : byFocus
   wanted = [...new Set([...outs.map((o) => o.album), ...(snake.on ? inSnake() : []), ...nearest.flatMap(({ album }) => (volumeOf(album) ? [] : [album]))])]
   if (comics && collection !== 'music') {
     // As it goes, those it comes to; still, some at each side.
@@ -1727,8 +1812,9 @@ function arrange() {
     const beyond = (/** @type {number} */ k) => rows.album(k > 0 ? Math.max(...at) + k : Math.min(...at) + k)
     const next = at.length ? Array.from({ length: isShelf() ? 4 * AHEAD : AHEAD }, (_, i) => beyond(way ? way * (i + 1) : i % 2 ? -(i + 1) / 2 : i / 2 + 1)) : []
     const volumes = (/** @type {(Album | null | undefined)[]} */ all) => [...new Set(all.flatMap((album) => (album && volumeOf(album)) || []))]
-    comics.want(volumes(nearest.map(({ album }) => album)), volumes(next))
+    comics.want(volumes(nearest.map(({ album }) => album)), volumes(next), isShelf(), !travels())
   }
+  wantTitles(nearest)
   if (!state.scroll && !state.goal && state.view === VIEWS[0].id) for (const { slot } of nearest) first.add(slot)
   if (handheld && state.scroll === state.goal) atRest = nearest.filter((each) => stage.inFrame(/** @type {import('./layouts.js').Pose} */ (posed.get(each)), 0)).map(({ slot }) => slot - Math.round(state.goal))
   void makeNext()
@@ -1756,16 +1842,17 @@ function arrange() {
     if (volume) {
       const it = comics?.place(volume, slot, posed.get(each) ?? poseOf(each), mix, slot === Math.round(state.goal) ? keyboard.glow : 0, aside)
       if (!it) continue
-      placed.push({ ...it, lit: comics?.isOut(slot) ? 0 : litAt(slot), tint: comics?.tint(volume), skin: PAPER, open: 0, spin: 0, album: id })
+      placed.push({ ...it, thin: comics?.takes(volume).strip, lit: comics?.isOut(slot) ? 0 : litAt(slot), tint: comics?.tint(volume), skin: PAPER, open: 0, spin: 0, album: id })
       slots.push(slot)
       continue
     }
     const own = skinOf(album)
-    const skin = own ?? (waiting.has(each) || isShelf() ? meanwhile(album) : null) // on the shelf one that is missing would be a gap
+    const words = own || !shelfSeen() ? null : glimpses?.of(id) ?? titledSkin(id)
+    const skin = own ?? words ?? (waiting.has(each) || isShelf() ? meanwhile(album) : null) // on the shelf one that is missing would be a gap
     if (!skin) continue
     const pose = posed.get(each) ?? poseOf(each)
     pose.position.z -= aside
-    placed.push({ ...pose, skin, open: 0, lit: litAt(slot), ...(shelfSeen() ? { tint: spineTint(album, own), waits: !own } : {}), ...discsFor(album, discOf(id).spin, 0), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0 })
+    placed.push({ ...pose, skin, open: 0, lit: litAt(slot), ...(shelfSeen() ? { tint: spineTint(album, own), waits: !own && !words } : {}), ...discsFor(album, discOf(id).spin, 0), album: id, focus: slot === Math.round(state.goal) ? keyboard.glow : 0 })
     slots.push(slot)
   }
 }
@@ -1987,6 +2074,8 @@ let shedTimer = 0
 let stillSince = 0
 /** Milliseconds of that before the shelf is drawn finer than it moves: between two turns of a wheel it is not. */
 const SETTLES = 350
+/** On the shelf of spines sooner: what is looked for there is letters. */
+const settles = () => (isShelf() ? 180 : SETTLES)
 let settling = 0
 /** Whether the shelf is drawn as what stands still. */
 let standing = false
@@ -2034,7 +2123,7 @@ function frame(/** @type {number} */ t) {
   // While a disc turns that picture goes on being drawn, in part: the processor's own graphics are late with it.
   // The controls that come back once it stops are drawn for a moment more, over the shelf as it was: it is drawn finer once, after
   // them, and not with each of theirs. If it is finer already it stays so, or it would blur each time one of them goes.
-  standing = calm > 0 && t - stillSince >= SETTLES && (standing || !glass.changing()) && (discs === 'still' || !isModest(stage.card)) && mayRest()
+  standing = calm > 0 && t - stillSince >= settles() && (standing || !glass.changing()) && (discs === 'still' || !isModest(stage.card)) && mayRest()
   syncRoom()
   const from = performance.now()
   render(calm > 2)
@@ -2061,7 +2150,7 @@ function frame(/** @type {number} */ t) {
   else if (more) next = requestAnimationFrame(frame)
   else {
     rest()
-    if (!standing && mayRest()) settling = window.setTimeout(again, SETTLES + 20) // a picture's own clock is a little behind this one
+    if (!standing && mayRest()) settling = window.setTimeout(again, settles() + 20) // a picture's own clock is a little behind this one
   }
 }
 /** Whether the card is still at the last picture under the signature, and whether another was asked for meanwhile. */
@@ -4292,6 +4381,10 @@ async function bringComics(shelf) {
     // The next part of the volumes can be told of meanwhile, and waits for this same one. With one each, the last to be ready stayed, with only its part.
     comicsMade ??= import('./comics.js').then(({ createComics }) => createComics({
       stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
+      titled({ id }) {
+        const [spine, front] = [titles, faces].map((each) => { const one = each.of(id); return one?.there ? one.texture : null })
+        return spine || front ? { spine, front } : null
+      },
       music() {
         const its = () => albums.find((a) => a.id === (player.coming?.()?.albumId ?? now.albumId))
         return its() ? { playing: () => plays(), title: () => { const album = its(); return album ? `${album.title} · ${album.artist}` : '' }, toggle: playOrPause } : null
@@ -4732,7 +4825,7 @@ Object.assign(window, {
       return { cases: cases.length, own: cases.filter((p) => skins.get(p.album)?.skin).length }
     },
     /** The shelf's rows, what is seen under them, and how many of what is on them have not their own look yet. */
-    askShelfRows, shelfRoom: () => shelfRows.room(), shelfRows, footing,
+    askShelfRows, shelfRoom: () => shelfRows.room(), shelfRows, footing, lettered: (/** @type {string} */ id) => Boolean(titles.of(id)?.there || faces.of(id)?.there),
     missing: () => wanted.filter((a) => !skins.get(a.id)?.skin).length + (comics && collection !== 'music' && !comics.state().ready ? 1 : 0),
     /** The small ones: how many there are, and whether there is nothing left to do. */
     glimpses: () => glimpses?.state(state.goal) ?? null,

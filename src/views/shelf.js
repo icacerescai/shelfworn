@@ -9,10 +9,14 @@ export const FOOT = 6.2
 export const DEEP = 7.1
 /** A longer lens than the other views': the rows at the edges are seen nearly as straight as the one in the middle. */
 const LENS = 28
-/** How far the one in front rises over the others, in centimetres: higher rows are seen from farther, and there it has to rise more to be told. */
-export const riseFor = (/** @type {number} */ tall) => 1 + 0.11 * tall
-/** How far it comes to the viewer: off the line of the others, and there it leaves its shade on them. */
-const forwardFor = (/** @type {number} */ tall) => 1 + 0.12 * tall
+// Which one is in front is told by a little of several things, and none of them is much: it rises, it comes to the viewer, the ones
+// beside it make it room, and src/stage.js gives it some light and the shade it leaves.
+/** How far it rises, in centimetres: with more rows all is seen from farther, and it is as much of the picture with any of them. */
+export const riseFor = (/** @type {number} */ rows, /** @type {number} */ tall) => 0.033 * Math.max(LEAST * TAKES, rows * (tall + AIR))
+/** How far it comes to the viewer, and the room at each side of it, for each centimetre that it rises. */
+const [FORWARD, ROOM] = [3.7, 0.2]
+/** How far one goes aside for the one in front of its row. @param {number} o @param {number} away how many rows from there */
+const asideFor = (o, away) => ROOM * room.rise * Math.sign(o) * (1 - focus(o)) * focus(2 * away)
 /** Over the tallest, once it has risen. */
 const AIR = 2.4
 /** How much of the picture's height the rows take, and the least that is seen of the room: one row of cases would fill it. */
@@ -33,7 +37,7 @@ const EDGE = 3
  * @param {number} rows how many, 1 to 3 @param {number} tall the tallest of what is shown, in centimetres @param {number} aspect the window's width over its height @param {number} [normal] the size it is seen at @param {number} [rise] how far the one in front rises
  * `apart`: from one row to the next; `back`: from the eye to the fronts; `long`: how much of the line each row shows; `front`: which row the one in front is in, from the top; `foot`: where that row's feet are, under the eye; `lift`: how far up the whole picture goes, in half pictures
  */
-export function roomFor(rows, tall, aspect, normal = 1, rise = riseFor(tall)) {
+export function roomFor(rows, tall, aspect, normal = 1, rise = riseFor(rows, tall)) {
   const apart = tall + AIR + rise
   const high = Math.max(LEAST, (rows * apart) / TAKES)
   const front = rows === 3 ? 1 : 0
@@ -50,23 +54,19 @@ export const roomNow = () => room
 
 /** @param {number} o @param {import('./pose.js').Which} which */
 const place = (o, { chance, side, line }) => {
-  const { x, row, lean, thick } = line ?? { x: PITCH * o, row: 0, lean: 0, thick: PITCH }
+  const { x, row } = line ?? { x: PITCH * o, row: 0 }
   // Up and down it changes hands half way between two rows, and there none is up.
   const held = focus(o) * focus(2 * (row - side))
-  const leans = lean * (1 - held)
-  const [sin, cos] = [Math.sin(leans), Math.cos(leans)]
-  // It turns about the corner it stands on, and not about its middle.
-  const [across, up] = [(thick / 2) * (cos - 1) - FOOT * sin, (thick / 2) * sin + FOOT * cos]
   return {
-    position: new Vector3(x + across, room.foot - room.apart * (row - side) + up + room.rise * held, -room.back - DEEP + (chance[2] - 1) * UNEVEN * (1 - held) + forwardFor(room.tall) * held),
-    quaternion: turn(0, 0, leans / DEG).multiply(turn(0, 90, 0))
+    position: new Vector3(x + asideFor(o, row - side), room.foot - room.apart * (row - side) + FOOT + room.rise * held, -room.back - DEEP + (chance[2] - 1) * UNEVEN * (1 - held) + FORWARD * room.rise * held),
+    quaternion: turn(0, 90, 0)
   }
 }
 
 /** Where the foot of one is, and how far over it the thing has risen: for what is seen under it. @param {number} o @param {import('./pose.js').Which} which */
 export function footOf(o, { side, line }) {
   const { x, row, thick } = line ?? { x: PITCH * o, row: 0, thick: PITCH }
-  return { x, y: room.foot - room.apart * (row - side), z: -room.back, thick, lift: room.rise * focus(o) * focus(2 * (row - side)) }
+  return { x: x + asideFor(o, row - side), y: room.foot - room.apart * (row - side), z: -room.back, thick, lift: room.rise * focus(o) * focus(2 * (row - side)) }
 }
 
 /** @type {import('./pose.js').View} */

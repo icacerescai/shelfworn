@@ -55,6 +55,17 @@ export function frontOf(picture, width, tall, left) {
  */
 export const spineLayout = (number, stapled = false) => ({ number: number === null ? null : 0.085, name: stapled ? [0.29, 0.71] : [number === null ? 0.08 : 0.17, 0.92] })
 
+/**
+ * A small front for one that is seen from the side: as many pixels across and down as are said, whatever its shape is.
+ * @param {CanvasImageSource & { width: number, height: number }} picture @param {number} tall @param {boolean} left as for `frontOf` @param {number} across @param {number} high @returns {Pixels}
+ */
+export function slimFront(picture, tall, left, across, high) {
+  const { c, g } = sheet(across, high)
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(frontOf(picture, high / tall, tall, left), 0, 0, across, high)
+  return risen(c)
+}
+
 /** The colours of a volume's plain paper and its ink, from its cover. @param {HTMLCanvasElement} front */
 function coloursOf(front) {
   const { g } = sheet(48, 48)
@@ -105,6 +116,16 @@ function spineOf(volume, { paper, ink, second }, size, pixels, stapled = false) 
   g.fillStyle = css(second)
   g.fillText(fitted(g, volume.series || volume.title, { weight: 700, size: Math.max(6, Math.round(Math.min(wide * 0.62, pixels * 0.062))), room: pixels * (name[1] - name[0]), least: Math.min(9, Math.max(5, Math.floor(wide * 0.5))) }), 0, 0)
   return c
+}
+
+/**
+ * A volume's spine before its cover has come: its words on a plain paper. @param {Volume} volume @param {readonly number[]} colour of the paper, from 0 to 255
+ * @param {Parameters<typeof spineOf>[2]} size @param {number} pixels of its height @returns {Pixels | null} null: no words go on it
+ */
+export function plainSpine(volume, colour, size, pixels) {
+  if (!(size.spineName ?? hasSpineName({ binding: size.binding ?? 'glued', thickness: size.thickness }))) return null
+  const { data } = plain([...colour]).getContext('2d')?.getImageData(0, 0, 4, 4) ?? {}
+  return data ? risen(spineOf(volume, spineColours(data, true), size, pixels)) : null
 }
 
 /**

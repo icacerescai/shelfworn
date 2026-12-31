@@ -30,8 +30,8 @@ import { linesOf, sliced } from './soft.js'
  *   setFine: (on: boolean) => void,
  *   setHeld: (on: boolean) => void,
  *   setWear: (much: number) => void,
- *   setPlain: (colour: readonly number[] | null) => void,
- *   setFocus: (much: number, lit?: number) => void,
+ *   setPlain: (colour: readonly number[] | null, spine?: import('three').Texture | null, front?: import('three').Texture | null) => void,
+ *   setFocus: (much: number, lit?: number, shade?: number) => void,
  *   setView: (localEye: import('three').Vector3, softPad: number, stands?: boolean) => void,
  *   dispose: () => void
  * }} VolumeObject `shadow`: what it leaves on the thing behind it, drawn once those are; `setCover`: its cover anew, with other pixels; `setFine`: with all that is only seen from near; `setHeld`: in the hand, at its own size, where a comic's staples are seen
@@ -378,16 +378,24 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   }
 
   /** Stands out a little, as the one the keyboard is on. @param {number} much from 0 to 1 @param {number} [lit] how much more light it takes than the others, for it is the one in front */
-  function setFocus(much, lit = 0) {
+  function setFocus(much, lit = 0, shade = 0) {
     for (const m of [frontMat, spineMat, backMat]) {
       m.uniforms.uFocus.value = much
-      m.uniforms.uLit.value = lit
+      m.uniforms.uLit.value = lit - (m === spineMat ? 0 : shade)
     }
   }
 
-  /** All of it in one colour, as light: for one that stands in the place of many. @param {readonly number[] | null} colour */
-  function setPlain(colour) {
-    for (const m of [frontMat, backMat, spineMat]) m.uniforms.uPlain.value.set(colour?.[0] ?? 0, colour?.[1] ?? 0, colour?.[2] ?? 0, colour ? 1 : 0)
+  /** Whether it has the words or the cover of another on. */
+  let lent = false
+  /** All of it in one colour, as light: for one that stands in the place of many. @param {readonly number[] | null} colour @param {import('three').Texture | null} [spine] the words of the one it stands for @param {import('three').Texture | null} [front] and its cover, small */
+  function setPlain(colour, spine = null, front = null) {
+    const has = new Map([[spineMat, spine], [frontMat, front]])
+    for (const m of [frontMat, backMat, spineMat]) m.uniforms.uPlain.value.set(colour?.[0] ?? 0, colour?.[1] ?? 0, colour?.[2] ?? 0, colour && !has.get(m) ? 1 : 0)
+    if (spine || front || lent) {
+      spineMat.uniforms.uMap.value = spine ?? outside.spine
+      frontMat.uniforms.uMap.value = front ?? outside.front
+    }
+    lent = Boolean(spine ?? front)
   }
 
   /** @param {number} much */

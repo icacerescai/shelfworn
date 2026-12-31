@@ -307,7 +307,7 @@ void main() {
   float ends = max(1.0 - smoothstep(0.1, 0.4, facing), 1.0 - smoothstep(1.0, 3.0, 1.0 / max(fwidth(vUv.x), 1e-5)));
   shown = parted(shown, ink, max(1.0 - smoothstep(thin * 0.15, thin * 1.3, tip), ends));
 #endif
-  shown = kept(shown * (1.0 + 0.3 * uLit));
+  shown = kept(shown * (1.0 + uLit));
   if (uFocus > 0.0) {
     // The keys are on it: a line of light along its edge, as on a case's plastic, and a hair of shade that parts it from a white cover.
     vec2 px = max(fwidth(vUv), vec2(1e-5));

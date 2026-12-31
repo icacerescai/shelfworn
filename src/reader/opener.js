@@ -12,6 +12,8 @@ export function createOpener(another, most = 24e6) {
   let [given, last, ended] = [0, 0, false]
   /** @type {((done: Done) => void) | null} */
   let answer = null
+  /** @type {((done: Done) => void) | undefined} */
+  let early
   /** @type {Promise<unknown>} */
   let before = Promise.resolve()
   const nothing = (/** @type {string} */ error) => ({ job: last, error, width: 0, height: 0 })
@@ -22,7 +24,7 @@ export function createOpener(another, most = 24e6) {
   }
   function start() {
     const own = another()
-    own.onmessage = ({ data }) => answer?.(data)
+    own.onmessage = ({ data }) => (data.more ? early : answer)?.(data)
     own.onerror = () => {
       if (worker === own) letGo()
       answer?.(nothing('worker'))
@@ -30,11 +32,12 @@ export function createOpener(another, most = 24e6) {
     return own
   }
   return {
-    /** What is wrong with it is said, and not thrown. @param {Omit<Job, 'job'>} what its `data` is given away @returns {Promise<Done>} */
-    open(what) {
+    /** What is wrong with it is said, and not thrown. @param {Omit<Job, 'job'>} what its `data` is given away @param {(done: Done) => void} [first] given what is there before the rest @returns {Promise<Done>} */
+    open(what, first) {
       const mine = before.then(() => new Promise((/** @type {(done: Done) => void} */ done) => {
         if (ended) return done(nothing('ended'))
         answer = done
+        early = first
         worker ??= start()
         given += what.data instanceof Blob ? what.data.size : what.data.byteLength
         worker.postMessage({ job: ++last, ...what }, what.data instanceof Blob ? [] : [what.data])

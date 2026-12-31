@@ -21,6 +21,10 @@ import { onItsSide, PRINT } from './tracklist.js'
 import { createHaste, createWaking, SOON } from './waking.js'
 import { DOUBLE_SPINE, showFrontSpineLabel, showSideSpineLabel, SIDE_SPINE } from './case-display.js'
 
+/** The one in front of a shelf: how much more light it takes than the others, how much of the line of light round it, and of the shade it leaves. */
+const CHOSEN = { light: 0.16, line: 0.2, shade: 0.9 }
+/** How much less light the cover of a thin one takes there: what is beside it says who it is with a spine. */
+const THIN = 0.42
 /** Where the disc lies in the model, in centimetres (blender/case.py). */
 const DISC = new Vector2(0.73, 0)
 const DISC_RADIUS = 5.65
@@ -68,8 +72,8 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {import('./layers.js').Rect} Rect
  * @typedef {{ ink: Texture, inks: import('./inks.js').Inks, rolls: number, lit: { rect: Row | null, amount: number }[], mark: number, told: { x: number, y: number } | null, plays: number, bars: { high: number[] }, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: { at: number } }} List its lines that stand out: `lit`, three at most; `mark`: how strong the rule under the third is; `inks`: the colours of its paper and its letters; `rolls`: whether it slides now; `told`: where the mark of the first is; `plays`: 1 while it sounds and 0 paused; `bars`: how high its three bars are; `slide`: how far down it the lid shows, in centimetres
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
- * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres, and all that its cover goes through; `across`, how far it is to each side with the cover where it is now. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, across: [number, number], out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number, stands?: boolean) => void, setFocus: (much: number, lit?: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `out`: it is out of the row, over the rest
- * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, focus?: number, lit?: number, tint?: readonly number[], waits?: boolean, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number], out?: number }} Placed `lit`: how much it is the one in front of a shelf, that takes more light than the others and leaves its shade on what is behind it; `tint`: the colour of its spine, as light; `waits`: that is all it has until its own paper comes; `out`: a case on its way to the hand, 1, or back to the shelf, 0: it is over the rest, which grows dark; `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
+ * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres, and all that its cover goes through; `across`, how far it is to each side with the cover where it is now. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, across: [number, number], out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number, stands?: boolean) => void, setFocus: (much: number, lit?: number, shade?: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `out`: it is out of the row, over the rest
+ * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, focus?: number, lit?: number, thin?: number, tint?: readonly number[], waits?: boolean, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number], out?: number }} Placed `lit`: how much it is the one in front of a shelf, that takes more light than the others and leaves its shade on what is behind it; `thin`: how much it is one that shows its cover there, for it has no name on its spine; `tint`: the colour of its spine, as light; `waits`: that is all it has until its own paper comes; `out`: a case on its way to the hand, 1, or back to the shelf, 0: it is over the rest, which grows dark; `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
  */
 
 const full = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -1005,7 +1009,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   function printed(c, close, among = false) {
     if (c.book) {
       c.book.setWear(c.wear ?? 0)
-      c.book.setFocus(c.focus ?? 0, c.lit ?? 0)
+      const front = c.lit ?? 0
+      c.book.setFocus(Math.max(c.focus ?? 0, front * CHOSEN.line), front * CHOSEN.light, stands && !c.book.out ? (c.thin ?? 0) * THIN * (1 - front) : 0)
       if (c.book.setView) {
         const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
         c.book.setView(localEye, on.samples === 0 ? 1.0 : 0, stands && !c.book.out)
@@ -1361,9 +1366,9 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     for (const { all } of every) if (all.count) renderer.render(counted(all.high < EDGE_FAR * size.y ? all.far : all.shells, all.count), camera)
     for (const s of fronts) {
       setMatrices(s.c)
-      renderer.render(cast.of(caseMatrix, boxOf(s.c), s.c.lit ?? 0), camera)
-      shared.uLit.value = s.c.lit ?? 0
-      shared.uFocus.value = Math.max(s.c.focus ?? 0, 0.6 * shared.uLit.value)
+      renderer.render(cast.of(caseMatrix, boxOf(s.c), (s.c.lit ?? 0) * CHOSEN.shade), camera)
+      shared.uLit.value = (s.c.lit ?? 0) * CHOSEN.light
+      shared.uFocus.value = Math.max(s.c.focus ?? 0, (s.c.lit ?? 0) * CHOSEN.line)
       const steps = drawCase(s, false, true, false, false)
       while (!steps.next().done);
       shared.uLit.value = 0

@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { Vector3 } from 'three'
 import { lineUp } from '../src/shelf-line.js'
 import { createShelfRows, SHELF_ROWS, shelfRowsFrom } from '../src/shelf-rows.js'
-import { FOOT, roomFor, roomNow, setRoom, shelf } from '../src/views/shelf.js'
+import { FOOT, footOf, riseFor, roomFor, roomNow, setRoom, shelf } from '../src/views/shelf.js'
 
-const things = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => ({ thick: 0.6 + ((i * 7) % 11) * 0.2, tall: [12.4, 17.5, 26][i % 3], lean: i % 9 === 4 ? 0.1 : 0 }))
+const things = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => ({ thick: 0.6 + ((i * 7) % 11) * 0.2, tall: [12.4, 17.5, 26][i % 3] }))
 const close = (/** @type {number} */ a, /** @type {number} */ b, /** @type {string} */ says) => assert.ok(Math.abs(a - b) < 1e-6, `${says}: ${a} and ${b}`)
 
 test('on the line each touches the next, and none is inside another', () => {
@@ -13,17 +13,16 @@ test('on the line each touches the next, and none is inside another', () => {
   const line = lineUp(all)
   for (let i = 1; i < 60; i++) {
     const [a, b] = [all[i - 1], all[i]]
-    const lean = line.lean(i)
-    const air = line.at(i) - (b.thick / 2) * Math.cos(lean) - b.tall * Math.sin(lean) - (line.at(i - 1) + (a.thick / 2) * Math.cos(line.lean(i - 1)))
-    assert.ok(air > 0.05 && air < 0.2, `between ${i - 1} and ${i} there are ${air.toFixed(2)} cm`)
+    const air = line.at(i) - b.thick / 2 - (line.at(i - 1) + a.thick / 2)
+    close(air, 0.12, `between ${i - 1} and ${i}`)
   }
 })
 
-test('one leans only on another that can hold it', () => {
-  const [low, high] = [{ thick: 1, tall: 12.4 }, { thick: 1, tall: 26, lean: 0.1 }]
-  assert.equal(lineUp([low, high]).lean(1), 0, 'a case does not hold a comic')
-  assert.equal(lineUp([{ ...high, lean: 0 }, high]).lean(1), 0.1)
-  assert.equal(lineUp([high, low]).lean(0), 0, 'before the first there is nothing')
+test('all of them stand straight, whatever their own chances are', () => {
+  const straight = shelf.place(4, { chance: [0.5, 0.5, 0.5], slot: 4, side: 0 }).quaternion
+  for (const luck of [0, 0.01, 0.3, 1]) for (const o of [-9, -1, 0, 2, 30]) {
+    assert.ok(Math.abs(shelf.place(o, { chance: [luck, luck, luck], slot: o, side: 0 }).quaternion.dot(straight)) > 1 - 1e-9, `${o} with ${luck}`)
+  }
 })
 
 test('the line goes round, and a place and its centimetres are the same thing said twice', () => {
@@ -37,7 +36,7 @@ test('the line goes round, and a place and its centimetres are the same thing sa
 
 const rowsOf = (/** @type {number} */ n, /** @type {number} */ count, aspect = 16 / 9) => {
   const items = Array.from({ length: n }, (_, i) => ({ id: String(i) }))
-  const it = createShelfRows({ row: () => items, count, aspect: () => aspect, normal: () => 1, sized: () => 0, chance: () => 1, takes: () => null, double: () => false })
+  const it = createShelfRows({ row: () => items, count, aspect: () => aspect, normal: () => 1, sized: () => 0, takes: () => null, double: () => false })
   return { items, ...it }
 }
 
@@ -61,7 +60,7 @@ test('few things take as many rows as they fill, and nothing is seen twice', () 
 
 test('on a telephone, whose normal size is under 1, no row is drawn out of the picture', () => {
   const items = Array.from({ length: 400 }, (_, i) => ({ id: String(i) }))
-  const it = createShelfRows({ row: () => items, count: 2, aspect: () => 0.46, normal: () => 0.8, sized: () => 0, chance: () => 1, takes: () => null, double: () => false })
+  const it = createShelfRows({ row: () => items, count: 2, aspect: () => 0.46, normal: () => 0.8, sized: () => 0, takes: () => null, double: () => false })
   const { long } = it.room()
   const [before, after] = it.reach(100, 0, 1 / 0.8)
   assert.ok(Math.abs((before + after) * 1.38 - 2 * long) < 3, `${before + after} things for ${2 * long} cm`)
@@ -94,7 +93,7 @@ test('all the rows are in the picture whole, and the one that rises is inside to
     setRoom(roomFor(rows, tall, aspect, normal))
     const { front, back, foot, apart, rise } = roomNow()
     for (let k = 0; k < rows; k++) {
-      const pose = shelf.place(k === front ? 0 : 3, { chance: [0.5, 0.5, 1], slot: 0, side: 0, line: { x: 0, row: k - front, lean: 0, thick: 1.26 } })
+      const pose = shelf.place(k === front ? 0 : 3, { chance: [0.5, 0.5, 1], slot: 0, side: 0, line: { x: 0, row: k - front, thick: 1.26 } })
       const low = pose.position.y - FOOT
       const [head, feet] = [low + tall, low].map((y) => seen(new Vector3(0, y, -back), normal))
       assert.ok(head < 0.97 && feet > -0.93, `${rows} rows of ${tall}: row ${k} goes from ${feet.toFixed(2)} to ${head.toFixed(2)}`)
@@ -102,5 +101,23 @@ test('all the rows are in the picture whole, and the one that rises is inside to
       else assert.ok(low < 0, 'its feet are under the eye')
     }
   }
+  setRoom(was)
+})
+
+test('the one in front rises as much of the picture with any rows, and the ones beside it make it room', () => {
+  const was = roomNow()
+  for (const tall of [12.4, 26]) {
+    const shares = SHELF_ROWS.map((rows) => riseFor(rows, tall) / roomFor(rows, tall, 16 / 9).high)
+    for (const share of shares) assert.ok(share > 0.02 && share < 0.035, `${tall} cm: ${share.toFixed(3)} of the picture`)
+  }
+  setRoom(roomFor(2, 26, 16 / 9))
+  const chance = /** @type {[number, number, number]} */ ([0.5, 0.5, 0.5])
+  const at = (/** @type {number} */ o, side = 0, row = 0) => ({ chance, slot: o, side, line: { x: 1.4 * o, row, thick: 1.3 } })
+  const x = (/** @type {number} */ o, side = 0, row = 0) => shelf.place(o, at(o, side, row)).position.x
+  close(x(0), 0, 'it stays where it is')
+  assert.ok(x(1) > 1.4 && x(-1) < -1.4, 'the ones beside it do not')
+  close(x(2) - x(1), 1.4, 'and the rest touch as they did')
+  close(x(1, 0, 1), 1.4, 'nor do those of another row move')
+  for (const o of [-3, -0.4, 0, 0.7, 2]) close(footOf(o, at(o)).x, x(o), 'its shade goes with it')
   setRoom(was)
 })

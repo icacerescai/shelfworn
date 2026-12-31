@@ -336,7 +336,7 @@ void main() {
   if (!gl_FrontFacing) light *= 0.3; // the inside of the folded strip
   // In the hand its paper and its ink are as they were chosen, one to be read on the other.
   gl_FragColor = vec4(printed ? mix(col * light, kept(col), uClose) : col * light * mix(1.0, 0.80, uClose), 1.0);
-  gl_FragColor.rgb *= 1.0 + 0.35 * uLit;
+  gl_FragColor.rgb *= 1.0 + uLit;
 }`,
   // The classic skin's booklet: the cover in front, and behind it black card, where the track list is printed.
   front: COMMON + /* glsl */ `
