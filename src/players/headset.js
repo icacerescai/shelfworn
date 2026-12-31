@@ -1,6 +1,7 @@
-// What a telephone needs to go on with its screen off, and for the buttons of a headset to work. Both
-// go to whatever page plays a media element, and the sound here comes from somewhere else: so a
-// silent one, made here, plays along. Android stops it for a call or an unplugged headset, and that
+// What the system needs to show the song and to send here the keys for music and the buttons of a
+// headset, and a telephone to go on with its screen off. It goes by whatever page plays a media
+// element, and the sound here comes from somewhere else: so a silent one, made here, plays along, and
+// only once something has sounded. Android stops it for a call or an unplugged headset, and that
 // stops the music too.
 
 /** Ten seconds of nothing: under five, Chrome does not count it as music. */
@@ -26,7 +27,8 @@ function silence() {
  * @param {(albumId: string) => { title: string, artist: string, cover: string | null } | undefined} albumOf
  */
 export function headset(player, albumOf) {
-  const along = new Audio(URL.createObjectURL(silence()))
+  const nothing = URL.createObjectURL(silence())
+  const along = new Audio()
   along.loop = true
   /** Whether the music should sound, as far as this page knows. */
   let wanted = false
@@ -50,18 +52,31 @@ export function headset(player, albumOf) {
     }
     return known.titles
   }
+  /** A title that is slow to come must not be written over what has come since. */
+  let told = 0
   return {
     on,
+    /** Whether the system has a player of this page, and so sends the keys for music to `on`. */
+    holds: () => Boolean(along.src),
     /** @param {import('./player.js').Now} now */
     async tell({ playing, albumId, trackId }) {
+      const mine = ++told
       wanted = playing
       mediaSession.playbackState = playing ? 'playing' : albumId ? 'paused' : 'none'
-      if (playing) void along.play().catch(() => {})
-      else along.pause()
+      if (playing) {
+        if (!along.src) along.src = nothing
+        void along.play().catch(() => {})
+      } else along.pause()
+      // With no disc on there is nothing to go on with: the system is left with no player, and no buttons that do nothing.
+      if (!albumId) {
+        along.removeAttribute('src')
+        along.load()
+      }
       const album = albumId && albumOf(albumId)
-      if (!album || !trackId) return
+      if (!album || !trackId) return void (mediaSession.metadata = null)
       const title = (await titlesOf(albumId)).get(trackId) ?? album.title
-      mediaSession.metadata = new MediaMetadata({ title, artist: album.artist, album: album.title, artwork: album.cover ? [{ src: album.cover, sizes: '512x512', type: 'image/webp' }] : [] })
+      if (mine !== told) return
+      mediaSession.metadata = new MediaMetadata({ title, artist: album.artist, album: album.title, artwork: album.cover ? [{ src: album.cover }] : [] })
     }
   }
 }

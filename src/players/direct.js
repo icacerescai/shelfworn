@@ -37,12 +37,6 @@ export function directPlayer({ changed, trouble }, { far = false, doc = typeof d
     const track = tape && tape.tracks[current(tape).index]
     const playing = Boolean(tape?.sounding && !tape.paused)
     changed({ playing, albumId: track?.albumId ?? null, trackId: track?.id ?? null })
-    // The remote player has its own headset integration. On PC publish each
-    // transition directly, including a previous title reached while reversing.
-    if (!far && navigator.mediaSession) {
-      navigator.mediaSession.metadata = track ? new MediaMetadata({ title: track.title }) : null
-      navigator.mediaSession.playbackState = playing ? 'playing' : tape ? 'paused' : 'none'
-    }
   }
 
   function restMeter() {
