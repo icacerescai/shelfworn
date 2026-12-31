@@ -71,3 +71,15 @@ test('what is ready before the rest is given at once, and the next picture waits
   worker.onmessage({ data: { job: 1, file: 'to be kept' } })
   assert.equal(/** @type {any} */ (await first).file, 'to be kept')
 })
+
+test('who does not ask for what is ready first has it with the rest', async () => {
+  /** @type {any} */
+  const worker = { postMessage() {}, terminate() {} }
+  const opener = createOpener(() => worker)
+  const cover = opener.open(what('cover'))
+  await later()
+  worker.onmessage({ data: { job: 1, width: 3, small: 'a picture', more: true } })
+  worker.onmessage({ data: { job: 1, width: 3, file: 'to be kept' } })
+  const { small, file } = /** @type {any} */ (await cover)
+  assert.deepEqual([small, file], ['a picture', 'to be kept'])
+})

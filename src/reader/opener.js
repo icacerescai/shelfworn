@@ -32,12 +32,13 @@ export function createOpener(another, most = 24e6) {
     return own
   }
   return {
-    /** What is wrong with it is said, and not thrown. @param {Omit<Job, 'job'>} what its `data` is given away @param {(done: Done) => void} [first] given what is there before the rest @returns {Promise<Done>} */
+    /** What is wrong with it is said, and not thrown. @param {Omit<Job, 'job'>} what its `data` is given away @param {(done: Done) => void} [first] given what is there before the rest; without it that comes with the rest @returns {Promise<Done>} */
     open(what, first) {
       const mine = before.then(() => new Promise((/** @type {(done: Done) => void} */ done) => {
         if (ended) return done(nothing('ended'))
-        answer = done
-        early = first
+        let soon = {}
+        answer = (all) => done({ ...soon, ...all })
+        early = first ?? ((part) => { soon = { small: part.small } })
         worker ??= start()
         given += what.data instanceof Blob ? what.data.size : what.data.byteLength
         worker.postMessage({ job: ++last, ...what }, what.data instanceof Blob ? [] : [what.data])

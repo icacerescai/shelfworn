@@ -149,7 +149,7 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
     const { page } = app
     const standing = () => page.evaluate(() => /** @type {any} */ (window).cds.placed().map((/** @type {any} */ p) => p.album))
     try {
-      await check(`${place}: ${n} of them fill the shelf in every view`, async () => {
+      await check(`${place}: ${n} of them fill every view, and on the shelf each stands once`, async () => {
         for (const { id } of VIEWS) {
           await page.evaluate((id) => /** @type {any} */ (window).cds.show(id), id)
           await wait(900)
@@ -157,7 +157,7 @@ for (const place of positionals.length ? positionals : ['pc', 'phone']) {
           const them = await standing()
           await page.screenshot({ path: join(shots, `${place}-few-${n}-${id}.png`) })
           assert.equal(new Set(them).size, n, id)
-          assert.ok(them.length >= 8, `${id}: ${them.length} places`)
+          assert.ok(id === 'shelf' ? them.length === n : them.length >= 8, `${id}: ${them.length} places`) // on the shelf each stands once
         }
       })
       await check(`${place}: past the last of ${n} comes the first`, async () => {
