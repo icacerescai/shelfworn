@@ -69,12 +69,14 @@ export function holdCloser(state, times) {
   return state.closer / was
 }
 
+/** How much of the way out of the row it goes before it turns: any less, and a comic's far edge is still between its neighbours. */
+const OUT = 0.42
 /** What each way wants of each part, by how far the others are. @type {Record<Exclude<Phase, 'shelf' | 'held' | 'open'>, (s: OpenState) => { pull: number, turn: number, near: number, cover: number, free: boolean, then: Phase }>} */
 const WAYS = {
   // It turns as soon as it is out of the row.
-  taking: (s) => ({ pull: 1, turn: s.pull > 0.28 ? 1 : 0, near: 0, cover: 0, free: true, then: 'held' }),
+  taking: (s) => ({ pull: 1, turn: s.pull > OUT ? 1 : 0, near: 0, cover: 0, free: true, then: 'held' }),
   // The cover opens as it comes to face the viewer.
-  opening: (s) => ({ pull: 1, turn: s.pull > 0.28 ? 1 : 0, near: s.turn > 0.62 ? 1 : 0, cover: s.near > 0.3 ? s.covers : 0, free: false, then: 'open' }),
+  opening: (s) => ({ pull: 1, turn: s.pull > OUT ? 1 : 0, near: s.turn > 0.62 ? 1 : 0, cover: s.near > 0.3 ? s.covers : 0, free: false, then: 'open' }),
   shutting: (s) => ({ pull: 1, turn: 1, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: true, then: 'held' }),
   // Shut first, so that it goes through none of its neighbours.
   closing: (s) => ({ pull: s.turn < 0.35 ? 0 : s.pull, turn: s.cover < 0.35 ? 0 : s.turn, near: s.cover < 0.5 ? 0 : s.near, cover: 0, free: false, then: 'shelf' })
@@ -181,7 +183,7 @@ export function evaluateOpenPose(state, shelfPose, metrics, frame, options = {})
   const hold = holdingTarget(metrics, frame, state.close)
 
   // Out of the row, past its neighbours, before it turns.
-  const pullDist = options.pullDistance ?? Math.max(10.5, metrics.width * 0.92)
+  const pullDist = options.pullDistance ?? Math.max(10.5, metrics.width)
   const pullDir = options.pullAxis ? options.pullAxis.clone().normalize() : new Vector3(0, 0.06, 1).normalize()
   const pos = shelfPose.position.clone().addScaledVector(pullDir, pullDist * easeOut(pullK))
   pos.lerp(new Vector3(hold.x, hold.y, hold.z), turnK)

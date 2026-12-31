@@ -4,6 +4,8 @@
 import { Quaternion, Vector3 } from 'three'
 import { focus, spot, turn } from './pose.js'
 
+/** How far over the highest of the others the one in front lies: a little, to be felt more than seen. */
+const HELD = 7.5
 const ROW = 7
 const ACROSS = 15.3
 const DOWN = 13.6
@@ -22,7 +24,7 @@ const place = (o, { chance, slot, side, row = Math.round(o / ROW) }) => {
     position: new Vector3(
       ACROSS * x + (chance[0] - 0.5) * 2.6 * loose,
       -DOWN * y + (chance[1] - 0.5) * 2.2 * loose,
-      -47 + level + (LEVEL * LEVELS + 4.5 - level) * held
+      -47 + level + (LEVEL * LEVELS + HELD - level) * held
     ),
     quaternion: FLAT.clone().slerp(turn((chance[1] - 0.5) * 5, (chance[0] - 0.5) * 5, (chance[2] - 0.5) * 24), loose)
   }

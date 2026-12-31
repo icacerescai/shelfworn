@@ -1,11 +1,10 @@
 // The things of a shelf one beside the other, in centimetres: each takes what it is thick, and the next one touches it. It goes
-// round, as the rows do, and a shelf's next row goes on where the one above ends. Pure: node --test can check it.
+// round, as the rows do, and the last touches the first: a hole there would look like a thing that is missing. A shelf's next row
+// goes on where the one above ends. Pure: node --test can check it.
 import { albumAt } from './layouts.js'
 
 /** Air between two that touch: the dark line that is seen between them. */
 const CHINK = 0.12
-/** Between the last one and the first, so that it is seen where the collection starts. */
-const SEAM = 7
 
 /** What stands there, in centimetres. @typedef {{ thick: number, tall: number }} Thing */
 
@@ -21,7 +20,7 @@ export function lineUp(things, least = 0) {
     feet[i] = end + (CHINK + things[i].thick) / 2
     end += things[i].thick + CHINK
   }
-  const long = Math.max(least, end + SEAM)
+  const long = Math.max(least, end)
   const footOf = (/** @type {number} */ slot) => Math.floor(slot / n) * long + feet[albumAt(slot, n)]
   const at = (/** @type {number} */ slot) => {
     if (!n) return 0

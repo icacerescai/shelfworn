@@ -41,13 +41,13 @@ const halfTan = (/** @type {number} */ fov) => Math.tan((fov * DEG) / 2)
 export const standBack = (/** @type {number} */ fov) => 15.5 / halfTan(fov)
 /**
  * From how near to how far the picture reaches, in centimetres from the eye: all that the views have, and the volumes that are
- * out, wherever they are. @param {number} fov @param {{ far: number, half: number }[]} [outs] how far each is, and how far it goes from its middle @returns {[number, number]}
+ * out, wherever they are. @param {number} fov @param {{ far: number, half: number }[]} [outs] how far each is, and how far it goes from its middle @param {number} [shelf] how far the shelf goes, which is as far as its rows need @returns {[number, number]}
  */
-export function depthsFor(fov, outs = []) {
+export function depthsFor(fov, outs = [], shelf = 0) {
   const away = standBack(fov)
   return [
     Math.min(Math.max(4, away - 98), ...outs.map(({ far, half }) => Math.max(1, far - half))),
-    Math.max(away + 175, ...outs.map(({ far, half }) => far + half))
+    Math.max(away + 175, shelf, ...outs.map(({ far, half }) => far + half))
   ]
 }
 

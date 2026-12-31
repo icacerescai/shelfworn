@@ -109,6 +109,8 @@ export const PARTS = {
   // Music, comics and books on one shelf, and somebody who has them all in one folder.
   // And few of them, a series in its parts, and a jacket that is one picture.
   shelves: ['node tools/media.mjs --only covers,looks,new', 'node tools/comics/series.mjs'],
+  // On the Shelf nothing goes into anything else: standing, going along, and as one is taken out and put back.
+  touching: ['node tools/comics/touching.mjs pc', 'node tools/comics/touching.mjs phone'],
   // Somebody with a folder of each, somebody who comes from 0.5.0, and somebody whose settings of comics were damaged.
   folders: [
     'node tools/first-language.mjs', 'node tools/media.mjs --only three,old', 'node tools/one-screen.mjs', 'node tools/comics/shown.mjs', 'node tools/comics/damaged.mjs',

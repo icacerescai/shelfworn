@@ -72,7 +72,8 @@ export function stepBend(bend, state, m, dt) {
   const give = giveOf(m)
   const opens = state.cover * PI
   // Between its neighbours there is no room to bend, and where it is read it lies flat.
-  const free = smooth(0.35, 0.75, state.pull) * (1 - smooth(0, 0.5, state.near))
+  const room = smooth(0.35, 0.75, state.pull)
+  const free = room * (1 - smooth(0, 0.5, state.near))
   const cover = -give.cover * within((state.coverSpeed * PI) / SWINGS, -1, 1)
   const body = give.body * free * within(sin(state.pitch) * cos(state.yaw) * state.turn - (state.pullSpeed + state.turnSpeed) / (2 * TAKEN) - (m.openSign * state.yawSpeed) / TURNED, -1, 1)
   for (let left = min(0.1, max(0, dt)); left > 1e-6; left -= STEP) {
@@ -84,6 +85,8 @@ export function stepBend(bend, state, m, dt) {
   const [low, high] = [-max(0, min(opens, PI - opens)), state.cover > 0.5 ? max(0, PI - opens) : give.cover]
   const held = within(bend.cover, low, high)
   if (held !== bend.cover) Object.assign(bend, { cover: held, coverSpeed: 0 })
+  // Nor does it go in between the others still bent: they are what straightens it.
+  if (abs(bend.body) > give.body * room) Object.assign(bend, { body: within(bend.body, -give.body * room, give.body * room), bodySpeed: 0 })
   if (abs(held - within(cover, low, high)) + abs(bend.body - body) > 0.0008 || abs(bend.coverSpeed) + abs(bend.bodySpeed) > 0.004) return true
   Object.assign(bend, { cover: within(cover, low, high), body, coverSpeed: 0, bodySpeed: 0 })
   return false

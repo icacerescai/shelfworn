@@ -7,6 +7,7 @@
 import { DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, NormalBlending, RepeatWrapping, ShaderMaterial, Vector2, Vector4 } from 'three'
 import { seeded } from '../art.js'
 import { isLight, lit, NIGHT, onTheme, SEAM } from '../theme.js'
+import { FOLD } from './geometry.js'
 import { BOW } from './soft.js'
 
 /** 1 by night and 0 by day. One for all the covers. */
@@ -24,6 +25,8 @@ uniform vec2 uSize;      // face width and height in centimetres
 uniform vec2 uScreen;    // framebuffer pixels
 uniform float uSoftPad;  // outward edge expansion in pixels (0 when hardware MSAA is active)
 uniform float uAlone;    // whether a cover is seen without its spine, and ends at its hinge
+uniform vec4 uPress;     // on the shelf a comic's sheets are flat between the others: how much of their bow goes, where the spine is, and one over the width, away from it, and over the height
+uniform vec2 uSquare;    // and how much its fold is as thick as the rest, for its name; from the middle of the volume, how far in front this piece begins
 #ifdef BLOCK
 uniform vec3 uBlock;     // half extents of the page block in centimetres
 #endif
@@ -43,6 +46,14 @@ void main() {
   float bend = aBend < 1.5 ? aBend : aBend < 3.5 ? aBend - 2.0 : aBend - 4.0;
   vec3 pos = position;
   vec3 nor = normal;
+  if (uPress.x != 0.0) {
+    // The bow that curveWave of geometry.js gave it, and the pinch of its sheetHalf.
+    float u = clamp((pos.x - uPress.y) * uPress.z, 0.0, 1.0);
+    float v = pos.y * uPress.w * 3.14159265;
+    pos.z -= uPress.x * (sin(u * 3.14159265) * (0.78 + 0.22 * cos(v)) + u * u * sin(v) * 0.25);
+    float pinch = (${FOLD.toFixed(2)} + ${(1 - FOLD).toFixed(2)} * sqrt(min(1.0, u / 0.07))) * (1.0 - 0.10 * u);
+    pos.z = (pos.z + uSquare.y) * mix(1.0, 1.0 / pinch, uSquare.x) - uSquare.y;
+  }
   if (uFlatten > 0.001) pos.z = mix(pos.z, sign(pos.z) * min(abs(pos.z), 0.14), uFlatten * 0.85);
   if (abs(uFlex) > 0.0005 && bend > 0.001) {
     pos.z -= sin(bend * 3.14159265) * uFlex * 1.15;
@@ -328,7 +339,7 @@ void main() {
     uniforms: {
       uVolumeWearMap: { value: wearMap }, uVolumeWear: { value: 0 }, uMap: { value: map }, uGrain: { value: grain }, uSize: { value: size }, uFinish: { value: [finish.tooth, finish.wavy] }, uBoard: { value: board ? 1 : 0 }, uCreased: { value: creased }, uCard: { value: thick }, uAlone: { value: 0 }, uAway: { value: 0 }, uNight: night,
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uFlatness: { value: 0 }, uFocus: { value: 0 }, uLit: { value: 0 }, uPlain: { value: new Vector4(0, 0, 0, 0) }, uOpenSign: { value: openSign },
-      uScreen: { value: screen }, uSoftPad: { value: 0 }
+      uScreen: { value: screen }, uSoftPad: { value: 0 }, uPress: { value: new Vector4(0, 0, 0, 0) }, uSquare: { value: new Vector2(0, 0) }
     },
     side: doubleSided ? DoubleSide : FrontSide, transparent: true, blending: NormalBlending, depthWrite: true
   })
@@ -396,7 +407,7 @@ void main() {
     uniforms: {
       uMap: { value: map }, uGutterSide: { value: gutterSide }, uFlatness: { value: 0 }, uBlock: { value: block ?? [1, 1, 1] },
       uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: openSign },
-      uSize: { value: [1, 1] }, uScreen: { value: screen }, uSoftPad: { value: 0 }, uAlone: { value: 0 }
+      uSize: { value: [1, 1] }, uScreen: { value: screen }, uSoftPad: { value: 0 }, uAlone: { value: 0 }, uPress: { value: new Vector4(0, 0, 0, 0) }, uSquare: { value: new Vector2(0, 0) }
     },
     side: FrontSide, ...(block ? { transparent: true, blending: NormalBlending, depthWrite: true } : {})
   })
@@ -413,7 +424,7 @@ void main() {
   vec3 r = reflect(-v, n);
   gl_FragColor = vec4(vec3(0.20, 0.205, 0.215) * falls(n) + vec3(0.93, 0.96, 1.0) * (room(r, 0.09) * 0.24 + room(r, 0.4) * 0.12), 1.0);
 }`,
-    uniforms: { uRoom: { value: room }, uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: -1 }, uSize: { value: [1, 1] }, uScreen: { value: new Vector2(1, 1) }, uSoftPad: { value: 0 }, uAlone: { value: 0 } },
+    uniforms: { uRoom: { value: room }, uFlex: { value: 0 }, uFlatten: { value: 0 }, uOpenSign: { value: -1 }, uSize: { value: [1, 1] }, uScreen: { value: new Vector2(1, 1) }, uSoftPad: { value: 0 }, uAlone: { value: 0 }, uPress: { value: new Vector4(0, 0, 0, 0) }, uSquare: { value: new Vector2(0, 0) } },
     side: FrontSide
   })
 }

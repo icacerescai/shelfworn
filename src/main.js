@@ -292,7 +292,6 @@ const stage = await createStage(canvas, {
     notices.gone('card')
     glimpses?.drop() // only the card had them
     titles.drop()
-    faces.drop()
     dropBare()
     comics?.reset()
     fit()
@@ -1566,6 +1565,8 @@ const isShelf = () => state.view === 'shelf'
 /** Whether anything is there, or on its way there or from there. */
 const shelfSeen = () => isShelf() || mix.shelf !== 0 || trail.some((s) => s.mix.shelf !== 0)
 const footing = createFooting()
+/** How far back the shelf goes for the one that is out, in centimetres. */
+let shelfAside = 0
 /** The colour of each disc's spine that was seen today. @type {Map<string, [number, number, number]>} */
 const spineTints = new Map()
 /** That of one, or a quiet one, the same for all of whoever made it, until its own is seen. @param {Album} album @param {Skin | null} skin its own, if it is there */
@@ -1591,19 +1592,14 @@ function wearTitle(drawn) {
   })
   return worn
 }
-const titling = { wear: wearTitle, free: (/** @type {Titled} */ { texture }) => texture.dispose(), came: wake }
 /** @type {ReturnType<typeof createTitles<Title, Titled>>} */
-const titles = createTitles({ ...titling, few: 12, lanes: handheld ? 2 : 4, most: handheld ? 160 : 450, draw: (some) => titlePainters.draw(some.map(({ words }) => words)) })
-/** And small covers, of the ones too thin for words. @typedef {{ id: string, of: string, high: number, face: NonNullable<ReturnType<import('./comics.js').Comics['faceOf']>> }} Face */
-/** @type {ReturnType<typeof createTitles<Face, Titled>>} */
-const faces = createTitles({
-  ...titling, few: 2, lanes: 6, most: 120,
-  draw: async (some) => titlePainters.draw(await Promise.all(some.map(async ({ high, face: { tall, left, file } }) => ({ colour: [0, 0, 0], front: await file(), tall, left, across: 96, high }))))
+const titles = createTitles({
+  wear: wearTitle, free: ({ texture }) => texture.dispose(), came: wake, few: 12, lanes: handheld ? 2 : 4, most: handheld ? 160 : 450, draw: (some) => titlePainters.draw(some.map(({ words }) => words))
 })
 const sizeFor = (/** @type {number[]} */ steps, /** @type {number} */ much) => steps.find((n) => n >= much) ?? steps[steps.length - 1]
 /** @param {readonly number[]} light a colour as light @returns {[number, number, number]} and as a screen says it */
 const said = (light) => /** @type {[number, number, number]} */ (light.map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))))
-/** What the words of one are drawn from, or nothing where it has its own already, or has none. @param {Album} album @param {number} dots how many pixels a centimetre of the shelf takes @returns {Title[]} */
+/** What the words of one are drawn from, or nothing where it has its own already. @param {Album} album @param {number} dots how many pixels a centimetre of the shelf takes @returns {Title[]} */
 function titleOf(album, dots) {
   const volume = volumeOf(album)
   if (volume) {
@@ -1627,7 +1623,7 @@ function whereItGoes(seen, wider) {
 }
 /** Asks for the words of what is on the shelf, or will be: a row more to each side is there before it is gone to. @param {{ slot: number, album: Album }[]} nearest the first ones first */
 function wantTitles(nearest) {
-  if (!isShelf() || !nearest.length) return [titles, faces].forEach((each) => each.drop())
+  if (!isShelf() || !nearest.length) return titles.drop()
   titlePainters.ready()
   const { high, rows: many } = shelfRows.room()
   // By the screen's own pixels: how finely it is drawn changes as it moves, and the words would be drawn again each time.
@@ -1639,12 +1635,6 @@ function wantTitles(nearest) {
   const beyond = travels() ? [] : Array.from({ length: 2 * more }, (_, i) => rows.album(i % 2 ? first - (i + 1) / 2 : last + 1 + i / 2))
   const all = [...new Set([...nearest.map(({ album }) => album), ...beyond])]
   titles.want(all.flatMap((album) => (album ? titleOf(album, dots) : [])))
-  if (comics && collection !== 'music') faces.want(all.flatMap((album) => {
-    const volume = album && volumeOf(album)
-    const face = volume && comics?.faceOf(volume)
-    const high = sizeFor([192, 288, 416, 576], dots * 26)
-    return face ? [{ id: album.id, of: `${face.of} ${high}`, high, face }] : []
-  }))
 }
 /** What a disc wears with only its words. @param {string} id @returns {Skin | null} */
 function titledSkin(id) {
@@ -1663,6 +1653,13 @@ function feetNow() {
     const at = footOf(o, { chance: [0.5, 0.5, 0.5], slot: slots[i], side: state.side, line: standsAt({ layer: rows.newest(), slot: slots[i], o }) })
     return [{ ...at, colour: /** @type {[number, number, number]} */ (p.tint ?? spineTints.get(p.album) ?? [0.05, 0.05, 0.05]), much }]
   }))
+}
+/** Where the shelf ends in the picture, as much as it is there. While one is out it is seen from as much farther as it goes back. */
+function endsNow() {
+  const much = mix.shelf ** 2
+  if (much < 0.004) return null
+  const { frame, back } = shelfRows.room()
+  return { ...frame, across: (frame.across * back) / (back + shelfAside), far: frame.far + shelfAside, much, normal: normalSize() }
 }
 /** How much one stands out from the shelf, as the one in front. @param {number} slot */
 function litAt(slot) {
@@ -1710,6 +1707,8 @@ function poseOnShelf({ album, at }, fov, wider, since = state.since) {
 
 /** From here on the shelf behind a case that is out is not seen, and not drawn. */
 const DARK = 0.996
+/** How much of its way to the hand a case goes straight on before it turns: what is beside it on the shelf is that near. */
+const STRAIGHT_ON = 0.14
 /** Smooth at both ends, from 0 to 1. @param {number} t */
 const eased = (t) => t * t * (3 - 2 * t)
 /**
@@ -1740,7 +1739,7 @@ function placeOut(c, fov) {
     const { position, quaternion } = home
     // It comes out towards the eye before it turns, as a hand takes it from between the others.
     place.position.lerpVectors(position, place.position, k).z += 7 * Math.sin(Math.PI * k) * (1 - k)
-    place.quaternion.copy(quaternion.clone().slerp(place.quaternion, eased(k)))
+    place.quaternion.copy(quaternion.clone().slerp(place.quaternion, eased(Math.max(0, (k - STRAIGHT_ON) / (1 - STRAIGHT_ON)))))
     place.pivot = (place.pivot ?? 0) * k
   } else place.position.z -= 40 * (1 - k)
   // Over a shelf that is not seen, it comes out of the dark and goes back to it.
@@ -1824,12 +1823,14 @@ function arrange() {
   const out = comics?.away() ?? 0
   comics?.look({ fov: lensFor(lensAt(mix), aspect(), through().wide), aspect: aspect() })
   let aside = 0
+  shelfAside = 0
   if (out || state.near) {
     for (const each of inReach) if (!posed.has(each)) posed.set(each, poseOf(each))
     // As far back as it has to be for none to stand in front of it.
     const nearest = Math.max(...[...posed].flatMap(([{ slot }, { position }]) => (comics?.isOut(slot) ? [] : [position.z])))
     const behind = (/** @type {number} */ depth) => Math.max(20, nearest - depth + 14)
     aside = Math.max(out && comics ? out * behind(comics.depth()) : 0, state.near ? state.near * behind(REST.shut.z + standBack(restNow(c?.album).lens) - standBack(fov)) : 0)
+    shelfAside = aside
   }
   /** @param {(typeof inReach)[number]} each @param {number} [since] */
   function poseOf(each, since) {
@@ -1842,7 +1843,7 @@ function arrange() {
     if (volume) {
       const it = comics?.place(volume, slot, posed.get(each) ?? poseOf(each), mix, slot === Math.round(state.goal) ? keyboard.glow : 0, aside)
       if (!it) continue
-      placed.push({ ...it, thin: comics?.takes(volume).strip, lit: comics?.isOut(slot) ? 0 : litAt(slot), tint: comics?.tint(volume), skin: PAPER, open: 0, spin: 0, album: id })
+      placed.push({ ...it, lit: comics?.isOut(slot) ? 0 : litAt(slot), tint: comics?.tint(volume), skin: PAPER, open: 0, spin: 0, album: id })
       slots.push(slot)
       continue
     }
@@ -1945,7 +1946,7 @@ function render(onlyDiscs = false) {
     const alone = state.near > DARK
     const open = (state.chosen ?? state.back[0])?.open ?? 0
     const view = seenNow()
-    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, feet: feetNow(), stands: mix.shelf > 0.5, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, feet: feetNow(), frame: endsNow(), stands: mix.shelf > 0.5, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   if (!onlyDiscs) uncover()
   glass.draw(state.scroll - state.goal)
@@ -4392,8 +4393,8 @@ async function bringComics(shelf) {
     comicsMade ??= import('./comics.js').then(({ createComics }) => createComics({
       stage: () => stage, send, handheld, wake, words: () => words, language: () => language, still: () => restful.matches, bends: query.get('covers') !== 'stiff',
       titled({ id }) {
-        const [spine, front] = [titles, faces].map((each) => { const one = each.of(id); return one?.there ? one.texture : null })
-        return spine || front ? { spine, front } : null
+        const one = titles.of(id)
+        return one?.there ? one.texture : null
       },
       music: musicOn,
       menu: () => menu.open(),
@@ -4832,7 +4833,7 @@ Object.assign(window, {
       return { cases: cases.length, own: cases.filter((p) => skins.get(p.album)?.skin).length }
     },
     /** The shelf's rows, what is seen under them, and how many of what is on them have not their own look yet. */
-    askShelfRows, shelfRoom: () => shelfRows.room(), shelfRows, footing, lettered: (/** @type {string} */ id) => Boolean(titles.of(id)?.there || faces.of(id)?.there),
+    askShelfRows, shelfRoom: () => shelfRows.room(), shelfRows, footing, lettered: (/** @type {string} */ id) => Boolean(titles.of(id)?.there),
     missing: () => wanted.filter((a) => !skins.get(a.id)?.skin).length + (comics && collection !== 'music' && !comics.state().ready ? 1 : 0),
     /** The small ones: how many there are, and whether there is nothing left to do. */
     glimpses: () => glimpses?.state(state.goal) ?? null,

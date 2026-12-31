@@ -3,7 +3,10 @@ import { test } from 'node:test'
 import { Vector3 } from 'three'
 import { lineUp } from '../src/shelf-line.js'
 import { createShelfRows, SHELF_ROWS, shelfRowsFrom } from '../src/shelf-rows.js'
-import { FOOT, footOf, riseFor, roomFor, roomNow, setRoom, shelf } from '../src/views/shelf.js'
+import { depthsFor } from '../src/layouts.js'
+import { metricsOf } from '../src/volume/metrics.js'
+import { onShelf, standing } from '../src/volume/stand.js'
+import { DEEP, FOOT, footOf, riseFor, roomFor, roomNow, setRoom, shelf } from '../src/views/shelf.js'
 
 const things = (/** @type {number} */ n) => Array.from({ length: n }, (_, i) => ({ thick: 0.6 + ((i * 7) % 11) * 0.2, tall: [12.4, 17.5, 26][i % 3] }))
 const close = (/** @type {number} */ a, /** @type {number} */ b, /** @type {string} */ says) => assert.ok(Math.abs(a - b) < 1e-6, `${says}: ${a} and ${b}`)
@@ -15,6 +18,16 @@ test('on the line each touches the next, and none is inside another', () => {
     const [a, b] = [all[i - 1], all[i]]
     const air = line.at(i) - b.thick / 2 - (line.at(i - 1) + a.thick / 2)
     close(air, 0.12, `between ${i - 1} and ${i}`)
+  }
+})
+
+test('volumes of any thickness stand beside each other with none inside another: what each takes of the line is what is drawn', () => {
+  const all = [4, 8, 16, 32, 56, 64, 90, 200, 450].flatMap((pages) => [true, false].map((rtl) => metricsOf({ id: `${pages}${rtl}`, rtl, pages })))
+  const line = lineUp(all.map(onShelf))
+  const half = all.map((m) => (m.thickness * standing(m, /** @type {any} */ ({ skewed: 0, wave: 0, shelf: 1, crate: 0, floor: 0 })).scale[2]) / 2)
+  for (let i = 1; i <= all.length; i++) {
+    const air = line.at(i) - half[i % all.length] - (line.at(i - 1) + half[i - 1])
+    close(air, 0.12, `after number ${i}, and the first after the last`)
   }
 })
 
@@ -91,7 +104,8 @@ test('all the rows are in the picture whole, and the one that rises is inside to
   const was = roomNow()
   for (const rows of SHELF_ROWS) for (const tall of [12.4, 17.5, 26]) for (const [aspect, normal] of [[16 / 9, 1], [0.46, 0.8]]) {
     setRoom(roomFor(rows, tall, aspect, normal))
-    const { front, back, foot, apart, rise } = roomNow()
+    const { front, back, foot, apart, rise, frame } = roomNow()
+    assert.ok(depthsFor(shelf.fov, [], frame.far)[1] > back + 2 * DEEP, `${rows} rows of ${tall} are not cut off by the far end of the picture`)
     for (let k = 0; k < rows; k++) {
       const pose = shelf.place(k === front ? 0 : 3, { chance: [0.5, 0.5, 1], slot: 0, side: 0, line: { x: 0, row: k - front, thick: 1.26 } })
       const low = pose.position.y - FOOT

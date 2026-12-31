@@ -30,8 +30,9 @@ import { linesOf, sliced } from './soft.js'
  *   setFine: (on: boolean) => void,
  *   setHeld: (on: boolean) => void,
  *   setWear: (much: number) => void,
- *   setPlain: (colour: readonly number[] | null, spine?: import('three').Texture | null, front?: import('three').Texture | null) => void,
- *   setFocus: (much: number, lit?: number, shade?: number) => void,
+ *   setPlain: (colour: readonly number[] | null, spine?: import('three').Texture | null) => void,
+ *   setShelved: (much: number, thicker: number) => void,
+ *   setFocus: (much: number, lit?: number) => void,
  *   setView: (localEye: import('three').Vector3, softPad: number, stands?: boolean) => void,
  *   dispose: () => void
  * }} VolumeObject `shadow`: what it leaves on the thing behind it, drawn once those are; `setCover`: its cover anew, with other pixels; `setFine`: with all that is only seen from near; `setHeld`: in the hand, at its own size, where a comic's staples are seen
@@ -94,11 +95,11 @@ function pageEdges(source, share, anisotropy, upload) {
  *   frontCover: import('./dress.js').Picture,
  *   wearPixels?: import('../worn.js').VolumeWearPixels,
  *   screen?: import('three').Vector2,
- *   dress: import('./dress.js').Dress,
+ *   dress: import('./dress.js').Dress & { paper?: import('./dress.js').Picture },
  *   soft?: { hard: boolean } | null,
  *   share?: object,
  *   upload?: (texture: import('three').Texture) => void
- * }} options `dress`: what the rest of it wears; `soft`: its paper has a grain, and its cover bends unless it is hard; `share`: the stage whose page edges can be shared; `upload`: sends each texture to the card right away
+ * }} options `dress`: what the rest of it wears, and its `paper`, which a spine too thin for its name is of where it has its own thickness; `soft`: its paper has a grain, and its cover bends unless it is hard; `share`: the stage whose page edges can be shared; `upload`: sends each texture to the card right away
  * @returns {VolumeObject}
  */
 export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, frontCover, dress, wearPixels, screen, soft = null, share, upload }) {
@@ -129,6 +130,7 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
 
   /** The colour of its spine, as light: taken before the card has the picture, for then the page lets it go. */
   const tint = meanOf(/** @type {any} */ (dress.spine).image ?? /** @type {any} */ (dress.spine))
+  const paper = metrics.spineName || !dress.paper ? null : meanOf(/** @type {any} */ (dress.paper))
   // Shelf textures stay on the card so returning from the hand never reads a 2D canvas again.
   const shelf = {
     front: makeTexture(frontCover, anisotropy, upload),
@@ -314,6 +316,23 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
       material.uniforms.uMap.value = shelf[part]
     }
   }
+  let shelved = 0
+  /**
+   * On the shelf it is pressed between the others, as thick as it takes for its name to be read; elsewhere it is as thick as it is, and too thin for a name.
+   * @param {number} much from 0 to 1 @param {number} thicker how many times thicker it is drawn now
+   */
+  function setShelved(much, thicker) {
+    if (isStapled && much !== shelved) for (const m of materials) {
+      if (!m.uniforms.uPress) continue
+      const moves = flexMaterials.includes(m)
+      m.uniforms.uPress.value.set(metrics.curve * much, moves ? 0 : (metrics.spineSide * width) / 2, -metrics.spineSide / width, 1 / height)
+      m.uniforms.uSquare.value.set(much, moves ? hinge : 0)
+    }
+    // Its wire stays as thin as it is, and goes in under the name.
+    staples?.scale.set(1 - 0.02 * much, 1, 1 / thicker)
+    shelved = much
+    if (paper && !plainNow) spineMat.uniforms.uPlain.value.set(...paper, 1 - shelved)
+  }
   /** @param {boolean} on */
   function setHeld(on) {
     heldNow = on
@@ -378,24 +397,22 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
   }
 
   /** Stands out a little, as the one the keyboard is on. @param {number} much from 0 to 1 @param {number} [lit] how much more light it takes than the others, for it is the one in front */
-  function setFocus(much, lit = 0, shade = 0) {
+  function setFocus(much, lit = 0) {
     for (const m of [frontMat, spineMat, backMat]) {
       m.uniforms.uFocus.value = much
-      m.uniforms.uLit.value = lit - (m === spineMat ? 0 : shade)
+      m.uniforms.uLit.value = lit
     }
   }
 
-  /** Whether it has the words or the cover of another on. */
-  let lent = false
-  /** All of it in one colour, as light: for one that stands in the place of many. @param {readonly number[] | null} colour @param {import('three').Texture | null} [spine] the words of the one it stands for @param {import('three').Texture | null} [front] and its cover, small */
-  function setPlain(colour, spine = null, front = null) {
-    const has = new Map([[spineMat, spine], [frontMat, front]])
-    for (const m of [frontMat, backMat, spineMat]) m.uniforms.uPlain.value.set(colour?.[0] ?? 0, colour?.[1] ?? 0, colour?.[2] ?? 0, colour && !has.get(m) ? 1 : 0)
-    if (spine || front || lent) {
-      spineMat.uniforms.uMap.value = spine ?? outside.spine
-      frontMat.uniforms.uMap.value = front ?? outside.front
-    }
-    lent = Boolean(spine ?? front)
+  /** Whether it has the words of another on, and whether it is of one colour. */
+  let [lent, plainNow] = [false, false]
+  /** All of it in one colour, as light: for one that stands in the place of many. @param {readonly number[] | null} colour @param {import('three').Texture | null} [spine] the words of the one it stands for */
+  function setPlain(colour, spine = null) {
+    for (const m of [frontMat, backMat, spineMat]) m.uniforms.uPlain.value.set(colour?.[0] ?? 0, colour?.[1] ?? 0, colour?.[2] ?? 0, colour && !(m === spineMat && spine) ? 1 : 0)
+    if (spine || lent) spineMat.uniforms.uMap.value = spine ?? outside.spine
+    lent = Boolean(spine)
+    plainNow = Boolean(colour)
+    if (paper && !plainNow) spineMat.uniforms.uPlain.value.set(...paper, 1 - shelved)
   }
 
   /** @param {number} much */
@@ -448,5 +465,5 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.clear()
   }
 
-  return { tintOf: () => tint, group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setPlain, setView, dispose }
+  return { tintOf: () => tint, group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setPlain, setShelved, setView, dispose }
 }

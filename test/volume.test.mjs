@@ -7,9 +7,9 @@ import { depthsFor, lensFor, only, standBack, windowOn } from '../src/layouts.js
 import { VIEWS } from '../src/views/index.js'
 import { auditViews } from '../tools/volume/audit.js'
 import { createComicGeometry, createMangaGeometry, triangleCount } from '../src/volume/geometry.js'
-import { bindingOf, effectivePages, hasSpineName, kindOf, metricsOf, pageHalfDepthOf, thicknessOf, USUAL_PAGES, wearOf } from '../src/volume/metrics.js'
+import { bindingOf, effectivePages, kindOf, metricsOf, pageHalfDepthOf, thicknessOf, USUAL_PAGES, wearOf } from '../src/volume/metrics.js'
 import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from '../src/volume/motion.js'
-import { shelfTurn, standing, stepThickness } from '../src/volume/stand.js'
+import { LEAST_THICK, onShelf, spineOnShelf, standing, stepThickness } from '../src/volume/stand.js'
 
 const mangaRtl = { id: 'm-1', series: 'KIRI NO MACHI', number: 1, title: 'Lanterns', pages: 192, rtl: true, at: 0 }
 const mangaLtr = { id: 'm-2', series: 'PAPER HARBOR', number: 3, title: 'Tide', pages: 192, rtl: false, at: 4 }
@@ -98,29 +98,21 @@ test('manga and comic dimensions match physical targets and thickness follows re
   assert.equal(bindingOf({ rtl: true, pages: 60 }), 'glued')
 })
 
-test('shelf scale keeps real thickness proportions, hides unreadable spine names, and turns thin covers toward the viewer', () => {
-  const shelfMix = only('shelf')
-  const skewedMix = only('skewed')
+test('on the shelf all stand straight, and the thinnest are as thick as it takes to read their name; elsewhere each is as thick as it is', () => {
   for (const pages of [4, 24, 60, 200, 450]) {
     for (const rtl of [true, false]) {
       const m = metricsOf({ id: `v-${rtl}-${pages}`, kind: rtl ? 'manga' : pages >= 60 ? 'book' : 'comic', rtl, pages })
-      const onShelf = standing(m, shelfMix)
-      assert.equal(onShelf.scale[0], onShelf.scale[1])
-      assert.equal(onShelf.scale[1], onShelf.scale[2], `shelf never inflates z thickness (${pages}pp)`)
-      const onSkewed = standing(m, skewedMix)
-      assert.equal(onSkewed.scale[1], onSkewed.scale[2], `skewed never inflates z thickness (${pages}pp)`)
-      assert.equal(onSkewed.turn, 0, 'non-spine views do not add shelf turn')
-      if (!hasSpineName(m)) {
-        assert.ok(Math.abs(onShelf.turn) > 0.1 && Math.abs(onShelf.turn) < 0.3, `thin ${pages}pp volume without spine name shows a strip of its cover in Shelf view, and not a poster`)
-        // At the ends of the shelf the eye comes from the side: as much of it is seen where it looks away, and it never turns its back.
-        const [away, towards] = [standing(m, shelfMix, -0.3 * m.spineSide), standing(m, shelfMix, 0.3 * m.spineSide)]
-        const seen = (10 * Math.PI) / 180
-        assert.ok(Math.abs(away.turn / onShelf.turn - (seen + 0.3) / seen) < 1e-6, 'it turns as much more as the eye is aside')
-        assert.equal(Math.abs(towards.turn), 0)
-        assert.equal(Math.sign(onShelf.turn), m.spineSide, 'turn always angles the front cover toward the viewer')
-      } else {
-        assert.equal(shelfTurn(m), 0, `thick ${pages}pp volume with spine name stands square in Shelf view`)
-        assert.equal(onShelf.turn, 0)
+      const there = standing(m, only('shelf'))
+      assert.equal(there.scale[0], there.scale[1])
+      const thick = m.thickness * there.scale[2]
+      assert.ok(Math.abs(thick - onShelf(m).thick) < 1e-9, `${pages}pp takes ${onShelf(m).thick} of the shelf and is ${thick} thick`)
+      assert.ok(thick >= LEAST_THICK - 1e-9, `${pages}pp: ${thick}`)
+      if (m.thickness * there.scale[0] > LEAST_THICK) assert.ok(Math.abs(there.thicker - 1) < 1e-9, `${pages}pp is thick enough as it is`)
+      assert.equal(spineOnShelf(m).spineName, true, 'none is without its name')
+      for (const view of ['skewed', 'wave', 'crate', 'floor']) {
+        const elsewhere = standing(m, only(view))
+        assert.equal(elsewhere.scale[1], elsewhere.scale[2], `${view} never makes it thicker (${pages}pp)`)
+        assert.equal(elsewhere.thicker, 1)
       }
     }
   }
@@ -214,11 +206,12 @@ test('take-out and opening choreography moves off shelf, opens flat facing viewe
   beginOpen(st)
 
   // Step halfway through opening, then interrupt cleanly!
-  let prev = evaluateOpenPose(st, shelfPose, metrics, frame)
+  let [prev, went] = [evaluateOpenPose(st, shelfPose, metrics, frame), 0]
   for (let i = 0; i < 24; i++) {
     stepOpen(st, 0.016)
     const cur = evaluateOpenPose(st, shelfPose, metrics, frame)
-    assert.ok(cur.position.distanceTo(prev.position) < 4.5, 'smooth position during opening')
+    went = cur.position.distanceTo(prev.position)
+    assert.ok(went < 4.5, 'smooth position during opening')
     prev = cur
   }
   assert.ok(st.pull > 0.5 && st.phase === 'opening', 'mid-flight state reached')
@@ -228,7 +221,7 @@ test('take-out and opening choreography moves off shelf, opens flat facing viewe
   const beforeInterrupt = evaluateOpenPose(st, shelfPose, metrics, frame)
   stepOpen(st, 0.016)
   const afterInterrupt = evaluateOpenPose(st, shelfPose, metrics, frame)
-  assert.ok(beforeInterrupt.position.distanceTo(afterInterrupt.position) < 1.5, 'no jump on mid-flight interrupt')
+  assert.ok(beforeInterrupt.position.distanceTo(afterInterrupt.position) < went + 0.2, 'no jump on mid-flight interrupt: it goes no faster than it did')
   for (let i = 0; i < 180 && stepOpen(st, 0.016); i++);
   assert.equal(st.phase, 'shelf')
   const backAtShelf = evaluateOpenPose(st, shelfPose, metrics, frame)

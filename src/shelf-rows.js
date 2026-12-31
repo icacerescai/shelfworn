@@ -19,7 +19,7 @@ const THROW = 55
 
 /**
  * @template {{ id: string }} T
- * @param {{ row: () => T[], count: number, aspect: () => number, normal: () => number, sized: () => number, takes: (item: T) => { thick: number, tall: number, strip: number } | null, double: (item: T) => boolean }} how
+ * @param {{ row: () => T[], count: number, aspect: () => number, normal: () => number, sized: () => number, takes: (item: T) => { thick: number, tall: number } | null, double: (item: T) => boolean }} how
  *   `normal`: the size the shelf is seen at; `sized`: changes when what any of them takes does; `takes`: what a volume does, or null for a disc
  */
 export function createShelfRows({ row, count, aspect, normal, sized, takes, double }) {

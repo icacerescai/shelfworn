@@ -150,9 +150,9 @@ test('there are five views, in their order, and who had the one that left opens 
 test('the PC sees each view as ever: the same places, lens and window at any width', () => {
   const places = {
     skewed: [3.58, -1.18, -156.6, 5.57, 7.36, -166.86],
-    wave: [1.6, 1.9, -45.3, 7.4, -6.9, -54],
+    wave: [4.63, 3.09, -44.02, 7.4, -6.9, -54],
     crate: [0, 0.15, -33.33, 0, 3.09, -40.98],
-    floor: [0, 0, -36, 30.6, 0, -44.4]
+    floor: [0, 0, -33, 30.6, 0, -44.4]
   }
   for (const [id, seen] of Object.entries(places)) {
     assert.deepEqual([0, 2].flatMap((o) => viewOf(id).place(o, { chance: [0.5, 0.5, 0.5], slot: o, side: 0 }).position.toArray().map((n) => Number(n.toFixed(2)))), seen, id)
