@@ -59,6 +59,8 @@ export type Orders = {
   line: [{ tracks: Song[], index: number }, {}]
   /** Cancels pending changes to the line. */
   cancelLine: [{}, {}]
+  /** What comes round again when it ends: the whole line, the song, or nothing. `skip` goes by one all the same */
+  repeat: [{ mode: import('../../src/shuffle.js').Repeat }, {}]
   /** Adds a small piece at either edge, if that edge is still present. */
   extend: [{ before: boolean, edge: string, tracks: Song[] }, {}]
   artwork: [{ albumId: string, jpeg: string | null }, {}]

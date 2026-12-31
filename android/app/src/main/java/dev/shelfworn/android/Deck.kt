@@ -354,6 +354,9 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
                 look()
             }
             override fun onPlayerError(error: PlaybackException) { end(false) }
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                if (reader != null && reader!!.alone != alone()) { end(false); shut(); look() }
+            }
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                 // Another line around the same song: what was read is found by its place in the old one.
                 if (reader != null && reader!!.songs != songs()) { end(false); shut(); look() }
@@ -421,12 +424,13 @@ class Deck(private val context: Context, private val player: ExoPlayer, private 
             main.postDelayed({ if (state == State.OFF) { if (wanted && awake) quiet() else shut() } }, 150)
         }
     }
+    private fun alone() = player.repeatMode == Player.REPEAT_MODE_ONE
     private fun open(): Boolean {
         val all = songs()
         if (all.isEmpty() || all.size != player.mediaItemCount) return false
-        if (reader == null || reader!!.failed || reader!!.songs != all) {
+        if (reader == null || reader!!.failed || reader!!.songs != all || reader!!.alone != alone()) {
             reader?.close()
-            reader = AlbumReader(all, player.currentMediaItemIndex, player.currentPosition / 1000.0) { song, rate -> Decoder(context, Uri.parse(song.uri), rate) }.apply { start() }
+            reader = AlbumReader(all, player.currentMediaItemIndex, player.currentPosition / 1000.0) { song, rate -> Decoder(context, Uri.parse(song.uri), rate) }.also { it.alone = alone(); it.start() }
         }
         if (output == null || output!!.failed) output = DeckOutput(context).apply { start() }
         return true

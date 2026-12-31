@@ -408,6 +408,7 @@ class MainActivity : ComponentActivity() {
                 "line" -> { lineVersion++; line(data, id, proxy) }
                 "cancelLine" -> { lineVersion++; reply(proxy, id, JSONObject()) }
                 "extend" -> extend(data, id, proxy)
+                "repeat" -> { player().repeatMode = repeatMode(data.getString("mode")); reply(proxy, id, JSONObject()) }
                 "artwork" -> { artwork(data); reply(proxy, id, JSONObject()) }
                 "pause" -> { player().pause(); reply(proxy, id, JSONObject()) }
                 "resume" -> { player().apply { if (playbackState == Player.STATE_IDLE) prepare(); play() }; reply(proxy, id, JSONObject()) }
@@ -546,6 +547,14 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) { runOnUiThread { fail(proxy, id, "failed") } }
         }
     }
+}
+
+/** The player's own way of repeating. A `disc` is the whole of the line it has. */
+internal fun repeatMode(mode: String): Int = when (mode) {
+    "off" -> Player.REPEAT_MODE_OFF
+    "disc" -> Player.REPEAT_MODE_ALL
+    "song" -> Player.REPEAT_MODE_ONE
+    else -> throw IllegalArgumentException()
 }
 
 /** Milliseconds that the bars stay in full screen, after a swipe that brings them. */

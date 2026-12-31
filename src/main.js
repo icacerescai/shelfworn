@@ -21,7 +21,7 @@ import { askUntil, stuckPanel } from './start.js'
 import { headset } from './players/headset.js'
 import { createPlayer } from './players/player.js'
 import { shuffledPlayer } from './players/shuffled.js'
-import { createBag, MODES, modeFrom, runTo } from './shuffle.js'
+import { createBag, MODES, modeFrom, repeatFrom, runTo } from './shuffle.js'
 import { inMedium, media, mediumFor, shelfOf } from './media.js'
 import { canRest, createQuality, finest, isModest, LIGHT, needs, PHONE, STILL, volumesKept } from './quality.js'
 import { bindScratch } from './scratch.js'
@@ -2570,7 +2570,7 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     if (!document.hidden) void lyrics.follow(trackId)
     void buttons?.tell(now)
   }
-}, { mode: modeFrom(remember('shuffle')), albums: () => albums.map((a) => a.id) })
+}, { mode: modeFrom(remember('shuffle')), repeat: repeatFrom(remember('repeat')), albums: () => albums.map((a) => a.id) })
 /** The PC's own keys for music stay with whoever has them. */
 const buttons = away ? headset(player, (id) => {
   const album = albums.find((a) => a.id === id)
@@ -2597,8 +2597,19 @@ function matchDisc(was, album) {
 /** @param {import('./shuffle.js').Mode} to */
 function setShuffle(to) {
   if (!player.shuffles) return
-  remember('shuffle', to)
   void player.setShuffle(to)
+  keepOrder()
+}
+/** @param {import('./shuffle.js').Repeat} to */
+function setRepeat(to) {
+  if (!player.repeats) return
+  void player.setRepeat(to)
+  keepOrder()
+}
+/** Shuffle and repeat are kept together: the choice of one may change the other. */
+function keepOrder() {
+  remember('shuffle', player.shuffle())
+  remember('repeat', player.repeat())
   menu.draw()
   settings.draw()
 }
@@ -3657,6 +3668,7 @@ const panels = {
   touchVolume: (level) => void remember('touch-volume', String(Math.max(0, Math.min(1, level)))),
   order: (by) => orderBy(/** @type {import('./order.js').Order} */ (by)),
   shuffle: (to) => setShuffle(modeFrom(to)),
+  repeat: (to) => setRepeat(repeatFrom(to)),
   speak(to) {
     remember('language', to)
     speak(/** @type {import('./words.js').Language} */ (to))
@@ -3679,7 +3691,7 @@ const panels = {
       light: themed ? isLight() : undefined,
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, repeat: player.repeats ? player.repeat() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }

@@ -75,8 +75,9 @@ test('the choice is one of three, and anything else is off', () => {
  * The page's own player with a made-up collection. `discs`: by disc, the names of its songs; one that starts with `!`
  * has a file that cannot be read.
  * @param {Record<string, string[]>} discs @param {import('../src/shuffle.js').Mode} mode @param {(disc: string) => Promise<void> | void} [slow] what the songs of a disc wait for
+ * @param {import('../src/shuffle.js').Repeat} [repeat]
  */
-async function harness(discs, mode, slow = () => {}) {
+async function harness(discs, mode, slow = () => {}, repeat = 'off') {
   const saved = { Worker: globalThis.Worker, AudioContext: globalThis.AudioContext, AudioWorkletNode: globalThis.AudioWorkletNode, GainNode: globalThis.GainNode, BiquadFilterNode: globalThis.BiquadFilterNode, AnalyserNode: globalThis.AnalyserNode, fetch: globalThis.fetch }
   /** @type {any[]} */
   const asked = []
@@ -117,7 +118,7 @@ async function harness(discs, mode, slow = () => {}) {
   const player = shuffledPlayer(
     (listener) => directPlayer(listener, { doc: null }),
     { changed: (to) => { now = to }, trouble: (what) => void troubles.push(what) },
-    { mode, albums: () => Object.keys(discs), random: dice(5) }
+    { mode, repeat, albums: () => Object.keys(discs), random: dice(5) }
   )
   const line = () => player.line?.() ?? null
   return {
@@ -135,6 +136,10 @@ async function harness(discs, mode, slow = () => {}) {
     },
     async set(/** @type {import('../src/shuffle.js').Mode} */ to) {
       await player.setShuffle(to)
+      await settle()
+    },
+    async setRepeat(/** @type {import('../src/shuffle.js').Repeat} */ to) {
+      await player.setRepeat(to)
       await settle()
     },
     /** Goes to the end, and says all that was heard. */
@@ -315,7 +320,76 @@ test('a player without a line of its own, as AIMP, is not shuffled and says so',
   const player = shuffledPlayer(() => /** @type {any} */ ({ play: (/** @type {any[]} */ ...what) => void played.push(what), skip: () => {} }), { changed() {}, trouble() {} }, { mode: 'all', albums: () => ['a'] })
   assert.equal(player.shuffles, false)
   assert.equal(player.shuffle(), 'off')
+  assert.deepEqual([player.repeats, player.repeat()], [false, 'off'], 'and does not repeat either')
+  await player.setRepeat('song')
+  assert.equal(player.repeat(), 'off')
   await player.play('a', 't')
   await player.setShuffle('disc')
   assert.deepEqual(played, [['a', 't']])
+})
+
+test('a disc that repeats has no ends: on from the last song is the first, and back from the first is the last', async () => {
+  const h = await harness({ a: ['a1', 'a2', 'a3'] }, 'off')
+  try {
+    await h.play('a', 'a3')
+    assert.equal(await h.skip(1), 'a3', 'not repeating, the last is the end')
+    await h.setRepeat('disc')
+    assert.deepEqual([await h.skip(1), await h.skip(-1), await h.skip(-1)], ['a1', 'a3', 'a2'])
+    assert.ok(h.asked.filter((m) => m.run).every((m) => m.repeat === (m === h.asked.find((o) => o.run) ? 'off' : 'disc')), 'the worker is told with each start')
+  } finally { h.restore() }
+})
+
+test('a song that repeats does not hold on and back, which go by one', async () => {
+  const h = await harness({ a: ['a1', 'a2', 'a3'] }, 'off', undefined, 'song')
+  try {
+    await h.play('a', 'a2')
+    assert.deepEqual([await h.skip(1), await h.skip(1), await h.skip(-1)], ['a3', 'a3', 'a2'])
+    assert.ok(h.asked.filter((m) => m.run).every((m) => m.repeat === 'song'), 'what was kept is there from the first song')
+  } finally { h.restore() }
+})
+
+test('repeating the disc and shuffling the whole collection leave one another', async () => {
+  const h = await harness({ a: DISC, b: ['b1', 'b2'] }, 'all')
+  try {
+    await h.play('a', 'a1')
+    await h.skip(1)
+    const sounds = h.now().trackId
+    const disc = String(sounds)[0] === 'a' ? DISC : ['b1', 'b2']
+    await h.setRepeat('disc')
+    assert.deepEqual([h.player.shuffle(), h.player.repeat()], ['disc', 'disc'])
+    assert.equal(h.now().trackId, sounds, 'what sounds goes on')
+    assert.deepEqual([...h.ids()].sort(), disc, 'the line is that disc, and nothing heard before it')
+    const round = [sounds]
+    for (let i = 1; i < disc.length; i++) round.push(await h.skip(1))
+    assert.equal(await h.skip(1), sounds, 'and round again')
+    assert.deepEqual([...round].sort(), disc)
+    await h.set('all')
+    assert.deepEqual([h.player.shuffle(), h.player.repeat()], ['all', 'off'])
+    await h.setRepeat('song')
+    assert.deepEqual([h.player.shuffle(), h.player.repeat()], ['all', 'song'], 'one song repeats with any shuffle')
+  } finally { h.restore() }
+})
+
+test('shuffled, a disc put on while it repeats has no other disc in front of it', async () => {
+  const h = await harness({ a: DISC, b: ['b1', 'b2', 'b3'] }, 'disc', undefined, 'disc')
+  try {
+    await h.play('a')
+    await h.skip(1)
+    await h.play('b', 'b2')
+    assert.equal(h.ids()[0], 'b2')
+    assert.deepEqual([...h.ids()].sort(), ['b1', 'b2', 'b3'])
+    assert.ok(String(await h.skip(-1)).startsWith('b'), 'back from the first goes round the same disc')
+  } finally { h.restore() }
+})
+
+test('a disc shuffled from its start goes on round without starting again', async () => {
+  const h = await harness({ a: DISC }, 'disc')
+  try {
+    await h.play('a', 'a1')
+    await h.skip(1)
+    const [ids, runs] = [h.ids(), h.asked.filter((m) => m.run).length]
+    await h.setRepeat('disc')
+    assert.deepEqual(h.ids(), ids)
+    assert.equal(h.asked.filter((m) => m.run).length, runs)
+  } finally { h.restore() }
 })

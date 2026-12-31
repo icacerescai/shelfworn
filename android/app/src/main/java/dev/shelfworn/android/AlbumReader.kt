@@ -25,6 +25,8 @@ class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private va
         fun seek(frame: Long) = source.seek(max(0L, frame - zero))
     }
 
+    /** The song repeats: the tape ends where it does, both ways, and no hand takes it to another. Said before it starts. */
+    var alone = false
     /** Once it is known how it sounds. */
     @Volatile var window: PcmWindow? = null; private set
     @Volatile var failed = false; private set
@@ -59,8 +61,8 @@ class AlbumReader(val songs: List<Song>, index: Int, seconds: Double, private va
     /** Seconds a place in this song may be off. */
     fun doubt(index: Int) = (ahead?.takeIf { it.index == index } ?: behind?.takeIf { it.index == index })?.source?.doubt ?: 0.5
 
-    private fun after(index: Int): Int? = (index + 1 until songs.size).firstOrNull { it !in bad }
-    private fun before(index: Int): Int? = (index - 1 downTo 0).firstOrNull { it !in bad }
+    private fun after(index: Int): Int? = if (alone) null else (index + 1 until songs.size).firstOrNull { it !in bad }
+    private fun before(index: Int): Int? = if (alone) null else (index - 1 downTo 0).firstOrNull { it !in bad }
     private fun ended(music: PcmWindow) = parts.lastOrNull()?.let { music.to >= it.to && after(it.index) == null } ?: false
     private fun begun(music: PcmWindow) = parts.firstOrNull()?.let { music.from <= it.from && before(it.index) == null } ?: false
 
