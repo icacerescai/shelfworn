@@ -18,6 +18,12 @@ test('finds any supplied name without case or accents, also within words and acr
   assert.deepEqual(ids(search(index, 'not here', 'all')), [])
 })
 
+test('a plain letter finds ñ and the accented ones: the keyboard of a controller has none of them', () => {
+  // The last name is written as some disks write it, the mark apart from its letter.
+  const spanish = searchIndex([{ id: 'one', medium: /** @type {const} */ ('music'), names: ['Señal', 'Ñandú', 'Pingüino', 'Águila', 'corazón'.normalize('NFD')] }])
+  for (const typed of ['n', 'senal', 'nandu', 'pinguino', 'aguila', 'corazon', 'ñandú']) assert.equal(search(spanish, typed, 'all').length, 1, typed)
+})
+
 test('combines the medium with the query and keeps the supplied order', () => {
   assert.deepEqual(ids(search(index, '', 'all')), ['album', 'comic', 'book'])
   assert.deepEqual(ids(search(index, 'o', 'comics')), ['comic'])

@@ -49,7 +49,7 @@ export function createSearch(opener, panel, page) {
   const results = make('div', 'search-results')
   const more = make('button', 'solid search-more')
   more.type = 'button'
-  const card = make('div', 'search-card', how, status, results)
+  const card = make('div', 'search-card', how, results)
   const keys = make('div', 'search-keys')
   panel.append(title, field, card, keys)
   opener.append(icon('search'))
@@ -164,14 +164,35 @@ export function createSearch(opener, panel, page) {
     index ??= ordered(things, order, page.used).flatMap((thing) => found.get(thing.id) ?? [])
     const typed = input.value.trim()
     const matches = search(index, typed, medium).filter((entry) => typed || !entry.song)
-    // The last of what slides is the way to more: under the list it would take the room of one of what is found.
-    const shown = [...matches.slice(0, limit).map(row), ...(matches.length > limit ? [more] : [])]
+    // After what is found, and sliding with it: what is said (songs come at the end, so nothing that is read moves when
+    // it comes or goes) and the way to more, which under the list would take the room of one of what is found.
+    const shown = [...matches.slice(0, limit).map(row), status, ...(matches.length > limit ? [more] : [])]
     // What stays where it is, is not taken out and put back: it would be painted again.
     if (shown.length !== results.children.length || shown.some((button, i) => results.children[i] !== button)) results.replaceChildren(...shown)
     if (focused?.isConnected) focused.focus({ preventScroll: true })
     clear.hidden = !input.value
     status.textContent = loading ? words().search_loading : failed ? words().search_failed : matches.length ? '' : words().search_empty
+    goesOn()
+    whole()
   }
+  /** The orders are one line on a telephone: at an edge they go on past, they fade into it. */
+  function goesOn() {
+    orders.classList.toggle('more-before', orders.scrollLeft > 1)
+    orders.classList.toggle('more-after', orders.scrollLeft + orders.clientWidth < orders.scrollWidth - 1)
+  }
+  orders.addEventListener('scroll', goesOn, { passive: true })
+  new ResizeObserver(goesOn).observe(orders)
+  /** With the keyboard at the foot the sheet ends with a whole line of what is found: from a sofa none is read by halves. */
+  function whole() {
+    const at = results.scrollTop
+    results.style.maxHeight = ''
+    if (!panel.open || !panel.classList.contains('with-keys')) return
+    const room = results.clientHeight
+    const ends = [...results.children].map((e) => e instanceof HTMLElement ? e.offsetTop + e.offsetHeight : 0).filter((end) => end <= room)
+    if (ends.length && results.scrollHeight > room) results.style.maxHeight = `${Math.max(...ends)}px`
+    results.scrollTop = at
+  }
+  window.addEventListener('resize', whole)
   const update = () => { limit = 30; draw() }
   input.addEventListener('input', update)
   clear.addEventListener('click', () => { input.value = ''; update(); input.focus() })
@@ -261,12 +282,14 @@ export function createSearch(opener, panel, page) {
     panel.classList.add('with-keys')
     // No keyboard of the system over this one.
     input.readOnly = true
+    whole()
     toKeys()
   }
   function hideKeys() {
     if (!panel.classList.contains('with-keys')) return
     panel.classList.remove('with-keys')
     input.readOnly = false
+    whole()
   }
   // With a keyboard of its own, or a finger elsewhere, this one is in the way.
   panel.addEventListener('keydown', (event) => { if (event.isTrusted && event.key.length === 1 && panel.classList.contains('with-keys')) { hideKeys(); input.focus() } })
@@ -350,6 +373,7 @@ export function createSearch(opener, panel, page) {
     const high = opener.getBoundingClientRect().height
     if (high) panel.style.setProperty('--pill-h', `${high}px`)
     panel.showModal()
+    goesOn()
     if (controller === undefined) input.focus()
     else showKeys(controller)
     stretch()

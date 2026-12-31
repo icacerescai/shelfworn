@@ -103,6 +103,24 @@ for (const phone of [false, true]) {
       })
       await empty()
     }
+    // What is said while songs come has its place after what is found: nothing that is read moves when it comes.
+    const moved = await page.evaluate(() => {
+      const [first, status] = [/** @type {Element} */ (document.querySelector('.search-result')), /** @type {Element} */ (document.querySelector('.search-status'))]
+      const before = first.getBoundingClientRect().top
+      status.textContent = 'Searching songs…'
+      const after = first.getBoundingClientRect().top
+      status.textContent = ''
+      return after - before
+    })
+    assert.equal(moved, 0)
+    // Where the orders do not fit in their line, the edge they go on past fades.
+    const fades = () => page.$eval('#search-panel .order-choice', (e) => [e.scrollWidth > e.clientWidth + 1, e.classList.contains('more-after'), e.classList.contains('more-before')])
+    if (phone) {
+      assert.deepEqual(await fades(), [true, true, false])
+      await page.$eval('#search-panel .order-choice', (e) => { e.scrollLeft = e.scrollWidth })
+      await page.waitForFunction(() => document.querySelector('#search-panel .order-choice.more-before:not(.more-after)'))
+      await page.$eval('#search-panel .order-choice', (e) => { e.scrollLeft = 0 })
+    } else assert.deepEqual(await fades(), [false, false, false])
     await page.type('#search-panel input', 'nothing like this')
     assert.deepEqual(await crosses(), [true, true])
     // Where the browser has its cross, at the end of the line, a press now only places the cursor.
@@ -251,6 +269,13 @@ for (const phone of [false, true]) {
     await press(TRIANGLE)
     await open(true)
     await page.waitForSelector('.search-result[data-id="comic:made-comic"]')
+    // With the keyboard at the foot the sheet ends with a whole line: none of what is found is read by halves.
+    await settle()
+    assert.deepEqual(await page.evaluate(() => {
+      const list = /** @type {Element} */ (document.querySelector('#search-panel .search-results'))
+      const end = list.getBoundingClientRect().bottom
+      return { slides: list.scrollHeight > list.clientHeight, cut: [...list.children].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top < end - 0.5 && r.bottom > end + 0.5 }).length }
+    }), { slides: true, cut: 0 })
     // The triggers change the kind, as on the shelf, and R1 goes to what was found.
     await press(R2)
     await press(R2)

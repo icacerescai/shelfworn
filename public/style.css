@@ -217,10 +217,13 @@ dialog[open] { opacity: 1; transition-duration: var(--comes); }
 @keyframes found { from { opacity: 0; } }
 #search-panel .search-how { flex: none; }
 #search-panel .search-how .shows { margin-top: 0; }
-#search-panel .search-status { margin: 0.5em 0.75em; color: var(--ash-flat); }
+#search-panel .order-choice.more-after { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+#search-panel .order-choice.more-before { mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+#search-panel .order-choice.more-before.more-after { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+#search-panel .search-status { grid-column: 1 / -1; margin: 0.5em 0.75em; color: var(--ash-flat); }
 #search-panel .search-status:empty { display: none; }
 /* The bar that says how far one is, is thin, of the palette, and inside the panel: not over its corner. */
-#search-panel .search-results { flex: 0 1 auto; display: grid; grid-auto-rows: max-content; align-content: start; gap: 4px; min-height: 0; margin-top: 8px; overflow-y: auto; scroll-padding-block: 4px; }
+#search-panel .search-results { position: relative; flex: 0 1 auto; display: grid; grid-auto-rows: max-content; align-content: start; gap: 4px; min-height: 0; margin-top: 8px; overflow-y: auto; scroll-padding-block: 4px; }
 #search-panel .search-result { display: flex; align-items: center; gap: 0.75em; width: 100%; min-width: 0; min-height: 44px; padding: 4px 8px 4px 4px; border-radius: var(--card); color: var(--cream); background: var(--wash); text-align: left; }
 #search-panel .search-result:hover, #search-panel .search-result:focus-visible { background: rgb(var(--ink) / 0.12); }
 #search-panel .search-picture { position: relative; flex: none; display: grid; place-items: center; width: 3.5em; height: 3.5em; overflow: hidden; border-radius: var(--key); background: var(--line); }
