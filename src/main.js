@@ -4776,7 +4776,7 @@ Object.assign(window, {
       turnDiscs(dt)
       render()
     },
-    placed: () => placed, slots: () => slots, askShelfRows, shelfRoom: () => shelfRows.room(), shelfRows, footing, missing: () => wanted.filter((a) => !skins.get(a.id)?.skin).length + (comics && collection !== 'music' && !comics.state().ready ? 1 : 0), hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
+    placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
     shown: isDressed,
     /** How many of the cases in the picture have their own print. */
@@ -4784,6 +4784,9 @@ Object.assign(window, {
       const cases = placed.filter((p) => p.seen)
       return { cases: cases.length, own: cases.filter((p) => skins.get(p.album)?.skin).length }
     },
+    /** The shelf's rows, what is seen under them, and how many of what is on them have not their own look yet. */
+    askShelfRows, shelfRoom: () => shelfRows.room(), shelfRows, footing,
+    missing: () => wanted.filter((a) => !skins.get(a.id)?.skin).length + (comics && collection !== 'music' && !comics.state().ready ? 1 : 0),
     /** The small ones: how many there are, and whether there is nothing left to do. */
     glimpses: () => glimpses?.state(state.goal) ?? null,
     /** And so does every other there is room for. */
