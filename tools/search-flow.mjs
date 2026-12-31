@@ -82,6 +82,7 @@ for (const phone of [false, true]) {
         })
         assert.ok(whole >= 3, `${whole} results are whole above the keyboard`)
         await page.screenshot({ path: `stages/buscar/telefono-teclado-${name}.png`, clip: { x: 0, y: 0, width: 393, height: 511 } })
+        await copyFile(`stages/buscar/telefono-teclado-${name}.png`, `shots/buscar/telefono-teclado-${name}.png`)
       }
       await page.evaluate(async () => {
         delete (/** @type {any} */ (window.visualViewport).height)
