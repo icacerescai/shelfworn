@@ -26,6 +26,7 @@ function harness(initial = {}) {
     inList: false,
     track: -1,
     disc: -1,
+    plastic: /** @type {'corner' | 'tray' | null} */ (null),
     edge: 720, // from where down the bottom edge begins
     still: false,
     speed: 0, // it was let go of at, in places a second
@@ -61,6 +62,8 @@ function harness(initial = {}) {
     choose: (i) => void log.push(`choose:${i}`),
     playTrack: (row) => void log.push(`playTrack:${row}`),
     playDisc: (disc) => void log.push(`playDisc:${disc}`),
+    plastic: () => state.plastic,
+    turnTray: () => void log.push('turnTray'),
     toggleLid: () => void log.push('toggleLid'),
     hudTap: () => void log.push('hudTap'),
     onEdge: (y) => y >= state.edge,
@@ -380,4 +383,20 @@ test('a double tap on empty space goes back to the normal size there, which need
   twice(1000)
   assert.ok(log.includes('zoomNormal'))
   assert.equal(state.zoom, 0.8)
+})
+
+test('in an open case of two a finger on the tray turns it, on a corner of the case closes it, and on a song or a disc plays it', () => {
+  const open = { chosen: true, opening: true, open: 1, picked: 0 }
+  const tap = (/** @type {object} */ what) => {
+    const { log, gestures } = harness({ ...open, ...what })
+    gestures.down({ id: 1, x: 180, y: 300, time: 0 })
+    gestures.up({ id: 1, x: 180, y: 300, time: 60 })
+    return log.filter((did) => /turnTray|toggleLid|play/.test(did))
+  }
+  assert.deepEqual(tap({ plastic: 'tray' }), ['turnTray'])
+  assert.deepEqual(tap({ plastic: 'corner' }), ['toggleLid'])
+  assert.deepEqual(tap({ plastic: 'tray', inList: true }), ['turnTray'], 'the back of the tray, where no song is')
+  assert.deepEqual(tap({ plastic: 'tray', inList: true, track: 12 }), ['playTrack:12'])
+  assert.deepEqual(tap({ plastic: 'corner', inList: true }), ['toggleLid'])
+  assert.deepEqual(tap({ disc: 1 }), ['playDisc:1'])
 })

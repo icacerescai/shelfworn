@@ -5,7 +5,7 @@
 
 /** @type {{ name: Word, of: Word[] }[]} */
 export const GROUPS = [
-  { name: 'keys_music', of: ['help_space', 'help_skip', 'help_volume', 'help_mute', 'help_shuffle', 'help_lyrics', 'help_lines', 'help_locate', 'help_seek', 'help_tracks'] },
+  { name: 'keys_music', of: ['help_space', 'help_skip', 'help_volume', 'help_mute', 'help_shuffle', 'help_lyrics', 'help_lines', 'help_locate', 'help_seek', 'help_tracks', 'help_discs'] },
   { name: 'keys_discs', of: ['help_browse', 'help_surprise', 'help_enter', 'help_escape', 'help_turn', 'help_ends', 'help_read_zoom'] },
   { name: 'keys_views', of: ['help_views', 'help_order', 'help_guides', 'help_groups'] },
   { name: 'keys_window', of: ['help_full', 'help_menu', 'help_help'] },
