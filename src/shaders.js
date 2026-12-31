@@ -493,33 +493,6 @@ void main() {
   gl_FragColor.rgb = toScreen(gl_FragColor.rgb);
   gl_FragColor.a *= seen();
 #endif
-}`,
-  // Two marks round the disc that come and go: how far the track is, and the volume.
-  gauge: COMMON + /* glsl */ `
-uniform vec2 uDisc;
-uniform float uRoll;     // how far the case lies on its side: the top stays the top
-uniform float uRing;     // the track's radius
-uniform vec4 uGauge;     // the track's share gone by, how much that shows, the volume, how much that shows
-float line(float r, float at, float width) {
-  float px = fwidth(r);
-  return 1.0 - smoothstep(max(width, 0.55 * px), max(width, 0.55 * px) + px, abs(r - at));
-}
-void main() {
-  float c = cos(uRoll), s = sin(uRoll);
-  vec2 p = mat2(c, s, -s, c) * (vLocal.xy - uDisc);
-  float r = length(p);
-  float gone = atan(-p.x, -p.y) / 6.2831853 + 0.5; // from the top, to the right
-  float track = line(r, uRing, 0.014) * (gone < uGauge.x ? 0.85 : 0.13);
-  // A bead where the track is: what a hand takes to move it.
-  float turn = uGauge.x * 6.2831853, off = length(p - uRing * vec2(sin(turn), cos(turn)));
-  track = max(track, 1.0 - smoothstep(0.1, 0.1 + fwidth(r), off)) * uGauge.y;
-  float a = atan(p.y, p.x) / 0.96 + 0.5; // a short arc on the right, full at its top
-  float volume = line(r, 6.03, 0.026) * step(0.0, a) * step(a, 1.0) * (a < uGauge.z ? 0.9 : 0.2) * uGauge.w;
-#ifdef LIGHT
-  gl_FragColor = vec4(vec3(0.0116, 0.0086, 0.0160), max(track, volume));
-#else
-  gl_FragColor = vec4(vec3(0.80, 0.78, 0.72), max(track, volume));
-#endif
 }`
 }
 

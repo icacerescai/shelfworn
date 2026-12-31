@@ -257,7 +257,7 @@ try {
   ok('opened again the same day it does not look')
 
   await again()
-  await says(card, /Shelfworn 9\.9\.9 is ready\. Update now\?/)
+  await says(card, /Shelfworn 9\.9\.9 is ready\.\s+Update now\?/)
   assert.deepEqual(asked, ['/latest Shelfworn'], 'who asks says only its name, and nothing is downloaded yet')
   await wait(1000)
   await shot('01-question')

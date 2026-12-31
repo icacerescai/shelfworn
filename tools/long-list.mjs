@@ -498,7 +498,10 @@ const CHECKS = {
       const table = await page.evaluate(() => ({ x: 20, y: innerHeight / 2 }))
       await page.mouse.move(table.x, table.y)
       await page.mouse.wheel({ deltaY: 200 })
-      s = await until((s) => s.volume !== volume, 'beside it the wheel is the volume')
+      await wait(300)
+      const { goal, yaw } = s
+      s = await now()
+      assert.deepEqual([s.volume, s.goal, s.yaw], [volume, goal, yaw], 'beside it the wheel does nothing')
       await page.keyboard.press('End')
       s = await until((s) => s.at === s.most, 'End')
       await page.keyboard.press('Home')

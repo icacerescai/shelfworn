@@ -1,5 +1,5 @@
 // Touch gesture state machine for #stage: tap, double-tap, swipe with fling, case orbit,
-// first-touch ring seek, 2-finger pinch-to-zoom & pan, tracklist near-miss guard, and edge-cancel safety.
+// 2-finger pinch-to-zoom & pan, tracklist near-miss guard, and edge-cancel safety.
 // Pure (no DOM globals): node --test checks every state transition.
 import { speedOf } from './spring.js'
 
@@ -37,7 +37,6 @@ export const EDGE_COMMIT_MS = 120
  *   slideMove?: (x: number, y: number) => void,
  *   slideEnd?: (down: number) => void, // pixels a second it had as the finger left it
  *   onDisc: (x: number, y: number) => number,
- *   onRing: (x: number, y: number) => boolean,
  *   snapshot: () => unknown,
  *   restore: (snap: unknown) => void,
  *   choose: (index: number) => void,
@@ -56,9 +55,6 @@ export const EDGE_COMMIT_MS = 120
  *   still?: () => boolean, // the system asks for less motion: no fling
  *   scroll: (amount: number, sideDelta: number) => void,
  *   letGo: (along: number, down: number) => void, // places and rows a second it had as the finger left it
- *   ringStart: (x: number, y: number) => void,
- *   ringMove: (x: number, y: number) => void,
- *   ringEnd: (commit: boolean) => void,
  *   dragging: (on: boolean) => void,
  *   wake: () => void
  * }} GestureHooks
@@ -87,8 +83,6 @@ export function createTouchGestures(hooks) {
   let moved = false
   let edge = false
   let edgeDeferred = false
-  let ringArmed = false
-  let rings = false
   let slideArmed = false
   let slides = false
   let afterPinch = false
@@ -115,8 +109,6 @@ export function createTouchGestures(hooks) {
     moved = false
     edge = false
     edgeDeferred = false
-    ringArmed = false
-    rings = false
     slideArmed = false
     slides = false
     snap = null
@@ -138,7 +130,6 @@ export function createTouchGestures(hooks) {
       trail = [{ x, y, time }]
       hooks.stopInertia()
       slideArmed = Boolean(v.chosen && v.opening && v.open > 0.9 && hooks.slides?.(x, y))
-      ringArmed = Boolean(!slideArmed && v.chosen && v.opening && v.open > 0.9 && hooks.onRing(x, y))
       return
     }
     // Second (or later) finger enters pinch/pan: roll back tiny tentative 1-finger move.
@@ -148,16 +139,11 @@ export function createTouchGestures(hooks) {
       if (!pinch && moved && time - first.startTime < SECOND_FINGER_GRACE && far < 24 && snap !== null) {
         hooks.restore(snap)
       }
-      if (rings) {
-        rings = false
-        hooks.ringEnd(false)
-      }
       if (slides) {
         slides = false
         hooks.slideEnd?.(0)
       }
       slideArmed = false
-      ringArmed = false
       edgeDeferred = false
       const p = pair()
       pinch = { x: p.x, y: p.y, dist: p.dist, zooming: false }
@@ -213,10 +199,6 @@ export function createTouchGestures(hooks) {
       edgeDeferred = false
     }
 
-    if (rings) {
-      hooks.ringMove(x, y)
-      return
-    }
     if (slides) {
       hooks.slideMove?.(x, y)
       return
@@ -236,16 +218,6 @@ export function createTouchGestures(hooks) {
       }
     }
 
-    // Lock into first-touch ring seek once the finger moves past tap slop from the ring band.
-    if (ringArmed) {
-      ringArmed = false
-      rings = true
-      hooks.ringStart(ptr.startX, ptr.startY)
-      hooks.ringMove(x, y)
-      hooks.dragging(true)
-      return
-    }
-
     moved = true
     hooks.dragging(true)
     if (v.chosen) {
@@ -263,7 +235,7 @@ export function createTouchGestures(hooks) {
     const rested = time - lastTime > 90
     // A busy page can get a finger's end without its last moves, or with none: where it left is where it went.
     // A slip of a few pixels after its moves is left out: it would look like a finger that slowed down.
-    if (!pinch && Math.hypot(x - ptr.x, y - ptr.y) >= (moved || rings ? TAP_SLOP : 1)) move({ id, x, y, time })
+    if (!pinch && Math.hypot(x - ptr.x, y - ptr.y) >= (moved ? TAP_SLOP : 1)) move({ id, x, y, time })
     pointers.delete(id)
     if (pinch) {
       if (pointers.size >= 2) {
@@ -287,16 +259,8 @@ export function createTouchGestures(hooks) {
     }
     if (id !== activeId) return
     const v = hooks.view()
-    const wasRings = rings
-    const wasTap = !moved && !wasRings && far < TAP_SLOP
+    const wasTap = !moved && far < TAP_SLOP
     hooks.dragging(false)
-
-    if (wasRings) {
-      resetSingle()
-      hooks.ringEnd(true)
-      hooks.wake()
-      return
-    }
 
     if (slides) {
       const { vy } = hooks.still?.() ? { vy: 0 } : speedOf(trail, time)
@@ -357,7 +321,6 @@ export function createTouchGestures(hooks) {
   function cancel({ id }) {
     const had = pointers.delete(id)
     if (!had && id !== activeId) return
-    if (rings) hooks.ringEnd(false)
     if (slides) hooks.slideEnd?.(0)
     // Revert any edge-started or short cancelled move so OS Back swipe never nudges the shelf or spins a case.
     hooks.stopInertia()
@@ -380,7 +343,6 @@ export function createTouchGestures(hooks) {
     up,
     cancel,
     active: () => pointers.size > 0,
-    pinching: () => pinch !== null,
-    ringing: () => rings
+    pinching: () => pinch !== null
   }
 }

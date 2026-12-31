@@ -29,7 +29,7 @@ A key and a tick have a small corner of 0.35 of their letters.
 
 ## Glass and solid
 
-Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, and the bar. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar of a reader is that same bar, solid. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
+Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar of a reader is that same bar, solid. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
 
 ## One bar
 
@@ -37,13 +37,16 @@ With something in the hand, open or being read, there is one bar at the foot, al
 
 | | In the middle |
 |---|---|
-| A disc | the song and its artist, the file, the time, before, play, after, how far it is, which can be moved, and the lyrics, always |
+| A disc | the song and its artist, the file, the time, before, play, after, how far it is, which can be moved, the lyrics, always, and on a PC the volume |
 | A comic or a book in the hand | its name, how much is read, the volume before, Read, the volume after |
 | Being read | its name, the page, which can be moved, the reading options, the music, the volumes beside it |
 
 - Its measures are three names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`. The reader (`src/reader/reader.css`) takes them from there.
 - Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed. On its side it is one line.
 - What is before and after has one sign, of songs and of volumes. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
+- **Nothing is moved on the disc but the disc.** How far the song is and how loud it is are read and moved where everybody looks for them: in the bar and in the menu. The disc turns, and a hand that holds it plays it.
+- The volume is in the bar with a mouse and 800 px or more. A telephone has buttons of its own for it, and a narrow window has it in the menu. When it changes and none of that is in sight, a short word of glass says how much is left (`src/loudness.js`), solid over what is read.
+- The wheel moves the volume over its control, and nowhere else.
 - A name that does not fit is cut, and never pushes out the file or the time.
 - Over the shelf there is no bar and no player: what sounds is governed from the menu. There, the media are at the top left, the menu at the top right, and the views and the die at the foot, the two of them in the middle as one.
 - What is at the foot is as far from the edge as what is at the top.

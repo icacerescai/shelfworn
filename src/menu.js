@@ -3,7 +3,7 @@
 // sheet of a phone is pulled down to close it.
 import { createDirectionRepeater, createPresses, createRightStick, focusNext, watchControllers } from './controller-input.js'
 import { orderSays, ordersFor } from './order.js'
-import { choice, clock, controllerLabels, icon, isTouchOnly, make, mark, pct, say, setDisabled, sits, slider, steerParts, steerWithArrows } from './parts.js'
+import { choice, clock, controllerLabels, icon, isTouchOnly, make, mark, pct, say, setDisabled, sits, slider, steerParts, steerWithArrows, turnedOver } from './parts.js'
 import { bindPull } from './pull.js'
 import { VIEWS } from './views/index.js'
 
@@ -73,6 +73,10 @@ export function createMenu(opener, panel, page, settings) {
   const seek = make('div', 'line seek-line-row', at, place, of)
   const transportRow = make('div', 'transport-row', make('div', 'transport-btns', button('before', 'tbtn'), button('play', 'tbtn main-play'), button('after', 'tbtn')), button('lyrics', 'chip wide'))
   const volRow = make('div', 'line vol-row', button('mute', 'round'), level, volSays)
+  turnedOver(volRow, (by) => {
+    page.volume(page.now().level + by)
+    draw()
+  })
   const shuffleLabel = make('p', 'sec-label')
   const shuffle = choice(['off', 'disc', 'all'], (key) => { page.shuffle?.(key); draw() })
   const shuffleRow = make('div', 'shuffle-row', shuffleLabel, shuffle)

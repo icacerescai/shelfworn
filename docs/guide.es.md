@@ -78,7 +78,7 @@ Elige *Automático*, *Bajo*, *Medio*, *Alto* o *Ultra*; si cambias cualquiera de
 
 **Los álbumes de dos discos** (un `CD1` y un `CD2`) son una sola caja. Al abrirla, la segunda bandeja se despliega y se ven los dos discos. Toca un disco o un tema de cualquiera, o, con un gamepad, baja por la lista de temas hasta el segundo disco.
 
-**La barra.** Con un disco en la mano, la barra de abajo tiene la canción, el tipo de archivo, anterior, reproducir, siguiente, el punto de la canción, que puedes arrastrar, y *Letra*. Con un cómic o un libro tiene cuánto leíste, *Leer* y los tomos anterior y siguiente, y se queda en el mismo lugar mientras lees.
+**La barra.** Con un disco en la mano, la barra de abajo tiene la canción, el tipo de archivo, anterior, reproducir, siguiente, el punto de la canción, que puedes arrastrar, *Letra* y, en PC, el volumen. En una ventana angosta el volumen está solo en el menú, y en un teléfono también en los botones del teléfono. Con un cómic o un libro tiene cuánto leíste, *Leer* y los tomos anterior y siguiente, y se queda en el mismo lugar mientras lees.
 
 **La letra.** Presiona `L` mientras suena un disco, o *Letra* en la barra, y la letra aparece junto a su caja cerrada, con el verso que se canta encendido. Con la tapa abierta, espera hasta que la cierres. Sale primero de tus propios archivos: escrita dentro de la canción, o en un archivo `.lrc` con el mismo nombre al lado.
 
@@ -101,7 +101,7 @@ Cuando la lista es más alta que la ventana, recórrela con la rueda del mouse, 
 | `,` `.` | Tema anterior o siguiente |
 | `R` | Un disco, cómic o libro al azar |
 | `X` | Aleatorio: no, este disco, toda la música |
-| `↑` `↓` | Volumen; en Suelto, otra fila |
+| `↑` `↓` | Volumen, que se ve en la barra o un momento sobre la imagen; en Suelto, otra fila; en una lista larga, otro tema |
 | `M` | Silenciar |
 | `L` | Mostrar u ocultar la letra |
 | `G` | Elegir un verso: `↑` `↓` mueven, `Enter` salta ahí, `Esc` suelta |
@@ -118,7 +118,7 @@ Cuando la lista es más alta que la ventana, recórrela con la rueda del mouse, 
 
 ### Mouse
 
-Haz clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Haz clic en un tema, o en el disco, para reproducirlo. Arrastra una caja para girarla; arrastra el punto del anillo que rodea al disco para ir a otro momento. Mantén presionado el disco que suena y gíralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, gira una caja elegida y, con la tapa abierta, cambia el volumen. En Suelto puedes ir en las dos direcciones: arrastra en cualquier dirección, gira la rueda para subir o bajar, y mantén `Shift` mientras la giras para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
+Haz clic en una caja para sacarla, otra vez para abrirla, y en su tapa para cerrarla. Haz clic en un tema, o en el disco, para reproducirlo. Arrastra una caja para girarla. Para ir a otro momento de la canción, arrastra su línea en la barra. Mantén presionado el disco que suena y gíralo para hacer scratch como un DJ; al soltarlo, la música sigue desde ahí (con AIMP no). La rueda recorre el estante, y la lista de temas cuando es más larga que la tapa. Con algo en la mano no hace nada más: cambia el volumen solo con el puntero sobre el volumen de la barra o el del menú. En Suelto puedes ir en las dos direcciones: arrastra en cualquier dirección, gira la rueda para subir o bajar, y mantén `Shift` mientras la giras para ir a los costados. Dos dedos en un touchpad también lo hacen. `Ctrl` y la rueda (o dos dedos en un touchpad) hacen zoom.
 
 Con la letra de un tema junto a su caja, la rueda o arrastrar sobre ella la recorre, y un clic en un verso reproduce desde ahí. A los pocos segundos vuelve al verso que se canta; un doble clic la lleva en el momento. Arrastra la caja, y giran las dos juntas.
 

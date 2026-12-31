@@ -32,9 +32,6 @@ try {
   assert.ok(two.width > one.width * 1.6 && two.height === one.height, `the paper of a case of two is as wide as its spine: ${two.width} against ${one.width}`)
   await page.evaluate(() => { const c = /** @type {any} */ (window).cds; c.freeze(false); c.skin.set('classic'); return c.choose(2) })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
-  // A closed classic case shows no ring.
-  assert.equal(await page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.opening), false)
-  assert.equal(await page.evaluate(async () => { const m = await import(/** @type {string} */ ('/src/case-display.js')); return m.showDiscGauge(true, /** @type {any} */ (window).cds.state.chosen.open) }), false, 'the ring is hidden while the booklet covers the disc')
   await page.evaluate(async () => { const c = /** @type {any} */ (window).cds; const t = c.state.chosen.list.tracks; await c.player.play(c.state.chosen.album.id, t[0].id) })
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => /** @type {any} */ (window).cds.placed()[0]?.leaf > 0.3, { timeout: 15000 })

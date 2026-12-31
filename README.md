@@ -26,9 +26,9 @@ Go along your collection, pick a case and turn it in your hand.
 
 ### Play
 
-Open the case and choose a track, or drag round the disc to move through the song.
+Open the case and choose a track. The bar has the song, how far it is, and the volume.
 
-<img src="docs/readme/open-en.svg" width="100%" alt="The case opens like a book: its six tracks on the left, the disc on the right. A click on the second track lights it and the disc turns. The pointer takes the bead on the ring round the disc and moves the song along.">
+<img src="docs/readme/open-en.svg" width="100%" alt="The case opens like a book: its six tracks on the left, the disc on the right. A click on the second track lights it and the disc turns. The pointer goes down to the bar and moves the song along its line.">
 
 ### Read the lyrics
 

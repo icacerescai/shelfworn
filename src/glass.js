@@ -6,7 +6,7 @@
 import { ROOM } from './shaders.js'
 import { BOARD, isLight, LINE, onTheme, PANEL, parts, SEAM } from './theme.js'
 
-const PIECES = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise'
+const PIECES = '#views, #media, #close-up, #fresh, #more, #search-button, #help-button, #surprise, #loudness:not([popover])'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
@@ -143,7 +143,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     stir()
   })
 
-  const hidden = () => document.body.classList.contains('quiet') && performance.now() > until && !document.querySelector('dialog[open], #note.on')
+  const hidden = () => document.body.classList.contains('quiet') && performance.now() > until && !document.querySelector('dialog[open], #note.on, #loudness.on')
   /** Something of it comes, goes or changes: the picture has to follow for a moment. */
   function stir() {
     until = performance.now() + SETTLES
