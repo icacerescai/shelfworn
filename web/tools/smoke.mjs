@@ -30,6 +30,8 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     // The pink piece is a link to the version that runs in the browser, and the keys are its own.
     await follows('#try')
     assert.equal(await v.page.$eval('#try', (a) => a.getAttribute('href')), `${path}mine/`)
+    // Behind the door, from the first, the covers of what is inside, all of them drawn.
+    await v.page.waitForFunction(() => { const all = [...document.querySelectorAll('#door > .wall img')]; return all.length > 40 && all.every((i) => /** @type {HTMLImageElement} */ (i).complete && /** @type {HTMLImageElement} */ (i).naturalWidth > 0) }, { timeout: 60000 })
     // The quiet words under it are the way into this page.
     if (screen === 'phone') await v.page.tap('#enter')
     else await v.page.click('#enter')
@@ -51,7 +53,7 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     await grounds(v)
     // The bar: four words in this order, whole on the screen, none over another.
     const bar = await v.page.$$eval('#tabs > :not(#other)', (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { says: e.textContent, left: r.left, right: r.right, inside: r.left >= 0 && r.right <= innerWidth } }))
-    assert.deepEqual(bar.map((w) => w.says), path === '/' ? ['Home', 'Try Shelfworn', 'Download', 'Support'] : ['Inicio', 'Prueba Shelfworn', 'Descargar', 'Apoyar'])
+    assert.deepEqual(bar.map((w) => w.says), path === '/' ? ['Home', 'Try Shelfworn', 'Download', 'Support'] : ['Inicio', 'Prueba Shelfworn', 'Descarga', 'Apoya'])
     assert.ok(bar.every((w, i) => w.inside && (i === 0 || w.left >= bar[i - 1].right - 1)), `the words of the bar do not fit: ${JSON.stringify(bar)}`)
     // The die is beside the views, at their height.
     const [views, die] = await v.page.$$eval('#views, #surprise', (all) => all.map((e) => e.getBoundingClientRect().toJSON()))
@@ -112,18 +114,49 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
     await v.close()
   }
 }
-// Who comes from a person's own page to look at the sample shelf has pressed already, and is not asked again.
-for (const [path, by] of /** @type {const} */ ([['/', 'desk'], ['/es/', 'phone']])) {
-  const v = await visit({ path, screen: by, reduced: true, hash: '#look', before: async (page) => { await page.evaluateOnNewDocument(() => localStorage.setItem('view', 'shelf')) } })
+// Who comes from a person's own page to look at the sample shelf has pressed already, and is not asked again. The crate that
+// the page before kept without being asked is forgotten once; one chosen since is kept.
+for (const [path, by, kept, opens] of /** @type {const} */ ([
+  ['/', 'desk', { view: 'shelf' }, 'shelf'],
+  ['/es/', 'phone', { view: 'crate' }, 'floor'],
+  ['/', 'phone', { view: 'crate', 'floor-first': '1' }, 'crate']
+])) {
+  const v = await visit({ path, screen: by, reduced: true, hash: '#look', before: async (page) => { await page.evaluateOnNewDocument((kept) => { for (const [k, x] of Object.entries(kept)) localStorage.setItem(k, x) }, kept) } })
   try {
     await v.page.waitForFunction(() => !document.querySelector('#door') && /** @type {any} */ (window).cds?.shown() && !document.body.classList.contains('outside'), { timeout: 120000 })
     assert.equal(await v.page.evaluate(() => location.hash), '')
-    assert.equal(await v.page.evaluate(() => /** @type {any} */ (window).cds.state.view), 'shelf', 'the view chosen before is not the one that opens')
+    assert.equal(await v.page.evaluate(() => /** @type {any} */ (window).cds.state.view), opens, 'it does not open in the view it should')
     assert.deepEqual(relevant(v.errors), [])
-    console.log(`ok ${path}#look: the collection, with no door and in the view left there`)
+    console.log(`ok ${path}#look: the collection, with no door, on ${opens}`)
   } catch (error) {
     failures++
     console.error(`FAIL ${path}#look:`, error, v.errors)
+  } finally {
+    await v.close()
+  }
+}
+// A shared address of a page of the site goes to it: the door is never seen.
+for (const [path, by, page] of /** @type {const} */ ([['/', 'desk', 'download'], ['/es/', 'phone', 'support']])) {
+  const v = await visit({
+    path, screen: by, hash: `#${page}`, before: async (p) => {
+      await p.evaluateOnNewDocument(() => {
+        const look = () => {
+          if (document.getElementById('try')?.checkVisibility({ visibilityProperty: true })) Object.assign(window, { doorSeen: true })
+          requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      })
+    }
+  })
+  try {
+    await v.page.waitForSelector(`#${page}-words:not([inert])`, { timeout: 120000 })
+    assert.equal(await v.page.evaluate(() => 'doorSeen' in window), false, 'the door was shown')
+    assert.equal(await v.page.$('#door'), null)
+    assert.deepEqual(relevant(v.errors), [])
+    console.log(`ok ${path}#${page}: straight to it, with no door`)
+  } catch (error) {
+    failures++
+    console.error(`FAIL ${path}#${page}:`, error, v.errors)
   } finally {
     await v.close()
   }

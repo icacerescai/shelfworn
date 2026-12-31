@@ -8,6 +8,7 @@ import { renewed, without } from './engine/stage.js'
 import { didTouch, handTouches } from './engine/touches.js'
 import { languageFor } from './engine/words.js'
 import { enterBy, pileOf, rehearse } from './entrance.js'
+import { FIRST, forgetOldCrate } from './first-view.js'
 import { frameFor, isLidPage, isPage, PAGES } from './frame.js'
 import { createPages, write } from './pages.js'
 import { showPlain } from './plain.js'
@@ -27,11 +28,11 @@ function kept(key, value) {
   }
 }
 keepUnderBar()
-const FIRST = 'floor'
+forgetOldCrate() // before the app reads what is kept
 /** The view asked for by the address, else the one left there the last time. */
 const firstView = () => query.get('view') ?? kept('view') ?? FIRST
-/** Who asks for the sample shelf from a person's own page has pressed already: no door is shown to them again. */
-const looking = location.hash === '#look'
+/** An address that names where it goes has no door (straight.js): who asks for the sample shelf, or for a page of the site. */
+const straight = 'straight' in document.documentElement.dataset
 /** How long the controls stay for somebody who has just come in, in milliseconds. */
 const NEW = 9000
 
@@ -160,7 +161,7 @@ app.then(
 ).then(() => {
   if (appFailed || flatShown) return
   document.getElementById('enter')?.classList.add('ready')
-  if (looking) void enterDoor()
+  if (straight) void enterDoor()
 })
 
 // A computer can take the graphics card away from the page, and give it back or not. Without it there is no picture: if
@@ -252,7 +253,7 @@ function joinComicsLater(cds) {
 async function enterDoor() {
   if (entered || appFailed || flatShown) return
   entered = true
-  const silent = silentDoor || looking
+  const silent = silentDoor || straight
   removeEventListener('keydown', onDoorKey)
   const context = new AudioContext({ sampleRate: RATE })
   if (!silent) void context.resume() // the tap is what lets it
@@ -281,7 +282,7 @@ async function enterDoor() {
     failDoor()
   }
   try {
-    if (still.matches || looking) {
+    if (still.matches || straight) {
       host = document.createElement('div')
       $('signature')?.append(host)
       intro = createIntro(host, { version: 'stack', theme: isLight() ? 'light' : 'dark', sound: false })
@@ -306,7 +307,7 @@ async function enterDoor() {
       cds.hud.come(NEW)
       const asked = location.hash.slice(1)
       history.replaceState(null, '', location.pathname + location.search)
-      if (isPage(asked)) setTimeout(() => pages.go(asked), 1300)
+      if (isPage(asked)) setTimeout(() => pages.go(asked), straight ? 200 : 1300)
       setTimeout(() => joinComicsLater(cds), isPage(asked) ? 2600 : 250)
       return
     }
@@ -368,7 +369,7 @@ async function enterDoor() {
 }
 /** Enter or Space with nothing else in hand presses the pink key. @param {KeyboardEvent} e */
 function onDoorKey(e) {
-  if (entered || document.body.classList.contains('flat') || e.altKey || e.metaKey || e.ctrlKey) return
+  if (entered || straight || document.body.classList.contains('flat') || e.altKey || e.metaKey || e.ctrlKey) return
   if (e.key !== 'Enter' && e.key !== ' ') return
   if (document.activeElement === document.getElementById('door-sound')) return
   e.preventDefault()

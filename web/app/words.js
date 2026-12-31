@@ -124,8 +124,8 @@ const es = {
   door_unmute: 'Encender el sonido',
   tabs: 'Shelfworn',
   home_tab: 'Inicio',
-  support_tab: 'Apoyar',
-  download_tab: 'Descargar',
+  support_tab: 'Apoya',
+  download_tab: 'Descarga',
   other: 'ES',
   language_name: 'Idioma: español. Cambiar a inglés',
 

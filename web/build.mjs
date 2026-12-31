@@ -96,7 +96,8 @@ for (const [path, bytes] of /** @type {[string, Uint8Array][]} */ ([
   ['/src/volume/wear-worker.js', wearWorker.contents],
   ['/src/reader/reader.css', readerStyle],
   ['/models/case.glb', await readFile(join(ROOT, 'public/models/case.glb'))],
-  ['/theme-start.js', await readFile(join(ROOT, 'public/theme-start.js'))],
+  // The app's, and after it what only the site has to know before its first picture.
+  ['/theme-start.js', Buffer.concat(await Promise.all([join(ROOT, 'public/theme-start.js'), join(WEB, 'app/straight.js')].map((file) => readFile(file))))],
   ['/static/share.jpg', await readFile(join(WEB, 'static/share.jpg'))],
   ['/static/discord.jpg', await readFile(join(WEB, 'static/discord.jpg'))],
   ['/discord.js', await readFile(join(WEB, 'app/discord.js'))],
@@ -218,6 +219,10 @@ const languages = {
   en: { path: '/', title: 'Music player, comic reader and EPUB reader | Shelfworn', share_title: 'Shelfworn: music player, comic and manga reader, EPUB reader', description: 'Free for Windows and Android: a music player (FLAC, MP3), a comic and manga reader (CBZ, CBR) and an EPUB reader. Your own files on a 3D shelf.', share_alt: 'The Shelfworn logo, Your collection, back on the shelf, and Music, Comics and manga, Books, beside a CD case, a manga volume and a book', locale: 'en_US', alternate_locale: 'es_AR', noscript_description: 'Free for Windows and Android: a music player (FLAC, MP3), a comic and manga reader (CBZ, CBR) and an EPUB reader. Your own files on a 3D shelf.', noscript_javascript: 'The interactive collection on this page needs JavaScript.', artists: 'other people', features: ['Plays FLAC, WAV, MP3, M4A, Ogg Vorbis and Opus files as CD cases on a 3D shelf', 'Opens comics and manga in CBZ, CBR, CB7, CBT, ZIP, PDF and image folders, in either reading direction', 'Opens EPUB and PDF books', 'Shows lyrics from the song or from an .lrc file'] },
   es: { path: '/es/', title: 'Reproductor de música, lector de cómics y EPUB | Shelfworn', share_title: 'Shelfworn: reproductor de música, lector de cómics, manga y EPUB', description: 'Gratis para Windows y Android: reproductor de música (FLAC, MP3), lector de cómics y manga (CBZ, CBR) y lector de EPUB. Tus archivos en un estante 3D.', share_alt: 'El logo de Shelfworn y, en inglés, Tu colección, de vuelta en el estante, y Música, Cómics y manga, Libros, junto a una caja de CD, un tomo de manga y un libro', locale: 'es_AR', alternate_locale: 'en_US', noscript_description: 'Gratis para Windows y Android: reproductor de música (FLAC, MP3), lector de cómics y manga (CBZ, CBR) y lector de EPUB. Tus archivos en un estante 3D.', noscript_javascript: 'La colección interactiva de esta página necesita JavaScript.', artists: 'otras personas', features: ['Reproduce archivos FLAC, WAV, MP3, M4A, Ogg Vorbis y Opus como cajas de CD en un estante 3D', 'Abre cómics y manga en CBZ, CBR, CB7, CBT, ZIP, PDF y carpetas de imágenes, en los dos sentidos de lectura', 'Abre libros EPUB y PDF', 'Muestra la letra que está en la canción o en un archivo .lrc'] }
 }
+/** The covers of the made-up shelf, a volume among every few discs, as many as fill the largest window behind the door. */
+const hung = [...covers.values()].map((name) => `/covers/small/${name}.webp`)
+for (const [i, { cover }] of comicsApi.entries()) hung.splice(i * 3 + 1, 0, cover)
+const wall = Array.from({ length: 84 }, (_, i) => `<img src="${hung[i % hung.length]}" alt="">`).join('')
 const support = await read('support.json')
 const { version } = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
 /** @param {'en' | 'es'} lang */
@@ -226,7 +231,7 @@ function page(lang) {
   const data = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Shelfworn', operatingSystem: 'Windows 10, Windows 11, Android 8 or newer', applicationCategory: 'MultimediaApplication', description: words.description, url: `${SITE}${words.path}`, downloadUrl: [support.links.windows, support.links.portable, support.links.android].filter(Boolean), softwareVersion: version, inLanguage: ['en', 'es'], license: 'https://spdx.org/licenses/GPL-3.0-or-later.html', image: `${SITE}${/** @type {{ to: string }} */ (assets.get('/static/share.jpg')).to}`, featureList: words.features, sameAs: support.links.source, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }
   const primarySupport = support.links?.fourthwall || support.links?.sponsors || support.sponsors
   const noscript_support = primarySupport ? ` · <a href="${primarySupport}">${support.links?.fourthwall ? SAYS[lang].support_card_paypal : SAYS[lang].donate}</a>` : ''
-  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, own_shelf_at: PLACES[lang], url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), close_up: closeUp, app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
+  const values = { ...SAYS[lang], ...support.links, noscript_support, ...words, lang, own_shelf_at: PLACES[lang], wall, url: `${SITE}${words.path}`, structured_data: JSON.stringify(data).replaceAll('<', '\\u003c'), close_up: closeUp, app: named(/^app\..*\.js$/), site: named(/^site\..*\.css$/) }
   return template.replace(/{{(\w+)}}/g, (_, key) => String(/** @type {Record<string, string>} */ (values)[key] ?? (() => { throw new Error(`Unknown page value: ${key}`) })()))
     .replace(/(<(\w+)[^>]* data-say="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, opens, _tag, key, closes) => opens + SAYS[lang][/** @type {keyof typeof SAYS.en} */ (key)].replace('{artists}', words.artists) + closes)
 }

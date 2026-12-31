@@ -215,8 +215,10 @@ const VISITS = {
     await page.evaluate(() => {
       document.body.classList.remove('outside')
       document.body.classList.add('arriving')
+      document.getElementById('door')?.classList.add('gone') // as a press leaves it, without its covers
       document.getElementById('enter')?.style.setProperty('visibility', 'hidden')
     })
+    await v.wait(600)
     /** @type {string[]} */
     const wrong = []
     for (const [width, height] of [[1603, 859], [1920, 1080], [2400, 1000], [1000, 800], [500, 900]]) {
@@ -243,7 +245,7 @@ const VISITS = {
     assert.equal(await v.page.evaluate('window.cds.mixAt(Math.round(window.cds.state.goal)).floor'), 1, 'another view took its time with less movement asked for')
     await v.page.click('#views [data-view=crate]')
     await v.page.focus('#stage')
-    assert.equal(await v.page.$eval('[data-tab=support]', (e) => e.textContent), 'Apoyar')
+    assert.equal(await v.page.$eval('[data-tab=support]', (e) => e.textContent), 'Apoya')
     assert.deepEqual(await v.page.$$eval('#get a.main', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.windows, support.links.portable, support.links.android], 'on a PC the installer is first, and the others are there')
     await v.page.keyboard.press('Enter')
     await cds(v, 'state.chosen')
@@ -254,7 +256,7 @@ const VISITS = {
     await v.page.keyboard.press('Enter')
     await v.page.waitForSelector('#support-words:not([inert])')
     const said = await v.page.$eval('#support-words', (e) => /** @type {HTMLElement} */ (e).innerText)
-    assert.equal(await v.page.evaluate(`window.cds.albums.find(({ id }) => id === 'support').title`), 'Apoyar')
+    assert.equal(await v.page.evaluate(`window.cds.albums.find(({ id }) => id === 'support').title`), 'Apoya')
     assert.doesNotMatch(said, /undefined|null/, 'a word is missing')
     assert.doesNotMatch(said.replace(/US\$(?:5|15|30)\b/g, ''), /[$€%]|\d{2}/, 'an unexpected amount or number')
     assert.equal(await v.page.$$eval('#support-words .cases li', (all) => all.length), support.goals.today.length)
@@ -282,11 +284,12 @@ const VISITS = {
     return 'takes a case out, puts it back, opens Support with the amounts and both ways to give, and shows the grouped keys'
   }],
   'an address with #download, and the way back': [{ screen: 'phone', hash: '#download', reduced: true }, async (v) => {
-    await enter(v)
+    await v.page.waitForSelector('#door', { hidden: true, timeout: SLOW }) // no door to come through
     await v.page.waitForSelector('#download-words:not([inert])', { timeout: 8000 })
     assert.deepEqual(await v.page.$$eval('#get a.main', (all) => all.map((a) => /** @type {HTMLAnchorElement} */ (a).href)), [support.links.android, support.links.windows, support.links.portable], 'on a telephone with Android its own is first, and the others are there')
-    assert.ok(await v.page.$eval('#get a.main', (e) => e.getBoundingClientRect().bottom < innerHeight), 'the first button has to be looked for')
-    assert.ok(await v.page.$eval('#get .get-discord a', (e) => e.getBoundingClientRect().bottom < /** @type {HTMLElement} */ (document.getElementById('download-words')).getBoundingClientRect().bottom), 'the Discord has to be looked for')
+    // Whole, above where the words fade out at the foot of the lid; the Discord comes after the buttons.
+    assert.ok(await v.page.$eval('#get a.main', (e) => e.getBoundingClientRect().bottom <= /** @type {HTMLElement} */ (document.getElementById('download-words')).getBoundingClientRect().bottom - 24), 'the first button is not whole')
+    assert.ok(await v.page.$eval('#get .get-discord', (e) => e.getBoundingClientRect().top >= /** @type {Element} */ (document.querySelector('#get .actions')).getBoundingClientRect().bottom), 'the Discord is between the words and the buttons')
     // Once still, the quality goes up and empties the canvas. Of the whole page: a piece of it makes Chrome change its size, and the app draw again.
     await v.wait(SOFT ? 12000 : 2500)
     const { data, info } = await sharp(await v.page.screenshot()).resize(39, 78, { fit: 'fill' }).greyscale().raw().toBuffer({ resolveWithObject: true })
@@ -360,7 +363,7 @@ const VISITS = {
     return 'asleep it touches nothing; awake it follows the real music, which goes on, and it goes back to sleep'
   }],
   // In the crate, where one drag is one disc and the taps below find what they aim at.
-  'a telephone, in the hand': [{ screen: 'phone', before: async (page) => { await page.evaluateOnNewDocument(() => localStorage.setItem('view', 'crate')) } }, async (v) => {
+  'a telephone, in the hand': [{ screen: 'phone', before: async (page) => { await page.evaluateOnNewDocument(() => { localStorage.setItem('view', 'crate'); localStorage.setItem('floor-first', '1') }) } }, async (v) => {
     await v.page.evaluate(() => {
       const w = /** @type {any} */ (window)
       const { start } = AudioBufferSourceNode.prototype
