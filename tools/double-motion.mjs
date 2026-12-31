@@ -31,6 +31,8 @@ try {
     })
   })
   assert.ok(two.width > one.width * 1.6 && two.height === one.height, `the paper of a case of two is as wide as its spine: ${two.width} against ${one.width}`)
+  // GitHub's machines ask for less motion: then the tray is there at once, as the lid is, and no case is on its way.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
   await page.evaluate(() => { const c = /** @type {any} */ (window).cds; c.freeze(false); c.skin.set('classic'); return c.choose(2) })
   await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen?.list, { timeout: 60000 })
   await page.evaluate(async () => { const c = /** @type {any} */ (window).cds; const t = c.state.chosen.list.tracks; await c.player.play(c.state.chosen.album.id, t[0].id) })
@@ -141,7 +143,6 @@ try {
   console.log('by hand: there and back, twice at once, the corners, and the end of the first CD')
 
   // Two cases that pass one another: the one that goes back is not seen by then, or it would cut the one in front.
-  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]) // GitHub's machines ask for less, and then none is on its way
   const passes = await page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
     const press = (/** @type {string} */ key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
