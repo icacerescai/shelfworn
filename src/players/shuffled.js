@@ -110,12 +110,13 @@ export function shuffledPlayer(create, listener, { mode: first = 'off', albums, 
     ...player,
     shuffles,
     shuffle: () => (shuffles ? mode : 'off'),
-    /** @param {string} albumId @param {string} [trackId] */
-    play(albumId, trackId) {
+    /** @type {Player['play']} */
+    play(albumId, trackId, _order, at) {
       const mine = ++turn
       short = false
       player.queueAll?.(mode === 'all')
-      const playing = Promise.resolve(!shuffles || mode === 'off' ? player.play(albumId, trackId) : player.play(albumId, trackId, order))
+      const inOrder = !shuffles || mode === 'off'
+      const playing = Promise.resolve(inOrder && at === undefined ? player.play(albumId, trackId) : player.play(albumId, trackId, inOrder ? undefined : order, at))
       pending = playing
       const over = () => {
         if (pending === playing) pending = null
