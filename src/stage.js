@@ -671,6 +671,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   /** For what stands still, a held volume or a shelf at rest: full resolution with smoothing even when the shelf runs at a low level. @type {ReturnType<typeof createCanvas> | null} */
   let solo = null
   let soloFailed = false
+  /** With how many samples that one has fitted, at the size of now; -1 until the card has been asked. */
+  let soloFits = -1
   let soloDrawn = false
   let soloPending = false
   const soloSize = new Vector2(1, 1)
@@ -698,6 +700,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   }
   const blur = pass(BLUR, { uFrom: { value: null }, uStep: { value: new Vector2() } })
   const finish = pass({ ...FINISH, fragmentShader: phone ? `#define PHONE\n${FINISH.fragmentShader}` : FINISH.fragmentShader }, { uSharp: { value: fine.shown.texture }, uSoft: { value: softA.texture }, uTexel: { value: new Vector2() }, uFade: { value: 1 }, uMist: { value: 1 }, uZoom: { value: new Vector3(1, 0, 0) }, uPart: { value: new Vector2(1, 1) }, uLast: { value: new Vector2(1, 1) }, uBehind: { value: 0 }, uGround: { value: ground } })
+  /** The same without what a picture with no haze has no use for. */
+  const plainly = pass({ ...FINISH, fragmentShader: `#define PLAIN\n${phone ? '#define PHONE\n' : ''}${FINISH.fragmentShader}` }, finish.uniforms)
   // The finished picture, where the screen has more pixels than are drawn.
   const finished = new WebGLRenderTarget(1, 1, { depthBuffer: false })
   const stretch = pass(STRETCH, { uFrom: { value: finished.texture }, uDrawn: { value: size }, uEdge: { value: 0.5 }, uSimply: { value: false } })
@@ -794,6 +798,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   function renew() {
     dropSolo()
     soloFailed = false
+    soloFits = -1
     for (const c of quick ? [fine, quick] : [fine]) c.dispose()
     for (const t of [softA, half, softB]) t.dispose()
     fine = createCanvas()
@@ -846,6 +851,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     quickFailed = false
     dropSolo()
     soloFailed = false
+    soloFits = -1
     const own = (w * h * ratio * ratio) / 1e6
     const k = fineness(own, sharp, fullSize)
     whole.set(Math.round(w * ratio * k), Math.round(h * ratio * k))
@@ -896,6 +902,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     quickFailed = false
     dropSolo()
     soloFailed = false
+    soloFits = -1
     fine.again()
     quick?.again()
     lightRoom()
@@ -1028,20 +1035,80 @@ void main() {
     for (const mesh of scene.children) /** @type {InstancedMesh} */ (mesh).count = n
     return scene
   }
+  /** The volumes of a shelf, as one scene. */
+  const shelfful = Object.assign(new Scene(), { matrixWorldAutoUpdate: false })
+  /** What draws the pieces of a volume that is in more than one place, in each of them. @type {Mesh[]} */
+  const twins = []
+  /**
+   * Draws volumes that stand between others in one go. One by one, each changed the card's program three times, and that was most of what a shelf of comics took on graphics without a card of their own.
+   * @param {Placed[]} volumes the farthest first
+   */
+  function shelve(volumes) {
+    /** The same one can be in more than one place, and those with no cover yet share what stands for them. @type {Map<Scene, number>} */
+    const times = new Map()
+    for (const { book } of volumes) if (book) times.set(book.scene, (times.get(book.scene) ?? 0) + 1)
+    /** @type {{ mesh: Mesh, order: number }[]} */
+    const were = []
+    /** @type {Mesh[]} */
+    const list = []
+    let used = 0
+    /** Which one what is shared is like now. @type {Map<Scene, Placed>} */
+    const like = new Map()
+    for (const c of volumes) {
+      setMatrices(c)
+      const { scene } = dressed(c)
+      const twice = (times.get(scene) ?? 0) > 1
+      scene.traverseVisible((mesh) => {
+        if (!(mesh instanceof Mesh)) return
+        let one = mesh
+        if (twice) {
+          one = twins[used++] ??= Object.assign(new Mesh(), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false })
+          Object.assign(one, { geometry: mesh.geometry, material: mesh.material })
+          one.matrixWorld.copy(mesh.matrixWorld)
+          // Its uniforms are those of the last one it was: it is made this one again, right before.
+          one.onBeforeRender = () => {
+            if (like.get(scene) !== c) {
+              setMatrices(c)
+              dressed(c)
+              like.set(scene, c)
+            }
+            /** @type {ShaderMaterial} */ (one.material).uniformsNeedUpdate = true
+          }
+        } else were.push({ mesh, order: mesh.renderOrder })
+        // What is nearer hides what is farther whatever the order: those of a kind go one after another.
+        one.renderOrder = kindOf(one)
+        list.push(one)
+      })
+    }
+    shelfful.children = list
+    renderer.render(shelfful, camera)
+    shelfful.children = []
+    for (const { mesh, order } of were) mesh.renderOrder = order
+    // Nothing of a volume that goes is held here.
+    for (let i = 0; i < used; i++) Object.assign(twins[i], { geometry: full, material: dark, onBeforeRender: () => {} })
+  }
+  /** One number for all that is drawn with the same program. @param {Mesh} mesh */
+  function kindOf({ material }) {
+    const { defines = {} } = /** @type {ShaderMaterial} */ (material)
+    return 'ROUNDED' in defines ? 0 : 'BLOCK' in defines ? 2 : 1
+  }
+  /** A volume as it is now: its wear, its light, and which of its sides are seen. @param {Placed} c */
+  function dressed(c) {
+    const book = /** @type {Book} */ (c.book)
+    book.setWear(c.wear ?? 0)
+    const front = c.lit ?? 0
+    book.setFocus(Math.max(c.focus ?? 0, front * CHOSEN.line), front * CHOSEN.light)
+    if (book.setView) {
+      const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
+      book.setView(localEye, on.samples === 0 ? 1.0 : 0, stands && !book.out)
+    }
+    book.group.matrix.copy(caseMatrix)
+    book.scene.updateMatrixWorld(true)
+    return book
+  }
   /** The disc and the papers of the case the matrices are set for. @param {Placed} c @param {boolean} close @param {boolean} [among] what it has the same as the others is drawn with theirs */
   function printed(c, close, among = false) {
-    if (c.book) {
-      c.book.setWear(c.wear ?? 0)
-      const front = c.lit ?? 0
-      c.book.setFocus(Math.max(c.focus ?? 0, front * CHOSEN.line), front * CHOSEN.light)
-      if (c.book.setView) {
-        const localEye = eye.set(0, 0, 0).applyMatrix4(inverse.copy(caseMatrix).invert())
-        c.book.setView(localEye, on.samples === 0 ? 1.0 : 0, stands && !c.book.out)
-      }
-      c.book.group.matrix.copy(caseMatrix)
-      c.book.scene.updateMatrixWorld(true)
-      return renderer.render(c.book.scene, camera)
-    }
+    if (c.book) return renderer.render(dressed(c).scene, camera)
     const model = modelFor(c)
     const worn = setWear(c, close || !least)
     if (edged(c)) {
@@ -1245,11 +1312,16 @@ void main() {
       if (!solo) {
         const candidate = createCanvas(light)
         let ok = false
-        for (const trySamples of [soloSamples, Math.min(2, soloSamples), 0]) {
+        // Asking the card waits for all it has been given to do, and the shelf stops many times: what has fitted once is not asked again.
+        if (soloFits >= 0) ok = candidate.resize(soloSize.x, soloSize.y, soloFits, false)
+        else for (const trySamples of [soloSamples, Math.min(2, soloSamples), 0]) {
           while (gl.getError() !== gl.NO_ERROR);
           ok = candidate.resize(soloSize.x, soloSize.y, trySamples, true)
           for (let e = gl.getError(); e !== gl.NO_ERROR; e = gl.getError()) if (e === gl.OUT_OF_MEMORY) ok = false
-          if (ok) break
+          if (ok) {
+            soloFits = trySamples
+            break
+          }
         }
         if (ok) solo = candidate
         else {
@@ -1371,6 +1443,11 @@ void main() {
       }
       together.bare.uniforms.uCard.value = bare.uniforms.uCard.value
       renderer.render(counted(all.insides, all.count), camera)
+    }
+    if (first && stands) {
+      const volumes = seen.filter((s) => s.c.book)
+      if (volumes.length) shelve(volumes.map((s) => s.c))
+      for (const s of volumes) among.add(s)
     }
     for (const layer of inLayers(among.size ? seen.filter((s) => !among.has(s)) : seen)) {
       // All of them up to where their plastic needs the picture so far, which is copied once for all; and on.
@@ -1502,7 +1579,8 @@ void main() {
   function show(direct = false) {
     const useStretch = stretched && !direct
     renderer.setRenderTarget(useStretch ? finished : null)
-    renderer.render(finish.scene, flat)
+    const { uMist, uTexel } = finish.uniforms
+    renderer.render((uMist.value > 0 || uTexel.value.x > 0 ? finish : plainly).scene, flat)
     if (useStretch) {
       renderer.setRenderTarget(null)
       renderer.render(stretch.scene, flat)
@@ -1526,7 +1604,7 @@ void main() {
     for (const scene of groups) await compiled(scene, camera, on.target)
     for (const scene of [edges.single.papers, edges.single.shell, edges.single.all.insides, edges.single.all.far]) await compiled(scene, camera, on.target)
     for (const scene of [blur.scene, veil, night]) await compiled(scene, flat, on.target)
-    for (const scene of [finish.scene, stretch.scene]) await compiled(scene, flat, null)
+    for (const scene of [finish.scene, plainly.scene, stretch.scene]) await compiled(scene, flat, null)
   }
   /** @param {Scene} scene @param {import('three').Camera} from @param {import('three').WebGLRenderTarget | null} target */
   async function compiled(scene, from, target) {

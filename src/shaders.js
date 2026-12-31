@@ -892,6 +892,14 @@ vec3 toScreen(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 void main() {
+#ifdef PLAIN
+  // No haze, and a pixel drawn for each of the canvas's or fewer: the picture is all there is, looked at once. On graphics without a card of their own the rest was a third of the pass, for nothing.
+#ifdef PHONE
+  vec3 col = texture2D(uSharp, min(vUv * uPart, uLast)).rgb;
+#else
+  vec3 col = texture2D(uSharp, vUv).rgb;
+#endif
+#else
 #ifdef PHONE
   // Never more pixels than the canvas has, so one look is enough.
   vec3 sharp = texture2D(uSharp, min(vUv * uPart, uLast)).rgb;
@@ -918,6 +926,7 @@ void main() {
   vec3 col = mix(sharp, soft, mist);
 #ifndef LIGHT
   col = mix(col, col * 0.85 + 0.05, mist * cover);
+#endif
 #endif
   col = mix(uGround, col, uFade);
   gl_FragColor = vec4(toScreen(col) + grain(), 1.0);
