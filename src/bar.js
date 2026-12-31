@@ -9,8 +9,8 @@ import { clock, icon, mark, say, setDisabled, underFinger } from './parts.js'
  * @typedef {{ of: 'disc', title: string, quality: string, playing: boolean, place: { at: number, of: number } | null, seeks: boolean, lyrics: boolean | null }} Heard
  * `part`: how much of it is read, from 0 to 1, and `said`, in words; `before` and `after`: whether its series has another at that side.
  * @typedef {{ of: 'volume', title: string, said: string, part: number, before: boolean, after: boolean }} Held
- * `left`: a song that was left halfway: `place`, the second it was left at and how long it is, 0 if that is not known.
- * @typedef {{ of: 'left', title: string, place: { at: number, of: number } }} Left
+ * `left`: a song that was left halfway, and `at`, the second it was left at.
+ * @typedef {{ of: 'left', title: string, at: number }} Left
  * @typedef {{ now: () => Heard | Held | Left | null, before: () => void, after: () => void, lyrics: () => void, seek: (at: number) => void, move: (seconds: number) => void, volume: (by: -1 | 1) => void }} Page `now`: null where there is nothing to say
  */
 
@@ -86,17 +86,10 @@ export function createBar(root, page) {
   }
 
   /** @param {Left} now */
-  function drawLeft({ place: { at, of } }) {
-    const said = of ? `${clock(at)} / ${clock(of)}` : clock(at)
-    const part = of ? Math.min(1, at / of) : 0
+  function drawLeft({ at }) {
     quality.hidden = true
     drawPlay('play', words.resume)
-    say(time, said)
-    setDisabled(place, true)
-    place.value = String(part)
-    place.style.setProperty('--part', `${part * 100}%`)
-    mark(place, 'aria-valuetext', said)
-    mark(place, 'aria-label', words.bar_place)
+    say(time, clock(at))
   }
 
   function draw() {
