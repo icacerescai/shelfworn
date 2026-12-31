@@ -1464,6 +1464,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
           await done()
         }
         for (const scene of groups) await step(() => renderer.render(scene, camera))
+        for (const scene of [edges.single.papers, edges.single.shell]) await step(() => renderer.render(scene, camera))
         await step(() => renderer.render(veil, flat))
         await step(show)
       }
