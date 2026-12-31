@@ -331,30 +331,18 @@ try {
   }
   ok('a tap on the disc pauses it, and another one plays it')
 
-  // The ring round the disc: found as a finger would, by trying.
+  // The place in the song is in the bar, and a finger takes it there.
   await page.touchscreen.tap(8, 700)
-  const ring = await page.evaluate(() => {
-    const { cds } = /** @type {any} */ (window)
-    /** @type {{ x: number, y: number } | undefined} */
-    let from
-    /** @type {{ x: number, y: number } | undefined} */
-    let to
-    for (let y = 60; y < innerHeight - 60; y += 4) for (let x = 4; x < innerWidth; x += 4) {
-      const r = cds.stage.roundDisc(cds.placed()[0], x, y, 0)
-      if (!r?.near || Math.abs(r.radius - 0.96) > 0.02) continue // from its inner side, over the rim of the disc
-      if (r.turn > 0.38 && r.turn < 0.42) from ??= { x, y }
-      if (r.turn > 0.52 && r.turn < 0.56) to ??= { x, y }
-    }
-    return from && to ? { from, to } : null
-  })
-  assert.ok(ring, 'there is no ring to take')
-  // At the first touch: nothing has to be woken up before.
-  const thumb = await page.touchscreen.touchStart(ring.from.x, ring.from.y)
-  for (let i = 1; i <= 8; i++) await thumb.move(ring.from.x + ((ring.to.x - ring.from.x) * i) / 8, ring.from.y + ((ring.to.y - ring.from.y) * i) / 8)
+  await page.evaluate(() => /** @type {any} */ (window).cds.hud.come(20000))
+  await wait(400)
+  const line = await page.$eval('#place', (e) => { const r = e.getBoundingClientRect(); return { left: r.left + 12, width: r.width - 24, y: r.top + r.height / 2 } })
+  const thumb = await page.touchscreen.touchStart(line.left + line.width * 0.2, line.y)
+  for (let i = 1; i <= 8; i++) await thumb.move(line.left + line.width * (0.2 + (0.3 * i) / 8), line.y)
   await thumb.end()
-  await until(() => phone.heard.includes('seek'), 'the ring takes the song')
-  assert.ok(phone.place() > 60 && phone.place() < 125, `it went to ${phone.place()}`)
-  ok(`the ring takes the song to ${Math.round(phone.place())} of 180 seconds`)
+  await until(() => phone.heard.includes('seek'), 'the bar takes the song')
+  assert.ok(phone.place() > 75 && phone.place() < 105, `it went to ${phone.place()}`)
+  assert.equal(await page.$eval('#loud', (e) => e.getClientRects().length), 0, 'the volume is for the buttons of the telephone, and not in the bar')
+  ok(`the bar takes the song to ${Math.round(phone.place())} of 180 seconds`)
 
   phone.move({ index: 0, at: 9 })
   await pressBack()

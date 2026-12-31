@@ -116,6 +116,34 @@ export function underFinger(e) {
   return e
 }
 
+/** What a wheel changes with each pixel: a notch of 100 is 5 in 100, as a key. */
+const TURNED = 0.0005
+/** Milliseconds without the wheel after which it is another turn of it. */
+const APART = 250
+/** Pixels the pointer goes when it is taken somewhere: a hand that rolls the wheel shakes it by less. */
+const TAKEN = 8
+/**
+ * The wheel over the control of the volume, and over nothing else, moves it, and only where the pointer was taken to it. A panel
+ * that rolls brings the control under a pointer that is still, and however slow its notches come, they go on being for the panel.
+ * @param {HTMLElement} e @param {(by: number) => void} act @param {EventTarget} [all] where the wheel is heard
+ */
+export function turnedOver(e, act, all = globalThis) {
+  let last = -Infinity
+  let mine = false
+  /** @type {{ x: number, y: number } | null} where the wheel last was for something else */
+  let other = null
+  all.addEventListener('wheel', (event) => {
+    const { target, deltaX, deltaY, deltaMode, ctrlKey, timeStamp, clientX: x, clientY: y } = /** @type {WheelEvent} */ (event)
+    const inside = e.contains(/** @type {Node | null} */ (target))
+    if (timeStamp - last > APART) mine = inside && (!other || Math.hypot(x - other.x, y - other.y) > TAKEN)
+    last = timeStamp
+    if (!inside || !mine) other = { x, y }
+    if (!inside || !mine || ctrlKey) return
+    event.preventDefault()
+    act(-(Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : -deltaX) * (deltaMode ? 30 : 1) * TURNED)
+  }, { passive: false, capture: true })
+}
+
 /** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {string} [cls] @param {...Node} inside */
 export const make = (tag, cls = '', ...inside) => {
   const e = document.createElement(tag)

@@ -155,10 +155,17 @@ try {
   await page.mouse.wheel({ deltaY: -100 })
   await page.mouse.wheel({ deltaY: -100 })
   await wait(300)
-  await picture('volume')
-  assert.equal(calls.at(-1)?.tool, 'set_volume')
+  assert.ok(!calls.some((c) => c.tool === 'set_volume'), 'the wheel changes the volume by itself')
   assert.equal((await look()).chosen.yaw, going.yaw)
-  step('with the lid open the wheel is the volume, and the case stays still')
+  const loud = await page.$eval('#level', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+  await page.mouse.move(loud.x, loud.y)
+  await until(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, loud), (id) => id === 'level', 'the volume of the bar is not under the mouse')
+  await wait(300) // another turn of the wheel, and not the one over the disc
+  await page.mouse.wheel({ deltaY: -100 })
+  await until(async () => calls.at(-1)?.tool, (tool) => tool === 'set_volume', 'the wheel over the volume does not move it')
+  await picture('volume')
+  await page.mouse.move(width * 0.665, height * 0.42)
+  step('with the lid open the wheel does nothing, and over the volume of the bar it moves it')
 
   player.state = 'paused' // paused from AIMP or B-Side, not from here
   const slowing = (await until(look, (s) => s.chosen.whirl < going.whirl, 'it does not brake')).chosen.whirl

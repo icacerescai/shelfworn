@@ -124,60 +124,6 @@ try {
   assert.equal((await press('Sound on')).muted, false)
   step('previous, next, pause, the place in the track, the volume and silence')
 
-  // With the lid open the ring round the disc does the same.
-  await page.mouse.click(nothing.x, nothing.y)
-  await until((s) => !s.open, 'the menu closes')
-  await page.evaluate(() => {
-    const { cds } = /** @type {any} */ (window)
-    cds.choose(cds.rows.placeOf(cds.now.albumId))
-  })
-  await until((s) => s.chosen, 'the case that sounds comes close')
-  await wait(900)
-  await page.evaluate(() => /** @type {any} */ (window).cds.toggleLid())
-  await page.waitForFunction(() => /** @type {any} */ (window).cds.state.chosen.open > 0.99, { timeout: 20000 })
-  await wait(400)
-  /** A point of the page on the ring, some way round it from the top. @param {number} turn */
-  const ring = (turn) => page.evaluate((turn) => {
-    const { stage, placed } = /** @type {any} */ (window).cds
-    let [best, off] = [{ x: 0, y: 0 }, Infinity]
-    for (let y = 0; y < innerHeight; y += 4) for (let x = 0; x < innerWidth; x += 4) {
-      const at = stage.roundDisc(placed()[0], x, y)
-      if (at?.near && Math.abs(at.turn - turn) < off) [best, off] = [{ x, y }, Math.abs(at.turn - turn)]
-    }
-    return best
-  }, turn)
-  const told = () => page.evaluate(() => /** @type {any} */ (window).cds.gauge.trackShows)
-  const [from, half, far] = [await ring(0.3), await ring(0.5), await ring(0.8)]
-  await page.mouse.move(from.x + 40, from.y - 40)
-  for (let i = 0; i < 40 && (await told()) < 0.9; i++) {
-    await page.mouse.move(from.x + (i % 2), from.y)
-    await wait(60)
-  }
-  assert.ok((await told()) > 0.9, 'the ring shows when the hand moves')
-  await picture('3-ring')
-  const turned = () => page.evaluate(() => /** @type {any} */ (window).cds.state.chosen.yaw)
-  const yaw = await turned()
-  await page.mouse.down()
-  await page.mouse.move(half.x, half.y, { steps: 4 })
-  await page.mouse.move(far.x, far.y, { steps: 4 })
-  await page.mouse.up()
-  const [did, where] = (await look()).asked.at(-1)
-  assert.equal(did, 'seek')
-  assert.ok(Math.abs(where - 160) < 4, `${where}`)
-  assert.equal(await turned(), yaw, 'and the case does not turn')
-  const asked = (await look()).asked.length
-  await page.mouse.click(far.x, far.y)
-  assert.equal((await look()).asked.length, asked + 1, 'a click on it goes there')
-  await page.evaluate(() => /** @type {any} */ (window).cds.leave())
-  await until((s) => !s.chosen, 'back to the discs')
-  await page.evaluate(() => /** @type {any} */ (window).cds.hud.left())
-  await page.mouse.click(nothing.x, nothing.y)
-  await wait(300)
-  await page.mouse.click(more.x, more.y)
-  await until((s) => s.open, 'the menu again')
-  await wait(400)
-  step('the ring round the open disc shows when the hand moves, and takes the track along')
-
   s = await press('Last disc')
   assert.equal(((s.goal % 30) + 30) % 30, 29)
   assert.equal((((await press('First disc')).goal % 30) + 30) % 30, 0)

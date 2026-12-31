@@ -18,13 +18,11 @@ import { inksOf } from './inks.js'
 import { CREAM, isLight, lit, NIGHT, onTheme, themed } from './theme.js'
 import { onItsSide, PRINT } from './tracklist.js'
 import { createHaste, createWaking, SOON } from './waking.js'
-import { DOUBLE_SPINE, showDiscGauge, showFrontSpineLabel, showSideSpineLabel, SIDE_SPINE } from './case-display.js'
+import { DOUBLE_SPINE, showFrontSpineLabel, showSideSpineLabel, SIDE_SPINE } from './case-display.js'
 
 /** Where the disc lies in the model, in centimetres (blender/case.py). */
 const DISC = new Vector2(0.73, 0)
 const DISC_RADIUS = 5.65
-/** The radius of the ring that tells how far the track is. */
-const RING = 5.745
 /** Cases less tall than this, in picture heights, are drawn the cheap way. */
 const SMALL = 0.2
 /** Cases less tall than this, in picture heights, are drawn without the rings in their corners. */
@@ -67,9 +65,8 @@ const boxOf = (c) => c.book?.box ?? (c.double ? BOX_DOUBLE : BOX)
  * @typedef {import('./layers.js').Rect} Rect
  * @typedef {{ ink: Texture, inks: import('./inks.js').Inks, rolls: number, lit: { rect: Row | null, amount: number }[], mark: number, told: { x: number, y: number } | null, plays: number, bars: { high: number[] }, layout: import('./tracklist.js').Layout, folds: import('./tracklist.js').Folds, slide: { at: number } }} List its lines that stand out: `lit`, three at most; `mark`: how strong the rule under the third is; `inks`: the colours of its paper and its letters; `rolls`: whether it slides now; `told`: where the mark of the first is; `plays`: 1 while it sounds and 0 paused; `bars`: how high its three bars are; `slide`: how far down it the lid shows, in centimetres
  * @typedef {{ z: number, x: number, y: number }} Zoom how many times closer, and how far the picture moved, in half pictures
- * @typedef {{ track: number, trackShows: number, volume: number, volumeShows: number }} Gauge
  * A volume, as `src/volume/` makes it: `box`, what it takes in its own centimetres, and all that its cover goes through; `across`, how far it is to each side with the cover where it is now. @typedef {{ scene: Scene, group: import('three').Group, shadow: Scene, shade: import('three').Object3D, box: Box3, across: [number, number], out: boolean, setWear: (much: number) => void, setView?: (localEye: Vector3, softPad: number) => void, setFocus: (much: number) => void }} Book `shadow`, `shade`: what it leaves on the things behind it, and its scene; `out`: it is out of the row, over the rest
- * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, gauge?: Gauge, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number], out?: number }} Placed `out`: a case on its way to the hand, 1, or back to the shelf, 0: it is over the rest, which grows dark; `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
+ * @typedef {{ position: Vector3, quaternion: import('three').Quaternion, skin: Skin, open: number, spin: number, pivot?: number, list?: List | null, double?: boolean, leaf?: number, spin2?: number, playing?: number, tall?: boolean, focus?: number, fade?: number, seen?: boolean, bare?: boolean, words?: boolean, book?: Book, scale?: Vector3, wear?: number, wearSeed?: [number, number, number, number], out?: number }} Placed `out`: a case on its way to the hand, 1, or back to the shelf, 0: it is over the rest, which grows dark; `book`: a comic or a manga in the place of a case, with `scale` for its own centimetres; `bare`: the disc alone, without its case; `playing`: which of the two discs sounds, 0 or 1; `double`: a case of two discs, whose first tray swings from the spine as far as `leaf` says, in half turns, and whose second disc is turned `spin2`; `words`: its song's are beside it; `tall`: it opens on its side, and its list is read that way; `focus`: lit as the one the keyboard is on; `fade`: how much of it there is, 1 if nothing is said; `seen`: filled in by draw; `wear`: 0..1 shelfwear amount; `wearSeed`: per-album UV transform for the shared wear map
  */
 
 const full = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -524,20 +521,6 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
       if (rect) listInk.uRows.value[i].set(rect.x / PRINT.width, rect.y / PRINT.height, rect.width / PRINT.width, rect.height / PRINT.height)
     })
   }
-
-  const uGauge = { value: new Vector4() }
-  const uRoll = { value: 0 }
-  const gaugePlate = new BufferGeometry()
-  const near = 6.3
-  gaugePlate.setAttribute('position', new Float32BufferAttribute([-near, -near, near, -near, near, near, -near, -near, near, near, -near, near].flatMap((v, i, all) => (i % 2 ? [] : [v + DISC.x, all[i + 1] + DISC.y, 0.2])), 3))
-  gaugePlate.setAttribute('normal', new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 0, 1]).flat(), 3))
-  gaugePlate.setAttribute('uv', new Float32BufferAttribute(new Array(12).fill(0), 2))
-  const gaugeInk = themed(new ShaderMaterial({ vertexShader: SOLID.vertexShader, fragmentShader: SOLID.gauge, uniforms: { ...shared, uGauge, uRoll, uRing: { value: RING } }, blending: NormalBlending, transparent: true, depthWrite: false, depthTest: false }))
-  const gaugePrint = group([[gaugePlate, gaugeInk]], caseMatrix)
-  // In a case of two discs, the marks lie on the first, which swings out, or on the second, lower down.
-  const gaugeHung = group([[gaugePlate, gaugeInk]], leafMatrix)
-  const gaugeLower = gaugePlate.clone().translate(0, 0, -DROP)
-  const gaugeLow = group([[gaugeLower, gaugeInk]], caseMatrix)
 
   /** Half the weight, for light drawing: its dark tones are coarser, and the last pass's noise hides it. */
   const wide = mixesBadly(name) && drawsWide()
@@ -1077,14 +1060,6 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
         renderer.render(worn && piece.worn ? piece.worn.surface : piece.surface, camera)
       }
       if (list && inside && c !== lettered) renderer.render(print, camera)
-      // The marks go on the disc that sounds, after the plastic that lies over it.
-      const sounding = pieces.leaf && (c.playing ?? 0) === 0 ? pieces.leaf : pieces.body
-      if (piece === sounding && fromFront && showDiscGauge(Boolean(c.skin.front), c.open) && c.gauge && c.gauge.trackShows + c.gauge.volumeShows > 0) {
-        uRoll.value = c.tall ? (Math.PI / 2) * c.open : 0
-        uGauge.value.set(c.gauge.track, c.gauge.trackShows, c.gauge.volume, c.gauge.volumeShows)
-        gaugeInk.depthTest = Boolean(pieces.leaf && sounding === pieces.body)
-        renderer.render(pieces.leaf ? (sounding === pieces.leaf ? gaugeHung : gaugeLow) : gaugePrint, camera)
-      }
     }
     if (fade < 1) veiled(rect, fade)
   }
@@ -1374,7 +1349,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     m.solids, m.disc, ...(m.leafDisc ? [m.leafDisc] : []),
     ...Object.values(m.pieces).flatMap((p) => (p ? [p.lines, p.few, p.surface, p.plain, p.hollow, ...('far' in p ? [p.far.hollow, p.far.plain] : []), ...('coarse' in p && p.coarse ? [p.coarse.hollow, p.coarse.plain] : [])] : []))
   ]
-  const groups = [...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, paperOf, listPrint, lastPrint, gaugePrint, ...(models.double ? [gaugeHung, gaugeLow] : [])]
+  const groups = [...groupsOf(models.single), ...(models.double ? groupsOf(models.double) : []), sheetOf, paperOf, listPrint, lastPrint]
   /** The card's programs, made while the covers load: made when first needed, one stops the picture for a tenth of a second. */
   async function compile() {
     for (const scene of groups) await compiled(scene, camera, on.target)
@@ -1537,8 +1512,8 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
   }
   /** Whether a point of the page is on one of a case's discs. @param {Placed} c @param {number} x @param {number} y */
   const onDisc = (c, x, y) => discUnder(c, x, y) >= 0
-  /** Where a point of the page is round a case's disc: `turn`, from the top and to the right, 0 to 1; `near`: whether it is by the ring that tells how far the track is. Null from behind. @param {Placed} c @param {number} x @param {number} y @param {number} [which] of two discs, 0 or 1 */
-  function roundDisc(c, x, y, which = 0, slack = 0.6) {
+  /** Where a point of the page is round a case's disc: `turn`, from the top and to the right, 0 to 1, and how far from its middle, 1 at its rim. Null from behind. @param {Placed} c @param {number} x @param {number} y @param {number} [which] of two discs, 0 or 1 */
+  function roundDisc(c, x, y, which = 0) {
     const at = fromDisc(c, x, y, which)
     if (ray.direction.z >= 0) return null
     if (c.double && models.double) {
@@ -1547,7 +1522,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     }
     const far = Math.hypot(at.x, at.y)
     const up = c.tall ? (Math.PI / 2) * c.open : 0
-    return { turn: (((Math.atan2(at.x, at.y) - up) / (2 * Math.PI)) % 1 + 1) % 1, radius: far / DISC_RADIUS, near: Math.abs(far - RING) < slack }
+    return { turn: (((Math.atan2(at.x, at.y) - up) / (2 * Math.PI)) % 1 + 1) % 1, radius: far / DISC_RADIUS }
   }
 
   /** The point of the track list under a point of the page, or null: off it, behind the tray or seen from outside. `past`: also off it, for a finger that goes on. @param {Placed} c @param {number} x @param {number} y @param {boolean} [past] */

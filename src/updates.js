@@ -12,7 +12,7 @@
 
 export const WORDS = {
   en: {
-    ask: 'Shelfworn {version} is ready. Update now?',
+    ask: 'Shelfworn {version} is ready.\nUpdate now?',
     ask_sub: 'It is {size} MB. Shelfworn closes and opens again.',
     ask_sub_phone: 'It is {size} MB.',
     ask_sub_here: 'It is already downloaded.',
@@ -43,7 +43,7 @@ export const WORDS = {
     unfinished: 'The last update did not finish. Try again.'
   },
   es: {
-    ask: 'Shelfworn {version} está lista. ¿Actualizar ahora?',
+    ask: 'Shelfworn {version} está lista.\n¿Actualizar ahora?',
     ask_sub: 'Son {size} MB. Shelfworn se cierra y se abre de nuevo.',
     ask_sub_phone: 'Son {size} MB.',
     ask_sub_here: 'Ya está descargada.',
