@@ -8,11 +8,12 @@ import { clock, filled, icon, mark, pct, say, setDisabled, turnedOver, underFing
  * the one that sounds; `seeks`: whether it can be taken elsewhere; `quality`: what kind of file it is; `lyrics`: null where there are none to show;
  * `loud`: how loud all of it is, and null where that is for the buttons of the telephone.
  * @typedef {{ of: 'disc', title: string, quality: string, playing: boolean, place: { at: number, of: number } | null, seeks: boolean, lyrics: boolean | null, loud: { level: number, muted: boolean, language: string } | null }} Heard
- * `part`: how much of it is read, from 0 to 1, and `said`, in words; `before` and `after`: whether its series has another at that side.
- * @typedef {{ of: 'volume', title: string, said: string, part: number, before: boolean, after: boolean }} Held
+ * `part`: how much of it is read, from 0 to 1, and `said`, in words; `before` and `after`: whether its series has another at that side;
+ * `music`: what is on meanwhile, null when nothing is.
+ * @typedef {{ of: 'volume', title: string, said: string, part: number, before: boolean, after: boolean, music: { playing: boolean, title: string } | null }} Held
  * `left`: a song that was left halfway, and `at`, the second it was left at.
  * @typedef {{ of: 'left', title: string, at: number }} Left
- * @typedef {{ now: () => Heard | Held | Left | null, before: () => void, after: () => void, lyrics: () => void, seek: (at: number) => void, move: (seconds: number) => void, volume: (by: -1 | 1) => void, mute: () => void, loud: (level: number) => void }} Page `now`: null where there is nothing to say
+ * @typedef {{ now: () => Heard | Held | Left | null, before: () => void, after: () => void, lyrics: () => void, play: () => void, seek: (at: number) => void, move: (seconds: number) => void, volume: (by: -1 | 1) => void, mute: () => void, loud: (level: number) => void }} Page `now`: null where there is nothing to say
  */
 
 const EVERY = 250 // milliseconds from one look at the time to the next
@@ -38,6 +39,11 @@ export function createBar(root, page) {
   let seeking = false
 
   const [volumeBefore, volumeAfter] = ['volume-before', 'volume-after'].map(part)
+  // Where the bar of what is read has it.
+  const volumePlay = part('volume-play')
+  let volumeShape = ''
+  play.addEventListener('click', page.play)
+  volumePlay.addEventListener('click', page.play)
   volumeBefore.append(icon('before'))
   volumeAfter.append(icon('after'))
   volumeBefore.addEventListener('click', () => page.volume(-1))
@@ -94,6 +100,12 @@ export function createBar(root, page) {
 
   /** @param {Held} now */
   function drawVolume(now) {
+    volumePlay.hidden = !now.music
+    if (now.music) {
+      const to = now.music.playing ? 'pause' : 'play'
+      if (volumeShape !== to) volumePlay.replaceChildren(icon(volumeShape = to))
+      mark(volumePlay, 'aria-label', `${words[to]}. ${now.music.title}`)
+    }
     quality.hidden = true
     say(time, now.said)
     setDisabled(place, true)

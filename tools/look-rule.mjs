@@ -70,7 +70,7 @@ export function broken({ finger }) {
   }
 
   const PANELS = 'dialog:not(#search-panel), #search-panel .search-card, #note, #tutorial, #waits, .reader-bar, .text-reader-bar, .reader-ask, .reader-note, .reader-number'
-  const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover])'
+  const GLASS = '#views, #media, #close-up, #fresh, #more, #search-button, #surprise, #loudness:not([popover]), #close-up:not(.of-left) > :is(#back, #row-menu)'
   const [pill, sheet, card] = ['--pill', '--sheet', '--card'].map((name) => px(root.getPropertyValue(name)))
   const corners = (/** @type {CSSStyleDeclaration} */ s, /** @type {DOMRect} */ r) => [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => (v.includes('%') ? (px(v) / 100) * Math.min(r.width, r.height) : px(v)))
   for (const e of here) {
