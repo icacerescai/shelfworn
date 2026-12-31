@@ -64,5 +64,29 @@ for (const phone of [false, true]) {
     await page.waitForFunction(() => /** @type {any} */ (window).cds.comics?.inHand()?.id === 'comic:made-book', { timeout: 30000 })
     console.log(`${phone ? 'phone' : 'PC'}: song and book found and chosen`)
     assert.equal(await page.$eval('#search-panel', (e) => /** @type {HTMLDialogElement} */ (e).open), false)
+    // Measure the actual panel's input and next paint with 5,000 invented songs, without reading any files.
+    const timing = await page.evaluate(async () => {
+      const panelModule = '/src/search-panel.js', wordsModule = '/src/words.js'
+      const { createSearch } = await import(panelModule)
+      const { WORDS } = await import(wordsModule)
+      const opener = document.createElement('button'), panel = document.createElement('dialog')
+      document.body.append(opener, panel)
+      const items = Array.from({ length: 10 }, (_, i) => ({ id: `measure-${i}`, title: `Record ${i}`, artist: 'Made up', year: 2000, tracks: 500, hasCover: false }))
+      const ui = createSearch(opener, panel, { words: () => WORDS.en, things: async () => ({ items, failed: false }), tracks: async () => Array.from({ length: 500 }, (_, i) => ({ title: `Song ${i}` })), used: () => 0, choose: () => {}, away: false })
+      await ui.open()
+      const input = /** @type {HTMLInputElement} */ (panel.querySelector('input'))
+      const times = []
+      for (let i = 0; i < 12; i++) {
+        input.value = i % 2 ? 'song 1' : 'song'
+        const start = performance.now()
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        times.push(performance.now() - start)
+      }
+      panel.close(); opener.remove(); panel.remove()
+      times.sort((a, b) => a - b)
+      return { median: times[6], slowest: times.at(-1) }
+    })
+    console.log(`${phone ? 'phone' : 'PC'}: 5000 invented songs, input through next frame: median ${timing.median.toFixed(1)} ms, slowest ${timing.slowest?.toFixed(1)} ms`)
   } finally { await close() }
 }
