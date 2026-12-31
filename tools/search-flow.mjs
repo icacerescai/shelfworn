@@ -1,6 +1,6 @@
 // A made-up collection, one browser at a time: search, filters and the trip to a disc and volumes.
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { copyFile, mkdir } from 'node:fs/promises'
 import { openPage } from './browser.mjs'
 import { pretendCollection } from './pretend.mjs'
 
@@ -15,6 +15,7 @@ const comics = /** @type {any} */ ({
   page: async () => collection.cover(collection.albums[0].id)
 })
 await mkdir('stages/buscar', { recursive: true })
+await mkdir('shots/buscar', { recursive: true })
 for (const phone of [false, true]) {
   const { page, close } = await openPage({
     width: phone ? 393 : 1366, height: phone ? 851 : 768, mobile: phone, gpu: false, collection, comics, query: 'auto', open: true,
@@ -40,7 +41,9 @@ for (const phone of [false, true]) {
     await page.type('#search-panel input', 'o')
     for (const theme of ['dark', 'light']) {
       await page.evaluate(async (theme) => { const path = '/src/theme.js'; (await import(path)).setTheme(theme) }, theme)
-      await page.screenshot({ path: `stages/buscar/${phone ? 'telefono' : 'pc'}-${theme}.png` })
+      const name = `${phone ? 'telefono' : 'pc'}-${theme}.png`
+      await page.screenshot({ path: `stages/buscar/${name}` })
+      await copyFile(`stages/buscar/${name}`, `shots/buscar/${name}`)
     }
     await page.$eval('#search-panel input', (e) => { const input = /** @type {HTMLInputElement} */ (e); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })) })
     await page.type('#search-panel input', 'Song 7')

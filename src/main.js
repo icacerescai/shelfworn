@@ -4260,7 +4260,8 @@ function showCollection(to, albumId = null, close = false) {
     zoomRest(true)
     controls()
     drawTutorial()
-    if (close) choose(state.goal)
+    // The fade's callback is still in state.then until it returns; choose once it has cleared.
+    if (close) queueMicrotask(() => choose(state.goal))
   })
 }
 /** The medium chosen the last time, while nothing of it has been read yet. @type {Collection | null} */
