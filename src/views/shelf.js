@@ -1,28 +1,91 @@
-// Spines to the viewer; the one in focus stands a little closer. The numbers were solved from the
-// reference video: the corners of each case, measured on its frames, against a 14.2 x 12.4 cm box.
+// A shelf as it is stood before: spines to the viewer, one touching the next, all on their feet on the same line, in one, two or
+// three rows. Things have the size they really have beside each other. Nothing is drawn under them: see src/footing.js.
+// The rows are as high as the tallest of what is shown needs, and the eye goes back until all of them are in the picture.
 import { Vector3 } from 'three'
-import { focus, turn } from './pose.js'
+import { DEG, focus, turn } from './pose.js'
 
-const place = (/** @type {number} */ o) => ({
-  position: new Vector3(4.27 * o, 0, -36.9 - 0.04 * o * o + 3.6 * focus(o)),
-  quaternion: turn(0, 90 - 0.7 * o, 0)
-})
+/** Half a case's height, and half its depth: a pose is that of a case, and other sizes are stood from there. */
+export const FOOT = 6.2
+export const DEEP = 7.1
+/** A longer lens than the other views': the rows at the edges are seen nearly as straight as the one in the middle. */
+const LENS = 28
+/** How far the one in front rises over the others, in centimetres, and how far it comes to the viewer. */
+export const RISE = 2.4
+const FORWARD = 0.9
+/** Over the tallest: room for it to rise, and air. */
+const AIR = 4.8
+/** How much of the picture's height the rows take, and the least that is seen of the room: one row of cases would fill it. */
+const TAKES = 0.85
+const LEAST = 25
+/** How far over the feet of the highest row the eye is, as a part of the row: its feet are seen from above, and never from under. */
+const EYE = 0.62
+/** The middle of the rows is a little over the middle of the picture: the bars are at its foot. In half pictures. */
+const OVER = 0.05
+/** How far the fronts are from being flush, in centimetres. */
+const UNEVEN = 0.5
+/** What a place is worth under the hand, in centimetres: about a case. */
+export const PITCH = 1.3
+/** What stands at an edge is seen in one row only. */
+const EDGE = 3
+
+/**
+ * @param {number} rows how many, 1 to 3 @param {number} tall the tallest of what is shown, in centimetres @param {number} aspect the window's width over its height @param {number} [normal] the size it is seen at @param {number} [rise] how far the one in front rises
+ * `apart`: from one row to the next; `back`: from the eye to the fronts; `long`: how much of the line each row shows; `front`: which row the one in front is in, from the top; `foot`: where that row's feet are, under the eye; `lift`: how far up the whole picture goes, in half pictures
+ */
+export function roomFor(rows, tall, aspect, normal = 1, rise = RISE) {
+  const apart = tall + AIR + rise - RISE
+  const high = Math.max(LEAST, (rows * apart) / TAKES)
+  const front = rows === 3 ? 1 : 0
+  const top = -EYE * tall
+  const middle = top + (tall + rise) / 2 - ((rows - 1) * apart) / 2
+  return { rows, tall, rise, apart, high, wide: aspect / normal, front, foot: top - front * apart, back: (high * normal) / 2 / Math.tan((LENS / 2) * DEG), long: high * aspect + EDGE, lift: (OVER - middle / (high / 2)) / normal }
+}
+/** @typedef {ReturnType<typeof roomFor>} Room */
+/** What the view is laid out for now. */
+let room = roomFor(2, 2 * FOOT, 16 / 9)
+/** @param {Room} next */
+export const setRoom = (next) => void (room = next)
+export const roomNow = () => room
+
+/** @param {number} o @param {import('./pose.js').Which} which */
+const place = (o, { chance, side, line }) => {
+  const { x, row, lean, thick } = line ?? { x: PITCH * o, row: 0, lean: 0, thick: PITCH }
+  // Up and down it changes hands half way between two rows, and there none is up.
+  const held = focus(o) * focus(2 * (row - side))
+  const leans = lean * (1 - held)
+  const [sin, cos] = [Math.sin(leans), Math.cos(leans)]
+  // It turns about the corner it stands on, and not about its middle.
+  const [across, up] = [(thick / 2) * (cos - 1) - FOOT * sin, (thick / 2) * sin + FOOT * cos]
+  return {
+    position: new Vector3(x + across, room.foot - room.apart * (row - side) + up + room.rise * held, -room.back - DEEP + (chance[2] - 1) * UNEVEN * (1 - held) + FORWARD * held),
+    quaternion: turn(0, 0, leans / DEG).multiply(turn(0, 90, 0))
+  }
+}
+
+/** Where the foot of one is, and how far over it the thing has risen: for what is seen under it. @param {number} o @param {import('./pose.js').Which} which */
+export function footOf(o, { side, line }) {
+  const { x, row, thick } = line ?? { x: PITCH * o, row: 0, thick: PITCH }
+  return { x, y: room.foot - room.apart * (row - side), z: -room.back, thick, lift: room.rise * focus(o) * focus(2 * (row - side)) }
+}
 
 /** @type {import('./pose.js').View} */
 export const shelf = {
   id: 'shelf',
-  fov: 42.7,
-  reach: [8, 8],
-  pull: [-0.0048, 0],
+  fov: LENS,
+  // Of the ones round the picture src/main.js says how many: it depends on how thick they are.
+  reach: [60, 60],
   out: [0, 0.9, 0],
   spines: true,
+  rows: 1,
+  get across() { return Math.tan((LENS / 2) * DEG) * room.wide },
+  lift: () => room.lift,
   guide: [{ at: [-7.1, 6.6, 0], right: [0, 0, 1], up: [0, 1, 0], left: 0.5 }],
   place,
-  arrive(o, late) {
-    const pose = place(o)
-    pose.position.y -= late * (9 + 2.1 * Math.abs(o) ** 1.35)
-    pose.position.z -= late * 16
-    pose.quaternion.premultiply(turn(14 * late, 12 * late * Math.sign(o), 0))
+  arrive(o, late, _t, which) {
+    const pose = place(o, which)
+    // Row by row they come up to their feet, the middle first.
+    pose.position.y -= late * (6 + 0.16 * Math.abs(pose.position.x)) * (room.back / 60)
+    pose.position.z -= late * 14
     return pose
   }
 }

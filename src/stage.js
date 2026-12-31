@@ -1096,7 +1096,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     farthest.set(Math.max(-min.x, max.x), Math.max(-min.y, max.y), Math.max(-min.z, max.z)).multiply(scale ?? one)
     return { far: -position.z, half: farthest.length() }
   }
-  /** Points the eye as a view asks. @param {{ fov: number, wide: number, zoom: Zoom, slide?: number }} view as for `draw` @param {Placed[]} [cases] what is going to be drawn */
+  /** Points the eye as a view asks. @param {{ fov: number, wide: number, zoom: Zoom, slide?: number, lift?: number }} view as for `draw` @param {Placed[]} [cases] what is going to be drawn */
   function lookFrom(view, cases = []) {
     camera.fov = lensFor(view.fov, camera.aspect, view.wide)
     // A longer lens stands further away: its depth range follows.
@@ -1104,7 +1104,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     camera.updateProjectionMatrix()
     // The eye stays where it is and the picture grows: nothing turns nor changes its shape.
     const { z, x, y } = view.zoom
-    camera.projectionMatrix.premultiply(step.set(z, 0, 0, x + z * (view.slide ?? 0), 0, z, 0, y, 0, 0, 1, 0, 0, 0, 0, 1))
+    camera.projectionMatrix.premultiply(step.set(z, 0, 0, x + z * (view.slide ?? 0), 0, z, 0, y + z * (view.lift ?? 0), 0, 0, 1, 0, 0, 0, 0, 1))
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
   }
   /** Whether a closed case would be seen, or nearly: `pad` half pictures away. @param {Pick<Placed, 'position' | 'quaternion' | 'book' | 'scale'>} pose @param {number} pad */
@@ -1115,7 +1115,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
 
   /**
    * @param {Placed[]} cases
-   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, live?: boolean, trip?: boolean, dusk?: number, rests?: boolean }} view `rests`: the shelf has stood still for a while; `trip`: cases travel into a dense view; `dusk`: how dark it is behind the volume or the case that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
+   * @param {{ fov: number, wide: number, fade: number, close: number, bend: number, dim: number, flat: number, zoom: Zoom, slide?: number, lift?: number, feet?: Scene | null, live?: boolean, trip?: boolean, dusk?: number, rests?: boolean }} view `rests`: the shelf has stood still for a while; `trip`: cases travel into a dense view; `dusk`: how dark it is behind the volume or the case that is out, up to 1, when nothing else is seen; `slide`: how far aside the whole picture goes, in half windows; `lift`: how far up; `feet`: what is seen under things that stand; `live`: one of many, in movement: it may be light while the card wakes; `wide`: the narrowest window it fits in, by its width over its height; `bend`: how much the plastic bends what is behind, from 0 to 1: only close up, as it moves what is seen through it, and every picture of a movement has to have each thing in its place; `flat`: how much the cases lie at their own depths on one plane, instead of around the viewer
    * @param {Placed[]} [turned] when nothing but these discs moved since the last picture, only they are drawn again
    */
   function draw(cases, view, turned) {
@@ -1204,6 +1204,7 @@ export async function createStage(canvas, { night: byNight = NIGHT, light: modes
     renderer.setClearColor(new Color(ground.x, ground.y, ground.z), 1)
     renderer.clear()
     if (under) renderer.render(under, flat)
+    if (view.feet && !alone) renderer.render(view.feet, camera)
     drawn = 0
     const depth = (/** @type {Vector3} */ p) => (p.x * p.x + p.y * p.y) * (1 - view.flat) + p.z * p.z
     const order = [...cases].sort((a, b) => depth(b.position) - depth(a.position))

@@ -1,5 +1,6 @@
 // Builds a complete, articulated, disposable 3D Volume object (manga tankōbon or stapled comic)
 // from the shared contract `{ id, series, number, title, pages, rtl, at }` and what it wears.
+import { meanOf } from '../footing.js'
 import { CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector4 } from 'three'
 import { cardOf, createComicGeometry, createMangaGeometry, createShadowGeometry, hingeDepthOf, triangleCount } from './geometry.js'
 import { createCoverMaterial, createPaperMaterial, createShadowMaterial, createStapleMaterial, FINISHES, grain } from './materials.js'
@@ -19,6 +20,7 @@ import { linesOf, sliced } from './soft.js'
  *   volume: Volume,
  *   metrics: VolumeMetrics,
  *   triangles: number,
+ *   tintOf: () => [number, number, number],
  *   setOpen: (coverAngle: number, coverFlex?: number, flatness?: number) => void,
  *   setBend: (bend: import('./soft.js').Bend | null) => void,
  *   setPage: (picture: import('./dress.js').Picture | null) => void,
@@ -411,5 +413,9 @@ export function createVolumeObject(volume, { room, anisotropy = 4, fine = true, 
     group.clear()
   }
 
-  return { group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
+  /** The colour of its spine as light, from its picture made small: asked once. @type {[number, number, number] | null} */
+  let tint = null
+  const tintOf = () => (tint ??= meanOf(shelf.spine.image))
+
+  return { tintOf, group, shadow, frontPivot, volume, metrics, triangles, setOpen, setBend, setPage, setInside, setCover, resetCover, setFine, setHeld, setFocus, setWear, setView, dispose }
 }

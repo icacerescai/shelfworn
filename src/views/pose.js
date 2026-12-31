@@ -7,7 +7,8 @@ import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
  * number of its place in the row, how far the hand has pulled the picture down, in rows,
  * and which row it is in when that does not come from the offset. `wider`: how many times more than at normal size is
  * seen, 1 if nothing is said: what ends out of the picture ends that much farther. `rtl`: a volume read from right to left.
- * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean }} Which
+ * `line`: where it stands in a view whose things touch: how far along its row, in centimetres from the one in front, which row, how it leans and how thick it is.
+ * @typedef {{ chance: [number, number, number], slot: number, side: number, row?: number, light?: boolean, wider?: number, rtl?: boolean, line?: { x: number, row: number, lean: number, thick: number } }} Which
  */
 /**
  * Where a text stands on a case, in the case's own centimetres: the point of the line it is written on,
@@ -34,6 +35,7 @@ import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
  *   whole?: boolean,
  *   across?: number,
  *   deep?: number,
+ *   lift?: () => number,
  * }} View
  *   `fov`: the lens, its vertical angle; `reach`: cases drawn before and after the one in focus, past
  *   which they are off screen; `short`: the same for light drawing, if it is another; `pull`: places moved per pixel of drag, across and down, or none where the one in front stays under the hand; `arrive`: the
@@ -44,7 +46,7 @@ import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
  *   `guide`: where the group's letter or year stands on the first case of each, the best place first; `whole`: the
  *   case in focus is seen from side to side on a phone too, from further back; `across`: its rows end, this far to each
  *   side of the middle for each centimetre of distance: a window is not made to see past it; `deep`: its row goes away from the eye: more cases
- *   each side, beyond the share of what more is seen, for each time more
+ *   each side, beyond the share of what more is seen, for each time more; `lift`: how far up the whole picture goes, in half pictures at size 1: the eye is over what it looks at, and nothing leans
  */
 
 export const DEG = MathUtils.DEG2RAD

@@ -109,7 +109,7 @@ export function spotOf(view, aspect, phone, o = 0, side = 0, chance = [0.5, 0.5,
   const { wide, x, back } = windowOn(only(view.id), aspect, phone)
   const { position } = view.place(o, { chance, slot: 0, side })
   const high = halfTan(lensFor(view.fov, aspect, wide)) * (back - position.z)
-  return [position.x / high / aspect + x, position.y / high]
+  return [position.x / high / aspect + x, position.y / high + (view.lift?.() ?? 0)]
 }
 /** How far the one in front goes across that picture for one disc more, and up or down it for one more, or for one row more. @param {View} view @param {number} aspect @param {boolean} phone @returns {[number, number]} */
 export function strideOf(view, aspect, phone) {

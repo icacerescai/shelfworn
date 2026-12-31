@@ -28,6 +28,8 @@ import { bindScratch } from './scratch.js'
 import { cadence, change, choose as chooseVideo, every, ladder, pick, PRESETS, qualityMode, read as readVideo, valuesOf, write as writeVideo } from './video.js'
 import { reportAddress } from './report.js'
 import { createRows } from './rows.js'
+import { createFooting, meanOf } from './footing.js'
+import { createShelfRows, shelfRowsFrom } from './shelf-rows.js'
 import { backgroundFrom, createBackdrop } from './backdrop.js'
 import { isLight, onTheme, setTheme, themeChosen, themeFrom } from './theme.js'
 import { createBeams, colourOf } from './beams.js'
@@ -60,7 +62,8 @@ import { PRINT, rowAt, rowAtTouch } from './tracklist.js'
 import { BARS, createBars } from './bars.js'
 import { createSlide } from './slide.js'
 import { VIEWS } from './views/index.js'
-import { ENTER, GUIDE } from './views/pose.js'
+import { footOf } from './views/shelf.js'
+import { easeOut, ENTER, GUIDE } from './views/pose.js'
 import { decadeIn, languageFor, WORDS } from './words.js'
 import { createWear } from './worn.js'
 import { createWaits, saysWhile } from './waits.js'
@@ -411,10 +414,13 @@ const paintList = (album, tracks, wide) => painters.order(album, { least: 48, mo
 /** Whether it cannot sound. AIMP plays formats the app does not. @param {List['tracks'][number]} track */
 const isQuiet = ({ trouble }) => Boolean(trouble) && !(output === 'aimp' && trouble === 'format')
 
+/** On the shelf only the spines are seen, and there are many more of them: their prints are small until they are looked at elsewhere. */
+const SPINE_PRINT = 256
+const printNow = () => (isShelf() ? SPINE_PRINT : LIST_PRINT)
 /** Whether an album has no skin yet, or has one made for another look of the case, and is not being made now. @param {Album} album */
 const isStale = (album) => {
   const entry = skins.get(album.id)
-  return !entry || ((entry.style !== getSkin() || entry.size !== LIST_PRINT || entry.sum !== undefined) && !entry.busy)
+  return !entry || ((entry.style !== getSkin() || (entry.size !== LIST_PRINT && entry.size !== printNow()) || entry.sum !== undefined) && !entry.busy)
 }
 
 /** Where a phone's cases in sight are when nothing moves, from the one in front, the nearest first. @type {number[]} */
@@ -543,7 +549,7 @@ async function makeNext() {
   // One from another day is there to be seen: it is made again when nobody waits for anything.
   if (skins.get(album.id)?.sum !== undefined && (covered || making)) return
   making++
-  const [style, size] = [getSkin(), LIST_PRINT]
+  const [style, size] = [getSkin(), printNow()]
   const entry = skins.get(album.id) ?? { skin: /** @type {Skin | null} */ (null), used: performance.now(), style, size }
   entry.busy = true
   skins.set(album.id, entry)
@@ -1547,16 +1553,72 @@ function keepClear(c) {
   }
   c.kept = { yaw: c.yaw, pitch: c.pitch, low }
 }
+/** The shelf, whose things touch: where each is depends on how thick the ones before it are. */
+const shelfRows = createShelfRows({
+  row: () => rows.row(), count: shelfRowsFrom(remember('shelf-rows')), aspect, normal: () => normalIn(aspect(), handheld), sized: () => comics?.sized() ?? 0,
+  chance: ({ id }) => chances.get(id)?.[1] ?? 1, double: isDouble,
+  takes(album) {
+    const volume = volumeOf(album)
+    return (volume && comics?.takes(volume)) || null
+  }
+})
+const isShelf = () => state.view === 'shelf'
+/** Whether anything is there, or on its way there or from there. */
+const shelfSeen = () => isShelf() || mix.shelf !== 0 || trail.some((s) => s.mix.shelf !== 0)
+const footing = createFooting()
+/** The colour of what a skin has on its spine. @type {WeakMap<Skin, [number, number, number]>} */
+const spineTints = new WeakMap()
+/** @param {Skin} skin */
+function spineTint(skin) {
+  const known = spineTints.get(skin)
+  if (known) return known
+  if (!skin.label.image.data) return DIM
+  const tint = meanOf(/** @type {any} */ (skin.label.image))
+  spineTints.set(skin, tint)
+  return tint
+}
+/** @type {[number, number, number]} */
+const DIM = [0.2, 0.2, 0.2]
+/** What is seen under the things of the shelf, as much as they are there. */
+function feetNow() {
+  const much = shelfSeen() && !serpent.here() ? mix.shelf ** 3 * easeOut(state.since / ENTER) ** 3 * (1 - state.near) : 0
+  if (much < 0.004 || rows.changing()) return null
+  return footing.under(placed.flatMap((p, i) => {
+    if (!p.seen && p.seen !== undefined || comics?.isOut(slots[i]) || p.out !== undefined) return []
+    const o = slots[i] - state.scroll
+    const at = footOf(o, { chance: [0.5, 0.5, 0.5], slot: slots[i], side: state.side, line: standsAt({ layer: rows.newest(), slot: slots[i], o }) })
+    return [{ ...at, colour: (p.book ? comics?.tint(p.album) : spineTint(p.skin)) ?? DIM, much }]
+  }))
+}
+/** @param {number} n */
+function askShelfRows(n) {
+  if (n === shelfRows.count()) return
+  shelfRows.ask(n)
+  remember('shelf-rows', String(n))
+  wake()
+}
+/** Where one stands on it. @param {{ layer: number, slot: number, o: number }} l */
+function standsAt({ layer, slot, o }) {
+  const items = rows.rowOf(layer)
+  const key = `shelf ${layer} ${slot}`
+  return shelfRows.stands(items, albumAt(slot, items.length), slot, o, (row) => {
+    if (!trail.length) return row
+    held.set(key, held.get(key) ?? row)
+    return Number(held.get(key))
+  })
+}
+
 /** Where a case goes on the shelf. @param {ReturnType<typeof rows.inReach>[number]} each @param {number} fov the lens now @param {number} wider @param {number} [since] */
 function poseOnShelf({ album, at }, fov, wider, since = state.since) {
   const { mix: parts, shares } = pastFor(at.reduce((sum, { o, share }) => sum + share * Math.min(12, Math.abs(o)), 0))
   const chance = chances.get(album.id) ?? [0.5, 0.5, 0.5]
   const volume = volumeOf(album)
   const rtl = Boolean(volume && comics?.rtl(volume))
+  const touching = shelfSeen()
   const pose = poseAmong(
     at.map((l) => ({
       share: shares[l.layer] ?? 0,
-      pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl })
+      pose: () => poseBetween(parts, l.o, since, fov, { chance, slot: l.slot, side: state.side, light, row: rowFor(`${l.layer} ${l.slot}`, l.o, wider), wider, rtl, ...(touching ? { line: standsAt(l) } : {}) })
     })),
     chance[0]
   )
@@ -1638,10 +1700,10 @@ function arrange() {
   // While the order changes the reach is always the same, so no disc on its way is left out, or let in, half way.
   // Farther than normal more of the row comes into the picture, from the start of the way there.
   const wider = widerNow()
-  const [before, after] = [0, 1].map((side) => Math.max(...(rows.changing() ? VIEWS : seen).map((v) => reachOf(v, light, wider)[side])))
+  const [before, after] = [0, 1].map((side) => Math.max(...(rows.changing() ? VIEWS : seen).map((v) => (v.id !== 'shelf' ? reachOf(v, light, wider) : shelfSeen() ? shelfRows.reach(state.scroll, state.side, wider) : [0, 0])[side])))
   const { fov } = view
   if (!trail.length) held.clear()
-  const beside = (viewOf(state.view).rows ?? 0) * state.side
+  const beside = isShelf() ? 0 : (viewOf(state.view).rows ?? 0) * state.side
   // Rows away from the one in focus, it is those round the picture that are drawn, and not all from there to here.
   const reach = /** @type {[number, number]} */ ([before - beside, after + beside])
   // A volume that is out is drawn wherever the shelf is.
@@ -1730,7 +1792,7 @@ function widerNow() {
 }
 /**
  * What the eye sees now: the shelf, the case taken out, or what is between them, for the picture goes from one to the other
- * as the case does. @returns {{ fov: number, wide: number, zoom: import('./stage.js').Zoom, slide: number, dusk: number }}
+ * as the case does. @returns {{ fov: number, wide: number, zoom: import('./stage.js').Zoom, slide: number, lift: number, dusk: number }}
  */
 function seenNow() {
   const shelf = shelfView()
@@ -1743,7 +1805,7 @@ function seenNow() {
   const more = (/** @type {number} */ wide) => Math.max(1, wide / aspect())
   const wide = more(mixed(mixed(rest.shut, rest.wide, c.open), reading().wide, c.reading))
   return {
-    fov: lensBetween(shelf.fov, lens, k), wide: mixed(more(shelf.wide), wide, k) * aspect(), slide: shelf.slide * (1 - k), dusk: Math.max(shelf.dusk, state.near),
+    fov: lensBetween(shelf.fov, lens, k), wide: mixed(more(shelf.wide), wide, k) * aspect(), slide: shelf.slide * (1 - k), lift: shelf.lift * (1 - k), dusk: Math.max(shelf.dusk, state.near),
     zoom: { z: mixed(shelf.zoom.z, z, k), x: mixed(shelf.zoom.x, x + serpent.view().moved, k), y: mixed(shelf.zoom.y, y, k) }
   }
 }
@@ -1752,7 +1814,7 @@ function shelfView() {
   const zoom = shelfZoom()
   // A volume is read as large as the window, whatever the shelf's size and place were.
   const out = comics?.away() ?? 0
-  return { fov: lensAt(mix), wide: through().wide, zoom: { z: mixed(zoom.z, 1, out), x: mixed(zoom.x + serpent.view().moved, 0, out), y: mixed(zoom.y, 0, out) }, slide: through().x * (1 - out), dusk: out }
+  return { fov: lensAt(mix), wide: through().wide, zoom: { z: mixed(zoom.z, 1, out), x: mixed(zoom.x + serpent.view().moved, 0, out), y: mixed(zoom.y, 0, out) }, slide: through().x * (1 - out), lift: share(mix, (v) => v.lift?.() ?? 0) * (1 - out), dusk: out }
 }
 /** What is over the shelf comes with the first of what is on it. */
 function dress() {
@@ -1803,7 +1865,7 @@ function render(onlyDiscs = false) {
     const alone = state.near > DARK
     const open = (state.chosen ?? state.back[0])?.open ?? 0
     const view = seenNow()
-    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
+    stage.draw(placed, { ...view, ...(alone ? { dusk: 0 } : {}), fade: state.fade * lit, close: alone ? 1 : 0, bend: open, dim: alone ? 0 : share(mix, (v) => v.dim ?? 0), flat: alone ? 0 : share(mix, (v) => (v.rows ? 1 : 0)), live: running, rests: standing, feet: feetNow(), trip: plasticTrip(state.view, mix, trail) }, onlyDiscs ? placed.filter((p) => discOf(p.album).whirl) : undefined)
   }
   if (!onlyDiscs) uncover()
   glass.draw(state.scroll - state.goal)
@@ -2403,8 +2465,8 @@ function slotOf(at) {
 /** @param {number} slot */
 function goToSlot(slot) {
   if (state.chosen) return choose(slot)
-  const { rows } = viewOf(state.view)
-  if (rows) changeRow(Math.round((slot - Math.round(state.goal)) / rows)) // straight there, not along every row
+  const { rows: wide } = viewOf(state.view)
+  if (wide) changeRow(isShelf() ? shelfRows.between(state.goal, slot) : Math.round((slot - Math.round(state.goal)) / wide)) // straight there, not along every row
   // A change of row moves the goal too, and the place asked for is still the same one.
   state.goal = slot
   wake()
@@ -2908,6 +2970,11 @@ function changeRow(by) {
   state.side -= by
   gone += by
   for (const [key, row] of held) held.set(key, row - by)
+  if (isShelf()) {
+    // What is under it is seldom just under it: at rest, it goes the little that is left.
+    const [scroll, goal] = [state.scroll, state.goal].map((slot) => shelfRows.down(slot, by))
+    return void Object.assign(state, { scroll, goal: Number.isInteger(state.goal) ? Math.round(goal) : goal })
+  }
   state.scroll += wide * by
   state.goal += wide * by
 }
@@ -2964,7 +3031,7 @@ function letGo(along, down) {
   hand.left = 0
   // In rows a narrow window does not hurry the case under the finger, only the throw.
   const throws = along * across * (viewOf(state.view).rows ? narrow : 1)
-  state.goal = restFor(state.scroll + left, throws / smaller)
+  state.goal = isShelf() ? shelfRows.thrown(state.scroll + left, throws / smaller) : restFor(state.scroll + left, throws / smaller)
   state.speed = enough(along / smaller, state.goal - state.scroll)
   state.thrown = state.speed || state.sideSpeed ? state.goal : null // a hand that stopped first only puts it right
   checkBrowseTutorial()
@@ -3160,7 +3227,7 @@ function goAlong(along, down) {
   if (comics?.holds()) return // a hand that was on the volume as it opened
   // Farther off the cases are smaller under the hand: as far a way takes more of them.
   const smaller = Math.min(1, zoom.z)
-  scrollBy(along / smaller, true)
+  scrollBy(isShelf() ? shelfRows.byHand(state.goal, along / smaller) - state.goal : along / smaller, true)
   clearTimeout(settle)
   if (!down) return
   state.side += down / smaller
@@ -3558,6 +3625,7 @@ const panels = {
   },
   skin: setSkin,
   wear: keepWorn,
+  shelfRows: askShelfRows,
   bind(cover) {
     const item = inHand()
     if (item) comics?.setCovers(item.volume.series, cover)
@@ -3682,7 +3750,7 @@ const panels = {
       light: themed ? isLight() : undefined,
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
-      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
+      zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, shelfRows: shelfRows.count(), folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used
     }
   }
 }
@@ -4706,7 +4774,7 @@ Object.assign(window, {
       turnDiscs(dt)
       render()
     },
-    placed: () => placed, slots: () => slots, hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
+    placed: () => placed, slots: () => slots, askShelfRows, shelfRoom: () => shelfRows.room(), shelfRows, footing, missing: () => wanted.filter((a) => !skins.get(a.id)?.skin).length + (comics && collection !== 'music' && !comics.state().ready ? 1 : 0), hud, arrange, lens: () => lensAt(mix), get rows() { return rows }, nextOrder, guides, snake, serpent, wakeSnake, calmSnake, mixAt: (/** @type {number} */ slot) => pastFor(slot - state.scroll).mix, gauge, sound, buttons, keyboard, zoom, near, get quality() { return quality }, get video() { return values }, get videoGap() { return gap }, get measured() { return lastMeasure }, videoPage, /** For the tools: draws at one level of the ladder, and stays there. */ hold(/** @type {number} */ level) { quality = createQuality(levels.length, level); fit() }, levels: () => levels, applyVideo, measure, fit, speak, render, step, turn: turnDiscs, discOf, now, player,
     /** Every case in reach has its picture. */
     shown: isDressed,
     /** How many of the cases in the picture have their own print. */

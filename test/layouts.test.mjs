@@ -50,7 +50,7 @@ test('every view settles in its place, and scrolling never jumps', () => {
 
 test('where cases lie in rows, the focus changes row without anything moving, and none goes through a neighbour', () => {
   for (const view of ALL) {
-    if (!view.rows) continue
+    if (!view.rows || view.id === 'shelf') continue // the shelf's depend on how thick each thing is: test/shelf-rows.test.mjs
     const at = (/** @type {number} */ o, /** @type {number} */ side, /** @type {number} */ slot = 12, chance = which.chance) => view.place(o, { chance, slot, side })
     for (let o = -16.3; o < 17; o += 0.7) samePlace(at(o, 0.5), at(o - view.rows, -0.5), 1e-9, `${view.id} at ${o}`)
     // Far from the focus, whatever their chances: either apart, or one above the other.
@@ -64,7 +64,7 @@ test('where cases lie in rows, the focus changes row without anything moving, an
 })
 
 test('past the reach of each view nothing can be seen, so nothing appears or goes at once', () => {
-  for (const [wide, light] of /** @type {[number, boolean][]} */ ([[16 / 9, false], [16 / 9, true], [393 / 780, true]])) for (const view of ALL) {
+  for (const [wide, light] of /** @type {[number, boolean][]} */ ([[16 / 9, false], [16 / 9, true], [393 / 780, true]])) for (const view of ALL.filter((v) => v.id !== 'shelf')) { // how many of the shelf's are in sight depends on how thick they are: test/shelf-rows.test.mjs
     const top = Math.tan((lensFor(view.fov, wide, 0.7) * Math.PI) / 360)
     const [before, after] = reachOf(view, light)
     for (let o = -19; o <= 19; o++) {
@@ -151,7 +151,6 @@ test('the PC sees each view as ever: the same places, lens and window at any wid
   const places = {
     skewed: [3.58, -1.18, -156.6, 5.57, 7.36, -166.86],
     wave: [1.6, 1.9, -45.3, 7.4, -6.9, -54],
-    shelf: [0, 0, -33.3, 8.54, 0, -37.06],
     crate: [0, 0.15, -33.33, 0, 3.09, -40.98],
     floor: [0, 0, -36, 30.6, 0, -44.4]
   }

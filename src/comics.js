@@ -11,10 +11,10 @@ import { createOpener } from './reader/opener.js'
 import { createPaper } from './reader/paper.js'
 import { insideOf, isJacket, nameCover, outsideOf, shapeOf } from './volume/dress.js'
 import { sheetIn } from './volume/geometry.js'
-import { effectivePages, GLUED_PAGES, halfExtentsOf, metricsOf, thicknessOf } from './volume/metrics.js'
+import { COMIC_BASE, effectivePages, GLUED_PAGES, halfExtentsOf, MANGA_BASE, metricsOf, thicknessOf } from './volume/metrics.js'
 import { acrossOf, beginClose, beginOpen, beginShut, beginTake, createOpenState, evaluateOpenPose, HELD, holdCloser, holdingTarget, readingTarget, stepOpen, turnBy } from './volume/motion.js'
 import { coverFrom, isHard, stepBend, straight } from './volume/soft.js'
-import { standing, stepThickness } from './volume/stand.js'
+import { onShelf, standing, stepThickness } from './volume/stand.js'
 import { createVolumeObject, makeTexture } from './volume/volume.js'
 import { createWaits } from './waits.js'
 
@@ -241,6 +241,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
   }
   /** Displayed thickness (cm) settling smoothly per volume when a previously unknown page count arrives. @type {Map<string, { thickness: number, target: number }>} */
   const shown = new Map()
+  let sized = 0
   const Y_AXIS = new Vector3(0, 1, 0)
   /** Target real thickness (cm) for one item. @param {Shelved} volume */
   const targetThickness = (volume) => {
@@ -1094,7 +1095,9 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       else if (stepBend(/** @type {import('./volume/soft.js').Bend} */ (bends.get(o)), o.state, it.object.metrics, dt)) moving = true
     }
     for (const entry of shown.values()) {
-      if (stepThickness(entry, entry.target, dt, still())) moving = true
+      if (!stepThickness(entry, entry.target, dt, still())) continue
+      moving = true
+      sized++
     }
     for (const o of outs()) {
       if (reader && o === out && o.state.phase === 'open') continue // it lies under the reader
@@ -1153,6 +1156,7 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       if (items.length) setTimeout(paper.prepare, 1500) // after what is seen
       if (items.length) setTimeout(warmUp, 1500) // and before they are asked for
       const now = new Map(items.map((i) => [i.id, saysOf(i)]))
+      sized++
       for (const item of items) {
         const target = targetThickness(item.volume)
         const entry = shown.get(item.id)
@@ -1165,6 +1169,15 @@ export async function createComics({ stage, send, handheld, wake, words, languag
       const all = new Set(items.map((i) => stampOf(i.volume)))
       for (const stamp of settled) if (!all.has(stamp)) settled.delete(stamp)
       later()
+    },
+    /** How many times any of them became thicker or thinner: until it changes, what `takes` says holds. */
+    sized: () => sized,
+    /** The colour of its spine, once it wears its own. @param {string} id */
+    tint: (id) => objects.get(id)?.object.tintOf() ?? null,
+    /** What it takes of a shelf where each touches the next. @param {Item} item */
+    takes(item) {
+      const kind = kindOf(item.volume, rtlOf(item.volume))
+      return onShelf({ kind, height: (kind === 'manga' ? MANGA_BASE : COMIC_BASE).height, thickness: shown.get(item.id)?.thickness ?? targetThickness(item.volume) })
     },
     /** Whether its spine is at the other side. @param {Item} item */
     rtl: (item) => rtlOf(item.volume) === true,
@@ -1227,10 +1240,10 @@ export async function createComics({ stage, send, handheld, wake, words, languag
         shown.set(item.id, entry)
       } else entry.target = target
       const liveMetrics = entry.thickness === metrics.thickness ? metrics : { ...metrics, thickness: entry.thickness }
-      const { scale: [w, h, d], up, turn: shelfYaw } = standing(liveMetrics, mix)
+      const { scale: [w, h, d], up, turn: shelfYaw, aside: [across, away] } = standing(liveMetrics, mix)
       const zFit = entry.thickness / metrics.thickness
       const shelfQuat = shelfYaw ? pose.quaternion.clone().multiply(new Quaternion().setFromAxisAngle(Y_AXIS, shelfYaw)) : pose.quaternion
-      const position = pose.position.clone().add(new Vector3(0, up, 0).applyQuaternion(pose.quaternion))
+      const position = pose.position.clone().add(new Vector3(0, up, 0).applyQuaternion(pose.quaternion)).add(new Vector3(across, 0, away))
       const o = outs().find((each) => each.slot === slot && each.item.id === item.id)
       if (!o) {
         position.z -= aside
