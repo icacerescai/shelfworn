@@ -2571,10 +2571,10 @@ const player = shuffledPlayer((listener) => createPlayer(output, listener, { far
     void buttons?.tell(now)
   }
 }, { mode: modeFrom(remember('shuffle')), albums: () => albums.map((a) => a.id) })
-/** The PC's own keys for music stay with whoever has them. */
-const buttons = away ? headset(player, (id) => {
+/** The keys for music of a keyboard or a headset, and what the system shows of the song. What AIMP plays, AIMP tells. */
+const buttons = output === 'direct' && navigator.mediaSession ? headset(player, (id) => {
   const album = albums.find((a) => a.id === id)
-  return album && { ...album, cover: album.hasCover ? `/api/cover/${id}?size=512` : null }
+  return album && { ...album, cover: album.hasCover ? `/api/cover/${id}${away ? '?size=512' : ''}` : null }
 }) : null
 
 if (!player.ownsVolume) player.volume(sound.level)
@@ -3895,6 +3895,8 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
     return settings.close()
   }
+  // While the system has a player of this page, a press of a key for music comes here twice, as a key and as what the system asks for. It is done once, as the system asks. The site's own has no `holds`.
+  if (e.key.startsWith('Media') && buttons?.holds?.()) return
   // The browser's own zoom would make the page blurred, not closer.
   if (e.ctrlKey && !e.altKey && ['+', '=', '-', '0'].includes(e.key)) {
     e.preventDefault()

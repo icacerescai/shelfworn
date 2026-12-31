@@ -21,6 +21,8 @@ const seams = {
   setup(b) {
     b.onResolve({ filter: /^\.\/words\.js$/ }, ({ importer }) => (dirname(importer) === join(ROOT, 'src') ? { path: join(HERE, 'words.js') } : undefined))
     b.onResolve({ filter: /^\/brand\// }, ({ path }) => ({ path, external: true }))
+    // The system's keys for music are not taken here: the site's policy lets no media element play, and the covers are at no address it could ask.
+    b.onLoad({ filter: /[\\/]src[\\/]players[\\/]headset\.js$/ }, () => ({ contents: 'export const headset = () => null', loader: 'js' }))
     b.onLoad({ filter: /[\\/]src[\\/]main\.js$/ }, async ({ path }) => {
       const text = await readFile(path, 'utf8')
       if (!text.includes(KEPT[0])) throw new Error('src/main.js keeps its cases in another way: web/mine/build.mjs has the old one')
