@@ -26,7 +26,7 @@ for (const where of ['pc', 'phone'].filter((way) => !only || way === only)) {
     await until("cds.collection === 'all' && !cds.state.then && cds.shown()")
     await page.evaluate(() => {
       const w = /** @type {any} */ (window)
-      const all = ['media', 'views', 'more', 'help-button', 'surprise'].map((id) => document.getElementById(id)).filter((e) => e !== null)
+      const all = ['media', 'views', 'more', 'surprise'].map((id) => document.getElementById(id)).filter((e) => e !== null)
       w.seen = []
       requestAnimationFrame(function look() {
         // As much as each is seen. What is not laid out, or is away with the page, is not seen at all.

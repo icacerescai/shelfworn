@@ -185,7 +185,7 @@ async function startFails(/** @type {'en' | 'es'} */ language = 'en', /** @type 
       assert.ok(await pressable(page, '#stuck-again'), `${what}: Retry cannot be pressed`)
       assert.equal(await focused(page), 'stuck-again', `${what}: the keys are not on Retry`)
       // The controls are not filled in yet: behind the panel they would be empty shapes.
-      await page.waitForFunction(() => ['views', 'more', 'help-button'].every((id) => getComputedStyle(/** @type {HTMLElement} */ (document.getElementById(id))).opacity === '0'), { timeout: 5000 })
+      await page.waitForFunction(() => ['views', 'more'].every((id) => getComputedStyle(/** @type {HTMLElement} */ (document.getElementById(id))).opacity === '0'), { timeout: 5000 })
         .catch(() => assert.fail(`${what}: empty controls behind the panel`))
       if (what === 'albums') await shot(page, 'start-failed')
       // Nothing to go back to: Escape does not leave a blank picture.
@@ -354,7 +354,7 @@ const lid = (/** @type {import('puppeteer-core').Page} */ page) => page.evaluate
 /** What the note would be in the way of. @param {import('puppeteer-core').Page} page */
 const inTheWay = (page) => page.evaluate(() => {
   const a = /** @type {HTMLElement} */ (document.getElementById('note')).getBoundingClientRect()
-  const over = ['#tutorial', '#help-button', '#more', '#views', '#close-up button', '#fresh'].filter((s) => [...document.querySelectorAll(s)].some((e) => {
+  const over = ['#tutorial', '#more', '#views', '#close-up', '#fresh'].filter((s) => [...document.querySelectorAll(s)].some((e) => {
     const b = e.getBoundingClientRect()
     return b.width > 0 && !(/** @type {HTMLElement} */ (e).hidden) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
   }))
@@ -537,7 +537,7 @@ async function besideGuide() {
       await wait(500)
       const way = await inTheWay(page)
       assert.ok(!way.over.length && !way.out, `at ${width}x${height} the notice is over ${way.over}${way.out ? ', and out of the screen' : ''}`)
-      for (const button of ['#help-button', '#more', '#tutorial .tut-skip']) assert.ok(await pressable(page, button), `${button} cannot be pressed at ${width}x${height}`)
+      for (const button of ['#more', '#tutorial .tut-skip']) assert.ok(await pressable(page, button), `${button} cannot be pressed at ${width}x${height}`)
     } finally {
       await close()
     }
@@ -665,7 +665,7 @@ async function contrast(page, kind) {
     if (close) close.hidden = true
     Object.assign(document.body.style, { background: '#fff' })
     Object.assign(document.documentElement.style, { background: '#fff' })
-    for (const id of ['stage', 'guides', 'tutorial', 'views', 'more', 'help-button']) /** @type {HTMLElement} */ (document.getElementById(id)).style.visibility = 'hidden'
+    for (const id of ['stage', 'guides', 'tutorial', 'views', 'more']) /** @type {HTMLElement} */ (document.getElementById(id)).style.visibility = 'hidden'
   }, kind)
   await wait(400)
   const clip = await page.$eval('#note-says, #note', (e) => { const r = e.getBoundingClientRect(); return { x: Math.floor(r.left) - 6, y: Math.floor(r.top) - 6, width: Math.ceil(r.width) + 12, height: Math.ceil(r.height) + 12 } })

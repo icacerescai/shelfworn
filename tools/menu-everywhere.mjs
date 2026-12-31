@@ -48,7 +48,7 @@ const place = (page) => page.evaluate(() => {
   return JSON.stringify({ disc: chosen?.album.id ?? null, open: chosen?.opening ?? null, holds: comics?.holds ?? null, page: comics?.reader?.page ?? null, chapter: comics?.reader?.place ?? null })
 })
 const open = (/** @type {Page} */ page) => page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((e) => e.id).join())
-/** The button, where a finger would find it: which of the three, whether it is in line with the others of its row, and whether it lies over what is out. @param {Page} page */
+/** The button, where a finger would find it: which of the three, whether it is in line with Back, at the other end of the bar, and whether it lies over what is out. @param {Page} page */
 const button = (page) => page.evaluate(() => {
   const seen = (/** @type {Element} */ e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })
   const all = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#more, #row-menu, .reader-menu')]).filter(seen)
@@ -56,7 +56,7 @@ const button = (page) => page.evaluate(() => {
   if (!it) return { there: false, x: 0, y: 0, which: '', alone: true, row: true, over: false }
   const { left, top, width, height, bottom, right } = it.getBoundingClientRect()
   const [x, y] = [left + width / 2, top + height / 2]
-  const row = [...it.parentElement?.querySelectorAll('button') ?? []].filter((e) => it.id === 'row-menu' && seen(e)).every((e) => {
+  const row = [...document.querySelectorAll('#back')].filter((e) => it.id === 'row-menu' && seen(e)).every((e) => {
     const r = e.getBoundingClientRect()
     return Math.abs(r.top - top) < 1 && Math.abs(r.bottom - bottom) < 1
   })
@@ -288,7 +288,7 @@ async function everywhere(where) {
         const [{ names, ...room }, book] = [got, kind !== 'a comic']
         assert.deepEqual(names.map((name) => name.split('. ')[0]), [
           spanish ? 'Cerrar' : 'Close', book ? (spanish ? 'Capítulos' : 'Chapters') : names[1], spanish ? 'Opciones de lectura' : 'Reading options',
-          spanish ? 'Pausar la música' : 'Pause the music', spanish ? 'Menú' : 'Menu'
+          spanish ? 'Pausar la música' : 'Pause the music', ...(book ? [] : [spanish ? 'Tomo siguiente' : 'Next volume']), spanish ? 'Menú' : 'Menu'
         ], `${where}, ${kind}: what the bar has in ${language}`)
         assert.deepEqual(room, { rows: 2, out: [] }, `${where}, ${kind}: the bar at ${across} px in ${language}`)
       }
@@ -322,7 +322,7 @@ async function everywhere(where) {
       await page.screenshot({ path: `${shots}/${where}-options-${kind.replaceAll(' ', '-')}.png` })
       assert.deepEqual(got, { margins: [24], at: 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
       // A choice is left with the focus on it: with the keys the next one is beside it.
-      if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.text-reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
+      if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]')).click())
       ok(`${where}, ${kind}: the reading options are one button and one panel`)
     }

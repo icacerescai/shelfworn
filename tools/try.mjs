@@ -127,7 +127,7 @@ try {
   }, 'it does not come to its speed')).chosen
   assert.deepEqual(calls, [{ tool: 'play', albumId: going.id }])
   assert.ok(starting > 0 && starting < 0.9 * going.whirl, `it starts gently: ${starting} then ${going.whirl}`)
-  assert.equal(await page.$eval('#play span', (e) => e.textContent), 'Pause')
+  assert.equal(await page.$eval('#play', (e) => e.getAttribute('aria-label')), 'Pause')
   await picture('playing')
   step('playing asks B-Side for that album and the disc gathers speed')
 

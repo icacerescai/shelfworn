@@ -6,7 +6,7 @@
 import { ROOM } from './shaders.js'
 import { BOARD, isLight, LINE, onTheme, PANEL, parts, SEAM } from './theme.js'
 
-const PIECES = '#views, #media, #close-up button, #fresh, #more, #help-button, #surprise'
+const PIECES = '#views, #media, #close-up, #fresh, #more, #help-button, #surprise'
 const SIDE = 2 // pixels of the picture that one of the copy has, each way
 const AROUND = 24 // pixels around a piece that its bend can reach
 const SETTLES = 400 // milliseconds a piece can take to come, go or change
@@ -184,14 +184,13 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
       const r = e.classList.contains('word') ? null : e.getBoundingClientRect()
       if (!r?.width) return []
       const { opacity, visibility, borderTopLeftRadius } = getComputedStyle(e)
-      const within = e.parentElement?.id === 'close-up' ? e.parentElement : null
-      const there = (visibility === 'hidden' ? 0 : Number(opacity)) * (within ? Number(getComputedStyle(within).opacity) : 1)
+      const there = visibility === 'hidden' ? 0 : Number(opacity)
       if (there < 0.004) return []
       const [w, h] = [(r.width / 2) * k, (r.height / 2) * k]
-      return { e, settled: !fading(e) && !(within && fading(within)), x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE }
+      return { e, settled: !fading(e), x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE }
     })
     // So slow that the first picture comes after all that time, they have not begun to go: it is they who say when they are done.
-    const going = [...document.querySelectorAll(`${PIECES}, #close-up`)].some((e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.playState === 'running'))
+    const going = [...document.querySelectorAll(PIECES)].some((e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.playState === 'running'))
     return { pieces, going, at: performance.now() }
   }
 
