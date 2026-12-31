@@ -29,7 +29,7 @@ A key and a tick have a small corner of 0.35 of their letters.
 
 ## Glass and solid
 
-Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar of a reader is that same bar, solid. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
+Glass is only for what floats over the shelf and over what is in the hand: the media, the views, the die, the menu, what is new, the two buttons at the ends of the bar, and the word that says how loud it is. The glass is drawn in the picture, which can come after the control: until it is there, the control has the solid colour of the panels. The bar itself is solid, and back and the menu are set in it as the glass buttons they are over the shelf, clearer, so that what is behind the bar is seen through them: they are always the same two, and they are told from what changes between them. Everything that is read or asked is solid, with nothing seen through it: after so much detail, a menu is where the eye rests. A word over the glass has 4.5 to 1 with the worst cover behind it (`node tools/legible.mjs`).
 
 ## One bar
 
@@ -38,15 +38,17 @@ With something in the hand, open or being read, there is one bar at the foot, al
 | | In the middle |
 |---|---|
 | A disc | the song and its artist, the file, the time, before, play, after, how far it is, which can be moved, the lyrics, always, and on a PC the volume |
-| A comic or a book in the hand | its name, how much is read, the volume before, Read, the volume after |
-| Being read | its name, the page, which can be moved, the reading options, the music, the volumes beside it |
+| A comic or a book in the hand | its name, how much is read, the volumes beside it, Read, the music if there is any |
+| Being read | its name, the page, which can be moved, the volumes beside it, the reading options, the music |
 
 - Its measures are three names at the top of `public/style.css`: `--bar-low`, `--bar-wide` and `--tall`. The reader (`src/reader/reader.css`) takes them from there.
 - Held upright, a telephone has no room for it in two lines: how far it is has a line of its own, over what is pressed. On its side it is one line.
-- What is before and after has one sign, of songs and of volumes. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
+- A song before or after has the sign of a player. A volume has its own, a book with the side it is at, the two of them together: beside the music's button the sign of a song would say that it changes the song. The music is by itself, before the menu, in one place under the cover and while reading. The only arrow of a bar is back, so the side that is read to is said in words, in the reading options.
 - **Nothing is moved on the disc but the disc.** How far the song is and how loud it is are read and moved where everybody looks for them: in the bar and in the menu. The disc turns, and a hand that holds it plays it.
 - The volume is in the bar with a mouse and 800 px or more. A telephone has buttons of its own for it, and a narrow window has it in the menu. When it changes and none of that is in sight, a short word of glass says how much is left (`src/loudness.js`), solid over what is read.
 - The wheel moves the volume over its control, and nowhere else.
+- The bar of what is read comes with a mouse that moves, and goes once it is still; a shake of the table is not a movement, and a page that is turned does not take it away (`src/stir.js`). With a finger the screen is three thirds: the sides turn the page and the middle one brings the bar or takes it away.
+- Of the words of a song with times, the line that is sung is whole and the others are fainter, at 4.5 to 1 or more, with no glow. Without times no line is told from another.
 - A name that does not fit is cut, and never pushes out the file or the time.
 - Over the shelf there is no bar and no player: what sounds is governed from the menu. There, the media are at the top left, the menu at the top right, and the views and the die at the foot, the two of them in the middle as one.
 - What is at the foot is as far from the edge as what is at the top.

@@ -180,7 +180,7 @@ test('LRCLIB is asked with the artist, title, album and length, and who asks, an
 test('LRCLIB: not found and instrumental are nothing; busy is waited for as it says, then Away; a move is Away', async () => {
   assert.equal(await pretend([new Response(null, { status: 404 })]).ask(TRACK), null)
   assert.equal(await pretend([Response.json({ instrumental: true, plainLyrics: null, syncedLyrics: null })]).ask(TRACK), null)
-  const busy = pretend([new Response(null, { status: 429, headers: { 'retry-after': '7' } }), Response.json({ plainLyrics: 'la la' })])
+  const busy = pretend([new Response(null, { status: 429, headers: { 'retry-after': '7' } }), Response.json({ plainLyrics: 'la la' }), Response.json([])])
   assert.deepEqual(await busy.ask(TRACK), { synced: null, plain: 'la la' })
   assert.ok(busy.waits.some((ms) => ms >= 7000 && ms <= 7000 * 1.3 + 1), `waited ${busy.waits}`)
   const always = pretend(Array.from({ length: 9 }, () => new Response(null, { status: 503 })))
@@ -188,11 +188,51 @@ test('LRCLIB: not found and instrumental are nothing; busy is waited for as it s
   await assert.rejects(pretend([new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/' } })]).ask(TRACK), Away)
 })
 
+test('LRCLIB: words without times are looked for with them once more, and only the same recording will do', async () => {
+  const live = { ...TRACK, title: 'Dawn (Live at the Pier, Leith / May 1975)', seconds: 334 }
+  const plain = Response.json({ plainLyrics: 'hello\nworld', syncedLyrics: null })
+  const one = { trackName: 'Dawn - Live At The Pier, Leith / May 1975', artistName: 'Ana', duration: 332.77, syncedLyrics: SYNCED }
+  const got = async (/** @type {unknown} */ found) => {
+    const { ask, sent } = pretend([plain.clone(), Response.json(found)])
+    const words = await ask(live)
+    assert.deepEqual([sent[1].url.pathname, [...sent[1].url.searchParams.keys()].sort()], ['/api/search', ['artist_name', 'track_name']])
+    return words
+  }
+  assert.deepEqual(await got([one]), { synced: SYNCED, plain: 'hello\nworld' })
+  for (const [why, other] of /** @type {[string, object][]} */ ([
+    ['the times can be those of the record', { trackName: 'Dawn' }], ['another night', { duration: 338 }], ['somebody else', { artistName: 'Eva' }],
+    ['other words', { syncedLyrics: '[00:01.00]hello\n[00:05.50]moon' }], ['no times', { syncedLyrics: null }]
+  ])) assert.deepEqual(await got([{ ...one, ...other }]), { synced: null, plain: 'hello\nworld' }, why)
+  assert.deepEqual(await got({ not: 'a list' }), { synced: null, plain: 'hello\nworld' })
+  const cut = pretend([plain.clone(), new Response(null, { status: 302 })])
+  assert.deepEqual(await cut.ask(live), { synced: null, plain: 'hello\nworld', owed: true }, 'the words are there all the same')
+})
+
+test('words kept without times are asked about once more, and are there meanwhile', async () => {
+  const now = { answer: async () => /** @type {import('../server/library/lrclib.mjs').Words | null} */ ({ synced: null, plain: 'hello\nworld', owed: true }) }
+  const m = await made({ answer: () => now.answer() })
+  try {
+    const { library, track } = await m.open()
+    const plain = { lines: ['hello', 'world'], times: null }
+    assert.deepEqual(await library.lyrics(track), plain)
+    now.answer = async () => { throw new Away('no internet') }
+    assert.deepEqual(await library.lyrics(track), plain)
+    now.answer = async () => ({ synced: SYNCED, plain: 'hello\nworld' })
+    const again = await m.open()
+    assert.deepEqual(await again.library.lyrics(again.track), { lines: ['hello', 'world'], times: [1, 5.5] })
+    const asked = m.asked.length
+    assert.deepEqual(await again.library.lyrics(again.track), { lines: ['hello', 'world'], times: [1, 5.5] })
+    assert.equal(m.asked.length, asked)
+  } finally {
+    await m.done()
+  }
+})
+
 test('LRCLIB: questions go one after another, each at least 700 ms after the last', async () => {
   let open = 0
   let most = 0
   const times = /** @type {number[]} */ ([])
-  const ask = createLrclib({ get: async () => { times.push(performance.now()); most = Math.max(most, ++open); await pause(); open--; return Response.json({ plainLyrics: 'x' }) } })
+  const ask = createLrclib({ get: async () => { times.push(performance.now()); most = Math.max(most, ++open); await pause(); open--; return Response.json({ syncedLyrics: '[00:01.00]x' }) } })
   await Promise.all([ask(TRACK), ask({ ...TRACK, title: 'Noon' }), ask({ ...TRACK, title: 'Dusk' })])
   assert.equal(most, 1)
   assert.ok(times[1] - times[0] >= 690 && times[2] - times[1] >= 690, `${times}`)

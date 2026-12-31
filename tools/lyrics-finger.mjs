@@ -48,6 +48,11 @@ try {
     }
     // What a finger leaves is read as it leaves, and followed from here: a machine that stalls looks after the words went back.
     w.lifts = []
+    /** Stops the page as it hears the next click. Its end is written down: that time is this tool's, and not the page's. */
+    w.stopAtClick = () => addEventListener('click', () => {
+      for (const until = performance.now() + 2000; performance.now() < until;);
+      w.free = performance.now()
+    }, { once: true })
     addEventListener('pointerup', (e) => {
       const from = performance.now()
       clearInterval(w.following)
@@ -59,7 +64,7 @@ try {
       w.cds.wake()
       w.following = setInterval(() => {
         if (Math.abs(w.read().up - lift.up) < 3) return
-        lift.leaves = performance.now() - from
+        lift.leaves = performance.now() - Math.max(from, w.free ?? 0)
         clearInterval(w.following)
       }, 20)
     }, true) // before the page does anything of it
@@ -139,7 +144,7 @@ try {
   // A button that makes room for the words leaves whole: its glass is drawn apart, and it must not stay behind, nor take a tap.
   const glassOf = () => page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
-    const all = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views, #media, #close-up, #fresh, #more, #surprise'))]
+    const all = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#views, #media, #close-up, #fresh, #more, #surprise, #close-up:not(.of-left) > :is(#back, #row-menu)'))]
     const seen = all.filter((e) => e.getClientRects().length && Number(getComputedStyle(e).opacity) * Number(getComputedStyle(/** @type {Element} */ (e.parentElement)).opacity) > 0.004)
     return { drawn: cds.glass.draw(), seen: seen.length, dice: seen.some((e) => e.id === 'surprise'), taps: getComputedStyle(/** @type {Element} */ (document.getElementById('surprise'))).pointerEvents }
   })
@@ -164,7 +169,8 @@ try {
   step('they wait while looked through, and after a few seconds without a finger are with the song again')
 
   // The page stops once it has heard the first, for longer than there may be between two, and the second is given meanwhile.
-  await page.evaluate(() => addEventListener('click', () => { for (const until = performance.now() + 2000; performance.now() < until;); }, { once: true }))
+  // On a slow machine both are given before it has heard the first click, and the second click comes after that stop.
+  await page.evaluate(() => /** @type {any} */ (window).stopAtClick())
   const away = await drag(160, { taps: 2 })
   assert.ok(away.up < back.up - 90, `down: ${back.up} to ${away.up}`)
   await is(`window.lifts.length === 3 && window.lifts[2].leaves > 0 && Math.abs(window.read().up - ${back.up}) < 3`, 10500) // how soon is measured below, by the page's own clock
@@ -174,6 +180,26 @@ try {
   await wait(600)
   assert.deepEqual(await sought(), [], 'two taps changed the song')
   step('two taps go back to the sung line at once, and the song goes on where it was')
+
+  // The second was given in time, and the page that was busy hears it 200 ms after it is free: Android can be that late with it.
+  await drag(160)
+  const first = await onWords()
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    w.stopAtClick()
+    addEventListener('click', (e) => setTimeout(() => {
+      for (const [what, after] of /** @type {const} */ ([['pointerdown', 150], ['pointerup', 200]])) {
+        const second = new PointerEvent(what, { bubbles: true, pointerId: 98, pointerType: 'touch', clientX: e.clientX, clientY: e.clientY })
+        Object.defineProperty(second, 'timeStamp', { value: e.timeStamp + after })
+        e.target?.dispatchEvent(second)
+      }
+    }, 200), { once: true })
+  })
+  await page.touchscreen.tap(first.x, first.y)
+  await is('window.lifts.length === 3')
+  await wait(1000)
+  assert.deepEqual(await sought(), [], 'a second tap that a busy page heard late was not waited for')
+  step('a page that was busy waits for the second tap that is on its way')
 
   await drag(-150)
   const line = await onWords()

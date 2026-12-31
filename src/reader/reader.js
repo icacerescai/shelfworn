@@ -14,6 +14,7 @@ import { createPace } from './pace.js'
 import { createPlayButton } from './play-button.js'
 import { createPaper } from './paper.js'
 import { createStack, MOST, stackFrameTime } from './stack.js'
+import { createStir } from '../stir.js'
 import { fill, WORDS } from './words.js'
 
 /** @typedef {import('./options.js').Beside} Beside */
@@ -462,12 +463,15 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     }
   }
 
+  /** A mouse that turns a page is still there, and the bar with it: gone for the page, it would be back with the next movement. */
+  let mouse = false
+  const outOfWay = () => { if (!mouse) bar.go() }
   let takenAt = 0
   const hand = createHand({
     width: () => width, closer: closer.closer, ends: closer.ends, ahead: () => way,
     take(to, x, y) {
       catchUp()
-      bar.go()
+      outOfWay()
       const { top, height: tall, width: w } = layout()
       takenAt = y
       going = to
@@ -495,7 +499,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     },
     edge() {
       catchUp()
-      bar.go()
+      outOfWay()
       stack.touchEdge()
       number.textContent = String(lastOf(now()) + 1)
       number.hidden = false
@@ -525,20 +529,23 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
       wake()
     },
     turn(to) {
-      bar.go()
+      outOfWay()
       turn(to)
     },
     twice(x, y) {
       closer.twice(x * dots, y * dots)
       wake()
     },
-    bar: () => bar?.toggle()
+    bar() {
+      bar?.toggle()
+      stir.settle()
+    }
   })
 
   // --- The bar ----------------------------------------------------------------------------------------------
   const makeBar = () => createBar({
     words, language, pages: volume.pages, rtl: way < 0, barred, menu, beside, music, mode, title: `${volume.series}${volume.number === null ? '' : ` · ${volume.number}`}`,
-    go: goTo, close: shut, reads: readTo, gone: settled,
+    go: goTo, close: shut, reads: readTo, gone() { stir.settle(); settled() },
     zoom() {
       bar.go()
       nearer()
@@ -560,6 +567,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
     if (e.button || first) return
     try { canvas.setPointerCapture(e.pointerId) } catch { /* it is already up */ }
     paper.ready()
+    mouse = e.pointerType === 'mouse'
     hand.down(touch(e))
   })
   // It comes once for each picture, with the last place: when pictures are late, a quick finger would seem slow, or the other
@@ -567,6 +575,14 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   on(canvas, 'pointermove', (e) => {
     const all = e.getCoalescedEvents?.() ?? []
     for (const each of all.length ? all : [e]) hand.move(touch(each))
+  })
+  // The mouse brings the bar, as it brings what is over the shelf. One that has hold of a page moves the page.
+  const stir = createStir()
+  on(root, 'pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || first) return
+    const moved = stir.moved(e.clientX, e.clientY)
+    if (e.buttons) stir.settle()
+    else if (moved) bar.come(true)
   })
   on(canvas, 'pointerup', (e) => hand.up(touch(e)))
   on(canvas, 'pointercancel', (e) => hand.cancel(e.pointerId))
@@ -621,7 +637,7 @@ export function openReader({ into, volume, picture, worker, left = () => {}, clo
   }
   function back() {
     if (first) shut()
-    else if (bar.shown()) bar.go()
+    else if (bar.shown() && !bar.passing()) bar.go()
     else if (closer.closer()) {
       closer.back()
       wake()
@@ -823,7 +839,7 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   const line = document.createElement('div')
   line.className = 'reader-line'
   const others = besideButtons(beside, words)
-  line.append(signButton('back', words.close, close, 'reader-back'), ...others.before, place, look, ...(song ? [song.button] : []), nearer, ...others.after)
+  line.append(signButton('back', words.close, close, 'reader-back'), ...others.before, ...others.after, place, look, nearer, ...(song ? [song.button] : []))
   if (menu) {
     line.append(signButton('menu', words.menu, menu, 'reader-menu'))
   }
@@ -833,6 +849,8 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
   root.append(head, tastes, line)
 
   let [shown, at] = [false, 0]
+  /** The mouse brought it, and nobody asked for it: going back is not about it. */
+  let passing = false
   function show() {
     place.value = String(at)
     filled(place)
@@ -869,7 +887,10 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     /** They were changed from outside it. */
     tastes: its.tell,
     sing: () => song?.sing(),
-    come() {
+    passing: () => passing && tastes.hidden,
+    /** @param {boolean} [byMouse] only because the mouse moved */
+    come(byMouse = false) {
+      if (!shown || !byMouse) passing = byMouse
       set(true)
       stay()
     },
@@ -877,7 +898,9 @@ function createBar({ words, language, pages, rtl, music, mode, title, go, close,
     stay: () => { if (shown) stay() },
     /** @param {boolean} [byKey] then its first button has the focus */
     toggle(byKey = false) {
-      set(!shown)
+      // A key asks for the one that the mouse only brought.
+      if (!(byKey && passing)) set(!shown)
+      passing = false
       if (!shown) return
       stay()
       if (byKey) (song?.button ?? look).focus()

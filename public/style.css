@@ -84,7 +84,8 @@ body.controller-connected #disc-pad-hint:not([hidden]) { display: block; }
 #close-up.bar > a { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; background: rgb(var(--panel) / 0.9); }
 .bar button { padding: 0; min-width: 2.75em; height: 2.75em; display: grid; place-items: center; font-weight: 540; }
 .bar [hidden], .bar:not(.of-disc, .of-left) #bar-moves, .bar:not(.of-disc) #words, .bar:not(.of-disc, .of-volume, .of-left) :is(#bar-head, #place), .bar.of-left :is(#place, #before, #after, #row-menu) { display: none; }
-.bar.of-volume { grid: "back head head head head menu" auto "back before place words after menu" auto / auto auto 1fr auto auto auto; }
+/* Of a volume: those beside it together, and by itself, before the menu, the music. */
+.bar.of-volume:where(:has(#volume-play:not([hidden]))) { grid: "back head head head head menu" auto "back moves place words music menu" auto / auto auto 1fr auto auto auto; }
 /* What was left halfway is one row over the views, which stay, and no wider than they are: where back is, a cross that forgets
    it, then the song, the second it was left at, and play. */
 #close-up.bar.of-left:not([hidden]) { display: flex; bottom: calc(var(--bar-low) + var(--over-views)); width: max-content; max-width: var(--foot-wide, var(--bar-wide)); min-height: 0; padding: 4px; column-gap: 8px; border-radius: var(--pill); }
@@ -108,20 +109,18 @@ body:not(.reading):has(#close-up.of-left:not([hidden])) > :is(#note, #waits) { b
 #loudness .loud-line { width: 9em; height: 4px; border-radius: var(--pill); background: linear-gradient(90deg, var(--cream) var(--part, 0%), rgb(var(--ink) / 0.24) var(--part, 0%)); }
 #loudness .time { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { #loudness { transition: none; } }
-#volume-before { grid-area: before; }
-#volume-after { grid-area: after; }
-@media (pointer: fine) and (min-width: 601px) { .bar.of-volume #volume-before[hidden] ~ #place { margin-left: -1em; width: calc(100% + 1em); } }
+#volume-play { grid-area: music; }
+@media (pointer: fine) and (min-width: 601px) { .bar.of-volume #bar-volumes:not(:has(:not([hidden]))) ~ #place { margin-left: -1em; width: calc(100% + 1em); } }
 .bar svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .bar .solid-icon { fill: currentColor; }
 .bar :disabled, .bar [aria-disabled="true"] { opacity: 0.45; cursor: default; }
 #back { grid-area: back; }
-.bar :is(#back, #row-menu) { background: rgb(var(--ink) / 0.1); }
 #row-menu { grid-area: menu; }
 #bar-head { grid-area: head; display: flex; align-items: center; gap: 0.75em; min-width: 0; margin: 0; line-height: 1.5; }
 #bar-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 540; color: var(--cream); }
 :is(#bar-quality, #bar-time) { flex: none; font-size: 0.875em; font-variant-numeric: tabular-nums; color: var(--cream); }
 #bar-quality { padding: 0 0.5em; border-radius: var(--key); box-shadow: inset 0 0 0 1px currentColor; }
-#bar-moves { grid-area: moves; display: flex; }
+:is(#bar-moves, #bar-volumes) { grid-area: moves; display: flex; }
 #place { grid-area: place; width: 100%; height: max(2.75em, var(--hit)); }
 /* How far a volume is read is told, and not moved. */
 .bar.of-volume #place { opacity: 1; pointer-events: none; }
@@ -185,7 +184,7 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 /* Under a finger, or thrown by one, they go with it at once. */
 #lyrics.held :is(div, p) { transition: none; }
 #lyrics p.seek-line { cursor: pointer; }
-#lyrics p.seek-line:hover { color: var(--bright); text-shadow: 0 0 0.2em rgb(var(--pure) / 0.4); }
+#lyrics p.seek-line:hover { color: var(--bright); }
 #lyrics p.seek-line:focus { outline: 2px solid var(--cream); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { #lyrics :is(div, p) { transition: none !important; } }
 /* It is where it was until it is gone, open or not: the browser would move one that closes. */
@@ -344,8 +343,10 @@ body.glass [data-glazed] { --glass: none; }
 body.glass :is(#views, #media, #close-up, #fresh, #loudness:not([popover])) { --ash: var(--cream); text-shadow: 0 0 0.1em rgb(var(--halo) / 0.85), 0 0 0.25em rgb(var(--halo) / 0.9); }
 body.glass button { text-shadow: inherit; }
 body.glass :is(#more, #search-button, #help-button, #surprise, #close-up) svg { filter: drop-shadow(0 0 0.12em rgb(var(--halo) / 0.8)); }
-#views, #media, .bar, #fresh, #more, #search-button, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
+#views, #media, .bar, .bar:not(.of-left) > :is(#back, #row-menu), #fresh, #more, #search-button, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
+/* The bar is solid, and the two at its ends are the glass of the buttons over the shelf, set in it: src/glass.js. */
 .bar { border-radius: var(--sheet); }
+.bar > :is(#back, #row-menu):not([data-glazed]) { --glass: var(--page); }
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
 dialog, #note, #tutorial, #waits, #hint { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #search-button, #help-button, #surprise, :is(#menu, #search-panel) .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
@@ -880,9 +881,8 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   /* Upright there is no room for all of it in a line: how far the song is goes over what is pressed. */
   :root { --tall: 124px; --bar-wide: calc(100vw - var(--pad-left) - var(--pad-right) - 8px); }
   .bar { padding: 12px 8px; column-gap: 8px; grid: "head head head head" auto "place place place place" auto "back moves words menu" auto / auto 1fr auto auto; }
-  .bar.of-volume { grid: "head head head head head" auto "place place place place place" auto "back before words after menu" auto / auto 1fr auto 1fr auto; }
-  #volume-before { justify-self: end; }
-  #volume-after { justify-self: start; }
+  .bar.of-volume { grid: "head head head head head" auto "place place place place place" auto "back moves words music menu" auto / auto auto 1fr auto auto; }
+  .bar #read { justify-self: center; }
   #bar-head, #place { margin-inline: 16px; }
   #place { width: auto; }
   #bar-moves { justify-content: center; }
@@ -926,7 +926,7 @@ body:has(#media:not([hidden])) #tutorial { top: calc(var(--from-top) + 3.6em); }
   .bar { padding: 4px 8px; grid: "back moves head place words menu" auto / auto auto fit-content(42%) minmax(80px, 1fr) auto auto; }
   #bar-moves button { min-width: 44px; }
   .bar :is(#words, #read) { padding-inline: 8px; }
-  .bar.of-volume { grid: "back head before place words after menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto auto; }
+  .bar.of-volume { grid: "back head moves place words music menu" auto / auto minmax(0, 1fr) auto minmax(80px, 1fr) auto auto auto; }
   /* Landscape phone: side-docked sheet so vertical space stays usable. */
   #hint { bottom: calc(var(--safe-bottom) + 2px); font-size: 14px; }
   #tutorial { top: var(--from-top); left: var(--pad-left); right: auto; width: min(340px, calc(100vw - var(--pad-left) - var(--pad-right) - 124px)); }

@@ -5,6 +5,7 @@ const SIGNS = { play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13' }
 export function createPlayButton(music, words) {
   const button = document.createElement('button')
   button.type = 'button'
+  button.className = 'reader-music'
   button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg>'
   const path = /** @type {SVGPathElement} */ (button.querySelector('path'))
   // Only what it says changes, and never the drawing itself: a finger may be on it, and one taken away under it is no press.

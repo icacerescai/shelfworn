@@ -41,13 +41,13 @@ export async function unplugPad(page) {
   await page.waitForFunction((read) => /** @type {any} */ (window).padPolls > read, { timeout: 30000 }, read)
 }
 
-/** Presses a button, or pushes a stick along one axis, for one reading. @param {import('puppeteer-core').Page} page @param {'button' | 'axis'} kind @param {number} index @param {number} [value] */
+/** Presses a button, or pushes a stick along one axis, or along two that follow each other, for one reading. @param {import('puppeteer-core').Page} page @param {'button' | 'axis'} kind @param {number} index @param {number | number[]} [value] */
 export async function pulsePad(page, kind, index, value = 1) {
   await page.evaluate((k, i, v) => {
     const w = /** @type {any} */ (window)
     w.pulsePoll = 0
     if (k === 'button') w.fakePad.buttons[i].pressed = Boolean(v)
-    else w.fakePad.axes[i] = v
+    else [v].flat().forEach((one, n) => { w.fakePad.axes[i + n] = one })
     w.padPulse = true
   }, kind, index, value)
   await page.waitForFunction(() => {

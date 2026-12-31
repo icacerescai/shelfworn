@@ -610,12 +610,12 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
   }
   const songKey = (/** @type {ReturnType<typeof askOf>} */ ask) => JSON.stringify([ask.artist, ask.title, ask.album, Math.round(ask.seconds)].map((x) => String(x).toLowerCase()))
   const songFile = (/** @type {ReturnType<typeof askOf>} */ ask) => join(SUNG, `${createHash('sha1').update(songKey(ask)).digest('hex')}.json`)
-  /** The words kept of a song; null, nobody had them; undefined, they are still to be asked for. @param {string} file @returns {Promise<import('./lyrics.mjs').Lyrics | null | undefined>} */
+  /** The words kept of a song; null, nobody had them; undefined, they are still to be asked for. `owed`: they have no times, and nobody asked whether another copy has. @param {string} file @returns {Promise<{ song: import('./lyrics.mjs').Lyrics | null | undefined, owed: boolean }>} */
   async function keptSong(file) {
     const was = await loadOr(file)
     const kept = was?.found
-    if (Array.isArray(kept?.lines) && kept.lines.every((/** @type {unknown} */ l) => typeof l === 'string') && (kept.times === null || (Array.isArray(kept.times) && kept.times.length === kept.lines.length && kept.times.every(Number.isFinite)))) return { lines: kept.lines, times: kept.times }
-    return was && Date.now() - Number(was.asked) < AGAIN ? null : undefined
+    if (Array.isArray(kept?.lines) && kept.lines.every((/** @type {unknown} */ l) => typeof l === 'string') && (kept.times === null || (Array.isArray(kept.times) && kept.times.length === kept.lines.length && kept.times.every(Number.isFinite)))) return { song: { lines: kept.lines, times: kept.times }, owed: !kept.times && !was.looked }
+    return { song: was && Date.now() - Number(was.asked) < AGAIN ? null : undefined, owed: false }
   }
   /** The songs being asked for now, by where they will be kept: nobody asks twice. @type {Map<string, Promise<import('./lyrics.mjs').Lyrics | null>>} */
   const singing = new Map()
@@ -626,7 +626,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
       if (!online || signal.aborted) throw new Away('cancelled')
       const found = got && bestOf([...(got.synced ? [{ text: got.synced }] : []), ...(got.plain ? [{ text: got.plain }] : [])])
       await mkdir(SUNG, { recursive: true })
-      await save(file, { asked: Date.now(), found })
+      await save(file, { asked: Date.now(), found, looked: !got?.owed })
       return found
     })().finally(() => singing.delete(file))
     singing.set(file, asking)
@@ -643,17 +643,17 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
     const ask = askOf(track, [...discs.values()].find((d) => d.tracks.includes(track)))
     if (!source || !askable(ask)) return null
     const file = songFile(ask)
-    const kept = await keptSong(file)
+    const { song: kept, owed } = await keptSong(file)
     if (!online || signal.aborted) return null
-    if (kept !== undefined) return kept
-    if (Date.now() < quiet) return null
+    if (kept !== undefined && !owed) return kept
+    if (Date.now() < quiet) return kept ?? null
     try {
-      return await askSong(ask, file, signal)
+      return await askSong(ask, file, signal) ?? kept ?? null
     } catch (error) {
       if (!online || signal.aborted) return null
       if (!(error instanceof Away)) console.error(error)
       quiet = Date.now() + 30000 // without internet nobody is asked for a while
-      return null
+      return kept ?? null
     }
   }
 
@@ -881,7 +881,7 @@ export async function openLibrary({ data = dataFolder(), before, scan = scanFold
         for (const { track, ask } of songsOf(disc)) {
           halt(signal)
           const file = songFile(ask)
-          const kept = await keptSong(file)
+          const { song: kept } = await keptSong(file)
           if (kept !== undefined) {
             missing ||= !kept
             continue

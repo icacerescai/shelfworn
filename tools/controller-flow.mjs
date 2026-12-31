@@ -103,9 +103,10 @@ try {
         await axes(x, y)
         await readPad(page)
       }
+      // One reading: held while this machine stalls, a push to the side goes on until the case is nearly on edge, and there it is
+      // not let down behind the bar (keepClear, in src/main.js), so that the next push, up, did nothing.
       const push = async (/** @type {number} */ x, /** @type {number} */ y) => {
-        await hold(x, y)
-        await hold(0, 0)
+        await pulsePad(page, 'axis', 2, [x, y])
         return pose()
       }
       const loud = await level()

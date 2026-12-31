@@ -325,8 +325,8 @@ async function everywhere(where) {
         const spanish = language === 'es'
         const [{ names, ...room }, book] = [got, kind !== 'a comic']
         assert.deepEqual(names.map((name) => name.split('. ')[0]), [
-          spanish ? 'Cerrar' : 'Close', ...(book ? [spanish ? 'Capítulos' : 'Chapters'] : []), spanish ? 'Opciones de lectura' : 'Reading options',
-          spanish ? 'Pausar la música' : 'Pause the music', ...(book ? [] : [spanish ? 'Tomo siguiente' : 'Next volume']), spanish ? 'Menú' : 'Menu'
+          spanish ? 'Cerrar' : 'Close', ...(book ? [] : [spanish ? 'Tomo siguiente' : 'Next volume']), ...(book ? [spanish ? 'Capítulos' : 'Chapters'] : []), spanish ? 'Opciones de lectura' : 'Reading options',
+          spanish ? 'Pausar la música' : 'Pause the music', spanish ? 'Menú' : 'Menu'
         ], `${where}, ${kind}: what the bar has in ${language}`)
         assert.deepEqual(room, { rows: 2, out: [] }, `${where}, ${kind}: the bar at ${across} px in ${language}`)
       }
@@ -358,7 +358,7 @@ async function everywhere(where) {
       })
       await wait(300)
       await page.screenshot({ path: `${shots}/${where}-options-${kind.replaceAll(' ', '-')}.png` })
-      assert.deepEqual(got, { margins: [24], at: kind === 'a comic' ? 2 : 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
+      assert.deepEqual(got, { margins: [24], at: 3, hint: 'Reading options', sign: kind === 'a comic' ? 'svg' : 'Aa', title: 'Reading options', lines: ['Warm light', 'Paper sound'], inside: true }, `${where}, ${kind}: the reading options`)
       // A choice is left with the focus on it: with the keys the next one is beside it.
       if (kind !== 'a comic') assert.equal(await page.evaluate(() => { const b = /** @type {HTMLElement} */ (document.querySelector('.reader-opt [aria-pressed=false]')); b.focus(); b.click(); return document.activeElement === b && b.ariaPressed === 'true' }), true, `${where}, ${kind}: a choice loses the focus`)
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.reader-line > [aria-label="Reading options"]')).click())
