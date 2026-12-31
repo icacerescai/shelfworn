@@ -144,8 +144,9 @@ body dialog:not(#menu) > #note[popover] { bottom: var(--low); }
 #note:not(.on) #note-act { visibility: hidden; }
 #note:not(.on) #note-close { visibility: hidden; }
 #note-close svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
-#hint { position: fixed; left: 50%; bottom: 3vh; translate: -50% 0; margin: 0; white-space: nowrap; font: 400 14px / 1.3 var(--letters); color: var(--cream); text-shadow: 0 0 0.3em rgb(var(--halo) / 0.9), 0 0 0.8em rgb(var(--halo) / 0.9); opacity: 0; transition: opacity 0.4s; pointer-events: none; }
-:is(.quiet, .covered:has(#back.aside)):not(:has(dialog[open])) #hint { opacity: 0.8; }
+/* It lies over whatever cover is at the foot: it has the ground of the notices. */
+#hint { position: fixed; left: 50%; bottom: 3vh; translate: -50% 0; margin: 0; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 0.5em 1em; font: 400 14px / 1.3 var(--letters); text-align: center; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+:is(.quiet, .covered:has(#back.aside)):not(:has(dialog[open])) #hint { opacity: 1; }
 #guides { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 500 2.2rem / 1 var(--letters); letter-spacing: 0.04em; color: var(--cream); }
 #guides span { position: absolute; left: 0; top: 0; padding: 0.3em; white-space: nowrap; opacity: 0; transition: opacity var(--comes); transform-origin: 0 0; }
 #guides span.on { opacity: 1; pointer-events: auto; cursor: pointer; }
@@ -270,7 +271,7 @@ body.glass :is(#more, #help-button, #surprise, #close-up) svg { filter: drop-sha
 #views, #media, .bar, #fresh, #more, #help-button, #surprise { border-radius: var(--pill); background: var(--glass); box-shadow: var(--edge); }
 .bar { border-radius: var(--sheet); }
 /* What is read or asked is one solid surface, the same everywhere: nothing behind it is seen through. */
-dialog, #note, #tutorial, #waits { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
+dialog, #note, #tutorial, #waits, #hint { --ash: var(--ash-flat); color: var(--cream); background: var(--flat); border-radius: var(--sheet); box-shadow: var(--edge), 0 12px 32px rgb(var(--shade) / calc(0.32 * var(--deep))); }
 :is(#views button, #media button, #close-up button, #fresh, #more, #help-button, #surprise, #menu .choice button, #menu :is(.row-action, .chip) span) { color: var(--cream); transition: opacity var(--comes), visibility var(--comes), color 0.18s, background-color var(--comes), width var(--comes) var(--slide), padding var(--comes) var(--slide), margin var(--comes) var(--slide), display var(--comes) allow-discrete; }
 /* And what is over the shelf goes as fast as the bars beside it. */
 body :is(#fresh, #more, #help-button, #surprise)[hidden] { transition-duration: var(--goes); }

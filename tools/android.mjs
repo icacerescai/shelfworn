@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { UPRIGHT } from '../src/layouts.js'
+import { WORDS } from '../src/words.js'
 import { aroundDisc, discNow } from './hand.mjs'
 import { startTurn } from './android-turn.mjs'
 import { FOLDER, INSETS, openPhone } from './made-phone.mjs'
@@ -113,6 +114,26 @@ try {
   assert.match(told.says ?? '', /bottom edge/, 'the first time nothing says how to bring the controls')
   assert.ok(told.inside && told.low >= INSETS.bottom, 'the line is under the bars')
   await shot('hint')
+  // It lies over the covers: it has the ground of a notice, and all of it is in sight on the narrowest telephone, in the longer of its words.
+  const screen = /** @type {import('puppeteer-core').Viewport} */ (page.viewport())
+  await page.setViewport({ ...screen, width: 320 })
+  await wait(700)
+  const narrow = await page.evaluate((longer) => {
+    const e = /** @type {HTMLElement} */ (document.getElementById('hint'))
+    const was = e.textContent
+    e.textContent = longer
+    const { backgroundColor, opacity } = getComputedStyle(e)
+    const r = e.getBoundingClientRect()
+    e.textContent = was
+    // A colour with no fourth number covers all that is under it.
+    const covers = Number(backgroundColor.match(/[\d.]+/g)?.[3] ?? 1)
+    return { covers, opacity: Number(opacity), whole: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }
+  }, WORDS.es.bring_controls)
+  assert.ok(narrow.covers >= 0.9 && narrow.opacity > 0.95, `the line has no ground to be read on: ${JSON.stringify(narrow)}`)
+  assert.ok(narrow.whole, 'the line does not fit 320 pixels')
+  await shot('hint-narrow')
+  await page.setViewport(screen)
+  await wait(700)
   // A case under the finger, as there may be.
   const low = await page.evaluate(() => {
     const { cds } = /** @type {any} */ (window)
