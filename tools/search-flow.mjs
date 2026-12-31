@@ -83,7 +83,9 @@ for (const phone of [false, true]) {
         await new Promise((resolve) => requestAnimationFrame(resolve))
         times.push(performance.now() - start)
       }
-      panel.close(); opener.remove(); panel.remove()
+      panel.close()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      opener.remove(); panel.remove()
       times.sort((a, b) => a - b)
       return { median: times[6], slowest: times.at(-1) }
     })

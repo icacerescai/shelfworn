@@ -46,7 +46,7 @@ export function createSearch(opener, panel, page) {
   const sorted = new Map()
   /** @type {Map<string, { title: string }[]>} */
   const tracksKept = new Map()
-  let limit = 100
+  let limit = 30
   let loading = false
   let failed = false
   let generation = 0
@@ -114,11 +114,11 @@ export function createSearch(opener, panel, page) {
     more.hidden = found.length <= limit
     status.textContent = loading ? words().search_loading : failed ? words().search_failed : found.length ? '' : words().search_empty
   }
-  const update = () => { limit = 100; draw() }
+  const update = () => { limit = 30; draw() }
   input.addEventListener('input', update)
   medium.addEventListener('change', () => { refreshOrders(); update() })
   order.addEventListener('change', update)
-  more.addEventListener('click', () => { limit += 100; draw() })
+  more.addEventListener('click', () => { limit += 30; draw() })
   close.addEventListener('click', () => panel.close())
   panel.addEventListener('click', (event) => { if (event.target === panel) { const r = panel.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) panel.close() } })
   panel.addEventListener('close', () => { generation++; opener.focus() })
