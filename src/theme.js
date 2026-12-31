@@ -3,8 +3,9 @@
 
 /** @typedef {'system' | 'light' | 'dark'} Theme */
 export const THEMES = /** @type {const} */ (['system', 'light', 'dark'])
-/** The ground of the page by night; and by day old white plastic, panels, lines, ink and the second ink: those of style.css, for what is drawn. */
-export const NIGHT = '#15111a', CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#4d4146'
+/** Ash by night: the ground of the page, panels and lines; and by day old white plastic, panels, lines, ink and the second ink: those of style.css, for what is drawn. */
+export const NIGHT = '#3b3435', BOARD = '#4a4242', SEAM = '#7e7272'
+export const CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#4d4146'
 
 /** For who never chose: dark, as it always was, unless the page says light (`data-usual`, as the site does). @type {Theme} */
 const usual = typeof document !== 'undefined' && document.documentElement?.dataset?.usual === 'light' ? 'light' : 'dark'

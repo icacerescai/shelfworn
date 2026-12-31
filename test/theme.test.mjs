@@ -49,7 +49,7 @@ test('the ground of each theme comes out of the last pass as it is written', asy
   assert.match(shaders, /0\.75 \+ 0\.25 \*/)
   const page = (/** @type {number} */ v) => 1.055 * (v > 0.75 ? 0.75 + 0.25 * (1 - Math.exp(-(v - 0.75) * 2.2)) : v) ** (1 / 2.4) - 0.055
   const out = (/** @type {string} */ css) => lit(css).map((v) => Math.round(page(v) * 255))
-  assert.deepEqual([out(CREAM), out(NIGHT)], [[230, 214, 171], [21, 17, 26]])
+  assert.deepEqual([out(CREAM), out(NIGHT)], [[230, 214, 171], [59, 52, 53]])
 })
 
 test('whoever paints the ground of the page paints the same one', async () => {

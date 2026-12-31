@@ -2,7 +2,7 @@
    whichever the reader chose. */
 @import 'reader.css';
 /* theme */
-.text-reader { --text-under: var(--shade); --text-deep: var(--deep); }
+.text-reader { --text-under: var(--shade); --text-deep: min(var(--deep), 0.55); } /* by night no deeper than by day: on ash it is a stain */
 /* end of theme */
 /* Tactile open-book paginated text reader (EPUB, MOBI, AZW3, FB2).
    Shares Shelfworn's warm paper, grain, center fold, stacked page edges, lamp falloff, and night paper,
@@ -154,7 +154,7 @@
 }
 .text-reader.dark .text-reader-lamp {
   background:
-    radial-gradient(ellipse 92% 78% at 50% 34%, rgba(255, 230, 190, 0.045) 0%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.36) 100%);
+    radial-gradient(ellipse 92% 78% at 50% 34%, rgba(255, 230, 190, 0.045) 0%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.14) 100%);
 }
 
 /* Center spine fold & page curvature shadow on two-page spreads (and subtle left fold on single-page phone view) */
@@ -327,7 +327,7 @@
   text-underline-offset: 0.18em;
 }
 .text-reader.dark .text-reader-flow a[data-book-href] {
-  color: #d9b072;
+  color: #e6c48c;
 }
 .text-reader-flow sup {
   font-size: 0.72em;
@@ -431,8 +431,13 @@
   }
 }
 
+/* What is fainter on light paper is less so on this one: with its lamp all the way up it still has 4.5 to 1. */
+.text-reader.dark :is(.text-reader-foot, .text-reader-flow figcaption, .text-reader-flow blockquote) {
+  opacity: 0.92;
+}
 /* Round paper that is dark, it is dark. */
 .text-reader.dark {
+  --text-under: 0 0 0;
   background-color: var(--text-night);
 }
 
