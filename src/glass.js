@@ -85,6 +85,16 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
   /** The hand turns the light on it a little. */
   const lean = { x: 0, y: 0, toX: 0, toY: 0 }
   let last = 0
+  /** Those with their glass under them, whole, in the picture. The others have a ground of their own to be read on (style.css). @type {Set<Element>} */
+  let glazed = new Set()
+  /** @param {{ e: Element, settled: boolean }[]} [pieces] the ones in this picture */
+  function glaze(pieces = []) {
+    // One that is coming or going is ahead of its glass, which is only as far as the last picture left it.
+    const now = new Set(pieces.filter((p) => p.settled).map((p) => p.e))
+    for (const e of glazed) if (!now.has(e)) e.removeAttribute('data-glazed')
+    for (const e of now) if (!glazed.has(e)) e.setAttribute('data-glazed', '')
+    glazed = now
+  }
 
   /** @returns {Copy} */
   function copy() {
@@ -113,7 +123,10 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     return { program, at: Object.fromEntries(['uNear', 'uSize', 'uBox', 'uShape', 'uLean'].map((name) => [name, gl.getUniformLocation(program, name)])), none: gl.createVertexArray(), ...copies() }
   }
   // The card was taken away: with it, all that was made.
-  renderer.domElement.addEventListener('webglcontextlost', () => (made = null))
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    made = null
+    glaze()
+  })
   onTheme(() => {
     if (made) {
       gl.deleteProgram(made.program)
@@ -163,14 +176,16 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
   /** The pieces that are seen now, in the picture's pixels. */
   function measure() {
     const k = gl.drawingBufferWidth / innerWidth
+    const fading = (/** @type {Element} */ e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.transitionProperty === 'opacity' && a.playState === 'running')
     const pieces = [...document.querySelectorAll(PIECES)].flatMap((e) => {
       const r = e.classList.contains('word') ? null : e.getBoundingClientRect()
       if (!r?.width) return []
       const { opacity, visibility, borderTopLeftRadius } = getComputedStyle(e)
-      const there = (visibility === 'hidden' ? 0 : Number(opacity)) * (e.parentElement?.id === 'close-up' ? Number(getComputedStyle(e.parentElement).opacity) : 1)
+      const within = e.parentElement?.id === 'close-up' ? e.parentElement : null
+      const there = (visibility === 'hidden' ? 0 : Number(opacity)) * (within ? Number(getComputedStyle(within).opacity) : 1)
       if (there < 0.004) return []
       const [w, h] = [(r.width / 2) * k, (r.height / 2) * k]
-      return { x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE[isLight() ? 'light' : 'dark'] }
+      return { e, settled: !fading(e) && !(within && fading(within)), x: r.left * k + w, y: gl.drawingBufferHeight - r.top * k - h, w, h, there, round: Math.min(parseFloat(borderTopLeftRadius) * k || 0, w, h), deep: Math.min(w, h, DEEP * k), smoke: SMOKE[isLight() ? 'light' : 'dark'] }
     })
     // So slow that the first picture comes after all that time, they have not begun to go: it is they who say when they are done.
     const going = [...document.querySelectorAll(`${PIECES}, #close-up`)].some((e) => e.getAnimations().some((a) => 'transitionProperty' in a && a.playState === 'running'))
@@ -182,12 +197,18 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     const now = performance.now()
     const near = 1 - Math.exp(-Math.min(0.05, (now - last) / 1000) * 9)
     last = now
-    if (gl.isContextLost() || hidden()) return 0
+    if (gl.isContextLost() || hidden()) {
+      glaze()
+      return 0
+    }
     Object.assign(lean, { x: lean.x + (lean.toX - lean.x) * near, y: lean.y + (lean.toY - lean.y) * near })
     const [width, height] = [gl.drawingBufferWidth, gl.drawingBufferHeight]
     if (coming() || !placed || made?.width !== width || made.height !== height) placed = measure()
     const { pieces } = placed
-    if (!pieces.length) return 0
+    if (!pieces.length) {
+      glaze()
+      return 0
+    }
     made ??= make()
     if (made.width !== width || made.height !== height) {
       if (made.near) {
@@ -231,6 +252,7 @@ export function createGlass(renderer, wake, { clear = false } = {}) {
     }
     gl.disable(gl.SCISSOR_TEST)
     renderer.resetState()
+    glaze(pieces)
     return pieces.length
   }
   const turning = () => Math.abs(lean.toX - lean.x) + Math.abs(lean.toY - lean.y) > 0.002

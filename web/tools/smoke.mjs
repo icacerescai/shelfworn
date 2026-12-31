@@ -3,6 +3,7 @@
 // --flat: only the page of a browser without 3D.
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
+import { grounds } from './grounds.mjs'
 import { visit } from './visit.mjs'
 
 let failures = 0
@@ -33,6 +34,26 @@ if (!process.argv.includes('--flat')) for (const path of ['/', '/es/']) for (con
       settings.close()
       return hidden
     }), true, 'Settings offers a guide that is not here')
+    await grounds(v)
+    // The other language stands before the menu and the rest, and with those away, as on a page, where the menu was.
+    const corner = await v.page.$eval('#more', (e) => e.getBoundingClientRect().right)
+    const inCorner = (/** @type {boolean} */ there) => v.page.waitForFunction((corner, there) => (Math.abs(/** @type {HTMLElement} */ (document.querySelector('#other')).getBoundingClientRect().right - corner) < 2) === there, { timeout: 60000 }, corner, there)
+    await inCorner(false)
+    await v.page.$eval('[data-tab=support]', (e) => /** @type {HTMLElement} */ (e).click())
+    await inCorner(true)
+    await v.page.$eval('[data-tab=collection]', (e) => /** @type {HTMLElement} */ (e).click())
+    await inCorner(false)
+    await v.page.waitForFunction(() => { const { state } = /** @type {any} */ (window).cds; return !state.chosen && !state.then && !state.back.length }, { timeout: 120000 })
+    // Light and dark are one press away, in the app's menu. The site comes light, where an empty picture would not show.
+    const light = () => v.page.evaluate(() => document.documentElement.dataset.theme === 'light')
+    assert.equal(await light(), true, 'the site does not come light')
+    await v.page.$eval('#more', (e) => /** @type {HTMLElement} */ (e).click()) // the app may have put its buttons away by now, as nothing moves
+    await v.page.waitForSelector('#menu[open] .look-btn', { visible: true, timeout: 30000 })
+    await v.page.click('#menu .look-btn')
+    assert.equal(await light(), false, 'the button of the menu does not turn the light off')
+    await v.page.keyboard.press('Escape')
+    await v.page.waitForSelector('#menu:not([open])', { timeout: 30000 })
+    await v.wait(1500)
     // Look at the collection area, excluding navigation: a visible canvas alone could still be black.
     const screenshot = await v.page.screenshot({ type: 'png' })
     const { width = 0, height = 0 } = await sharp(screenshot).metadata()

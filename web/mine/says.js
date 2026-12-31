@@ -2,7 +2,7 @@
 /** @typedef {'en' | 'es'} Language */
 const en = {
   title: 'Your own shelf',
-  lead: 'Pick a folder with your music, comics or books.',
+  lead: 'Pick a folder with your music (FLAC, MP3), comics and manga (CBZ, CBR) or books (EPUB, PDF).',
   choose: 'Choose a folder', drop: 'or drop it here', drop_now: 'Drop it here',
   many: 'Choose the files you want on the shelf.',
   looking: 'Looking through the folder: {n} files', reading: 'Reading {read} of {total}',
@@ -32,31 +32,31 @@ const en = {
 /** @type {typeof en} */
 const es = {
   title: 'Tu propio estante',
-  lead: 'Elegí una carpeta con tu música, cómics o libros.',
-  choose: 'Elegir una carpeta', drop: 'o soltala acá', drop_now: 'Soltala acá',
-  many: 'Elegí los archivos que quieras en el estante.',
+  lead: 'Elige una carpeta con tu música (FLAC, MP3), cómics y manga (CBZ, CBR) o libros (EPUB, PDF).',
+  choose: 'Elegir una carpeta', drop: 'o suéltala aquí', drop_now: 'Suéltala aquí',
+  many: 'Elige los archivos que quieras en el estante.',
   looking: 'Mirando la carpeta: {n} archivos', reading: 'Leyendo {read} de {total}',
   other: 'Elegir otra carpeta',
   none: 'En “{folder}” no hay archivos de música, cómics ni libros.',
   unread: 'No se pudo abrir ningún archivo de “{folder}”. Pueden estar protegidos, dañados o todavía en la nube.',
-  unchosen: 'Si el navegador no aceptó tu carpeta, elegí una que esté adentro.',
-  denied: 'El navegador no dejó leer la carpeta. Probá otra vez y elegí “Permitir”.',
-  gone: 'La carpeta no está. Si está en un disco externo, conectalo y probá otra vez.',
+  unchosen: 'Si el navegador no aceptó tu carpeta, elige una que esté dentro.',
+  denied: 'El navegador no dejó leer la carpeta. Prueba otra vez y elige “Permitir”.',
+  gone: 'La carpeta no está. Si está en un disco externo, conéctalo y prueba otra vez.',
   back: 'Tu estante', back_says: '{n} cosas de {folders}',
-  open: 'Abrir mi estante', again: 'Elegir {folders} otra vez', again_says: 'Elegí la misma carpeta para seguir donde estabas.',
-  twice: 'Tu estante está abierto en otra pestaña. Cerrala y recargá esta página.',
-  failed: 'El estante no se pudo abrir. Recargá la página para probar otra vez.',
-  script: 'Activá JavaScript para abrir tu estante.',
-  cannot: 'Este navegador no puede abrir tu estante. Probá con un Chrome, Edge o Firefox reciente.',
-  flat: 'Este navegador no puede dibujar el estante 3D. Activá la aceleración por hardware en su configuración, o probá con otro.',
-  unkept: 'El estante no se puede abrir en esta ventana. Probá en una que no sea privada.',
-  made: 'Probá un estante de muestra', other_language: 'English', privacy: 'Privacidad',
+  open: 'Abrir mi estante', again: 'Elegir {folders} otra vez', again_says: 'Elige la misma carpeta para seguir donde estabas.',
+  twice: 'Tu estante está abierto en otra pestaña. Ciérrala y recarga esta página.',
+  failed: 'El estante no se pudo abrir. Recarga la página para probar otra vez.',
+  script: 'Activa JavaScript para abrir tu estante.',
+  cannot: 'Este navegador no puede abrir tu estante. Prueba con un Chrome, Edge o Firefox reciente.',
+  flat: 'Este navegador no puede dibujar el estante 3D. Activa la aceleración por hardware en su configuración, o prueba con otro.',
+  unkept: 'El estante no se puede abrir en esta ventana. Prueba en una que no sea privada.',
+  made: 'Prueba un estante de muestra', other_language: 'English', privacy: 'Privacidad',
   forget: 'Olvidar este estante', forget_says: 'Borra este estante del navegador, no tus archivos.',
   app_windows: 'Shelfworn para Windows', app_android: 'Shelfworn para Android',
   app: {
     closed: 'el navegador no deja leer su carpeta',
     format: 'este navegador no puede reproducir {format}',
-    folder_closed: 'El navegador no deja leerla. Elegila otra vez.', folder_gone: '{path} no está abierta en esta pestaña. Sus discos no suenan', folder_shut: 'El navegador no deja leer {path}'
+    folder_closed: 'El navegador no deja leerla. Elígela otra vez.', folder_gone: '{path} no está abierta en esta pestaña. Sus discos no suenan', folder_shut: 'El navegador no deja leer {path}'
   }
 }
 export const MINE = { en, es }

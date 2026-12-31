@@ -10,12 +10,12 @@ const first = /theme-start\.js" data-first="(\w+)"/.exec(page)?.[1]
 
 /**
  * One start of the page: how it is seen, and what is kept after.
- * @param {Record<string, string> | null} kept null where nothing can be @param {{ said?: string | null, day?: boolean, first?: string }} [how] `said`: by the program for Windows; `day`: the system is light
+ * @param {Record<string, string> | null} kept null where nothing can be @param {{ said?: string | null, day?: boolean, first?: string, usual?: string }} [how] `said`: by the program for Windows; `day`: the system is light; `usual`: what the page says of itself, as the site does
  */
 function start(kept, how = {}) {
   const storage = kept && { getItem: (/** @type {string} */ key) => kept[key] ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => void (kept[key] = value), get length() { return Object.keys(kept).length } }
   /** @type {Record<string, string>} */
-  const root = {}
+  const root = how.usual ? { usual: how.usual } : {}
   const world = {
     document: { currentScript: { dataset: { first: 'first' in how ? how.first : first } }, documentElement: { dataset: root }, querySelector: () => null },
     matchMedia: () => ({ matches: how.day ?? false }), window: 'said' in how ? { shelfworn: { theme: how.said } } : {},
@@ -53,7 +53,15 @@ test('who had chosen one has the same', () => {
   assert.deepEqual(start({}, { said: 'dark' }), { light: false, theme: 'dark' }, 'the page lost what it kept, and Windows has it')
 })
 
-test('where nothing can be kept, and on the page of the site, it is as it was', () => {
+test('the site says light: light for who never chose, and nothing is kept for them', () => {
+  const kept = { seen: '1' }
+  assert.equal(start(kept, { first: undefined, usual: 'light' }).light, true)
+  assert.deepEqual(kept, { seen: '1' })
+  assert.equal(start(null, { first: undefined, usual: 'light' }).light, true, 'also where nothing can be kept')
+  assert.equal(start({ theme: 'dark' }, { first: undefined, usual: 'light' }).light, false)
+})
+
+test('where nothing can be kept, and on a page that says nothing, it is as it was', () => {
   assert.equal(start(null).light, false)
   assert.equal(start({}, { first: undefined }).light, false)
 })

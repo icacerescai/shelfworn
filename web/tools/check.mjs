@@ -57,7 +57,7 @@ async function watched(v) {
         for (let n = /** @type {Element | null} */ (e); n; n = n.parentElement) seen *= getComputedStyle(n).display === 'none' ? 0 : Number(getComputedStyle(n).opacity)
         const { left, top, right, bottom } = e.getBoundingClientRect()
         const where = e.matches('.box') ? 'door' : e.closest('#pieces') ? 'pieces' : 'signature'
-        return seen > 0.02 && right > left && !e.closest('defs') ? [{ where, pink: where === 'door' || getComputedStyle(e).fill === 'rgb(224, 86, 143)', seen, box: [left, top, right, bottom].map(Math.round) }] : []
+        return seen > 0.02 && right > left && !e.closest('defs') ? [{ where, pink: where === 'door' || ['rgb(224, 86, 143)', 'rgb(194, 49, 111)'].includes(getComputedStyle(e).fill) /* the brand draws it deeper in the light */, seen, box: [left, top, right, bottom].map(Math.round) }] : []
       })
       frames.push({ ms: tap && Math.round(performance.now() - tap), pieces })
       requestAnimationFrame(look)
@@ -225,7 +225,7 @@ const VISITS = {
       const { data, info } = await sharp(await page.screenshot({ type: 'png' })).greyscale().raw().toBuffer({ resolveWithObject: true })
       let [beside, pile] = [0, 0]
       for (let i = 0; i < data.length; i += info.channels) {
-        if (data[i] < 14) continue
+        if (Math.abs(data[i] - data[0]) < 14) continue // the ground, as the corner has it, light or dark
         const x = (i / info.channels) % info.width / info.width
         if (Math.abs(x - 0.5) * width > Math.max(0.3 * width, 0.24 * height)) beside++
         else pile++
@@ -308,7 +308,7 @@ const VISITS = {
     assert.match(es, /Windows\s+10 u 11, de 64 bits/i)
     assert.match(es, /instalador y el portable[^.]*no tienen firma[\s\S]*Más información[\s\S]*Ejecutar de todas formas/i)
     assert.match(es, /volver a solicitar la firma[\s\S]*Code signing policy/i)
-    assert.match(es, /pocos teléfonos reales[\s\S]*permití que tu navegador/i)
+    assert.match(es, /pocos teléfonos reales[\s\S]*permite que tu navegador/i)
     assert.match(es, /Android\s+8 o posterior/i)
     await cds(v, 'state.chosen?.open > 0.9 && window.cds.placed().length === 1')
     await v.page.goBack()
@@ -398,6 +398,8 @@ const VISITS = {
     await v.wait(400)
     await mkdir('shots', { recursive: true })
     await v.page.screenshot({ path: 'shots/phone-menu.jpg', type: 'jpeg', quality: 82 })
+    await v.page.tap('#menu .shows [data-key=music]') // the player and its mute are there with the music, as in the app
+    await v.page.waitForSelector('#menu .round', { visible: true })
     await v.page.tap('#menu .round')
     // The taller menu now reaches the old (60, 770) tap; use the visible backdrop.
     await touchscreen.tap(5, 390)

@@ -98,6 +98,8 @@ const [albums, config, atFirst] = /** @type {[Album[], Config, import('./library
 reached('albums known')
 const { output, away, lyrics: canRead = false } = config
 if (!away) new EventSource('/api/alive') // the server stops by itself when the last window closes
+/** Light and dark are chosen on the person's own computer, and on a page that says which it usually is, as the website does. */
+const themed = !away || document.documentElement.dataset.usual !== undefined
 if (atFirst?.needsOnlineConsent) {
   await uncovered()
   await askOnlineConsent(words, atFirst)
@@ -3633,7 +3635,7 @@ const panels = {
     comics?.speak()
   },
   video: videoPage,
-  looks: away ? undefined : {
+  looks: themed ? {
     look_theme: {
       now: themeChosen,
       set(theme) {
@@ -3642,11 +3644,11 @@ const panels = {
         tellWindow()
       }
     }
-  },
+  } : undefined,
   now() {
     const album = albums.find((a) => a.id === now.albumId)
     return {
-      light: away ? undefined : isLight(),
+      light: themed ? isLight() : undefined,
       video: { preset: video.preset, values, picked: video.picked, shape: !away },
       playing: plays(), sounds: album ? `${album.title} · ${album.artist}` : '', place: player.position(), seeks: output !== 'aimp', level: sound.level, muted: sound.muted,
       zoom: zoom.toZ, canZoomOut: zoom.toZ > farthest() + 0.001, canZoomIn: zoom.toZ < closestAt() - 0.001, zoomed: zoom.toZ !== normalSize(), full: ownFull ? ownFull.on ?? filled : Boolean(document.fullscreenElement), canFill: Boolean(ownFull) || document.fullscreenEnabled, order: going ? orderNow(going) : rows.by(), view: state.view, medium: going ?? collection, tastes: tastes.now(), text: textTastes.now(), worn: wornSet, guides: guides.on, folders: Boolean(atFirst), comics: Boolean(config.comics), collection: mediaNow().length > 1 ? going ?? collection : null, media: mediaNow(), moves: moveTo(), covers: inHand() && comics?.covers(/** @type {import('./comics.js').Item} */ (inHand())), side: comics?.side() ?? 'auto', unopened: toTell(), touches: touching(), opening: remember('opening-sound') !== 'off', awake: remember('awake') === 'on', touchLevel: touchLevel(), lyrics: lyrics.now() && showsWords(), reports: !away, guide: hasGuide, language, shuffle: player.shuffles ? player.shuffle() : null, picks: things().length > 0, remote: output === 'android' && keyboard.used

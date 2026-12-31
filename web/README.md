@@ -90,6 +90,8 @@ Chrome and Edge keep the folder for the next time and may ask again. Firefox and
 
 ## Deploying shelfworn.dev
 
+The site is published with each version, as the last of the steps in [docs/building.md](../docs/building.md#updating-from-inside).
+
 The site lives in container 202 on `aie-pve-01`. Use the SSH host and key in `~/.ssh/config`; these steps require access to Proxmox and the container. Deploy a clean checkout of merged `main`, after its checks pass. Run the following from a POSIX shell at the repository root. The music command needs ffmpeg and downloads the samples; verify it succeeds before building.
 
 ```sh
@@ -148,4 +150,4 @@ rm -f shelfworn-site.tar
 
 ## How it wraps the app
 
-`build.mjs` gives the engine the files of `app/engine/` in place of some of its own. Each wraps or replaces one: the sound (compressed files, nothing before a disc is played), the lens (a telephone held upright), the framing of the app for Android (left out: the page has its own), the quality (light on a telephone, full on a computer), the views (the pile the signature becomes) and the words.
+`build.mjs` gives the engine the files of `app/engine/` in place of some of its own. Each wraps or replaces one: the sound (compressed files, nothing before a disc is played), the lens (a telephone held upright), the framing of the app for Android (left out: the page has its own), the quality (light on a telephone, full on a computer), the views (the pile the signature becomes) and the words. The menu, Settings' pages, the bar of the views and the buttons under what is in the hand are the app's: `test/web-shares.test.mjs` fails when the site gets a menu of its own, leaves a view out, or one of those files stops giving something the app's gives. It does not see how things look: a rule in `app/site.css` can still make the site differ.

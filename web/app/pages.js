@@ -246,7 +246,9 @@ export function createPages(cds) {
     a.hidden = !page
     if (!page) return
     a.setAttribute('href', page)
-    a.textContent = licence ? says.music_from.replace('{licence}', licence.replace('Public Domain Mark 1.0', 'PDM 1.0')) : says.music_many
+    const short = licence?.replace('Public Domain Mark 1.0', 'PDM 1.0')
+    a.textContent = short ? says.music_from.replace('{licence}', short) : says.music_many
+    a.dataset.short = short ?? a.textContent // all that fits in the row of a narrow telephone
   }
 
   /** The tab asked for while a case was on its way: the last one wins. @type {string | null} */

@@ -6,8 +6,10 @@ export const THEMES = /** @type {const} */ (['system', 'light', 'dark'])
 /** The ground of the page by night; and by day old white plastic, panels, lines, ink and the second ink: those of style.css, for what is drawn. */
 export const NIGHT = '#15111a', CREAM = '#e6d6ab', PANEL = '#f2e8cb', LINE = '#c9b683', INK = '#1c1722', FAINT = '#4d4146'
 
-/** What was kept says, or dark: who had it before 0.5.3 and never chose has it as it always was. A new one is given the light one as it starts: public/theme-start.js. @param {string | null} [kept] @returns {Theme} */
-export const themeFrom = (kept) => THEMES.find((t) => t === kept) ?? 'dark'
+/** For who never chose: dark, as it always was, unless the page says light (`data-usual`, as the site does). @type {Theme} */
+const usual = typeof document !== 'undefined' && document.documentElement?.dataset?.usual === 'light' ? 'light' : 'dark'
+/** What was kept says, or the page's usual one. Who installs the app now is given the light one as it starts: public/theme-start.js. @param {string | null} [kept] @returns {Theme} */
+export const themeFrom = (kept) => THEMES.find((t) => t === kept) ?? usual
 
 /** @param {string} css @returns {[number, number, number]} from 0 to 1, as the page has it */
 export const parts = (css) => /** @type {[number, number, number]} */ ([1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16) / 255))

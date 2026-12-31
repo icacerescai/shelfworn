@@ -16,10 +16,10 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { SAYS } from '../app/words.js'
 import { visit } from './visit.mjs'
+import { INNER_LID } from '../app/frame.js'
 
 const { values } = parseArgs({ options: { shots: { type: 'string' }, 'unit-only': { type: 'boolean' } } })
 
-const INNER_LID = { x0: -19.25, x1: -7.45, y0: -5.65, y1: 5.65, z0: -0.505, z1: 0 }
 
 /** Checks whether a game is active on this PC (no headless browser allowed while active). */
 function assertNoGame() {

@@ -1,5 +1,6 @@
 // From the signature to the collection without a cut: the word goes back behind the pile, the pile's five
 // pieces become the first five cases, and the cases go to their places as they do between any two views.
+import { isLight } from '../../src/theme.js'
 import { PILE } from './engine/views.js'
 
 const clamp = (/** @type {number} */ x) => Math.min(1, Math.max(0, x))
@@ -63,7 +64,7 @@ export async function rehearse(room, create) {
   const host = document.createElement('div')
   host.style.opacity = '0.002' // with none at all it would not be drawn
   room.append(host)
-  const intro = create(host, { version: 'stack', theme: 'dark', sound: false })
+  const intro = create(host, { version: 'stack', theme: isLight() ? 'light' : 'dark', sound: false })
   for (const t of [ALONE - 0.1, ALONE + 0.12, ALONE + 0.3, intro.duration]) {
     intro.seek(t)
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
