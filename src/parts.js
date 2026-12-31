@@ -13,6 +13,7 @@ export function controllerLabels(id) {
 const ICONS = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   help: 'M9.1 9a3.1 3.1 0 0 1 5.9 1.2c0 2.1-3 2.5-3 4.3M12 18.2h.01',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.2 15.2 20 20',
   close: 'M6 6l12 12M18 6L6 18',
   before: 'M18 6v12l-9-6zM6 6v12', after: 'M6 6v12l9-6zM18 6v12', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8.5 5.5v13M15.5 5.5v13',
   locate: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM12 2v3M12 19v3M2 12h3M19 12h3',

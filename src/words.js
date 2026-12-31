@@ -5,6 +5,17 @@ import { VIEWS } from './views/index.js'
 /** @typedef {'en' | 'es'} Language */
 
 const en = {
+  search_title: 'Search',
+  search_placeholder: 'Search your collection',
+  search_empty: 'No results.',
+  search_loading: 'Looking through songs…',
+  search_failed: 'Some items could not be searched.',
+  search_more: 'Show more',
+  search_order: 'Order',
+  search_disc: 'Album',
+  search_track: 'Song',
+  search_comic: 'Comic',
+  search_book: 'Book',
   collection: 'Your collection on the shelf. Press ? for the keys',
   views: 'Views',
   skewed: 'Cascade',
@@ -395,6 +406,17 @@ const en = {
 
 /** @type {Record<keyof typeof en, string>} */
 const es = {
+  search_title: 'Buscar',
+  search_placeholder: 'Busca en tu colección',
+  search_empty: 'No hay resultados.',
+  search_loading: 'Buscando canciones…',
+  search_failed: 'No se pudieron buscar algunos elementos.',
+  search_more: 'Mostrar más',
+  search_order: 'Orden',
+  search_disc: 'Disco',
+  search_track: 'Canción',
+  search_comic: 'Cómic',
+  search_book: 'Libro',
   settings: 'Ajustes',
   set_close: 'Cerrar Ajustes',
   set_general: 'General',
